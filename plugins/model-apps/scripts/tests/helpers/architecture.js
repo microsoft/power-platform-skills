@@ -1149,6 +1149,26 @@ const mayRequireHostNode = (file) => file.startsWith('scripts/host/') || file.st
 // factory is a new route to Node I/O and is reported, relaxed or not.
 const HOST_NODE_PORTS = `${HOST_NODE_DIR}/ports.js`;
 const mayBindNodePorts = (file, target, folding, splits) => folding && target === HOST_NODE_PORTS && file.startsWith('scripts/lib/') && splits.has(file);
+// The engine tests that still reach the Node ports through a shared test helper and a split binding, allowed by name while the
+// fold is relaxed. Why: these tests drive managed gates whose helpers record page ownership through the binding
+// scripts/lib/page-ownership-records.js, which takes its ports from scripts/host/node/ports.js; they keep the Node ports until
+// they are given in-memory ones. When it goes: the unit that builds the hosted entry gives them injected ports and deletes
+// their entries; the list must be empty before the fold switch is removed. Shrink-only: a file or helper not listed is
+// reported, an entry whose route is gone is reported as stale, and the strict run (MODEL_APPS_FOLD_STRICT=1) ignores the list.
+const HOST_NODE_FOLD_ALLOWED = Object.freeze([
+  ['engine/tests/combined-seven.test.js', ['gate-pairs-dispatch.js', 'managed-rows.js', 'managed-batch.js']],
+  ['engine/tests/decided-dispatch.test.js', ['gate-pairs-dispatch.js']],
+  ['engine/tests/gate-claim-ownership.test.js', ['gate-pairs-dispatch.js']],
+  ['engine/tests/gate-dispatch.test.js', ['gate-pairs-dispatch.js', 'gate-pairs.js', 'managed-rows.js']],
+  ['engine/tests/gate-managed-create.test.js', ['managed-rows.js', 'managed-batch.js']],
+  ['engine/tests/gate-run.test.js', ['gate-pairs-dispatch.js']],
+  ['engine/tests/hand-off-order.test.js', ['managed-rows.js']],
+  ['engine/tests/write-root.test.js', ['gate-pairs-dispatch.js']],
+].map(([file, helpers]) => Object.freeze({
+  file,
+  helpers: Object.freeze(helpers.map((h) => `scripts/tests/helpers/${h}`)),
+  binding: 'scripts/lib/page-ownership-records.js',
+})));
 // The splits recorded beside a plugin tree (its own scripts/tests/fold-moves/), so a fixture tree is read with its own records.
 const splitsOf = (root) => fold.readSplits(path.join(root, 'scripts', 'tests', 'fold-moves'));
 
@@ -1158,7 +1178,19 @@ const splitsOf = (root) => fold.readSplits(path.join(root, 'scripts', 'tests', '
  * from which an adapter is reachable through relative requires. Sorted by file, then line.
  * @returns {{ file: string, line: number, rule: string, message: string }[]}
  */
-function checkHostNodeImports(pluginRoot = PLUGIN_ROOT, { folding = fold.relaxed(), splits = folding ? splitsOf(pluginRoot) : new Map() } = {}) {
+function checkHostNodeImports(pluginRoot = PLUGIN_ROOT, {
+  folding = fold.relaxed(),
+  splits = folding ? splitsOf(pluginRoot) : new Map(),
+  // The named list belongs to this plugin's tree; a fixture tree passes its own.
+  allowed = folding && path.resolve(pluginRoot) === path.resolve(PLUGIN_ROOT) ? HOST_NODE_FOLD_ALLOWED : [],
+} = {}) {
+  const used = new Set();
+  const allowedRoute = (file, route) => {
+    const entry = allowed.find((e) => e.file === file);
+    if (!entry || !entry.helpers.includes(route[0]) || !route.includes(entry.binding)) return false;
+    used.add(`${file} ${route[0]}`);
+    return true;
+  };
   const isAdapter = (file) => file === HOST_NODE_DIR || file.startsWith(`${HOST_NODE_DIR}/`);
   // An old path left by a module that moved into scripts/host/ is part of the ring, and only while it is nothing but the
   // re-export: the moment it holds code of its own, its require of the host module is reported like any other.
@@ -1212,8 +1244,15 @@ function checkHostNodeImports(pluginRoot = PLUGIN_ROOT, { folding = fold.relaxed
         if (!inRing(target)) continue;
         const route = adapterRoute(target, resolved);
         if (!route) continue;
+        if (allowedRoute(file, route)) continue;
         violations.push({ file, line, rule: 'host-node', message: `requires '${spec}', which reaches a Node host adapter (${route.join(' -> ')}); take the port from the host that composes it (only scripts/host/, the entry scripts and tests choose an implementation)` });
       }
+    }
+  }
+  for (const { file, helpers, binding } of allowed) {
+    for (const helper of helpers) {
+      if (used.has(`${file} ${helper}`)) continue;
+      violations.push({ file, line: 0, rule: 'host-node-stale', message: `the fold's host-node list names ${helper} (through ${binding}) but ${file} no longer reaches the Node ports that way; delete the entry (the list only shrinks)` });
     }
   }
   return violations.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
@@ -2334,6 +2373,7 @@ module.exports = {
   engineUnitOf,
   engineUnitAllows,
   checkHostNodeImports,
+  HOST_NODE_FOLD_ALLOWED,
   builtinSocketSites,
   scriptsNamedIn,
   measures,
