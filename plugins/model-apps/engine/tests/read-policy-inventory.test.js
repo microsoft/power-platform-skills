@@ -53,6 +53,7 @@ const NOT_A_READ = Object.freeze([
   { where: /^sdk$/, text: /^\/(?:components|conversation|content|dataSources|files|name|newTurn|published|siteMap|sitemapId|source)\b/, why: 'JSON pointers of the SDK\'s artifact validation messages' },
   { where: /^sdk$/, text: /^\/headerAndNavigationRefresh$/, why: 'a JSON pointer of the SDK\'s app validation messages' },
   { where: /^sdk$/, text: /^\$\{[cfs]\}\/(?:groups\/|subAreas\/|position$)/, why: 'JSON pointers of the SDK\'s sitemap and dashboard validation messages' },
+  { where: /^sdk$/, text: /^\$\{o\}\/id$/, why: 'the JSON pointer of the SDK\'s duplicate sitemap id message' },
   { where: /^sdk$/, text: /^(?:fetchArtifact|listArtifacts)\('genPage'\)$/, why: 'the SDK\'s error-message text naming a member' },
   { where: /^sdk$/, text: /^(?:Attributes|OptionSet|publisherid)\(\$select=/, why: '$expand values, not paths' },
   { where: /page-tree\.js$/, text: /^\/memory\/download$/, why: 'a page-tree path in the workspace, not the Web API' },
@@ -74,9 +75,18 @@ const UNRESOLVED_READS = Object.freeze([
   { where: /app-components\.js$/, reason: /: body\['@odata\.nextLink'\]$/, why: 'collectionRows follows the service\'s own next link; the session\'s continuation chain admits only a link that continues the read it answered' },
   { where: /session-root\.js$/, reason: /: `\$\{transport\.origin\}\$\{WEB_API_ROOT\}\$\{query\}`$/, why: 'a prepared read: the run names the query, and the session holds it to the policy when it is sent' },
 ]);
-// The holes read as a query (glued after a path): each a call of a query builder — the SDK's `R`, its queryRecords options `gme`
-// (which only calls `R`), the theme module's `query`. A minified name the SDK renames fails here until it is read again.
-const QUERY_HOLES = /^(?:R|gme|query)\(/;
+// The holes read as a query (glued after a path): each a call of a query builder — the SDK's `R`, its queryRecords options builder
+// (which only calls `R`; found by what it does, sdkNames below), the theme module's `query`.
+const queryHoles = (sdk) => new RegExp(`^(?:R|${sdkNames(sdk).queryOptions.replace(/\$/g, '\\$')}|query)\\(`);
+// The minifier renames the SDK's helpers with every SDK update (`ar`/`gme` became `kr`/`zye`), so the two the walk must know are
+// found by their bodies, not their names: the resolver of a logical name to its entity set (it asks EntityDefinitions for
+// EntitySetName) and queryRecords' options builder (fetchXml, else `R` over $select/$filter/…). A body that changes fails here.
+function sdkNames(sdk) {
+  const entitySet = /function ([\w$]+)\([\w$,]*\)\{.{0,200}?\["\$select","EntitySetName"\]/.exec(sdk.src);
+  const queryOptions = /function ([\w$]+)\(t\)\{return t\?\.fetchXml\?R\(/.exec(sdk.src);
+  assert.ok(entitySet && queryOptions, 'the SDK\'s entity-set resolver and queryRecords options builder are found by their bodies');
+  return { entitySet: entitySet[1], queryOptions: queryOptions[1] };
+}
 
 let cachedSdk = null;
 function inventory({ plant = null } = {}) {
@@ -134,8 +144,8 @@ function computedOf(inv, candidate, names) {
       : [];
     // The option-set casts the SDK reads one by one (`["MultiSelectPicklistAttributeMetadata",…].map(d => `…CRM.${d}…`)`).
     if (/Microsoft\.Dynamics\.CRM\.$/.test(before)) return strings.filter((s) => /^[A-Z]\w*AttributeMetadata$/.test(s));
-    // queryRecords: `/${await ar(t,e)}${…}` — `ar` resolves the logical name to its entity set.
-    if (before === '/' && /^await ar\(/.test(hole)) return [...new Set(names.map((n) => ENTITY_SET_OF[n.name]))];
+    // queryRecords: `/${await kr(t,e)}${…}` — the entity-set resolver (sdkNames) turns the logical name into its entity set.
+    if (before === '/' && hole.startsWith(`await ${sdkNames(sdk).entitySet}(`)) return [...new Set(names.map((n) => ENTITY_SET_OF[n.name]))];
     // A path under an entity's metadata (`${e}/OneToManyRelationships…`): the helper's callers pass the entity path (`$r(e)`).
     if (before === '' && declaration) {
       const index = T.parametersOf(sdk, declaration).indexOf(hole);
@@ -189,6 +199,7 @@ const sharedReads = () => (cachedReads ??= requestedPaths(shared()));
 // What the code can request that the policy refuses, and the holes the test does not account for: a computed segment, a query
 // hole that is no query builder's.
 function readProblems(reads) {
+  const QUERY_HOLES = queryHoles(shared().sdk);
   const holes = reads.filter((r) => !r.result.paths).map((r) => `${r.candidate.where}: ${r.candidate.text} (hole ${r.result.computed})`);
   const queries = reads.flatMap((r) => (r.result.queries || []).filter((q) => !QUERY_HOLES.test(q)).map((q) => `${r.candidate.where}: ${r.candidate.text} (query ${q})`));
   const refused = reads.flatMap((r) => (r.result.paths || []).map((p) => [r, p, refusalOf(p)])).filter(([, , why]) => why !== null)

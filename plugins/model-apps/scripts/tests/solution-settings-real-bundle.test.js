@@ -305,14 +305,14 @@ for (const command of ['template', 'import']) {
       const shown = outcome.result || ss.describeFailure(outcome.error, require('../lib/maker-sdk.js').readCleanupWarnings);
       assert.strictEqual(shown.fallback.code, 'SOLUTION_STAGING_UNREADABLE', 'pac was asked because the SDK refused');
       assert.strictEqual(shown.warnings.length, 1, JSON.stringify(shown));
-      assert.match(shown.warnings[0], new RegExp(`The staged copy of the package \\(stagesolutionupload ${STAGING_UPLOAD}\\) could not be deleted: HTTP 403 .*Not permitted to delete staging copy`));
+      assert.match(shown.warnings[0], new RegExp(`The staged copy of the package \\(stagesolutionupload ${STAGING_UPLOAD}\\) could not be deleted \\(CONNECTION_ERROR, HTTP 403: The request failed\\)\\. It stays until it is deleted`));
       assert.strictEqual(cloud.state.imports.length, 0, 'the SDK imported nothing before pac was asked');
       assert.deepStrictEqual(cloud.state.deletedStaging, [STAGING_UPLOAD], 'it did try to delete its staging copy');
     });
   }
 }
 
-test('REAL BUNDLE: the warning that survives the fallback is sanitized once, like the one of a run that did not fall back — a value the platform quoted in it is withheld, whether pac succeeded or failed', async () => {
+test('REAL BUNDLE: the warning that survives the fallback is the SDK\'s own line, like the one of a run that did not fall back — no value the platform quoted reaches it, whether pac succeeded or failed', async () => {
   for (const pacFails of [false, true]) {
     const { http } = world({
       stage: { variables: [{ schemaName: 'new_Secret', type: '100000005' }, { schemaName: 'new_Secret', type: '100000005' }] },
@@ -322,7 +322,8 @@ test('REAL BUNDLE: the warning that survives the fallback is sanitized once, lik
     const spawn = () => (pacFails ? { status: 1, stdout: '', stderr: 'Error: refused' } : { status: 0, stdout: 'ok', stderr: '' });
     const outcome = await settledAs(ss.runImport(importRequest(f), { http, pac: { spawn } }));
     const shown = outcome.result || ss.describeFailure(outcome.error, require('../lib/maker-sdk.js').readCleanupWarnings);
-    assert.deepStrictEqual(shown.warnings, [WITHHELD('warning')], `pac ${pacFails ? 'failed' : 'succeeded'}`);
+    // The newer SDK's warning quotes nothing of the platform's answer, so there is nothing in it to withhold: it is shown whole.
+    assert.deepStrictEqual(shown.warnings, [STAGING_KEPT(403)], `pac ${pacFails ? 'failed' : 'succeeded'}`);
     assert.ok(!JSON.stringify(shown).includes(SECRET) && !JSON.stringify(shown).includes(CONNECTION_ID), JSON.stringify(shown));
   }
 });
@@ -1380,7 +1381,9 @@ test('PROCESS: five refusals with 0x80071151 in a row end the run — exit 1, on
 // --- nothing a settings file holds comes back out ------------------------------------------------------------------------------------------------
 
 const LONG_SECRET = 'synthetic-sensitive-value-CDR';
-const WITHHELD_WARNING = WITHHELD('warning');
+// The newer SDK's cleanup warning names the staged copy, its code and its status and no longer quotes the platform's answer, so a
+// value that answer repeated never reaches it: the warning is shown whole, and the secret is still absent (assertPrintsNone).
+const STAGING_KEPT = (status) => `The staged copy of the package (stagesolutionupload ${STAGING_UPLOAD}) could not be deleted (CONNECTION_ERROR, HTTP ${status}: The request failed). It stays until it is deleted (DELETE /stagesolutionuploads(${STAGING_UPLOAD})).`;
 
 test('PROCESS: a cleanup warning on a FAILED import is cleaned like the message — a secret in the platform\'s answer to the staging delete reaches neither stdout nor stderr', () => {
   const run = importInProcess({
@@ -1393,7 +1396,7 @@ test('PROCESS: a cleanup warning on a FAILED import is cleaned like the message 
   assert.strictEqual(run.status, 1);
   assertPrintsNone(run, [LONG_SECRET], 'failure warnings');
   const out = JSON.parse(run.lines[0]);
-  assert.deepStrictEqual(out.warnings, [WITHHELD_WARNING], 'the warning is there, and says it was withheld');
+  assert.deepStrictEqual(out.warnings, [STAGING_KEPT(400)], 'the warning is there, with nothing of the platform\'s answer');
   assert.strictEqual(out.error, `HTTP 400 from ${ORG}/api/data/v9.0/ImportSolution: the import was refused`);
   assert.deepStrictEqual([out.code, out.status], ['CONNECTION_ERROR', 400]);
   assert.ok(out.importJobId);
@@ -1403,7 +1406,7 @@ test('PROCESS: the same warning on a SUCCESSFUL import is cleaned too', () => {
   const run = importInProcess({ value: LONG_SECRET, solution: { deleteStagingAnswer: json(400, { error: { message: `cleanup diagnosis contains ${LONG_SECRET}` } }) } });
   assert.strictEqual(run.status, 0, run.stderr);
   assertPrintsNone(run, [LONG_SECRET], 'success warnings');
-  assert.deepStrictEqual(JSON.parse(run.lines[0]).warnings, [WITHHELD_WARNING]);
+  assert.deepStrictEqual(JSON.parse(run.lines[0]).warnings, [STAGING_KEPT(400)]);
   assert.strictEqual(run.state.imports[0].ComponentParameters[0].value, LONG_SECRET, 'the platform still got the value');
 });
 

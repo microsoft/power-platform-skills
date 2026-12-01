@@ -623,7 +623,10 @@ for (const wholeChangeSet of [true, false]) {
       assert.match(result.error, /Once the lock frees .*check that the rows exist and are this create's own before removing them/);
     } else {
       // postRaw preserves response TEXT, including a JSON error outside a change set. The SDK cannot
-      // prove that answer refused an atomic rollback: keep its unknown verdict and cause, not KEPT.
+      // prove that answer refused an atomic rollback: keep its unknown verdict and cause, not KEPT. The push's outcome is the typed
+      // unknown, and the SDK's own account of the rollback follows its words (apps.js wordsOf).
+      assert.strictEqual(result.code, 'PUSH_OUTCOME_UNKNOWN');
+      assert.match(result.error, /^push app [0-9a-f-]+: a write was sent and its answer was lost or ambiguous/);
       assert.match(result.error, /could not be confirmed, because its delete was sent but its outcome is unknown/);
       assert.match(result.error, /0x80071151.*EntityCustomization/);
       assert.match(result.error, /once you have confirmed the rows are this create's own/);
@@ -824,7 +827,10 @@ test('REAL BUNDLE: the SDK\u2019s own warning on the push — the role it could 
   const result = await createApp(args(), client(org), seams);
   assert.deepStrictEqual([result.ok, result.stage, result.inSolution], [false, 'solution', ['app']]);
   assert.strictEqual(result.warnings.length, 1);
-  assert.match(result.warnings[0], /^App roles: could not associate the 'System Administrator' role with the app .*role association refused.*not be visible or playable until a role is granted access to it\.$/);
+  // The newer SDK words its warning with the safe projection of the failure (its code, and the status with no platform text), so the
+  // platform's own answer is not quoted in it.
+  assert.match(result.warnings[0], /^App roles: could not associate the 'System Administrator' role with the app \(CONNECTION_ERROR, HTTP 400: The request failed\); it will not be visible or playable until a role is granted access to it\.$/);
+  assert.doesNotMatch(result.warnings[0], /role association refused/);
 });
 
 test('REAL BUNDLE: a publish the platform refuses fails at the publish stage with the app, its sitemap and its page already in the solution, and the app still a draft', async () => {
@@ -898,7 +904,9 @@ test('REAL BUNDLE: an environment with no HeaderAndNavigationRefresh setting get
   assert.strictEqual(result.ok, true, JSON.stringify(result));
   assert.deepStrictEqual(org.state.appSettings, []);
   assert.strictEqual(result.warnings.length, 1);
-  assert.match(result.warnings[0], /^App setting 'HeaderAndNavigationRefresh' was not applied: App setting 'HeaderAndNavigationRefresh' is not available in this environment/);
+  // The newer SDK words the warning with the safe projection of its own refusal; that refusal is not one of its coded errors, so the
+  // projection is SDK_UNKNOWN_ERROR and the reason (no settingdefinition row) is not in it.
+  assert.strictEqual(result.warnings[0], "App setting 'HeaderAndNavigationRefresh' was not applied (SDK_UNKNOWN_ERROR: The operation failed). The app was created; set it later with setAppSetting().");
   assert.strictEqual(org.state.apps.length, 1);
   assert.deepStrictEqual(org.writeNames().filter((n) => n === 'POST appsettings'), []);
 });

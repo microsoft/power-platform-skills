@@ -1558,7 +1558,10 @@ the field builds exactly as before.
   The refusal reads: "This protected Custom API change is not a supported single request or create-only
   changeset. No service changes were sent by this build. Separate supported non-removing single-request
   edits across builds, or make the change outside the plugin. Removals require maintenance outside the
-  plugin." Every write names the row's exact id and its current version (`If-Match`). A change of
+  plugin." On an environment with more than one language, a label edit (a display name or description)
+  is written as the row's update plus one `SetLocLabels` call per label, in one change set, and is made
+  as on a one-language environment; a label cleared to nothing there stops with
+  `CUSTOM_API_LABELS_UNSUPPORTED` before anything is sent. Every write names the row's exact id and its current version (`If-Match`). A change of
   `isPrivate` still needs `--authorize`. An implementation registered outside the plugin (the API's
   plug-in type) is kept: no write sends it, and an edit is complete only while the row still holds the
   implementation it was planned over. One replaced or removed while the edit is written leaves the edit
@@ -1659,7 +1662,7 @@ the field builds exactly as before.
   membership was removed stops, and is never reported unchanged.
   If its rows changed since then, it is dropped while nothing was sent; otherwise the build stops until
   you restore them. Anything else keeps its stop.
-  An edit or create the SDK refuses before its first request (for example a Custom API label edit on an
+  An edit or create the SDK refuses before its first request (for example a Custom API label cleared to empty on an
   environment with more than one language, `CUSTOM_API_LABELS_UNSUPPORTED`) stops that build and leaves
   nothing unfinished: the next build is judged on what the App Spec then declares, the earlier
   declaration, another edit or the same one.

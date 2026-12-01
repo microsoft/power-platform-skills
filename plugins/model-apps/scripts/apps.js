@@ -197,11 +197,11 @@ class Refusal extends Error {
 
 /**
  * What a run that did not finish prints: { ok: false, code?, error, ...extra }. The code is the error's own (the SDK's, say) when it
- * has one, so a caller sees the SDK's words and code and never a paraphrase.
+ * has one, so a caller sees the SDK's words and code and never a paraphrase (a typed SDK's lost push: lib/push-outcome.js sdkWordsOf).
  */
 function failure(err, extra = {}) {
   const code = err && typeof err.code === 'string' ? err.code : undefined;
-  return { ok: false, ...(code ? { code } : {}), error: String((err && err.message) || err), ...extra };
+  return { ok: false, ...(code ? { code } : {}), error: require('./lib/push-outcome.js').sdkWordsOf(err, 'app'), ...extra };
 }
 
 /**

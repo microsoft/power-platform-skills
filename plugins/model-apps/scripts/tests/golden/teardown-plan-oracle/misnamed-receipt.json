@@ -17,11 +17,11 @@
     "app/.maker-workspace/": {
       "folder": true
     },
-    "app/.maker-workspace/page-ownership.created.0e64e96b7c4dbc690d2aa4b98c1295265f60d474855ae011f522387fbcc95800.json": {
-      "text": "{\"schemaVersion\":2,\"kind\":\"created\",\"appUniqueName\":\"contoso_kitchensink\",\"key\":\"overview\",\"pageId\":\"00000000-0000-4000-8000-000000000b44\",\"name\":\"Kitchen Page\",\"environmentFingerprint\":\"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\"}\n"
+    "app/.maker-workspace/page-ownership.created.1eceff8420a25b51d609df075b8f728beac184be2982734c1dd0650642e269ff.json": {
+      "text": "{\"schemaVersion\":2,\"kind\":\"created\",\"appUniqueName\":\"contoso_kitchensink\",\"key\":\"overview\",\"pageId\":\"00000000-0000-4000-8000-000000000b41\",\"name\":\"Kitchen Page\",\"environmentFingerprint\":\"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\"}\n"
     },
     "app/.maker-workspace/page-ownership.created.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.json": {
-      "text": "{\"schemaVersion\":2,\"kind\":\"created\",\"appUniqueName\":\"contoso_kitchensink\",\"key\":\"overview\",\"pageId\":\"00000000-0000-4000-8000-000000000b44\",\"name\":\"Kitchen Page\",\"environmentFingerprint\":\"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\"}\n"
+      "text": "{\"schemaVersion\":2,\"kind\":\"created\",\"appUniqueName\":\"contoso_kitchensink\",\"key\":\"overview\",\"pageId\":\"00000000-0000-4000-8000-000000000b41\",\"name\":\"Kitchen Page\",\"environmentFingerprint\":\"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\"}\n"
     },
     "app/KitchenPage.tsx": {
       "text": "import * as React from 'react';\nexport default function KitchenPage() { return <div>Kitchen</div>; }\n"

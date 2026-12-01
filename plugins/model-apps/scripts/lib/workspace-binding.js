@@ -345,8 +345,10 @@ function workspaceBindingError(err, ctx) {
 // lists — each artifact's saved copy and the metadata kept beside it — to flag the copies that hold unpushed edits:
 //   apps/<app id>.json                   {"name": "Support Desk     <- a copy cut short, or
 //   .metadata/apps/<app id>.meta.json    {"etag":                   <- its metadata cut short
-// Either throws the same SyntaxError as a manifest.json that is not JSON, so a folder that belongs to THIS environment
-// would be reported as having an invalid manifest ("move the folder aside") when an --apply opens it without trouble.
+// The first throws the same SyntaxError as a manifest.json that is not JSON, so a folder that belongs to THIS environment
+// would be reported as having an invalid manifest ("move the folder aside") when an --apply opens it without trouble; the
+// second throws the bundle's WORKSPACE_BASELINE_CORRUPT. A listing also rewrites a copy an earlier version saved into the
+// layout the bundle keeps today, a write the read-only probe refuses.
 // A saved copy says nothing about which environment a folder belongs to, so the preview reads none and says nothing
 // about one.
 async function workspaceBindingNote(probeSdk, ctx) {

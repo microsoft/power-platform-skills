@@ -180,7 +180,7 @@ const PRE_CONNECT_RESET = /before secure TLS connection was established|^connect
 
 // A row create's transport Error whose answer the port's evidence proves was never dispatched (not-sent, whatever ended it: a name
 // that did not resolve, a connection never opened, an invocation cancelled or past its deadline before the hand-over). The build
-// reads it (lib/retry-policy.js unansweredCreateOf) so that such a create, which cannot have been applied, keeps the ordinary retry
+// reads it (lib/unanswered-create.js unansweredCreateOf) so that such a create, which cannot have been applied, keeps the ordinary retry
 // rules, while a create that may have been applied is final. Held, like the evidence, in a private field: nothing can forge it.
 class NotSentMark extends Stamp {
   #notSent;
@@ -205,7 +205,7 @@ function markRowCreateFailure(error, answer) {
 // Read from the structure the client was handed, never from words: the older socket's `{ error, code?, incompleteResponse: true, statusCode: 200 }`
 // (lib/dataverse-auth.js makeRequest, a body cut off), or the port's evidence of a no-answer during the body, or one that names a status:
 //   { kind: 'no-answer', cause: 'dns-temporary', phase: 'during-body', status: 200, diagnosed: true }
-// The mark holds that phase and status, frozen, so the build (lib/retry-policy.js createProvedUnsent) lets evidence of dispatch dominate:
+// The mark holds that phase and status, frozen, so the build (lib/unanswered-create.js createProvedUnsent) lets evidence of dispatch dominate:
 // no code or words then prove the insert never left. Held in a private field, like the other marks: nothing can forge it.
 class AnswerBegunMark extends Stamp {
   #begun;

@@ -88,7 +88,7 @@ const {
   rulesOf, withWriteReceipt,
 } = require('../../engine/contract/declared-reconcile.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
-const { readRetainedCopy, runnerOf, permitFacet, createWiring, retainedAdoption, unsentCopyMessage, requestRetainedDigest, requireRetainedPresent, unknownWriteMessage } = require('./dashboard-recovery-workspace.js');
+const { readRetainedCopy, runnerOf, permitFacet, createWiring, retainedAdoption, unsentCopyMessage, requestRetainedDigest, requireRetainedPresent, unknownWriteStop } = require('./dashboard-recovery-workspace.js');
 const { expectedCreateBody } = require('./create-request-body.js');
 // Loaded lazily, by the one accessor below: reseedBag runs only for a declared dashboard's create, and a default build must not
 // load the stable-identity modules (creates-port.test.js walks every require edge of the default build).
@@ -1384,7 +1384,7 @@ async function applyDashboard(s, r, { token = null, sendEpoch = null } = {}, eng
     pushed = r.create ? await pushChecked(sdk, KIND, id) : await pushIfChanged(sdk, KIND, id);
   }
   if (pushed.outcome === 'refused') throw stop('dashboard-rejected', `the edit of dashboard "${key}" was refused`, { rules: pushed.rules || [] });
-  if (pushed.outcome === 'unknown') throw withWriteReceipt(stop('dashboard-write-unknown', unknownWriteMessage(s, r, pushed.failure)), pushed);
+  if (pushed.outcome === 'unknown') throw unknownWriteStop(s, r, pushed, stop);
   return { createdRoot: r.create && !wroteNothingAnswer(pushed), createdTiles: wroteNothingAnswer(pushed) ? [] : r.additions.map((e) => e.tileKey), ...(descriptor ? { descriptor: true } : {}) };
 }
 

@@ -47,7 +47,13 @@ for (const name of Object.keys(CASES)) {
 test('an approved record: no file effect on any platform, and every other field as derived', () => {
   const approved = approvedRecord('pages', golden('pages')).record;
   assert.deepEqual(approved.effects, []);
-  assert.deepEqual({ ...approved, effects: golden('pages').effects }, golden('pages'));
+  // The guarded SDK's plan deletes the page manifest after the last step (manifest-last): the streams change by that move alone.
+  const { stdout, stderr } = golden('pages');
+  assert.deepEqual({ ...approved, effects: golden('pages').effects, stdout, stderr }, golden('pages'));
+  assert.match(JSON.parse(approved.stdout).plan.at(-1), /^web resource \S+ \(page manifest\)$/);
+  assert.match(approved.stderr, /\n\n▶ web-resources\n {2}\[27\/27\] ▢ web resource \S+ \(page manifest\)\n$/);
+  const unnumbered = (text) => text.replace(/\[\d+\//g, '[').split('\n').filter((line) => line !== '' && line !== '▶ web-resources').sort();
+  assert.deepEqual(unnumbered(approved.stderr), unnumbered(stderr), 'the same lines, moved and numbered again');
   for (const platform of ['linux', 'win32']) {
     assert.deepEqual(recordDifferences(approved, approved, { platform, scratch: false }), []);
     const scratched = { ...approved, effects: ['mkdtemp <work>/tmp/x-', '  = <mkdtemp1>', 'rm <mkdtemp1>'] };
@@ -57,7 +63,8 @@ test('an approved record: no file effect on any platform, and every other field 
   const refused = approvedRecord('alias-receipt', golden('alias-receipt'));
   assert.deepEqual([refused.record.exit, refused.record.requests, JSON.parse(refused.record.stdout).ok], [1, [], false]);
   // More names than a hosted runtime's listing reads is no refusal of the command line's: its own limits are far higher.
-  assert.deepEqual(approvedRecord('overflow', golden('overflow')).record, { ...golden('overflow'), effects: [] });
+  const overflow = approvedRecord('overflow', golden('overflow')).record;
+  assert.deepEqual({ ...overflow, stdout: golden('overflow').stdout, stderr: golden('overflow').stderr }, { ...golden('overflow'), effects: [] });
   assert.deepEqual(approvedRecord('malformed-receipt', golden('malformed-receipt')).record.stdout.includes('<work>/'), false);
 });
 
