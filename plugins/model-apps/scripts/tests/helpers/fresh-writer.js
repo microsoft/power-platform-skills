@@ -18,6 +18,20 @@ function writerFiles() {
   return [FACADE, ...fs.readdirSync(WRITER_DIR).filter((f) => f.endsWith('.js')).sort().map((f) => path.join(WRITER_DIR, f))];
 }
 
+// The writer's source, for a test that reads the code it guards: the facade and every part, in writerFiles() order, LF line endings
+// (a checkout may give CRLF), joined by a newline. A guard that read lib/sdk-build.js reads all of the writer this way, so a call
+// moved into any part — or added to a new one — is still in what it reads. `lines` also says, for a line index of the joined text,
+// which file and line it is, so a finding can name where it is.
+function writerSource() {
+  const texts = writerFiles().map((file) => [file, fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n')]);
+  const where = [];
+  for (const [file, text] of texts) {
+    const rel = path.relative(path.join(LIB, '..', '..'), file).split(path.sep).join('/');
+    text.split('\n').forEach((_, i) => where.push(`${rel}:${i + 1}`));
+  }
+  return { text: texts.map(([, text]) => text).join('\n'), where };
+}
+
 // `file`: the module to require once the writer is evicted (the facade by default). `stubs`: absolute module path -> the exports the writer
 // is given for that module while it loads. `during(exports)` runs while the fresh copy is still the cached one (for a test that requires
 // more of it), and its result is returned.
@@ -43,4 +57,4 @@ function loadWriterFresh(file = FACADE, { stubs = {}, during = (exports) => expo
   }
 }
 
-module.exports = { FACADE, WRITER_DIR, writerFiles, loadWriterFresh };
+module.exports = { FACADE, WRITER_DIR, writerFiles, writerSource, loadWriterFresh };
