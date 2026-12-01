@@ -492,6 +492,59 @@ async function branchVectors(ep, seams) {
   return out;
 }
 
+// The same valid call of each entry point, its options handed in bags a caller may build: frozen, sealed, frozen with no prototype,
+// inheriting every option from a frozen object, and frozen with a getter for each option (`reads` counts each getter's reads), plus a
+// sample data call whose dataModel getter answers only its first read. `answers` (what was sent, said and answered) are the golden's;
+// `reads` are not, as the module before the split read some options more than once — the test asks that none is read twice.
+async function optionBagVectors(ep, { seams = seamsFor } = {}) {
+  const bags = {
+    frozen: (data) => Object.freeze({ ...data }),
+    sealed: (data) => Object.seal({ ...data }),
+    nullPrototype: (data) => Object.freeze(Object.assign(Object.create(null), data)),
+    inheritsFrozen: (data) => Object.create(Object.freeze({ ...data })),
+    getters: (data, reads) => Object.freeze(Object.defineProperties({}, Object.fromEntries(Object.keys(data).map((key) => [key, {
+      enumerable: true,
+      get: () => { reads[key] = (reads[key] || 0) + 1; return data[key]; },
+    }])))),
+  };
+  const calls = {
+    provisionDataModel: (env, runner, s) => ({ sdk: env.sdk, provision: env.provision, runner, spec: ticketSpec(), apply: true, preResolvedLanguageCode: 1033, provisionedLanguages: async () => [1033], owedLengths: new Map(), now: s.now, sleep: s.sleep, random: s.random, warn: s.warn }),
+    settleOwedLengths: (env, runner, s) => ({ sdk: env.sdk, provision: env.provision, spec: ticketSpec(), owed: [{ table: 'contoso_ticket', column: 'contoso_name', asked: 300 }], warn: s.warn, sleep: s.sleep }),
+    provisionSampleData: (env, runner, s) => ({ sdk: env.sdk, provision: env.provision, runner, spec: twoTables(), dataModel: { entities: { contoso_customer: { logicalName: 'contoso_customer', entitySetName: 'contoso_customers' }, contoso_ticket: { logicalName: 'contoso_ticket', entitySetName: 'contoso_tickets' } }, statusReasonValues: {} }, writeStderr: s.writeStderr }),
+    resolveAuthoringLanguage: () => ({ envUrl: ORG, spec: ticketSpec(), warn: () => undefined, readOrg: async () => 1033, provisionedLanguages: async () => [1033, 3082] }),
+  };
+  const answers = {};
+  const reads = {};
+  const run = async (name, makeArgs) => {
+    const env = environment();
+    const io = { events: [], warnings: [], waits: [], stderr: [] };
+    const s = seams(io);
+    const runner = ep.makeRunner({ emit: (e) => io.events.push(plain(e)), total: 9 });
+    try {
+      io.answer = plain(await ep[name](makeArgs(env, runner, s)));
+    } catch (err) {
+      io.answer = thrown(err);
+    }
+    io.calls = env.log.splice(0);
+    return io;
+  };
+  for (const [kind, bag] of Object.entries(bags)) {
+    for (const [name, data] of Object.entries(calls)) {
+      const counted = {};
+      answers[`${name} ${kind}`] = await run(name, (env, runner, s) => bag(data(env, runner, s), counted));
+      if (kind === 'getters') reads[name] = counted;
+    }
+  }
+  let dataModelReads = 0;
+  answers['provisionSampleData dataModel read once'] = await run('provisionSampleData', (env, runner, s) => ({
+    spec: { entities: [] },
+    writeStderr: s.writeStderr,
+    get dataModel() { dataModelReads += 1; return dataModelReads === 1 ? { entities: {} } : undefined; },
+  }));
+  reads['provisionSampleData dataModel read once'] = { dataModel: dataModelReads };
+  return { answers, reads };
+}
+
 /**
  * @param {object} ep - the entity-provision module
  * @param {{ seams?: Function }} [options] `seams(io)`: the waits, clock, jitter, warn and stderr writer handed to each run
@@ -504,7 +557,8 @@ async function entityProvisionVectors(ep, { seams = seamsFor } = {}) {
     runner: await runnerVectors(ep),
     language: await languageVectors(ep),
     branches: await branchVectors(ep, seams),
+    optionBags: (await optionBagVectors(ep, { seams })).answers,
   };
 }
 
-module.exports = { entityProvisionVectors, dataModelRun, seamsFor, environment, ticketSpec, twoTables, plain };
+module.exports = { entityProvisionVectors, optionBagVectors, dataModelRun, seamsFor, environment, ticketSpec, twoTables, plain };
