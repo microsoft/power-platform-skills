@@ -335,7 +335,7 @@ test('the process ending while the root\'s Power Apps credential is read fails t
       });
     };
     auth.getPowerAppsTokenAsync = held;
-    // The program's own handler, so the cleanup leaves the process running (lib/exit-cleanup.js).
+    // The program's own handler, so the cleanup leaves the process running (host/node/exit-cleanup.js).
     const own = () => {};
     process.on('SIGTERM', own);
     try {
