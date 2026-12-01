@@ -1,15 +1,10 @@
 'use strict';
 // The dashboards phase and a dashboard's tiles. Moved from lib/sdk-build.js unchanged.
 
-// The pages lock: two files (one keyed without regard to case, one spelled as every earlier release spells it), each taken through the snapshot
-// lease's exclusive create-and-reclaim and reclaimed only from a build that is provably gone; and the build lease an apply holds outside it
-// (lib/app-operation-lease.js).
-const { applyWorkspaceOf, isBuildLeaseActive } = require('../app-operation-lease.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { dashboardNameKey } = require('../../../engine/contract/app-spec.js');
 const { requireSuccessfulPush } = require('../entity-provision.js');
 const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
-const { openDashboardCreations } = require('../dashboard-creation-records.js');
 const { openPlainDashboardPublication, recoverRecordedDashboard } = require('../dashboard-plain-publication.js');
 const { refusal } = require('../../../engine/transport/retry-policy.js');
 const { withDashboardWorkspaceScope, boundCoordinator, declaredScope, publisherOf } = require('../dashboard-recovery-workspace.js');
@@ -105,6 +100,8 @@ function dashboardComponent(t, index) {
 // The dashboards phase.
 async function dashboardsPhase(callInputs, attemptState) {
   const { spec, opts, provision } = callInputs;
+  // The workspace, the build lease and the dashboard creation records come from the writer's ports (engine/ports/writer.js).
+  const { leases, stores } = callInputs.ports;
   const { sol, owed, runner, result, featureCtx, bindingGroups, managedStop, ensureInSolution, markIncomplete, publication } = attemptState;
 
   // 6c. Dashboards. createArtifact('dashboard') seeds a dashboard; each chart/list/iframe/webresource
@@ -115,10 +112,10 @@ async function dashboardsPhase(callInputs, attemptState) {
     // The dashboards an earlier run of this build created and did not see join the solution (lib/dashboard-creation-records.js), read at first use. One
     // per run of the phases, so the build's own re-run of a halt reads what the attempt before it recorded. Bound to this app and solution as the spec
     // names them: a new app has no id yet, and its unique name is the spec's.
-    const creations = openDashboardCreations({ workspaceDir: opts.workspaceDir, environment: opts.env, appUniqueName: spec.app ? appUniqueName(spec) : '', solutionUniqueName: sol && sol.uniqueName, warn: opts.warn });
+    const creations = stores.dashboardCreations.openDashboardCreations({ workspaceDir: opts.workspaceDir, environment: opts.env, appUniqueName: spec.app ? appUniqueName(spec) : '', solutionUniqueName: sol && sol.uniqueName, warn: opts.warn });
     // The create, publication and solution add of the plain dashboards this build creates, licensed only by the record entry its create pin writes
     // and reads back before the create leaves, under the build lease (lib/dashboard-plain-publication.js, lib/dashboard-create-journal.js).
-    const plainPub = openPlainDashboardPublication({ workspaceDir: applyWorkspaceOf(opts), environment: opts.env, appUniqueName: spec.app ? appUniqueName(spec) : '', solutionUniqueName: sol && sol.uniqueName, barrier: owed.barrier, dataverse: provision.dataverse, warn: opts.warn, markIncomplete, settle: opts.publicationSettle, buildLease: owed.buildLease, leaseOk: () => isBuildLeaseActive(owed.buildLease, applyWorkspaceOf(opts), appUniqueName(spec)), creations, members: (ids) => dashboardsInSolution(provision, sol.uniqueName, ids), add: (id) => provision.addSolutionComponent({ componentId: id, componentType: COMPONENT_TYPE.dashboard, solutionUniqueName: sol.uniqueName }), ...(callInputs.bound ? { ordinary: callInputs.bound.ordinary ? callInputs.bound.ordinary() : null, retained: (id, name) => (spec.dashboards || []).some((d) => isDeclaredDashboardOn(d) && dashboardNameKey(d.name) === dashboardNameKey(name)) || (bindingGroups && bindingGroups.store ? bindingGroups.store.snapshot().units() : []).some((u) => u.family === 'dashboard' && ([u.group && u.group.root && u.group.root.id, u.attempt && u.attempt.root && u.attempt.root.id, u.attempt && u.attempt.expected && u.attempt.expected.rootId].some((x) => x && String(x).replace(/[{}]/g, '').toLowerCase() === String(id).toLowerCase()) || [u.group && u.group.originalDeclaration && u.group.originalDeclaration.name, u.attempt && u.attempt.declaration && u.attempt.declaration.name].some((n) => typeof n === 'string' && n && dashboardNameKey(n) === dashboardNameKey(name)))) } : {}) });
+    const plainPub = openPlainDashboardPublication({ workspaceDir: leases.workspaceOf(opts), environment: opts.env, appUniqueName: spec.app ? appUniqueName(spec) : '', solutionUniqueName: sol && sol.uniqueName, barrier: owed.barrier, dataverse: provision.dataverse, warn: opts.warn, markIncomplete, settle: opts.publicationSettle, buildLease: owed.buildLease, leaseOk: () => leases.isBuildActive(owed.buildLease, leases.workspaceOf(opts), appUniqueName(spec)), creations, members: (ids) => dashboardsInSolution(provision, sol.uniqueName, ids), add: (id) => provision.addSolutionComponent({ componentId: id, componentType: COMPONENT_TYPE.dashboard, solutionUniqueName: sol.uniqueName }), ...(callInputs.bound ? { ordinary: callInputs.bound.ordinary ? callInputs.bound.ordinary() : null, retained: (id, name) => (spec.dashboards || []).some((d) => isDeclaredDashboardOn(d) && dashboardNameKey(d.name) === dashboardNameKey(name)) || (bindingGroups && bindingGroups.store ? bindingGroups.store.snapshot().units() : []).some((u) => u.family === 'dashboard' && ([u.group && u.group.root && u.group.root.id, u.attempt && u.attempt.root && u.attempt.root.id, u.attempt && u.attempt.expected && u.attempt.expected.rootId].some((x) => x && String(x).replace(/[{}]/g, '').toLowerCase() === String(id).toLowerCase()) || [u.group && u.group.originalDeclaration && u.group.originalDeclaration.name, u.attempt && u.attempt.declaration && u.attempt.declaration.name].some((n) => typeof n === 'string' && n && dashboardNameKey(n) === dashboardNameKey(name)))) } : {}) });
     // A declared dashboard (dashboards[].reconcile "declared", its flag on) is one managed group, settled and then published through
     // its own scope (lib/dashboard-reconcile.js) on every run, a run that changes nothing included: the publish step is also where
     // an earlier run's owed or uncertain publication of it is paid or confirmed. One create catalog for the run's declared

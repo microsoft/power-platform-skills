@@ -3,12 +3,7 @@
 
 const path = require('node:path');
 const { sha256 } = require('../../../engine/support/hash.js');
-const { recordPageCreation, completePendingCreations, creationIds } = require('../page-ownership-records.js');
 const { leftOnDiskWarning } = require('../../../engine/support/left-on-disk.js');
-// The pages lock: two files (one keyed without regard to case, one spelled as every earlier release spells it), each taken through the snapshot
-// lease's exclusive create-and-reclaim and reclaimed only from a build that is provably gone; and the build lease an apply holds outside it
-// (lib/app-operation-lease.js).
-const { acquireAppPagesLease, applyWorkspaceOf } = require('../app-operation-lease.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { formIdentityKey, statedPageBindings } = require('../../../engine/contract/app-spec.js');
 const { pagesStatingBindings } = require('../../../engine/features/pages/page-binding-targets.js');
@@ -57,6 +52,10 @@ const { setupWritesInPlace } = require('./pages-write-in-place.js');
 async function pagesPhase(callInputs, attemptState) {
   const pagesRun = { callInputs, attemptState };
   const { spec, opts, provision, phases, has } = callInputs;
+  // The workspace, the pages lock and the page creation records come from the writer's ports (engine/ports/writer.js): the pages lock is
+  // two files (one keyed without regard to case, one spelled as every earlier release spells it), each taken through the snapshot lease's
+  // exclusive create-and-reclaim and reclaimed only from a build that is provably gone.
+  const { leases, stores: { pageOwnership } } = callInputs.ports;
   pagesRun.phases = phases;
   pagesRun.provision = provision;
   pagesRun.opts = opts;
@@ -93,11 +92,11 @@ async function pagesPhase(callInputs, attemptState) {
     // (e.g. --from pages), there is nothing to upload against — HALT and require a FULL rerun. An app the app step left to this
     // phase to create has no id yet, by design: it is made below, once the pages exist.
     if (!result.created.app && !attemptState.createAppWithPages) throw new BuildHalt('pages phase requires the app (app-shell) in the same run — the app id is not carried across invocations. Re-run a FULL build (do not use --from pages).', { phase: 'pages', code: 'pages-requires-app', recoverable: false, retry: RETRY.NEVER });
-    const wsDir = applyWorkspaceOf(opts);
+    const wsDir = leases.workspaceOf(opts);
     // Advisory lease: acquired OUTSIDE the try so a failed acquire (pages-locked HALT) never triggers the
     // finally that would release a lease we never held. Correctness rests on the convergence spine, not this.
     // A lock a killed build left behind is released by this call, and `opts.warn` says so.
-    const lease = acquireAppPagesLease(wsDir, appUnique, { warn: opts.warn });
+    const lease = leases.acquirePages(wsDir, appUnique, { warn: opts.warn });
     let halted = null;
     try {
       // ── THREE AUTHORITIES (Identity · Existence · Membership) ─────────────────────────────────────
@@ -147,7 +146,7 @@ async function pagesPhase(callInputs, attemptState) {
         const records = [];
         for (const record of pendingRecords) {
           if (!pagesRun.ownership.created.some((r) => r.key === key && r.pageId === record.pageId)) { records.push(record); continue; }
-          try { completePendingCreations(opts.workspaceDir, appUnique, [record.pageId], opts.env); } catch (e) {
+          try { pageOwnership.completePendingCreations(opts.workspaceDir, appUnique, [record.pageId], opts.env); } catch (e) {
             if (typeof opts.warn === 'function') opts.warn(`page "${key}": the record of its create (${record.pageId}) could not be removed although the page was recorded as created (${e.message}); a later build removes it`);
           }
         }
@@ -175,8 +174,8 @@ async function pagesPhase(callInputs, attemptState) {
           continue;
         }
         try {
-          pagesRun.ownership.created.push(recordPageCreation(opts.workspaceDir, appUnique, key, record.pageId, page.name, opts.env));
-          completePendingCreations(opts.workspaceDir, appUnique, [record.pageId], opts.env);
+          pagesRun.ownership.created.push(pageOwnership.recordPageCreation(opts.workspaceDir, appUnique, key, record.pageId, page.name, opts.env));
+          pageOwnership.completePendingCreations(opts.workspaceDir, appUnique, [record.pageId], opts.env);
           adoptedPending.push({ key, pageId: record.pageId, name: page.name });
         } catch (e) {
           // `transient: false`, as for any creation receipt that cannot be saved: the build's re-run of a halt it takes for transient must not run on.
@@ -191,7 +190,7 @@ async function pagesPhase(callInputs, attemptState) {
         });
         throw new BuildHalt(`generative-page creation(s) that an earlier build started cannot be settled: ${why.join('; ')}. Look at the page(s) in the environment: delete the one that is not yours, or delete the "pending" record(s) named in ${path.join(path.resolve(opts.workspaceDir || '.'), 'page-ownership.pending.*.json')} for a page you have confirmed is not this app's, and re-run.`, { phase: 'pages', code: 'pages-identity-conflict', recoverable: false, retry: RETRY.NEVER });
       }
-      const createdIds = creationIds(pagesRun.ownership);
+      const createdIds = pageOwnership.creationIds(pagesRun.ownership);
       const storedNames = new Map();
       const nameReadErrors = [];
       const nameCandidates = [
@@ -573,7 +572,7 @@ async function pagesPhase(callInputs, attemptState) {
       const unDisposed = callInputs.bound && !ownGenpage ? await Promise.resolve().then(() => genpage.dispose()).then(() => null, (error) => ({ error })) : null;
       lease.release();
       if (unDisposed && !halted) throw unDisposed.error;
-      if (unDisposed) require('../../host/keep-primary.js').keepPrimary(halted.error, 'disposeFailure', unDisposed.error);
+      if (unDisposed) require('../../../engine/support/keep-primary.js').keepPrimary(halted.error, 'disposeFailure', unDisposed.error, callInputs.ports.diagnostics.line);
     }
   }
 }

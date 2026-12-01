@@ -2,9 +2,7 @@
 // The build's body behind sdk-build-entry.js: the build lease around an apply, and one attempt.
 // Moved from lib/sdk-build.js unchanged.
 
-// The pages lock: two files (one keyed without regard to case, one spelled as every earlier release spells it), each taken through the snapshot
-// lease's exclusive create-and-reclaim and reclaimed only from a build that is provably gone; and the build lease an apply holds outside it
-// (lib/app-operation-lease.js).
+// The build lease an apply holds is the lease port's (engine/ports/leases.js; on the local route lib/app-operation-lease.js).
 const { requireWriterPorts, requireWriterInvocation } = require('../../../engine/ports/writer.js');
 const { assertConfigurationCreatesClear } = require('../configuration-create-guard.js');
 const { PHASES } = require('../../../engine/support/stages.js');

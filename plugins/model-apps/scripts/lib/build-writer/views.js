@@ -2,10 +2,6 @@
 // The views phase: undeclared views and charts recovered, views, quick find and the default views' enrichment.
 // Moved from lib/sdk-build.js unchanged.
 
-// The pages lock: two files (one keyed without regard to case, one spelled as every earlier release spells it), each taken through the snapshot
-// lease's exclusive create-and-reclaim and reclaimed only from a build that is provably gone; and the build lease an apply holds outside it
-// (lib/app-operation-lease.js).
-const { applyWorkspaceOf } = require('../app-operation-lease.js');
 const { requireSuccessfulPush } = require('../entity-provision.js');
 const { createdViewIds } = require('../../../engine/managed/app-components.js');
 const { enrichTableDefaultViews } = require('../../../engine/features/views/default-view-enrich-step.js');
@@ -116,7 +112,7 @@ async function defaultViewEnrichmentPhase(callInputs, attemptState) {
       const marked = (err) => { const stopped = defaultViewStop(err, logical); return createdHere ? markFreshTable(stopped, logical) : stopped; };
       // The SDK call, how its answer is read and who publishes it: engine/features/views/default-view-enrich-step.js (typed SDK: always deferred and inspected).
       await runner.run('views', `enrich default views for ${logical}`, () => enrichTableDefaultViews(provision, logical, cols, {
-        authorViewIds, barrier: owed.barrier, defer: deferDefaultViewPublish, recordOwed, marked, requireSuccessfulPush, typed: typedOutcomesOf(provision), holds: typedOutcomesOf(provision) ? require('../default-view-holds.js').defaultViewHolds({ workspaceDir: applyWorkspaceOf(callInputs.opts), environment: callInputs.opts.env, apply: callInputs.apply }) : null, publishOne: (type, id, label) => tablePublication.one(type, id, logical, label, { observed: 'sdk-views-phase' }),
+        authorViewIds, barrier: owed.barrier, defer: deferDefaultViewPublish, recordOwed, marked, requireSuccessfulPush, typed: typedOutcomesOf(provision), holds: typedOutcomesOf(provision) ? callInputs.ports.stores.defaultViewHolds.defaultViewHolds({ workspaceDir: callInputs.ports.leases.workspaceOf(callInputs.opts), environment: callInputs.opts.env, apply: callInputs.apply }) : null, publishOne: (type, id, label) => tablePublication.one(type, id, logical, label, { observed: 'sdk-views-phase' }),
         managed: isRouted(logical) ? () => tablePublication.managed([logical], { phase: 'views', path: `default views of ${logical}`, observed: 'managed-views-phase' }) : null,
       }));
     }

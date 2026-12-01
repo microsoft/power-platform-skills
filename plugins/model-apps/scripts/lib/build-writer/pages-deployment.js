@@ -3,7 +3,6 @@
 // from pagesPhase (pages.js) unchanged; it awaits nothing while it runs (the async functions it declares run when the phase calls them), so what the
 // phase sends, and in what order, is the same.
 
-const { readPublishedPages, writePublishedPages, sameFileVersions } = require('../page-publish-records.js');
 const { pageComponent } = require('../../../engine/features/pages/solution.js');
 const { retryFrom } = require('../../../engine/transport/retry-policy.js');
 const { BuildHalt } = require('./common.js');
@@ -12,6 +11,8 @@ const { BuildHalt } = require('./common.js');
 // is put back on it as soon as it is declared.
 function setupPageDeployment(pagesRun) {
   const { opts, provision, sol, genpage, appUnique, keyToId, pagesJoinSolution, pagesInSolution } = pagesRun;
+  // The publish receipts come from the writer's ports (engine/ports/writer.js stores.pagePublish).
+  const { pagePublish } = pagesRun.callInputs.ports.stores;
       // `created`: a page this run has just made cannot already be a member, so it is added without the membership read.
       const pageIntoSolution = async (pageId, { created }) => {
         if (!pagesJoinSolution) return;
@@ -57,7 +58,7 @@ function setupPageDeployment(pagesRun) {
       // changed from elsewhere, renamed, or a workspace that is new or cleared — is "not known to be published", and is published. A page a changed-only run leaves alone keeps its entry; the entry of a page the spec
       // no longer binds is dropped when the next is written. A full rebuild of the release before pages went through the SDK re-uploaded and re-published every page; this is what spares an unchanged
       // page that, and what it cannot see is spelled out in the record's header.
-      const publishedPages = readPublishedPages(opts.workspaceDir, appUnique, opts.env);
+      const publishedPages = pagePublish.readPublishedPages(opts.workspaceDir, appUnique, opts.env);
       let publishRecordWarned = false;
       // The versions of every row a page's record vouches for, as one Map<row id, version> per page: its file rows (genpage.fileVersions) and its OWN row, keyed by the page's id (genpage.projectVersions). The name is in the
       // page's row and in none of its files, so a page renamed from elsewhere moves no file's version — the row's has to be read beside them. Map<page id, Map<row id, version> | null>: a page whose files or row could not be taken
@@ -99,7 +100,7 @@ function setupPageDeployment(pagesRun) {
           // The answer must carry the compiled output it read, and it must be the one the draft held: an answer that says nothing of it — a backend that did not compare the runtime — certifies nothing.
           if (copy.runtimeSha256 !== runtimeSha256) return null;
           const second = await readRowVersions([pageId]);
-          return second.ok && sameFileVersions(before, second.versions.get(pageId)) ? before : null;
+          return second.ok && pagePublish.sameFileVersions(before, second.versions.get(pageId)) ? before : null;
         } catch { return null; }
       };
       const rememberPublished = async (written, p, fields) => {
@@ -118,7 +119,7 @@ function setupPageDeployment(pagesRun) {
         }
         const bound = new Set(Array.from(keyToId.values(), (id) => String(id).toLowerCase()));
         try {
-          writePublishedPages(opts.workspaceDir, appUnique, opts.env, new Map([...publishedPages].filter(([id]) => bound.has(id))));
+          pagePublish.writePublishedPages(opts.workspaceDir, appUnique, opts.env, new Map([...publishedPages].filter(([id]) => bound.has(id))));
         } catch (e) {
           // Only a cache: the next build publishes the pages again, which is what it did before there was one. Said once, not once per page.
           if (!publishRecordWarned && typeof opts.warn === 'function') {
@@ -146,7 +147,7 @@ function setupPageDeployment(pagesRun) {
         }
         for (const id of recorded) {
           const entry = publishedPages.get(id);
-          if (sameFileVersions(entry.files, read.versions.get(id))) standing.set(id, entry.fingerprint);
+          if (pagePublish.sameFileVersions(entry.files, read.versions.get(id))) standing.set(id, entry.fingerprint);
         }
         return standing;
       };

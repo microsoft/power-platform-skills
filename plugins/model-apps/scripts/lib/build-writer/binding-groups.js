@@ -2,10 +2,6 @@
 // The ownership binding groups a build opens, and whether protected configuration is in play.
 // Moved from lib/sdk-build.js unchanged.
 
-// The pages lock: two files (one keyed without regard to case, one spelled as every earlier release spells it), each taken through the snapshot
-// lease's exclusive create-and-reclaim and reclaimed only from a build that is provably gone; and the build lease an apply holds outside it
-// (lib/app-operation-lease.js).
-const { applyWorkspaceOf } = require('../app-operation-lease.js');
 const { RETRY } = require('../../../engine/transport/retry-policy.js');
 const { openManagedContext, isStoreEnvironment, discoverManagedStore, ROW_FAMILIES } = require('../managed-bindings.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
@@ -21,11 +17,12 @@ const { BuildHalt } = require('./common.js');
 // trust stops it before any write: it is not an empty store and must not be published past. Only an apply against a target a store
 // can be kept for (an https origin; isStoreEnvironment), with an app and a solution to name it by, opens one; a dry run reads and
 // validates only. Answers { store, debt, absent } or null.
-function openBuildBindingGroups(spec, { apply, env, workspaceDir, appDir, barrier } = {}) {
+// `ports` are the writer's ports (engine/ports/writer.js): the workspace is the lease port's answer.
+function openBuildBindingGroups(spec, { apply, env, workspaceDir, appDir, barrier, ports } = {}) {
   const sol = spec && spec.solution;
   if (!apply || !spec.app || !sol || !sol.uniqueName || !isStoreEnvironment(env)) return null;
   try {
-    return openManagedContext({ workspaceDir: applyWorkspaceOf({ workspaceDir, appDir }), environment: env, appUniqueName: appUniqueName(spec), solutionUniqueName: sol.uniqueName, barrier: barrier || null });
+    return openManagedContext({ workspaceDir: ports.leases.workspaceOf({ workspaceDir, appDir }), environment: env, appUniqueName: appUniqueName(spec), solutionUniqueName: sol.uniqueName, barrier: barrier || null });
   } catch (err) {
     throw new BuildHalt(`the managed binding store of this app could not be read (${String((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}); the build stopped before writing anything. Keep this file as it is: it is the record of changes not yet proved and of publishes sent and not confirmed, and a build without it could publish them unproved. Never put back an older copy of it — a backup or a version-control copy, the build's own included, can miss a change or a publish sent after it was made. Only a copy known to hold this file's latest content may take its place (a link, for one, is replaced by the file it points to); when that cannot be known, keep the file and the workspace as they are and do not build, edit or tear down this app from them.`, { phase: 'preflight', code: 'managed-binding-store-unreadable', recoverable: false, retry: RETRY.NEVER, cause: err });
   }
@@ -40,13 +37,13 @@ function openBuildBindingGroups(spec, { apply, env, workspaceDir, appDir, barrie
 // has already loaded. It sends no request, creates no file and loads no protected module, so an App Spec without the opt-in whose
 // store holds no configuration row (or that has no store) builds exactly as before. A store it cannot read answers yes (fail closed):
 // the build then stops on that store before any write anyway (openBuildBindingGroups, managed-binding-store-unreadable).
-function protectedConfigurationInPlay(spec, { apply, env, workspaceDir, appDir } = {}) {
+function protectedConfigurationInPlay(spec, { apply, env, workspaceDir, appDir, ports } = {}) {
   if (!apply || !spec) return false;
   if (spec.configurationIdentity === 'stable-v1') return true;
   const sol = spec.solution;
   if (!spec.app || !sol || !sol.uniqueName || !isStoreEnvironment(env)) return false;
   try {
-    const found = discoverManagedStore({ workspaceDir: applyWorkspaceOf({ workspaceDir, appDir }), environment: env, appUniqueName: appUniqueName(spec), solutionUniqueName: sol.uniqueName });
+    const found = discoverManagedStore({ workspaceDir: ports.leases.workspaceOf({ workspaceDir, appDir }), environment: env, appUniqueName: appUniqueName(spec), solutionUniqueName: sol.uniqueName });
     return !found.absent && found.loaded.units().some((u) => ROW_FAMILIES.includes(u.family));
   } catch {
     return true;

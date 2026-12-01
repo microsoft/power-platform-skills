@@ -5,7 +5,6 @@
 const { manifestResourceName, buildManifest, serializeManifest, parseManifestBase64 } = require('../../../engine/features/pages/manifest.js');
 const { odataLit } = require('../../../engine/contract/odata.js');
 const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
-const { openUnconfirmedWebResources } = require('../web-resource-records.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
@@ -32,7 +31,7 @@ function defaultAppIconSvg(appName) {
 // A generated icon an earlier run created and could not confirm the publication of is written again by id
 // (writeOwnedWebResource), and is not looked up by name.
 async function ensureAppIcon(spec, created, deps) {
-  const { provision, sol, runner, unconfirmed = openUnconfirmedWebResources() } = deps;
+  const { provision, sol, runner, unconfirmed } = deps;
   const findByName = async (name) => {
     const rows = await provision.queryRecords('webresource', { select: ['webresourceid'], filter: `name eq '${odataLit(name)}'`, top: 1 });
     return rows && rows[0] && rows[0].webresourceid;
@@ -91,11 +90,11 @@ async function readPageManifest(provision, appUnique) {
 // optional eighth that only spares the add when the solution is proven to hold the manifest already (see
 // solution-membership.js). Every call goes through it, including the one that creates the manifest, which is
 // why a first build that deploys pages makes the membership read.
-// `unconfirmed` (optional ninth) is the run's record of the web resources whose publication could not be confirmed (lib/web-resource-records.js). A write
+// `unconfirmed` (the ninth) is the run's record of the web resources whose publication could not be confirmed (lib/web-resource-records.js). A write
 // the SDK could not confirm (WEB_RESOURCE_UNVERIFIED) is recorded and stops the step (keepUnconfirmedWebResource). The next run writes the manifest again
 // whenever its PUBLISHED copy — what readPageManifest reads, and `lastContent` is — is not what the run wants, by the id that read finds or, when no plain
 // read finds the row (a manifest created and never published), by the id the record holds; the name is never created again while the record holds it.
-async function persistPageManifest(provision, spec, keyToId, sol, appUnique, existingId, lastContent, solutionMembers, unconfirmed = openUnconfirmedWebResources()) {
+async function persistPageManifest(provision, spec, keyToId, sol, appUnique, existingId, lastContent, solutionMembers, unconfirmed) {
   const name = manifestResourceName(appUnique);
   const content = serializeManifest(buildManifest(spec, keyToId));
   const recordedId = unconfirmed.idOf(name);

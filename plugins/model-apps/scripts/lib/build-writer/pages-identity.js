@@ -3,7 +3,6 @@
 // pending creation records. Cut from pagesPhase (pages.js) unchanged; it awaits nothing while it runs (the async functions it declares run when the
 // phase calls them), so what the phase sends, and in what order, is the same.
 
-const { readPageOwnership, readPendingCreations } = require('../page-ownership-records.js');
 const { RETRY } = require('../../../engine/transport/retry-policy.js');
 const { BuildHalt } = require('./common.js');
 
@@ -11,6 +10,8 @@ const { BuildHalt } = require('./common.js');
 // is put back on it as soon as it is declared.
 function setupPageIdentity(pagesRun) {
   const { spec, opts, appUnique, enumd, sitemapIds, readId, text } = pagesRun;
+  // The page creation records come from the writer's ports (engine/ports/writer.js stores.pageOwnership).
+  const { pageOwnership } = pagesRun.callInputs.ports.stores;
       pagesRun.manifestId = readId;
       pagesRun.lastManifestContent = text;
 
@@ -29,7 +30,7 @@ function setupPageIdentity(pagesRun) {
       const placed = new Set(sitemapIds.map((id) => String(id).toLowerCase()));
       pagesRun.placed = placed;
       pagesRun.ownership = undefined;
-      try { pagesRun.ownership = readPageOwnership(opts.workspaceDir, appUnique, opts.env); } catch (e) {
+      try { pagesRun.ownership = pageOwnership.readPageOwnership(opts.workspaceDir, appUnique, opts.env); } catch (e) {
         // `retry: NEVER`: a record on the maker's disk that cannot be read; its path — in the maker's folder — is in the message and in the error beneath, and nothing a run again does reads it.
         throw new BuildHalt(`could not read local page creation receipts (${e.message}); refusing to bind off-sitemap ids`, { phase: 'pages', code: 'pages-identity-conflict', recoverable: false, retry: RETRY.NEVER });
       }
@@ -60,7 +61,7 @@ function setupPageIdentity(pagesRun) {
       const pendingConflicts = [];
       pagesRun.pendingConflicts = pendingConflicts;
       pagesRun.pendingByKey = undefined;
-      try { pagesRun.pendingByKey = readPendingCreations(opts.workspaceDir, appUnique, opts.env); } catch (e) {
+      try { pagesRun.pendingByKey = pageOwnership.readPendingCreations(opts.workspaceDir, appUnique, opts.env); } catch (e) {
         throw new BuildHalt(`could not read local records of page creations that were started (${e.message}); refusing to create pages past a record this build cannot read`, { phase: 'pages', code: 'pages-identity-conflict', recoverable: false, retry: RETRY.NEVER });
       }
 }

@@ -192,7 +192,7 @@ function setupFeatureState(run) {
   run.sol = sol;
   // The managed binding store: the handle the CLI opened (opts.bindingGroups) is reused, never a second writer; a direct call opens
   // its own (openBuildBindingGroups).
-  const bindingGroups = opts.bindingGroups || openBuildBindingGroups(spec, { ...opts, barrier: owed.barrier });
+  const bindingGroups = opts.bindingGroups || openBuildBindingGroups(spec, { ...opts, barrier: owed.barrier, ports: run.ports });
   run.bindingGroups = bindingGroups;
   // The client's workflow effect gate (the engine lease's workflow port, which binds only the store its owner latched; the test
   // seam's old host hands lib/deferred-workflow-gate.js) is bound to this store when the spec declares one, or the store already holds a workflow effect: an earlier run's

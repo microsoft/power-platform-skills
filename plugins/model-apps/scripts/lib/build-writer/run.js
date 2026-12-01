@@ -17,7 +17,6 @@ const {
 } = require('../../../engine/contract/ai-app-settings.js');
 const { resolveAppModuleId, proveAppOverride } = require('../ai-app-settings.js');
 const { noteAppPublishLock } = require('../../../engine/features/app/app-publication-policy.js');
-const { openUnconfirmedWebResources } = require('../web-resource-records.js');
 const { RETRY, refusal } = require('../../../engine/transport/retry-policy.js');
 const { describeWithheld } = require('../publication-barrier.js');
 const { createFeatureSettlement, refusal: featureRefusal } = require('../../../engine/contract/declared-reconcile.js');
@@ -341,7 +340,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   // spec's web resources and the generated app icon are written again by id when they are in it, and the page manifest is written again by its id where
   // its published copy is not what the run wants (kept where it is: persistPageManifest). One per run of the phases, so the
   // build's own re-run of a halt reads what the attempt before it recorded.
-  const unconfirmedWebResources = openUnconfirmedWebResources({ workspaceDir: opts.workspaceDir, environment: opts.env, warn: opts.warn });
+  const unconfirmedWebResources = ports.stores.webResources.openUnconfirmedWebResources({ workspaceDir: opts.workspaceDir, environment: opts.env, warn: opts.warn });
   run.unconfirmedWebResources = unconfirmedWebResources;
 
   // ADO 6691114: a view-filter label the environment already shows to be wrong stops the build here, before it
