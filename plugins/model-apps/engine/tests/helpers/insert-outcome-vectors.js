@@ -134,6 +134,29 @@ function scriptedSeeder(script) {
 const ID = (n) => `0000000${n}-aaaa-4bbb-8ccc-${String(n).padStart(12, 'd')}`;
 const EMPTY = '00000000-0000-0000-0000-000000000000';
 
+// One scenario of SCENARIOS (or of the edges below) through sampleInsertStep, wave by wave, with the rows named `names`.
+async function runScenario(outcome, s, names) {
+  const run = scriptedSeeder(s.waves.map(([, step]) => step));
+  const seeded = s.seeded ? seededWith(s.seeded) : null;
+  const step = outcome.sampleInsertStep(run.seeder, {
+    table: 'contoso_thing', matchOn: s.matchOn, rowNames: names,
+    ...(s.counting ? { bulkSends: run.bulkSends } : {}),
+    seeded, ids: s.ids ? () => ['id-reader'] : null,
+  });
+  const waves = [];
+  for (const [indexes, scripted] of s.waves) {
+    try {
+      const got = await step.insert({ table: 'contoso_thing', rows: indexes.length }, { wave: waves.length }, indexes);
+      waves.push({ ok: plain(got) });
+    } catch (e) {
+      waves.push({ threw: thrown(e, scripted.throw) });
+      break;
+    }
+  }
+  return { waves, calls: run.calls, seeded: seeded ? [...seeded.done.keys()] : null };
+}
+const seededWith = (entries) => ({ environment: ORG, done: new Map(entries.map(([t, ids]) => [JSON.stringify([ORG, t]), () => ids])) });
+
 async function stepVectors(outcome, evidence) {
   const out = [];
   const reset = connectionError(evidence, { url: URLS.namespaced, status: 0, words: 'Request failed: socket hang up', causeCode: 'ECONNRESET' });
@@ -141,7 +164,6 @@ async function stepVectors(outcome, evidence) {
   const refused400 = connectionError(evidence, { url: URLS.namespaced, status: 400, words: 'Bad row.' });
   const read503 = connectionError(evidence, { url: URLS.entitySet, status: 503, words: 'Busy.' });
   const names = ['Alpha', 'Beta', '', 'Delta'];
-  const seededWith = (entries) => ({ environment: ORG, done: new Map(entries.map(([t, ids]) => [JSON.stringify([ORG, t]), () => ids])) });
   // [label, { matchOn, script (per wave: { indexes, step }), counting, seeded, ids }]
   const SCENARIOS = [
     ['keyless ok', { waves: [[[0, 1, 2, 3], { ids: [ID(1), ID(2), ID(3), ID(4)], leaves: true }]], counting: true }],
@@ -173,26 +195,7 @@ async function stepVectors(outcome, evidence) {
     ['keyed waves found then reset', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(2)] }], [[2, 3], { throw: reset, leaves: true }]], counting: true }],
     ['keyed waves sent then dns', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(2)], leaves: true }], [[2, 3], { throw: dns }]], counting: true }],
   ];
-  for (const [label, s] of SCENARIOS) {
-    const run = scriptedSeeder(s.waves.map(([, step]) => step));
-    const seeded = s.seeded ? seededWith(s.seeded) : null;
-    const step = outcome.sampleInsertStep(run.seeder, {
-      table: 'contoso_thing', matchOn: s.matchOn, rowNames: names,
-      ...(s.counting ? { bulkSends: run.bulkSends } : {}),
-      seeded, ids: s.ids ? () => ['id-reader'] : null,
-    });
-    const waves = [];
-    for (const [indexes, scripted] of s.waves) {
-      try {
-        const got = await step.insert({ table: 'contoso_thing', rows: indexes.length }, { wave: waves.length }, indexes);
-        waves.push({ ok: plain(got) });
-      } catch (e) {
-        waves.push({ threw: thrown(e, scripted.throw) });
-        break;
-      }
-    }
-    out.push([label, { waves, calls: run.calls, seeded: seeded ? [...seeded.done.keys()] : null }]);
-  }
+  for (const [label, s] of SCENARIOS) out.push([label, await runScenario(outcome, s, names)]);
   // reuseSeededThisRun: a keyless table this invocation proved it inserted is skipped, its ids reused.
   for (const [label, seeded, table] of [
     ['reuse hit', seededWith([['contoso_thing', [ID(1)]]]), 'Contoso_Thing'],
@@ -209,8 +212,42 @@ async function stepVectors(outcome, evidence) {
   return out;
 }
 
+// Edges recorded after the first golden, from the same unchanged module: the undici timeouts behind a status-0 failure, the maker's
+// words when more than ten rows (or only unnamed rows) may have been written, a keyed wave the SDK found without sending whose ids are
+// short or blank, and a keyless insert whose second wave is refused outright after the first was written.
+async function edgeVectors(outcome, evidence) {
+  const out = [];
+  for (const [label, causeCode, words] of [
+    ['headersTimeout', 'UND_ERR_HEADERS_TIMEOUT', 'Request failed: Headers Timeout Error'],
+    ['bodyTimeout', 'UND_ERR_BODY_TIMEOUT', 'Request failed: Body Timeout Error'],
+    ['socketUndici', 'UND_ERR_SOCKET', 'Request failed: other side closed'],
+  ]) {
+    for (const sent of [false, true]) {
+      let result;
+      try { result = plain(outcome.bulkInsertOutcomeUnknown(connectionError(evidence, { url: URLS.namespaced, status: 0, words, causeCode, mark: null }), sent ? { sent: true } : undefined)); } catch (e) { result = { threw: thrown(e) }; }
+      out.push([`namespaced 0 ${label} sent=${sent}`, result]);
+    }
+  }
+  const reset = connectionError(evidence, { url: URLS.namespaced, status: 0, words: 'Request failed: socket hang up', causeCode: 'ECONNRESET' });
+  const refused400 = connectionError(evidence, { url: URLS.namespaced, status: 400, words: 'Bad row.' });
+  const many = Array.from({ length: 12 }, (_, i) => `Row ${i + 1}`);
+  const all = Array.from({ length: 12 }, (_, i) => i);
+  for (const [label, s, names] of [
+    ['keyless reset twelve names', { waves: [[all, { throw: reset, leaves: true }]], counting: true }, many],
+    ['keyless reset eleven of twelve named', { waves: [[all, { throw: reset, leaves: true }]], counting: true }, [...many.slice(0, 11), '']],
+    ['keyless reset all blank names', { waves: [[[0, 1, 2], { throw: reset, leaves: true }]], counting: true }, ['', '  ', '']],
+    ['keyless reset no names', { waves: [[[0, 1], { throw: reset, leaves: true }]], counting: true }, []],
+    ['keyed found nothing sent short', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1)] }]], counting: true }, ['Alpha', 'Beta']],
+    ['keyed found nothing sent blank', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: ['', null] }]], counting: true }, ['Alpha', 'Beta']],
+    ['keyed found nothing sent no createdIds', { matchOn: 'contoso_code', waves: [[[0, 1], { out: {} }]], counting: true }, ['Alpha', 'Beta']],
+    ['keyless waves second 400', { waves: [[[0, 1], { ids: [ID(1), ID(2)], leaves: true }], [[2, 3], { throw: refused400, leaves: true }]], counting: true }, ['Alpha', 'Beta', 'Gamma', 'Delta']],
+    ['keyless waves second 400 not counted', { waves: [[[0, 1], { ids: [ID(1), ID(2)], leaves: true }], [[2, 3], { throw: refused400 }]], counting: false }, ['Alpha', 'Beta', 'Gamma', 'Delta']],
+  ]) out.push([label, await runScenario(outcome, s, names)]);
+  return out;
+}
+
 async function insertOutcomeVectors(outcome, evidence) {
-  return { outcome: outcomeVectors(outcome, evidence), steps: await stepVectors(outcome, evidence) };
+  return { outcome: outcomeVectors(outcome, evidence), steps: await stepVectors(outcome, evidence), edges: await edgeVectors(outcome, evidence) };
 }
 
 module.exports = { insertOutcomeVectors };

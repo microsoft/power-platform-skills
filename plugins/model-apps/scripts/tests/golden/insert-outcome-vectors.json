@@ -3552,5 +3552,374 @@
     "records": {}
    }
   ]
+ ],
+ "edges": [
+  [
+   "namespaced 0 headersTimeout sent=false",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "namespaced 0 headersTimeout sent=true",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "namespaced 0 bodyTimeout sent=false",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "namespaced 0 bodyTimeout sent=true",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "namespaced 0 socketUndici sent=false",
+   {
+    "timedOut": false
+   }
+  ],
+  [
+   "namespaced 0 socketUndici sent=true",
+   {
+    "timedOut": false
+   }
+  ],
+  [
+   "keyless reset twelve names",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 12 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Row 1', 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6', 'Row 7', 'Row 8', 'Row 9', 'Row 10' and 2 more. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 12
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless reset eleven of twelve named",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 12 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Row 1', 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6', 'Row 7', 'Row 8', 'Row 9', 'Row 10' and 2 more. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 12
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless reset all blank names",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 3 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named '  ' and 2 more. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 3
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless reset no names",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and count its rows. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed found nothing sent short",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1"
+        ]
+       }
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed found nothing sent blank",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "",
+         null
+        ]
+       }
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed found nothing sent no createdIds",
+   {
+    "waves": [
+     {
+      "ok": {}
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless waves second 400",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2"
+        ]
+       }
+      }
+     },
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The sample rows for contoso_thing were inserted in parts, and a part after the first failed (HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Bad row.). The 2 row(s) of the earlier parts are in the contoso_thing table, and they have no key a re-run can match them by, so the build stops here. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     },
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 1
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless waves second 400 not counted",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2"
+        ]
+       }
+      }
+     },
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The sample rows for contoso_thing were inserted in parts, and a part after the first failed (HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Bad row.). The 2 row(s) of the earlier parts are in the contoso_thing table, and they have no key a re-run can match them by, so the build stops here. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     },
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 1
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ]
  ]
 }
