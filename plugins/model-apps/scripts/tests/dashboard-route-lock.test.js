@@ -90,7 +90,7 @@ async function receiptedCreate() {
     pinCreate: (o) => { trace.push('pinCreate'); const pin = w.barrier.pinCreate(o); const release = pin.release; pin.release = () => { trace.push('pin.release'); release(); }; return pin; },
   });
   const observer = traced(w.observer, trace, [], {
-    withDashboardCreateReceipt: (o, fn) => { trace.push('withDashboardCreateReceipt'); receipts.push(o); return w.observer.withDashboardCreateReceipt(o, fn); },
+    withDashboardReceiptView: (o, push) => { trace.push('withDashboardReceiptView'); receipts.push(o); return w.observer.withDashboardReceiptView(o, push); },
   });
   runs.length = 0;
   const d = declared([{ key: 'open', type: 'list', view: 'Open cases' }]);
@@ -104,7 +104,7 @@ test('the receipted create of a declared dashboard: its draft and the body it se
   assert.equal(out.id, catalogFor(d).identityFor('dashboard', 'ops').derivedId);
   assert.equal(out.id, ID);
   assert.deepEqual(trace, [
-    EXISTS, 'markSending', 'noteDashboardCreateDraft', 'pinCreate', 'withDashboardCreateReceipt', 'noteDashboardCreateDispatch', CREATE,
+    EXISTS, 'markSending', 'noteDashboardCreateDraft', 'pinCreate', 'withDashboardReceiptView', 'noteDashboardCreateDispatch', CREATE,
     'noteDashboardCreateAnswer', 'pin.release', EXISTS, SAVED_FULL, EXISTS, SAVED, PUBLISHED, 'noteSaved', 'commitGroup', 'release',
   ]);
   assert.equal(notes.length, 1);

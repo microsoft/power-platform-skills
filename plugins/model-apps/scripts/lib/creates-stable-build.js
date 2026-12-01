@@ -233,14 +233,14 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
     // answered unsent from then on, never sent after the pin it was admitted under was released.
     runScoped: (request, execute) => runCreate(request, execute, (own, work) => work(), (own) => (ids) => execute(ids, Object.freeze({ materialised: (a) => materialised(a, own), push: (k, i, fn) => (own.ended ? Promise.reject(coded('RUN_SCOPE_ENDED', `${k} ${i}: the push was not sent: the create it was handed to has ended`)) : trackPush(own, k, i, port.push(k, i, fn, own))) })), true),
     materialised: (args) => materialised(args),
-    // The push of a view create an apply witnesses (`witnesses`): run in the send observer's receipt scope as a view refusal witness
-    // (managed-feature-contract.js withDashboardCreateReceipt, kind 'view'), so a service protection 429 to its own pinned create is
+    // The push of a view create an apply witnesses (`witnesses`): `fn(view)` sends through that view of the SDK, scoped as a view refusal
+    // witness (managed-feature-contract.js withDashboardReceiptView, kind 'view'), so a service protection 429 to its own pinned create is
     // noted not started on its own window alone. Any other push is `fn()` as it is.
     // `createRun`: the create's own scope on the explicit route (runScoped), which then alone decides; else the ambient one.
     push: (kind, id, fn, createRun) => {
       const w = witnesses.get(draftKey(kind, id));
       const own = createRun !== undefined ? createRun : createRuns.getStore();
-      return w && w.bodySha256 && own && own.wants.has(draftKey(kind, id)) ? w.observer.withDashboardCreateReceipt({ token: w.token, sendEpoch: w.sendEpoch, rootId: id, bodySha256: w.bodySha256 }, fn, 'view') : fn();
+      return w && w.bodySha256 && own && own.wants.has(draftKey(kind, id)) ? w.observer.withDashboardReceiptView({ token: w.token, sendEpoch: w.sendEpoch, rootId: id, bodySha256: w.bodySha256 }, fn, 'view') : fn();
     },
     // The draft a proved refused create left at `id` (acceptRefusal), pushed again in place of a new one; null for any other create.
     kept: (kind, id) => (refusedHeld.size ? refusal().keptRefusedDraft(sdk, refusedHeld, kind, id) : null),

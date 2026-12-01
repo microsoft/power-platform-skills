@@ -491,6 +491,51 @@ test('stable create runs: the declared reconcile hands each create its own pin s
   assert.equal(await bound(V.A, 'Later'), 204, 'the pin ended with its create');
 });
 
+// The build's receipted dashboard create (dashboard-reconcile.js createReceipted) pushes through `view(sdk)` handed by
+// withDashboardReceiptView, and its SDK is solution-bound when the spec names a solution. Each SDK derived from that view — the
+// view itself, its `withTransport` child, its solution-free client, a view of the SDK's own client — still sends the exact create
+// as the receipt's: noted dispatch then answer, as the ambient push of the old code did through the same SDK. A create sent through
+// the view once its push is over is answered unsent.
+test('dashboard create receipt over a view: a create through a solution-bound SDK, and every SDK derived from its view, is the receipt\'s, as the ambient push was', async () => {
+  const F = require('../lib/managed-feature-contract.js');
+  const { transferRequestScope } = require(RS);
+  const make = () => {
+    const notes = [];
+    const socket = [];
+    const observer = F.createAttemptSendObserver();
+    const send = observer.wrap(async (req) => { socket.push((req.headers || {})['MSCRM.SolutionUniqueName'] || null); return { statusCode: 204, headers: {}, body: '' }; });
+    const post = async (url, body, options = {}) => {
+      const res = await send(transferRequestScope(options, { method: 'POST', url, headers: { ...(options.headers || {}) }, body: JSON.stringify(body) }));
+      return { status: res.statusCode, headers: res.headers, body: undefined };
+    };
+    const unused = async () => { throw new Error('not used'); };
+    const httpClient = { post, get: unused, delete: unused, patch: unused, put: unused, postRaw: unused, patchRaw: unused };
+    const sdk = require('../lib/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
+    const store = { noteDashboardCreateDispatch(token) { notes.push(['dispatch', token]); return { dispatchToken: `d-${token}` }; }, noteDashboardCreateAnswer(token) { notes.push(['answer', token]); } };
+    const receipt = (token) => ({ store, token, sendEpoch: 1, rootId: FORM.A, bodySha256: sha('A') });
+    return { notes, socket, observer, sdk, receipt };
+  };
+  const derived = {
+    view: (v, sdk) => v(sdk).dataverse,
+    child: (v, sdk) => v(sdk).withTransport((t) => t).dataverse,
+    unbound: (v, sdk) => v(sdk).dataverse.withoutSolution(),
+    client: (v, sdk) => v(sdk.dataverse),
+  };
+  const w = make();
+  let kept = null;
+  for (const [kind, of] of Object.entries(derived)) {
+    await w.observer.withDashboardReceiptView(w.receipt(kind), async (v) => { kept = of(v, w.sdk); await kept.post('/systemforms', formBody('A')); });
+  }
+  assert.deepEqual(w.notes, Object.keys(derived).flatMap((k) => [['dispatch', k], ['answer', k]]), 'each create is its receipt\'s');
+  assert.deepEqual(w.socket, ['Contoso', 'Contoso', null, 'Contoso']);
+  await settled(kept.post('/systemforms', formBody('A')));
+  assert.deepEqual([w.socket.length, w.notes.length], [4, 8], 'the receipt ended with its push: a later create through its view is answered unsent, noted nowhere');
+  // The old code: the same create pushed through the solution-bound SDK itself, inside the ambient receipt.
+  const old = make();
+  await old.observer.withDashboardCreateReceipt(old.receipt('view'), () => old.sdk.dataverse.post('/systemforms', formBody('A')));
+  assert.deepEqual([old.notes, old.socket], [w.notes.slice(0, 2), w.socket.slice(0, 1)], 'the same requests and notes as the ambient push');
+});
+
 test('the ambient carrier keeps two interleaved runs apart on Node, and refuses an enter on a host without one', async () => {
   const { ambient } = require('../host/ambient-context.js');
   const store = new ambient.Store();

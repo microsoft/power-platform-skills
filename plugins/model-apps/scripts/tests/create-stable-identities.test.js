@@ -93,6 +93,17 @@ const viewsAndCharts = (s, o) => runSdkBuild(s, { ...o, phases: ['views', 'chart
 
 const creates = (r, collection) => r.writes.filter((c) => c.method === 'POST' && c.path.startsWith(`/${collection}`));
 
+// Run `before(type, id)` ahead of every push of `sdk` and of each view derived from it (sdk.withTransport): a witnessed view create
+// is pushed through a receipt-scoped view of the build's SDK (managed-feature-contract.js withDashboardReceiptView), not the SDK
+// itself, so a hook on the SDK alone would miss it. The hook sees the same pushes, in the same order, either way.
+function hookPush(sdk, before) {
+  const push = sdk.pushArtifact.bind(sdk);
+  sdk.pushArtifact = async (type, id, ...args) => { await before(type, id); return push(type, id, ...args); };
+  const derive = sdk.withTransport;
+  if (typeof derive === 'function') sdk.withTransport = (...args) => hookPush(derive.apply(sdk, args), before);
+  return sdk;
+}
+
 // Everything a build's stop says: its message, its causes and the findings it carries, as one text.
 function chainText(err) {
   const out = [];
@@ -1288,15 +1299,13 @@ for (const kind of ['view', 'chart']) {
       const observer = createAttemptSendObserver();
       const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient: gatedClient(org, barrier, observer) });
       await sdk.initWorkspace();
-      const push = sdk.pushArtifact.bind(sdk);
       let edited = false;
-      sdk.pushArtifact = async (type, artifactId, ...args) => {
+      hookPush(sdk, async (type, artifactId) => {
         if (type === kind && normalize(artifactId) === normalize(id) && !edited) {
           edited = true;
           await editElsewhere(dir, org, id, field, edit);
         }
-        return push(type, artifactId, ...args);
-      };
+      });
       const first = await build(org, dir, only(), { sdk, publicationBarrier: barrier, sendObserver: observer });
       assert.equal(edited, true);
       assert.equal(creates(first, collection).length, 0, 'the edited draft never reaches the service');
@@ -1327,9 +1336,8 @@ for (const kind of ['view', 'chart']) {
     const transmitted = [];
     const patch = org.httpClient.patch.bind(org.httpClient);
     org.httpClient.patch = async (...args) => { transmitted.push(args); return patch(...args); };
-    const push = sdk.pushArtifact.bind(sdk);
     let saved = false;
-    sdk.pushArtifact = async (type, artifactId, ...args) => {
+    hookPush(sdk, async (type, artifactId) => {
       if (type === kind && normalize(artifactId) === normalize(id) && !saved) {
         await assert.rejects(withAppBuildLease({ workspaceDir: dir, appUniqueName: appUniqueName(only()) }, () => assert.fail('another build must not enter')), { code: 'build-locked' });
         const editor = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient: org.httpClient });
@@ -1338,8 +1346,7 @@ for (const kind of ['view', 'chart']) {
         await editor.updateElement(kind, id, '/name', 'Maker edit after an independent save');
         saved = true;
       }
-      return push(type, artifactId, ...args);
-    };
+    });
     const r = await build(org, dir, only(), { sdk, publicationBarrier: barrier, sendObserver: observer });
     org.httpClient.patch = patch;
     assert.equal(saved, true);
@@ -1363,17 +1370,15 @@ for (const kind of ['view', 'chart']) {
     const observer = createAttemptSendObserver();
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient: gatedClient(org, barrier, observer) });
     await sdk.initWorkspace();
-    const push = sdk.pushArtifact.bind(sdk);
     let edited = false;
-    sdk.pushArtifact = async (type, artifactId, ...args) => {
+    hookPush(sdk, async (type, artifactId) => {
       if (type === kind && normalize(artifactId) === normalize(id) && !edited) {
         edited = true;
         const editor = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient: org.httpClient });
         await editor.initWorkspace();
         await editor.updateElement(kind, id, '/description', edit);
       }
-      return push(type, artifactId, ...args);
-    };
+    });
     const first = await build(org, dir, spec, { sdk, publicationBarrier: barrier, sendObserver: observer });
     assert.match(String(first.err && first.err.message), /create-local-draft-changed/);
     const said = chainText(first.err);

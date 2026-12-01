@@ -1394,7 +1394,7 @@ async function applyDashboard(s, r, { token = null, sendEpoch = null } = {}, eng
 function receiptable(s, token, sendEpoch) {
   const observer = s.sendObserver;
   const barrier = s.barrier;
-  return !!(observer && typeof observer.withDashboardCreateReceipt === 'function' && observer.installed
+  return !!(observer && typeof observer.withDashboardReceiptView === 'function' && observer.installed
     && barrier && typeof barrier.pinCreate === 'function' && typeof barrier.gatesTransport === 'function' && barrier.gatesTransport()
     && typeof token === 'string' && token && Number.isSafeInteger(sendEpoch) && sendEpoch > 0);
 }
@@ -1407,7 +1407,7 @@ function receiptable(s, token, sendEpoch) {
  *   2. the body the SDK's push sends for that draft is worked out without sending it (create-request-body.js);
  *   3. the draft's and the body's hashes are recorded on the attempt (noteDashboardCreateDraft) before the POST;
  *   4. the create POST is pinned to exactly that body (a different body is refused with no request sent) and sent inside
- *      the observer's receipt scope, which records its dispatch before it leaves and the service's answer before the SDK
+ *      the observer's receipt scope (a view of the SDK, withDashboardReceiptView), which records its dispatch before it leaves and the service's answer before the SDK
  *      sees it. A store failure there is raised as itself after the push, never read as the push's own outcome.
  */
 async function createReceipted(s, r, { token, sendEpoch }, wire) {
@@ -1429,7 +1429,7 @@ async function createReceipted(s, r, { token, sendEpoch }, wire) {
   const pin = barrier.pinCreate({ collection: 'systemforms', idField: 'formid', id, matches: (b) => canonicalJson(b) === want });
   let pushed;
   try {
-    pushed = await (runReceipt ? runReceipt((f) => pushChecked(f, KIND, id)) : s.sendObserver.withDashboardCreateReceipt({ store, token, sendEpoch, rootId: id, bodySha256 }, () => pushChecked(sdk, KIND, id)));
+    pushed = await (runReceipt ? runReceipt((f) => pushChecked(f, KIND, id)) : s.sendObserver.withDashboardReceiptView({ store, token, sendEpoch, rootId: id, bodySha256 }, (view) => pushChecked(view(sdk), KIND, id)));
   } finally {
     pin.release();
   }

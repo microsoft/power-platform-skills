@@ -717,6 +717,12 @@ function createAttemptSendObserver() {
     }
     return { store: kind ? null : store, token, sendEpoch, rootId: root, bodySha256, error: null, view: kind === 'view', observer: self };
   };
+  // A checked receipt opened as a run's facets: `end()` ends it (a mutation sent later through its view is answered unsent) and
+  // throws the receipt store's error, as withDashboardCreateReceipt does once its push is over.
+  const receiptFacets = (checked) => {
+    const scope = Lifetime.open(checked);
+    return Object.freeze({ facets: Object.freeze({ [RECEIPT_FACET]: scope }), end() { Lifetime.end(scope); if (scope.error) throw scope.error; } });
+  };
   return {
     get installed() { return installed; },
     wrap(transport = require('./dataverse-auth.js').makeRequest) {
@@ -789,8 +795,17 @@ function createAttemptSendObserver() {
      * unsent — and throws the receipt store's error as withDashboardCreateReceipt does then.
      */
     dashboardReceiptFacets(receipt = {}, kind) {
-      const scope = Lifetime.open(receiptScope(receipt, kind, true, 'dashboardReceiptFacets', ' and the body hash are required'));
-      return Object.freeze({ facets: Object.freeze({ [RECEIPT_FACET]: scope }), end() { Lifetime.end(scope); if (scope.error) throw scope.error; } });
+      return receiptFacets(receiptScope(receipt, kind, true, 'dashboardReceiptFacets', ' and the body hash are required'));
+    },
+    /**
+     * withDashboardCreateReceipt over a view, nothing ambient: `push(view)` sends through `view(sdk or client)`, scoped with the
+     * receipt's facets (dashboardReceiptFacets, run-scope-gates.js scopedView, so an SDK derived from that view keeps them). The
+     * receipt ends once the push has returned or thrown, and its store's error is thrown then, over the push's own, as
+     * withDashboardCreateReceipt's is: the store's refusal is what stopped the push, and it is the error the build reports.
+     */
+    async withDashboardReceiptView(receipt = {}, push, kind) {
+      const run = receiptFacets(receiptScope(receipt, kind, typeof push === 'function', 'withDashboardReceiptView', ', the body hash and the push are required'));
+      try { return await push((target) => scopedView(target, run.facets)); } finally { run.end(); }
     },
     /**
      * Open the send window of the attempt `token` in `store`, under the `epoch` its markSending answered (fenced: a

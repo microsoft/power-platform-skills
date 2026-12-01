@@ -62,7 +62,7 @@ function tappedWire(wire, trace) {
 
 // The send observer, with its window opened, closed and ended pushed to `trace` (and its receipt scope, when named).
 function tracedObserver(observer, trace) {
-  return traced(observer, trace, ['withDashboardCreateReceipt'], {
+  return traced(observer, trace, ['withDashboardReceiptView'], {
     open: (store, token, epoch) => {
       trace.push('open');
       const w = observer.open(store, token, epoch);
@@ -279,7 +279,7 @@ test('the receipted create of a new dashboard: its draft and body recorded, its 
   const create = s.trace.indexOf('POST systemforms');
   assert.ok(create > 0, 'the create reached the wire');
   assert.deepEqual(s.trace.filter((x) => !/^(PATCH|POST|PUT|DELETE) /.test(x) || x === 'POST systemforms'), [
-    'markSending', 'open', 'noteDashboardCreateDraft', 'pinCreate', 'withDashboardCreateReceipt', 'noteDashboardCreateDispatch', 'POST systemforms',
+    'markSending', 'open', 'noteDashboardCreateDraft', 'pinCreate', 'withDashboardReceiptView', 'noteDashboardCreateDispatch', 'POST systemforms',
     'noteDashboardCreateAnswer', 'pin.release', 'close', 'noteSaved', 'commitGroup', 'end', 'release',
   ]);
 });

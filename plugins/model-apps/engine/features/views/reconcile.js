@@ -337,7 +337,7 @@ async function applyViewCreate(plan, sdk, ctx, result) {
     // the pin scope travels with them, not in an ambient store. Without one, the context's port's own steps, as always.
     const own = create || ctx.creates;
     if (own && typeof own.materialised === 'function') await own.materialised({ kind: 'view', id, artifact: art });
-    return pushChecked(own && typeof own.push === 'function' ? { pushArtifact: (k, i) => own.push(k, i, () => sdk.pushArtifact(k, i)) } : sdk, 'view', id);
+    return pushChecked(own && typeof own.push === 'function' ? { pushArtifact: (k, i) => own.push(k, i, (view) => (view ? view(sdk) : sdk).pushArtifact(k, i)) } : sdk, 'view', id);
   });
   const id = created.id ? normalizeGuid(created.id) || String(created.id) : null;
   if (created.status === 'created' || created.status === 'matched') {
