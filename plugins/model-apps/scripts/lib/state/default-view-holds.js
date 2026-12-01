@@ -65,13 +65,21 @@ function createDefaultViewHolds(ports) {
   function recordDefaultViewHold(workspaceDir, environment, logical, ids) {
     const root = workspaceRoot(workspaceDir, true);
     const file = files.join(root, FILE);
-    const key = environmentFingerprint(environment);
+    // The environment and the ids are taken on the first try, after the file is read and parsed, in the order the merge took them before
+    // it was retried: a damaged file is still the first error, then the environment. `ids` may be any iterable, read once — so it is kept
+    // as an array, and a merge made again after a conflict still holds every id.
+    let key;
+    let idList;
     let outcome;
     for (let attempt = 1; ; attempt += 1) {
       const current = files.readVersioned(file);
       const all = current ? parseAll(root, current.text) : { version: 1, holds: {} };
+      if (idList === undefined) {
+        key = environmentFingerprint(environment);
+        idList = [...ids];
+      }
       const held = all.holds[key] || (all.holds[key] = {});
-      held[logical] = [...new Set([...(Array.isArray(held[logical]) ? held[logical] : []), ...ids])].sort();
+      held[logical] = [...new Set([...(Array.isArray(held[logical]) ? held[logical] : []), ...idList])].sort();
       outcome = files.writeIfVersion(file, scrub(`${JSON.stringify(all, null, 2)}\n`), { ifVersion: current ? current.version : null });
       if (outcome.kind === 'done' || attempt >= LEASE_ATTEMPTS) break;
       if (outcome.kind === 'busy') locks.pauseSync(LEASE_WAIT_MS);

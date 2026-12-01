@@ -225,6 +225,39 @@ function stateModulesContract(test, label, make) {
       b_entity: ['22222222-2222-2222-2222-222222222222'],
     });
   });
+
+  // The ids are whatever iterable the caller hands (the export took any, and read it once): a merge made again after a conflict must
+  // still hold them, so they are read once, before the first try — a retry over a spent iterator would record nothing and say done.
+  test(`${label}: default-view holds: ids given as an iterator are still recorded when the merge is made again after a conflict`, () => {
+    const { ports, root } = make();
+    let interleaved = false;
+    const filesA = { ...ports.files };
+    for (const member of ['writeAtomic', 'writeIfVersion']) {
+      const write = filesA[member];
+      filesA[member] = (...args) => {
+        if (!interleaved) {
+          interleaved = true;
+          createDefaultViewHolds(ports).defaultViewHolds({ workspaceDir: root, environment: env, apply: true }).record('account', ['22222222-2222-2222-2222-222222222222']);
+        }
+        return write(...args);
+      };
+    }
+    createDefaultViewHolds({ ...ports, files: filesA }).defaultViewHolds({ workspaceDir: root, environment: env, apply: true })
+      .record('account', ['11111111-1111-1111-1111-111111111111'].values());
+    assert.deepEqual(createDefaultViewHolds(ports).readDefaultViewHolds(root, env), {
+      account: ['11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222'],
+    });
+  });
+
+  // As before the split: the record is read and parsed before the environment is looked at, so a damaged file is what the maker is told
+  // about first, whatever else is wrong with the call.
+  test(`${label}: default-view holds: a damaged hold file is the error, before an environment that is not an origin`, () => {
+    const { ports, files, root } = make();
+    files.writeAtomic(files.join(root, 'default-view-holds.json'), '{');
+    const error = errorOf(() => createDefaultViewHolds(ports).defaultViewHolds({ workspaceDir: root, environment: 'not-an-origin', apply: true }).record('account', ['11111111-1111-1111-1111-111111111111']));
+    assert.ok(error instanceof SyntaxError, String(error));
+    assert.equal(files.readText(files.join(root, 'default-view-holds.json')), '{', 'the file is left as it was');
+  });
 }
 
 function stateLocksContract(test, label, make) {
