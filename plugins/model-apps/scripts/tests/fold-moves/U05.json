@@ -83,7 +83,7 @@
       "scripts/lib/creates-passthrough.js"
     ],
     "scripts/lib/push-outcome.js": [
-      "scripts/lib/managed/push-outcome.js",
+      "engine/managed/push-outcome.js",
       "scripts/lib/push-outcome.js"
     ]
   }

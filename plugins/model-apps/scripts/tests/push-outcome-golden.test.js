@@ -34,3 +34,19 @@ test('push outcomes: the engine half parses no URL itself — the readers of a l
   assert.strictEqual(engine.createPushOutcomeReaders({ url: { parse: () => null } }).unansweredCreateHalt(lost, what), null);
   assert.strictEqual(engine.createPushOutcomeReaders({ url: { parse: () => { throw new Error('no'); } } }).unansweredCreateHalt(lost, what), null);
 });
+
+// The same answers from engine/managed/push-outcome.js alone, bundled and run in a strict realm laid out as the hosting worker's V8
+// (no Node built-ins, no host globals, no `URL`): the inputs are built inside it by the same vectors helper, and its one way to read
+// a URL is the `url` port it is given — here the Node host's, as a host binds its own. Compared as JSON: the realm's objects carry its
+// own prototypes.
+test('push outcomes: the engine module alone, in a bare-V8 realm over a url port, answers exactly as recorded and touches nothing outside it', () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const hosted = createHostedRealm({ entries: { pushOutcome: 'managed/push-outcome.js' }, helpers: { vectors: 'push-outcome-vectors.js' } });
+  const engine = hosted.engine.pushOutcome;
+  const url = { parse: require('../host/node/url.js').parse };
+  const po = { ...engine, ...engine.createPushOutcomeReaders({ url }) };
+  const answers = plain(hosted.helpers.vectors.pushOutcomeAnswers(po));
+  for (const key of Object.keys(GOLDEN)) assert.deepStrictEqual(answers[key], GOLDEN[key], key);
+  assert.deepStrictEqual(Object.keys(answers), Object.keys(GOLDEN));
+  assert.deepStrictEqual(hosted.trespass(), []);
+});
