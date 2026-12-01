@@ -134,7 +134,7 @@ const TARGET_LISTS = Object.freeze({ entities: 'entity', dashboards: 'dashboard'
  * is not one this reads whole. A permit's request is sent only when this is exactly the permit's one scope, so every doubt
  * is a null, never a smaller set: a part this does not understand could publish something the scope check never saw.
  *
- * THE SUPPORTED SUBSET — what the plugin's own writers send (lib/table-publish.js, the SDK's dashboard publish):
+ * THE SUPPORTED SUBSET — what the plugin's own writers send (engine/managed/table-publish.js, the SDK's dashboard publish):
  *   <importexportxml><entities><entity>account</entity><entity>contoso_task</entity></entities><nodes/></importexportxml>  -> ['account', 'contoso_task']
  *   <importexportxml><dashboards><dashboard>{5555…}</dashboard></dashboards></importexportxml>                            -> ['dashboard 5555…']
  *   - the document is the `importexportxml` root alone: no declaration, comment or text around it;

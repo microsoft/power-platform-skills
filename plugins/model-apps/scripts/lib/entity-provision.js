@@ -2966,7 +2966,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
             throw refusal(`relationship schema name '${schema}' is already used by a relationship the build could not identify. Give it an explicit "schemaName".`);
           }
         }
-        // What the read of the holder said — its status, the code of its answer (`answered`, which lib/relationship-metadata.js carries beside the result) and its words — is what decides whether a
+        // What the read of the holder said — its status, the code of its answer (`answered`, which engine/features/tables/relationship-metadata.js carries beside the result) and its words — is what decides whether a
         // run again can help; the create's own refusal, and the name, do not.
         throw serviceFailure(`could not identify the relationship that already uses schema name '${schema}' (${holder.error || 'read failed'}); the create failed because it already exists: ${(err && err.message) || err}`, { status: holder.status, words: holder.error || '', answered: holder.answered });
       }
@@ -3158,7 +3158,7 @@ async function reconcileLookupLabelsPass({ spec, sdk, provision, runner, warn, l
 // anything publishes the app: a PublishXml naming only the app, sent after a form's label change and before its table's
 // own publish, leaves the form's labels unpublished for good (measured for forms; see publishReconciledTables,
 // sdk-build.js), and a relabelled table is published first here for the same reason.
-// The request is `publishTablesXml`'s (lib/table-publish.js), the one that publishes tables by name.
+// The request is `publishTablesXml`'s (engine/managed/table-publish.js), the one that publishes tables by name.
 // Best-effort: the labels are saved whatever it answers, so a failure is a warning that says how to show them.
 async function publishRelabelledTables(client, tables, warn) {
   const notLive = (why) => {

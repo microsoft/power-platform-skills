@@ -1871,7 +1871,7 @@ test('a 429 while identifying an already-exists holder stays transient', async (
   );
 });
 
-// The read that would identify the holder is the engine's own request (lib/relationship-metadata.js), and the halt around it is the engine's error, which carries the OData error of that
+// The read that would identify the holder is the engine's own request (engine/features/tables/relationship-metadata.js), and the halt around it is the engine's error, which carries the OData error of that
 // answer (serviceFailure's `answered`): a condition the service names by its code is run again on any status, as when the SDK reads the answer; another code on a status that says no is final.
 test('a condition the service names by its code, while identifying an already-exists holder, is run again on any status — another code is final, whatever the words', async () => {
   for (const [what, status, error, transient] of [

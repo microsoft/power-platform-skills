@@ -1,5 +1,5 @@
 'use strict';
-// lib/table-publish.js: the tables a spec names, the tables the build publishes before the app, the PublishXml that publishes them, and the read of
+// engine/managed/table-publish.js: the tables a spec names, the tables the build publishes before the app, the PublishXml that publishes them, and the read of
 // which of the spec's forms, views and charts are saved but not published. How the build uses them (the order against the app's publish, what a
 // halted build says) is pinned in sdk-build.test.js, publish-scope-real-bundle.test.js and publish-halt-warning.test.js; these cases pin the pieces.
 const test = require('node:test');

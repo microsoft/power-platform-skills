@@ -4,7 +4,7 @@
 // no HTTP of its own:
 //   - the SDK's fetchEntityMetadata(table) — the source of each lookup's identity and complete `targets` (the SDK reads them from
 //     the table's LookupAttributeMetadata cast), the table's primary id and name columns, and nothing guessed from a name;
-//   - lib/relationship-metadata.js readRelationshipsOf(…, 'ManyToOne', cache, { lookupDetails: true }) — every page of the
+//   - engine/features/tables/relationship-metadata.js readRelationshipsOf(…, 'ManyToOne', cache, { lookupDetails: true }) — every page of the
 //     table's ManyToOne relationships with the target key and the navigation property, which the SDK's projection drops. When the
 //     SDK projects ReferencingAttribute and ReferencingEntityNavigationPropertyName on its relationship rows, that read can go.
 //

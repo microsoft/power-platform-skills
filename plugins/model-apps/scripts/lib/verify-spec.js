@@ -4245,7 +4245,7 @@ function appShellReferencesPage(spec, key) {
 }
 
 // A feature check (`{ kind, target, status: pass | fail | unknown, detail }`, engine/features/tables/schema-feature-contract.js, engine/features/tables/date-behavior.js,
-// lib/field-security.js) into the report: pass and fail are checks, unknown is `unverified` with what could not be read.
+// engine/features/tables/field-security.js) into the report: pass and fail are checks, unknown is `unverified` with what could not be read.
 function reportFeatureChecks(checks, add, unverified) {
   for (const c of checks) {
     // Named by its key without the key's first segment, e.g. `tableFlags:new_ticket.searchEnabled` -> new_ticket.searchEnabled,
