@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { entityProvisionVectors, dataModelRun, seamsFor, environment, ticketSpec, twoTables } = require('../../engine/tests/helpers/entity-provision-vectors.js');
+const { entityProvisionVectors, optionBagVectors, dataModelRun, seamsFor, environment, ticketSpec, twoTables } = require('../../engine/tests/helpers/entity-provision-vectors.js');
 
 const GOLDEN = path.join(__dirname, 'golden', 'entity-provision-vectors.json');
 const { readGoldenText } = require('./helpers/golden-text.js');
@@ -69,6 +69,25 @@ test('table provisioning sends, says and answers what the golden holds (bare V8)
   const run = copy.toHost(hosted.helpers.vectors.entityProvisionVectors);
   const vectors = await run(copy.toHost(hosted.engine.ep));
   assert.equal(text(vectors), readGolden());
+  assert.deepEqual(hosted.trespass(), [], 'the module reached for nothing the hosting worker lacks');
+});
+
+// A caller's options are read, never written to or extended, and no option is read twice: a bag that is frozen, sealed, frozen with no
+// prototype, inherited from a frozen object or behind getters answers what the module answered before the split (the golden's
+// `optionBags`, recorded from it), through the library module and through the engine, in Node and in a hosted realm.
+test('an options bag is read once and never written to: frozen, sealed, with no prototype, inherited or behind getters', async () => {
+  const expected = golden().optionBags;
+  const judge = ({ answers, reads }, where) => {
+    assert.deepEqual(JSON.parse(JSON.stringify(answers)), expected, `${where}: the answers`);
+    for (const [call, keys] of Object.entries(reads)) for (const [key, n] of Object.entries(keys)) assert.ok(n <= 1, `${where}: ${call} read ${key} ${n} times`);
+  };
+  judge(await optionBagVectors(require('../lib/entity-provision.js')), 'library module');
+  judge(await optionBagVectors(require(ENGINE)), 'engine');
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const hosted = createHostedRealm({ entries: { ep: 'features/tables/entity-provision.js' }, helpers: { vectors: 'entity-provision-vectors.js' } });
+  const copy = createRealmCopy({ realm: hosted.realm });
+  judge(await copy.toHost(hosted.helpers.vectors.optionBagVectors)(copy.toHost(hosted.engine.ep)), 'engine (bare V8)');
   assert.deepEqual(hosted.trespass(), [], 'the module reached for nothing the hosting worker lacks');
 });
 

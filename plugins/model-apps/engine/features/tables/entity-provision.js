@@ -49,6 +49,7 @@ const { unreadableAnswer } = require('../../transport/collection-answers.js');
 const { readRelationshipsOf, findRelationshipHolder, compareRelationship, describeRelationship, describeIncomplete, intersectRemedy, pickProjectionRow, projectionHolder } = require('./relationship-metadata.js');
 const { resolveAuthoringLanguage } = require('./authoring-language.js'); // the language reads are the caller's, before the SDK exists
 const { requirePorts } = require('../../support/required-ports.js');
+const { optionsOnce } = require('../../support/options-once.js');
 const { checkedDisplay } = require('../../contract/command-state-contract.js');
 // The build's retry policy (see the header of retry-policy.js): every halt below says what a run again may do, decided where it is raised, and every failure this engine raises itself is made by
 // refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) — never a bare `new Error`, whose message the build's retry would read.
@@ -1825,7 +1826,11 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
 // made of the create for good. A table this run did not create, or found after a create whose answer was lost, is never owed
 // (provisionDataModelSteps). alignPrimaryNameLength does not throw — a step that cannot set the length is a failed, warned step — so
 // it cannot replace the error that stopped the phase.
-async function provisionDataModel(args) {
+// Every option the phase reads, here and in its steps (provisionDataModelSteps, lagContext, payOwedLengths, createWaitingKeys,
+// applyStatusReasons, drainLagStatuses): each is read once, then the steps share that copy (engine/support/options-once.js).
+const DATA_MODEL_OPTIONS = ['owedLengths', 'now', 'sleep', 'random', 'sdk', 'provision', 'runner', 'spec', 'apply', 'languageCode', 'warn', 'provisionedLanguages', 'preResolvedLanguageCode', 'reconcileLookupLabels', 'inlineColumns', 'dateBehaviorPreflight', 'authorizedDestructive', 'publicationBarrier', 'createdTables', 'localizedLabelsChecked'];
+async function provisionDataModel(options) {
+  const args = options === null || options === undefined ? options : optionsOnce(options, DATA_MODEL_OPTIONS);
   requirePorts('provisionDataModel', args, { now: null, sleep: null, random: null });
   const owed = args.owedLengths instanceof Map ? args.owedLengths : new Map();
   // The tables an EARLIER attempt left unset, as the phase found them: one this attempt creates again is not among them.
@@ -2297,8 +2302,9 @@ async function createWaitingKeys({ runner, sdk, provision }, waitingKeys, outcom
 // publishes settled in the same place (settleOwedPublishes, sdk-build.js). Each debt is paid like the one the retry pays — to the table
 // it was recorded for and to no other (checkOwedTable): a table that turned out not to be that one is left as it is, and said.
 async function settleOwedLengths(options) {
-  requirePorts('settleOwedLengths', options, { sleep: null });
-  const { sdk, provision, spec, owed, warn, sleep } = options;
+  const args = options === null || options === undefined ? options : optionsOnce(options, ['sdk', 'provision', 'spec', 'owed', 'warn', 'sleep']);
+  requirePorts('settleOwedLengths', args, { sleep: null });
+  const { sdk, provision, spec, owed, warn, sleep } = args;
   const debts = (Array.isArray(owed) ? owed : []).filter((debt) => debt && typeof debt === 'object' && typeof debt.table === 'string' && debt.tried !== true);
   if (!debts.length) return;
   const runner = makeRunner({ emit: () => undefined, total: 0 });
@@ -3363,7 +3369,8 @@ const countingWrites = (onWrite) => (transport) => {
   }
   return view;
 };
-async function provisionSampleData(args) {
+async function provisionSampleData(options) {
+  const args = options === null || options === undefined ? options : optionsOnce(options, ['sdk', 'provision', 'runner', 'spec', 'dataModel', 'seeded', 'writeStderr']);
   requirePorts('provisionSampleData', args, { writeStderr: null });
   const { sdk, provision, runner, spec, dataModel, seeded = null, writeStderr } = args;
   if (dataModel === null || dataModel === undefined) throw Object.assign(new TypeError('provisionSampleData: the caller must supply the dataModel provisionDataModel answered'), { code: 'INVALID_INPUT' });
