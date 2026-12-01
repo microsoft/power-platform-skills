@@ -296,8 +296,10 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // step moved out of lib/sdk-build.js — no stable-identity module. 448 with engine/features/security/role-refusal-words.js, which words
 // the SDK's refusal of a security role the build may not change — no stable-identity module. 449 with lib/genpage-compiler-identity.js,
 // which binds a page turn to the SDK core that compiles it (lib/genpage-sdk.js) — no stable-identity module. 450 with lib/sample-insert-outcome.js,
-// which judges the sample rows' bulk insert (sent once; an unknown outcome stops the build) — no stable-identity module.
-const TODAYS_ROUTE = { modules: 450, sha256: '36bdeaf5852bfd13ceeb85607cb742dacce07c2c8032bbbb6f8bc075c54368a6' };
+// which judges the sample rows' bulk insert (sent once; an unknown outcome stops the build) — no stable-identity module. 451 with
+// lib/unanswered-create.js, where the reading of a create that lost its answer moved out of lib/retry-policy.js to keep that module in its
+// line budget — no stable-identity module.
+const TODAYS_ROUTE = { modules: 451, sha256: 'a77526fc738b899e00f695fef644f99465e1e3a3d921ccaaf7c060603d6b90f9' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
@@ -595,5 +597,16 @@ test('a create stop is a refusal only with the port\u2019s pre-send certificate:
     assert.equal(after.status, 'unknown', `${code} without the certificate is an unknown outcome`);
     const before = await createThroughPort(portThrowing(markPreSend(Object.assign(new Error('before the send'), { code }))), request, execute);
     assert.deepEqual(before, { status: 'refused', code }, `${code} with the certificate is a refusal`);
+  }
+});
+test('a native match of a command bar is taken only at a name: a missing id is never read as the text "undefined" or "null"', async () => {
+  const { createThroughPort } = require('../../engine/contract/declared-reconcile.js');
+  const request = { kind: 'command', key: 'contoso_order|main' };
+  const portAnswering = (out) => ({ creates: { run: async () => out } });
+  const execute = async () => { throw new Error('execute is not reached'); };
+  const matched = (id) => ({ outcome: 'matched', evidence: 'native-match', ...(id === 'absent' ? {} : { id }) });
+  assert.equal((await createThroughPort(portAnswering(matched('contoso_order')), request, execute)).status, 'matched');
+  for (const id of ['absent', undefined, null, 42]) {
+    assert.equal((await createThroughPort(portAnswering(matched(id)), request, execute)).status, 'unknown', `id ${String(id)}`);
   }
 });
