@@ -4,6 +4,10 @@
     "scripts/lib/genpage-sdk.js": [
       "engine/features/app/genpage-sdk.js",
       "scripts/lib/genpage-sdk.js"
+    ],
+    "scripts/lib/page-structure.js": [
+      "engine/features/pages/page-structure.js",
+      "scripts/lib/page-structure.js"
     ]
   }
 }

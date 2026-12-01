@@ -3711,7 +3711,7 @@ test('every scan of the lexer reads U+0085 and the zero-width space as white spa
 // allowlist names each use that is no white space test, with the reason, and a stale entry fails too.
 const commentRangesOf = (source) => commentRanges(source);
 // Each file by its path from the plugin folder; the messages and the allowlist name it by its file name.
-const WHITE_SPACE_FILES = ['engine/features/pages/source-literals.js', 'engine/features/pages/pageref-resolver.js', 'scripts/lib/page-structure.js'];
+const WHITE_SPACE_FILES = ['engine/features/pages/source-literals.js', 'engine/features/pages/pageref-resolver.js', 'engine/features/pages/page-structure.js'];
 const WHITE_SPACE_ALLOWED = [
   { file: 'pageref-resolver.js', text: '[\\s\\S]', reason: 'the complement idiom: any character at all, a string\'s escape or line continuation — no white space is tested' },
 ];
