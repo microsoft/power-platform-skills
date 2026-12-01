@@ -649,3 +649,29 @@ test('built-in operations: a preserved binding that does not explicitly say "unb
   // A different display label is not a shape problem: only kind, binding and inputs are.
   assert.deepStrictEqual(judgeBindingTargets([{ key: 'l', name: 'L', actionBindings: [{ ...WHO_AM_I, displayName: 'Me' }] }], { references: null, apis: null, problems: {} }).findings, []);
 });
+
+// The module reads through the provision it is handed and nothing else, so it answers alike in a V8 realm with nothing of Node: the
+// pages that state bindings, the rows read for them over an in-memory reader, and the judgement of what was read.
+// Self-contained (it is also evaluated inside the realm, whose Map and Set are its own).
+async function bindingAnswers(m, spec, ROWS) {
+  const asked = [];
+  const provision = { queryRecords: async (entity, query) => { asked.push([entity, query.filter]); return ROWS[entity] || []; } };
+  const pages = m.pagesStatingBindings(spec);
+  const targets = await m.readBindingTargets(provision, pages);
+  const plain = (v) => JSON.parse(JSON.stringify(v, (k, x) => (x instanceof Map ? [...x] : x instanceof Set ? [...x] : x)));
+  return JSON.stringify({ pages: plain(pages), targets: plain(targets), judged: plain(m.judgeBindingTargets(pages, targets)), asked });
+}
+
+test('page binding targets: the same answers in a bare V8 realm as on Node', async () => {
+  const { createBareRealm, moduleTexts } = require('./helpers/bare-commonjs.js');
+  const MODULE = 'scripts/lib/page-binding-targets.js';
+  const ROWS = { connectionreference: [reference('contoso_msnweather', 'shared_msnweather')], customapi: [customApi('contoso_ApproveOrder', { bindingtype: 1, boundentitylogicalname: 'contoso_item' })] };
+  const spec = { pages: [pageOf('weather', { connectorBindings: [WEATHER, SHAREPOINT], actionBindings: [APPROVE, SUMMARY] })] };
+  const onNode = await bindingAnswers(require('../lib/page-binding-targets.js'), spec, ROWS);
+  assert.match(onNode, /contoso_msnweather/);
+  const realm = createBareRealm({ texts: moduleTexts([MODULE]) });
+  const data = realm.run(`(${JSON.stringify({ spec, ROWS })})`);
+  assert.equal(await realm.run(`(${bindingAnswers})`)(realm.require(MODULE), data.spec, data.ROWS), onNode);
+  assert.deepStrictEqual([...realm.refused], []);
+  assert.deepStrictEqual(realm.injected, []);
+});
