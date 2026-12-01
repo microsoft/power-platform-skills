@@ -4,7 +4,7 @@
 // declares run when the phase calls them), so what the phase sends, and in what order, is the same.
 
 const fs = require('node:fs');
-const { sha256 } = require('../hash.js');
+const { sha256 } = require('../../../engine/support/hash.js');
 const { resolveAppSource } = require('../app-source-path.js');
 const { recordPageCreation, recordPagePending, recordPageVerdict, completePendingCreations } = require('../page-ownership-records.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.

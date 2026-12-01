@@ -5,8 +5,8 @@
 // artifact this spec never authors.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { resolveSurfaces, declaredSurfaces, unresolvedSurfaceMessage } = require('../lib/surface-resolver.js');
-const { lintAppSpec } = require('../lib/spec-lint.js');
+const { resolveSurfaces, declaredSurfaces, unresolvedSurfaceMessage } = require('../../engine/contract/surface-resolver.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { validateAppSpec } = require('../lib/app-spec.js');
 
 const base = () => ({

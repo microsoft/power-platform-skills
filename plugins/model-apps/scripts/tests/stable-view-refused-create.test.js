@@ -310,7 +310,7 @@ test('a rerun after a refused declared view create sends nothing on either route
 // definite line and never as a create that may have reached the server. The next build, unable to read that record, sends nothing and
 // gives the kept draft's steps, naming the record the maker may remove; once the local copy is discarded (step 3), the build goes on.
 test('a refused declared view create whose refusal cannot be recorded stops on either route without the definite line; the rerun sends nothing and gives the steps, after which the build goes on', async () => {
-  const { sha256 } = require('../lib/hash.js');
+  const { sha256 } = require('../../engine/support/hash.js');
   for (const route of ROUTES) {
     const app = spec();
     const folder = appFolder(app);

@@ -319,7 +319,7 @@ for (const newField of [false, true]) {
     const afterSection = sectionOf(after, 'fields');
     assert.deepStrictEqual(afterSection.rows.map((r) => r.cells.map((c) => c.control.fieldName)),
       [['new_area', 'new_code'], ['new_name']], 'the serialized row split preserves flat adjacency');
-    const { fitsGrid } = require('../lib/form-occupancy.js');
+    const { fitsGrid } = require('../../engine/contract/form-occupancy.js');
     assert.strictEqual(fitsGrid(afterSection.rows, afterSection.columns), true);
     for (const beforeCell of beforeCells) {
       const actual = cellsOf(afterSection).find((c) => c.control.fieldName === beforeCell.control.fieldName);

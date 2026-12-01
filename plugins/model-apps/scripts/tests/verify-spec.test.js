@@ -4153,7 +4153,7 @@ test('verifySpec: a declared form\'s layout read is its own: a second identity r
 });
 
 test('verifySpec: an undeclared form, a declared one with nothing in the store, and any with the declared build off are still found by their names', async () => {
-  const { DECLARED_FEATURES } = require('../lib/declared-features.js');
+  const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
   const named = (o) => /name eq 'F'/.test(o.filter) ? [dfRow({ name: 'F' })] : [];
   for (const [what, form, manifest, off] of [
     ['undeclared, beside a binding of its key', { reconcile: undefined }, boundFormManifest(DF_OTHER)],

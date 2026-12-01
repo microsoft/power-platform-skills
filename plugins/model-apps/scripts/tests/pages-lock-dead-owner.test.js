@@ -10,7 +10,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { acquireAppPagesLease } = require('../lib/sdk-build.js');
 const { ownerStamp, probeProcess } = require('../lib/process-owner.js');
-const { sha256 } = require('../lib/hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const { startTarget, tempEnv, privateTempRoot, deadPid, removeWhenTestEnds } = require('./helpers/kill-target-client.js');
 const { deletedWhileOpen, deletedNamesLinger } = require('./helpers/delete-pending.js');
 

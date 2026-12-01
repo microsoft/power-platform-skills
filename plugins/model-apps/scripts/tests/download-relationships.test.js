@@ -318,7 +318,7 @@ test('known prefix: a foreign 1:N and N:N on one pair keep both deployed names',
   assert.strictEqual(v.ok, true, JSON.stringify(v.errors));
 });
 
-const { lintAppSpec } = require('../lib/spec-lint.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 
 test('a colliding foreign-prefix download lints with warnings only', async () => {
   const sdk = makeSdk({

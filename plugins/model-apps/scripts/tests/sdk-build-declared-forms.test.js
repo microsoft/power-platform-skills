@@ -4,7 +4,7 @@
 // managed publisher owes, and the CLI's typed `publication-risk:<scopeKey>/<dispatch>` acceptance after a publish whose answer was lost.
 // Everything runs through the real engine (lib/sdk-build.js runSdkBuild), the real vendored SDK and the fake Dataverse org,
 // with the CLI's transport shape (helpers/gated-fake-client.js: the publication barrier with the send observer inside it).
-// The build path is behind lib/declared-features.js; each test that needs it switches it on and back.
+// The build path is behind engine/contract/declared-features.js; each test that needs it switches it on and back.
 
 const test = require('node:test');
 // First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
@@ -16,7 +16,7 @@ const path = require('node:path');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { validateAppSpec } = require('../lib/app-spec.js');
-const { lintAppSpec } = require('../lib/spec-lint.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { openManagedBindings } = require('../lib/managed-bindings.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
@@ -26,7 +26,7 @@ const { verifySpec } = require('../lib/verify-spec.js');
 const { readVerifyManifest } = require('../lib/declared-form-io.js');
 const { storeFileName } = require('../lib/managed-bindings.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
-const { DECLARED_FEATURES } = require('../lib/declared-features.js');
+const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
 const { withSecondLanguageCaptions, withoutLanguage } = require('./helpers/platform-labels.js');

@@ -21,7 +21,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, ICON_SVG } = require('./helpers/lifecycle-harness.js');
 const { appUniqueName } = require('../lib/sdk-build.js');
-const { sha256 } = require('../lib/hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 
 // One table and an app over it, with a generated icon (the spec names none). `authored` adds a web resource the spec authors; `pagesOnly` makes
 // the navigation one generative page, so the app is created at the end of the pages phase (the page's source is the file the harness writes into

@@ -6,9 +6,9 @@
 // (neither a pass nor a failure), `unverified: ["<kind>:<name> (<reason>)"]`. A passing check may also carry a `note` that
 // qualifies what it proves (a same-named declared view present only as a distinct row, not attributed to its key: #845).
 
-const { odataLit } = require('./odata.js');
+const { odataLit } = require('../../engine/contract/odata.js');
 const { distinctRows, hasMoreOf } = require('../../engine/support/query-completeness.js');
-const { matchContainer, isEngineOwnedSection, isEngineHostSection, claimedByAuthoredName } = require('./form-container-match.js');
+const { matchContainer, isEngineOwnedSection, isEngineHostSection, claimedByAuthoredName } = require('../../engine/contract/form-container-match.js');
 const { authoredSectionNames, authoredTabNames } = require('./app-spec.js');
 const { sitemapEntityTables } = require('./app-spec.js');
 // XML_TAG / XML_ATTR are the one tag and attribute grammar for FormXML and SiteMap XML; they live with
@@ -32,8 +32,8 @@ const { extractNavTargets, strayPageRefs, describePageRefLocations } = require('
 const { AI_APP_SETTING, resolveAiFlags, specOptsIntoAi, featureWantValue, sameSettingValue, proofBudget } = require('../../engine/contract/ai-app-settings.js');
 const { resolveAppModuleId, proveAppOverride } = require('./ai-app-settings.js');
 const { declaredPrivileges, compareRolePrivileges } = require('../../engine/features/security/role-privileges.js');
-const { resolveSurfaces } = require('./surface-resolver.js');
-const { selectSummaryTables } = require('./ai-candidates.js');
+const { resolveSurfaces } = require('../../engine/contract/surface-resolver.js');
+const { selectSummaryTables } = require('../../engine/contract/ai-candidates.js');
 const { isVisualizationUnsupported } = require('./visualization-support.js');
 const { resolveLanguageCode } = require('./language-code.js');
 const { mapLimit } = require('../../engine/support/map-limit.js');
@@ -41,19 +41,19 @@ const { settleCaption } = require('./translation-labels.js');
 const { sectionGridWidth, mergeFieldOptions, fieldOptionsMap, normalizeFieldEntry, compileFormIntent, isNonFieldControl, formFieldLogicals, declaredSectionByField } = require('../../engine/features/forms/artifact-intent.js');
 // The fields an explicit layout prunes, as the destructive gate and the build's prune pass both name them.
 const { formRemovals } = require('../../engine/features/app/op-diff.js');
-const { rowOccupancy } = require('./form-occupancy.js');
-const { wantsTimeline, timelineVerifyProblem, FULL_BUILD, TIMELINE_CLASS_ID } = require('./form-timeline.js');
+const { rowOccupancy } = require('../../engine/contract/form-occupancy.js');
+const { wantsTimeline, timelineVerifyProblem, FULL_BUILD, TIMELINE_CLASS_ID } = require('../../engine/contract/form-timeline.js');
 const { isDeclaredForm, formLayoutKey, verifyDeclaredForm } = require('./form-layout-reconcile.js');
 const { isDeclaredDashboard, dashboardKey, committedDeclaration } = require('./dashboard-reconcile.js');
 const { verifyDeclaredDashboard } = require('./declared-dashboard-io.js');
 const { verifyDeclaredRule, declaredRulesByKey } = require('./declared-rule-io.js');
 const { verifyDeclaredBpf, declaredBpfsByKey } = require('./declared-bpf-io.js');
-const { declaredFeatureOn } = require('./declared-features.js');
+const { declaredFeatureOn } = require('../../engine/contract/declared-features.js');
 const { isDeclaredChart, declaredChartKey } = require('../../engine/features/charts/reconcile.js');
 const { chartContentChecks } = require('../../engine/features/charts/verify.js');
 const { childRelationshipsFor } = require('./app-spec.js');
-const { placementOf, resolvePlacement, columnSequence, neighbourOf, tokenLabel, findGridSection, AUTO_TAB_NAME } = require('./form-subgrid-placement.js');
-const { formOrderSpecOf, isDeclaredFormOn, isMainForm, selectDefaultForm, plannedMainFormSequence, displayConditionsOrder, compareServedOrder } = require('./form-order.js');
+const { placementOf, resolvePlacement, columnSequence, neighbourOf, tokenLabel, findGridSection, AUTO_TAB_NAME } = require('../../engine/contract/form-subgrid-placement.js');
+const { formOrderSpecOf, isDeclaredFormOn, isMainForm, selectDefaultForm, plannedMainFormSequence, displayConditionsOrder, compareServedOrder } = require('../../engine/contract/form-order.js');
 const { hasLabelUses, resolveViewFilterLabels, memoizeChoiceReader, describeProblem } = require('../../engine/features/views/filter-labels.js');
 const { hostsCustomControl } = require('../../engine/features/dashboards/tiles.js');
 const { formEmbedsOfPage } = require('../../engine/contract/form-page-embeds.js');
@@ -229,7 +229,7 @@ async function verifySpec(spec, read, opts = {}) {
 
   const selectedDefaultForms = new Map();
   // The spec's Main forms the build promotes and orders, per table. A declared form (forms[].reconcile "declared") is not one of
-  // them: the build sets neither its default flag nor its order (lib/form-order.js formOrderSpecOf, the rule the build applies),
+  // them: the build sets neither its default flag nor its order (engine/contract/form-order.js formOrderSpecOf, the rule the build applies),
   // so no default-form, sibling or form-order check expects either of it; its own managed check holds its layout.
   const orderSpec = formOrderSpecOf(spec);
   const declaredMainFormsByEntity = new Map();
@@ -240,7 +240,7 @@ async function verifySpec(spec, read, opts = {}) {
     if (!declaredMainFormsByEntity.has(entity)) declaredMainFormsByEntity.set(entity, []);
     declaredMainFormsByEntity.get(entity).push(f);
   }
-  // Mirror the BUILD's choice exactly (lib/form-order.js `selectDefaultForm`, which sdk-build.js
+  // Mirror the BUILD's choice exactly (engine/contract/form-order.js `selectDefaultForm`, which sdk-build.js
   // promotes): an explicit `isDefault` or `mainFormOrder` on any table, the first-Main-form fallback
   // only on a table the spec owns. Asserting `isdefault` for a table the build deliberately never
   // promotes would make `--verify` permanently unsatisfiable for any spec that puts a Main form on
@@ -1163,7 +1163,7 @@ async function verifySpec(spec, read, opts = {}) {
     });
   }
 
-  // AB#6736948 — the Main Form Set order, for every table the build orders (lib/form-order.js). Two
+  // AB#6736948 — the Main Form Set order, for every table the build orders (engine/contract/form-order.js). Two
   // checks, because they answer different questions:
   //   form-order         what is STORED: each form's published <DisplayConditions Order>, which must
   //                      rise along the build's order. Independent of who runs verify.
@@ -1458,7 +1458,7 @@ async function verifySpec(spec, read, opts = {}) {
       add('form-identities', `${entity}.${name}`, identityProblems.length === 0, identityProblems.join('; '));
       const { tabs: deployed, outer, languages: carriedLanguages } = parseFormTopology(xml);
       // The Notes timeline, on any layout: Dynamics renders it only under the control id `notescontrol` in a
-      // tall cell (lib/form-timeline.js), so a form that carries it in the shape an older build wrote — or not at
+      // tall cell (engine/contract/form-timeline.js), so a form that carries it in the shape an older build wrote — or not at
       // all — has not got the timeline the spec asks for, however many other checks pass. The form need only
       // carry ONE timeline that renders: a maker may have moved it, or added their own, and the build never edits
       // a timeline it does not own. The engine's own host is judged by its rows as well (the build converges
@@ -3060,7 +3060,7 @@ async function verifySpec(spec, read, opts = {}) {
   // Deliberately a PURE ROLLUP over checks already computed — no extra reads, so it costs nothing
   // and cannot fail independently. A job fails when a surface it names resolves to a spec artifact
   // whose own check failed. An UNRESOLVED surface is NOT failed here: it may name an out-of-the-box
-  // artifact this spec never authors (see lib/surface-resolver.js), and spec-lint already warns at
+  // artifact this spec never authors (see engine/contract/surface-resolver.js), and spec-lint already warns at
   // authoring time — failing it here would turn a plan-time smell into a deploy-time error.
   const failedNames = new Set(checks.filter((c) => !c.present).map((c) => String(c.name).toLowerCase()));
   if (failedNames.size) {
@@ -3540,7 +3540,7 @@ function layoutAutoMatch(deployed) {
   };
 }
 
-// The declared forms (forms[].reconcile "declared") the spec holds while the declared form build is on (lib/declared-features.js),
+// The declared forms (forms[].reconcile "declared") the spec holds while the declared form build is on (engine/contract/declared-features.js),
 // by layout key (`<table>/<form type>/<name>`, lower case: formLayoutKey) — the key a committed form group is stored under.
 function declaredFormsByKey(spec) {
   const out = new Map();
@@ -3694,7 +3694,7 @@ async function verifyManagedForm(spec, f, g, read, { add, unverified, formIdenti
 }
 
 // The declared dashboards (dashboards[].reconcile "declared") the spec holds while the declared dashboard build is on
-// (lib/declared-features.js), by the key a committed dashboard group is stored under (dashboardKey: its `key`, else its name in
+// (engine/contract/declared-features.js), by the key a committed dashboard group is stored under (dashboardKey: its `key`, else its name in
 // lower case).
 function declaredDashboardsByKey(spec) {
   const out = new Map();
@@ -4016,7 +4016,7 @@ function parseFormTopology(xml) {
     //   <control id="…" classid="{E7A81278-8635-4D9E-8D4D-59480B391C5B}"><parameters>
     //     <RelationshipName>new_customer_new_ticket</RelationshipName><TargetEntityType>new_ticket</TargetEntityType>…
     // It is the only parameter verify reads — it is what says WHICH grid a section holds — so it is read up to the
-    // next tag and kept on the control for findGridSection (lib/form-subgrid-placement.js).
+    // next tag and kept on the control for findGridSection (engine/contract/form-subgrid-placement.js).
     else if (tag === 'relationshipname' && !selfClosing && cell && cell.control) {
       const end = s.indexOf('<', re.lastIndex);
       const text = (end < 0 ? s.slice(re.lastIndex) : s.slice(re.lastIndex, end)).trim();

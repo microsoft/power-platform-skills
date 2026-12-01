@@ -12,7 +12,7 @@
 // is worded as a condition.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { lintAppSpec } = require('../lib/spec-lint.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { lintSpec } = require('../lint-app-spec.js');
 const { extensionSpec, newAppSpec, grant, persona } = require('./helpers/app-access-specs.js');
 

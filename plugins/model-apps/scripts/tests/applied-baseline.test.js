@@ -77,7 +77,7 @@ test('a changed-only run that applied nothing keeps the page records it had, and
   const os = require('node:os');
   const path = require('node:path');
   const { writeBaseline, readBaseline } = require('../lib/deployed-baseline.js');
-  const { sha256 } = require('../lib/hash.js');
+  const { sha256 } = require('../../engine/support/hash.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'noop-baseline-'));
   try {
     const identity = { environment: 'https://contoso.crm.dynamics.com', appUniqueName: 'new_a' };

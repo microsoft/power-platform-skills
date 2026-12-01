@@ -130,7 +130,7 @@ function renderFormWireframe(spec, f) {
   lines.push(topBorder(`${def.name || f.entity}${typeTag}`));
 
   // A sub-grid that says where it goes (`tab` / `column` / `after` / `before`) is drawn there, among the sections;
-  // the others stay in the block after the last tab, where the build leaves them too (lib/form-subgrid-placement.js).
+  // the others stay in the block after the last tab, where the build leaves them too (engine/contract/form-subgrid-placement.js).
   const layout = formLayoutNames(f);
   const { placed, unplaced } = splitSubgrids(layout, f.subgrids);
 

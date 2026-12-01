@@ -21,7 +21,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { sha256 } = require('../../lib/hash.js');
+const { sha256 } = require('../../../engine/support/hash.js');
 const { acquireAppPagesLease, withAppBuildLease } = require('../../lib/app-operation-lease.js');
 const ownership = require('../../lib/page-ownership-records.js');
 const { writePublishedPages, publishedRecordPath } = require('../../lib/page-publish-records.js');

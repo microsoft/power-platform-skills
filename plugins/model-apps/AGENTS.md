@@ -139,10 +139,10 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   (`genpage-plan.md`, `genpage-entity-creation-log.md`, `app-builder-page-plan.md`). A name chosen
   to prevent confusion must not *contain* the name it guards against — see
   `scripts/write-page-plan.js` for why the app-builder page plan is not `genpage-*`.
-- **`scripts/lib/spec-lint.js`** — pure App Spec guardrail (`lintAppSpec → { ok, errors,
+- **`engine/contract/spec-lint.js`** — pure App Spec guardrail (`lintAppSpec → { ok, errors,
   warnings }`): errors block the plan gate (e.g. the relationship-name-vs-lookup-name
   collision Dataverse rejects), warnings teach. The access advice is worded for what a spec can
-  know (`lib/app-access.js`): no `personas[]` says the spec authors no security role and who can
+  know (`contract/app-access.js`): no `personas[]` says the spec authors no security role and who can
   open the app only as a condition — a spec for a new app and an extension of an app that already
   has roles look alike, and the app's own roles are the ones associated with it, which a spec with
   no personas leaves as they are — except that the marks a download writes (`app.uniqueName`, a
@@ -182,7 +182,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   spec's fields and — for an author-controlled **explicit** layout — prunes fields it dropped (never the
   primary) via `findFieldCellPointer`+`removeElement`, keyed by a declared semantic identity so a rebuild
   never duplicates a control. A row that a pruned or moved cell leaves holding nothing is removed too
-  (`strandedRows` in `lib/form-occupancy.js`, shared by the prune pass and both move paths). A row that
+  (`strandedRows` in `contract/form-occupancy.js`, shared by the prune pass and both move paths). A row that
   a row-spanning cell above still reserves is kept, and so is a row that was already empty.
   Explicit layouts converge **tab/section order**, not existing-field order. Newly created listed
   fields and `fieldOptions[x].after` share a copied occupancy-checked plan, committed as one artifact
@@ -250,7 +250,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   other attribute and child kept. Verify checks every cell too, saying where one is wrong ("in the form header",
   "in the footer of tab 'x'"). See the
   [form-layout contract](references/app-spec-schema.md).
-  **The Notes timeline** (#680, `lib/form-timeline.js` — one definition shared by the compiler, the
+  **The Notes timeline** (#680, `contract/form-timeline.js` — one definition shared by the compiler, the
   build's repair and verify) is written in the shape Dynamics renders: the fixed control id
   `notescontrol` in a 23-row cell with `auto="false"` (its `auto`/spelled-out `showlabel`/`colspan`/
   `rowspan` ride in the cell's bag), over the 22 empty spacer rows the cell spans. The old shape — a
@@ -322,7 +322,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   version left — which no change to the spec reaches — is never repaired by it.
   Download does not reconstruct `forms[]` (see `hydrate-spec.js`), so `notes`/`hasNotes` are authored
   and there is no form read-back to adapt.
-  **Where a sub-grid's section goes** (AB#6651699, `lib/form-subgrid-placement.js` — the pure rules the
+  **Where a sub-grid's section goes** (AB#6651699, `contract/form-subgrid-placement.js` — the pure rules the
   spec gate, build, verify and wireframe all read): `forms[].subgrids[]` takes `after`/`before` (a
   section of the declared layout), `tab`, `column`. An `after`/`before` grid sits in its anchor's tab and
   form-column DIRECTLY beside it (`columnSequence` builds the order — grids that share an anchor keep
@@ -371,7 +371,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   a section named `section_notes` too. A grid is as wide as its form-column, so a full-width grid wants a
   one-column tab (documented,
   not engineered). Download does not reconstruct `forms[]`, so placement is authored too.
-  **Which form a table opens with** (AB#6736948, `lib/form-order.js`) is decided by the table's Main
+  **Which form a table opens with** (AB#6736948, `contract/form-order.js`) is decided by the table's Main
   Form Set order — each Main form's formxml `<DisplayConditions Order>` — not by `systemform.isdefault`
   (measured: moving the flag reorders nothing, and a table's three new forms, all at the same order,
   were served with the `isdefault` form last). After every form exists, the forms phase promotes the default (an explicit
@@ -1025,7 +1025,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   then holding no entry at all. `validateAppSpec` still accepts every spec that has none — no `appShell`, `areas: []`, an
   area with no group, a group with no entry, a navigation of pages only — because data-only builds rely on it, and a
   downloaded spec carries the app's own navigation, which can be empty, so a build of a new app used to fail at the app
-  step, after the solution, tables, views and forms were written. `navigationVerdict` (`scripts/lib/app-navigation.js`)
+  step, after the solution, tables, views and forms were written. `navigationVerdict` (`engine/contract/app-navigation.js`)
   now decides from the spec alone, whenever the app-shell phase is in the run's range (never for `--stage data`, or an
   `--only` without it). A NEW app needs an entry its first push holds, because that push creates the sitemap: a navigation
   with no entry is refused, and so is a navigation of pages only in a run that cannot create the pages first (below). An
@@ -2075,7 +2075,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   (the SDK leaves a list a push omits as it is), and a copy of the spec rebuilt in another environment deployed
   the pages without them. `parseDownloadedPages` now writes a list a page holds into the spec **only WHOLE, and only
   what is known to be safe** (`lib/page-bindings.js`, whose header holds the threat model and lists every sink).
-  Declared Custom API kinds come from the pure `lib/custom-api-kinds.js` contract shared with discovery,
+  Declared Custom API kinds come from the pure `contract/custom-api-kinds.js` contract shared with discovery,
   without loading a CLI; only the ten runtime primitives are declared, never structural lookups. Each key is
   one of the documented properties (`logicalName`, `connectorId`, `dataset`, `tables`, `tableDisplayNames`,
   `operations` for a connector binding; `name`, `isFunction`, `boundEntityLogicalName`, `displayName`, `parameterKinds`
@@ -2195,7 +2195,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   the app holds beyond its navigation by name, after the navigation's own tables (which keep the navigation's
   order); `notRoundTripped.appMembership` by kind, table, id, name and reason; the names in
   `app.mainForms[table]` and in the note about a Main form that cannot be named. Every one of those sorts
-  through `compareText` (`lib/compare-text.js`) — UTF-16 code units after lower-casing — and never
+  through `compareText` (`contract/compare-text.js`) — UTF-16 code units after lower-casing — and never
   `localeCompare`, whose order follows the host's ICU locale and version, so the order is a function of the
   strings alone (`download-order.test.js` serves one app in three orders and compares the bytes).
   **A page's key never depends on that order.** The key is the page's identity in a rebuild: a spec deployed
@@ -2547,7 +2547,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   reconciling only the DECLARED features left them applied-but-unverified.
   All AI features need an environment admin to have enabled them: the skill preflights
   and warns; it cannot flip admin or tenant switches. What it does NOT do is decline to write on the
-  strength of that preflight — see the bucket note above. `scripts/lib/ai-candidates.js` selects
+  strength of that preflight — see the bucket note above. `engine/contract/ai-candidates.js` selects
   good-candidate tables for auto row-summary mode; `engine/features/ai/prompt.js` generates tailored summary
   prompts. The `ai` block in the App Spec configures the full set; see
   [`references/app-spec-schema.md`](references/app-spec-schema.md) → `## ai`.
@@ -2572,7 +2572,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   build refuses because it does not name exactly one role — `role` and `roleId` both, neither, or one
   of them malformed — is named there and in the document in lint's own words: one check decides it
   (`roleGrantIdentityErrors`, `lib/app-spec.js`), which `validateRoleGrants` reports (the gate a build
-  and `lint-app-spec.js` run) and the document reads through `roleGrantRefusals` (`lib/app-access.js`).
+  and `lint-app-spec.js` run) and the document reads through `roleGrantRefusals` (`contract/app-access.js`).
   The document shows such an entry as that refusal, never as rows of privileges the build would add,
   and does not match it against the roles the app has. Its Security section keeps
   two questions apart — who can open the APP (the roles associated with it) and who can use the
@@ -3172,7 +3172,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   build at once (`managedStop`, never retried); its solution membership is added before its binding is
   recorded.
 - **Form layout** (`forms[].reconcile: "declared"`, `lib/form-layout-reconcile.js`, enabled by
-  `DECLARED_FEATURES.forms` in `lib/declared-features.js`): the order, section and spans of declared
+  `DECLARED_FEATURES.forms` in `contract/declared-features.js`): the order, section and spans of declared
   fields, the declared tabs and sections, a stated section width, stated `readOnly` / `hidden` (an
   explicit `false` clears), and a missing timeline, sub-grid, quick view or handler. Every control the spec
   does not declare is a fixed obstacle that keeps its place; a layout that cannot be placed around them
@@ -3183,7 +3183,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   then ONE managed publish per table through the shared table publisher (also for a table that holds an
   unconfirmed earlier publish, which it confirms read-only first, and for the table of every STORED form
   group, so omitting a declaration, or every form, never skips an owed or uncertain publish). Default-form
-  promotion and Main Form Set order skip declared forms (`formOrderSpecOf` in `lib/form-order.js`, which
+  promotion and Main Form Set order skip declared forms (`formOrderSpecOf` in `contract/form-order.js`, which
   `verify-spec.js` shares, so `--verify` holds no default or order expectation for a declared form either), and validation refuses
   `isDefault`, `deactivateOtherMainForms`, `securityRoles`, `mainFormOrder`, `prune` and `genPages`
   on them, because each would rewrite the proved saved layer. For the same reason the CLI's destructive-operation gate
@@ -3347,7 +3347,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   (no attempt, publish `confirmed` or `not-needed`) holds nothing. Remedy: declare it again with `reconcile:
   "declared"` and its key so the build settles it, or run the build again once that change has settled.
 - **Dashboard** (`dashboards[].reconcile: "declared"`, `lib/dashboard-reconcile.js`, enabled by
-  `DECLARED_FEATURES.dashboards` in `lib/declared-features.js`): a global Standard dashboard follows the
+  `DECLARED_FEATURES.dashboards` in `contract/declared-features.js`): a global Standard dashboard follows the
   spec tile by tile. Each tile has a `key`; a bound tile gets only what it authors written (target, `name`,
   stated spans), a new tile is appended after the occupied rows, and every tile the spec omits, a maker's
   tile and every setting the spec does not author are kept (an omitted tile is never deleted). The
@@ -3462,7 +3462,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   the first binding from the downloaded folder needs `adopt:dashboard:<key>`, and an identical unbound
   inspection binds nothing.
 - **Business rule** (`businessRules[].reconcile: "declared"`, `lib/rule-settlement.js`, enabled by
-  `DECLARED_FEATURES.rules` in `lib/declared-features.js`): a rule is ONE `workflows` row managed whole (one
+  `DECLARED_FEATURES.rules` in `contract/declared-features.js`): a rule is ONE `workflows` row managed whole (one
   binding, kind `business-rule`); its nodes are not rows and a read gives them new ids, so they are never
   matched by text. Every condition, action and apply-action has a `key`, unique in the rule; the group key is
   `key`, else `<table>/<name>`, and the approval id is always `<table>/<name>` (lower-case table). The
@@ -3539,7 +3539,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   binding of each rule from the downloaded folder needs `adopt:rule:<table>/<name>` where the rule already
   exists; where it is absent, it is created with no approval.
 - **Business process flow** (`businessProcessFlows[].reconcile: "declared"`, `lib/bpf-settlement.js`, enabled by
-  `DECLARED_FEATURES.bpf` in `lib/declared-features.js`): a flow is ONE `workflows` row (category 4) managed whole
+  `DECLARED_FEATURES.bpf` in `contract/declared-features.js`): a flow is ONE `workflows` row (category 4) managed whole
   as one group: the root (kind `bpf`), one `bpfStage` record per stage and one `bpfStep` record per step, under
   its stage. Unlike a rule's nodes, a stage and a step keep the id they were written with, so every stage and
   step has a `key` (unique in its level) and the creation catalog gives each its id before anything is sent: a
@@ -4079,7 +4079,7 @@ Refusal codes and remedies (`remedyFor`; the build adds the CLI flag that gives 
 **Known limits.** Without the managed-binding store no binding is recorded, so every later change to a
 declared view or chart is an adoption (it needs `adopt:` again) and drift is not detected. The stock
 `Active <plural>` / `Inactive <plural>` views exist on every table, so declaring one is an adoption even on a
-new table (`lib/spec-lint.js` warns). The bundled
+new table (`contract/spec-lint.js` warns). The bundled
 SDK reads some joined-table columns back without their join; a declared column change on such a view is
 refused (`view-related-column-unrepresentable`). A chart title can be written only to a chart that
 already has one.
@@ -4649,7 +4649,7 @@ What the skills ran through `pac model genpage` — the listing, the download, t
 
 Unreleased functionality can ship behind committed, **default-OFF** feature flags while
 dependencies roll out. OFF stops new discovery/authoring; unrelated edits preserve
-existing page bindings, not silently clear them. The mechanism lives in `scripts/lib/feature-flags.js` with the committed
+existing page bindings, not silently clear them. The mechanism lives in `engine/contract/feature-flags.js` (the rules), `scripts/lib/feature-flags.js` (their Node binding) and `scripts/feature-flags.js` (the command line), with the committed
 values in `feature-flags.json` at the plugin root.
 
 **A flag is flipped to `true` FIRST and removed in a LATER change, not both at once.**
@@ -4674,7 +4674,7 @@ are always available, and `GENPAGE_ENABLE_CUSTOM_API` is ignored. The remaining 
   `feature-flags.json` → default `false`
   (fail-closed). This mirrors the telemetry opt-out env-over-config convention.
 - **LLM gate:** skill/agent markdown probes a flag with
-  `node "${PLUGIN_ROOT}/scripts/lib/feature-flags.js" <flag>` (prints `enabled`/`disabled`,
+  `node "${PLUGIN_ROOT}/scripts/feature-flags.js" <flag>` (prints `enabled`/`disabled`,
   exits 0/1) and skips the gated workflow when disabled. `--list` prints every known
   flag's lifecycle **status** (experimental / in-progress / ga), effective state +
   source (env/file/default), summary, how to enable, plus config-validation warnings.
@@ -5719,7 +5719,7 @@ if (flagError) { process.stderr.write(`✗ ${flagError}\n${USAGE}\n`); process.e
 ```
 
 `validateFlags` (`scripts/lib/dataverse-auth.js`) rejects unknown flags with a single-edit "did you
-mean" (via `scripts/lib/nearest-name.js`, shared with the FetchXML operator lint and the spec gate's
+mean" (via `engine/contract/nearest-name.js`, shared with the FetchXML operator lint and the spec gate's
 `fieldOptions` key check), and rejects a value-bearing flag passed bare or empty. It reads flag names
 from `argv` rather than the parsed object, because `--__proto__` goes through the inherited setter
 and never becomes an own property.
@@ -6151,7 +6151,7 @@ was queued by index — and a section that is gone altogether), and a recorded
 `scripts/tests/vendor-sdk-smoke.test.js` — the **behavior/return-shape** `CONTRACT:` tests (drive the
 public `createMakerSdk` factory — the `MakerSdk`/`AppAdapter` classes are no longer bundle exports):
 - **Raw OData filters pass through, single-encoded** — the skill builds raw `$filter` strings
-  (quoted string literals via `lib/odata.js`, and **unquoted GUID literals** like `objectid eq <guid>`);
+  (quoted string literals via `contract/odata.js`, and **unquoted GUID literals** like `objectid eq <guid>`);
   a query builder may transport-encode them but must not double-encode.
 - **Name-based methods accept logical/unique/schema names verbatim** — `deleteTable`, `setEntityIcon`,
   `resolveArtifact({uniqueName}/{name}/{entity})`, `createRelationship({referencedEntity,…})`. A GUID

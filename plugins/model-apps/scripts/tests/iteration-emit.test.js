@@ -353,7 +353,7 @@ test('Critical Rule 24 names the forms, the conversion and the section, after Ru
 // published with until its source or its data sources change — and then it is compiled again, with iterator support.
 test('a page stored with the legacy emit keeps it on an unchanged update, a rename and a published-copy check, and takes the iterator emit when its source changes', async () => {
   const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
-  const { sha256 } = require('../lib/hash.js');
+  const { sha256 } = require('../../engine/support/hash.js');
   const { FakeGenPageServer, INSTANCE } = require('./helpers/fake-genpage-server.js');
   const source = "import * as React from 'react';\nconst m = new Map<string, number>([['a', 1]]);\nexport default function Page() { return <div>{[...m.keys()].length}</div>; }\n";
   const legacy = compile(source, 'legacy').outputText;
@@ -394,7 +394,7 @@ test('a page stored with the legacy emit keeps it on an unchanged update, a rena
 
 test('a page stored with the legacy emit is compiled again when only its data sources change — the same source then reads the values the legacy emit lost', async () => {
   const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
-  const { sha256 } = require('../lib/hash.js');
+  const { sha256 } = require('../../engine/support/hash.js');
   const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
   const source = "import * as React from 'react';\nconst m = new Map<string, number>([['a', 1]]);\nexport default function Page() { return <div>{[...m.keys()].length}</div>; }\n";
   const legacy = compile(source, 'legacy').outputText;

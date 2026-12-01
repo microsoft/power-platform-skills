@@ -5,7 +5,7 @@
 // and CLI helpers locally; model-driven metadata/language helpers stay in model-apps.
 // Retained function bodies match model-apps except emitResult, which intentionally keeps
 // the pcf CLI contract: Error payloads also emit { ok:false, error } JSON on stdout.
-const { nearestName } = require('./nearest-name.js');
+const { nearestName } = require('../../engine/contract/nearest-name.js');
 const { execFileAsync, runSync, endCall } = require('./process-runner.js');
 const { azTimeoutMs, azTimeoutAdvice, cliFailureKind } = require('./cli-failure.js');
 // Every access token read from the Azure CLI below is noted, so that nothing the process writes can carry it (lib/output-redaction.js). That module requires nothing of the plugin but the token list (engine/support/token-scrub.js, which requires nothing), so it can be required here at the top, which
