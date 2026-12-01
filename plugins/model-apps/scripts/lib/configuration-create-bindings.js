@@ -1359,14 +1359,14 @@ function ifMatchOk(headers, held) {
 //   PATCH /customapis(<id>)?$select=customapiid   If-Match: W/"3"   MSCRM.SolutionUniqueName: ContosoSol   { "isprivate": true }
 //   PATCH /customapirequestparameters(<id>)?$select=customapirequestparameterid   If-Match: W/"9"   { "description": "Arg" }
 // The query is exactly the selected primary key (return=representation's id). A Custom API child is PATCHed only for its
-// labels, and only on its own: in a change set (`constituent`) only the bound root's PATCH of its editable fields is a
-// shape a reviewed change-set parser may admit.
+// labels: on its own, or in a change set (`constituent`) as its labels written by SetLocLabels, which the change-set parser
+// folds back into this PATCH (managed-create-batch.js) — beside the root's PATCH of its editable fields, nothing else.
 function classifyPatch(byId, req, kind, rawId, body, constituent) {
   const id = normalizeGuid(rawId);
   const hit = id ? byId.get(id) : undefined;
   if (!hit || hit.row.kind !== kind || hit.row.mode !== 'update' || !PATCHABLE.has(kind)) return null;
   const keys = Object.keys(body);
-  if (constituent && (kind !== 'customApi' || !keys.length || !keys.every((c) => API_ROOT_EDITABLE.has(c)))) return null;
+  if (constituent && kind === 'customApi' && (!keys.length || !keys.every((c) => API_ROOT_EDITABLE.has(c)))) return null;
   if (API_CHILD_KINDS.has(kind) && (!keys.length || !keys.every((c) => API_CHILD_EDITABLE.has(c)))) return null;
   const k = KINDS[kind];
   const query = queryOf(req.url);
@@ -1454,7 +1454,7 @@ function createClassifier(entries) {
  * (managed-create-batch.js, a run's `batch` option), exactly as the SDK sends a bound Custom API's edit:
  *   PATCH .../customapis(<bound id>)?$select=customapiid             If-Match: <held version>  { <editable root fields> }
  *   POST  .../customapiresponseproperties?$select=customapiresponsepropertyid  { ..., "CustomAPIId@odata.bind": "/customapis(<bound id>)" }
- * A root create, a child's label PATCH (admitted only on its own), a membership and a publish are never a constituent.
+ * A root create, a membership and a publish are never one; a bound child's label PATCH is (labels folded back by the parser).
  * The descriptor adds what the parser checks a constituent against: `prepared` (the wire body encoded from the plan,
  * preparedWire), the root's held `ifMatch`, and a seal of the constituent's own wire fields.
  */
@@ -1478,7 +1478,7 @@ function constituentOf(byId, req) {
     ...out,
     rows: [sealed],
     prepared,
-    ...(row.parentId === null ? { ifMatch: row.ifMatch } : {}),
+    ...(row.mode === 'update' ? { ifMatch: row.ifMatch } : {}),
   };
 }
 

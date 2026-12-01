@@ -425,8 +425,8 @@
       "https://contoso.crm.dynamics.com"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
-    "stderr": "could not list the environment's generative pages: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\n",
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: Number of requests exceeded the limit of 6000 over time window of 300 seconds.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: Number of requests exceeded the limit of 6000 over time window of 300 seconds.\n",
     "files": {}
   },
   "fake/list-refused-500": {

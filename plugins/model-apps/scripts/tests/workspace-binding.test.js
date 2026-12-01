@@ -76,10 +76,12 @@ function inertClient(requests = []) {
 // manifest and its empty folders, nothing saved. `built` adds the baseline a build that finished writes beside them, so
 // the folder holds something, as one a build was run in does.
 async function workspaceFor(instanceUrl, dir = tempDir('binding-ws-'), { built = false } = {}) {
-  // The SDK refuses to be made for a URL with a path, so a workspace that records one is an OLD workspace: the earlier SDK
-  // (v1, kept in vendor/ as the tests' oracle) recorded the URL it was given as it was. That bundle makes it, as it did.
-  const recordsPath = new URL(instanceUrl).pathname.replace(/\/+$/, '') !== '';
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(recordsPath ? V1_BUNDLE : BUNDLE);
+  // The SDK refuses to be made for a URL with a path, or for plain http to any host but this machine, so a workspace that records
+  // one is an OLD workspace: the earlier SDK (v1, kept in vendor/ as the tests' oracle) recorded the URL it was given as it was.
+  // That bundle makes it, as it did.
+  const url = new URL(instanceUrl);
+  const isOld = url.pathname.replace(/\/+$/, '') !== '' || (url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(isOld ? V1_BUNDLE : BUNDLE);
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl, httpClient: inertClient() });
   await sdk.initWorkspace();
   if (typeof sdk.dispose === 'function') sdk.dispose();
@@ -485,16 +487,31 @@ test('the preview note for a manifest the JSON parser rejects names the folder a
 const APP_COPY_ID = '11111111-1111-4111-8111-111111111111';
 
 // A workspace the real bundle opened for `instanceUrl` and a build saved an app into: a valid manifest that lists the app, the
-// app's saved copy, and the metadata the SDK keeps beside it. `copy` and `meta` are written as given, so a test can make either
-// one something the JSON parser rejects.
-async function workspaceWithAppCopy(instanceUrl, dir, { copy = '{"name":"Support Desk"}', meta = '{"etag":null,"snapshot":{"name":"Support Desk"}}' } = {}) {
+// app's saved copy, and the metadata the SDK keeps beside it. `copy` and `meta`, when given, are then written over the copy or its
+// metadata as given, so a test can make either one something the JSON parser rejects.
+// The healthy pair is written in the earlier layout (the snapshot inline in the metadata) and then listed once by the real bundle over
+// the folder itself, which rewrites it in the layout the bundle keeps today (the snapshot in `<id>.baseline.json`, workspace format 2):
+// a folder a build saved into holds that layout, and the bundle rewrites the earlier one when it lists — a write a read-only probe refuses.
+async function workspaceWithAppCopy(instanceUrl, dir, { copy, meta } = {}) {
   const folder = await workspaceFor(instanceUrl, dir, { built: true });
   const file = path.join(folder, 'manifest.json');
   const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
   manifest.artifacts.push({ type: 'app', id: APP_COPY_ID, name: 'Support Desk', isDirty: false });
   fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
-  fs.writeFileSync(path.join(folder, 'apps', `${APP_COPY_ID}.json`), copy);
-  fs.writeFileSync(path.join(folder, '.metadata', 'apps', `${APP_COPY_ID}.meta.json`), meta);
+  const copyFile = path.join(folder, 'apps', `${APP_COPY_ID}.json`);
+  const metaFile = path.join(folder, '.metadata', 'apps', `${APP_COPY_ID}.meta.json`);
+  fs.writeFileSync(copyFile, '{"name":"Support Desk"}');
+  fs.writeFileSync(metaFile, '{"etag":null,"snapshot":{"name":"Support Desk"}}');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
+  const saver = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(folder), instanceUrl, httpClient: inertClient() });
+  try {
+    assert.strictEqual((await saver.listArtifacts('app')).length, 1, 'the bundle lists the copy it saved');
+  } finally {
+    if (typeof saver.dispose === 'function') saver.dispose();
+  }
+  assert.ok(fs.existsSync(path.join(folder, '.metadata', 'apps', `${APP_COPY_ID}.baseline.json`)), 'in the layout the bundle keeps today');
+  if (copy !== undefined) fs.writeFileSync(copyFile, copy);
+  if (meta !== undefined) fs.writeFileSync(metaFile, meta);
   return folder;
 }
 
@@ -502,13 +519,15 @@ test('the preview note: a corrupt saved copy in a folder that belongs to this en
   const healthy = await workspaceWithAppCopy(RUN_ENV);
   assert.strictEqual((await probeFor(healthy, RUN_ENV).listArtifacts('app')).length, 1, 'the fixture is a folder the bundle can list');
   assert.strictEqual(await workspaceBindingNote(probeFor(healthy, RUN_ENV), { env: RUN_ENV, workspaceDir: healthy }), null);
-  for (const [what, damage] of [
-    ['a saved copy', { copy: '{"name": "Support' }],
-    ['the metadata saved beside a copy', { meta: '{"etag":' }],
+  // How the bundle trips over each when it lists: a copy that is not JSON is the very SyntaxError a manifest that is not JSON is;
+  // metadata that is not JSON is the bundle's own refusal of a damaged record (workspace format 2 reads the header first).
+  for (const [what, damage, tripped] of [
+    ['a saved copy', { copy: '{"name": "Support' }, (err) => err.name === 'SyntaxError'],
+    ['the metadata saved beside a copy', { meta: '{"etag":' }, (err) => err.code === 'WORKSPACE_BASELINE_CORRUPT' && err.reason === 'malformed'],
   ]) {
     const dir = await workspaceWithAppCopy(RUN_ENV, undefined, damage);
     // The bundle really does trip over it when it lists: that is what the probe must not be taken in by.
-    await assert.rejects(probeFor(dir, RUN_ENV).listArtifacts('app'), (err) => err.name === 'SyntaxError', what);
+    await assert.rejects(probeFor(dir, RUN_ENV).listArtifacts('app'), tripped, what);
     const before = treeOf(dir);
     assert.strictEqual(await workspaceBindingNote(probeFor(dir, RUN_ENV), { env: RUN_ENV, workspaceDir: dir }), null, `${what} that is not JSON`);
     assert.deepStrictEqual(treeOf(dir), before, 'and nothing in it is touched');

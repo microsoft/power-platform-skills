@@ -1,7 +1,8 @@
 {
   "case": "pending",
   "differences": [
-    "scratch"
+    "scratch",
+    "manifest-last"
   ],
-  "recordSha256": "089cc65f97cc2c9d5a26068142653aeb6f1bf63ce1bc463120b7197f45b413e8"
+  "recordSha256": "01c26855caf7676f7517adacc90be03b5a143e8ab58638970cfa2172beca435c"
 }

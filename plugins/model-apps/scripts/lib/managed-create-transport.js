@@ -380,7 +380,7 @@ function effectHandle(scope, store, entry, c) {
 
 /**
  * The send handle of the one `$batch` a set that opted in may send (managed-create-batch.js): the Custom API change set
- * that edits the API the set binds and adds new children, and nothing else. Before anything is written:
+ * that edits the API the set binds and adds new children, or writes a bound row's labels, and nothing else. Before:
  *   - the request must parse as exactly that change set (framing, order, headers, fields, the bound id), with no more
  *     parts than the set's attempts prepare rows;
  *   - every constituent is classified on its own by the driver, as one prepared row of its own table, of ONE attempt of
@@ -410,17 +410,17 @@ function batchHandle(scope, store, req) {
     if (sentProjection(Object.fromEntries(row.sentFields.map((f) => [f, k.json[f]]))).sentSha256 !== row.sentSha256) {
       throw mismatch(`${what} seals another projection than the one it carries`);
     }
-    if (row.mode !== (k.role === 'root' ? 'update' : 'create')) throw mismatch(`${what} would ${k.role === 'root' ? 'edit an API the set creates' : 'write a child the set does not create'}`);
+    if (row.mode !== k.mode) throw mismatch(`${what} would ${k.mode === 'update' ? 'edit a row the set creates' : 'write a child the set does not create'}`);
     return { contentId: k.contentId, role: k.role, id: k.id, row };
   });
   if (new Set(admitted.map((x) => x.row.id)).size !== admitted.length) throw mismatch('a $batch was not sent: it writes one row twice');
-  const a = attemptOf(store, token);
-  const root = a.rowProtocol.rows.find((r) => r.kind === BATCH_ROLES.root.kind && r.parentId === null && r.id === parsed.boundId);
-  if (a.family !== 'customApi' || !a.root || a.root.kind !== BATCH_ROLES.root.kind || normalizeGuid(a.root.id) !== parsed.boundId || !root || root.mode !== 'update') {
+  const a = attemptOf(store, token), boundId = parsed.boundId || (a.rowProtocol.rows.find((r) => r.id === admitted[0].row.id) || {}).parentId; // a lone label edit names no API
+  const root = a.rowProtocol.rows.find((r) => r.kind === BATCH_ROLES.root.kind && r.parentId === null && r.id === boundId);
+  if (a.family !== 'customApi' || !a.root || a.root.kind !== BATCH_ROLES.root.kind || normalizeGuid(a.root.id) !== boundId || !root || root.mode !== 'update') {
     throw mismatch('a $batch was not sent: the API it edits is not one its attempt already binds');
   }
   const entry = scope.entries.get(token);
-  const answerPlan = { apiBase: scope.batch.apiBase, boundId: parsed.boundId, constituents: admitted.map(({ contentId, role, id }) => ({ contentId, role, id })) };
+  const answerPlan = { apiBase: scope.batch.apiBase, boundId, constituents: [...admitted, ...parsed.labels].map(({ contentId, role, id }) => ({ contentId, role, id })) };
   for (const x of admitted) scope.sent.add(`row\u0000${token}\u0000${x.row.id}`);
   const state = { dispatched: false, answered: false };
   const facts = (read) => admitted.map((x, i) => ({

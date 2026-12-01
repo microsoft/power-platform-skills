@@ -16,6 +16,7 @@ const { CODES, createManagedCreateContext } = require('../lib/managed-create-con
 const { openManagedBindings } = require('../lib/managed-bindings.js');
 const A = require('../lib/configuration-artifacts.js');
 const B = require('../lib/configuration-create-bindings.js');
+const { parseCustomApiChangeset, batchConfig } = require('../lib/managed-create-batch.js');
 
 const SOL = 'ContosoSol';
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
@@ -400,7 +401,7 @@ test('postPlannedVariableValue sends the value row exactly as the SDK does, outs
   assert.equal(sent.length, 2, 'neither refusal sends anything');
 });
 
-test('a bound Custom API edit as the real SDK sends it: the root PATCH on its own or in a change set, a child\'s labels on their own', async () => {
+test('a bound Custom API edit as the real SDK sends it: the root PATCH on its own or in a change set, a child\'s labels on their own or as their SetLocLabels change set', async () => {
   const fresh = planned('customApi', 'contoso_Calc');
   const w = await wireOf(fresh);
   const [apiPost, member] = w.sent;
@@ -424,7 +425,8 @@ test('a bound Custom API edit as the real SDK sends it: the root PATCH on its ow
   assert.equal(B.createClassifier(entries)({ ...patch, url: `${patch.url},name` }), null, 'selecting more');
   assert.equal(B.createClassifier(entries)(withBody(patch, (b) => { b.isprivate = false; })), null, 'a PATCH to another value');
 
-  // A child's labels alone, in both directions: a direct PATCH of that child.
+  // A child's labels alone, in both directions: a direct PATCH of that child, or — on an environment with several languages,
+  // where the SDK moves the labels into SetLocLabels calls the change-set parser folds back into it — a constituent.
   for (const [pointer, value, over, kind] of [
     ['/requestParameters/0/description', 'Arg', { requestParameters: [{ uniqueName: 'A', type: 'integer', description: 'Arg' }] }, 'customApiRequestParameter'],
     ['/responseProperties/0/name', 'contoso_Calc.R2', { responseProperties: [{ uniqueName: 'R', type: 'string', name: 'contoso_Calc.R2' }] }, 'customApiResponseProperty'],
@@ -435,7 +437,9 @@ test('a bound Custom API edit as the real SDK sends it: the root PATCH on its ow
     assert.equal(edit.sent.length, 1);
     const named = B.createClassifier([{ token: 't', planned: p }])(edit.sent[0]);
     assert.deepEqual(named && named.rows.map((r) => [r.kind, r.parentId]), [[kind, root]], `${kind}: the SDK's own label PATCH`);
-    assert.equal(B.classifyConstituent([{ token: 't', planned: p }], edit.sent[0]), null, `${kind}: never a constituent`);
+    const k = B.classifyConstituent([{ token: 't', planned: p }], edit.sent[0]);
+    assert.deepEqual(k && [k.rows.map((r) => [r.kind, r.parentId]), k.ifMatch], [[[kind, root]], edit.sent[0].headers['If-Match']], `${kind}: a constituent, conditional on its held version`);
+    assert.equal(B.classifyConstituent([{ token: 't', planned: p }], withBody(edit.sent[0], (b) => { b.type = 10; })), null, `${kind}: a constituent with more than its labels`);
     assert.equal(B.createClassifier([{ token: 't', planned: p }])(withBody(edit.sent[0], (b) => { b.type = 10; })), null, `${kind}: more than its labels`);
   }
 
@@ -464,13 +468,17 @@ test('a bound Custom API edit as the real SDK sends it: the root PATCH on its ow
     assert.equal(B.classifyConstituent([{ token: 't', planned: created }], parts[1]), null, 'the same child POST when the plan creates its root');
   }
 
-  // The root with a child's labels: the change set's child PATCH is refused; it is admitted only on its own.
+  // The root with a child's labels: the child's PATCH classifies as its row (it is one when its labels go through SetLocLabels),
+  // so it is the change-set parser that refuses it beside the root's — an existing child is edited in a change set only for
+  // its labels, on its own — and the same PATCH is admitted when sent on its own.
   const both = await rebound(w.sdk.dataverse, fresh, { spec: api({ isPrivate: false, requestParameters: [{ uniqueName: 'A', type: 'integer', displayName: 'X' }] }) });
   const mixed = await pushEdit(w, 'customApi', root, [['/isPrivate', false], ['/requestParameters/0/displayName', 'X']]);
   const parts = constituentsOf(mixed.sent[0]);
   assert.deepEqual(parts.map((c) => [c.method, c.url.replace(/^.*\/api\/data\/v9\.\d\/|\(.*$/g, '')]), [['PATCH', 'customapis'], ['PATCH', 'customapirequestparameters']]);
   assert.ok(B.classifyConstituent([{ token: 't', planned: both }], parts[0]));
-  assert.equal(B.classifyConstituent([{ token: 't', planned: both }], parts[1]), null, 'a child label PATCH in a change set');
+  assert.ok(B.classifyConstituent([{ token: 't', planned: both }], parts[1]), 'a child label PATCH classifies as its row');
+  const batch = { apiBase: mixed.sent[0].url.replace(/\/\$batch$/, ''), solution: parts[0].headers['MSCRM.SolutionUniqueName'] || null };
+  assert.throws(() => parseCustomApiChangeset(mixed.sent[0], batchConfig(batch)), /edits an existing child other than for its labels/, 'a child label PATCH beside the root\'s is refused');
   assert.ok(B.createClassifier([{ token: 't', planned: both }])(parts[1]), 'the same PATCH sent on its own');
 });
 

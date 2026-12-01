@@ -1,7 +1,8 @@
 {
   "case": "linked-workspace",
   "differences": [
-    "scratch"
+    "scratch",
+    "manifest-last"
   ],
-  "recordSha256": "21819ae080f9381102f7caf61c8233952d13e88bc3a0215d6361b4b6d00e3a31"
+  "recordSha256": "51476565b516157a54654eb98db213847c79036317c20cd69aad901c2fea899c"
 }

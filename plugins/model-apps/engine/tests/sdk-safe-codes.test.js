@@ -19,8 +19,10 @@ const PINNED = path.join(__dirname, '..', 'sdk-safe-codes.json');
 // pinned; `unknown` is the one other field the projection copies from the table (bW). A message is a JSON string literal.
 function readVendoredTable() {
   const text = fs.readFileSync(VENDORED, 'utf8');
-  const start = text.indexOf('var Lb={');
-  assert.ok(start >= 0, 'the vendored SDK still declares its safe-message table');
+  // Found by its first entry, not its name: the minifier renames the table with every SDK update (`var Lb={` became `var Cs={`).
+  const found = /var [\w$]+=\{AMBIGUOUS_ARTIFACT:\{message:/.exec(text);
+  assert.ok(found, 'the vendored SDK still declares its safe-message table');
+  const start = found.index;
   const end = text.indexOf('};', start);
   const body = text.slice(start, end);
   const entry = /([A-Z][A-Z0-9_]*):\{message:("(?:[^"\\]|\\.)*"),thrown:(!0|!1)((?:,[a-z]+:(?:!0|!1|"[^"]*"))*)\}/g;
