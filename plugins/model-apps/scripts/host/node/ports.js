@@ -21,7 +21,7 @@
 // `crypto.randomUUID()` through the module object: tests replace both (mock timers; a stubbed id), and a reference taken at load
 // would no longer see the replacement the modules saw before they were split. The scrub is looked up at call time for the same reason.
 const crypto = require('node:crypto');
-const { sha256 } = require('../../lib/hash.js');
+const { sha256 } = require('../../../engine/support/hash.js');
 const { createNodeClock } = require('./clock.js');
 const { createNodeUrl } = require('./url.js');
 const { createNodeStateFiles } = require('./state-files.js');

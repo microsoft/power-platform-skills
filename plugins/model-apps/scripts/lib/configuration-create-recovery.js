@@ -37,7 +37,7 @@
  * port returned by mistake cannot reach a message, a log or the receipt.
  */
 const path = require('node:path');
-const { sha256 } = require('./hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const { invalidateSnapshot } = require('./apply-snapshot-store.js');
 const state = require('./configuration-create-state.js');
 

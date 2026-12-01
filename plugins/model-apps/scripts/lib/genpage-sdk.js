@@ -45,7 +45,7 @@ const { guardWorkspaceStorage } = require('../../engine/transport/workspace-stor
 const { makeAppComponentScope } = require('./app-component-scope.js');
 const { makeTempWorkspace } = require('./temp-workspace.js');
 const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
-const { sha256 } = require('./hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 // A page's content as the write normalizes and hashes it, and the error every page write raises: engine/features/pages/content.js, which needs no file system, so the injected
 // preparation path (prepare-genpage.js) hashes a page exactly as create and update do.
 const { genpageError, sourceText, dataSourcesOf, bindingOf, contentFingerprint, contentFieldsOf } = require('../../engine/features/pages/content.js');

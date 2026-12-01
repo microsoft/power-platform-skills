@@ -21,7 +21,7 @@
 // reads as CHANGED (fail-closed), never as a silent no-op that could bless an un-deployed edit.
 //
 // The two things this module cannot do in a realm with no Node are taken by createContentHash:
-//   sha256(data) -> lowercase hex   the hash folded into the diff (scripts/lib/hash.js sha256: text as UTF-8, bytes as they are)
+//   sha256(data) -> lowercase hex   the hash folded into the diff (engine/support/hash.js sha256: text as UTF-8, bytes as they are)
 //   resolveAppSource(appDir, rel, deps) -> absolute path, or throws an Error whose message ends the source-check line
 //                                   (scripts/lib/app-source-path.js: the filesystem decides whether the file exists and stays in
 //                                   the app folder, through no link or junction)

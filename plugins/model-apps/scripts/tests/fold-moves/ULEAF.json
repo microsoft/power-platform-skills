@@ -1,0 +1,8 @@
+{
+  "moves": [
+    [
+      "scripts/lib/hash.js",
+      "engine/support/hash.js"
+    ]
+  ]
+}

@@ -14,7 +14,7 @@
 // membership. Only "exists, eligible for adoption, and nothing unevaluated but the create's own answer" is proof. It proves the content
 // at the id, not who wrote it — the record says who sent it. Disposed in `finally`, whatever happened.
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/canonical.js');
-const { sha256 } = require('./hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const { readOnlyHttpClient } = require('../../engine/support/readonly-operations.js');
 const { createMemoryStorage } = require('../../engine/support/memory-storage.js');
 const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');

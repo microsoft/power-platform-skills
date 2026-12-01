@@ -24,9 +24,9 @@
 // Cost: the plain-JavaScript digest is slower than Node's native one (about 90 ms for 4 MB against 6 ms), which is nothing next to the
 // requests a page or a state file is hashed for; every input hashed today is a page source, a canonical JSON text or a small key.
 
-const { sha256Hex } = require('../../engine/support/sha256.js');
-const { isBytes } = require('../../engine/support/bytes.js');
-const { SUPPORT_CODES } = require('../../engine/support/errors.js');
+const { sha256Hex } = require('./sha256.js');
+const { isBytes } = require('./bytes.js');
+const { SUPPORT_CODES } = require('./errors.js');
 
 // The SHA-256 of the empty message, what createHash answered for a view with no readable bytes.
 const EMPTY_SHA256 = sha256Hex('');

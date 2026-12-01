@@ -19,7 +19,7 @@ const { FakeSdk, connectionError, sdkError } = require('./helpers/fake-genpage-s
 // (lib/genpage-sdk.js) — and the build takes it as `genpage`.
 const runSdkBuild = (spec, opts) => runBuild(spec, { ...opts, ...(opts.genpageCli ? { genpage: opts.genpageCli } : {}) });
 const { writeBaseline, readBaseline } = require('../lib/deployed-baseline.js');
-const { sha256 } = require('../lib/hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const { readPageOwnership, readPendingCreations, recordPagePending, recordPageCreation } = require('../lib/page-ownership-records.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 const { shortRenameWait } = require('./helpers/short-rename-wait.js');

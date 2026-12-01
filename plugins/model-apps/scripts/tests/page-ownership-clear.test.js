@@ -20,7 +20,7 @@ const ID = '11111111-1111-4111-8111-111111111111';
 // A record of a view create as lib/ordinary-view-continuation.js writes one, at the path its scope hashes to.
 const VIEW_ID = '22222222-2222-4222-8222-222222222222';
 function viewRecord({ phase = 'sent', app = APP, env = ENV, name = 'Open Projects', ...over } = {}) {
-  const { sha256 } = require('../lib/hash.js');
+  const { sha256 } = require('../../engine/support/hash.js');
   const scope = { environmentFingerprint: ownership.environmentFingerprint(env), appUniqueName: app, solutionUniqueName: 'contosopages', table: 'contoso_project', queryType: 0, nameKey: name.toLowerCase() };
   const record = { schemaVersion: 1, ...scope, viewId: VIEW_ID, definitionSha256: 'a'.repeat(64), draftSha256: 'b'.repeat(64), phase, revision: 'r1', ...over };
   return { file: `ordinary-view-create.${sha256(JSON.stringify(Object.values(scope)))}.json`, text: JSON.stringify(record) };

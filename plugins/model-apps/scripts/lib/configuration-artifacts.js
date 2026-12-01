@@ -2639,7 +2639,7 @@ function canonicalConfigurationJson(value) {
   return walk(value, '');
 }
 
-const intentSha256 = (value) => require('./hash.js').sha256(Buffer.from(canonicalConfigurationJson(value), 'utf8'));
+const intentSha256 = (value) => require('../../engine/support/hash.js').sha256(Buffer.from(canonicalConfigurationJson(value), 'utf8'));
 
 const CHILD_KINDS = Object.freeze({
   environmentVariable: () => 'environmentVariableValue',
