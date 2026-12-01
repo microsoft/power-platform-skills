@@ -1,4 +1,4 @@
-'use strict'; // @test area=cli layer=entry kind=contract
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // The request recorder the write-script pins run under (helpers/page-write-pin-preload.js) records each request ONCE, at the lowest
 // layer that saw it — whatever the layers above await before they hand it down. A client whose request function awaits (a token
 // read, a backoff) before it calls the socket, and an http verb whose client request is sent after the client's own awaits, are the
