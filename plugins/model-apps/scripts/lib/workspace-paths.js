@@ -21,8 +21,8 @@ const WORKSPACE_DIR_NAME = '.maker-workspace';
 // The SDK writes this at the workspace root. Its shape is the durable marker: `instanceUrl` plus an
 // `artifacts` array. Checking the CONTENT rather than just the filename matters — plenty of
 // directories contain some `manifest.json`, and deleting one of those would be the original bug
-// wearing a different hat. The name is state/workspace-manifest.js's, which the workspace-binding logic reads without Node.
-const { WORKSPACE_MANIFEST } = require('./state/workspace-manifest.js');
+// wearing a different hat. The name is engine/state/workspace-manifest.js's, which the workspace-binding logic reads without Node.
+const { WORKSPACE_MANIFEST } = require('../../engine/state/workspace-manifest.js');
 
 function looksLikeSdkWorkspace(dir, readFileSync) {
   let raw;

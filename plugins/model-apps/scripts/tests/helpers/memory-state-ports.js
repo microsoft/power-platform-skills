@@ -1,5 +1,5 @@
 'use strict';
-// An in-memory `files` and `locks` (the ports of scripts/lib/state/*.js): a second implementation that runs helpers/state-ports-contract.js,
+// An in-memory `files` and `locks` (the ports of engine/state/*.js and the feature halves): a second implementation that runs helpers/state-ports-contract.js,
 // so the contract is proven to say what the modules rely on rather than what Node happens to do — and an example of what a host that
 // keeps these records elsewhere has to honour. Not a simulation of a file system: no links, no permissions, no Windows sharing — the
 // Node adapters keep those, and their own tests prove them. Paths are '/'-joined text under a root of the caller's naming, and a

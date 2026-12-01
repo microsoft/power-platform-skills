@@ -44,7 +44,7 @@
 // folder was opened with. A manifest written by another tool can also carry a path or a port; no `--env` can match
 // that, so only a fresh folder is offered for it.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/discovery-service (the `ApiUrl` of an environment)
-const { dataverseOrigin } = require('../../../engine/contract/dataverse-origin.js');
+const { dataverseOrigin } = require('../contract/dataverse-origin.js');
 const { WORKSPACE_MANIFEST } = require('./workspace-manifest.js');
 
 // The module's I/O is two ports, taken once by createWorkspaceBinding: `files` (the reads of the folder: its manifest and its

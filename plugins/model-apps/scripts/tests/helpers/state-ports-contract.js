@@ -1,5 +1,5 @@
 'use strict';
-// The contract of the two ports the workspace-state modules take (scripts/lib/state/*.js): `files` and `locks`. It is written once and
+// The contract of the two ports the workspace-state modules take (engine/state/*.js and the feature halves): `files` and `locks`. It is written once and
 // run against every implementation — the Node adapters (scripts/host/node/state-files.js, state-locks.js) and an in-memory one
 // (helpers/memory-state-ports.js) — so a host that keeps these records elsewhere can prove its object behaves as the modules rely on.
 //
@@ -13,8 +13,8 @@
 // NEXT atomic replace fail at its last step — the moment a killed process or a full disk would stop it — so the contract can prove a
 // reader never sees part of a new text.
 const assert = require('node:assert/strict');
-const { createWebResourceRecords, MAX_BYTES } = require('../../lib/state/web-resource-records.js');
-const { createDefaultViewHolds } = require('../../lib/state/default-view-holds.js');
+const { createWebResourceRecords, MAX_BYTES } = require('../../../engine/state/web-resource-records.js');
+const { createDefaultViewHolds } = require('../../../engine/features/views/default-view-holds.js');
 
 const errorOf = (fn) => {
   try {
@@ -167,7 +167,7 @@ function stateFilesContract(test, label, make) {
   });
 
   // A compare-and-set is a capability: a store offers both members or neither (the Node folder port offers neither), and a module asks
-  // for them before it relies on them (lib/state/default-view-holds.js). What a store that offers them must do is below.
+  // for them before it relies on them (features/views/default-view-holds.js). What a store that offers them must do is below.
   test(`${label}: a compare-and-set is offered whole or not at all`, () => {
     const { files } = make();
     assert.equal(typeof files.readVersioned === 'function', typeof files.writeIfVersion === 'function', 'readVersioned and writeIfVersion come together');

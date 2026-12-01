@@ -21,8 +21,8 @@
 // downloaded from one environment keeps that environment's ids when it is built into another, where
 // the build falls back to the name and resolves different ones.
 
-const { migrateAppSpec } = require('../../../engine/contract/app-spec.js');
-const { ownValue } = require('../../../engine/support/own-keys.js');
+const { migrateAppSpec } = require('../contract/app-spec.js');
+const { ownValue } = require('../support/own-keys.js');
 
 // The baseline's reads and its one atomic write go through a `files` port (path math, the app folder's confined source read, the
 // atomic write), the text it writes is scrubbed through the host's `scrub` first, and a page source's hash is the host's

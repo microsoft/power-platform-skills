@@ -1,5 +1,5 @@
 'use strict';
-// The Node lock port the workspace-state modules take (scripts/lib/state/*.js): today's lock files, taken and judged exactly as before
+// The Node lock port the workspace-state modules take (engine/state/*.js and the feature halves): today's lock files, taken and judged exactly as before
 // the modules were split — the workspace lease protocol of lib/apply-snapshot-store.js (acquireLease / releaseLease: an exclusive
 // create picks one holder, a claim file makes one of several reclaimers win, a release removes only a lock that still holds its own
 // token) with the holder stamped and judged by lib/process-owner.js, which needs the process table and so stays on the Node side.
@@ -27,7 +27,7 @@ function createNodeStateLocks(helpers) {
   let taken = helpers || null;
   const lease = () => taken || (taken = loadLeaseHelpers());
   return Object.freeze({
-    // A record's own lock, `<record file>.lock` (lib/state/record-lease.js): taken over only from a holder PROVEN gone, never by age.
+    // A record's own lock, `<record file>.lock` (state/record-lease.js): taken over only from a holder PROVEN gone, never by age.
     takeRecordLock(root, lockFile, owner) {
       const { acquireLease, ownerStamp, ownerState } = lease();
       return acquireLease(root, { file: lockFile, stamp: ownerStamp(owner), isStale: (held) => ownerState(held, owner).state === 'gone' });

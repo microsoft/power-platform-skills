@@ -1,10 +1,10 @@
 'use strict';
-// The Node binding of dashboard-creation-records: its logic is state/dashboard-creation-records.js (bound for engine/state/), which takes its I/O as ports;
+// The Node binding of dashboard-creation-records: its logic is engine/state/dashboard-creation-records.js, which takes its I/O as ports;
 // this file hands it the Node ports (scripts/host/node/ports.js) so every caller keeps the API it had. What the module does, and why,
 // is said there.
 const { nodePorts } = require('../host/node/ports.js');
 const { createNodeStateLocks, loadLeaseHelpers } = require('../host/node/state-locks.js');
-const { createDashboardCreationRecords, PREFIX } = require('./state/dashboard-creation-records.js');
+const { createDashboardCreationRecords, PREFIX } = require('../../engine/state/dashboard-creation-records.js');
 
 // The lease helpers are taken HERE, when this module loads, as the module took them before it was split: the release in a lease's
 // `finally` then runs the helper taken at load, even if the store module's export is replaced afterwards (state-locks.js).

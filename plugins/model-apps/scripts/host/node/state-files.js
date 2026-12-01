@@ -1,5 +1,5 @@
 'use strict';
-// The Node file port the workspace-state modules take (scripts/lib/state/*.js, bound for engine/state/): today's exact file calls on
+// The Node file port the workspace-state modules take (engine/state/*.js and the feature halves): today's exact file calls on
 // the workspace folder, behind one object, so the logic that decides what to read and write runs without Node and a host that keeps
 // those records elsewhere hands its own object with the same members.
 //
@@ -21,7 +21,7 @@
 // app-source resolver) refuses, rather than reaching the real disk for that one step.
 //
 // NO COMPARE-AND-SET. This port has no readVersioned / writeIfVersion, so it does not claim a compare-and-set, and a module that merges
-// only where a store offers one (lib/state/default-view-holds.js) takes its released read and atomic replace here. On a folder of files
+// only where a store offers one (features/views/default-view-holds.js) takes its released read and atomic replace here. On a folder of files
 // the compare and the write are only one step under a lock, and the lock this port once took for that was taken out: each patch of it
 // opened a new way to lose a hold or to block every later one, on the route that runs in production.
 const nodeFs = require('node:fs');

@@ -37,7 +37,7 @@
 // (`revisions`, 16 hex characters, beside `webResources` so that the name-to-id map keeps its shape), and a clear removes an entry only while it
 // holds the id AND the revision this build knows; an entry noted since by another build is left for that build, or for the next run, to write
 // again. An entry with no revision — one written before there were revisions — is matched by its id alone, as it always was.
-const { encodeHex } = require('../../../engine/support/hex.js');
+const { encodeHex } = require('../support/hex.js');
 const { sha256Of } = require('./hashing.js');
 const { createPageOwnershipRecords } = require('./page-ownership-records.js');
 const { createRecordLease } = require('./record-lease.js');

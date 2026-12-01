@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=unit kind=behaviour
-// The ports of the workspace-state modules (scripts/lib/state/*.js), run against both implementations: Node's
+// The ports of the workspace-state modules (engine/state/*.js and the feature halves), run against both implementations: Node's
 // (scripts/host/node/state-files.js, state-locks.js, through the one factory scripts/host/node/ports.js) and the in-memory one. The
 // contract itself is helpers/state-ports-contract.js, so any other implementation can run it the same way.
 const test = require('node:test');
@@ -8,7 +8,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { scanSource } = require('./helpers/architecture.js');
 const { stateFilesContract, stateLocksContract, stateModulesContract } = require('./helpers/state-ports-contract.js');
 const { createMemoryStatePorts } = require('./helpers/memory-state-ports.js');
 const { nodePorts } = require('../host/node/ports.js');
@@ -36,30 +35,18 @@ stateFilesContract(test, 'memory files', () => createMemoryStatePorts());
 stateLocksContract(test, 'memory locks', () => createMemoryStatePorts());
 stateModulesContract(test, 'memory state modules', () => createMemoryStatePorts());
 
-const STATE_DIR = path.join(__dirname, '..', 'lib', 'state');
+// The state modules' logic, now under engine/ (the engine's file rule, checked by the architecture tests, holds them to its core: no
+// `process`, no clock or randomness of their own, no host global, require only the engine).
 const ENGINE_DIR = path.join(__dirname, '..', '..', 'engine');
-const stateFiles = () => fs.readdirSync(STATE_DIR).filter((n) => n.endsWith('.js')).sort();
+const STATE_MODULES = [
+  'state/apply-snapshot.js', 'state/attempt-state.js', 'state/build-journal.js', 'state/dashboard-creation-records.js',
+  'state/deployed-baseline.js', 'state/genpage-base.js', 'state/hashing.js', 'state/page-ownership-records.js',
+  'state/page-publish-records.js', 'state/record-lease.js', 'state/web-resource-records.js', 'state/workspace-binding.js',
+  'state/workspace-manifest.js', 'features/views/default-view-holds.js', 'features/pages/page-turn-intent.js',
+  'features/pages/page-turn-store.js',
+].map((name) => path.join(ENGINE_DIR, ...name.split('/')));
 
-// Until the engine's file rule covers them (they move to engine/state/), the state modules are held to its core here, with the scanner
-// that rule uses (helpers/architecture.js): they reach the world only through the ports they are given — no `process`, no clock or
-// randomness of their own, no global a bare V8 host lacks, no dynamic code — and require only one another and the engine.
-test('the state modules read no process, clock, randomness or host global of their own, and require only state and engine files', () => {
-  const found = [];
-  for (const name of stateFiles()) {
-    const facts = scanSource(fs.readFileSync(path.join(STATE_DIR, name), 'utf8'));
-    for (const key of ['dynamicRequires', 'processRefs', 'clockOrRandom', 'hostApis', 'dynamicCode', 'asyncLocalStorage', 'topLevelMutable', 'emptyTopLevelCollections']) {
-      for (const fact of facts[key]) found.push(`${name}: ${key} ${JSON.stringify(fact)}`);
-    }
-    for (const { spec, line } of facts.requires) {
-      const target = spec.startsWith('.') ? path.resolve(STATE_DIR, spec) : null;
-      const inside = target && [STATE_DIR, ENGINE_DIR].some((dir) => !path.relative(dir, target).startsWith('..') && !path.isAbsolute(path.relative(dir, target)));
-      if (!inside) found.push(`${name}:${line}: requires ${spec}`);
-    }
-  }
-  assert.deepEqual(found, []);
-});
-
-// The same, proven by loading them: in a fresh process whose module loader refuses every Node built-in, each state module (and so
+// Proven by loading them: in a fresh process whose module loader refuses every Node built-in, each state module (and so
 // everything it pulls in) loads.
 test('each state module loads in a process that refuses every Node built-in', () => {
   const script = `
@@ -75,7 +62,7 @@ test('each state module loads in a process that refuses every Node built-in', ()
     }
     process.stdout.write(JSON.stringify(failed));
   `;
-  const run = spawnSync(process.execPath, ['-e', script, JSON.stringify(stateFiles().map((n) => path.join(STATE_DIR, n)))], { encoding: 'utf8' });
+  const run = spawnSync(process.execPath, ['-e', script, JSON.stringify(STATE_MODULES)], { encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(JSON.parse(run.stdout), []);
 });

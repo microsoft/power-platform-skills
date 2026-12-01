@@ -17,14 +17,14 @@
 //   { "version": 1, "holds": { "<sha256 of the environment origin>": { "<table logical name>": ["<view id>", ...] } } }
 // Only an SDK that answers typed outcomes reaches this module (sdk-build.js and sdk-teardown.js load it behind that check), so
 // today's bundle reads and writes no such file.
-const { createPageOwnershipRecords } = require('./page-ownership-records.js');
-const { holdDefaultViews } = require('../../../engine/features/views/default-view-enrich-step.js');
+const { createPageOwnershipRecords } = require('../../state/page-ownership-records.js');
+const { holdDefaultViews } = require('./default-view-enrich-step.js');
 
 const FILE = 'default-view-holds.json';
 // How often a hold is merged again, on a store that compares and sets, when another build changed the file between this one's read and
-// its write, and how long it waits between two tries the store answered busy: lib/state/record-lease.js's bound, the one the other
+// its write, and how long it waits between two tries the store answered busy: state/record-lease.js's bound, the one the other
 // workspace records use.
-const { LEASE_ATTEMPTS, LEASE_WAIT_MS } = require('./record-lease.js');
+const { LEASE_ATTEMPTS, LEASE_WAIT_MS } = require('../../state/record-lease.js');
 
 // The holds' logic over the workspace's files (`files`, and its compare-and-set when the store has one; `locks` for the pause between
 // two tries; `scrub`, the host's token scrub of the text written; and the page-ownership records' `url` for the environment's fingerprint);

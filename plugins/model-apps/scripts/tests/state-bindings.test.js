@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=unit kind=behaviour
-// The Node bindings of the workspace-state modules (scripts/lib/<name>.js, each binding scripts/lib/state/<name>.js to the Node ports
+// The Node bindings of the workspace-state modules (scripts/lib/<name>.js, each binding its logic under engine/ to the Node ports
 // of scripts/host/node/ports.js) behave as the modules did before they were split: the same named exports to an ESM import, a
 // caller's own `fs` taken as given and used for the whole operation, the lock helpers taken when the module loads, and the same
 // argument error for an environment whose conversion throws. And the logic scrubs what it writes before ANY files port sees it, so
@@ -78,8 +78,8 @@ test('a files port over a caller\'s fs refuses the members whose Node helper wou
 test('what a state module writes is scrubbed of an obtained token before the files port sees it, whatever the implementation', () => {
   const { noteToken } = require('../lib/output-redaction.js');
   const { nodePorts } = require('../host/node/ports.js');
-  const { createBuildJournal } = require('../lib/state/build-journal.js');
-  const { createWebResourceRecords } = require('../lib/state/web-resource-records.js');
+  const { createBuildJournal } = require('../../engine/state/build-journal.js');
+  const { createWebResourceRecords } = require('../../engine/state/web-resource-records.js');
   const token = `contract-sentinel-${'7'.repeat(24)}`;
   noteToken(token);
   const memory = createMemoryStatePorts();
@@ -134,7 +134,7 @@ test('an environment whose conversion throws is the turn\'s argument error, as o
 // before it takes anything — a record lease never makes the real workspace folder or a real `.lock` for a store it does not write.
 test('over a caller\'s fs the locks port refuses before it takes anything, and a web-resource note reaches nothing outside that fs', (t) => {
   const { nodePorts } = require('../host/node/ports.js');
-  const { createWebResourceRecords } = require('../lib/state/web-resource-records.js');
+  const { createWebResourceRecords } = require('../../engine/state/web-resource-records.js');
   const dir = makeTempDir('state-one-backend-locks-');
   const ports = nodePorts({ fs });
   assert.throws(() => ports.locks.takeRecordLock(dir, 'record.json.lock', {}), { code: 'PORT_UNSUPPORTED' });

@@ -1,7 +1,7 @@
 'use strict';
 // The ONE place library code still takes its Node ports from, until its own change makes it take them from its caller.
 //
-// The workspace-state modules are split: their logic (scripts/lib/state/*.js, bound for engine/state/) takes its I/O as ports, and the
+// The workspace-state modules are split: their logic (engine/state/*.js and the feature halves) takes its I/O as ports, and the
 // module at the old library path binds that logic to the ports made here, so every caller keeps the API it had. As each caller is made
 // to take its ports from its own caller, it stops requiring its module's binding, and this factory is left to the entry scripts and the
 // Node composition (scripts/host/).

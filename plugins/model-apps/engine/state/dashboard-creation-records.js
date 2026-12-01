@@ -52,7 +52,7 @@
 // recoverRecordedDashboard).
 const { sha256Of } = require('./hashing.js');
 const { createPageOwnershipRecords } = require('./page-ownership-records.js');
-const { dashboardNameKey } = require('../../../engine/contract/app-spec.js');
+const { dashboardNameKey } = require('../contract/app-spec.js');
 const { createRecordLease } = require('./record-lease.js');
 
 const PREFIX = 'dashboard-creation.';

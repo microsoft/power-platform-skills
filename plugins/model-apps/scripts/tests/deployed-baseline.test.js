@@ -146,8 +146,8 @@ test('a baseline the migrator cannot read is no baseline, not a crash', () => {
   const modPath = require.resolve('../lib/deployed-baseline.js');
   // The pure logic takes its migrator from the engine's own app-spec contract (lib/app-spec.js re-exports that one), so that is the module stubbed.
   const specPath = require.resolve('../../engine/contract/app-spec.js');
-  // The module's logic is lib/state/deployed-baseline.js (the lib file binds it to Node's ports), so that is the module reloaded too.
-  const purePath = require.resolve('../lib/state/deployed-baseline.js');
+  // The module's logic is state/deployed-baseline.js (the lib file binds it to Node's ports), so that is the module reloaded too.
+  const purePath = require.resolve('../../engine/state/deployed-baseline.js');
   const saved = { mod: require.cache[modPath], pure: require.cache[purePath], spec: require.cache[specPath] };
   try {
     const ws = path.join(dir, '.maker-workspace');

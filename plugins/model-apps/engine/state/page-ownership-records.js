@@ -1,6 +1,6 @@
 'use strict';
 const { sha256Of } = require('./hashing.js');
-const { neverResend } = require('../../../engine/support/push-facts.js');
+const { neverResend } = require('../support/push-facts.js');
 
 const PREFIX = 'page-ownership.';
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
