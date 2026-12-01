@@ -84,5 +84,10 @@
       "scripts/lib/readonly-operations.js",
       "engine/support/readonly-operations.js"
     ]
-  ]
+  ],
+  "splits": {
+    "scripts/lib/feature-flags.js": [
+      "scripts/feature-flags.js"
+    ]
+  }
 }
