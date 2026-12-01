@@ -55,7 +55,7 @@ classified.
 | `engine/features/configuration/` | 5 | 4 | ~210 |
 | `engine/features/dashboards/` | 5 | 2 | ~120 |
 | `engine/features/forms/` | 5 | 6 | ~1,200 |
-| `engine/features/pages/` | 5 | 26 | ~12,700 |
+| `engine/features/pages/` | 5 | 26 | ~12,800 |
 | `engine/features/process-flows/` | 5 | 4 | ~380 |
 | `engine/features/security/` | 5 | 3 | ~250 |
 | `engine/features/solution/` | 5 | 2 | ~200 |

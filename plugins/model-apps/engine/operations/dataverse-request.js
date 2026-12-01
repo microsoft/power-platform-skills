@@ -50,7 +50,7 @@ const MAX_BODY_BYTES = 1024 * 1024;
 // An hour: longer than any single Web API call runs, so a larger timeout is a mistake, never a need.
 const MAX_TIMEOUT_MS = 60 * 60 * 1000;
 const HOSTED_METHODS = ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'];
-// C0 controls, DEL and C1 controls (U+0080–U+009F: NEL is a line break to some parsers).
+// The ASCII control characters, DEL, and the Latin-1 control block U+0080–U+009F (its NEL is a line break to some parsers).
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 // A JWT: three base64url parts, the first two encoded JSON objects (so each starts `eyJ`) — https://www.rfc-editor.org/rfc/rfc7519#section-3.
 const JWT_SHAPE = /eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g;

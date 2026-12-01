@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readGoldenText } = require('./helpers/golden-text.js');
 const { promotionPlanVectors } = require('../../engine/tests/helpers/promotion-plan-vectors.js');
 const pp = require('../../engine/read/promotion-plan.js');
 
@@ -19,7 +20,7 @@ const codec = Object.freeze({ inflateRaw: () => new Uint8Array(0), sha256: () =>
 test('promotion plan vectors match the golden (Node)', async () => {
   const vectors = await promotionPlanVectors(pp, { bytesOf: (t) => Buffer.from(t, 'latin1'), codec });
   if (process.env.UPDATE_GOLDENS === '1') fs.writeFileSync(GOLDEN, text(vectors));
-  assert.equal(text(vectors), fs.readFileSync(GOLDEN, 'utf8'));
+  assert.equal(text(vectors), readGoldenText(GOLDEN));
 });
 
 // The same vectors made and judged INSIDE a hosted realm (the hosting worker's globals only), on the module's own bundled copy, with
@@ -31,6 +32,6 @@ test('promotion plan vectors match the golden (bare V8)', async () => {
   const copy = createRealmCopy({ realm: hosted.realm });
   const run = copy.toHost(hosted.helpers.vectors.promotionPlanVectors);
   const vectors = await run(hosted.engine.subject, copy.toHost(hosted.helpers.vectors.bareHostOptions)());
-  assert.equal(text(vectors), fs.readFileSync(GOLDEN, 'utf8'));
+  assert.equal(text(vectors), readGoldenText(GOLDEN));
   assert.deepEqual(hosted.trespass(), [], 'the module reached for nothing the hosting worker lacks');
 });

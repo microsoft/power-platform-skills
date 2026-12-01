@@ -5,7 +5,11 @@
 const { nodePorts } = require('../host/node/ports.js');
 const engine = require('../../engine/features/pages/compiler-identity.js');
 
-/** @param {(file: string) => object} readVendorJson parses one committed provenance file under scripts/vendor */
-const vendoredCompiler = (readVendorJson) => engine.vendoredCompiler({ readVendorJson, url: nodePorts().url });
+// The SDK core's and its Node adapters' entries in the committed scripts/vendor/PROVENANCE.v2.json `files`. Named here, by the
+// host, and only as keys whose hashes a page turn binds: loading the SDK core is the host's alone, so no engine module names it.
+const SDK_PROVENANCE_KEYS = Object.freeze({ core: 'cds-maker-sdk.v2.core.cjs', node: 'cds-maker-sdk.v2.node.cjs' });
 
-module.exports = { vendoredCompiler, retiredCompilerRecord: engine.retiredCompilerRecord };
+/** @param {(file: string) => object} readVendorJson parses one committed provenance file under scripts/vendor */
+const vendoredCompiler = (readVendorJson) => engine.vendoredCompiler({ readVendorJson, sdkProvenanceKeys: SDK_PROVENANCE_KEYS, url: nodePorts().url });
+
+module.exports = { vendoredCompiler, retiredCompilerRecord: engine.retiredCompilerRecord, SDK_PROVENANCE_KEYS };
