@@ -47,8 +47,7 @@ const { odataLit } = require('../../contract/odata.js');
 const { publishTablesXml } = require('../../managed/table-publish.js');
 const { unreadableAnswer } = require('../../transport/collection-answers.js');
 const { readRelationshipsOf, findRelationshipHolder, compareRelationship, describeRelationship, describeIncomplete, intersectRemedy, pickProjectionRow, projectionHolder } = require('./relationship-metadata.js');
-// Transport-level language reads are the caller's (resolveAuthoringLanguage): `MakerSdkOptions.languageCode` is a construction-time
-// option, so the LCID must be known before the SDK that would normally read it.
+const { resolveAuthoringLanguage } = require('./authoring-language.js'); // the language reads are the caller's, before the SDK exists
 const { requirePorts } = require('../../support/required-ports.js');
 const { checkedDisplay } = require('../../contract/command-state-contract.js');
 // The build's retry policy (see the header of retry-policy.js): every halt below says what a run again may do, decided where it is raised, and every failure this engine raises itself is made by
@@ -1692,43 +1691,6 @@ async function provisionSolution({ sdk, provision, runner, solution }) {
   }, { recoverable: true, reusedIf: () => found });
 }
 
-// Resolve the AUTHORING language once, at transport level, before the maker SDK is constructed.
-//
-// #455: `MakerSdkOptions.languageCode` is a construction-time option — the App, Form and Dashboard
-// adapters bake it in, so it must be known before `createMakerSdk`. But the default source for it is
-// `organization.languagecode`, which the SDK itself would normally read. That circularity is why
-// this reads over the transport hatch instead.
-//
-// Same precedence as `resolveLanguageCode`, and deliberately so: an explicit CLI flag, then the App
-// Spec field, then the organization's base language, else a refusal before anything is written. The explicit branches are also
-// checked against the provisioned set here, so the halt happens once — before the SDK exists and
-// long before any label is written.
-//
-// `readOrg(url, failed)` / `provisionedLanguages` are injected for tests; a read `failed(why)` and `refusedFirst`: see resolveLanguageCode. `languages` is the port of both reads (engine/ports/languages.js; on Node, host/node/languages.js): what an injected reader does not cover is read through it (a `languages` lacking a read is refused by name before anything is read), and a read neither covers is refused by name before anything is read (on Node, the library module hands dataverse-auth's own reads when
-// there is no `languages`).
-async function resolveAuthoringLanguage({ envUrl, languageCode, spec, warn, readOrg, provisionedLanguages, languages, refusedFirst }) {
-  if (languages !== undefined || !readOrg || !provisionedLanguages) requirePorts('resolveAuthoringLanguage', { languages }, { languages: ['orgLanguageCode', 'provisionedLanguages'] });
-  const readOrgLcid = readOrg || ((url, failed) => languages.orgLanguageCode(url, failed));
-  const probe = provisionedLanguages || (() => languages.provisionedLanguages(envUrl));
-  return await resolveLanguageCode({
-    // resolveLanguageCode only needs `.queryRecords('organization', …)`; adapt the transport read to
-    // that shape rather than duplicating the precedence ladder, so the two paths cannot drift.
-    provision: {
-      queryRecords: async (set) => {
-        if (set !== 'organization') return [];
-        let unread = null;
-        const lcid = await readOrgLcid(envUrl, (why) => { unread = why; });
-        if (unread !== null) throw serviceFailure(unread);
-        return lcid ? [{ languagecode: lcid }] : [];
-      },
-    },
-    spec,
-    languageCode, environment: envUrl,
-    warn,
-    provisionedLanguages: probe, refusedFirst,
-  });
-}
-
 // The table probe's request (findExistingTable): one narrow read of a table by its logical name — and, with `includeKeys`, the identity of
 // each of its alternate keys, its schema name and its columns, which are scalars, never a label:
 //   GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)
@@ -1864,10 +1826,10 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
 // (provisionDataModelSteps). alignPrimaryNameLength does not throw — a step that cannot set the length is a failed, warned step — so
 // it cannot replace the error that stopped the phase.
 async function provisionDataModel(args) {
+  requirePorts('provisionDataModel', args, { now: null, sleep: null, random: null });
   const owed = args.owedLengths instanceof Map ? args.owedLengths : new Map();
   // The tables an EARLIER attempt left unset, as the phase found them: one this attempt creates again is not among them.
   const carriedIn = new Set(owed.keys());
-  requirePorts('provisionDataModel', args, { now: null, sleep: null, random: null });
   const waitingKeys = [];
   const waitingStatuses = [];
   // The lag work of the tables this attempt creates ("The lag of a table this attempt just created", above). `now`, `sleep` and `random` are the caller's.
@@ -2334,8 +2296,9 @@ async function createWaitingKeys({ runner, sdk, provision }, waitingKeys, outcom
 // length is a warning, the way it is in the phase, and never replaces the halt the caller is about to report. Not narrated, like the
 // publishes settled in the same place (settleOwedPublishes, sdk-build.js). Each debt is paid like the one the retry pays — to the table
 // it was recorded for and to no other (checkOwedTable): a table that turned out not to be that one is left as it is, and said.
-async function settleOwedLengths({ sdk, provision, spec, owed, warn, sleep } = {}) {
-  requirePorts('settleOwedLengths', { sleep }, { sleep: null });
+async function settleOwedLengths(options) {
+  requirePorts('settleOwedLengths', options, { sleep: null });
+  const { sdk, provision, spec, owed, warn, sleep } = options;
   const debts = (Array.isArray(owed) ? owed : []).filter((debt) => debt && typeof debt === 'object' && typeof debt.table === 'string' && debt.tried !== true);
   if (!debts.length) return;
   const runner = makeRunner({ emit: () => undefined, total: 0 });
@@ -3400,10 +3363,12 @@ const countingWrites = (onWrite) => (transport) => {
   }
   return view;
 };
-async function provisionSampleData({ sdk, provision, runner, spec, dataModel, seeded = null, writeStderr }) {
+async function provisionSampleData(args) {
+  requirePorts('provisionSampleData', args, { writeStderr: null });
+  const { sdk, provision, runner, spec, dataModel, seeded = null, writeStderr } = args;
+  if (dataModel === null || dataModel === undefined) throw Object.assign(new TypeError('provisionSampleData: the caller must supply the dataModel provisionDataModel answered'), { code: 'INVALID_INPUT' });
   const result = { records: {} };
   const { entities, statusReasonValues } = dataModel;
-  requirePorts('provisionSampleData', { writeStderr }, { writeStderr: null });
 
   // entity-set resolver: fresh tables cached above; existing ones via fetchEntityMetadata.
   const entitySetFor = makeEntitySetResolver({ spec, entities, provision });

@@ -72,17 +72,88 @@ test('table provisioning sends, says and answers what the golden holds (bare V8)
   assert.deepEqual(hosted.trespass(), [], 'the module reached for nothing the hosting worker lacks');
 });
 
-// Every port a function names is refused by name, as a TypeError with code PORT_MISSING, before anything is read, sent or written.
+// Every port a function names is refused by name, as a TypeError with code PORT_MISSING, before anything is read, sent or written: one
+// case per port of each entry point, and no arguments at all (or a value that is not an object), which is every port missing. A sample
+// data call with no dataModel is refused as INVALID_INPUT. Nothing is sent and no port is called.
 test('the engine refuses a missing port by name, before anything is read or sent', async () => {
   const ep = require(ENGINE);
-  const refused = (ports) => (err) => err instanceof TypeError && err.code === 'PORT_MISSING' && JSON.stringify(err.ports) === JSON.stringify(ports);
+  const refused = (ports, code = 'PORT_MISSING') => (err) => err instanceof TypeError && err.code === code && JSON.stringify(err.ports) === JSON.stringify(ports);
   const env = environment();
+  const touched = [];
+  const port = (name) => (...args) => { touched.push(name); return args; };
   const runner = ep.makeRunner({ emit: () => undefined, total: 9 });
-  await assert.rejects(ep.provisionDataModel({ sdk: env.sdk, provision: env.provision, runner, spec: ticketSpec(), apply: true, preResolvedLanguageCode: 1033 }), refused(['now', 'sleep', 'random']));
-  await assert.rejects(ep.provisionDataModel({ sdk: env.sdk, provision: env.provision, runner, spec: ticketSpec(), apply: true, preResolvedLanguageCode: 1033, now: () => 0, random: () => 0.5 }), refused(['sleep']));
-  await assert.rejects(ep.settleOwedLengths({ sdk: env.sdk, provision: env.provision, spec: twoTables(), owed: [{ table: 'contoso_ticket', column: 'contoso_name', asked: 300 }] }), refused(['sleep']));
-  await assert.rejects(ep.provisionSampleData({ sdk: env.sdk, provision: env.provision, runner, spec: twoTables(), dataModel: { entities: {}, statusReasonValues: {} } }), refused(['writeStderr']));
-  await assert.rejects(ep.resolveAuthoringLanguage({ envUrl: 'https://contoso.crm.dynamics.com', spec: ticketSpec() }), refused(['languages.orgLanguageCode', 'languages.provisionedLanguages']));
-  await assert.rejects(ep.resolveAuthoringLanguage({ envUrl: 'https://contoso.crm.dynamics.com', spec: ticketSpec(), readOrg: async () => 1033 }), refused(['languages.orgLanguageCode', 'languages.provisionedLanguages']));
+  const languages = () => ({ orgLanguageCode: port('orgLanguageCode'), provisionedLanguages: port('provisionedLanguages') });
+  const entries = {
+    provisionDataModel: [() => ({ sdk: env.sdk, provision: env.provision, runner, spec: ticketSpec(), apply: true, preResolvedLanguageCode: 1033, now: port('now'), sleep: port('sleep'), random: port('random') }), ['now', 'sleep', 'random']],
+    settleOwedLengths: [() => ({ sdk: env.sdk, provision: env.provision, spec: twoTables(), owed: [{ table: 'contoso_ticket', column: 'contoso_name', asked: 300 }], sleep: port('sleep') }), ['sleep']],
+    provisionSampleData: [() => ({ sdk: env.sdk, provision: env.provision, runner, spec: twoTables(), dataModel: { entities: {}, statusReasonValues: {} }, writeStderr: port('writeStderr') }), ['writeStderr']],
+  };
+  for (const [name, [complete, ports]] of Object.entries(entries)) {
+    for (const missing of ports) {
+      const args = complete();
+      delete args[missing];
+      await assert.rejects(ep[name](args), refused([missing]), `${name} without ${missing}`);
+    }
+    for (const args of [null, undefined, 5]) await assert.rejects(ep[name](args), refused(ports), `${name}(${args})`);
+  }
+  const sample = entries.provisionSampleData[0]();
+  delete sample.dataModel;
+  await assert.rejects(ep.provisionSampleData(sample), (err) => err instanceof TypeError && err.code === 'INVALID_INPUT' && /dataModel/.test(err.message));
+  const both = ['languages.orgLanguageCode', 'languages.provisionedLanguages'];
+  const language = (extra) => ({ envUrl: 'https://contoso.crm.dynamics.com', spec: ticketSpec(), ...extra });
+  const noOrgRead = languages();
+  delete noOrgRead.orgLanguageCode;
+  const noProbe = languages();
+  delete noProbe.provisionedLanguages;
+  for (const [args, ports] of [
+    [language({ languages: noOrgRead }), ['languages.orgLanguageCode']],
+    [language({ languages: noProbe }), ['languages.provisionedLanguages']],
+    [language({ languages: noProbe, readOrg: port('readOrg'), provisionedLanguages: port('probe') }), ['languages.provisionedLanguages']],
+    [language({}), both],
+    [language({ readOrg: port('readOrg') }), both],
+    [language({ provisionedLanguages: port('probe') }), both],
+    [null, both], [undefined, both], [5, both],
+  ]) await assert.rejects(ep.resolveAuthoringLanguage(args), refused(ports), JSON.stringify(args));
   assert.deepEqual(env.log, []);
+  assert.deepEqual(touched, []);
+});
+
+// The library module keeps what the module did before the split for every caller of it: a wrong call fails with the same TypeError,
+// what the caller's object inherits is read, and a run settles after as many microtasks. Recorded from the module before it was split.
+test('the library module answers a wrong call, an inherited argument and the microtasks as before the split', async () => {
+  const ep = require('../lib/entity-provision.js');
+  const settle = async (promise) => {
+    let ticks = 0;
+    let out;
+    promise.then((v) => { out = { value: v === undefined ? '<undefined>' : JSON.parse(JSON.stringify(v)) }; }, (e) => { out = { name: e.constructor.name, message: e.message }; });
+    while (!out && ticks < 500) { await null; ticks += 1; }
+    return { ...out, ticks };
+  };
+  const answer = async (promise) => { const { ticks, ...out } = await settle(promise); return out; };
+  const nullObject = "'(intermediate value)(intermediate value)(intermediate value)'";
+  const noLanguage = 'could not determine the organization\'s base language (no Dataverse reader was supplied); nothing was written. Pass --language-code (or --languageCode) <lcid>, or set "languageCode" in the App Spec.';
+  const recorded = [
+    ['provisionDataModel', null, { name: 'TypeError', message: "Cannot read properties of null (reading 'owedLengths')" }],
+    ['provisionDataModel', undefined, { name: 'TypeError', message: "Cannot read properties of undefined (reading 'owedLengths')" }],
+    ['provisionDataModel', 5, { name: 'Error', message: noLanguage }],
+    ['settleOwedLengths', null, { name: 'TypeError', message: `Cannot destructure property 'sdk' of ${nullObject} as it is null.` }],
+    ['settleOwedLengths', undefined, { value: '<undefined>' }],
+    ['settleOwedLengths', 5, { value: '<undefined>' }],
+    ['settleOwedLengths', {}, { value: '<undefined>' }],
+    ['provisionSampleData', null, { name: 'TypeError', message: "Cannot destructure property 'sdk' of 'object null' as it is null." }],
+    ['provisionSampleData', undefined, { name: 'TypeError', message: "Cannot destructure property 'sdk' of 'undefined' as it is undefined." }],
+    ['provisionSampleData', 5, { name: 'TypeError', message: "Cannot destructure property 'entities' of 'dataModel' as it is undefined." }],
+    ['provisionSampleData', {}, { name: 'TypeError', message: "Cannot destructure property 'entities' of 'dataModel' as it is undefined." }],
+    ['resolveAuthoringLanguage', null, { name: 'TypeError', message: "Cannot destructure property 'envUrl' of 'object null' as it is null." }],
+    ['resolveAuthoringLanguage', undefined, { name: 'TypeError', message: "Cannot destructure property 'envUrl' of 'undefined' as it is undefined." }],
+  ];
+  for (const [name, args, out] of recorded) assert.deepEqual(await answer(ep[name](args)), out, `${name}(${JSON.stringify(args)})`);
+  const envUrl = 'https://contoso.crm.dynamics.com';
+  const readers = { readOrg: async () => 1033, provisionedLanguages: async () => [1033, 1036], warn: () => undefined };
+  const inherits = Object.assign(Object.create({ languageCode: 1036 }), { envUrl, spec: {}, ...readers });
+  assert.deepEqual(await settle(ep.resolveAuthoringLanguage(inherits)), { value: 1036, ticks: 4 });
+  assert.deepEqual(await settle(ep.resolveAuthoringLanguage({ envUrl, spec: {}, languageCode: 1033, ...readers })), { value: 1033, ticks: 4 });
+  assert.deepEqual(await settle(ep.settleOwedLengths({ owed: [] })), { value: '<undefined>', ticks: 1 });
+  assert.deepEqual(await settle(ep.provisionSampleData({ spec: { entities: [] }, dataModel: {}, writeStderr: () => undefined })), { value: { records: {} }, ticks: 1 });
+  assert.deepEqual(await settle(ep.provisionDataModel({ spec: { entities: [] } })), { name: 'Error', message: noLanguage, ticks: 6 });
 });
