@@ -46,6 +46,16 @@ test('teardown apply vectors match the golden (Node, the engine module over port
   assertGolden(NAME, vectorText(await portedVectors(require('../../engine/teardown/apply.js'), runGuard)));
 });
 
+// Each port and method is read ONCE, when the module is made: a getter-backed port set that answers undefined from its second read on
+// (scripts/tests/helpers/flipping-ports.js) gives the same golden, and no port was read twice.
+test('the teardown apply reads each port once, when it is made', async () => {
+  const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
+  let reads;
+  const wrap = (ports) => { const flipped = flippingPorts(ports); reads = flipped.reads; return flipped.ports; };
+  assertGolden(NAME, vectorText(await portedVectors(require('../../engine/teardown/apply.js'), runGuard, wrap)));
+  assert.deepEqual(readAgain(reads), []);
+});
+
 // The same vectors made and judged INSIDE a hosted realm (the hosting worker's globals only): the module, the run guard and the vector
 // maker come from one engine bundle, so nothing the module reaches for can come from Node.
 test('teardown apply vectors match the golden (bare V8)', async () => {
@@ -72,7 +82,7 @@ test('a host that hands the teardown apply too few ports is refused by name, bef
     redact: { text: spy('redact.text') },
   };
   const wait = { wait: spy('wait') };
-  for (const ports of [undefined, {}, { wait }, { state }, { wait: {}, state }, { wait, state: { ...state, url: {} } }, { wait, state: { ...state, files: { ...state.files, writeAtomic: undefined } } }]) {
+  for (const ports of [undefined, null, {}, { wait }, { state }, { wait: null, state }, { wait, state: null }, { wait: {}, state }, { wait, state: { ...state, url: {} } }, { wait, state: { ...state, files: { ...state.files, writeAtomic: undefined } } }]) {
     assert.throws(() => createTeardownApply(ports), (err) => err.code === 'PORT_MISSING' && /createTeardownApply/.test(err.message));
   }
   const made = createTeardownApply({ wait, state });

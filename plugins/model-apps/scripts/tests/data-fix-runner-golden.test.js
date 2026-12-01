@@ -268,6 +268,17 @@ test('the data fix over plain ports matches its golden (Node, the engine module)
   assertGolden(PORT_NAME, portText(await dataFixPortVectors(require('../../engine/data/fix-runner.js'))));
 });
 
+// Each port and method is read ONCE, when the module is made: a getter-backed port set that answers undefined from its second read on
+// (scripts/tests/helpers/flipping-ports.js) gives the same golden, and no port was read twice.
+test('the data fix reads each port once, when it is made', async () => {
+  const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
+  let reads;
+  const wrap = (ports) => { const flipped = flippingPorts(ports); reads = flipped.reads; return flipped.ports; };
+  const { dataFixPortVectors } = require('../../engine/tests/helpers/data-fix-port-vectors.js');
+  assertGolden(PORT_NAME, portText(await dataFixPortVectors(require('../../engine/data/fix-runner.js'), wrap)));
+  assert.deepEqual(readAgain(reads), []);
+});
+
 test('the data fix over plain ports matches its golden (bare V8)', async () => {
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
@@ -286,7 +297,7 @@ test('a host that hands the data fix too few ports is refused by name, before an
   const files = group('files', ['join', 'resolve', 'basename', 'dirname', 'readText', 'readdir', 'mkdirp']);
   const clock = group('clock', ['now']);
   const operations = group('operations', ['exists', 'mkdirNew', 'createPrivate', 'acquireLease', 'releaseLease', 'withAppBuildLease', 'applyWorkspaceOf', 'platform']);
-  for (const ports of [undefined, {}, { files, clock }, { files, operations }, { clock, operations }, { files: { ...files, mkdirp: undefined }, clock, operations }, { files, clock: {}, operations }, { files, clock, operations: { ...operations, platform: undefined } }]) {
+  for (const ports of [undefined, null, {}, { files: null, clock, operations }, { files, clock, operations: null }, { files, clock }, { files, operations }, { clock, operations }, { files: { ...files, mkdirp: undefined }, clock, operations }, { files, clock: {}, operations }, { files, clock, operations: { ...operations, platform: undefined } }]) {
     assert.throws(() => createDataFixRunner(ports), (err) => err.code === 'PORT_MISSING' && /createDataFixRunner/.test(err.message));
   }
   const made = createDataFixRunner({ files, clock, operations });

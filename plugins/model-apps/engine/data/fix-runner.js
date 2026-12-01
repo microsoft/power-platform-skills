@@ -38,7 +38,7 @@
 // case on); scripts/lib/data-fix-runner.js hands it the Node ones. What it decides, and every word and file it writes, is unchanged.
 const { sha256 } = require('../support/hash.js');
 const { GUID_RE, readOnlyHttpClient, isNonEmptyString, findingOf } = require('../support/readonly-operations.js');
-const { requirePorts } = require('../support/required-ports.js');
+const { takePorts } = require('../support/required-ports.js');
 
 
 const MAX_ROWS = 50000;
@@ -277,14 +277,14 @@ function unrevertibleText(rows) {
  * exists, mkdirNew (an exclusive, non-recursive make: a plan folder that exists already is an error), createPrivate(dir, name, text),
  * acquireLease(root, { file }) and releaseLease(lease) (the apply-snapshot store's), withAppBuildLease(args, operation) and
  * applyWorkspaceOf(args) (the app's build lease), platform(). A port that is absent is refused (PORT_MISSING) before anything is done.
+ * Each port and method is read once, here (takePorts), so the lease released in a `finally` is the one checked.
  */
 function createDataFixRunner(ports) {
-  requirePorts('createDataFixRunner', ports, {
+  const { files, clock, operations } = takePorts('createDataFixRunner', ports, {
     files: ['join', 'resolve', 'basename', 'dirname', 'readText', 'readdir', 'mkdirp'],
     clock: ['now'],
     operations: ['exists', 'mkdirNew', 'createPrivate', 'acquireLease', 'releaseLease', 'withAppBuildLease', 'applyWorkspaceOf', 'platform'],
   });
-  const { files, clock, operations } = ports;
   const isoNow = () => new Date(clock.now()).toISOString();
 
   const operationsRoot = (appDir) => files.join(files.resolve(appDir), OPERATIONS_DIR);

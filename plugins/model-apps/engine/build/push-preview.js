@@ -37,7 +37,7 @@
 
 const { disposeSdk } = require('../transport/sdk-lifetime.js');
 const { GUID_RE, READ_ONLY_WRITE_REFUSED, readOnlyHttpClient, findingOf, publicError, checkClosedObject, isNonEmptyString } = require('../support/readonly-operations.js');
-const { requirePorts } = require('../support/required-ports.js');
+const { takePorts } = require('../support/required-ports.js');
 
 // The artifact types the SDK's push (and therefore its preview) covers. `genPage` is left out on purpose: a page's
 // local copy is made by the page backend (lib/genpage-sdk.js), not by pointer edits, so a prepared page edit here
@@ -420,7 +420,8 @@ function previewItemsFromPlan(planItems, resolve) {
 // What a host hands the push preview: `scratch` (make(prefix) a fresh folder for the throwaway workspace, remove(dir) it and all it
 // holds, a folder already gone included) and `loadMakerSdk()` (the module whose createMakerSdk and createNodeWorkspaceStorage make the
 // SDK, loaded only when a preview is prepared without the `deps.makerSdk` test seam). Checked whole when the preview is made, so a
-// host that forgets one is refused by name before any folder is made or anything is read.
+// host that forgets one is refused by name before any folder is made or anything is read; and read once, then (takePorts), so the
+// folder a preview made is removed by the `remove` that was checked, not by whatever the port set answers by then.
 const PORTS = Object.freeze({ scratch: ['make', 'remove'], loadMakerSdk: null });
 
 /**
@@ -429,10 +430,10 @@ const PORTS = Object.freeze({ scratch: ['make', 'remove'], loadMakerSdk: null })
  * @throws {TypeError} code 'PORT_MISSING' (engine/support/required-ports.js) when a port is missing
  */
 function createPushPreview(ports) {
-  requirePorts('createPushPreview', ports, PORTS);
+  const taken = takePorts('createPushPreview', ports, PORTS);
   return Object.freeze({
-    preparePushPreview: (options) => preparePushPreview(ports, options),
-    runPushPreview: (options) => runPushPreview(ports, options),
+    preparePushPreview: (options) => preparePushPreview(taken, options),
+    runPushPreview: (options) => runPushPreview(taken, options),
   });
 }
 

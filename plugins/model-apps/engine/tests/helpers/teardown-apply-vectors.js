@@ -248,9 +248,11 @@ function refusingState() {
   return state;
 }
 
-async function portedVectors(apply, runGuard) {
+// `wrap` (optional) hands the ports through a caller's wrapper first: a test that counts each port read passes one.
+async function portedVectors(apply, runGuard, wrap) {
   const waits = [];
-  const { KIND_HANDLERS, handlersFor } = apply.createTeardownApply({ wait: { wait: (ms) => { waits.push(ms); return Promise.resolve(); } }, state: refusingState() });
+  const ports = { wait: { wait: (ms) => { waits.push(ms); return Promise.resolve(); } }, state: refusingState() };
+  const { KIND_HANDLERS, handlersFor } = apply.createTeardownApply(wrap ? wrap(ports) : ports);
   const api = { deleteStep: apply.deleteStep, KIND_HANDLERS, teardownHandlers: (sdk, { guarded }) => handlersFor(guarded) };
   return applyVectors(api, runGuard, waits);
 }

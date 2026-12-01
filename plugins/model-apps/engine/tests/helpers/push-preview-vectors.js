@@ -236,14 +236,16 @@ async function pushPreviewVectors(subject, cases, observe) {
 }
 
 /** The engine module over a scratch port that traces as the Node hooks do, and a loader that is never reached (every case hands its SDK in). */
-async function pushPreviewPortVectors(engine, cases) {
+async function pushPreviewPortVectors(engine, cases, wrap) {
   const observe = { trace: [] };
   let n = 0;
   const scratch = {
     make: (prefix) => { n += 1; observe.made = `/scratch/${prefix}${n}`; observe.trace.push(`make ${prefix}`); return observe.made; },
     remove: (dir) => { observe.trace.push(`remove ${dir === observe.made ? '<ws>' : 'other'}`); if (observe.removeFails) throw new Error('EBUSY'); },
   };
-  const bound = engine.createPushPreview({ scratch, loadMakerSdk: () => { throw new Error('the loader is not reached when deps.makerSdk is given'); } });
+  const ports = { scratch, loadMakerSdk: () => { throw new Error('the loader is not reached when deps.makerSdk is given'); } };
+  // `wrap` (optional) hands the ports through a caller's wrapper first: a test that counts each port read passes one.
+  const bound = engine.createPushPreview(wrap ? wrap(ports) : ports);
   return pushPreviewVectors({ ...engine, ...bound }, cases, observe);
 }
 

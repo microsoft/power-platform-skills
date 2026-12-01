@@ -65,6 +65,17 @@ test('the push preview over plain ports matches the golden (Node, the engine mod
   assertGolden(NAME, vectorText(await pushPreviewPortVectors(require('../../engine/build/push-preview.js'), pushPreviewCases())));
 });
 
+// Each port and method is read ONCE, when the module is made: a getter-backed port set that answers undefined from its second read on
+// (scripts/tests/helpers/flipping-ports.js) gives the same golden, and no port was read twice.
+test('the push preview reads each port once, when it is made', async () => {
+  const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
+  let reads;
+  const wrap = (ports) => { const flipped = flippingPorts(ports); reads = flipped.reads; return flipped.ports; };
+  const { pushPreviewPortVectors } = require('../../engine/tests/helpers/push-preview-vectors.js');
+  assertGolden(NAME, vectorText(await pushPreviewPortVectors(require('../../engine/build/push-preview.js'), pushPreviewCases(), wrap)));
+  assert.deepEqual(readAgain(reads), []);
+});
+
 test('the push preview over plain ports matches the golden (bare V8)', async () => {
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
@@ -80,7 +91,7 @@ test('a host that hands the push preview too few ports is refused by name, befor
   const calls = [];
   const scratch = { make: () => { calls.push('scratch.make'); return 'dir'; }, remove: () => { calls.push('scratch.remove'); } };
   const loadMakerSdk = () => { calls.push('loadMakerSdk'); return {}; };
-  for (const [ports, missing] of [[undefined, ['scratch.make', 'scratch.remove', 'loadMakerSdk']], [{ scratch }, ['loadMakerSdk']], [{ loadMakerSdk }, ['scratch.make', 'scratch.remove']], [{ scratch: { make: scratch.make }, loadMakerSdk }, ['scratch.remove']], [{ scratch, loadMakerSdk: {} }, ['loadMakerSdk']]]) {
+  for (const [ports, missing] of [[undefined, ['scratch.make', 'scratch.remove', 'loadMakerSdk']], [null, ['scratch.make', 'scratch.remove', 'loadMakerSdk']], [{ scratch: null, loadMakerSdk }, ['scratch.make', 'scratch.remove']], [{ scratch, loadMakerSdk: null }, ['loadMakerSdk']], [{ scratch }, ['loadMakerSdk']], [{ loadMakerSdk }, ['scratch.make', 'scratch.remove']], [{ scratch: { make: scratch.make }, loadMakerSdk }, ['scratch.remove']], [{ scratch, loadMakerSdk: {} }, ['loadMakerSdk']]]) {
     assert.throws(() => createPushPreview(ports), (err) => err.code === 'PORT_MISSING' && /createPushPreview/.test(err.message) && JSON.stringify(err.ports) === JSON.stringify(missing));
   }
   const made = createPushPreview({ scratch, loadMakerSdk });

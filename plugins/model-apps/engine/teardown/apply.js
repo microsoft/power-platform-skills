@@ -91,7 +91,7 @@ const { ownedPageReaders, presentFailure } = require('./preview.js');
 const { planTeardown, HELD_BY } = require('./plan.js');
 const { errMsg } = require('../support/err-msg.js');
 const { createPageOwnershipRecords } = require('../state/page-ownership-records.js');
-const { requirePorts } = require('../support/required-ports.js');
+const { takePorts } = require('../support/required-ports.js');
 const { danglingSitemapOf, deleteAppWithoutSitemap } = require('../features/app/app-sitemap-dangling.js');
 const { guardedHandlers } = require('./guarded.js');
 const { restoreStockMainForm } = require('./stock-main-form.js');
@@ -398,14 +398,18 @@ function refusedPlan(plan, refusal, apply, emit, holder) {
 
 // The handlers and the step loop over the ports they need (see the head of this file). `ports`: { wait: { wait(ms) }, state: the
 // ports of engine/state/page-ownership-records.js — files, url, redact (hash optional) }. Checked before anything is made: a host that
-// composes this wrongly fails at once, by name (engine/support/required-ports.js).
+// composes this wrongly fails at once, by name (engine/support/required-ports.js). Each port and method is read once, here (takePorts):
+// a port read again later could be gone after the first delete was sent.
 function createTeardownApply(ports) {
-  requirePorts('createTeardownApply', ports, { wait: ['wait'], state: [] });
-  requirePorts('createTeardownApply', ports.state, {
+  const { wait, state } = takePorts('createTeardownApply', ports, { wait: ['wait'], state: [] });
+  const { files, url, redact } = takePorts('createTeardownApply', state, {
     files: ['resolve', 'safeDir', 'join', 'readText', 'appSource', 'lstat', 'readdir', 'unlink', 'writeAtomic'], url: ['parse'], redact: ['text'],
   });
-  const { wait } = ports;
-  const { readPageOwnership, readPendingCreations, recordPageTeardown, completePageDeletions, completePendingCreations } = createPageOwnershipRecords(ports.state);
+  // The optional SHA-256 port, read once too; the records call its function unbound, as engine/state/hashing.js always has.
+  const hashPort = state.hash;
+  const sha256Hex = hashPort ? hashPort.sha256Hex : undefined;
+  const records = Object.freeze({ files, url, redact, ...(typeof sha256Hex === 'function' ? { hash: Object.freeze({ sha256Hex }) } : {}) });
+  const { readPageOwnership, readPendingCreations, recordPageTeardown, completePageDeletions, completePendingCreations } = createPageOwnershipRecords(records);
 
   // Per-kind resolve (id lookup via sdk.resolveArtifact) + delete handlers via SDK methods.
   // `resolve` returns the concrete artifacts to delete ([] when nothing matches — already gone /

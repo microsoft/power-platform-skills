@@ -100,11 +100,12 @@ function standInSdk(log) {
   };
 }
 
-async function dataFixPortVectors(engine) {
+// `wrap` (optional) hands the ports through a caller's wrapper first: a test that counts each port read passes one.
+async function dataFixPortVectors(engine, wrap) {
   const log = [];
   const state = { leaseHeld: false, buildHeld: false };
   const { ports, texts } = memoryPorts(log, state);
-  const runner = engine.createDataFixRunner(ports);
+  const runner = engine.createDataFixRunner(wrap ? wrap(ports) : ports);
   const httpClient = { get: async (url) => { log.push(`GET ${url}`); return { status: 200, body: { UserId: USER, OrganizationId: ORG } }; } };
   const base = { origin: ORIGIN, httpClient, makeSdk: () => standInSdk(log), appDir: APP };
   const steps = [];
