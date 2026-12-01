@@ -18,6 +18,7 @@
     "data.add": "on",
     "solution.provision": "on",
     "app.list": "on",
+    "ai.preflight": "on",
     "solution.addPage": "on",
     "dataverse.request": "off"
   },

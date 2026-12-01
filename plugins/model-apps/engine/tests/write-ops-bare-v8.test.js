@@ -1,5 +1,5 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
-// The two write-script operations this branch adds, solution.provision and app.list, run in a bare V8 realm with no Node — the
+// The write-script operations solution.provision and app.list, and the read-script operations (ai.preflight, …), run in a bare V8 realm with no Node — the
 // engine bundled from an engine folder whose generated registry lists them (helpers/registered-engine.js), evaluated in a
 // strict realm that throws on any Node global (helpers/strict-sdk-realms.js engineRealm), over the vendored SDK core in its own
 // realm (sdkRealm) through the compat layer, as a host builds its maker client — and the HTTP requests that leave that host are
@@ -55,10 +55,13 @@ function compose(engineApi, compat, http, parseUrl, outer) {
     get: (p) => maker.dataverse.get(p),
     getAbsolute: (url) => maker.dataverse.getAbsolute(url),
     apiUrl: (p) => maker.dataverse.apiUrl(p),
+    getAiReadiness: (options) => maker.getAiReadiness(options),
   };
   const engine = engineApi.createEngine({ environment }, { profile: 'hosting', capabilities: ['environment'], diagnostics: 'safe' });
   return {
     run: (op, inputText) => engine.run({ op, input: JSON.parse(inputText) }).then((answer) => JSON.stringify(answer)),
+    // The workspace the SDK keeps what it read in, made before a run as the command line makes it: local, no request.
+    init: () => maker.initWorkspace().then(() => ''),
     waits: () => JSON.stringify(waits),
     dispose: () => maker.dispose(),
   };
@@ -87,8 +90,9 @@ function host(token) {
     realms.bridge.toInner({ sdk, storage: memoryStorage(storageTrail), org: ORG, token, hostSend, hostUrl }));
   // Nothing the run leaves may outlive it: no timer, no unmet or unexpected request, no workspace touch, nothing the engine realm
   // trapped, nothing outside the SDK core touched in its realm and no new global there (strict-sdk-realms.js settleThenJudge).
-  const judge = async () => {
-    const { problems } = await settleThenJudge({ engine: realms.realm, sdk: sdkSide, sdkMark, scheduler, api, storageTrail });
+  // `expectedStorage`: the workspace touches the host's own setup made before the operation ran (driver.init), if any.
+  const judge = async (expectedStorage = []) => {
+    const { problems } = await settleThenJudge({ engine: realms.realm, sdk: sdkSide, sdkMark, scheduler, api, storageTrail, expectedStorage });
     assert.deepEqual(problems, [], 'the run left something behind in a realm');
   };
   return { api, driver, judge };
@@ -211,5 +215,37 @@ for (const status of [429, 500]) {
     assert.ok(waits.length > 0 && waits.length === pinned.length - 1, `one wait between attempts: ${JSON.stringify(waits)}`);
     assert.deepEqual(waits, onNode.waits, 'the same backoff waits, in order');
     await judge();
+  });
+}
+// The read operations: the same harness, compared with the read scripts' pins (read-scripts-pinned.test.js,
+// scripts/tests/golden/read-pins-*.json), which ran with the fake az token below.
+const readGolden = (script, id) => require(path.join(GOLDEN, `read-pins-${script}.json`))[id];
+const READ_PIN_TOKEN = 'dataverse-test-token';
+// The readiness gates the SDK reads, one RetrieveSetting each, in the SDK's order, and what the pins' fake answered each.
+const AI_GATES = ['FormFillBarUXEnabled', 'FormPredictEnabled', 'FormPredictSmartPasteEnabled', 'FormFillFileUploadEnabled', 'EnableNLGridSearch',
+  'NLChartVisualizationSetting', 'EnableFormInsights', 'm365copilotmodelappenabled'];
+const GATE_ANSWER = { status: 200, body: { SettingDetail: { SettingName: 'x', Value: '1', DataType: 1 } } };
+// An entity-set lookup the environment refuses: the setting reads are best-effort, so each feature is then reported from its gate.
+const NOT_FOUND = { status: 404, body: { error: { code: '0x80060888', message: 'Resource not found for the segment.' } } };
+
+for (const [pin, app, lookups] of [['fake/settings', undefined, Array(7).fill('settingdefinition')], ['fake/settings-unknown-app', 'contoso_app', ['appmodule']]]) {
+  test(`ai.preflight in a bare V8 host sends the requests the command line sends (${pin})`, async () => {
+    const { api, driver, judge } = host(READ_PIN_TOKEN);
+    const scope = app ? `,AppUniqueName='${app}'` : '';
+    for (const gate of AI_GATES) api.expect({ method: 'GET', path: `${API}/RetrieveSetting(SettingName='${gate}'${scope})`, reply: GATE_ANSWER });
+    for (const table of lookups) api.expect({ method: 'GET', path: `${API}/EntityDefinitions(LogicalName='${table}')?$select=EntitySetName`, reply: NOT_FOUND });
+    await driver.init();
+    const answer = JSON.parse(await driver.run('ai.preflight', JSON.stringify(app ? { app } : {})));
+    driver.dispose();
+    assert.equal(answer.ok, true, JSON.stringify(answer.error));
+    api.assertDone();
+    const printed = JSON.parse(readGolden('ai-preflight', pin).stdout);
+    // The safe answer keeps the engine's words of what the command line printed: each feature and whether it is enabled.
+    assert.deepEqual(answer.result.features.map(({ feature, enabled }) => ({ feature, enabled })), printed.features.map(({ feature, enabled }) => ({ feature, enabled })));
+    assert.equal(answer.result.adminActions, printed.adminActions.length);
+    assert.equal(answer.result.appError, app ? true : undefined);
+    assert.deepEqual(comparable(fromRealm(api)), comparable(readGolden('ai-preflight', pin).requests));
+    // The manifest reads and write are initWorkspace's, before the run; the operation itself touches no workspace.
+    await judge(['read manifest.json', 'read manifest.json', 'write manifest.json']);
   });
 }

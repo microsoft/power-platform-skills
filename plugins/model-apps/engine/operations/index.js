@@ -13,6 +13,7 @@ const OPERATIONS = Object.freeze([
   require('./app-teardown-plan.js'),
   require('./solution-provision.js'),
   require('./app-list.js'),
+  require('./ai-preflight.js'),
   require('./solution-add-page.js'),
   require('./dataverse-request.js'),
 ]);
