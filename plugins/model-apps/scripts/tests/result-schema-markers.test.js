@@ -261,6 +261,30 @@ function cases() {
       },
       planted: () => true,
     },
+    {
+      // dataverse.request: the status, the data and the headers are all the environment's; data and headers are planted (the status is
+      // a number, answered as one).
+      op: 'dataverse.request',
+      sources: ['data', 'headers'],
+      request: { op: 'dataverse.request', input: { env: ENV, method: 'GET', path: 'WhoAmI', includeHeaders: true } },
+      ports: () => ({ environment: { request: async () => ({ status: 200, data: { UserId: mark('data') }, headers: { 'x-trace': mark('header') } }) } }),
+      planted: () => true,
+    },
+    {
+      // solution.addPage answers the components it added. Each id is a GUID the operation refuses otherwise (a reference's id read from
+      // the environment too), so no run can carry a marker in one: the id is planted in a fixture of the answer's shape and projected by
+      // the engine's own safe projector, as app.teardown.plan's fixture is. The kinds are the operation's and a logical name the caller's.
+      op: 'solution.addPage',
+      label: "an answer of the operation's shape, each id planted",
+      sources: ['added[].id'],
+      run: async (diagnostics) => {
+        const raw = { added: [{ type: 'appmodule', id: mark('app id') }, { type: 'connectionreference', logicalName: 'cto_sharepoint', id: mark('reference id') }] };
+        if (diagnostics === 'full') return { ok: true, op: 'solution.addPage', result: raw };
+        const projector = createSafeProjector({ profile: 'local', capabilities: [...CAPABILITIES], services, operations: OPERATIONS });
+        return { ok: true, op: 'solution.addPage', result: projector.result('solution.addPage', raw) };
+      },
+      planted: () => true,
+    },
   ];
   return { list, captured };
 }
