@@ -6,22 +6,25 @@
 //                 call time, so a test that replaces either sees its replacement called
 //   loadMakerSdk  lib/maker-sdk.js, required only when a preview is prepared without the `deps.makerSdk` test seam: the bundle is large
 // The scratch port comes from its own key module, not from the composed factory (scripts/host/node/ports.js): the folder's access rule
-// reaches child_process, which that factory does not compose so its other importers do not reach it. The exports are as they were.
+// reaches child_process, which that factory does not compose so its other importers do not reach it. The exports are as they were,
+// written out by name: Node reads a CommonJS module's names from its source for an ES-module importer (`import { runPushPreview }`),
+// and stops at the first value that is not a plain name (scripts/tests/old-path-esm-exports.test.js).
 const { scratchPort } = require('../host/node/ports/scratch.js');
 const core = require('../../engine/build/push-preview.js');
 
+const { PREVIEW_TYPES, DISCLAIMER, validatePreviewItems, previewPreparedArtifacts, summarizePreview, previewItemsFromPlan } = core;
 const { preparePushPreview, runPushPreview } = core.createPushPreview({
   scratch: scratchPort(),
   loadMakerSdk: () => require('./maker-sdk.js'),
 });
 
 module.exports = {
-  PREVIEW_TYPES: core.PREVIEW_TYPES,
-  DISCLAIMER: core.DISCLAIMER,
-  validatePreviewItems: core.validatePreviewItems,
+  PREVIEW_TYPES,
+  DISCLAIMER,
+  validatePreviewItems,
   preparePushPreview,
-  previewPreparedArtifacts: core.previewPreparedArtifacts,
+  previewPreparedArtifacts,
   runPushPreview,
-  summarizePreview: core.summarizePreview,
-  previewItemsFromPlan: core.previewItemsFromPlan,
+  summarizePreview,
+  previewItemsFromPlan,
 };
