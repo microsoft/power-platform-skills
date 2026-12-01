@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-454 stamped files; 488 older files carry no stamp yet.
+455 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -23,7 +23,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | features | 26 | 2 | 0 | 6 | 2 | 36 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 9 | 1 | 0 | 0 | 0 | 10 |
-| hosts | 49 | 2 | 5 | 3 | 12 | 71 |
+| hosts | 50 | 2 | 5 | 3 | 12 | 72 |
 | support | 19 | 4 | 2 | 0 | 2 | 27 |
 | teardown | 16 | 5 | 4 | 2 | 4 | 31 |
 
@@ -433,6 +433,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-write-parts.test.js`
     - `scripts/tests/environment-port-conformance.test.js`
     - `scripts/tests/host-node-conformance.test.js`
+    - `scripts/tests/host-node-ports-factory.test.js`
     - `scripts/tests/host-node-records-reader.test.js`
     - `scripts/tests/host-node-records.test.js`
     - `scripts/tests/host-node-sources.test.js`
