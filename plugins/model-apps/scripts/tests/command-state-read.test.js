@@ -1,5 +1,5 @@
 'use strict';
-// lib/command-state-read.js and lib/command-state-transport.js: the strict reading of a modern command row (every column of its kind, a
+// engine/features/commands/command-state-read.js and lib/command-state-transport.js: the strict reading of a modern command row (every column of its kind, a
 // missing column never a null, a null never a false), the app/table context it is judged against, the listing of every row of a table over
 // every page, and the read-only transport's allowlist. Driven through the plugin's real raw client (`createAzHttpClient`) over a fake
 // Dataverse that answers in the platform's shapes (helpers/command-state-org.js), so the requests counted are the ones that reach the wire.
