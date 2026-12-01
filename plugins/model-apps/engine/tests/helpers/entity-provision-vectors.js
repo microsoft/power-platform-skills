@@ -1,0 +1,412 @@
+'use strict';
+// What table provisioning does in a user's environment, over the scenarios a build meets: a table and its columns created, a column
+// added to a table that exists, a label changed, a table that exists adopted as it is, a create the service refuses, a run that fails
+// part-way and the run again that resumes it, a create refused with the lag of a table just made (recovered, and persisting), the
+// primary name length a halted run still owes, the sample rows (one group without an idempotency key), the solution, the runner's
+// halts, and the authoring language over the languages port and over injected reads. For each: every call the SDK, the provisioning
+// client and the raw client were handed (in order, with their arguments), every step event, every warning and stderr line, and what
+// the phase answered or threw. Written to run in Node AND in a hosted realm (helpers/hosted-realm.js), so it requires nothing: the
+// module under test is handed in, and so are the waits, clock and jitter (`seams`). Every answer is plain data, so the two realms'
+// answers compare as JSON.
+
+const ORG = 'https://contoso.crm.dynamics.com';
+const GUID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+// A value as plain data: a Map or Set by its entries, a function by a mark, an Error by its name, message, code and fields.
+function plain(value, seen = []) {
+  if (value === undefined) return '<undefined>';
+  if (value === null || typeof value !== 'object') {
+    if (typeof value === 'function') return '<function>';
+    if (typeof value === 'number' && !Number.isFinite(value)) return `<${String(value)}>`;
+    return value;
+  }
+  if (seen.includes(value)) return '<cycle>';
+  const next = seen.concat([value]);
+  if (value instanceof Map) return { '<map>': [...value.entries()].map(([k, v]) => [plain(k, next), plain(v, next)]) };
+  if (value instanceof Set) return { '<set>': [...value].map((v) => plain(v, next)) };
+  if (Array.isArray(value)) return value.map((v) => plain(v, next));
+  if (value instanceof Error) {
+    const out = { '<error>': value.name, message: value.message };
+    for (const key of Object.keys(value).sort()) out[key] = key === 'cause' ? plain(value.cause, next) : plain(value[key], next);
+    if (!Object.keys(value).includes('cause') && value.cause !== undefined) out.cause = plain(value.cause, next);
+    return out;
+  }
+  const out = {};
+  for (const key of Object.keys(value).sort()) out[key] = plain(value[key], next);
+  return out;
+}
+
+function thrown(err) {
+  if (err === null || typeof err !== 'object') return { threw: String(err) };
+  return { threw: plain(err) };
+}
+
+// An SDK refusal the way the bundled SDK raises it for an answer of the service: a ConnectionError whose `cause` is the body.
+function serviceError(status, code, message) {
+  const err = new Error(message);
+  err.name = 'ConnectionError';
+  err.code = 'CONNECTION_ERROR';
+  err.statusCode = status;
+  err.cause = { error: { code, message } };
+  return err;
+}
+
+// One fake environment: its tables (logical → { schemaName, metadataId, entitySetName, primary, columns: logical → { id, maxLength } }),
+// the solutions and publishers it holds, and `fail`, the answers a scenario scripts (method → function(args, count) → an error to throw, or
+// undefined). Every call is logged with its arguments, as plain data.
+function environment({ tables = {}, solutions = [], publishers = [], fail = {}, raw = true, gets = {} } = {}) {
+  const log = [];
+  const counts = {};
+  const state = { tables: JSON.parse(JSON.stringify(tables)), solutions: solutions.slice(), publishers: publishers.slice() };
+  let ids = 100;
+  const call = (name, args) => {
+    log.push([name, ...args.map((a) => plain(a))]);
+    counts[name] = (counts[name] || 0) + 1;
+    const scripted = fail[name] && fail[name](args, counts[name]);
+    if (scripted) throw scripted;
+  };
+  const tableOf = (logical) => state.tables[String(logical).toLowerCase()];
+  const addColumn = (logical, o) => {
+    const t = tableOf(logical);
+    const col = String(o.schemaName).toLowerCase();
+    const id = GUID(ids += 1);
+    if (t) t.columns[col] = { id, maxLength: o.maxLength === undefined ? 100 : o.maxLength };
+    return { logicalName: col, schemaName: o.schemaName, metadataId: id };
+  };
+  const sdk = {
+    createTable: async (o) => {
+      call('createTable', [o]);
+      const logical = String(o.schemaName).toLowerCase();
+      const primary = String(o.primaryColumnSchemaName || `${logical}name`).toLowerCase();
+      const metadataId = GUID(ids += 1);
+      state.tables[logical] = { schemaName: o.schemaName, metadataId, entitySetName: `${logical}s`, primary, columns: { [primary]: { id: GUID(ids += 1), maxLength: 100 } } };
+      return { logicalName: logical, schemaName: o.schemaName, entitySetName: `${logical}s`, metadataId };
+    },
+    updateTable: async (l, o) => { call('updateTable', [l, o]); return {}; },
+    createColumn: async (l, o) => { call('createColumn', [l, o]); return addColumn(l, o); },
+    createColumns: async (l, list) => { call('createColumns', [l, list]); return list.map((o) => addColumn(l, o)); },
+    updateColumn: async (l, c, o) => {
+      call('updateColumn', [l, c, o]);
+      const t = tableOf(l);
+      if (t && t.columns[String(c).toLowerCase()] && o && o.maxLength !== undefined) t.columns[String(c).toLowerCase()].maxLength = o.maxLength;
+      return {};
+    },
+    createCustomerColumn: async (l, o) => { call('createCustomerColumn', [l, o]); return addColumn(l, o); },
+    createRelationship: async (o) => {
+      call('createRelationship', [o]);
+      const lookup = o.lookupSchemaName || (o.lookup && o.lookup.schemaName);
+      if (lookup && o.referencingEntity) addColumn(o.referencingEntity, { schemaName: lookup });
+      return { schemaName: o.schemaName, metadataId: GUID(ids += 1), lookupLogicalName: lookup ? String(lookup).toLowerCase() : undefined };
+    },
+    createGlobalOptionSet: async (o) => { call('createGlobalOptionSet', [o]); return { metadataId: GUID(ids += 1) }; },
+    insertStatusValue: async (...args) => { call('insertStatusValue', args); return 100000000 + counts.insertStatusValue; },
+    createAlternateKey: async (...args) => { call('createAlternateKey', args); return {}; },
+    setColumnVisualization: async (...args) => { call('setColumnVisualization', args); return {}; },
+    seedRecordGraph: async (groups, opts) => {
+      call('seedRecordGraph', [groups, opts]);
+      const g = groups[0];
+      return { createdIds: { [g.entityLogical]: g.records.map((_, i) => GUID(900 + i)) } };
+    },
+  };
+  // The raw client's reads, answered from the state: a table by its logical name (with its keys), its columns by its id or name, the
+  // length of a text column; any other address is a 404 unless the scenario answers it (`gets`: a url part → function(url, count)).
+  const getCounts = {};
+  const get = async (url) => {
+    call('raw.get', [url]);
+    for (const [part, answer] of Object.entries(gets)) {
+      if (url.includes(part)) {
+        getCounts[part] = (getCounts[part] || 0) + 1;
+        const res = answer(url, getCounts[part], state);
+        if (res) return res;
+      }
+    }
+    const byName = /^\/EntityDefinitions\(LogicalName='([^']+)'\)/.exec(url);
+    const byId = /^\/EntityDefinitions\(([0-9a-f-]{36})\)/i.exec(url);
+    const t = byName ? tableOf(byName[1]) : byId ? Object.values(state.tables).find((x) => x.metadataId.toLowerCase() === byId[1].toLowerCase()) : null;
+    if (!t) return { status: 404, body: { error: { code: '0x80060888', message: 'Resource not found for the segment.' } } };
+    const length = /\/Attributes\((?:LogicalName='([^']+)'|([0-9a-f-]{36}))\)\/Microsoft\.Dynamics\.CRM\.StringAttributeMetadata/i.exec(url);
+    if (length) {
+      const col = length[1] ? t.columns[length[1]] : Object.values(t.columns).find((c) => c.id === length[2]);
+      return col ? { status: 200, body: { MaxLength: col.maxLength, MetadataId: col.id } } : { status: 404, body: { error: { code: '0x80060888', message: 'not found' } } };
+    }
+    if (/\/Attributes\?\$select=/.test(url)) {
+      return { status: 200, body: { value: Object.entries(t.columns).map(([logical, c]) => ({ MetadataId: c.id, LogicalName: logical, RequiredLevel: { Value: 'None' } })) } };
+    }
+    if (/\?\$select=/.test(url) && !/\/Attributes/.test(url)) {
+      return { status: 200, body: { LogicalName: Object.keys(state.tables).find((k) => state.tables[k] === t), EntitySetName: t.entitySetName, MetadataId: t.metadataId, PrimaryNameAttribute: t.primary, Keys: [] } };
+    }
+    return { status: 404, body: { error: { code: '0x80060888', message: 'not found' } } };
+  };
+  const provision = {
+    queryRecords: async (set, q) => {
+      call('queryRecords', [set, q]);
+      if (set === 'organization') return [{ languagecode: 1033 }];
+      if (set === 'solution') return state.solutions.filter((s) => q && q.filter && q.filter.includes(`'${s}'`)).map(() => ({ solutionid: GUID(7) }));
+      if (set === 'publisher') return state.publishers.filter((p) => q && q.filter && q.filter.includes(`'${p}'`)).map(() => ({ publisherid: GUID(8) }));
+      return [];
+    },
+    findTables: async (s) => {
+      call('findTables', [s]);
+      const t = tableOf(s);
+      return t ? [{ logicalName: String(s).toLowerCase(), entitySetName: t.entitySetName, metadataId: t.metadataId }] : [];
+    },
+    findColumns: async (l, names) => {
+      call('findColumns', [l, names]);
+      const t = tableOf(l);
+      if (!t) return [];
+      return Object.entries(t.columns).map(([logical, c]) => ({ logicalName: logical, metadataId: c.id }));
+    },
+    fetchEntityMetadata: async (l) => { call('fetchEntityMetadata', [l]); const t = tableOf(l); return { logicalName: l, entitySetName: t ? t.entitySetName : `${l}s`, relationships: [] }; },
+    createPublisher: async (o) => { call('createPublisher', [o]); state.publishers.push(o.prefix); return { id: GUID(8) }; },
+    createSolution: async (o) => { call('createSolution', [o]); state.solutions.push(o.uniqueName); return { id: GUID(7) }; },
+    ...(raw ? { dataverse: { get } } : {}),
+  };
+  return { sdk, provision, log, state };
+}
+
+// The waits, clock and jitter a run is handed: a wait moves the clock by what it asked, and is logged.
+function seamsFor(io) {
+  let t = 1000;
+  return {
+    now: () => t,
+    sleep: async (ms) => { io.waits.push(ms); t += ms; },
+    random: () => 0.5,
+    warn: (m) => io.warnings.push(String(m)),
+    writeStderr: (text) => { io.stderr.push(String(text)); },
+  };
+}
+
+const ticketSpec = ({ columns, relationships = [], entities, sampleData } = {}) => ({
+  solution: { uniqueName: 'ContosoSolution', publisherPrefix: 'contoso' },
+  app: { name: 'Contoso' },
+  entities: entities || [{
+    schemaName: 'contoso_ticket', displayName: 'Ticket', pluralName: 'Tickets', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' },
+    columns: columns || [
+      { schemaName: 'contoso_title', displayName: 'Title', type: 'Text', maxLength: 200 },
+      { schemaName: 'contoso_priority', displayName: 'Priority', type: 'Choice', options: ['Low', 'High'] },
+    ],
+  }],
+  relationships,
+  ...(sampleData ? { sampleData } : {}),
+});
+
+const twoTables = () => ticketSpec({
+  entities: [
+    { schemaName: 'contoso_customer', displayName: 'Customer', pluralName: 'Customers', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' },
+      columns: [{ schemaName: 'contoso_tier', displayName: 'Tier', type: 'Choice', options: ['Basic', 'Pro'] }] },
+    { schemaName: 'contoso_ticket', displayName: 'Ticket', pluralName: 'Tickets', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name', maxLength: 300 },
+      columns: [{ schemaName: 'contoso_title', displayName: 'Title', type: 'Text', maxLength: 200 }] },
+  ],
+  relationships: [{ type: 'OneToMany', referenced: 'contoso_customer', referencing: 'contoso_ticket', lookup: { schemaName: 'contoso_CustomerId', displayName: 'Customer' } }],
+  sampleData: {
+    contoso_customer: [{ contoso_name: 'Fabrikam', contoso_tier: 'Pro' }],
+    contoso_ticket: [{ contoso_name: 'T1', contoso_title: 'First', $parent: { entity: 'contoso_customer', match: { contoso_name: 'Fabrikam' } } }],
+  },
+});
+
+const existing = (logical, schemaName, columns, n) => ({
+  [logical]: { schemaName, metadataId: GUID(n), entitySetName: `${logical}s`, primary: 'contoso_name',
+    columns: Object.fromEntries(['contoso_name', ...columns].map((c, i) => [c, { id: GUID(n * 10 + i), maxLength: c === 'contoso_name' ? 100 : 200 }])) },
+});
+
+// One data-model run: what was sent, said and answered.
+async function dataModelRun(ep, env, spec, options, seams) {
+  const io = { events: [], warnings: [], waits: [], stderr: [] };
+  const s = seams(io);
+  const runner = ep.makeRunner({ emit: (e) => io.events.push(plain(e)), total: 99 });
+  const owedLengths = options.owedLengths || new Map();
+  let answer;
+  try {
+    const dm = await ep.provisionDataModel({ sdk: env.sdk, provision: env.provision, runner, spec, apply: true, preResolvedLanguageCode: 1033, provisionedLanguages: async () => [1033], owedLengths, ...s, ...options });
+    answer = { result: plain(dm) };
+  } catch (err) {
+    answer = thrown(err);
+  }
+  return { ...answer, owed: plain(owedLengths), calls: env.log.splice(0), ...io };
+}
+
+async function dataModelVectors(ep, seams) {
+  const out = {};
+  // A table and its columns created; then the other table, its lookup and the length its name column asks for.
+  out.create = await dataModelRun(ep, environment(), ticketSpec(), {}, seams);
+  out.createTwo = await dataModelRun(ep, environment(), twoTables(), { inlineColumns: false }, seams);
+  // A column added to a table that exists (the other is there).
+  out.addColumn = await dataModelRun(ep, environment({ tables: existing('contoso_ticket', 'contoso_ticket', ['contoso_title'], 3) }), ticketSpec(), {}, seams);
+  // A label changed: the table exists with every column, and the spec says other words for the table and a column.
+  const relabel = ticketSpec({ columns: [{ schemaName: 'contoso_title', displayName: 'Subject', type: 'Text', maxLength: 200 }] });
+  relabel.entities[0].displayName = 'Support ticket';
+  out.changeLabel = await dataModelRun(ep, environment({ tables: existing('contoso_ticket', 'contoso_ticket', ['contoso_title'], 4) }), relabel, { reconcileLookupLabels: true }, seams);
+  // A table that exists with all it should have: adopted, nothing written.
+  out.adopted = await dataModelRun(ep, environment({ tables: existing('contoso_ticket', 'contoso_ticket', ['contoso_title', 'contoso_priority'], 5) }), ticketSpec(), {}, seams);
+  // The create of the table refused by the service.
+  out.refusedCreate = await dataModelRun(ep, environment({ fail: { createTable: () => serviceError(400, '0x80044363', 'A table with the specified name already exists.') } }), ticketSpec(), {}, seams);
+  out.refusedLocked = await dataModelRun(ep, environment({ fail: { createTable: () => serviceError(400, '0x80071151', 'Cannot start another [Import] because there is a previous [Import] running at this moment.') } }), ticketSpec(), {}, seams);
+  // A run that fails part-way (the second column refused), and the run again on what it left.
+  const partial = environment({ fail: { createColumn: (args) => (args[1] && args[1].schemaName === 'contoso_priority' ? serviceError(500, '0x80040265', 'An unexpected error occurred.') : undefined) } });
+  out.partialFirst = await dataModelRun(ep, partial, ticketSpec(), { inlineColumns: false }, seams);
+  const resume = environment({ tables: partial.state.tables });
+  out.partialResume = await dataModelRun(ep, resume, ticketSpec(), { inlineColumns: false }, seams);
+  // A run that halts after making a table whose name column asks for a length: the debt it owes, then paid by settleOwedLengths.
+  const owedSpec = twoTables();
+  const halting = environment({ fail: { createRelationship: () => serviceError(400, '0x80040237', 'The relationship cannot be created.') } });
+  const owedLengths = new Map();
+  out.owedFirst = await dataModelRun(ep, halting, owedSpec, { inlineColumns: false, owedLengths }, seams);
+  const settle = { waits: [], warnings: [], events: [], stderr: [] };
+  const ss = seams(settle);
+  // What an attempt that stopped before its own step ran would carry: the debt, not yet tried.
+  const ticket = halting.state.tables.contoso_ticket;
+  if (ticket) ticket.columns.contoso_name.maxLength = 100;
+  const carried = new Map(ticket ? [['contoso_ticket', { table: 'contoso_ticket', column: 'contoso_name', asked: 300, tried: false, tableId: ticket.metadataId }]] : []);
+  try {
+    await ep.settleOwedLengths({ sdk: halting.sdk, provision: halting.provision, spec: owedSpec, owed: [...carried.values()], warn: ss.warn, sleep: ss.sleep });
+    settle.answer = 'settled';
+  } catch (err) {
+    settle.answer = thrown(err);
+  }
+  settle.calls = halting.log.splice(0);
+  settle.owed = plain(carried);
+  out.owedSettle = settle;
+  // A column refused with the lag of the table just made: the read shows it absent, the resend lands.
+  const lagOnce = environment({ fail: { createColumn: (args, n) => (n === 1 ? serviceError(400, '0x80040216', 'An unexpected error occurred.') : undefined) } });
+  out.lagRecovered = await dataModelRun(ep, lagOnce, ticketSpec(), { inlineColumns: false }, seams);
+  // The lag that does not end: every create refused, every read unable to see the table. The halt says the refusal persisted.
+  const lagAlways = environment({
+    fail: { createColumn: () => serviceError(400, '0x80040216', 'An unexpected error occurred.') },
+    gets: { '/Attributes?': () => ({ status: 404, body: { error: { code: '0x80060888', message: 'not found' } } }) },
+  });
+  out.lagPersisted = await dataModelRun(ep, lagAlways, ticketSpec(), { inlineColumns: false }, seams);
+  // The same through the change set (the columns in one request).
+  const lagBatch = environment({
+    fail: { createColumns: () => Object.assign(serviceError(400, '0x80040216', 'An unexpected error occurred.'), { cause: '--batchresponse_1\r\nContent-Type: multipart/mixed; boundary=changesetresponse_1\r\n\r\n--changesetresponse_1\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nHTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\n\r\n{"error":{"code":"0x80040216","message":"An unexpected error occurred."}}\r\n--changesetresponse_1--\r\n--batchresponse_1--' }) },
+  });
+  out.lagBatch = await dataModelRun(ep, lagBatch, ticketSpec(), {}, seams);
+  return out;
+}
+
+async function sampleVectors(ep, seams) {
+  const out = {};
+  const run = async (name, spec, dataModel, seeded) => {
+    const env = environment();
+    const io = { events: [], warnings: [], waits: [], stderr: [] };
+    const s = seams(io);
+    const runner = ep.makeRunner({ emit: (e) => io.events.push(plain(e)), total: 9 });
+    try {
+      io.answer = plain(await ep.provisionSampleData({ sdk: env.sdk, provision: env.provision, runner, spec, dataModel, ...(seeded ? { seeded } : {}), writeStderr: s.writeStderr }));
+    } catch (err) {
+      io.answer = thrown(err);
+    }
+    io.calls = env.log.splice(0);
+    out[name] = io;
+  };
+  const spec = twoTables();
+  spec.sampleData.contoso_customer.push({ contoso_tier: 'Basic' });
+  const dataModel = { entities: { contoso_customer: { logicalName: 'contoso_customer', entitySetName: 'contoso_customers' }, contoso_ticket: { logicalName: 'contoso_ticket', entitySetName: 'contoso_tickets' } }, statusReasonValues: {} };
+  await run('keyless', spec, dataModel);
+  const keyed = twoTables();
+  keyed.entities[0].alternateKeys = [{ schemaName: 'contoso_NameKey', displayName: 'Name', columns: ['contoso_name'] }];
+  await run('keyed', keyed, dataModel);
+  return out;
+}
+
+async function solutionVectors(ep) {
+  const out = {};
+  for (const [name, env] of [['created', environment()], ['publisherFound', environment({ publishers: ['contoso'] })], ['found', environment({ solutions: ['ContosoSolution'] })]]) {
+    const events = [];
+    try {
+      await ep.provisionSolution({ sdk: env.sdk, provision: env.provision, runner: ep.makeRunner({ emit: (e) => events.push(plain(e)), total: 1 }), solution: { uniqueName: 'ContosoSolution', publisherPrefix: 'contoso', displayName: 'Contoso' } });
+      out[name] = { events, calls: env.log.splice(0) };
+    } catch (err) {
+      out[name] = { events, calls: env.log.splice(0), ...thrown(err) };
+    }
+  }
+  return out;
+}
+
+// The runner's halts: the code, remedy and retry each failure is given, a skip, a reuse, and a step taken up again.
+async function runnerVectors(ep) {
+  const out = [];
+  const codes = ['PRIMARY_COLUMN_REQUIRED_NOT_APPLIED', 'ARTIFACT_PROJECTION_STALE', 'LOCAL_EDITS_WOULD_BE_LOST', 'DATETIME_BEHAVIOR_MISSING', 'DATETIME_BEHAVIOR_UNVERIFIED', 'COMMAND_IMMUTABLE_COLUMN_CHANGED', 'SOMETHING_ELSE'];
+  for (const code of codes) {
+    const events = [];
+    const runner = ep.makeRunner({ emit: (e) => events.push(plain(e)), total: 3 });
+    try {
+      await runner.run('data-model', `step ${code}`, async () => { throw Object.assign(new Error(`refused: ${code}`), { code }); }, { recoverable: code === 'SOMETHING_ELSE' });
+      out.push({ code, events, threw: null });
+    } catch (err) {
+      out.push({ code, events, ...thrown(err) });
+    }
+  }
+  for (const err of [serviceError(503, '0x80072322', 'Number of requests exceeded the limit.'), serviceError(400, '0x80071151', 'Cannot start another [Import].'), 'plain words', null]) {
+    const events = [];
+    const runner = ep.makeRunner({ emit: (e) => events.push(plain(e)), total: 1 });
+    try {
+      await runner.run('sample-data', 'rows', async () => { throw err; });
+    } catch (halt) {
+      out.push({ events, ...thrown(halt) });
+    }
+  }
+  const events = [];
+  const runner = ep.makeRunner({ emit: (e) => events.push(plain(e)), total: 4 });
+  await runner.run('data-model', 'exists', async () => { throw Object.assign(new Error('exists'), { code: 'X' }); }, { skipIf: () => true });
+  await runner.run('data-model', 'not here', async () => { throw new Error('no'); }, { skipIf: () => 'not available in this environment' });
+  await runner.run('data-model', 'reused', async () => 1, { reusedIf: () => true });
+  await runner.run('data-model', 'again', async () => 2, { again: { n: 1, replaces: 'skip' } });
+  runner.skip('data-model', 'skipped');
+  out.push({ events });
+  return out;
+}
+
+// The authoring language: over the languages port, over injected reads, and each refusal before anything is read.
+async function languageVectors(ep) {
+  const out = {};
+  const spec = (languageCode) => ({ ...ticketSpec(), ...(languageCode ? { languageCode } : {}) });
+  const ports = (org, provisioned, log) => ({
+    orgLanguageCode: async (url, failed) => { log.push(['orgLanguageCode', url]); if (org === 'fail') { failed('the organization could not be read'); return null; } return org; },
+    provisionedLanguages: async (url) => { log.push(['provisionedLanguages', url]); return provisioned; },
+  });
+  const cases = {
+    orgBase: { languages: [1033, [1033, 3082]] },
+    specField: { languages: [1033, [1033, 3082]], spec: 3082 },
+    flag: { languages: [1033, [1033, 3082]], languageCode: 3082 },
+    flagNotProvisioned: { languages: [1033, [1033]], languageCode: 1036 },
+    orgUnread: { languages: ['fail', [1033]] },
+    orgNone: { languages: [null, [1033]] },
+    injected: { readOrg: 3082, provisioned: [1033, 3082] },
+    injectedOverPort: { readOrg: 1033, languages: [3082, [1033]] },
+    portLacksRead: { brokenPort: true },
+    portNull: { nullPort: true, readOrg: 1033, provisioned: [1033] },
+  };
+  for (const [name, c] of Object.entries(cases)) {
+    const log = [];
+    const warnings = [];
+    const args = { envUrl: ORG, spec: spec(c.spec), warn: (m) => warnings.push(String(m)) };
+    if (c.languageCode !== undefined) args.languageCode = c.languageCode;
+    if (c.languages) args.languages = ports(c.languages[0], c.languages[1], log);
+    if (c.brokenPort) args.languages = { orgLanguageCode: async () => 1033 };
+    if (c.nullPort) args.languages = null;
+    if (c.readOrg !== undefined) args.readOrg = async (url) => { log.push(['readOrg', url]); return c.readOrg; };
+    if (c.provisioned) args.provisionedLanguages = async () => { log.push(['provisionedLanguages']); return c.provisioned; };
+    try {
+      out[name] = { answer: plain(await ep.resolveAuthoringLanguage(args)), log, warnings };
+    } catch (err) {
+      out[name] = { ...thrown(err), log, warnings };
+    }
+  }
+  return out;
+}
+
+/**
+ * @param {object} ep - the entity-provision module
+ * @param {{ seams?: Function }} [options] `seams(io)`: the waits, clock, jitter, warn and stderr writer handed to each run
+ */
+async function entityProvisionVectors(ep, { seams = seamsFor } = {}) {
+  return {
+    dataModel: await dataModelVectors(ep, seams),
+    sample: await sampleVectors(ep, seams),
+    solution: await solutionVectors(ep),
+    runner: await runnerVectors(ep),
+    language: await languageVectors(ep),
+  };
+}
+
+module.exports = { entityProvisionVectors, seamsFor, environment, ticketSpec, twoTables, plain };

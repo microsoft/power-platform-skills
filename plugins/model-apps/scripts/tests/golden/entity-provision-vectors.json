@@ -1,0 +1,2617 @@
+{
+ "dataModel": {
+  "create": {
+   "result": {
+    "columns": {
+     "contoso_ticket": [
+      {
+       "logicalName": "contoso_title",
+       "metadataId": "00000000-0000-4000-8000-000000000103",
+       "schemaName": "contoso_title"
+      },
+      {
+       "logicalName": "contoso_priority",
+       "metadataId": "00000000-0000-4000-8000-000000000104",
+       "schemaName": "contoso_priority"
+      }
+     ]
+    },
+    "entities": {
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket",
+      "metadataId": "00000000-0000-4000-8000-000000000101"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {},
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Ticket",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Tickets",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 100,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_ticket"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_ticket",
+     [
+      {
+       "displayName": "Title",
+       "languageCode": 1033,
+       "maxLength": 200,
+       "required": "None",
+       "schemaName": "contoso_title",
+       "type": "string"
+      },
+      {
+       "displayName": "Priority",
+       "languageCode": 1033,
+       "options": [
+        {
+         "label": "Low",
+         "value": 100000000
+        },
+        {
+         "label": "High",
+         "value": 100000001
+        }
+       ],
+       "required": "None",
+       "schemaName": "contoso_priority",
+       "type": "choice"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "createTwo": {
+   "result": {
+    "columns": {
+     "contoso_customer": [
+      {
+       "logicalName": "contoso_tier",
+       "metadataId": "00000000-0000-4000-8000-000000000103",
+       "schemaName": "contoso_tier"
+      }
+     ],
+     "contoso_ticket": [
+      {
+       "logicalName": "contoso_title",
+       "metadataId": "00000000-0000-4000-8000-000000000106",
+       "schemaName": "contoso_title"
+      }
+     ]
+    },
+    "entities": {
+     "contoso_customer": {
+      "entitySetName": "contoso_customers",
+      "logicalName": "contoso_customer",
+      "metadataId": "00000000-0000-4000-8000-000000000101"
+     },
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket",
+      "metadataId": "00000000-0000-4000-8000-000000000104"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {
+     "contoso_ticket|contoso_customerid": {
+      "label": "Customer"
+     }
+    },
+    "relationships": [
+     {
+      "kind": "1n",
+      "lookupLogicalName": "contoso_customerid",
+      "metadataId": "00000000-0000-4000-8000-000000000108",
+      "schemaName": "contoso_customer_contoso_ticket"
+     }
+    ],
+    "statusReasonValues": {}
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Customer",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Customers",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 100,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_customer"
+     }
+    ],
+    [
+     "createColumn",
+     "contoso_customer",
+     {
+      "displayName": "Tier",
+      "languageCode": 1033,
+      "options": [
+       {
+        "label": "Basic",
+        "value": 100000000
+       },
+       {
+        "label": "Pro",
+        "value": 100000001
+       }
+      ],
+      "required": "None",
+      "schemaName": "contoso_tier",
+      "type": "choice"
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Ticket",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Tickets",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 300,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_ticket"
+     }
+    ],
+    [
+     "createColumn",
+     "contoso_ticket",
+     {
+      "displayName": "Title",
+      "languageCode": 1033,
+      "maxLength": 200,
+      "required": "None",
+      "schemaName": "contoso_title",
+      "type": "string"
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute"
+    ],
+    [
+     "fetchEntityMetadata",
+     "contoso_customer"
+    ],
+    [
+     "createRelationship",
+     {
+      "languageCode": 1033,
+      "lookupDisplayName": "Customer",
+      "lookupSchemaName": "contoso_CustomerId",
+      "referencedEntity": "contoso_customer",
+      "referencingEntity": "contoso_ticket",
+      "schemaName": "contoso_customer_contoso_ticket",
+      "type": "OneToMany"
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ],
+    [
+     "updateColumn",
+     "contoso_ticket",
+     "contoso_name",
+     {
+      "maxLength": 300
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_customer",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_customer",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_customer.contoso_tier (Choice)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_customer.contoso_tier (Choice)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 4,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "relationship 1:N contoso_customer->contoso_ticket",
+     "n": 5,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "relationship 1:N contoso_customer->contoso_ticket",
+     "n": 5,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_ticket.contoso_name -> 300",
+     "n": 6,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_ticket.contoso_name -> 300",
+     "n": 6,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "addColumn": {
+   "result": {
+    "columns": {
+     "contoso_ticket": [
+      {
+       "logicalName": "contoso_priority",
+       "metadataId": "00000000-0000-4000-8000-000000000101",
+       "schemaName": "contoso_priority"
+      }
+     ]
+    },
+    "entities": {
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {},
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName,RequiredLevel"
+    ],
+    [
+     "createColumn",
+     "contoso_ticket",
+     {
+      "displayName": "Priority",
+      "languageCode": 1033,
+      "options": [
+       {
+        "label": "Low",
+        "value": 100000000
+       },
+       {
+        "label": "High",
+        "value": 100000001
+       }
+      ],
+      "required": "None",
+      "schemaName": "contoso_priority",
+      "type": "choice"
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_ticket (exists — reuse)",
+     "n": 1,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (exists)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "changeLabel": {
+   "result": {
+    "columns": {},
+    "entities": {
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {},
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName,RequiredLevel"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_ticket (exists — reuse)",
+     "n": 1,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (exists)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "adopted": {
+   "result": {
+    "columns": {},
+    "entities": {
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {},
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName,RequiredLevel"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_ticket (exists — reuse)",
+     "n": 1,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (exists)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (exists)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "refusedCreate": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: A table with the specified name already exists.",
+    "cause": {
+     "<error>": "ConnectionError",
+     "message": "A table with the specified name already exists.",
+     "cause": {
+      "error": {
+       "code": "0x80044363",
+       "message": "A table with the specified name already exists."
+      }
+     },
+     "code": "CONNECTION_ERROR",
+     "name": "ConnectionError",
+     "statusCode": 400
+    },
+    "code": "CONNECTION_ERROR",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": true,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Ticket",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Tickets",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 100,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_ticket"
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "A table with the specified name already exists.",
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "refusedLocked": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: Cannot start another [Import] because there is a previous [Import] running at this moment.",
+    "cause": {
+     "<error>": "ConnectionError",
+     "message": "Cannot start another [Import] because there is a previous [Import] running at this moment.",
+     "cause": {
+      "error": {
+       "code": "0x80071151",
+       "message": "Cannot start another [Import] because there is a previous [Import] running at this moment."
+      }
+     },
+     "code": "CONNECTION_ERROR",
+     "name": "ConnectionError",
+     "statusCode": 400
+    },
+    "code": "CONNECTION_ERROR",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": true,
+    "retry": "service"
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Ticket",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Tickets",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 100,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_ticket"
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "Cannot start another [Import] because there is a previous [Import] running at this moment.",
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "partialFirst": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: An unexpected error occurred.",
+    "cause": {
+     "<error>": "ConnectionError",
+     "message": "An unexpected error occurred.",
+     "cause": {
+      "error": {
+       "code": "0x80040265",
+       "message": "An unexpected error occurred."
+      }
+     },
+     "code": "CONNECTION_ERROR",
+     "name": "ConnectionError",
+     "statusCode": 500
+    },
+    "code": "CONNECTION_ERROR",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": false,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Ticket",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Tickets",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 100,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_ticket"
+     }
+    ],
+    [
+     "createColumn",
+     "contoso_ticket",
+     {
+      "displayName": "Title",
+      "languageCode": 1033,
+      "maxLength": 200,
+      "required": "None",
+      "schemaName": "contoso_title",
+      "type": "string"
+     }
+    ],
+    [
+     "createColumn",
+     "contoso_ticket",
+     {
+      "displayName": "Priority",
+      "languageCode": 1033,
+      "options": [
+       {
+        "label": "Low",
+        "value": 100000000
+       },
+       {
+        "label": "High",
+        "value": 100000001
+       }
+      ],
+      "required": "None",
+      "schemaName": "contoso_priority",
+      "type": "choice"
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "An unexpected error occurred.",
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "partialResume": {
+   "result": {
+    "columns": {
+     "contoso_ticket": [
+      {
+       "logicalName": "contoso_priority",
+       "metadataId": "00000000-0000-4000-8000-000000000101",
+       "schemaName": "contoso_priority"
+      }
+     ]
+    },
+    "entities": {
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {},
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName,RequiredLevel"
+    ],
+    [
+     "createColumn",
+     "contoso_ticket",
+     {
+      "displayName": "Priority",
+      "languageCode": 1033,
+      "options": [
+       {
+        "label": "Low",
+        "value": 100000000
+       },
+       {
+        "label": "High",
+        "value": 100000001
+       }
+      ],
+      "required": "None",
+      "schemaName": "contoso_priority",
+      "type": "choice"
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_ticket (exists — reuse)",
+     "n": 1,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (exists)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "owedFirst": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: The relationship cannot be created.",
+    "cause": {
+     "<error>": "ConnectionError",
+     "message": "The relationship cannot be created.",
+     "cause": {
+      "error": {
+       "code": "0x80040237",
+       "message": "The relationship cannot be created."
+      }
+     },
+     "code": "CONNECTION_ERROR",
+     "name": "ConnectionError",
+     "statusCode": 400
+    },
+    "code": "CONNECTION_ERROR",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": false,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Customer",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Customers",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 100,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_customer"
+     }
+    ],
+    [
+     "createColumn",
+     "contoso_customer",
+     {
+      "displayName": "Tier",
+      "languageCode": 1033,
+      "options": [
+       {
+        "label": "Basic",
+        "value": 100000000
+       },
+       {
+        "label": "Pro",
+        "value": 100000001
+       }
+      ],
+      "required": "None",
+      "schemaName": "contoso_tier",
+      "type": "choice"
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Ticket",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Tickets",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 300,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_ticket"
+     }
+    ],
+    [
+     "createColumn",
+     "contoso_ticket",
+     {
+      "displayName": "Title",
+      "languageCode": 1033,
+      "maxLength": 200,
+      "required": "None",
+      "schemaName": "contoso_title",
+      "type": "string"
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute"
+    ],
+    [
+     "fetchEntityMetadata",
+     "contoso_customer"
+    ],
+    [
+     "createRelationship",
+     {
+      "languageCode": 1033,
+      "lookupDisplayName": "Customer",
+      "lookupSchemaName": "contoso_CustomerId",
+      "referencedEntity": "contoso_customer",
+      "referencingEntity": "contoso_ticket",
+      "schemaName": "contoso_customer_contoso_ticket",
+      "type": "OneToMany"
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ],
+    [
+     "updateColumn",
+     "contoso_ticket",
+     "contoso_name",
+     {
+      "maxLength": 300
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_customer",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_customer",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_customer.contoso_tier (Choice)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_customer.contoso_tier (Choice)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 4,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 4,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "relationship 1:N contoso_customer->contoso_ticket",
+     "n": 5,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "The relationship cannot be created.",
+     "label": "relationship 1:N contoso_customer->contoso_ticket",
+     "n": 5,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_ticket.contoso_name -> 300",
+     "n": 6,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_ticket.contoso_name -> 300",
+     "n": 6,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "owedSettle": {
+   "waits": [],
+   "warnings": [],
+   "events": [],
+   "stderr": [],
+   "answer": "settled",
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=MetadataId,PrimaryNameAttribute"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000104)/Attributes(LogicalName='contoso_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength"
+    ],
+    [
+     "updateColumn",
+     {
+      "columnId": "00000000-0000-4000-8000-000000000105",
+      "columnLogicalName": "contoso_name",
+      "entityLogicalName": "contoso_ticket",
+      "tableId": "00000000-0000-4000-8000-000000000104"
+     },
+     {
+      "maxLength": 300
+     },
+     "<undefined>"
+    ]
+   ],
+   "owed": {
+    "<map>": [
+     [
+      "contoso_ticket",
+      {
+       "asked": 300,
+       "column": "contoso_name",
+       "table": "contoso_ticket",
+       "tableId": "00000000-0000-4000-8000-000000000104",
+       "tried": false
+      }
+     ]
+    ]
+   }
+  },
+  "lagRecovered": {
+   "result": {
+    "columns": {
+     "contoso_ticket": [
+      {
+       "logicalName": "contoso_title",
+       "metadataId": "00000000-0000-4000-8000-000000000103",
+       "schemaName": "contoso_title"
+      },
+      {
+       "logicalName": "contoso_priority",
+       "metadataId": "00000000-0000-4000-8000-000000000104",
+       "schemaName": "contoso_priority"
+      }
+     ]
+    },
+    "entities": {
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket",
+      "metadataId": "00000000-0000-4000-8000-000000000101"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {},
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Ticket",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Tickets",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 100,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_ticket"
+     }
+    ],
+    [
+     "createColumn",
+     "contoso_ticket",
+     {
+      "displayName": "Title",
+      "languageCode": 1033,
+      "maxLength": 200,
+      "required": "None",
+      "schemaName": "contoso_title",
+      "type": "string"
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "createColumn",
+     "contoso_ticket",
+     {
+      "displayName": "Title",
+      "languageCode": 1033,
+      "maxLength": 200,
+      "required": "None",
+      "schemaName": "contoso_title",
+      "type": "string"
+     }
+    ],
+    [
+     "createColumn",
+     "contoso_ticket",
+     {
+      "displayName": "Priority",
+      "languageCode": 1033,
+      "options": [
+       {
+        "label": "Low",
+        "value": 100000000
+       },
+       {
+        "label": "High",
+        "value": 100000001
+       }
+      ],
+      "required": "None",
+      "schemaName": "contoso_priority",
+      "type": "choice"
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "creating column contoso_ticket.contoso_title was refused just after the table was created (HTTP 400 0x80040216) — checking whether it exists before a bounded retry"
+   ],
+   "waits": [
+    1125
+   ],
+   "stderr": []
+  },
+  "lagPersisted": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: An unexpected error occurred. — the refusal persisted after the bounded check. The table was created. Run the build again to reconcile what is already there; a refusal that is not lag will persist",
+    "cause": {
+     "<error>": "ConnectionError",
+     "message": "An unexpected error occurred.",
+     "cause": {
+      "error": {
+       "code": "0x80040216",
+       "message": "An unexpected error occurred."
+      }
+     },
+     "code": "CONNECTION_ERROR",
+     "name": "ConnectionError",
+     "statusCode": 400
+    },
+    "code": "CONNECTION_ERROR",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": false,
+    "retry": "never",
+    "transient": false
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Ticket",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Tickets",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 100,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_ticket"
+     }
+    ],
+    [
+     "createColumn",
+     "contoso_ticket",
+     {
+      "displayName": "Title",
+      "languageCode": 1033,
+      "maxLength": 200,
+      "required": "None",
+      "schemaName": "contoso_title",
+      "type": "string"
+     }
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "detail": "An unexpected error occurred.",
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "error",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "creating column contoso_ticket.contoso_title was refused just after the table was created (HTTP 400 0x80040216) — checking whether it exists before a bounded retry"
+   ],
+   "waits": [
+    1125,
+    2250,
+    4500,
+    9000,
+    9000,
+    9000,
+    9000
+   ],
+   "stderr": []
+  },
+  "lagBatch": {
+   "result": {
+    "columns": {
+     "contoso_ticket": [
+      {
+       "logicalName": "contoso_title",
+       "metadataId": "00000000-0000-4000-8000-000000000103",
+       "schemaName": "contoso_title"
+      },
+      {
+       "logicalName": "contoso_priority",
+       "metadataId": "00000000-0000-4000-8000-000000000104",
+       "schemaName": "contoso_priority"
+      }
+     ]
+    },
+    "entities": {
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket",
+      "metadataId": "00000000-0000-4000-8000-000000000101"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {},
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "createTable",
+     {
+      "displayName": "Ticket",
+      "hasNotes": false,
+      "languageCode": 1033,
+      "pluralName": "Tickets",
+      "primaryColumnDisplayName": "Name",
+      "primaryColumnMaxLength": 100,
+      "primaryColumnSchemaName": "contoso_name",
+      "schemaName": "contoso_ticket"
+     }
+    ],
+    [
+     "createColumns",
+     "contoso_ticket",
+     [
+      {
+       "displayName": "Title",
+       "languageCode": 1033,
+       "maxLength": 200,
+       "required": "None",
+       "schemaName": "contoso_title",
+       "type": "string"
+      },
+      {
+       "displayName": "Priority",
+       "languageCode": 1033,
+       "options": [
+        {
+         "label": "Low",
+         "value": 100000000
+        },
+        {
+         "label": "High",
+         "value": 100000001
+        }
+       ],
+       "required": "None",
+       "schemaName": "contoso_priority",
+       "type": "choice"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "createColumns",
+     "contoso_ticket",
+     [
+      {
+       "displayName": "Title",
+       "languageCode": 1033,
+       "maxLength": 200,
+       "required": "None",
+       "schemaName": "contoso_title",
+       "type": "string"
+      },
+      {
+       "displayName": "Priority",
+       "languageCode": 1033,
+       "options": [
+        {
+         "label": "Low",
+         "value": 100000000
+        },
+        {
+         "label": "High",
+         "value": 100000001
+        }
+       ],
+       "required": "None",
+       "schemaName": "contoso_priority",
+       "type": "choice"
+      }
+     ]
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(00000000-0000-4000-8000-000000000101)/Attributes?$select=MetadataId,LogicalName"
+    ],
+    [
+     "createColumn",
+     "contoso_ticket",
+     {
+      "displayName": "Title",
+      "languageCode": 1033,
+      "maxLength": 200,
+      "required": "None",
+      "schemaName": "contoso_title",
+      "type": "string"
+     }
+    ],
+    [
+     "createColumn",
+     "contoso_ticket",
+     {
+      "displayName": "Priority",
+      "languageCode": 1033,
+      "options": [
+       {
+        "label": "Low",
+        "value": 100000000
+       },
+       {
+        "label": "High",
+        "value": 100000001
+       }
+      ],
+      "required": "None",
+      "schemaName": "contoso_priority",
+      "type": "choice"
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket",
+     "n": 1,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (Text)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_priority (Choice)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "creating the 2 ordinary column(s) of table contoso_ticket in one request was refused just after the table was created (HTTP 400 0x80040216) — checking whether it exists before a bounded retry"
+   ],
+   "waits": [
+    1125
+   ],
+   "stderr": []
+  }
+ },
+ "sample": {
+  "keyless": {
+   "events": [
+    {
+     "label": "2 record(s) -> contoso_customer",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "2 record(s) -> contoso_customer",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "ok",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [
+    "WARNING: sample rows for contoso_customer have no idempotency key (no single-column alternate key, and not every row has a non-empty contoso_name) — a re-run or a retried insert will DUPLICATE these 2 row(s). Add a single-column alternate key or give every row a unique contoso_name value.\n"
+   ],
+   "answer": {
+    "entitySetFor": "<function>",
+    "records": {
+     "contoso_customer": [
+      "00000000-0000-4000-8000-000000000900",
+      "00000000-0000-4000-8000-000000000901"
+     ],
+     "contoso_ticket": [
+      "00000000-0000-4000-8000-000000000900"
+     ]
+    }
+   },
+   "calls": [
+    [
+     "seedRecordGraph",
+     [
+      {
+       "entityLogical": "contoso_customer",
+       "records": [
+        {
+         "binds": [],
+         "body": {
+          "contoso_name": "Fabrikam",
+          "contoso_tier": 100000001
+         }
+        },
+        {
+         "binds": [],
+         "body": {
+          "contoso_tier": 100000000
+         }
+        }
+       ]
+      }
+     ],
+     {
+      "createdIds": {},
+      "entitySetFor": "<function>"
+     }
+    ],
+    [
+     "seedRecordGraph",
+     [
+      {
+       "entityLogical": "contoso_ticket",
+       "matchOn": "contoso_name",
+       "records": [
+        {
+         "binds": [
+          {
+           "navProperty": "contoso_CustomerId",
+           "parentEntity": "contoso_customer",
+           "parentIndex": 0
+          }
+         ],
+         "body": {
+          "contoso_name": "T1",
+          "contoso_title": "First"
+         }
+        }
+       ]
+      }
+     ],
+     {
+      "createdIds": {
+       "contoso_customer": [
+        "00000000-0000-4000-8000-000000000900",
+        "00000000-0000-4000-8000-000000000901"
+       ]
+      },
+      "entitySetFor": "<function>"
+     }
+    ]
+   ]
+  },
+  "keyed": {
+   "events": [
+    {
+     "label": "1 record(s) -> contoso_customer",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_customer",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "ok",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": {
+    "entitySetFor": "<function>",
+    "records": {
+     "contoso_customer": [
+      "00000000-0000-4000-8000-000000000900"
+     ],
+     "contoso_ticket": [
+      "00000000-0000-4000-8000-000000000900"
+     ]
+    }
+   },
+   "calls": [
+    [
+     "seedRecordGraph",
+     [
+      {
+       "entityLogical": "contoso_customer",
+       "matchOn": "contoso_name",
+       "records": [
+        {
+         "binds": [],
+         "body": {
+          "contoso_name": "Fabrikam",
+          "contoso_tier": 100000001
+         }
+        }
+       ]
+      }
+     ],
+     {
+      "createdIds": {},
+      "entitySetFor": "<function>"
+     }
+    ],
+    [
+     "seedRecordGraph",
+     [
+      {
+       "entityLogical": "contoso_ticket",
+       "matchOn": "contoso_name",
+       "records": [
+        {
+         "binds": [
+          {
+           "navProperty": "contoso_CustomerId",
+           "parentEntity": "contoso_customer",
+           "parentIndex": 0
+          }
+         ],
+         "body": {
+          "contoso_name": "T1",
+          "contoso_title": "First"
+         }
+        }
+       ]
+      }
+     ],
+     {
+      "createdIds": {
+       "contoso_customer": [
+        "00000000-0000-4000-8000-000000000900"
+       ]
+      },
+      "entitySetFor": "<function>"
+     }
+    ]
+   ]
+  }
+ },
+ "solution": {
+  "created": {
+   "events": [
+    {
+     "label": "solution ContosoSolution",
+     "n": 1,
+     "phase": "solution",
+     "status": "start",
+     "total": 1
+    },
+    {
+     "label": "solution ContosoSolution",
+     "n": 1,
+     "phase": "solution",
+     "status": "ok",
+     "total": 1
+    }
+   ],
+   "calls": [
+    [
+     "queryRecords",
+     "solution",
+     {
+      "filter": "uniquename eq 'ContosoSolution'",
+      "select": [
+       "solutionid"
+      ],
+      "top": 1
+     }
+    ],
+    [
+     "queryRecords",
+     "publisher",
+     {
+      "filter": "customizationprefix eq 'contoso'",
+      "select": [
+       "publisherid"
+      ],
+      "top": 1
+     }
+    ],
+    [
+     "createPublisher",
+     {
+      "friendlyName": "contoso publisher",
+      "prefix": "contoso",
+      "uniqueName": "contosopublisher"
+     }
+    ],
+    [
+     "createSolution",
+     {
+      "friendlyName": "Contoso",
+      "publisherId": "00000000-0000-4000-8000-000000000008",
+      "uniqueName": "ContosoSolution"
+     }
+    ]
+   ]
+  },
+  "publisherFound": {
+   "events": [
+    {
+     "label": "solution ContosoSolution",
+     "n": 1,
+     "phase": "solution",
+     "status": "start",
+     "total": 1
+    },
+    {
+     "label": "solution ContosoSolution",
+     "n": 1,
+     "phase": "solution",
+     "status": "ok",
+     "total": 1
+    }
+   ],
+   "calls": [
+    [
+     "queryRecords",
+     "solution",
+     {
+      "filter": "uniquename eq 'ContosoSolution'",
+      "select": [
+       "solutionid"
+      ],
+      "top": 1
+     }
+    ],
+    [
+     "queryRecords",
+     "publisher",
+     {
+      "filter": "customizationprefix eq 'contoso'",
+      "select": [
+       "publisherid"
+      ],
+      "top": 1
+     }
+    ],
+    [
+     "createSolution",
+     {
+      "friendlyName": "Contoso",
+      "publisherId": "00000000-0000-4000-8000-000000000008",
+      "uniqueName": "ContosoSolution"
+     }
+    ]
+   ]
+  },
+  "found": {
+   "events": [
+    {
+     "label": "solution ContosoSolution",
+     "n": 1,
+     "phase": "solution",
+     "status": "start",
+     "total": 1
+    },
+    {
+     "label": "solution ContosoSolution (exists — reuse)",
+     "n": 1,
+     "phase": "solution",
+     "status": "skip",
+     "total": 1
+    }
+   ],
+   "calls": [
+    [
+     "queryRecords",
+     "solution",
+     {
+      "filter": "uniquename eq 'ContosoSolution'",
+      "select": [
+       "solutionid"
+      ],
+      "top": 1
+     }
+    ]
+   ]
+  }
+ },
+ "runner": [
+  {
+   "code": "PRIMARY_COLUMN_REQUIRED_NOT_APPLIED",
+   "events": [
+    {
+     "label": "step PRIMARY_COLUMN_REQUIRED_NOT_APPLIED",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 3
+    },
+    {
+     "detail": "refused: PRIMARY_COLUMN_REQUIRED_NOT_APPLIED",
+     "label": "step PRIMARY_COLUMN_REQUIRED_NOT_APPLIED",
+     "n": 1,
+     "phase": "data-model",
+     "status": "error",
+     "total": 3
+    }
+   ],
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: refused: PRIMARY_COLUMN_REQUIRED_NOT_APPLIED — the table exists. Run the build again: it finds the table, does not create it again, and sets the required level of its primary name column (the call the message names is made for you).",
+    "cause": {
+     "<error>": "Error",
+     "message": "refused: PRIMARY_COLUMN_REQUIRED_NOT_APPLIED",
+     "code": "PRIMARY_COLUMN_REQUIRED_NOT_APPLIED"
+    },
+    "code": "PRIMARY_COLUMN_REQUIRED_NOT_APPLIED",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": false,
+    "retry": "never",
+    "transient": false
+   }
+  },
+  {
+   "code": "ARTIFACT_PROJECTION_STALE",
+   "events": [
+    {
+     "label": "step ARTIFACT_PROJECTION_STALE",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 3
+    },
+    {
+     "detail": "refused: ARTIFACT_PROJECTION_STALE",
+     "label": "step ARTIFACT_PROJECTION_STALE",
+     "n": 1,
+     "phase": "data-model",
+     "status": "error",
+     "total": 3
+    }
+   ],
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: refused: ARTIFACT_PROJECTION_STALE — the workspace copy was saved by an earlier version of this plugin and still holds edits no build pushed (an interrupted build, say). To reset it, stop any other build or teardown using the .maker-workspace directory (or the --workspace one), then delete everything in it except last-applied.json, destructive-approval.json, web-resource-unconfirmed.*.json (the durable ids needed to recover unconfirmed web-resource writes), dashboard-creation.*.json (the ids of the dashboards an interrupted build created before they joined the solution) and the page-ownership.*.json records (the receipts and pending records of the pages the app created: nothing else can find them), and the ordinary-view-create.*.json records together with the view draft each names (views/<id>.json: a view create stopped with its outcome unknown, which the next build sends once at that same ID, or confirms by reads), and re-run: the build re-reads the copies and re-applies every edit from the spec.",
+    "cause": {
+     "<error>": "Error",
+     "message": "refused: ARTIFACT_PROJECTION_STALE",
+     "code": "ARTIFACT_PROJECTION_STALE"
+    },
+    "code": "ARTIFACT_PROJECTION_STALE",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": false,
+    "retry": "never",
+    "transient": false
+   }
+  },
+  {
+   "code": "LOCAL_EDITS_WOULD_BE_LOST",
+   "events": [
+    {
+     "label": "step LOCAL_EDITS_WOULD_BE_LOST",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 3
+    },
+    {
+     "detail": "refused: LOCAL_EDITS_WOULD_BE_LOST",
+     "label": "step LOCAL_EDITS_WOULD_BE_LOST",
+     "n": 1,
+     "phase": "data-model",
+     "status": "error",
+     "total": 3
+    }
+   ],
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: refused: LOCAL_EDITS_WOULD_BE_LOST — the environment's copy changed after this workspace copy was fetched, and the workspace copy holds edits no build pushed (an interrupted build, or one halted by a concurrent edit). A re-run applies the spec over that change, so first look at it in Maker and put into the spec anything that should stay; then stop any other build or teardown using the .maker-workspace directory (or the --workspace one), then delete everything in it except last-applied.json, destructive-approval.json, web-resource-unconfirmed.*.json (the durable ids needed to recover unconfirmed web-resource writes), dashboard-creation.*.json (the ids of the dashboards an interrupted build created before they joined the solution) and the page-ownership.*.json records (the receipts and pending records of the pages the app created: nothing else can find them), and the ordinary-view-create.*.json records together with the view draft each names (views/<id>.json: a view create stopped with its outcome unknown, which the next build sends once at that same ID, or confirms by reads), and re-run.",
+    "cause": {
+     "<error>": "Error",
+     "message": "refused: LOCAL_EDITS_WOULD_BE_LOST",
+     "code": "LOCAL_EDITS_WOULD_BE_LOST"
+    },
+    "code": "LOCAL_EDITS_WOULD_BE_LOST",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": false,
+    "retry": "never",
+    "transient": false
+   }
+  },
+  {
+   "code": "DATETIME_BEHAVIOR_MISSING",
+   "events": [
+    {
+     "label": "step DATETIME_BEHAVIOR_MISSING",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 3
+    },
+    {
+     "detail": "refused: DATETIME_BEHAVIOR_MISSING",
+     "label": "step DATETIME_BEHAVIOR_MISSING",
+     "n": 1,
+     "phase": "data-model",
+     "status": "error",
+     "total": 3
+    }
+   ],
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: refused: DATETIME_BEHAVIOR_MISSING — nothing was created by the refused request. Those Date and Time columns were created without a behaviour (by a tool that put them in the table's own create), and Dataverse then refuses every new column or lookup on the table. To fix it, either declare each of them in the spec as a DateTime column with dateTimeBehavior 'UserLocal' (the build then sets it) and run the build again, or do it by hand. Set the behaviour of each to User local — the one their values are already stored with — in the column's advanced options in Power Apps, then run the build again.",
+    "cause": {
+     "<error>": "Error",
+     "message": "refused: DATETIME_BEHAVIOR_MISSING",
+     "code": "DATETIME_BEHAVIOR_MISSING"
+    },
+    "code": "DATETIME_BEHAVIOR_MISSING",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": false,
+    "retry": "never",
+    "transient": false
+   }
+  },
+  {
+   "code": "DATETIME_BEHAVIOR_UNVERIFIED",
+   "events": [
+    {
+     "label": "step DATETIME_BEHAVIOR_UNVERIFIED",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 3
+    },
+    {
+     "detail": "refused: DATETIME_BEHAVIOR_UNVERIFIED",
+     "label": "step DATETIME_BEHAVIOR_UNVERIFIED",
+     "n": 1,
+     "phase": "data-model",
+     "status": "error",
+     "total": 3
+    }
+   ],
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: refused: DATETIME_BEHAVIOR_UNVERIFIED — nothing was changed on the table. The build reads the behaviour of the table's Date and Time columns before it adds a column, lookup or relationship to a table it did not create, and before it sets a behaviour the spec declares on a column the table has; that read gave no complete answer. Run the build again once the environment answers metadata reads.",
+    "cause": {
+     "<error>": "Error",
+     "message": "refused: DATETIME_BEHAVIOR_UNVERIFIED",
+     "code": "DATETIME_BEHAVIOR_UNVERIFIED"
+    },
+    "code": "DATETIME_BEHAVIOR_UNVERIFIED",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": false,
+    "retry": "never",
+    "transient": false
+   }
+  },
+  {
+   "code": "COMMAND_IMMUTABLE_COLUMN_CHANGED",
+   "events": [
+    {
+     "label": "step COMMAND_IMMUTABLE_COLUMN_CHANGED",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 3
+    },
+    {
+     "detail": "refused: COMMAND_IMMUTABLE_COLUMN_CHANGED",
+     "label": "step COMMAND_IMMUTABLE_COLUMN_CHANGED",
+     "n": 1,
+     "phase": "data-model",
+     "status": "error",
+     "total": 3
+    }
+   ],
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: refused: COMMAND_IMMUTABLE_COLUMN_CHANGED — nothing was written. A command's location and type cannot be changed on a row that exists (the platform ignores the change). Remove the command in Power Apps, then run the build again to create it as the spec says.",
+    "cause": {
+     "<error>": "Error",
+     "message": "refused: COMMAND_IMMUTABLE_COLUMN_CHANGED",
+     "code": "COMMAND_IMMUTABLE_COLUMN_CHANGED"
+    },
+    "code": "COMMAND_IMMUTABLE_COLUMN_CHANGED",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": false,
+    "retry": "never",
+    "transient": false
+   }
+  },
+  {
+   "code": "SOMETHING_ELSE",
+   "events": [
+    {
+     "label": "step SOMETHING_ELSE",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 3
+    },
+    {
+     "detail": "refused: SOMETHING_ELSE",
+     "label": "step SOMETHING_ELSE",
+     "n": 1,
+     "phase": "data-model",
+     "status": "error",
+     "total": 3
+    }
+   ],
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "data-model failed: refused: SOMETHING_ELSE",
+    "cause": {
+     "<error>": "Error",
+     "message": "refused: SOMETHING_ELSE",
+     "code": "SOMETHING_ELSE"
+    },
+    "code": "SOMETHING_ELSE",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": true,
+    "retry": "never",
+    "transient": false
+   }
+  },
+  {
+   "events": [
+    {
+     "label": "rows",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 1
+    },
+    {
+     "detail": "Number of requests exceeded the limit.",
+     "label": "rows",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "error",
+     "total": 1
+    }
+   ],
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "sample-data failed: Number of requests exceeded the limit.",
+    "cause": {
+     "<error>": "ConnectionError",
+     "message": "Number of requests exceeded the limit.",
+     "cause": {
+      "error": {
+       "code": "0x80072322",
+       "message": "Number of requests exceeded the limit."
+      }
+     },
+     "code": "CONNECTION_ERROR",
+     "name": "ConnectionError",
+     "statusCode": 503
+    },
+    "code": "CONNECTION_ERROR",
+    "name": "BuildHalt",
+    "phase": "sample-data",
+    "recoverable": false,
+    "retry": "service"
+   }
+  },
+  {
+   "events": [
+    {
+     "label": "rows",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 1
+    },
+    {
+     "detail": "Cannot start another [Import].",
+     "label": "rows",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "error",
+     "total": 1
+    }
+   ],
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "sample-data failed: Cannot start another [Import].",
+    "cause": {
+     "<error>": "ConnectionError",
+     "message": "Cannot start another [Import].",
+     "cause": {
+      "error": {
+       "code": "0x80071151",
+       "message": "Cannot start another [Import]."
+      }
+     },
+     "code": "CONNECTION_ERROR",
+     "name": "ConnectionError",
+     "statusCode": 400
+    },
+    "code": "CONNECTION_ERROR",
+    "name": "BuildHalt",
+    "phase": "sample-data",
+    "recoverable": false,
+    "retry": "service"
+   }
+  },
+  {
+   "events": [
+    {
+     "label": "rows",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 1
+    },
+    {
+     "detail": "plain words",
+     "label": "rows",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "error",
+     "total": 1
+    }
+   ],
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "sample-data failed: plain words",
+    "cause": "plain words",
+    "code": "sdk-error",
+    "name": "BuildHalt",
+    "phase": "sample-data",
+    "recoverable": false,
+    "retry": "never",
+    "transient": false
+   }
+  },
+  {
+   "events": [
+    {
+     "label": "rows",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 1
+    },
+    {
+     "detail": "null",
+     "label": "rows",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "error",
+     "total": 1
+    }
+   ],
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "sample-data failed: null",
+    "cause": null,
+    "code": "sdk-error",
+    "name": "BuildHalt",
+    "phase": "sample-data",
+    "recoverable": false,
+    "retry": "never",
+    "transient": false
+   }
+  },
+  {
+   "events": [
+    {
+     "label": "exists",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 4
+    },
+    {
+     "label": "exists (exists)",
+     "n": 1,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 4
+    },
+    {
+     "label": "not here",
+     "n": 2,
+     "phase": "data-model",
+     "status": "start",
+     "total": 4
+    },
+    {
+     "label": "not here (not available in this environment)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 4
+    },
+    {
+     "label": "reused",
+     "n": 3,
+     "phase": "data-model",
+     "status": "start",
+     "total": 4
+    },
+    {
+     "label": "reused (exists — reuse)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 4
+    },
+    {
+     "label": "again",
+     "n": 1,
+     "phase": "data-model",
+     "status": "start",
+     "total": 4
+    },
+    {
+     "label": "again",
+     "n": 1,
+     "phase": "data-model",
+     "replaces": "skip",
+     "status": "ok",
+     "total": 4
+    },
+    {
+     "label": "skipped",
+     "n": 4,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 4
+    }
+   ]
+  }
+ ],
+ "language": {
+  "orgBase": {
+   "answer": 1033,
+   "log": [
+    [
+     "orgLanguageCode",
+     "https://contoso.crm.dynamics.com"
+    ]
+   ],
+   "warnings": []
+  },
+  "specField": {
+   "answer": 3082,
+   "log": [
+    [
+     "provisionedLanguages",
+     "https://contoso.crm.dynamics.com"
+    ]
+   ],
+   "warnings": []
+  },
+  "flag": {
+   "answer": 3082,
+   "log": [
+    [
+     "provisionedLanguages",
+     "https://contoso.crm.dynamics.com"
+    ]
+   ],
+   "warnings": []
+  },
+  "flagNotProvisioned": {
+   "threw": {
+    "<error>": "BuildHalt",
+    "message": "--language-code 1036 is not provisioned in this organization, so the data model cannot be built in that language. Dataverse fails inconsistently here: table and choice labels are accepted and silently stored under the organization's base language, while DateTime and Memo columns are rejected outright — so the build would create the table, label it wrong, then stop partway through the columns. Provisioned languages: 1033. Pick one of those, provision 1036 in the organization first, or omit the override to use the base language.",
+    "cause": "<undefined>",
+    "code": "language-not-provisioned",
+    "name": "BuildHalt",
+    "phase": "data-model",
+    "recoverable": false,
+    "retry": "never",
+    "transient": false
+   },
+   "log": [
+    [
+     "provisionedLanguages",
+     "https://contoso.crm.dynamics.com"
+    ]
+   ],
+   "warnings": []
+  },
+  "orgUnread": {
+   "threw": {
+    "<error>": "Error",
+    "message": "could not read the organization's base language from https://contoso.crm.dynamics.com (the organization could not be read); the environment could not be reached or did not answer with its organization row, so nothing was written. Check --env, the sign-in and the network, then run again.",
+    "code": "LANGUAGE_UNRESOLVED",
+    "transient": false
+   },
+   "log": [
+    [
+     "orgLanguageCode",
+     "https://contoso.crm.dynamics.com"
+    ]
+   ],
+   "warnings": []
+  },
+  "orgNone": {
+   "threw": {
+    "<error>": "Error",
+    "message": "could not determine the organization's base language (organization.languagecode was missing or not a valid LCID); nothing was written. Pass --language-code (or --languageCode) <lcid>, or set \"languageCode\" in the App Spec.",
+    "code": "LANGUAGE_UNRESOLVED",
+    "transient": false
+   },
+   "log": [
+    [
+     "orgLanguageCode",
+     "https://contoso.crm.dynamics.com"
+    ]
+   ],
+   "warnings": []
+  },
+  "injected": {
+   "answer": 3082,
+   "log": [
+    [
+     "readOrg",
+     "https://contoso.crm.dynamics.com"
+    ]
+   ],
+   "warnings": []
+  },
+  "injectedOverPort": {
+   "answer": 1033,
+   "log": [
+    [
+     "readOrg",
+     "https://contoso.crm.dynamics.com"
+    ]
+   ],
+   "warnings": []
+  },
+  "portLacksRead": {
+   "threw": {
+    "<error>": "TypeError",
+    "message": "resolveAuthoringLanguage: the host must supply languages.provisionedLanguages",
+    "code": "PORT_MISSING",
+    "ports": [
+     "languages.provisionedLanguages"
+    ]
+   },
+   "log": [],
+   "warnings": []
+  },
+  "portNull": {
+   "threw": {
+    "<error>": "TypeError",
+    "message": "resolveAuthoringLanguage: the host must supply languages.orgLanguageCode, languages.provisionedLanguages",
+    "code": "PORT_MISSING",
+    "ports": [
+     "languages.orgLanguageCode",
+     "languages.provisionedLanguages"
+    ]
+   },
+   "log": [],
+   "warnings": []
+  }
+ }
+}
