@@ -12,8 +12,8 @@ const path = require('node:path');
 const { entityProvisionVectors, dataModelRun, seamsFor, environment, ticketSpec, twoTables } = require('../../engine/tests/helpers/entity-provision-vectors.js');
 
 const GOLDEN = path.join(__dirname, 'golden', 'entity-provision-vectors.json');
-// A Windows checkout (core.autocrlf) gives the committed golden CRLF line ends; the vectors are compared as LF text.
-const readGolden = () => fs.readFileSync(GOLDEN, 'utf8').replace(/\r\n/g, '\n');
+const { readGoldenText } = require('./helpers/golden-text.js');
+const readGolden = () => readGoldenText(GOLDEN);
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;
 
 // A line written to the process's stderr while the vectors run is taken into the lines of the run that wrote it, as a line handed to
