@@ -1,5 +1,5 @@
 'use strict';
-// What a rebuild checks of the environment it writes a page's bindings into (lib/page-binding-targets.js).
+// What a rebuild checks of the environment it writes a page's bindings into (engine/features/pages/page-binding-targets.js).
 //
 // A binding names what it goes through — a connection reference by its logical name, a Custom API by its unique name — and the page calls it by that name at run time. The spec can state the name and the connector
 // it was made for (`connectorId`), and cannot make the reference: so before a rebuild writes a binding it reads the environment's references and Custom APIs for the names the spec states. A reference that
