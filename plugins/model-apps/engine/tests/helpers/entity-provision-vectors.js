@@ -24,7 +24,9 @@ function plain(value, seen = []) {
   const next = seen.concat([value]);
   if (value instanceof Map) return { '<map>': [...value.entries()].map(([k, v]) => [plain(k, next), plain(v, next)]) };
   if (value instanceof Set) return { '<set>': [...value].map((v) => plain(v, next)) };
-  if (Array.isArray(value)) return value.map((v) => plain(v, next));
+  // A hole (the sample seeding's `new Array(n)` of ids not yet made) is written as JSON writes it, null — and so survives the copy out
+  // of a hosted realm, which skips holes.
+  if (Array.isArray(value)) return Array.from(value, (v, i) => (i in value ? plain(v, next) : null));
   if (value instanceof Error) {
     const out = { '<error>': value.name, message: value.message };
     for (const key of Object.keys(value).sort()) out[key] = key === 'cause' ? plain(value.cause, next) : plain(value[key], next);

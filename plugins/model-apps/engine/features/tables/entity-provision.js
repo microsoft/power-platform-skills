@@ -59,6 +59,7 @@ const { sampleInsertStep, reuseSeededThisRun, isBulkInsertUrl } = require('../..
 const { waitDoesNotFit } = require('../../transport/throttle-budget.js');
 const { BuildHalt } = require('../../transport/halt.js');
 const { mapLimit } = require('../../support/map-limit.js');
+const { enUsNumber } = require('../../support/en-us-number.js');
 // Moved out of this module unchanged and re-exported below, so that verify and the modules that push can take them without loading this one.
 const { resolveLanguageCode } = require('./language-code.js');
 const { isVisualizationUnsupported } = require('../charts/visualization-support.js');
@@ -2179,11 +2180,6 @@ function alternateKeyStep({ runner, sdk, provision, entity, logical, key, langua
   }, { recoverable: true, skipIf: (err) => (overSameColumns ? overSameColumns.state === 'declared' : isAlreadyExists(err, ALREADY_EXISTS_CODES.alternateKey)) });
 }
 
-// A count as these messages have always written it, `toLocaleString('en-US')`: digits grouped in threes with ','. Both counts are whole and
-// not negative (keyBytesAtLeast sums whole lengths; KEY_BYTES_LIMIT is 1700), where that grouping is exact; the engine may not read the
-// host's locale data, which an embedding host need not have.
-const groupedCount = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-
 // What the build can tell of an alternate key over a table's name column with that column at the length the spec asks — the one wording every
 // message about such a key uses: the warning for a key made ahead of the length step and refused (alternateKeyAheadOfLength), the warning of a
 // length step that failed while keys wait for it (alignPrimaryNameLength), and the stop for such a key (createWaitingKeys). It is decided from
@@ -2200,8 +2196,8 @@ function keyRoomAtAskedLength(entity, key) {
   const column = String(entity.primaryAttribute.schemaName).toLowerCase();
   const asked = askedPrimaryNameLength(entity);
   const atLeast = keyBytesAtLeast(entity, key, asked);
-  const bytes = groupedCount(atLeast);
-  const limit = groupedCount(KEY_BYTES_LIMIT);
+  const bytes = enUsNumber(atLeast); // written as toLocaleString('en-US') wrote it before the move, '2,000,000,000,000,000,000,000' and '∞' too
+  const limit = enUsNumber(KEY_BYTES_LIMIT);
   const size = `with ${column} at ${asked} characters the key's columns take at least ${bytes} bytes, and a key may hold at most ${limit}, 2 for each character of text`;
   const remedy = 'Take a column out of the key, or make its text columns shorter.';
   return {
