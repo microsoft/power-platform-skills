@@ -19,7 +19,7 @@ test('push outcomes: every failed push, partial push, lost create and record sco
 });
 
 test('push outcomes: the engine half parses no URL itself — the readers of a lost create are refused without a url port and read through the one given', () => {
-  const engine = require('../lib/managed/push-outcome.js');
+  const engine = require('../../engine/managed/push-outcome.js');
   for (const ports of [undefined, {}, { url: {} }, { url: { parse: 'x' } }]) {
     assert.throws(() => engine.createPushOutcomeReaders(ports), { name: 'TypeError', code: 'PORT_MISSING' });
   }

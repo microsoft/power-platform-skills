@@ -71,6 +71,10 @@
     [
       "scripts/lib/managed/creates-passthrough.js",
       "engine/managed/creates-passthrough.js"
+    ],
+    [
+      "scripts/lib/managed/push-outcome.js",
+      "engine/managed/push-outcome.js"
     ]
   ],
   "splits": {

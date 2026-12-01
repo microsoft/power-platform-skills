@@ -8,12 +8,12 @@
 // they are made by createPushOutcomeReaders over the host's `url` port (engine/ports/url.js). Its Node binding,
 // scripts/lib/push-outcome.js, makes them over Node's WHATWG URL (scripts/host/node/url.js), the parse `new URL` gave them before.
 
-const { RETRY, retryPolicyFor } = require('../../../engine/transport/retry-policy.js');
-const { unansweredCreateOf } = require('../../../engine/transport/unanswered-create.js');
-const { BuildHalt } = require('../../../engine/transport/halt.js');
-const pushFacts = require('../../../engine/support/push-facts.js');
-const { rateLimitedCreate } = require('../../../engine/transport/answer-evidence.js');
-const { requirePorts } = require('../../../engine/support/required-ports.js');
+const { RETRY, retryPolicyFor } = require('../transport/retry-policy.js');
+const { unansweredCreateOf } = require('../transport/unanswered-create.js');
+const { BuildHalt } = require('../transport/halt.js');
+const pushFacts = require('../support/push-facts.js');
+const { rateLimitedCreate } = require('../transport/answer-evidence.js');
+const { requirePorts } = require('../support/required-ports.js');
 
 // How the readers of a lost or unanswered create (here and lib/ordinary-view-continuation.js) see an SDK that answers
 // typed outcomes. Inert on the vendored bundle: it never throws PUSH_OUTCOME_UNKNOWN, and an adoption carries no push facts there.

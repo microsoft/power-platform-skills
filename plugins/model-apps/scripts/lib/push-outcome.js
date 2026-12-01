@@ -3,7 +3,7 @@
 // its readers of a lost create over Node's (scripts/host/node/ports.js `url`, Node's WHATWG URL: the parse `new URL` gave them before
 // the split), so every caller keeps the API it had. What the module does, and why, is said there.
 const { nodePorts } = require('../host/node/ports.js');
-const engine = require('./managed/push-outcome.js');
+const engine = require('../../engine/managed/push-outcome.js');
 
 const { unansweredCreateHalt, lostViewAnswer, viewCreatesIn } = engine.createPushOutcomeReaders({ url: nodePorts().url });
 const { pushFailed, requireSuccessfulPush, reportPartialPush, sdkErrorOf, sdkWordsOf, viewRerunHalt, viewUnrecordedHalt, viewContinuationRefused, viewProofUnsaved, viewUnconfirmed, RESET_WORKSPACE } = engine;
