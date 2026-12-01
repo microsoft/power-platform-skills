@@ -1,0 +1,5425 @@
+{
+ "keptSnapshot": [
+  {
+   "case": "no others",
+   "onEngine": false,
+   "words": "the changed-only snapshot stays tombstoned: another teardown is running. A --changed-only build full-builds until a clean teardown removes it.",
+   "snapshotKept": "another teardown is running"
+  },
+  {
+   "case": "no others",
+   "onEngine": true,
+   "words": "the changed-only snapshot stays tombstoned: another teardown is running. A --changed-only build full-builds until a clean teardown removes it.",
+   "snapshotKept": "another teardown is running"
+  },
+  {
+   "case": "left, no list",
+   "onEngine": false,
+   "words": "the changed-only snapshot stays tombstoned: others are running. The last of them to finish removes it.",
+   "snapshotKept": "others are running"
+  },
+  {
+   "case": "left, no list",
+   "onEngine": true,
+   "words": "the changed-only snapshot stays tombstoned: others are running. The last of them to finish removes it.",
+   "snapshotKept": "others are running"
+  },
+  {
+   "case": "left, empty list",
+   "onEngine": false,
+   "words": "the changed-only snapshot stays tombstoned: others are running. The last of them to finish removes it.",
+   "snapshotKept": "others are running"
+  },
+  {
+   "case": "left, empty list",
+   "onEngine": true,
+   "words": "the changed-only snapshot stays tombstoned: others are running. The last of them to finish removes it.",
+   "snapshotKept": "others are running"
+  },
+  {
+   "case": "left, two others",
+   "onEngine": false,
+   "words": "the changed-only snapshot stays tombstoned: others are running. The last of them to finish removes it.",
+   "snapshotKept": "others are running"
+  },
+  {
+   "case": "left, two others",
+   "onEngine": true,
+   "words": "the changed-only snapshot stays tombstoned: it still lists 2 other teardown(s) of this workspace (pid 41, 42) whose process id is in use, and this run cannot tell whether that is a teardown still running or another process that now has its id. Once no other teardown of this app is running, re-run this teardown to remove the snapshot (an entry stops counting 15 minutes after it was last seen).",
+   "snapshotKept": "it still lists 2 other teardown(s) of this workspace (pid 41, 42) whose process id is in use, and this run cannot tell whether that is a teardown still running or another process that now has its id. Once no other teardown of this app is running, re-run this teardown to remove the snapshot (an entry stops counting 15 minutes after it was last seen)."
+  },
+  {
+   "case": "not left, a list",
+   "onEngine": false,
+   "words": "the changed-only snapshot stays tombstoned: kept. A --changed-only build full-builds until a clean teardown removes it.",
+   "snapshotKept": "kept"
+  },
+  {
+   "case": "not left, a list",
+   "onEngine": true,
+   "words": "the changed-only snapshot stays tombstoned: kept. A --changed-only build full-builds until a clean teardown removes it.",
+   "snapshotKept": "kept"
+  }
+ ],
+ "workspaceClear": [
+  {
+   "apply": false,
+   "flag": false,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": false,
+   "flag": false,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": false,
+   "flag": false,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": false,
+   "flag": false,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": false,
+   "flag": false,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": false,
+   "flag": false,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": false,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": false,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": false,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": false,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": false,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": false,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": false,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": false,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": false,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": false,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": false,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": false,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "survivors",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the teardown stopped at views; forms, which kept a row it owns as protected or unresolved; the workspace (its tombstone and page evidence) is kept for a re-run, which reads that row again\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "not ok",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "dry run",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "clearWorkspace",
+     "W"
+    ],
+    [
+     "checkPageOwnershipClearable",
+     "W"
+    ],
+    [
+     "assertTeardownClear",
+     "W"
+    ],
+    [
+     "assertDashboardRecordsClear",
+     "W"
+    ],
+    [
+     "assertOrdinaryViewsClear",
+     "W"
+    ],
+    [
+     "checkPageOwnershipClearable",
+     "W.isolated"
+    ],
+    [
+     "assertTeardownClear",
+     "W.isolated"
+    ],
+    [
+     "assertDashboardRecordsClear",
+     "W.isolated"
+    ],
+    [
+     "assertOrdinaryViewsClear",
+     "W.isolated"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\ncleared workspace W\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "clearWorkspace",
+     "W"
+    ],
+    [
+     "checkPageOwnershipClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: refused: pages still owned\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "clearWorkspace",
+     "W"
+    ],
+    [
+     "checkPageOwnershipClearable",
+     "W"
+    ],
+    [
+     "assertTeardownClear",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: refused: a teardown receipt is open\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "clearWorkspace",
+     "W"
+    ],
+    [
+     "checkPageOwnershipClearable",
+     "W"
+    ],
+    [
+     "assertTeardownClear",
+     "W"
+    ],
+    [
+     "assertDashboardRecordsClear",
+     "W"
+    ],
+    [
+     "assertOrdinaryViewsClear",
+     "W"
+    ],
+    [
+     "checkPageOwnershipClearable",
+     "W.isolated"
+    ],
+    [
+     "assertTeardownClear",
+     "W.isolated"
+    ],
+    [
+     "assertDashboardRecordsClear",
+     "W.isolated"
+    ],
+    [
+     "assertOrdinaryViewsClear",
+     "W.isolated"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\ncleared workspace W (a file stayed)\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "clearWorkspace",
+     "W"
+    ],
+    [
+     "checkPageOwnershipClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: refused: pages still owned\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "clearWorkspace",
+     "W"
+    ],
+    [
+     "checkPageOwnershipClearable",
+     "W"
+    ],
+    [
+     "assertTeardownClear",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: refused: a teardown receipt is open\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "clearWorkspace",
+     "W"
+    ],
+    [
+     "checkPageOwnershipClearable",
+     "W"
+    ],
+    [
+     "assertTeardownClear",
+     "W"
+    ],
+    [
+     "assertDashboardRecordsClear",
+     "W"
+    ],
+    [
+     "assertOrdinaryViewsClear",
+     "W"
+    ],
+    [
+     "checkPageOwnershipClearable",
+     "W.isolated"
+    ],
+    [
+     "assertTeardownClear",
+     "W.isolated"
+    ],
+    [
+     "assertDashboardRecordsClear",
+     "W.isolated"
+    ],
+    [
+     "assertOrdinaryViewsClear",
+     "W.isolated"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: rename failed\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "clearWorkspace",
+     "W"
+    ],
+    [
+     "checkPageOwnershipClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: refused: pages still owned\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "clearWorkspace",
+     "W"
+    ],
+    [
+     "checkPageOwnershipClearable",
+     "W"
+    ],
+    [
+     "assertTeardownClear",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: refused: a teardown receipt is open\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: the workspace still holds the changed-only fence (another teardown is running); clear it once that is done\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "clean, snapshot kept",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: not a workspace folder\n"
+    ]
+   ]
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": false,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "clearable",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "cleared",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "leftover",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "disposable",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "pages owned",
+   "calls": [],
+   "writes": []
+  },
+  {
+   "apply": true,
+   "flag": true,
+   "result": "nothing",
+   "workspaceCreated": true,
+   "clearable": "refused",
+   "cleared": "failed",
+   "disposable": "teardown receipt",
+   "calls": [],
+   "writes": []
+  }
+ ],
+ "workspaceClearEdges": [
+  {
+   "refuse": "dashboards",
+   "workspaceCreated": false,
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "clearWorkspace",
+     "W"
+    ],
+    [
+     "checkPageOwnershipClearable",
+     "W"
+    ],
+    [
+     "assertTeardownClear",
+     "W"
+    ],
+    [
+     "assertDashboardRecordsClear",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: refused: a dashboard record is open\n"
+    ]
+   ]
+  },
+  {
+   "refuse": "dashboards",
+   "workspaceCreated": true,
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  },
+  {
+   "refuse": "views",
+   "workspaceCreated": false,
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "clearWorkspace",
+     "W"
+    ],
+    [
+     "checkPageOwnershipClearable",
+     "W"
+    ],
+    [
+     "assertTeardownClear",
+     "W"
+    ],
+    [
+     "assertDashboardRecordsClear",
+     "W"
+    ],
+    [
+     "assertOrdinaryViewsClear",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: refused: an ordinary view record is open\n"
+    ]
+   ]
+  },
+  {
+   "refuse": "views",
+   "workspaceCreated": true,
+   "calls": [
+    [
+     "checkWorkspaceClearable",
+     "W"
+    ],
+    [
+     "makeWritesBlocking"
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\nskipped --clear-workspace: a build of the app started in the workspace after this teardown made it; it is that build's to keep\n"
+    ]
+   ]
+  }
+ ],
+ "applyOnEngine": [
+  {
+   "case": "returns before the lease",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     true,
+     {
+      "ok": true,
+      "deleted": 1
+     }
+    ]
+   ],
+   "writes": [],
+   "returned": "emitted"
+  },
+  {
+   "case": "refused before the lease, unclean end",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "ok": false,
+      "retry": "never",
+      "errors": [
+       "refused",
+       "the teardown's requests did not all end cleanly (close failed; revoke failed)"
+      ]
+     }
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\n✗ the teardown's requests did not all end cleanly (close failed; revoke failed)\n"
+    ]
+   ],
+   "returned": "emitted"
+  },
+  {
+   "case": "fenced, clean",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "settle",
+     "<none>"
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     true,
+     {
+      "ok": true,
+      "deleted": 2
+     }
+    ]
+   ],
+   "writes": [],
+   "returned": "emitted"
+  },
+  {
+   "case": "fenced, cut send, tombstoned",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "settle",
+     "<none>"
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "ok": false,
+      "errors": [
+       "kept",
+       "the teardown's requests did not all end cleanly (the send was cut; a send was cut) — the changed-only snapshot stays tombstoned; a write may have been applied: check the environment before you re-run the teardown"
+      ]
+     }
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\n✗ the teardown's requests did not all end cleanly (the send was cut; a send was cut) — the changed-only snapshot stays tombstoned; a write may have been applied: check the environment before you re-run the teardown\n"
+    ]
+   ],
+   "returned": "emitted"
+  },
+  {
+   "case": "fenced, unclean, retry never",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "settle",
+     "<none>"
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "ok": false,
+      "retry": "never",
+      "errors": [
+       "the teardown's requests did not all end cleanly (close failed; revoke failed)"
+      ]
+     }
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\n✗ the teardown's requests did not all end cleanly (close failed; revoke failed)\n"
+    ]
+   ],
+   "returned": "emitted"
+  },
+  {
+   "case": "fenced, result not an object",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "settle",
+     "<none>"
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "ok": false,
+      "errors": [
+       "the teardown's requests did not all end cleanly (close failed; revoke failed) — re-run the teardown"
+      ]
+     }
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\n✗ the teardown's requests did not all end cleanly (close failed; revoke failed) — re-run the teardown\n"
+    ]
+   ],
+   "returned": "emitted"
+  },
+  {
+   "case": "fenced, run threw",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "settle",
+     {
+      "thrown": "delete failed"
+     }
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "error": "delete failed"
+     }
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "⚠ the teardown's end also failed (drain): drain failed\n"
+    ]
+   ],
+   "returned": "emitted"
+  },
+  {
+   "case": "fenced, run threw, settle throws",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "settle",
+     {
+      "thrown": "delete failed"
+     }
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "error": "delete failed"
+     }
+    ]
+   ],
+   "writes": [],
+   "returned": "emitted"
+  },
+  {
+   "case": "leased, warning held then said",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "before work"
+    ],
+    [
+     "warn",
+     "took over a stale lock"
+    ],
+    [
+     "work"
+    ],
+    [
+     "settle",
+     "<none>"
+    ],
+    [
+     "warn",
+     "said at once"
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     true,
+     {
+      "ok": true
+     }
+    ]
+   ],
+   "writes": [],
+   "returned": "emitted"
+  },
+  {
+   "case": "leased, work throws",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "settle",
+     {
+      "thrown": "tombstone not written"
+     }
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "error": "tombstone not written"
+     }
+    ]
+   ],
+   "writes": [],
+   "returned": "emitted"
+  },
+  {
+   "case": "leased, work throws nothing",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "settle",
+     {
+      "thrown": "undefined"
+     }
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     "<undefined>"
+    ]
+   ],
+   "writes": [],
+   "returned": "emitted"
+  },
+  {
+   "case": "leased, then fenced inside",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "settle",
+     "<none>"
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "ok": false,
+      "errors": [
+       "the teardown's requests did not all end cleanly (close failed; revoke failed) — the changed-only snapshot stays tombstoned; re-run the teardown"
+      ]
+     }
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\n✗ the teardown's requests did not all end cleanly (close failed; revoke failed) — the changed-only snapshot stays tombstoned; re-run the teardown\n"
+    ]
+   ],
+   "returned": "emitted"
+  },
+  {
+   "case": "leased, clear under the lease",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "settle",
+     "<none>"
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     true,
+     {
+      "ok": true
+     }
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\ncleared workspace W\n"
+    ]
+   ],
+   "returned": "emitted"
+  },
+  {
+   "case": "clear outcome cannot be written",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "settle",
+     "<none>"
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "ok": false,
+      "cleanupError": "stderr is closed"
+     }
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "⚠ the --clear-workspace outcome could not be written: stderr is closed\n"
+    ]
+   ],
+   "returned": "emitted"
+  },
+  {
+   "case": "sdk does not start",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "workspace.cleanup",
+     {
+      "quietly": true
+     }
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "error": "the SDK did not start"
+     }
+    ]
+   ],
+   "writes": [],
+   "returned": "emitted"
+  },
+  {
+   "case": "sdk does not start, no folder",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "error": "the SDK did not start"
+     }
+    ]
+   ],
+   "writes": [],
+   "returned": "emitted"
+  },
+  {
+   "case": "folder cannot be removed",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "ok": false,
+      "deleted": 3,
+      "cleanupError": "folder is locked"
+     }
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "⚠ the teardown's temporary SDK folder could not be removed: folder is locked\n"
+    ]
+   ],
+   "returned": "emitted"
+  },
+  {
+   "case": "own fails with an unclean end",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "error": "run failed"
+     }
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "⚠ the teardown's end also failed (drain): drain failed\n"
+    ],
+    [
+     "stderr",
+     "⚠ the teardown's end also failed (close): close failed\n"
+    ]
+   ],
+   "returned": "emitted"
+  },
+  {
+   "case": "the apply cannot be opened",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ]
+   ],
+   "writes": [],
+   "returned": {
+    "threw": "the lock folder is not writable"
+   }
+  },
+  {
+   "case": "own rejects",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "error": "the lease could not be taken"
+     }
+    ]
+   ],
+   "writes": [],
+   "returned": "emitted"
+  },
+  {
+   "case": "own fails, its cleanup names the same error",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "error": "run failed"
+     }
+    ]
+   ],
+   "writes": [],
+   "returned": "emitted"
+  },
+  {
+   "case": "fenced, unclean, retry unreadable",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "settle",
+     "<none>"
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "ok": false,
+      "errors": [
+       "the teardown's requests did not all end cleanly (close failed; revoke failed) — re-run the teardown"
+      ]
+     }
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\n✗ the teardown's requests did not all end cleanly (close failed; revoke failed) — re-run the teardown\n"
+    ]
+   ],
+   "returned": "emitted"
+  },
+  {
+   "case": "fenced, unclean, result not spreadable",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "settle",
+     "<none>"
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "ok": false,
+      "errors": [
+       "the teardown's requests did not all end cleanly (close failed; revoke failed) — re-run the teardown"
+      ]
+     }
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\n✗ the teardown's requests did not all end cleanly (close failed; revoke failed) — re-run the teardown\n"
+    ]
+   ],
+   "returned": "emitted"
+  },
+  {
+   "case": "run throws an unreadable value",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     "<unreadable>"
+    ]
+   ],
+   "writes": [],
+   "returned": "emitted"
+  },
+  {
+   "case": "unclean end, the same reason twice",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "ok": false,
+      "retry": "never",
+      "errors": [
+       "refused",
+       "the teardown's requests did not all end cleanly (close failed)"
+      ]
+     }
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\n✗ the teardown's requests did not all end cleanly (close failed)\n"
+    ]
+   ],
+   "returned": "emitted"
+  }
+ ]
+}

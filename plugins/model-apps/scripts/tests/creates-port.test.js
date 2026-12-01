@@ -306,9 +306,9 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // and lib/deferred-workflow-gate.js, left the reach. 447 with engine/features/views/default-view-enrich-step.js, where the default views' enrichment
 // step moved out of lib/sdk-build.js — no stable-identity module. 448 with engine/features/security/role-refusal-words.js, which words
 // the SDK's refusal of a security role the build may not change — no stable-identity module. 449 with lib/genpage-compiler-identity.js,
-// which binds a page turn to the SDK core that compiles it (lib/genpage-sdk.js) — no stable-identity module. 450 with lib/sample-insert-outcome.js,
+// which binds a page turn to the SDK core that compiles it (lib/genpage-sdk.js) — no stable-identity module. 450 with engine/transport/insert-outcome.js,
 // which judges the sample rows' bulk insert (sent once; an unknown outcome stops the build) — no stable-identity module. 451 with
-// lib/unanswered-create.js, where the reading of a create that lost its answer moved out of lib/retry-policy.js to keep that module in its
+// engine/transport/unanswered-create.js, where the reading of a create that lost its answer moved out of lib/retry-policy.js to keep that module in its
 // line budget — no stable-identity module. 453 with host/node/state-files.js and host/node/state-locks.js, the workspace file and lock
 // ports the shared Node ports (host/node/ports.js) hand out — no stable-identity module. 468 with the local-state modules moved into
 // engine/state/ and engine/features/pages/ (their lib/ files stay as bindings) — no stable-identity module. 483 with the transport and contract modules moved into engine/transport/ and

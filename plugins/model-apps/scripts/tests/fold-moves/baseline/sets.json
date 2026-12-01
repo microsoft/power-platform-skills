@@ -142,6 +142,10 @@
     "scripts/host/node/ports.js": [
       "crypto"
     ],
+    "scripts/host/node/promotion-codec.js": [
+      "crypto",
+      "zlib"
+    ],
     "scripts/host/node/records-install.js": [
       "fs",
       "path"
@@ -356,10 +360,6 @@
       "child_process",
       "fs",
       "path"
-    ],
-    "scripts/lib/promotion-plan.js": [
-      "crypto",
-      "zlib"
     ],
     "scripts/lib/push-preview.js": [
       "fs"
@@ -876,6 +876,9 @@
     "scripts/host/node/ports.js": [
       "fs",
       "os"
+    ],
+    "scripts/host/node/promotion-codec.js": [
+      "zlib"
     ],
     "scripts/host/node/records-install.js": [
       "fs",
@@ -1728,9 +1731,6 @@
     "scripts/lib/process-runner.js": [
       "child_process",
       "fs"
-    ],
-    "scripts/lib/promotion-plan.js": [
-      "zlib"
     ],
     "scripts/lib/publication-barrier.js": [
       "async_hooks",

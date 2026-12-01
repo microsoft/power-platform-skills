@@ -435,7 +435,7 @@ test('a publish the plugin sends itself (publishTablesXml, publishAppComponents)
 // --- the SDK's kind check on a form or dashboard delete ----------------------------------------------
 
 // The SDK deletes a form or dashboard only on the version its session fetched (an unfetched one is refused with
-// ARTIFACT_DELETE_NO_ETAG, nothing sent), so the teardown fetches each row first (lib/sdk-teardown-guarded.js holdThenDelete).
+// ARTIFACT_DELETE_NO_ETAG, nothing sent), so the teardown fetches each row first (engine/teardown/guarded.js holdThenDelete).
 // That fetch reads the row with its type, and the SDK refuses a row of another kind there, before any delete:
 //   GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=…,type,…
 // `typeOrg` answers every by-id read of the row with `type` and a version token, and counts the DELETEs.

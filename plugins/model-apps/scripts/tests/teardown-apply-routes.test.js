@@ -668,7 +668,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
   });
 
   test('an owner that runs the real work (the SDK folder made) and then rejects: the rejection is the run\'s, exit 1, and the folder is retired', async () => {
-    const realEnd = require('../lib/teardown-apply-end.js');
+    const realEnd = require('../host/teardown-apply-end.js');
     const ran = [];
     // The host root's own(): the real root's, awaited to the end, then a rejection of its own — not a returned failure.
     const rejecting = (openTeardownApply) => (args) => {
@@ -676,7 +676,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
       return { own: async (work) => { ran.push(await root.own(work)); throw new Error('planted: the owner rejected after the work'); } };
     };
     const end = { ...realEnd, applyOnEngine: (a, parts) => realEnd.applyOnEngine(a, { ...parts, openTeardownApply: rejecting(parts.openTeardownApply) }) };
-    const engine = await teardownOn({ requires: { './lib/teardown-apply-end.js': end } });
+    const engine = await teardownOn({ requires: { './host/teardown-apply-end.js': end } });
     assert.equal(ran.length, 1, 'the real work ran once, through the real root');
     assert.equal(ran[0].failed, false, 'the work itself completed');
     assert.deepEqual([engine.exitCode, engine.stdout], [1, ''], engine.stderr);
@@ -821,7 +821,7 @@ describe('the lease\'s take-over warning is said inside the engine route\'s held
   test('a take-over warning that cannot be written while a read of the run is in flight: the run is ended — the read cut — before the lease is let go', async () => {
     const { deadPid } = require('./helpers/kill-target-client.js');
     const { ownerStamp } = require('../lib/process-owner.js');
-    const realEnd = require('../lib/teardown-apply-end.js');
+    const realEnd = require('../host/teardown-apply-end.js');
     const hold = gate();
     const reached = gate();
     let seenReads = 0;
@@ -837,7 +837,7 @@ describe('the lease\'s take-over warning is said inside the engine route\'s held
     };
     const run = await teardownOn({
       cancel,
-      requires: { './lib/maker-sdk.js': detached.module, './lib/teardown-apply-end.js': end },
+      requires: { './lib/maker-sdk.js': detached.module, './host/teardown-apply-end.js': end },
       // A lock whose owner is gone: the lease takes it over, and says so.
       around: (env, go) => {
         seen.dir = env.workspaceDir;

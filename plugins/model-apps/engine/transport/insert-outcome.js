@@ -2,8 +2,8 @@
 
 const { refusal } = require('./retry-policy.js');
 const { unansweredCreateOf, createProvedUnsent } = require('./unanswered-create.js');
-const { HTTP_SEND_HISTORY } = require('../../engine/transport/http-client.js');
-const { isServiceProtectionRefusal } = require('../../engine/transport/answer-evidence.js');
+const { HTTP_SEND_HISTORY } = require('./http-client.js');
+const { isServiceProtectionRefusal } = require('./answer-evidence.js');
 
 // A bulk insert of sample rows (the SDK's CreateMultiple, through seedRecordGraph) is one transaction that carries no identity of its rows:
 // the service cannot tell a second copy of it from the first, so a row with no key a re-run can match it by (chooseMatchOn in
