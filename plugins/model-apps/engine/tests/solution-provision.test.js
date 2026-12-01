@@ -1,4 +1,4 @@
-'use strict'; // @test area=engine-core layer=engine kind=contract
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // solution.provision (engine/operations/solution-provision.js), run through engine/direct-run.js as its command line
 // (scripts/provision-solution.js) runs it: its descriptor is well formed; a host that supplies no environment port, or one without
 // a method the operation calls, is refused CAPABILITY_UNAVAILABLE naming the port before any call; an invalid unique name is
