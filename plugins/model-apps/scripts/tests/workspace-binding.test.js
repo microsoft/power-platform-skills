@@ -37,6 +37,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
+const { engineAnswer } = require('./helpers/engine-answer.js');
+const { withPlanHostMakerSdk, withPlanHostSocket } = require('./helpers/plan-host-maker-sdk.js');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 const { pastTransientRefusal } = require('./helpers/transient-fs.js');
 const { isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote } = require('../lib/workspace-binding.js');
@@ -566,38 +568,53 @@ function appFolder() {
   return { dir, spec: path.join(dir, 'app-spec.json'), workspace: path.join(dir, '.maker-workspace') };
 }
 
-// An HttpClient for a dry run's live plan: every read is answered with no rows (so the plan finds nothing deployed), and
-// every write fails the test — a preview changes nothing in the environment.
-function readOnlyClient(requests = []) {
-  const refuse = (verb) => async (url) => { requests.push(`${verb} ${url}`); throw new Error(`a dry run must not ${verb} ${url}`); };
-  return {
-    get: async (url) => { requests.push(`GET ${url}`); return { status: 200, headers: {}, body: { value: [] } }; },
-    post: refuse('POST'), patch: refuse('PATCH'), delete: refuse('DELETE'), put: refuse('PUT'), postRaw: refuse('POST'),
+// A dry run's live plan is answered on the plan host's socket (helpers/plan-host-maker-sdk.js withPlanHostSocket): every read is answered
+// with no rows (so the plan finds nothing deployed), and every write fails the test — a preview changes nothing in the environment.
+function readOnlyAnswer(requests = []) {
+  return async ({ method, url }) => {
+    requests.push(`${method} ${url}`);
+    if (method !== 'GET') throw new Error(`a dry run must not ${method} ${url}`);
+    return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value: [] }) };
   };
 }
 
 // build-model-app.js with the real bundle and the real emitter (in its own sandbox, so exit is catchable).
 // Only authentication and the language read are stubbed — they are network, and the run must stop before
-// anything else is asked of the environment. `client` replaces the inert HTTP client, for a run that is to read.
-// The stubs are the ambient host's edges, so the build is pinned to the ambient route: the engine route takes its token through its own
-// ports, ignores these stubs and would ask `az` for one.
-function loadBuild(argv, { requests = [], sdkTempDirs = [], client = null } = {}) {
+// anything else is asked of the environment. An apply runs on the engine host and a preview on the plan host, and both send on a socket
+// of their own with a token of their own, which the entry's doubles do not reach: each run of main() is given one in-memory socket
+// for both (helpers/engine-answer.js, helpers/plan-host-maker-sdk.js withPlanHostSocket), where every send is noted in `requests` and,
+// as the inert client did, refused — unless `answer` answers it (a preview that is to read). The SDK workspaces either host makes are
+// noted in `sdkTempDirs`, as the entry's own are.
+function loadBuild(argv, { requests = [], sdkTempDirs = [], answer = null } = {}) {
   const authCli = loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js'));
   const real = require(FACTORY);
+  // Taken now: withPlanHostMakerSdk puts this very module's functions on lib/maker-sdk.js for the run, so a later read of `real` is this one.
+  const { createMakerSdk, createNodeWorkspaceStorage } = real;
+  const makerSdk = {
+    ...real,
+    createMakerSdk,
+    createNodeWorkspaceStorage: (dir) => { sdkTempDirs.push(dir); return createNodeWorkspaceStorage(dir); },
+  };
+  // A refused send is answered as Dataverse refuses one (a 403 with its OData error), not with a reset: the engine retries a reset as a
+  // transport failure for about half a minute before it gives up, where the inert client's throw ended the read at once.
+  const refuse = ({ method, url }) => {
+    requests.push(`${method} ${url}`);
+    return { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: `unexpected ${method} ${url}` } }) };
+  };
+  const answered = engineAnswer(answer || refuse, { makerSdk });
   const cli = loadCli(path.join(scriptsDir, 'build-model-app.js'), {
     argv,
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      ...require('./helpers/old-route-seam.js').oldRouteSeam('its doubles replace the entry\'s SDK and HTTP client factories, which the engine host does not use'),
       './lib/dataverse-auth.js': { ...authCli.exports, preflightAuth: async () => ({ ok: true }) },
       './lib/entity-provision.js': { resolveAuthoringLanguage: async () => 1033 },
-      './lib/sdk-http-client.js': { createAzHttpClient: () => client || inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
-      './lib/maker-sdk.js': {
-        createMakerSdk: real.createMakerSdk,
-        createNodeWorkspaceStorage: (dir) => { sdkTempDirs.push(dir); return real.createNodeWorkspaceStorage(dir); },
-      },
+      './lib/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
+      './lib/maker-sdk.js': makerSdk,
+      ...answered.host().modules,
     },
   });
+  const main = cli.main;
+  cli.main = (...args) => withPlanHostMakerSdk(makerSdk, () => withPlanHostSocket(answered, () => main(...args))).finally(() => answered.close());
   return { cli, authCli };
 }
 
@@ -626,16 +643,15 @@ test('build --apply against another environment\u2019s workspace halts before to
 
 // The build as it meets RUN_ENV when its host name does not resolve: the sign-in check cannot reach it (inconclusive, so it only warns) and
 // the base-language read throws the transport's error, through the real language resolution. The language read is counted; the SDK's
-// client sends nothing. On both routes: what is pinned here happens before the host is made.
+// client sends nothing. What is pinned here happens before the engine host is made, so it is answered by nothing but these doubles.
 const UNREACHABLE = `Request failed: getaddrinfo ENOTFOUND ${new URL(RUN_ENV).hostname}`;
-function loadUnreachableBuild(argv, { route, requests = [], languageReads = [] }) {
+function loadUnreachableBuild(argv, { requests = [], languageReads = [] }) {
   const auth = loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js')).exports;
   const real = require(FACTORY);
   return loadCli(path.join(scriptsDir, 'build-model-app.js'), {
     argv,
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      ...(route === 'ambient' ? require('./helpers/old-route-seam.js').oldRouteSeam('the unreachable organisation is pinned on the old host as well as on the engine host') : {}),
       './lib/dataverse-auth.js': {
         ...auth,
         preflightAuth: async () => ({ ok: false, inconclusive: true, error: `the identity check could not reach ${RUN_ENV}: ${UNREACHABLE}` }),
@@ -647,45 +663,43 @@ function loadUnreachableBuild(argv, { route, requests = [], languageReads = [] }
   });
 }
 
-for (const route of ['ambient', 'engine']) {
-  test(`build --apply (${route} route) against an environment it cannot reach, from another environment\u2019s workspace, stops at the workspace halt and touches nothing`, async () => {
-    const app = appFolder();
-    await workspaceFor(WORKSPACE_ENV, app.workspace, { built: true });
-    const expected = workspaceBindingError(await mismatchFrom(app.workspace, RUN_ENV), { env: RUN_ENV, workspaceDir: app.workspace });
-    const before = treeOf(app.workspace);
-    const requests = [];
-    const languageReads = [];
-    const cli = loadUnreachableBuild(['--env', RUN_ENV, '--spec', `@${app.spec}`, '--apply'], { route, requests, languageReads });
-    await assert.rejects(cli.main(), (err) => {
-      assert.strictEqual(err.code, 'WORKSPACE_ORG_MISMATCH', err.message);
-      assert.strictEqual(err.message, expected.message, 'the halt an apply meets when it opens the folder');
-      return true;
-    });
-    assert.ok(!cli.stderr.join('').includes('base language'), cli.stderr.join(''));
-    assert.strictEqual(languageReads.length, 1, 'the identity and language reads are made as before; nothing else is asked');
-    assert.deepStrictEqual(requests, [], 'nothing is sent through an SDK');
-    assert.deepStrictEqual(treeOf(app.workspace), before, 'nothing is written into the foreign workspace');
+test(`build --apply (engine route) against an environment it cannot reach, from another environment\u2019s workspace, stops at the workspace halt and touches nothing`, async () => {
+  const app = appFolder();
+  await workspaceFor(WORKSPACE_ENV, app.workspace, { built: true });
+  const expected = workspaceBindingError(await mismatchFrom(app.workspace, RUN_ENV), { env: RUN_ENV, workspaceDir: app.workspace });
+  const before = treeOf(app.workspace);
+  const requests = [];
+  const languageReads = [];
+  const cli = loadUnreachableBuild(['--env', RUN_ENV, '--spec', `@${app.spec}`, '--apply'], { requests, languageReads });
+  await assert.rejects(cli.main(), (err) => {
+    assert.strictEqual(err.code, 'WORKSPACE_ORG_MISMATCH', err.message);
+    assert.strictEqual(err.message, expected.message, 'the halt an apply meets when it opens the folder');
+    return true;
   });
+  assert.ok(!cli.stderr.join('').includes('base language'), cli.stderr.join(''));
+  assert.strictEqual(languageReads.length, 1, 'the identity and language reads are made as before; nothing else is asked');
+  assert.deepStrictEqual(requests, [], 'nothing is sent through an SDK');
+  assert.deepStrictEqual(treeOf(app.workspace), before, 'nothing is written into the foreign workspace');
+});
 
-  test(`build --apply (${route} route) against an environment it cannot reach, from a fresh folder, says the environment could not be reached, not that a language code is missing`, async () => {
-    const app = appFolder();
-    const requests = [];
-    const cli = loadUnreachableBuild(['--env', RUN_ENV, '--spec', `@${app.spec}`, '--apply'], { route, requests });
-    await assert.rejects(cli.main(), (err) => {
-      assert.strictEqual(err.code, 'LANGUAGE_UNRESOLVED', err.message);
-      assert.strictEqual(err.message, `could not read the organization's base language from ${RUN_ENV} (${UNREACHABLE}); the environment could not be reached or did not answer with its organization row, so nothing was written. Check --env, the sign-in and the network, then run again.`);
-      return true;
-    });
-    assert.deepStrictEqual(requests, []);
-    assert.deepStrictEqual(treeOf(app.workspace), {}, 'the folder an --apply opens is left empty: no workspace is written');
+test(`build --apply (engine route) against an environment it cannot reach, from a fresh folder, says the environment could not be reached, not that a language code is missing`, async () => {
+  const app = appFolder();
+  const requests = [];
+  const cli = loadUnreachableBuild(['--env', RUN_ENV, '--spec', `@${app.spec}`, '--apply'], { requests });
+  await assert.rejects(cli.main(), (err) => {
+    assert.strictEqual(err.code, 'LANGUAGE_UNRESOLVED', err.message);
+    assert.strictEqual(err.message, `could not read the organization's base language from ${RUN_ENV} (${UNREACHABLE}); the environment could not be reached or did not answer with its organization row, so nothing was written. Check --env, the sign-in and the network, then run again.`);
+    return true;
   });
-}
+  assert.deepStrictEqual(requests, []);
+  assert.deepStrictEqual(treeOf(app.workspace), {}, 'the folder an --apply opens is left empty: no workspace is written');
+});
 
 // --- a dry run opens nothing --------------------------------------------------------------------------
 
 // A dry run — the default mode — through the real entry point and the real bundle, resolved with what it printed: `stderr` as the
 // separate writes it was made in (the note about the folder is one of them), `stdout` the JSON result. It is offline
-// (`--no-live-plan`) unless a test passes its own `args` and a client that answers.
+// (`--no-live-plan`) unless a test passes its own `args` and an `answer` for the plan host's reads.
 async function preview(app, env, { args = ['--no-live-plan'], ...options } = {}) {
   const { cli, authCli } = loadBuild(['--env', env, '--spec', `@${app.spec}`, ...args], options);
   await assert.rejects(cli.main(), (err) => err.exitCode === 0, 'a dry run exits 0');
@@ -830,7 +844,7 @@ test('a dry run\u2019s live plan reads the environment through a temporary works
   const before = treeOf(app.workspace);
   const requests = [];
   const sdkTempDirs = [];
-  const result = await preview(app, RUN_ENV, { args: [], client: readOnlyClient(requests), sdkTempDirs });
+  const result = await preview(app, RUN_ENV, { args: [], answer: readOnlyAnswer(requests), sdkTempDirs });
   assert.ok(requests.length > 0 && requests.every((request) => request.startsWith('GET ')), `it reads the environment, and only reads: ${JSON.stringify(requests.slice(0, 3))}`);
   assert.ok(requests.every((request) => request.includes('/api/data/')), JSON.stringify(requests.slice(0, 3)));
   assert.ok(!result.stderr.some((chunk) => /no live probe/.test(chunk)), 'it is the live plan, not the offline listing');

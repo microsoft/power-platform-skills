@@ -12,7 +12,7 @@ const { appFolder } = require('./helpers/build-command-harness.js');
 const { makeOrg } = require('./helpers/route-oracle-org.js');
 const { provenRefusedCreate } = require('../lib/dashboard-create-reopen.js');
 const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: a dashboard create refused by each service protection code is noted as not started on either route: three refusals ...');
+useOldRouteSeam('its today runs are the old host side of a comparison with the engine route (helpers/ordinary-view-process.js runs them on the seam); they go with the seam');
 
 const refusal = (code, after) => ({ statusCode: 429, headers: { 'content-type': 'application/json', 'retry-after': after },
   body: JSON.stringify({ error: { code, message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } }) });

@@ -17,8 +17,6 @@ const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { keepSensitiveConfigurationInMemory } = require('../lib/workspace-configuration-memory.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
-const { useOldRouteSeam, seamInUse } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: a protected build with --verify leaves no value, default, schema or secret reference in any workspace file, at any send ...');
 // The SDK as an earlier plugin version made it: the bundle with no overlay, so its copies land on disk (as 2.26's verify left them).
 const bundle = require('../lib/sdk-bundle.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
@@ -439,7 +437,7 @@ test('a build process killed while a configuration create is on the wire leaves 
     });
     child.on('error', reject);
     child.on('exit', () => (found === null ? reject(new Error('the process ended before its first value was sent')) : resolve(found)));
-    child.send({ start: { origin: org.origin, spec: specOf(PROTECTED), appDir, argv: ['--stage', 'data', '--allow-destructive', '--deployment-settings', settings], seam: seamInUse() } });
+    child.send({ start: { origin: org.origin, spec: specOf(PROTECTED), appDir, argv: ['--stage', 'data', '--allow-destructive', '--deployment-settings', settings] } });
   });
   assert.ok(org.rows('environmentvariabledefinitions').length >= 1, 'a definition was created before the kill');
   assert.deepEqual(atKill, [], 'no canary in any file while the value create was on the wire');

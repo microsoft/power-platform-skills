@@ -18,8 +18,6 @@ const { buildModelApp } = require('../build-model-app.js');
 const { STAGES } = require('../lib/stages.js');
 const { STATE_FILE } = require('../lib/configuration-create-state.js');
 const { CONFIGURATION_CREATE_KIND_TABLE } = require('../lib/configuration-create-plan.js');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: a clean build creates every new configuration row as one flat POST at a stable id, publishes the new rule once without ...');
 
 const SOL = 'ContosoSol';
 const CONFIG_SET = /^\/(environmentvariabledefinitions|environmentvariablevalues|connectionreferences|customapis|customapirequestparameters|customapiresponseproperties|duplicaterules|duplicateruleconditions)\b/;
