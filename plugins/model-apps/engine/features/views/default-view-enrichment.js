@@ -70,7 +70,7 @@ function enrichesDefaultViews(spec, entity) {
 
 // What a DEFERRED `enrichDefaultViews(…, { publish: false })` had already saved when it failed
 // part-way. The SDK attaches that record to the error under a global-registry symbol (its
-// `readPartialEnrichment`, errors/index.ts) and looks for it on the error and its `cause` chain; this
+// exported `readPartialEnrichment`, declared in scripts/vendor/cds-maker-sdk.v2.d.ts) and looks for it on the error and its `cause` chain; this
 // reads it the same way, because the engine is handed an SDK instance and never imports the bundle.
 // Those saves are not published, so dropping the record would drop the only proof a publish is owed.
 const PARTIAL_ENRICHMENT = Symbol.for('cds-maker-sdk.partialDefaultViewEnrichment');

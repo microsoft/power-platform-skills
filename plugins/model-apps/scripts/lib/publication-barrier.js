@@ -231,13 +231,11 @@ function bodyText(body) {
   return body == null ? '' : null;
 }
 
-// An ordinary barrier reads no argument, so nothing a caller hands it makes it withhold everything: only createWithholdAllBarrier
-// does (see the header, "withhold all"). `everything`: the label every table and dashboard is withheld under, or null.
+// An ordinary barrier reads no argument, so nothing a caller hands it makes it withhold everything: only createWithholdAllBarrier, or a
+// later withholdAll(label) that only widens, does (see the header, "withhold all"). `everything`: the label it all is withheld under, or null.
+const allLabel = (label, who) => { if (typeof label !== 'string' || !label.trim()) throw new TypeError(`${who}: the reason every publication is withheld is a non-empty string`); return label; };
 const createPublicationBarrier = () => barrierOver(null);
-function createWithholdAllBarrier(label) {
-  if (typeof label !== 'string' || !label.trim()) throw new TypeError('createWithholdAllBarrier: the reason every publication is withheld is a non-empty string');
-  return barrierOver(label);
-}
+const createWithholdAllBarrier = (label) => barrierOver(allLabel(label, 'createWithholdAllBarrier'));
 function barrierOver(everything) {
   // `table:<name>` / `dashboard:<id>` -> the entry a withhold-all barrier reports and records skips on, made on first use.
   const everyEntries = new Map();
@@ -478,6 +476,8 @@ function barrierOver(everything) {
       const entry = routes.get(tableKey(table));
       if (entry) entry.wanted = false;
     },
+    /** Withhold EVERY table and dashboard under `label` from now on, for a caller whose bound transport cannot swap barriers (host/teardown-apply.js); it only widens. */
+    withholdAll(label) { allLabel(label, 'withholdAll'); changing(() => { if (everything === null) { everything = label; changed(); } }); },
     /** Block one scope for the rest of the run, because `label` may have left it saved and unproved. */
     blockScope(scope, label) {
       return changing(() => {

@@ -15,18 +15,23 @@ const https = require('node:https');
 const { loadCli } = require('./cli-harness.js');
 
 const HOST = path.join(__dirname, '..', '..', 'host', 'engine-build-host.js');
+const BASES = path.join(__dirname, '..', '..', 'host', 'build-root-bases.js');
 
 /**
  * @param {{ agents: { https: import('node:https').Agent } }} socket
- * @param {{ trace?: string[] }} [options] `trace`: a shared log the fixture appends `parts` and `root` to as the host reaches them
+ * @param {{ trace?: string[], makerSdk?: object }} [options] `trace`: a shared log the fixture appends `parts` and `root` to as the host
+ *   reaches them; `makerSdk`: the lib/maker-sdk.js module the production bases part is loaded over (the real one by default)
  * @returns {{ host: object, exports: object, log: { required: string[], parts: unknown[][], roots: unknown[] } }}
  */
-function engineHostOver(socket, { trace = [] } = {}) {
+function engineHostOver(socket, { trace = [], makerSdk } = {}) {
   const ownHttps = socket !== null && typeof socket === 'object' && Object.hasOwn(socket, 'agents') && socket.agents !== null
     && typeof socket.agents === 'object' && Object.hasOwn(socket.agents, 'https') && socket.agents.https instanceof https.Agent;
   if (!ownHttps) throw new Error('the engine host fixture needs a socket with its own https agent under `agents`');
   const realParts = require('../../host/engine-build-parts.js');
   const realRoot = require('../../host/build-root.js');
+  // `makerSdk`: a test's watch on the SDKs the bases part makes (its lib/maker-sdk.js module), for a test that counts the SDKs a build
+  // makes or the workspaces it prepares. The production bases part is then loaded over that module and nothing else.
+  const madeBases = makerSdk ? loadCli(BASES, { requires: { '../lib/maker-sdk.js': makerSdk } }).exports.makeBuildBases : null;
   const log = { required: [], parts: [], roots: [], writeRoots: [], built: [], ends: [], order: [], bases: [] };
   const parts = {
     engineBuildParts: (...args) => {
@@ -37,7 +42,7 @@ function engineHostOver(socket, { trace = [] } = {}) {
       const bases = async (input, client) => {
         log.bases.push('prepare');
         trace.push('bases');
-        const pair = await made.bases(input, client);
+        const pair = await (madeBases || made.bases)(input, client);
         log.bases.push('made');
         trace.push('bases made');
         return Object.freeze({ ...pair, release: (...rest) => { log.bases.push('release'); trace.push('bases released'); return pair.release(...rest); } });

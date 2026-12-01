@@ -77,6 +77,8 @@ module.exports = {
   features: 'spec',
   // The build still lives in scripts/ (build-model-app.js): the one legacy member this operation delegates to.
   legacy: ['planBuild'],
+  // A live plan reads the environment, so its run's tokens go with it (bindings.js usesTokens); an offline plan does no credential work.
+  tokens: 'environment',
   services: [],
   conditionalServices: [],
   // A path that is decided by the profile beside the operation itself (contract/request-policy.js OPERATION_VARIANTS).
@@ -173,13 +175,16 @@ module.exports = {
       warnings: R.findings('SPEC', 'WARNING'),
     }),
   }),
-  async run({ input, ports, copy }) {
+  async run({ input, ports, copy, tokens }) {
     const { env, workspaceDir, languageCode, changedOnly, acknowledgeQuarantined } = input;
     const given = copy(input.options);
     const opts = {};
     for (const [name, value] of Object.entries(given)) opts[name] = PLAN_OPTIONS[name].rebuild ? PLAN_OPTIONS[name].rebuild(value) : value;
     opts.apply = false;
-    return ports.legacy.planBuild({ env, spec: copy(input.spec), languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts });
+    // A live plan's reads are signed with the run's tokens when the host gave the engine a token source (the dispatcher), so a batch
+    // reads each plan's token under the identity signed in when that plan started, as app.verify does. A CLI
+    // shim's call is unchanged.
+    return ports.legacy.planBuild({ env, spec: copy(input.spec), languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts }, ...(tokens ? [{ tokens }] : []));
   },
   PLAN_OPTIONS,
 };

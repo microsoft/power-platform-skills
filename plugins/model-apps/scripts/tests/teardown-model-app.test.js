@@ -423,7 +423,7 @@ function loadTeardownCli({
     // store there, which is what every case here is about, and records the workspace it was asked about.
     if (id === './lib/managed-standalone-fence.js') {
       const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-      return { openStandaloneManagedFence: (o) => { events.push({ type: 'managedFence', workspaceDir: o.workspaceDir }); return { barrier: createPublicationBarrier(), absent: true, debt: [] }; } };
+      return { ...require('../lib/managed-standalone-fence.js'), openStandaloneManagedFence: (o) => { events.push({ type: 'managedFence', workspaceDir: o.workspaceDir }); return { barrier: createPublicationBarrier(), absent: true, debt: [] }; } };
     }
     // The app build lease works on the real file system, which the harness's workspace paths are not: it stands in for the lease with a
     // recorded call around the held work.

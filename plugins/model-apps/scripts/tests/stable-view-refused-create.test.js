@@ -15,7 +15,7 @@ const { appFolder } = require('./helpers/build-command-harness.js');
 const { inProcess } = require('./helpers/ordinary-view-processes.js');
 const { RESUME_ARGV, bindingStore, PROJECT } = require('./helpers/engine-entry-route.js');
 const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: a declared view create refused by the service protection limits six refused sends stops on either route with one ...');
+useOldRouteSeam('its today runs are the old host side of a comparison with the engine route (helpers/ordinary-view-process.js runs them on the seam); they go with the seam');
 
 const ROUTES = ['engine', 'today'];
 const PAIRS = [['engine', 'today'], ['today', 'engine'], ['engine', 'engine'], ['today', 'today']];

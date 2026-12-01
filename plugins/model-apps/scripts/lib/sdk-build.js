@@ -157,7 +157,7 @@ const { createAppPublication, noteAppPublishLock } = require('./app-publication-
 const { appWriteTables, appPushTables, preAppTables, publishTablesXml, readSavedNotPublished, describeSavedNotPublished, readAppFormChartTables, describePreAppRefusal, describeUnreadAppComponents } = require('./table-publish.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 const { uniqueKeys } = require('../../engine/support/unique-keys.js');
-const { neverResend } = require('../../engine/support/push-facts.js'); const { enrichTableDefaultViews } = require('../../engine/features/views/default-view-enrich-step.js'); const { typedOutcomesOf } = require('../../engine/compat/push-result.js');
+const { mayHaveWritten } = require('../../engine/support/push-facts.js'); const { enrichTableDefaultViews } = require('../../engine/features/views/default-view-enrich-step.js'); const { typedOutcomesOf } = require('../../engine/compat/push-result.js');
 const { createSolutionMembership, ensureSolutionComponent } = require('../../engine/features/solution/membership.js');
 const { readPageComponentType, pageComponent } = require('../../engine/features/pages/solution.js');
 const { openUnconfirmedWebResources } = require('./web-resource-records.js');
@@ -328,7 +328,7 @@ function isConfirmedBusinessRuleRefusal(err) {
   for (let e = err; e && typeof e === 'object' && chain.length < 6 && !chain.includes(e); e = e.cause) chain.push(e);
   for (const e of chain) {
     const status = e.statusCode != null ? e.statusCode : e.status;
-    if (e.outcome === 'unknown' || /outcome[-_ ]?unknown/i.test(String(e.code || '')) || e.code === 'BUSINESS_RULE_LEFT_DEACTIVATED' || neverResend(e)) return false;
+    if (e.outcome === 'unknown' || /outcome[-_ ]?unknown/i.test(String(e.code || '')) || e.code === 'BUSINESS_RULE_LEFT_DEACTIVATED' || mayHaveWritten(e)) return false;
     if (Number.isInteger(status) && (status === 0 || status >= 500 || (status >= 200 && status < 300))) return false;
   }
   const answered = chain.find((e) => (e.statusCode != null ? e.statusCode : e.status) === 400 && isBusinessRuleMemberUrl(e.url));
@@ -7353,13 +7353,15 @@ function publishStep(callInputs, attemptState) {
 
 // The sample-data phase.
 async function sampleDataPhase(callInputs, attemptState) {
-  const { spec, sdk, sampleData, provision, has } = callInputs;
+  const { spec, sdk, sampleData, provision, has, opts } = callInputs;
   const { runner, result } = attemptState;
 
   // 3. Sample data (opt-in): topological, $parent -> @odata.bind on the lookup nav prop.
   {
     if (!has('data-model')) await refuseSeedIntoUnsecuredColumns({ runner, spec, provision });
-    const sd = await provisionSampleData({ sdk, provision, runner, spec, dataModel: attemptState.dataModel });
+    // The keyless inserts an earlier attempt of this invocation proved (build-model-app.js seededSamples): the whole-run retry does not send them again.
+    const seeded = opts.seededSamples instanceof Map ? { done: opts.seededSamples, environment: opts.env || '' } : null;
+    const sd = await provisionSampleData({ sdk, provision, runner, spec, dataModel: attemptState.dataModel, seeded });
     Object.assign(result.created.records, sd.records);
   }
 }
@@ -8131,8 +8133,8 @@ async function businessRulesPhase(callInputs, attemptState) {
       // AND the SDK could not put the rule back into the Activated state it found it in, so a live
       // rule is sitting Draft on the server — reporting that as "this environment cannot host rules"
       // tells the operator the opposite of what they need to act on. The SDK raises it as a distinct
-      // code for exactly this reason; honour the distinction here. Nor a typed final error (neverResend): its rule may stand.
-      if (codes.includes('BUSINESS_RULE_LEFT_DEACTIVATED') || neverResend(err)) return false;
+      // code for exactly this reason; honour the distinction here. Nor a typed error whose rule may stand (mayHaveWritten).
+      if (codes.includes('BUSINESS_RULE_LEFT_DEACTIVATED') || mayHaveWritten(err)) return false;
       return codes.includes('BUSINESS_RULE_API_UNAVAILABLE') ? 'unsupported in this environment' : false;
     };
     // Whether a business-rule create that got the switched-off answer left no definition of this rule that the snapshot taken just
@@ -8683,7 +8685,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
             // go on, as for a flow that cannot be compared. Anything else may have half-applied a live
             // flow and halts the build.
             skipIf: (err) => {
-              if (!BPF_EDIT_NOT_WRITTEN.has(err && err.code) || neverResend(err)) return false; // a typed final error: the edit may stand
+              if (!BPF_EDIT_NOT_WRITTEN.has(err && err.code) || mayHaveWritten(err)) return false; // a typed error whose edit may stand
               warnFlow(`${flowLabel}: its stage edits were NOT applied — ${String((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}. No stage or step edits were applied; the requested Active/Draft state is handled independently. Make the change in Maker (the SDK cannot make this edit to a flow with branches or other advanced constructs), or put the spec back in line with the flow.`);
               return 'NOT applied: the SDK cannot edit this flow — see the warning';
             },

@@ -46,8 +46,10 @@ test('the SDK core is loaded by the host alone: no engine module, and no other s
   // The engine is handed its SDK through the `sdk` port and never loads one (engine/ports/sdk.js); a host composes that port, and
   // the Node host's command lines take that port from host/node-command-run.js. Naming the file at all is what is pinned — not only a
   // literal require — so a path built and required later (`require(path.join(..., 'cds-maker-sdk.v2.core.cjs'))`) is caught too.
+  // lib/genpage-compiler-identity.js names the core and its adapters only as keys of the committed PROVENANCE.v2.json, whose hashes a
+  // page turn binds; it loads no file (the caller hands it a JSON reader), and the test above pins that it requires none.
   const naming = scriptsMatching(/cds-maker-sdk[.\w]*\.cjs/);
-  assert.deepStrictEqual(naming, ['host/node-command-run.js', 'lib/sdk-bundle.js']);
+  assert.deepStrictEqual(naming, ['host/node-command-run.js', 'lib/genpage-compiler-identity.js', 'lib/sdk-bundle.js']);
   assert.deepStrictEqual(naming.filter((label) => label.startsWith('engine/')), [], 'no engine module loads the SDK');
 });
 

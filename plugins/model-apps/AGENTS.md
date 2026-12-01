@@ -25,8 +25,8 @@ fine, a skill-to-skill call is not, and neither may write a file the other treat
 (this is why `write-page-plan.js` emits `app-builder-page-plan.md`, not `genpage-plan.md`).
 
 Plus **`/report-issue`** to file bugs against this repo. Dataverse mutation flows through the
-shared, vendored SDK (`scripts/vendor/cds-maker-sdk.cjs`) — see `## Building & Testing` — except for
-the few surfaces it does not model, which use `dataverseRequest()` (see `## Dataverse Access From
+shared, vendored SDK — its v2 core (`scripts/vendor/cds-maker-sdk.v2.core.cjs`, loaded through
+`scripts/lib/sdk-bundle.js`) — see `## Building & Testing` — except for the few surfaces it does not model, which use `dataverseRequest()` (see `## Dataverse Access From
 Scripts`).
 
 **Requirements:**
@@ -52,7 +52,7 @@ able to tell what moved from the docs alone):
 |-----|---------------|--------------|
 | `AGENTS.md` (this file) | Per-component behavioral specs, the canonical file tree, conventions, build/test | You add/rename a script, change a component's behavior, or change how to build/test |
 | [`docs/architecture.md`](docs/architecture.md) | Wiring / flow **diagrams** for both skills (`/genpage` + `/app-builder`) | You change the orchestration, phase pipeline, or how the pieces connect |
-| [`docs/architecture/`](docs/architecture/README.md) | Measured map of today's code layers (generated), the architecture ratchet tests and how to lower a baseline, ADRs | A ratchet or the structure doc fails: run the command its message prints |
+| [`docs/architecture/`](docs/architecture/README.md) | Measured map of today's code layers (generated), the architecture ratchet tests and how to lower a baseline, ADRs; which engine operations a host can call today and which are policy only (`hosted-operations.md`) | A ratchet or the structure doc fails: run the command its message prints; you register an engine operation or change a profile's operation cell |
 | [`REVIEW.md`](REVIEW.md) + [`review-agents/`](review-agents/README.md) | How to review a change to this plugin, and four focused reviewer prompts | You add an invariant a reviewer must check |
 | [`docs/app-builder-capabilities.md`](docs/app-builder-capabilities.md) | `/app-builder` **capabilities** — what ships today, with the evidence for each | You ship an app-builder capability |
 | [`docs/app-builder-design.md`](docs/app-builder-design.md) | `/app-builder` **design record** — Part I staged-flow architecture (**cited from code by section number — never renumber**), Part II the `--changed-only` contract | You change the staged flow or the partial-apply contract |
@@ -1791,12 +1791,12 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   result carries it as `pageFiles`. The read makes its own page readers per read over the `parser` it is handed
   (`createPageViews`); the lexer-alone switch is the host's, which `loadPageParser` honours. A theme-capturing download
   (`--include-capabilities`) reads through the explicit theme read route, handed in as `themeReads`: the read session
-  (`app.read`; in the test seam, its `makeDownloadSdk`) opens the download's theme read session (`lib/download-theme-reads.js` over `engine/gates/theme-read-session.js`), sends every
+  (`app.read`; in the test seam, its `makeDownloadSdk`) opens the download's theme read session (`app.read`: a theme family of `engine/gates/session-root.js`, handed in as `themes.app`; the test seam: `tests/helpers/download-theme-reads.js` over `engine/gates/theme-read-session.js`), sends every
   request of the download through its gate run, and answers the port the capture opens its `themeRead` scope with; a
   client handed in ready-made (`deps.httpClient`) gets no port, so its capture is refused (`APP_THEME_READ_INCOMPLETE`).
   The build and verify keep the ambient guard (`lib/app-theme-reads.js`, AsyncLocalStorage), and no caller may be added
   to it (`tests/ambient-theme-scope-users.test.js`, shrink-only). `tests/download-theme-route.test.js` runs the capture
-  on both routes over the recorded theme downloads' answers and requires the same result and sends.
+  ambiently and through the command line (`app.read`'s `themes.app`) over the recorded theme downloads' answers and requires the same result and sends.
   **The command line runs the read as the engine's `app.read`.** Every download (`main`, with or without
   `--include-managed`) runs `app.read` through the Node host (`scripts/host/app-read-download.js`: the output folder
   as its `sources` and `staging`, the Azure CLI token and the download's socket as its `http`, or a caller's own
@@ -2592,8 +2592,9 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   that the spec gives none. A read that fails or answers something that is no list of roles (a
   refusal, a 404 for a draft's roles, a row that names no role) is reported in the document and in
   `warnings` as "not checked", never as "no roles"; it never fails the command.
-- **`scripts/vendor/cds-maker-sdk.cjs`** — the SDK vendored as a self-contained headless bundle
-  (rebuild via `scripts/_vendor-build/`); **`scripts/lib/sdk-http-client.js`** injects an
+- **`scripts/vendor/cds-maker-sdk.v2.core.cjs`** — the SDK's v2 core, vendored as a self-contained headless bundle
+  and loaded through `scripts/lib/sdk-bundle.js`, with its Node adapters (`cds-maker-sdk.v2.node.cjs`; rebuild via
+  `scripts/_vendor-build/build.js --v2`); **`scripts/lib/sdk-http-client.js`** injects an
   `az`-token HttpClient. No browser, no relay — the SDK reuses the designer's own serializers.
 - The build log is **phase-grouped with per-step status** (`▶ phase` / `[n/total] ✓ created` /
   `⊘ skipped` / `✗ failed`) + a closing summary. A **dry run resolves each item against the live
@@ -4366,6 +4367,7 @@ scripts/
     page-ownership-records.js  ← local CREATE receipts and pre-delete ownership records, scoped to app/key/id; and the `pending` records of a page create that was started and not acknowledged (written before the create is sent, under the id it will use, with the name and the SHA-256 of the source it sends — one per create sent under the id; intent, never ownership: `readPageOwnership` does not see it, `readPendingCreations` / `completePendingCreations` settle it, and only evidence settles it — an acknowledged create, a page proven to be the one sent, a teardown that deleted the page — never an absence from a listing)
     page-publish-records.js    ← `page-published.<hash>.json`, one file per app and environment in the build workspace: per page, the hash of the content (`contentFingerprint`) it was last PUBLISHED with and the version number of every one of its file rows and of its own row (the plain reads `genpage.fileVersions` and `genpage.projectVersions`), written only after a publish seen to take effect, and with versions only when they were read on both sides of a read-back of the page's published copy (`genpage.publishedDiffers`), were the same set, and the copy held the content and the compiled output the draft held when it was published (`runtimeSha256`). The build hands the hash back to `genpage.update` as `publishedFingerprint` only for a page whose rows read now are exactly the recorded set at the recorded versions (`sameFileVersions`), so an unchanged page is not published again and a page published, renamed or saved from elsewhere is; a cache, never an authority — anything missing, damaged, for other content, without versions or with a moved version reads as "not known to be published" and costs one publish, and the schema (3) is the proof's version: a record of an earlier schema is read for its hashes and skips nothing; it grants and blocks nothing (`readPublishedPages` never throws, `writePublishedPages` failing is one warning)
     web-resource-records.js    ← `web-resource-unconfirmed.<hash>.json`, one file per environment in the build workspace: the web resources this workspace's builds wrote and could not confirm were published (`WEB_RESOURCE_UNVERIFIED`), by name and id. `openUnconfirmedWebResources` is a run's view of it (`idOf`, `note`, `clear`; it never throws: a record it cannot read is "nothing recorded", said once, and a run with no workspace records nothing). A name it holds is written again by id by the next run (sdk-build.js `writeOwnedWebResource`) instead of being reused untouched — the page manifest only where its published copy is not what that run wants, and kept where it is (`persistPageManifest`); the entry is cleared once the row is confirmed (that write verified, or the manifest's published copy found right) and is in the solution. Each change is made under the record's writer lease (`record-lease.js`) to the file as it is then, so builds sharing the workspace keep each other's entries: a note never replaces an entry with another row's id that another build recorded since this run read the file (said once; `note` answers false; a note of the same row is a later unconfirmed write of it and takes the entry's place with a revision of its own), and a clear removes only the entry its run knows — its id AND the revision of the note that made it (`revisions`, written beside the name-to-id map), so a later unconfirmed write of the same row that another build noted survives a clear by a build that verified an earlier one; an entry written without a revision is matched by its id, as before
+    sample-insert-outcome.js   ← the bulk insert of a table's sample rows (`sampleInsertStep`, used by `entity-provision.js provisionSampleData`). The insert (the SDK's CreateMultiple) carries no identity of its rows, so it is sent again ONLY on proof the earlier one did not run: a failure positively recognised as one before it could leave, or one the transport proved never dispatched (`retry-policy.js createProvedUnsent`), the service protection limits' 429 with no earlier send ambiguous, or any other 4xx but 408/425. Every other outcome — a 500 (the SQL timeout `0x80044151` included, and one that reads as a deadlock victim: the HTTP client never sends this request again on a 500, as no recording fixes where its answer puts the deadlock's trailer), 502/503/504, a reset or timeout after it could leave, a status-0 failure it does not recognise (a 200 cut off or too large to read, an unnamed transport failure), any failure after the answer's status arrived whatever its code or words (`answer-evidence.js createAnswerBegun`), a 200 without a usable id per row (never the empty GUID; distinct for a keyless insert; for a keyed one, only when the call sent an insert) — stops the build with `SAMPLE_DATA_OUTCOME_UNKNOWN`, final, so the build's whole-run retry never sends it again. Nothing outside the run remembers it, so the stop names the table, says the rows may already be there, and says the next build with `--sample-data` inserts the rows of every keyless table again (naming those this build already inserted): check and remove them first, or build without `--sample-data`. A keyless insert proved to have run is also kept for the rest of the invocation (`build-model-app.js seededSamples`, handed to every attempt; `reuseSeededThisRun`): when a later phase fails and the build's whole-run retry runs every phase again, that table's rows are not inserted again — the step is reported as a skip, and its ids are reused for the rows that bind to it. Pinned by `sample-insert-once-real-bundle.test.js` over the real SDK, client and retry loop.
     dashboard-creation-records.js ← `dashboard-creation.<hash>.json`, one file per environment, app and solution in the build workspace: the dashboards this workspace's builds CREATED and have not yet seen join the solution, by name — the id the create was sent with (the SDK sends the workspace's own id as `systemform.formid`), noted before the push, and the id the push reported when that is another. `openDashboardCreations` is a run's view of it (`idsOf`, `note`, `observe`, `clear`, `path`; it never throws: a record it cannot read — an entry it does not write included — is "nothing recorded" and is never written over or removed, said once; a run with no workspace, environment or solution records nothing). Cleared once the row is in the solution or the build's own undo deleted it; the next run reads each recorded id in the saved layer before any name lookup and adds the row the create made to the solution — after a re-key only the reported one (dashboard-plain-publication.js `recoverRecordedDashboard`) — never a namesake, never a delete, never teardown authority. Each change is made under the record's writer lease (`record-lease.js`) to the file as it is then, comparing the whole entry (both ids), so builds sharing the workspace keep each other's entries: `note` never replaces an entry another build recorded or changed since this run read the file (said once), and a note of the id the entry already holds keeps its reported id; `observe` adds only to the entry as its run noted it; `clear` removes only the entry as its run knows it, and answers null when another build has changed it since — when every id it recorded read as absent, `recoverRecordedDashboard` then stops instead of creating a dashboard on the word of the older entry (after the row joined the solution, a changed entry is left and the build goes on)
     dashboard-plain-publication.js ← the create, publication and solution membership of a dashboard the build CREATED on the plain path (`openPlainDashboardPublication`), and the recovery of one an interrupted build left (`recoverRecordedDashboard`); `readSavedSystemForm`, `classifyCreateAnswer`. Licensed only by the record entry dashboard-create-journal.js wrote and read back before the create left: one physical create per entry, never re-sent; a row is published or added only while its saved layer matches the recorded projection (`engine/features/forms/dashboard-create-projection.js`) and the two layers differ; nothing is ever deleted; what cannot be proven is a hold the maker decides. The contract, states and limits are `docs/plain-dashboard-publication.md`
     dashboard-create-journal.js ← `dashboard-publication.<hash>.json` (schema 2), one file per environment, app and solution, keyed like the creation record: the entry of each plain create (`state`, `pub`, `mem`, `held`, the `decision` generation) and the ids a maker gave up (`vetoes`). `openDashboardJournal` (every change one compare-and-swap under the app's build lease, read back; a failed or unverifiable write revokes the invocation's authority over the name), `parseDashboardDecision` / `applyDashboardDecision` (the `--authorize resume|keep|relinquish` keys, scoped to the invocation's own file), `assertDashboardRecordsClear` (the `teardown --clear-workspace` refusal). Bound 256 KiB, nothing evicted; an unreadable file is left byte for byte and stops plain dashboards of that solution until it is set aside
@@ -4431,7 +4433,7 @@ scripts/
   tests/                       ← node --test coverage for the scripts + hooks
 engine/                        ← the engine: the modules that run without Node, in tiered folders (folder map: docs/architecture/current-structure.md; rules: docs/architecture/guardrails.md). The modules below moved here from scripts/lib/:
   build/changed-only/classify.js ← changed-only: classify a spec diff → fast (page-content) | full | noop + sticky debt
-  build/changed-only/projection.js ← changed-only: pure post-apply verifiers (form placement / sitemap / page dual-hash)
+  build/changed-only/projection.js ← changed-only: pure form-placement / sitemap projections — test-only, no build runs them (v1 fast path is pages-only, checked by page verify)
   build/changed-only/snapshot-index.js ← changed-only: build result.created → snapshot artifact map
   codec/batch.js               ← a multipart `$batch` REQUEST read the way the service reads it — `readBatchRequest(text, contentType)`: the parts of the boundary the Content-Type declares (its `boundary` parameter, the parameters read quote-aware so text inside another quoted value is never one; a duplicate or extended boundary, or parameters that cannot be taken apart, are refused), a change set one level down, one HTTP request in each part, answered as `{ operations: [{ method, target, contentId, body }] }`, or `{ problem }` for text it cannot read with confidence (cut short, another boundary, a part that is not a request). A body is only ever text: a line in it that looks like a request is not an operation. `transport/app-header-writes.js` reads a raw change set with it
   codec/publish-xml.js         ← the plugin's OWN publishes (`postPublishXml(dataverse, parameterXml)`: the tables `table-publish.js` publishes by name, and the app `app-components.js` publishes after pinning its tables) — the one place they are sent, once each: a publish SQL rolled back as a deadlock victim is re-sent by the HTTP client (1 s / 2 s / 4 s, four sends at most), the one layer that re-sends a deadlock
@@ -4468,7 +4470,7 @@ engine/                        ← the engine: the modules that run without Node
   features/tables/schema-facts.js ← pure data-model provisioning fact extractor for evals
   features/views/assignment.js ← pure: which declared views share one table and name (`declaredViewGroups`), who owns which savedqueryid (`createOwnerLedger`: one owner per row, a conflict whatever the sources), which rows of a name a paginated read identified (`viewCandidates`, with why it is incomplete) and whether distinct rows can satisfy the declarations nobody owns (`matchDistinctRows`: a witness or a Hall-deficient set, never an assignment) — verify's proof for same-named declared views
   features/views/filter-labels.js ← resolves a view filter's Choice labels against the environment's option metadata; the build's pre-flight (skipped for a spec with a localized label) and views-phase gate, the dry run, verify and lint all use it
-  gates/theme-read-session.js  ← `createThemeReadSession({ socket, makeClient, workflowEffectGate, makeError })`: the download's theme capture over the gate run — one run, its dataverse connection fenced on `socket`, the client made with its decisions (theme reads judged), the root view, and `adopt(sdk)` → `{ sdk, themeReads }`: the SDK seen through the root, and the port whose `open` runs the capture in `root.withScope(run.themeRead({ appId }), …)` on the child's view of that SDK (`join` drains the child). Pure; the Node side is `scripts/lib/download-theme-reads.js`
+  gates/theme-read-session.js  ← `createThemeReadSession({ socket, makeClient, workflowEffectGate, makeError })`: the download's theme capture over the gate run — one run, its dataverse connection fenced on `socket`, the client made with its decisions (theme reads judged), the root view, and `adopt(sdk)` → `{ sdk, themeReads }`: the SDK seen through the root, and the port whose `open` runs the capture in `root.withScope(run.themeRead({ appId }), …)` on the child's view of that SDK (`join` drains the child). Pure; used by tests only (`scripts/tests/helpers/download-theme-reads.js`): the command line's capture is a theme family of `session-root.js`
   gates/theme-read.js          ← the theme read policy's rules as pure decisions over a state the caller owns (no AsyncLocalStorage, no module state): which reads it judges (`shapeOf`), a judged collection read to its end through the caller's `nextPage` (at most 40 pages, every row placed, a follow-up GET included) and answered as one page, the setting checks, and the state's write counter and first-failure latch (`createThemeReadState`, `judgeThemeAnswer`; given `live()`, a later page whose request fails while the scope is live is latched too, and a continuation link must name the collection it pages (`pageAfter` `samePath`), neither of which the ambient guard does). The ambient guard (`scripts/lib/app-theme-reads.js`) and the gate run's `themeRead` facet (`gates/gate-run.js`: a run- and attempt-bound scope whose sends are admitted by the client's injected check, opened only on a run whose dataverse client judges theme reads and on a view that declares that client (otherwise refused unopened, by name), each write counted once at its first handoff; the same facet nested reuses the outer scope's counters, as the ambient guard nested in itself does) both use it; `tests/gate-theme-read.test.js` and `scripts/tests/gate-pairs-theme.test.js` pin the two against each other
   read/model-app.js            ← `readModelApp(sdk, options, { prior, parser, pageSink, warn, progress, services, themeReads })`: the app download without its host (every remote read and all the assembly; no file, no output, no process state). `scripts/download-model-app.js` is its host. The modules below, to `omissions-report.js`, are its parts, each pure over what it is handed:
   read/download-basics.js      ← the orders a download writes pages, artifacts and notes in, a table's metadata path, the accepted read concurrency, Dataverse label reading, rows by id
@@ -5896,6 +5898,9 @@ node scripts/run-tests.js
 # One part of it, as each CI job runs it (here the second of four; the four together run every file once):
 node scripts/run-tests.js --shard=2/4
 
+# Only the stamped test files of one area / layer / kind while you work (see "Test stamps"); NOT the merge gate:
+node scripts/run-tests.js --area teardown
+
 # Plugin suite + the vendored SDK's Jest suite (Node 20):
 NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk-repo
 ```
@@ -5974,7 +5979,10 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
 
 **The vendored SDK lives in a separate repo.** The Dataverse mechanics are in
 that repo's `packages/cds-maker-sdk` package. This plugin
-ships a **self-contained bundle** at `scripts/vendor/cds-maker-sdk.cjs` (NOT the SDK source). The SDK
+ships **self-contained bundles** in `scripts/vendor/` (NOT the SDK source). The runtime the plugin loads is the v2
+core (`cds-maker-sdk.v2.core.cjs`, through `scripts/lib/sdk-bundle.js`), with its Node adapters
+(`cds-maker-sdk.v2.node.cjs`), declarations (`cds-maker-sdk.v2.d.ts`) and `PROVENANCE.v2.json`. The older
+`cds-maker-sdk.cjs` (with `PROVENANCE.json`) is a test/reference artifact that no production module loads. The SDK
 owns deterministic wire formats (create/query/delete, AI settings/row-summaries, `seedRecordGraph`,
 `enrichDefaultViews`, artifact resolve/cascade); the plugin owns judgment (spec validation, candidate
 selection, prompt authoring). To change SDK behavior:
@@ -5985,15 +5993,29 @@ npm run build          # tsc
 npm test               # Jest (Node 20)
 npm run lint           # (Node 20)
 
-# 2. Rebuild the vendored bundle here (reads the SDK's lib/, so build the SDK first) — from repo root:
-node plugins/model-apps/scripts/_vendor-build/build.js --sdk /path/to/sdk-repo
-# → rewrites scripts/vendor/cds-maker-sdk.cjs (~540 KB). COMMIT the rebuilt bundle.
+# 2. Rebuild the v2 bundles here — from repo root. --codes-table / --codes-catalog name the SDK's safe-error
+#    table (.ts) and its error catalog folder (build.js header); add --from-src --deps <dir> to build from sources,
+#    and --commit <sha> to build a given commit.
+node plugins/model-apps/scripts/_vendor-build/build.js --sdk /path/to/sdk-repo --v2 \
+  --codes-table <table.ts> --codes-catalog <catalog-dir>
+# → rewrites the three v2 files, PROVENANCE.v2.json and evals/model-apps/sdk/cds-maker-sdk.v2.codes.json.
+
+# 3. Verify: rebuild the same inputs into a scratch folder and compare with what is committed (exit 0 = reproduced).
+#    --out <dir> also copies the build there afterwards; a folder holding committed SDK files is refused.
+node plugins/model-apps/scripts/_vendor-build/build.js --sdk /path/to/sdk-repo --v2 \
+  --codes-table <table.ts> --codes-catalog <catalog-dir> --check
+
+# 4. Copy the core and its provenance into pcf (byte copies), then confirm every copy matches:
+cp plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs plugins/model-apps/scripts/vendor/PROVENANCE.v2.json \
+  plugins/pcf/scripts/vendor/
+node scripts/validate-plugin-copies.js
+# COMMIT the rebuilt files, the code table and the pcf copies together.
 ```
 
 Only the SDK `src/` is committed in the SDK repo (`lib/` is gitignored). A type-only/whitespace SDK
 edit produces a byte-identical `lib/*.js`, so the bundle only needs rebuilding when SDK **runtime**
-changes. **Never patch the bundle** to work around an SDK defect: the next re-vendor silently
-reverts it and the hash in `PROVENANCE.json` stops matching. Fix it upstream and re-vendor.
+changes. **Never patch a bundle** to work around an SDK defect: the next re-vendor silently
+reverts it and the hash in `PROVENANCE.v2.json` stops matching. Fix it upstream and re-vendor.
 
 **The TypeScript compiler the SDK compiles generative pages with is vendored too** —
 `scripts/vendor/typescript/` (`typescript.min.js.br`, its `LICENSE.txt` and `ThirdPartyNoticeText.txt`, and
@@ -7454,7 +7476,7 @@ touching `ikey.json`.
 
 Line 1 of every test file names what it covers: `'use strict'; // @test area=<area> layer=<layer> kind=<kind>`.
 `scripts/tests/test-stamps.test.js` fails on a new file without one, or with a label outside these lists
-(`scripts/tests/helpers/test-stamps.js` holds them); older files sit on the shrink-only
+(`scripts/lib/test-stamp.js` holds them and the one parser, which the runner's selection below reads too); older files sit on the shrink-only
 `scripts/tests/architecture-baselines/unstamped-tests.json` until they are stamped. That list may name only files on
 the frozen `unstamped-tests-origin.json` (its digest is pinned in the helper), so swapping a stamped older file for a
 new unstamped one fails even though the count stays the same. The stamps are mapped in
@@ -7472,6 +7494,24 @@ new unstamped one fails even though the count stays the same. The stamps are map
   committed record; re-record only on purpose), `guard` (a static or structural rule over the code), `pin` (today's
   internal order, turns or reads moved; loosen it when it blocks a refactor), `transition` (compares the engine
   route with the old build route, or drives the old route through its test seam; retire it when that seam is ported).
+
+**Running one area, layer or kind.** While you work on one area, run its stamped tests rather than the whole suite (about
+20,000 tests, 20–30 minutes on a developer machine):
+
+```bash
+node scripts/run-tests.js --area teardown                        # the stamped teardown files
+node scripts/run-tests.js --area build,gates --layer root         # a comma list is any of its labels; options combine (all must match)
+node scripts/run-tests.js --kind pin --shard=1/2                  # --shard deals out the selection, not the whole suite
+node scripts/run-tests.js --area teardown --list                  # print the files it would run (stdout), run nothing
+```
+
+The run (`scripts/lib/test-select.js`) prints how many stamped files it selected and how many unstamped files it did not
+consider: an unstamped (or wrongly stamped) file is never selected, so an area's selection misses its older tests. It refuses
+an unknown label (listing the valid ones), a selection that matches nothing, `--with-sdk`, and a stray word (`--area build
+gates` — the labels of one option are a comma list), each with exit code 2, and
+otherwise exits non-zero on any failure exactly as the full run does. **A selected run is never the merge gate:** a change
+reaches past its own area, so run the whole suite — `node scripts/run-tests.js` with no `--area`, `--layer` or `--kind`,
+unchanged by any of this — before a merge; the selected run says so before its tests and again under its summary.
 
 ## Eval Suite
 

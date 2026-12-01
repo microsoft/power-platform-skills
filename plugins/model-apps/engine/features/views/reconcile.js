@@ -9,7 +9,7 @@
 //   * sort, including sort on a joined table;
 //   * joins — `linkEntities: [{ name, from, to, alias?, linkType?, filters? }]`;
 //   * the description, when the spec sets one.
-// Everything else round-trips through the SDK's lossless bags (types/view.ts `fetchBag`/
+// Everything else round-trips through the SDK's lossless bags (ViewArtifact `fetchBag`/
 // `layoutBag`): per-cell attributes, link-entity options, the Quick Find filter, undeclared joins.
 //
 // Two things the typed layer cannot carry are REFUSED rather than written over:
@@ -62,6 +62,7 @@ const {
   boundIdentity,
   createThroughPort,
   pushChecked,
+  withWriteReceipt,
 } = require('../../contract/declared-reconcile.js');
 const { isDeclaredView, declaredViewKey, lc, refNameOf, compileViewIntent } = require('../../contract/view-reconcile.js');
 const { rateLimitedCreate } = require('../../transport/answer-evidence.js');
@@ -369,7 +370,7 @@ async function applyViewCreate(plan, sdk, ctx, result) {
     const said = limited ? limited.words + (limited.refused ? '' : ' Check the table\'s views')
       : 'The create did not return a usable answer. The row may exist; no second create was sent. Check the table\'s views';
     // A create the service protection limits refused is marked, so the stable runner asks the store if it was unsent (stable-view-refusal.js).
-    result.unknown.push({ ...refusal(plan.key, 'view-write-unknown', said), ...(limited && limited.refused ? { rateLimited: true } : {}) });
+    result.unknown.push({ ...withWriteReceipt(refusal(plan.key, 'view-write-unknown', said), created), ...(limited && limited.refused ? { rateLimited: true } : {}) });
   }
   return result;
 }
@@ -433,7 +434,7 @@ async function applyViewPlan(plan, sdk, ctx) {
   } else {
     // The write may have been stored: recorded (withheld) for the publication barrier.
     result.pendingPublish.push({ key: plan.key, scope: { type: 'view', id, table: plan.intent.entity } });
-    result.unknown.push(refusal(plan.key, 'view-write-unknown', 'the view write did not report its outcome; check the view'));
+    result.unknown.push(withWriteReceipt(refusal(plan.key, 'view-write-unknown', 'the view write did not report its outcome; check the view'), pushed));
   }
   return result;
 }

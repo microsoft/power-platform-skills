@@ -275,20 +275,10 @@ function continuationOf(fields) {
   continuations.add(token);
   return token;
 }
-// What compiles a page is part of what a turn binds: the same source compiled by another compiler is another write. The vendored one is named by the hashes its provenance
-// records (scripts/vendor/PROVENANCE.json, vendor/typescript/PROVENANCE.json), read once per process.
-let bundledIdentity;
-function bundledCompilerIdentity() {
-  if (!bundledIdentity) {
-    const vendor = path.join(__dirname, '..', 'vendor');
-    const read = (file) => JSON.parse(fs.readFileSync(path.join(vendor, file), 'utf8'));
-    const sdk = read('PROVENANCE.json');
-    const ts = read(path.join('typescript', 'PROVENANCE.json'));
-    if (typeof sdk.bundleSha256 !== 'string' || typeof ts.version !== 'string' || !ts.minified || typeof ts.minified.sha256 !== 'string') throw new Error('the vendored provenance records no bundle or compiler hash');
-    bundledIdentity = Object.freeze({ kind: 'bundled', sdkBundleSha256: sdk.bundleSha256, typescriptVersion: ts.version, typescriptSha256: ts.minified.sha256 });
-  }
-  return bundledIdentity;
-}
+// What compiles a page is part of what a turn binds: the vendored compiler's identity (the v2 SDK core and adapters, and TypeScript) is read from the committed
+// provenance at run time, and a record bound when the retired v1 SDK compiled pages is recognised and refused with advice (lib/genpage-compiler-identity.js).
+const { bundledCompilerIdentity, boundByRetiredSdk } = require('./genpage-compiler-identity.js').vendoredCompiler((file) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vendor', file), 'utf8')));
+const { retiredCompilerRecord } = require('./genpage-compiler-identity.js');
 
 // This attempt changed nothing, but an earlier one under the same id may be a create whose page only the turn's record names: run without the id, or under a new one, the
 // request could make that page a second time. So the way on is the record (made reachable again) or the earlier attempt (resolved) — never dropping the id to get past this.
@@ -711,6 +701,10 @@ function makeGenpageSdk(env, deps = {}) {
     const held = read === null ? null : validateTurnRecord(read, turnId);
     const wanted = operation === 'update' ? pageId : request.explicitPageId && request.explicitPageId.toLowerCase();
     if (held) {
+      // The same operation, environment and page whose request differs only in the compiler: a record bound when the v1 SDK compiled pages. Refused with the advice to
+      // look first, not as "another request" with the advice to retry it — it may be this very request, sent under a compiler this tool no longer has.
+      if (held.requestSha256 !== request.requestSha256 && held.operation === request.operation && held.environmentFingerprint === request.environmentFingerprint
+        && (wanted === undefined || held.pageId === wanted) && !(deps.sdk || deps.createSdk || deps.typescript) && boundByRetiredSdk(held, { operation, environment: env, args })) throw retiredCompilerRecord(turnId);
       const why = held.operation !== request.operation ? `it was bound to a page ${held.operation}, and this is a page ${request.operation}`
         : held.environmentFingerprint !== request.environmentFingerprint ? 'it was bound in another environment'
           : held.requestSha256 !== request.requestSha256 ? 'it was bound to other content, binding mode, messages, publication, receipt, compiler or effects'

@@ -85,7 +85,7 @@ const {
   pushChecked,
   canonicalJson,
   normalizeGuid,
-  intentSha256,
+  intentSha256, withWriteReceipt,
 } = require('../../engine/contract/declared-reconcile.js');
 
 // The managed binding family of a declared form (managed-bindings.js), and the schema of its composite proof.
@@ -1901,7 +1901,7 @@ async function reconcileDeclaredForm(input, ctx = {}, runFeature = runManagedFea
     await resetOwnCopy(p, formId);
     if (pushed.outcome === 'refused') throw codeError('form-layout-rejected', `the form was not saved (${pushed.code || 'refused'})`);
     const limited = p.create ? rateLimitedCreate(answerBeneath(pushed.failure), 'form', def.name, formId) : null;
-    throw codeError('form-layout-write-unknown', limited ? `${limited.words}${limited.refused ? '' : ' The next run proves it from a fresh read before anything else.'}` : 'the form write did not settle; the next run proves it from a fresh read before anything else');
+    throw withWriteReceipt(codeError('form-layout-write-unknown', limited ? `${limited.words}${limited.refused ? '' : ' The next run proves it from a fresh read before anything else.'}` : 'the form write did not settle; the next run proves it from a fresh read before anything else'), pushed);
   };
   // The local SDK materialisation and its ONE push. A recovery that sends the attempt again (continuing, resuming) redoes it whole, exactly as a first run does, from the copy the preflight proved clean.
   const sendCreate = async (p, formId) => {

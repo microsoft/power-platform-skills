@@ -17,7 +17,7 @@ const WHERE_USED_CAVEAT = "registered solution dependencies only — not proof o
 // edits no artifact, so it uses the SDK's native families on one connection — Records for the queries, Discovery for the reads —
 // and no authoring session: no workspace is opened or written, so `workspaceDir` is kept only for the callers' signature.
 // One connection per call of this factory: the SDK keeps no lookup between family calls (a query reads the table's
-// EntitySetName each time), and a connection needs no disposal (MIGRATION-v2.md, "Dispose the session; a connection needs none").
+// EntitySetName each time), and a connection needs no disposal: only an authoring session is disposed of, and PCF opens none.
 async function makePcfSdk(env, workspaceDir, httpClient = createAzHttpClient(env)) {
   const { createDataverseConnection, createRecordsApi, createDiscoveryApi } = require('./sdk-core.js');
   // `deadlockResend: false`: the HTTP client (lib/sdk-http-client.js) already re-sends a read answered 5xx, a deadlock victim

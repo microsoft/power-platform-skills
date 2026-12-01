@@ -48,6 +48,7 @@ const { readOrgLanguageCode, readProvisionedLanguages } = require('./dataverse-a
 // The build's retry policy (see the header of retry-policy.js): every halt below says what a run again may do, decided where it is raised, and every failure this engine raises itself is made by
 // refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) — never a bare `new Error`, whose message the build's retry would read.
 const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('./retry-policy.js');
+const { sampleInsertStep, reuseSeededThisRun, isBulkInsertUrl } = require('./sample-insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
 // What the run's throttle budget says when it refuses a wait (the words of the build's own halt for it), for the step guard in makeRunner.
 const { waitDoesNotFit } = require('../../engine/transport/throttle-budget.js');
 const { BuildHalt } = require('./build-halt.js');
@@ -3366,7 +3367,7 @@ function selfReferenceWaves(entityLogical, records, labelFor) {
 // idempotency. Groups are seeded one entity at a time (preserving the per-entity progress emit),
 // with the accumulated createdIds threaded through so a child can bind to an already-seeded parent.
 // `countingWrites(onWrite)` is a transport wrapper for `sdk.withTransport`: each verb is handed on as it is (called on the
-// transport, at call time), and a write first calls `onWrite`. Every other property, symbol-keyed ones included (a gate run's
+// transport, at call time), and a write first calls `onWrite(verb, path)`. Every other property, symbol-keyed ones included (a gate run's
 // call entry, engine/context/scope-lineage.js), is read through from the transport by the prototype. A verb is looked up when
 // it is read, so one the transport does not have reads as undefined. The view is a plain object, never the transport or a Proxy
 // over it: the SDK puts its own guard Proxy around what `wrap` returns, and that may not answer for a frozen property.
@@ -3377,15 +3378,14 @@ const countingWrites = (onWrite) => (transport) => {
     Object.defineProperty(view, v, {
       enumerable: true,
       configurable: true,
-      get: () => (typeof transport[v] === 'function' ? (...args) => { if (v !== 'get') onWrite(); return transport[v](...args); } : transport[v]),
+      get: () => (typeof transport[v] === 'function' ? (...args) => { if (v !== 'get') onWrite(v, args[0]); return transport[v](...args); } : transport[v]),
     });
   }
   return view;
 };
-async function provisionSampleData({ sdk, provision, runner, spec, dataModel }) {
+async function provisionSampleData({ sdk, provision, runner, spec, dataModel, seeded = null }) {
   const result = { records: {} };
-  const entities = dataModel.entities;
-  const statusReasonValues = dataModel.statusReasonValues;
+  const { entities, statusReasonValues } = dataModel;
 
   // entity-set resolver: fresh tables cached above; existing ones via fetchEntityMetadata.
   const entitySetFor = makeEntitySetResolver({ spec, entities, provision });
@@ -3393,25 +3393,22 @@ async function provisionSampleData({ sdk, provision, runner, spec, dataModel }) 
   const createdIds = {}; // logical -> ids (accumulator across entities for parent-bind resolution)
   for (const e of topoOrderEntities(spec)) {
     const records = sampleRecordsFor(spec, e);
-    if (!records.length) continue;
+    if (!records.length || reuseSeededThisRun(seeded, { table: e.schemaName, label: `${records.length} record(s) -> ${e.schemaName}`, runner, createdIds, records: result.records })) continue; // a keyless insert an earlier attempt of this build proved is not sent again
     // The SDK reuses each row it finds by the group's key and creates only the rest, but returns both kinds of id alike. So the
     // step seeds through a view of the SDK that counts the writes it sends: one that sent none created nothing. An SDK without
     // views (a test double) is used as it is, and its step reports as it always has. The view shares the SDK's caches and connection
     // and sends nothing itself, so the seed's requests are the SDK's own; and as it only decides how the step is reported, a view
     // that cannot be made must not halt the seed: the step then seeds through the SDK itself, as it did before there was a view.
-    let writes = 0;
+    let writes = 0, bulkSends = 0;
     let seeder = sdk;
     await runner.run('sample-data', `${records.length} record(s) -> ${e.schemaName}`, async () => {
       if (typeof sdk.withTransport === 'function') {
-        try { seeder = sdk.withTransport(countingWrites(() => { writes += 1; })); } catch { seeder = sdk; }
+        try { seeder = sdk.withTransport(countingWrites((verb, at) => { writes += 1; if (isBulkInsertUrl(at)) bulkSends += 1; })); } catch { seeder = sdk; }
       }
       const group = buildSeedGroup({ spec, e, records, statusReasonValues });
-      // Seeding is idempotent ONLY when a matchOn key is chosen (chooseMatchOn). Without one the SDK
-      // inserts every row, so a re-run — or a POST retried after a commit — DUPLICATES the sample data,
-      // violating the build's "full rerun is safe" contract. A fresh build is fine; warn (non-fatal, to
-      // stderr — same pattern as download-model-app) so the maker can add a single-column alternate key or
-      // unique <primary> values before relying on re-runs. This is additive: it does NOT change the seed
-      // group, the create call, or the error/halt path — only emits a warning line for a keyless group.
+      // Seeding is idempotent ONLY when a matchOn key is chosen (chooseMatchOn): without one the SDK inserts every row, so a re-run DUPLICATES the sample data, violating the
+      // build's "full rerun is safe" contract (an insert whose answer is lost is never re-sent: sampleInsertStep stops the build, and says a later build inserts keyless rows again). Warn — non-fatal, to stderr, as download-model-app
+      // does — so the maker can add a single-column alternate key or unique <primary> values. Additive: the seed group, the create call and the halt path are unchanged.
       if (!group.matchOn && group.records.length > 0) {
         process.stderr.write(`WARNING: sample rows for ${e.schemaName} have no idempotency key (no single-column alternate key, and not every row has a non-empty ${e.primaryAttribute.schemaName}) — a re-run or a retried insert will DUPLICATE these ${group.records.length} row(s). Add a single-column alternate key or give every row a unique ${e.primaryAttribute.schemaName} value.\n`);
       }
@@ -3424,8 +3421,10 @@ async function provisionSampleData({ sdk, provision, runner, spec, dataModel }) 
         return name ? `'${name}'` : `record[${i}]`;
       });
 
+      // One bulk insert of the rows at `indexes` (their primary names are the maker's words should its answer be lost); the view's count of inserts says whether a failure came after one left.
+      const { insert: seed } = sampleInsertStep(seeder, { table: e.schemaName, matchOn: group.matchOn, rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (seeder !== sdk ? bulkSends : null), seeded, ids: () => createdIds[e.schemaName.toLowerCase()] });
       if (waves.length === 1) {
-        const { createdIds: made } = await seeder.seedRecordGraph([group], { entitySetFor, createdIds });
+        const { createdIds: made } = await seed(group, { entitySetFor, createdIds }, waves[0]);
         Object.assign(createdIds, made);
         result.records[e.schemaName] = made[logical];
         return;
@@ -3437,12 +3436,12 @@ async function provisionSampleData({ sdk, provision, runner, spec, dataModel }) 
       const idsByIndex = new Array(group.records.length);
       for (const wave of waves) {
         const waveGroup = { ...group, records: wave.map((i) => group.records[i]) };
-        const { createdIds: made } = await seeder.seedRecordGraph([waveGroup], {
+        const { createdIds: made } = await seed(waveGroup, {
           entitySetFor,
           // The SDK prefers ids created in the CURRENT call over these, but it publishes those only
           // after a group completes — so during bind resolution this array is what a self-bind sees.
           createdIds: { ...createdIds, [logical]: idsByIndex },
-        });
+        }, wave);
         const madeIds = made[logical] || [];
         wave.forEach((original, k) => { idsByIndex[original] = madeIds[k]; });
         // A group only ever creates its own entity, but merge anything else the SDK reports rather

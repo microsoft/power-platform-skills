@@ -1135,3 +1135,25 @@ test('plugins/model-apps and evals/model-apps carry no internal review reference
       `${hits.slice(0, 40).map((hit) => `  ${hit.file}:${hit.line} [${hit.name}] ${hit.text}`).join('\n')}\n${reasons.join('\n')}`,
   );
 });
+
+// The SDK ships here as a bundle and its type declarations (scripts/vendor/cds-maker-sdk.v2.d.ts), not as its sources or its
+// hosting notes. A comment in the engine — this plugin's and the copy PCF carries — that points at an SDK source file
+// ("types/schema.ts") or its HOSTING.md sends a reader to a file no one outside can open; it names the declared symbol, the
+// shipped bundle, or the local test that pins the behaviour instead.
+test('engine comments cite the SDK by what ships here, never by its source files or hosting notes', (t) => {
+  let files;
+  try {
+    files = execFileSync('git', ['ls-files', '-z', '--', 'plugins/model-apps/engine', 'plugins/pcf/engine'], { cwd: REPO_ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
+  } catch {
+    t.skip('not a git checkout: there is nothing to enumerate');
+    return;
+  }
+  const UNSHIPPED = /HOSTING\.md|\b(?:src\/)?(?:types|errors|api|adapters)\/[A-Za-z]+\.ts\b/;
+  const scanned = files.filter((file) => /^plugins\/(?:model-apps|pcf)\/engine\/(?!tests\/).*\.js$/.test(file));
+  assert.ok(scanned.includes('plugins/pcf/engine/transport/answer-evidence.js'), 'the scan must cover the PCF copy');
+  const hits = [];
+  for (const file of scanned) {
+    (readText(file) || '').split(/\r?\n/).forEach((line, i) => { if (UNSHIPPED.test(line)) hits.push(`  ${file}:${i + 1} ${line.trim()}`); });
+  }
+  assert.deepEqual(hits, [], `SDK citations a reader cannot open:\n${hits.join('\n')}`);
+});

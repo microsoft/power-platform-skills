@@ -106,6 +106,25 @@ function isRowCreate(method, pathname, headers) {
   return method === 'POST' && typeof pathname === 'string' && ROW_CREATE_PATH.test(pathname) && !(Array.isArray(headers) ? headers : Object.keys(headers || {})).some((name) => CONDITIONAL_HEADER.test(name));
 }
 
+// A BULK CREATE: the bound action `CreateMultiple` on a table's collection, which inserts every row of its `Targets` in one request — the
+// SDK's createRecordsBulk, which the build's sample data is seeded through (seedRecordGraph). Read from the method and the PATHNAME only:
+//   POST /api/data/v9.0/contoso_projects/Microsoft.Dynamics.CRM.CreateMultiple     a bulk create (the SDK's spelling)
+//   POST /api/data/v9.2/contoso_projects/CreateMultiple                            matched too: the safe side, whatever the service routes
+// The rows carry no id the build reserved, so nothing tells a replay from a first insert: a 502/503/504 from a gateway, a timeout or a reset
+// can sit in front of an insert that COMMITTED, and the same request sent again inserts every row a second time. Measured offline with the
+// pinned SDK: a 504 then a 200 left two rows named A and handed back only the second id, as a clean seed. So it is sent once on such an answer
+// whatever the SDK says of its writes (writesOnce), and its failure goes back to the caller as it came. Unlike a row create it is never
+// marked as a lost create answer (CREATE_ANSWER_LOST): that convention is for a create that keeps an id it sent, and this one sends none.
+// Unlike a row create, a condition header (If-Match, If-None-Match) does not take it out of the rule: a condition on a collection action
+// names no row a replay could be told apart by, so `If-Match: *` in front of a committed insert makes the replay insert every row again too.
+// See https://learn.microsoft.com/power-apps/developer/data-platform/bulk-operations
+const BULK_CREATE_PATH = /^\/api\/data\/v\d+\.\d+\/[A-Za-z_][A-Za-z0-9_]*\/(?:Microsoft\.Dynamics\.CRM\.)?CreateMultiple\/?$/i;
+
+/** Whether `method` at `pathname` is a bulk create (see above), whatever headers the request carries. */
+function isBulkCreate(method, pathname) {
+  return method === 'POST' && typeof pathname === 'string' && BULK_CREATE_PATH.test(pathname);
+}
+
 /**
  * Whether a failed ROW CREATE may be sent again: only when the port's own evidence proves nothing was dispatched (not-sent — a
  * name that did not resolve, a connection never opened; Node's words for it change nothing), and not because the invocation itself
@@ -118,7 +137,8 @@ function provedNotDispatched(answer) {
   return evidence !== null && evidence.kind === 'not-sent' && evidence.cause !== 'cancelled' && evidence.cause !== 'timeout';
 }
 
-// The SDK's trusted-host convention for a create whose answer was lost (the SDK's HOSTING.md, "A create whose answer was lost"):
+// The SDK's trusted-host convention for a create whose answer was lost (read by the bundled SDK under the symbol below; the
+// real bundle's handling of it is pinned by model-apps' scripts/tests/lost-create-resend.test.js and sdk-http-client.test.js):
 // an own, non-enumerable, non-writable, non-configurable data property under this registered symbol, value exactly `true`, on the
 // transport Error the client throws for a row create. The SDK then stops that create with a typed "outcome unknown" error that
 // keeps the sent id, instead of a bare connection failure, and may (for a view, only when the push grants it) read that id once
@@ -180,7 +200,33 @@ function markRowCreateFailure(error, answer) {
   return error;
 }
 
-/** Whether `error` is the transport Error of a row create the port proved was never dispatched (markRowCreateFailure). */
+// A failed bulk create whose answer had BEGUN: its status line arrived, so the request was dispatched and may have been applied, whatever words or
+// code the failure then carries — a connection can break, and be described as a reset or even as a name that did not resolve, after the headers.
+// Read from the structure the client was handed, never from words: the older socket's `{ error, code?, incompleteResponse: true, statusCode: 200 }`
+// (lib/dataverse-auth.js makeRequest, a body cut off), or the port's evidence of a no-answer during the body, or one that names a status:
+//   { kind: 'no-answer', cause: 'dns-temporary', phase: 'during-body', status: 200, diagnosed: true }
+// The mark holds that phase and status, frozen, so the build (lib/retry-policy.js createProvedUnsent) lets evidence of dispatch dominate:
+// no code or words then prove the insert never left. Held in a private field, like the other marks: nothing can forge it.
+class AnswerBegunMark extends Stamp {
+  #begun;
+  constructor(target, begun) { super(target); this.#begun = begun; }
+  static read(target) { return target !== null && typeof target === 'object' && #begun in target ? target.#begun : null; }
+}
+const begunStatus = (answer, evidence) => (Number.isInteger(answer.statusCode) && answer.statusCode > 0 ? answer.statusCode : evidence.status);
+
+/** Mark the transport Error `error` of a failed BULK CREATE (isBulkCreate) as one whose `answer` had begun (above), or else one it proves was never dispatched, as markRowCreateFailure does for a row create; nothing else. Answers `error`. */
+function markBulkCreateFailure(error, answer) {
+  if (answer === null || typeof answer !== 'object') return error;
+  const evidence = EvidenceMark.read(answer) || {};
+  const status = begunStatus(answer, evidence);
+  if (answer.incompleteResponse === true || evidence.phase === 'during-body' || status !== undefined) new AnswerBegunMark(error, Object.freeze({ phase: 'during-body', ...(status !== undefined ? { status } : {}) }));
+  else if (evidence.kind === 'not-sent') new NotSentMark(error);
+  return error;
+}
+/** The `{ phase: 'during-body', status? }` of a bulk create's transport Error whose answer had begun (markBulkCreateFailure), or null. */
+const createAnswerBegun = (error) => AnswerBegunMark.read(error);
+
+/** Whether `error` is the transport Error of a row create (or a bulk create) the port proved was never dispatched (markRowCreateFailure, markBulkCreateFailure). */
 const createNotDispatched = (error) => NotSentMark.has(error);
 
 // The codes of Dataverse's service protection limits, the only 429s it documents as a refusal to START a request, asking the caller to wait for `Retry-After` and send
@@ -229,6 +275,6 @@ function writesOnce(options) {
 const refusedUnstarted = (res, askedMs) => res.statusCode === 429 && askedMs > 0 && isServiceProtectionRefusal(res);
 
 module.exports = {
-  stampAnswerEvidence, answerEvidence, mayResend, mayResendSafeRead, isRowCreate, provedNotDispatched, createAnswerLost, markRowCreateFailure, createNotDispatched, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, rateLimitedCreate,
+  stampAnswerEvidence, answerEvidence, mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, createAnswerLost, markRowCreateFailure, markBulkCreateFailure, createNotDispatched, createAnswerBegun, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, rateLimitedCreate,
   WRITE_ONCE, writesOnce, refusedUnstarted,
 };

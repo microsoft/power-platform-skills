@@ -18,7 +18,7 @@ const { readerFor } = require('../verify-model-app.js');
 const { buildModelApp } = require('../build-model-app.js');
 const { loadCli } = require('./helpers/cli-harness.js');
 const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
-const { oldRouteSeam } = require('./helpers/old-route-seam.js');
+const { engineAnswer } = require('./helpers/engine-answer.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { createSitemapOrg, sitemapXml, APP_UNIQUE: SITEMAP_APP } = require('./helpers/app-sitemap-org.js');
 
@@ -926,6 +926,16 @@ test('a folder at build-log.jsonl is the journal\'s best-effort case, not a refu
   fs.mkdirSync(path.join(ws, 'build-log.jsonl'), { recursive: true });
   let factoryCalls = 0;
   let authCalls = 0;
+  // An apply runs on the engine host, whose bases part makes the SDKs (host/build-root-bases.js), so the factory is watched there; its root
+  // sends on a socket of its own, answered by an empty environment, and the sign-in check's WhoAmI goes through the same one.
+  const { makeOrg } = require('./helpers/route-oracle-org.js');
+  const org = makeOrg();
+  const engine = engineAnswer((req) => org.request(req), {
+    makerSdk: {
+      createMakerSdk: () => { factoryCalls += 1; throw new Error('stop after the preflight'); },
+      createNodeWorkspaceStorage: (dir) => ({ dir }),
+    },
+  });
   const cli = loadCli(BUILD_CLI, {
     argv: ['--env', ENV, '--spec', '@' + specPath, '--workspace', ws, '--apply', '--no-live-plan'],
     env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
@@ -933,26 +943,28 @@ test('a folder at build-log.jsonl is the journal\'s best-effort case, not a refu
       './lib/dataverse-auth.js': {
         ...realAuth,
         preflightAuth: async () => { authCalls += 1; return { ok: true }; },
+        dataverseRequest: async (env, method, endpoint) => {
+          if (method !== 'GET' || endpoint !== 'WhoAmI') throw new Error('this test sends no request but the sign-in check');
+          const res = await org.request({ url: `${env}/api/data/v9.2/WhoAmI`, method, headers: {} });
+          return { status: res.statusCode, data: JSON.parse(String(res.body)), headers: res.headers || {} };
+        },
         emitResult: (ok, payload) => {
           const err = new Error(payload instanceof Error ? payload.message : (payload && (payload.error || payload.message)) || String(payload));
           err.exitCode = ok ? 0 : 1;
           throw err;
         },
       },
-      './lib/maker-sdk.js': {
-        createMakerSdk: () => { factoryCalls += 1; throw new Error('stop after the preflight'); },
-        createNodeWorkspaceStorage: (dir) => ({ dir }),
-      },
       // Offline: the real language resolution acquires a token for the environment.
       './lib/entity-provision.js': {
         ...require('../lib/entity-provision.js'),
         resolveAuthoringLanguage: async () => 1033,
       },
-      ...oldRouteSeam('its doubles replace the entry\'s SDK and HTTP client factories, which the engine host does not use'),
+      ...engine.host().modules,
     },
   });
   let halted = null;
-  try { await cli.main(); } catch (e) { halted = e; }
+  engine.install();
+  try { await cli.main(); } catch (e) { halted = e; } finally { engine.close(); }
   assert.equal(authCalls, 1, 'the preflight let the build reach authentication');
   assert.ok(factoryCalls >= 1, 'and the SDK factory');
   assert.doesNotMatch((halted && halted.message) || '', /not a regular file|could not be inspected/);

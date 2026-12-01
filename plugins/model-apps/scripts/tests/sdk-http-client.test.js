@@ -44,6 +44,22 @@ test('merges per-call headers (solution + If-Match) and keeps caller Content-Typ
   assert.strictEqual(calls[0].headers['If-Match'], 'W/"7"');
 });
 
+// HTTP header names are case-insensitive, and the socket keeps ONE value for a name a request carries in two casings (Node's keeps the
+// last): a PATCH handed `If-Match: W/"1"` and `if-match: *` reaches the service as an unconditional write. So a request that names
+// one header twice with two values is refused before anything is sent, instead of letting key order pick its precondition.
+test('a request that names one header twice, in two casings with two values, is refused unsent; one casing of each is sent as it came', async () => {
+  for (const headers of [{ 'If-Match': 'W/"1"', 'if-match': '*' }, { 'If-None-Match': '*', 'IF-NONE-MATCH': 'W/"2"' }, { 'MSCRM.SolutionUniqueName': 'A', 'mscrm.solutionuniquename': 'B' }]) {
+    const { request, calls } = fakeTransport({ statusCode: 204, headers: {}, body: '' });
+    const http = createAzHttpClient('https://org.crm.dynamics.com', { getToken: () => 'TOK', request });
+    await assert.rejects(http.patch('https://org.crm.dynamics.com/x', { a: 1 }, { headers }), /names the header .+ more than once/, JSON.stringify(headers));
+    assert.strictEqual(calls.length, 0, `${JSON.stringify(headers)}: nothing sent`);
+  }
+  const { request, calls } = fakeTransport({ statusCode: 204, headers: {}, body: '' });
+  const http = createAzHttpClient('https://org.crm.dynamics.com', { getToken: () => 'TOK', request });
+  await http.patch('https://org.crm.dynamics.com/x', { a: 1 }, { headers: { 'if-match': 'W/"1"', 'mscrm.solutionuniquename': 'A' } });
+  assert.deepStrictEqual(Object.keys(calls[0].headers).filter((k) => /^if-match$/i.test(k)).map((k) => calls[0].headers[k]), ['W/"1"']);
+});
+
 // A file's CONTENT (`…/filecontent/$value`) is bytes — a generative page's rows, an image — and the SDK takes it as bytes. Parsed as JSON, a page's
 // `config.json` came back as an object and the SDK refused every page read (GENPAGE_CONTENT_UNREADABLE, measured live); decoded as text, bytes that are not
 // UTF-8 would be corrupted. Any other read is parsed as before.
@@ -643,7 +659,7 @@ test('rejects a non-https or malformed org URL at construction (fail-closed cred
 // The SDK makes multi-row writes atomic via an OData `$batch` change set, and it will NOT
 // degrade to sequential requests: without postRaw, deleting an app that owns a sitemap fails
 // with APP_DELETE_NOT_ATOMIC rather than risk stranding a row between two calls.
-// See the HttpClient contract in the SDK: src/types/httpClient.ts.
+// See the HttpClient contract the SDK declares: scripts/vendor/cds-maker-sdk.v2.d.ts.
 
 // A realistic multipart/mixed $batch response. The SDK parses each operation's status line out
 // of this string, so the envelope must survive the transport byte-for-byte:
@@ -2122,6 +2138,52 @@ test('the near misses of a row create — a keyed row, an action, a navigation p
   assert.strictEqual(calls.length, 1, '$batch');
 });
 
+// A BULK CREATE (CreateMultiple, the seed of sample rows) carries no id the build reserved, so a second send after an insert that
+// committed inserts every row again. It is sent once on every answer that may sit in front of a committed insert, whatever the SDK says
+// of its writes, and re-sent only on the answers that prove it did not run: a 401 and the service protection limits' 429. Unlike a row
+// create, not on a 500 that reads as a deadlock victim either: this action's answer can quote the rows it carries, and no recording fixes
+// where it puts the deadlock's trailer, so the 500 goes back as it came (http-client.js, the bulk create's 500).
+const BULK_CREATES = [`${ORG}/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple`, `${ORG}/api/data/v9.2/contoso_things/microsoft.dynamics.crm.createmultiple`,
+  `${ORG}/api/data/v9.2/contoso_things/CreateMultiple`];
+test('a bulk create (CreateMultiple) that may have been applied is sent once — a gateway, a lock, a reset, a timeout, a cut answer — and is re-sent only on proof it did not run', async () => {
+  const { isBulkCreate } = require('../../engine/transport/answer-evidence.js');
+  for (const url of BULK_CREATES) {
+    assert.strictEqual(isBulkCreate('POST', new URL(url).pathname, []), true, url);
+    for (const [what, failure] of MAYBE_APPLIED) {
+      const { request, calls } = fakeTransport(() => (calls.length <= 1 ? failure : { statusCode: 200, headers: {}, body: '{"Ids":["x"]}' }));
+      const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
+      await http.post(url, { Targets: [{ contoso_name: 'A' }] }).then(() => {}, () => {});
+      assert.strictEqual(calls.length, 1, `${url} ${what}: one insert`);
+    }
+    // A condition header changes nothing of that: the action still carries no id a replay could be told apart by, so a gateway
+    // timeout or a reset in front of it is never replayed, with an If-Match or an If-None-Match of any value.
+    for (const headers of [{ 'If-Match': '*' }, { 'If-None-Match': '*' }, { 'if-match': 'W/"1"' }]) {
+      assert.strictEqual(isBulkCreate('POST', new URL(url).pathname, Object.keys(headers)), true, `${url} ${JSON.stringify(headers)}`);
+      for (const [what, failure] of [['a gateway timeout', { statusCode: 504, headers: {}, body: '' }], ['a reset before any answer', { error: 'socket hang up', code: 'ECONNRESET' }]]) {
+        const { request, calls } = fakeTransport(() => (calls.length <= 1 ? failure : { statusCode: 200, headers: {}, body: '{"Ids":["x"]}' }));
+        const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
+        await http.post(url, { Targets: [{ contoso_name: 'A' }] }, { headers }).then(() => {}, () => {});
+        assert.strictEqual(calls.length, 1, `${url} ${JSON.stringify(headers)} ${what}: one insert`);
+      }
+    }
+    for (const [what, refusal] of [['a 401', { statusCode: 401, headers: {}, body: '' }], ['the service protection 429', PROTECTION]]) {
+      const { request, calls } = fakeTransport(() => (calls.length <= 1 ? refusal : { statusCode: 200, headers: {}, body: '{"Ids":["x"]}' }));
+      const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
+      assert.strictEqual((await http.post(url, { Targets: [{ contoso_name: 'A' }] })).status, 200, `${url} ${what}`);
+      assert.strictEqual(calls.length, 2, `${url} ${what}: the refused send and the one that was accepted`);
+    }
+    const { request, calls } = fakeTransport(() => (calls.length <= 1 ? VICTIM : { statusCode: 200, headers: {}, body: '{"Ids":["x"]}' }));
+    const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async () => {} });
+    assert.strictEqual((await http.post(url, { Targets: [{ contoso_name: 'A' }] })).status, 500, `${url} a deadlock victim: handed back as it came`);
+    assert.strictEqual(calls.length, 1, `${url} a deadlock victim: one insert`);
+  }
+  // Not a bulk create: another action, the action of a keyed row, a create off the API root, a PATCH.
+  for (const [method, path, headers] of [['POST', '/api/data/v9.2/contoso_things/Microsoft.Dynamics.CRM.UpdateMultiple', []], ['POST', '/api/data/v9.2/contoso_things(00000000-0000-0000-0000-000000000001)/Microsoft.Dynamics.CRM.CreateMultiple', []],
+    ['POST', '/contoso/api/data/v9.2/contoso_things/CreateMultiple', []], ['PATCH', '/api/data/v9.2/contoso_things/CreateMultiple', []]]) {
+    assert.strictEqual(isBulkCreate(method, path, headers), false, `${method} ${path} ${headers}`);
+  }
+});
+
 test('over the engine socket a row create is re-sent only when the port proves nothing left: a name that did not resolve, not a reset Node described', async () => {
   const socket = (outcome, words) => {
     const sends = [];
@@ -2165,7 +2227,7 @@ test('the row-create rule is read from the method and the path alone; the older 
   ];
   for (const [what, answer, want] of cases) assert.deepStrictEqual([mayResend(answer), mayResendSafeRead(answer), provedNotDispatched(answer)], want, what);
 });
-// A row create whose answer was LOST is thrown marked for the SDK (its HOSTING.md, "A create whose answer was lost"): an own,
+// A row create whose answer was LOST is thrown marked for the SDK (the convention its bundle reads under the registered symbol): an own,
 // non-enumerable, non-writable, non-configurable data property under a registered symbol, value exactly `true`, so the SDK stops the
 // create with its sent id rather than as a bare connection failure. Only a possibly handed-off reset before headers or a 2xx cut off
 // after its status qualifies; anything that proves nothing left, ended by a local clock or cancellation, or already said how it ended

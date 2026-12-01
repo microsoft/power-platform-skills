@@ -130,7 +130,9 @@ async function iconWebResources(sdk, icons, customRefs, ownPrefix, prefixResolve
 }
 
 // The theme's header logo, as a strict download must classify it — three ways, each one established, never inferred:
-//   exported     — this publisher's own unmanaged image with content: iconWebResources re-declared it `external: true`;
+//   exported     — this publisher's own image with content, read with `ismanaged: false`: iconWebResources re-declared it
+//                  `external: true`. An absent flag is unknown, not unmanaged: exporting it would let a build create, under
+//                  this publisher's prefix, a resource that may be another solution's managed one (as for a table's icon);
 //   reference    — POSITIVELY another publisher's (the app's publisher prefix is known and the name is outside it) or
 //                  managed (read, with content, `ismanaged: true`): left as a bare reference, as such a navigation icon is;
 //   unexportable — anything else: unread, gone, empty, or a resource not known to be another publisher's or managed.
@@ -141,13 +143,15 @@ async function iconWebResources(sdk, icons, customRefs, ownPrefix, prefixResolve
 // `read` is what the helper's single read returned ({ row, failed }), or undefined when it made none.
 function classifyThemeLogo(themeLogo, trustedPrefix, logoExport, read) {
   const key = String(themeLogo).toLowerCase();
-  if (logoExport.webResources.some((wr) => wr.name.toLowerCase() === key)) return { kind: 'exported' };
+  const unmanaged = !!(read && !read.failed && read.row && read.row.ismanaged === false);
+  if (unmanaged && logoExport.webResources.some((wr) => wr.name.toLowerCase() === key)) return { kind: 'exported' };
   if (trustedPrefix && !key.startsWith(`${String(trustedPrefix).toLowerCase()}_`)) return { kind: 'reference', what: "another publisher's" };
   if (!read || read.failed) return { kind: 'unexportable', why: 'it could not be read' };
   const row = read.row;
   if (!row) return { kind: 'unexportable', why: 'it was not found' };
   if (!row.content) return { kind: 'unexportable', why: 'it has no content' };
   if (row.ismanaged === true) return { kind: 'reference', what: 'managed' };
+  if (trustedPrefix && row.ismanaged !== false) return { kind: 'unexportable', why: 'it does not say it is unmanaged, so it is not known to be unmanaged' };
   return { kind: 'unexportable', why: trustedPrefix
     ? 'it is not an image this publisher can export'
     : "the app's publisher could not be verified, so it is neither known to be this publisher's (to export) nor another publisher's or managed (to reference)" };

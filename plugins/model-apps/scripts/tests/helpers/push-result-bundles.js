@@ -33,14 +33,16 @@ const json = (statusCode, body, headers = {}) => ({ statusCode, headers: { 'cont
 const dataverseError = (statusCode, code, message, headers = {}) => json(statusCode, { error: { code, message } }, headers);
 const LOST = Object.freeze({ error: 'socket hang up' });
 
-// A scripted org: `rules` are { method, path: RegExp, answer: answer | answer[] | (request) => answer, onSend? }.
+// A scripted org: `rules` are { method, path: RegExp, answer: answer | answer[] | (request) => answer, onSend? }. Each request keeps
+// its headers, so an answer can depend on a precondition as Dataverse's does: a rule answering 412 must check the If-Match the SDK
+// sent (headerOf), or an unconditional write would be "refused" here although the service would have applied it.
 function scriptedOrg(rules) {
   const requests = [];
   const counts = new Map();
-  async function request({ url, method, body }) {
+  async function request({ url, method, body, headers }) {
     const u = new URL(url);
     const at = decodeURIComponent(u.pathname + u.search).replace(/^\/api\/data\/v9\.\d+/, '');
-    const sent = { method, path: at, body: typeof body === 'string' && body ? safeJson(body) : body };
+    const sent = { method, path: at, body: typeof body === 'string' && body ? safeJson(body) : body, headers: { ...(headers || {}) } };
     requests.push(sent);
     const rule = rules.find((r) => (!r.method || r.method === method) && r.path.test(at));
     if (!rule) return json(200, { value: [] });
@@ -53,6 +55,16 @@ function scriptedOrg(rules) {
   return { request, requests, writes: () => requests.filter((r) => r.method !== 'GET'), sends: (method, re) => requests.filter((r) => r.method === method && re.test(r.path)).length };
 }
 function safeJson(text) { try { return JSON.parse(text); } catch { return text; } }
+// A request header by name, as HTTP reads one: case-insensitive. Undefined when it was not sent.
+function headerOf(sent, name) {
+  const key = Object.keys(sent.headers || {}).find((k) => k.toLowerCase() === name.toLowerCase());
+  return key === undefined ? undefined : sent.headers[key];
+}
+// EVERY value a request carried for a header name, in any casing. A socket library keeps one of several casings of a name (Node's keeps the
+// last), so a check that reads only the first (headerOf) can pass for a request whose wire value is another one.
+function headersOf(sent, name) {
+  return Object.keys(sent.headers || {}).filter((k) => k.toLowerCase() === name.toLowerCase()).map((k) => sent.headers[k]);
+}
 
 // The workspace store of a bundle, with a fault that can be armed: while armed, every call of the store member `fault.on`
 // (`writeTextAtomic`, failing as a full disk does, or `readText`, as a failing disk does) whose key `fault.only` matches —
@@ -104,4 +116,4 @@ async function settled(promise) {
   try { return { value: await promise }; } catch (error) { return { error }; }
 }
 
-module.exports = { ORIGIN, today, scriptedOrg, sdkOver, settled, json, dataverseError, LOST };
+module.exports = { ORIGIN, today, scriptedOrg, headerOf, headersOf, sdkOver, settled, json, dataverseError, LOST };

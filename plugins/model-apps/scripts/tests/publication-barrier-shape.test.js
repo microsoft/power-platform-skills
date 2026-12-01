@@ -28,7 +28,11 @@ const methods = (o) => Object.fromEntries(Object.getOwnPropertyNames(o).filter((
 
 test('the barrier\'s methods, its port\'s and a pin\'s keep the names and arities they had before a gate could be bound', () => {
   const barrier = createPublicationBarrier();
-  assert.deepEqual(methods(barrier), BARRIER);
+  const { withholdAll, ...own } = methods(barrier);
+  assert.deepEqual(own, BARRIER);
+  // One member added since: a barrier bound before a later read of the managed store fails is widened to withhold everything
+  // (teardown-model-app.js), with the same validated label createWithholdAllBarrier takes.
+  assert.deepEqual(withholdAll, ['withholdAll', 1], 'a member added to the barrier');
   const { watch, cutFor, ordinaryHold, ...port } = methods(barrier.publishScreen());
   assert.deepEqual(port, PORT);
   assert.deepEqual(watch, ['watch', 1], 'a member added to the port');
@@ -67,6 +71,8 @@ test('a watcher is told each change of the barrier\'s state once — changing wh
     ['the same target', () => barrier.noteTarget('account', ['form', ID]), 0],
     ['a quarantine', () => barrier.quarantine([{ type: 'table', table: 'opportunity' }], [], 'failed'), 1],
     ['a read', () => [barrier.blocks('account'), barrier.withheld(), barrier.blockedTables()], 0],
+    ['everything withheld', () => barrier.withholdAll('the store could not be read'), 1],
+    ['everything withheld again', () => barrier.withholdAll('the store could not be read'), 0],
   ];
   for (const [name, act, expected] of steps) {
     const before = changes;

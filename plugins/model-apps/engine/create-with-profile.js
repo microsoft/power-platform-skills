@@ -38,8 +38,8 @@
 // declares the services it needs; a run that needs one the host did not give is refused at admission with SERVICE_UNAVAILABLE.
 //
 // Run order (every step before the last reads the request's snapshot, the profile, the options and the hooks — never a port):
-//   1. the operation's name, the request's own data property `op` (no getter or trap is run), resolved: else UNKNOWN_OPERATION,
-//      whatever the input holds;
+//   1. the operation's name, the request's own data property `op` (no getter or trap is run), resolved: else OPERATION_NOT_CALLABLE (a
+//      policy-only name) or UNKNOWN_OPERATION, whatever the input holds;
 //   2. ONE owned, frozen, plain-data snapshot of the input (snapshot.js), in a request that is a plain object of data properties: an
 //      accessor, a custom prototype or a value that is not plain data is INVALID_INPUT, and an inherited property never counts;
 //   3. the input's shape (INVALID_INPUT; an array where an object is declared is the wrong type), then the operation's own option
@@ -65,10 +65,10 @@
 
 const { CODES, engineError } = require('./errors.js');
 const { inputIssues } = require('./input-shape.js');
-const { assertProfileComplete, gate, capabilityUnavailable, LEGACY, alwaysNeeded, declare } = require('./policy.js');
+const { assertProfileComplete, gate, capabilityUnavailable, LEGACY, alwaysNeeded, declare, policyOnlyListing, notCallable } = require('./policy.js');
 const { OPERATIONS, findOperation } = require('./operations/registry.js');
 const { SPEC_FEATURES } = require('./contract/spec-features.js');
-const { REQUEST_OPERATIONS, OPERATION_VARIANTS, AUTHORING_ONLY, RULES, decideOperation, decideVariants } = require('./contract/request-policy.js');
+const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, OPERATION_VARIANTS, AUTHORING_ONLY, RULES, decideOperation, decideVariants } = require('./contract/request-policy.js');
 const { createTokenCache, tokensForCall, IDENTITY_CHANGED_MESSAGE } = require('./tokens.js');
 const { createRedactionScope } = require('./redaction.js');
 const { snapshot, copy } = require('./snapshot.js');
@@ -239,7 +239,7 @@ function createEngineWithProfile(ports, profile, options) {
         .map((op) => ({
           id: op.id,
           summary: op.summary,
-          mutates: op.mutates,
+          mutates: op.mutates, publishes: op.publishes === true,
           capabilities: [...op.capabilities],
           // Only the input-dependent capabilities this host has: an input that needs one it lacks is refused at run time.
           conditionalCapabilities: op.conditionalCapabilities
@@ -258,7 +258,7 @@ function createEngineWithProfile(ports, profile, options) {
           // A copy: a caller that edits what it was told must not change the registry.
           input: JSON.parse(JSON.stringify(op.input)),
         })),
-      features: SPEC_FEATURES.filter(featureAllowed).map(({ key, summary }) => ({ key, summary })),
+      features: SPEC_FEATURES.filter(featureAllowed).map(({ key, summary }) => ({ key, summary })), policyOnly: policyOnlyListing(profile),
     };
   }
 
@@ -294,9 +294,10 @@ function createEngineWithProfile(ports, profile, options) {
   // Steps 1–6 of the run order: the refusal, or what the run needs (the hooks object, whose listener step 7 reads).
   function admit(request, hooks) {
     // The operation's name first: the request's own data property `op` (read without running a getter or a trap), resolved against
-    // the registry. An unknown name is the answer whatever the input holds, so nothing of an unknown operation's input is read.
+    // the registry. A policy-only (policy.js notCallable) or unknown name is the answer whatever the input holds: none of its input is read.
     const opId = request !== null && typeof request === 'object' ? ownData(request, 'op') : undefined;
     const op = typeof opId === 'string' ? findOperation(opId) : undefined;
+    if (!op && POLICY_ONLY_OPERATIONS.includes(opId)) return { refusal: refuse({ id: opId }, notCallable(opId, profile, OPERATIONS.map((o) => o.id))) };
     if (!op) {
       const known = OPERATIONS.map((o) => o.id).join(', ');
       const message = typeof opId === 'string' || opId === undefined ? `unknown operation ${JSON.stringify(opId)} (known: ${known})`

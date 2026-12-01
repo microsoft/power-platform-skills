@@ -15,7 +15,7 @@
 
 const { sha256Hex: sha256 } = require('../support/sha256.js');
 const { hasUnsyncedEdits } = require('../support/unsynced-edits.js');
-const { mayHaveWritten, pushFactsOf, wroteNothing, writeReceiptOf } = require('../support/push-facts.js');
+const { mayHaveWritten, pushFactsOf, wroteNothing, writeReceiptOf, writeReceiptWords } = require('../support/push-facts.js');
 const { canonicalJson, approvalKey, normalizeGuid } = require('./reconcile-common.js');
 
 /** The sha256 of a value's canonical JSON — the `intentSha256` of a managed binding. */
@@ -223,7 +223,8 @@ async function createThroughPort(ctx, request, execute) {
     // certificate makes a throw a refusal (nothing was sent). The error's code alone never does: the same code can come from a
     // step after the send (a receipt that could not be written), and that create may be on the service.
     if (err && err.preSend === true) return { status: 'refused', code: raw || 'creation-refused' };
-    return { status: 'unknown', code: codeOf(err) || 'WRITE_OUTCOME_UNKNOWN' };
+    const receipt = (pushed && pushed.writeReceipt) || writeReceiptOf(err);
+    return { status: 'unknown', code: codeOf(err) || 'WRITE_OUTCOME_UNKNOWN', ...(receipt ? { writeReceipt: receipt } : {}) };
   }
   const base = { id: out && out.id, childIds: (out && out.childIds) || {} };
   if (out && out.outcome === 'adopted') return { status: 'adopted', ...base, code: 'creation-adopted' };
@@ -231,8 +232,9 @@ async function createThroughPort(ctx, request, execute) {
   // The composite port's native match (creates-port.js interpretCompositePush, evidence 'native-match'): the row is at the reserved
   // id, but this push is not proof that this run made it (an earlier run whose answer was lost, or the SDK adopting an exact
   // existing row). The caller records it as adopted. Any other 'matched' answer stays unknown here, as it always was:
-  // managed-create.js validates the SDK's own exact-match envelope itself.
-  if (out && out.outcome === 'matched' && out.evidence === 'native-match' && normalizeGuid(out.id)) return { status: 'matched', ...base, code: '' };
+  // managed-create.js validates the SDK's own exact-match envelope itself. A command bar's id is its table's logical name, never a GUID.
+  const matchedAt = request && request.kind === 'command' ? /^[a-z][a-z0-9_]*$/i.test(String(out && out.id)) : !!normalizeGuid(out && out.id);
+  if (out && out.outcome === 'matched' && out.evidence === 'native-match' && matchedAt) return { status: 'matched', ...base, code: '' };
   if (out && out.outcome === 'refused') return { status: 'refused', ...base, code: (pushed && pushed.code) || 'PUSH_NOT_SAVED', rules: pushed && pushed.rules };
   // Still unknown whatever came back (the receipt and the hold stay), but the push's own failure is kept, unlisted, for the stop's words,
   // and what its facts proved and left open (pushChecked's `writeReceipt`), listed, when it has them.
@@ -275,7 +277,7 @@ const PRE_WRITE_CODES = new Set([
   'COMMAND_IMMUTABLE_COLUMN_CHANGED',
   'COMMAND_CHILD_LOCATION_MISMATCH',
   'COMMAND_CONTEXT_ENTITY_UNRESOLVED',
-  // The SDK's ValidationError (errors/index.ts): its issues are checked before any request is built.
+  // The SDK's exported ValidationError (scripts/vendor/cds-maker-sdk.v2.d.ts): its issues are checked before any request is built.
   'VALIDATION_ERROR',
   'INVALID_ARGUMENT',
 ]);
@@ -335,6 +337,18 @@ async function pushChecked(sdk, type, id) {
 function withReceipt(answer, value) {
   const receipt = writeReceiptOf(value);
   return receipt ? { ...answer, writeReceipt: receipt } : answer;
+}
+
+// The reader of that receipt: the unknown entry (or the stop) a reconciler reports for an answer carrying one gets it listed and, in
+// words, on its message — the ids written for certain, the write not known, whether the workspace recorded it, both causes — so a
+// halt that prints `code — message` names them. The words hold ids and codes only (writeReceiptWords), never a service message.
+// No receipt (the vendored bundle): the target is returned unchanged.
+function withWriteReceipt(target, answer) {
+  const receipt = answer && answer.writeReceipt;
+  if (!receipt || !target) return target;
+  const words = writeReceiptWords(receipt);
+  if (target instanceof Error) return Object.assign(target, { message: `${target.message} (${words})`, writeReceipt: receipt });
+  return { ...target, message: target.message ? `${target.message} (${words})` : words, writeReceipt: receipt };
 }
 
 // Whether a checked push's answer says the SDK wrote nothing (pushChecked 'unchanged', carrying the SDK's row: an exact existing row
@@ -451,6 +465,7 @@ function createFeatureSettlement({ barrier, markIncomplete, settled, recordBindi
 }
 
 module.exports = {
+  withWriteReceipt,
   canonicalJson,
   intentSha256,
   emptyResult,

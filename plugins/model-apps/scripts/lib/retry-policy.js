@@ -435,36 +435,6 @@ function judgeFailure(error, { declares } = {}) {
   return { never: false, ...found, text: words };
 }
 
-// What came back for a CREATE the caller knows was sent once and may have been applied, when that answer says nothing of whether it ran: `{ status }` for a 408 (the
-// responder had no complete request, which proves nothing of what it passed on), a 425 (an early-data refusal, RFC 8470 section 5.2), any 429 (a rate limit is not a
-// rollback, RFC 6585 section 4: the HTTP client re-sends the service protection limits' own 429 itself, engine/transport/answer-evidence.js isServiceProtectionRefusal,
-// and what it hands back is the last refusal, whose words lib/push-outcome.js takes from rateLimitedCreate there), or a gateway's or the service's 502, 503 or 504 —
-// whatever code or Retry-After any of them carries: a lock or a transient code says the service is busy, not that this create did not run —, `{ timedOut: true }` for the
-// client's own timeout, `{ timedOut: false }` for a reset once the request could have left — or null for every other failure, which keeps the rules above. Read only
-// from the SDK's ConnectionError, by its status and its transport's code or words, never by a sentence of its own. NOT such an answer, because each proves the create
-// did not run, or is not the transport's:
-//   - a failure before the request could leave: a name that did not resolve (EAI_AGAIN), a connect that timed out or was reset, a TLS handshake that did not finish
-//       Request failed: getaddrinfo EAI_AGAIN contoso.crm.dynamics.com        Request failed: connect ECONNRESET 203.0.113.10:443
-//       Request failed: Client network socket disconnected before secure TLS connection was established
-//     or one the port's evidence proved never dispatched (engine/transport/answer-evidence.js createNotDispatched, on the transport's error, the ConnectionError's cause);
-//   - a status that is not one of these (a 500, whose proved deadlock victim the client re-sends itself, any other refusal), and a status-0 failure that is not a reset
-//     or a timeout (a certificate, a credential, a refused URL).
-// The caller (lib/push-outcome.js) makes such a halt final as a TYPE: the whole-build retry drafts the artifact afresh under a new id, so a landed create is made twice.
-const UNANSWERED_STATUSES = Object.freeze(new Set([408, 425, 429, 502, 503, 504]));
-const PRE_CONNECT_CODES = Object.freeze(new Set(['EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']));
-const PRE_CONNECT_WORDS = /\bEAI_AGAIN\b|before secure TLS connection was established|\bconnect E[A-Z]+\b/;
-const TIMEOUT_CODES = Object.freeze(new Set(['ETIMEDOUT', 'ESOCKETTIMEDOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT']));
-const { createNotDispatched } = require('../../engine/transport/answer-evidence.js');
-function unansweredCreateOf(error) {
-  if (!isObject(error) || !isConnectionError(error)) return null;
-  if (UNANSWERED_STATUSES.has(error.statusCode)) return { status: error.statusCode };
-  if (error.statusCode !== 0 || !isTransportBlip(error) || createNotDispatched(error.cause)) return null;
-  const raised = isObject(error.cause) ? typedCode(error.cause) : null;
-  const words = answerOf(error);
-  if (PRE_CONNECT_CODES.has(raised) || PRE_CONNECT_WORDS.test(words)) return null;
-  return { timedOut: TIMEOUT_CODES.has(raised) || /timed out/i.test(words) };
-}
-
 // The policy a halt (or any error) raised around `failure` is given: NEVER when the failure says so, is typed, or carries a status the service answered that no run again can change; SERVICE when it is the
 // service's to say. No failure at all is NEVER: the halt is the plugin's own refusal.
 function retryPolicyFor(failure) {
@@ -584,8 +554,8 @@ module.exports = {
   DEFAULT_VIEW_NO_TABLE_CODE, unsentDefaultView,
   // Also the reader of an answer's code for lib/entity-provision.js, which recognises an "already exists" refusal by it (isAlreadyExists).
   serviceCodeOf,
-  // The answer of a create sent once that says nothing of whether it ran, for the halt that makes it final (lib/push-outcome.js unansweredCreateHalt).
-  unansweredCreateOf,
+  // The readers of an SDK ConnectionError that lib/unanswered-create.js judges a create sent once by.
+  isObject, isConnectionError, isTransportBlip, typedCode, answerOf,
   // And of its whole OData error ({ code, message }), for the teardown of a business process flow, which reads the message of the one answer it re-sends (lib/sdk-teardown.js).
   answeredErrorOf,
 };

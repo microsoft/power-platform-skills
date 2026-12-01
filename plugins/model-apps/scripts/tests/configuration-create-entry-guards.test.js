@@ -20,8 +20,6 @@ const S = require('../lib/configuration-create-state.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const flow = require('../lib/changed-only-flow.js');
 const { RETRY } = require('../lib/retry-policy.js');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: the build command stops an apply over an open unit before the SDK, the engine or the baseline; a dry run warns and ...');
 
 const SOL = 'contoso';
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';

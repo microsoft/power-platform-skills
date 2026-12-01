@@ -163,7 +163,7 @@ function compileViewIntent(v, o = {}) {
     if (s.relatedEntity !== undefined && textOf(s.relatedEntity) === undefined) { errors.push({ path: `${at}.sort[${i}].relatedEntity`, message: JOIN_REF }); return; }
     const scope = s.relatedEntity === undefined ? '' : lc(s.relatedEntity);
     if (scope && !refs.has(scope)) { errors.push({ path: `${at}.sort[${i}].relatedEntity`, message: `'${s.relatedEntity}' is not the alias or name of a declared join` }); return; }
-    // '' is EXPLICITLY the view's own table (types/view.ts SortExpression.entityname): a declared
+    // '' is EXPLICITLY the view's own table (SortExpression.entityname, cds-maker-sdk.v2.d.ts): a declared
     // sort without a join must not inherit the scope an old <order> had.
     sort.push({ attribute: lc(s.attr), descending: s.dir === 'desc', entityname: scope });
   });

@@ -11,7 +11,7 @@ const {
 } = require('../../engine/features/app/app-theme.js');
 const { guardAppThemeReads, markThemeReadGuarded, ambientThemeReads, withThemeReadScope } = require('../lib/app-theme-reads.js');
 const { RETRY } = require('../lib/retry-policy.js');
-const { openDownloadThemeReads } = require('../lib/download-theme-reads.js');
+const { openDownloadThemeReads } = require('./helpers/download-theme-reads.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 
 const APP = '11111111-1111-4111-8111-111111111111';

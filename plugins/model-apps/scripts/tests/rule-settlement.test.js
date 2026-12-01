@@ -1351,10 +1351,13 @@ test('an activation another process records as made while this one replays it is
 test('a typed final error is never an availability refusal, nor an answered refusal, whatever its chain also says', () => {
   const { isAvailabilityRefusal } = require('../lib/rule-settlement.js');
   const { answeredRefusal } = require('../lib/workflow-drive.js');
-  const final = (fields) => Object.defineProperty(Object.assign(new Error('the write may stand'), fields), 'pushFacts', { value: Object.freeze({ type: 'businessRule', id: 'r', outcome: 'unknown', resend: 'never' }) });
   const unavailable = { code: 'BUSINESS_RULE_API_UNAVAILABLE' };
   const refused = { code: 'CONNECTION_ERROR', statusCode: 403 };
   assert.deepEqual([isAvailabilityRefusal(Object.assign(new Error('x'), unavailable)), !!answeredRefusal(Object.assign(new Error('x'), refused))], [true, true], 'control: without facts, both are refusals');
-  assert.deepEqual([isAvailabilityRefusal(final(unavailable)), answeredRefusal(final(refused))], [false, null]);
-  assert.deepEqual([isAvailabilityRefusal({ cause: final(unavailable) }), answeredRefusal({ cause: final(refused) })], [false, null], 'beneath a wrapper too');
+  // A final error (`resend: 'never'`), and a partial push whose first write committed and was recorded (no `resend` mark).
+  for (const facts of [{ outcome: 'unknown', resend: 'never' }, { outcome: 'partial', primary: 'committed', local: { kind: 'recorded' } }]) {
+    const final = (fields) => Object.defineProperty(Object.assign(new Error('the write may stand'), fields), 'pushFacts', { value: Object.freeze({ type: 'businessRule', id: 'r', ...facts }) });
+    assert.deepEqual([isAvailabilityRefusal(final(unavailable)), answeredRefusal(final(refused))], [false, null], facts.outcome);
+    assert.deepEqual([isAvailabilityRefusal({ cause: final(unavailable) }), answeredRefusal({ cause: final(refused) })], [false, null], `${facts.outcome}: beneath a wrapper too`);
+  }
 });

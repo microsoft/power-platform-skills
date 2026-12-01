@@ -41,9 +41,9 @@ async function makeDownloadSdk(env, deps = {}) {
       ? deps
       : require('../../lib/maker-sdk.js');
     const transport = deps.transport || nodeTransport(env);
-    // A theme capture goes through the explicit theme read route (lib/download-theme-reads.js), every request sent through its run;
+    // A theme capture goes through the explicit theme read session (helpers/download-theme-reads.js), every request sent through its run;
     // a client made elsewhere (`deps.httpClient`) cannot be put under its fence, so there the capture is refused (no port).
-    const theme = deps.themeReads && !deps.httpClient ? require('../../lib/download-theme-reads.js').openDownloadThemeReads(transport, (more) => (deps.createHttpClient || createAzHttpClient)(env, { ...transport, ...more })) : null;
+    const theme = deps.themeReads && !deps.httpClient ? require('./download-theme-reads.js').openDownloadThemeReads(transport, (more) => (deps.createHttpClient || createAzHttpClient)(env, { ...transport, ...more })) : null;
     const httpClient = theme ? theme.client : deps.httpClient || (deps.createHttpClient || createAzHttpClient)(env, transport);
     const language = await readNavigationLanguage(env, httpClient, { flag: deps.languageCode, authored: deps.authoredLanguageCode });
     const made = holdSdk(createMakerSdk({

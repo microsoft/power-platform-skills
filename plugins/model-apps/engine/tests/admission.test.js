@@ -83,6 +83,34 @@ test('the input budget is the profile\'s: local copies any depth within a budget
   assert.equal((await engineOf(answeringPorts().ports, { profile: 'hosting' }).run(validate(spec({ x: [[['leaf']]] })))).ok, true);
 });
 
+// The exact edges of the hosting budget, as the copier counts them: the request's `input` is the value copied, so the wrapper
+// counts too. Depth: input (1) › spec (2) › each of x's nested arrays (3…), a leaf adding none. Values: every object, array and
+// leaf of input counts one. So the last input admitted and the first refused differ by one level, or by one value.
+test('the hosting budget admits its last input and refuses the next: depth 128 and 200,000 values, counting the input wrapper', async () => {
+  const PROFILES = require('../profiles/index.js');
+  const { inputDepth, inputNodes } = PROFILES.hosting.limits;
+  const values = (v) => (v !== null && typeof v === 'object' ? 1 + Object.values(v).reduce((n, child) => n + values(child), 0) : 1);
+  const nested = (levels) => { let v = 'leaf'; for (let i = 0; i < levels; i += 1) v = [v]; return v; };
+  const planOf = (x) => plan(spec({ x }));
+  const wideBase = values(planOf([]).input);
+  const cases = [
+    ['depth', planOf(nested(inputDepth - 2)), planOf(nested(inputDepth - 1)), 'too-deep'],
+    ['values', planOf(new Array(inputNodes - wideBase).fill(0)), planOf(new Array(inputNodes - wideBase + 1).fill(0)), 'too-large'],
+  ];
+  assert.equal(values(cases[1][1].input), inputNodes, 'the last admitted input holds exactly the budget');
+  for (const [label, last, first, code] of cases) {
+    const admitted = answeringPorts();
+    const ok = await engineOf(admitted.ports, { profile: 'hosting' }).run(last);
+    assert.equal(ok.ok, true, `${label}: the last input within the budget is admitted: ${JSON.stringify(ok.error)}`);
+    assert.equal(admitted.seen.length, 1, `${label}: and dispatched`);
+    const { ports, seen } = answeringPorts();
+    const refused = await engineOf(ports, { profile: 'hosting' }).run(first);
+    assert.equal(refused.error && refused.error.code, CODES.INVALID_INPUT, `${label}: one more is refused`);
+    assert.equal(refused.error.details.findings[0].code, code, label);
+    assert.equal(seen.length, 0, `${label}: a refusal touches no ports`);
+  }
+});
+
 test('verify copies the admitted spec once: the operation migrates its own copy, and the rest of the input is copied without it', async () => {
   const verifyOp = require('../operations/app-verify.js');
   const { migrateAppSpec } = require('../contract/app-spec.js');

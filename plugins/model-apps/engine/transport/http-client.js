@@ -27,8 +27,8 @@ const { takeUrlAnswer } = require('../ports/url.js');
 // `options`, and this client hands it to the send-once predicate, the gate and the low-level `request`.
 const { withRequestScope } = require('../context/request-scope.js');
 // The decisions a caller may inject (send-once, the workflow effect gate, the explicit admission): engine/transport/send-hooks.js.
-const { createSendHooks, dispatching, answered } = require('./send-hooks.js');
-const { mayResend, mayResendSafeRead, isRowCreate, provedNotDispatched, markRowCreateFailure, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, writesOnce, refusedUnstarted } = require('./answer-evidence.js');
+const { createSendHooks, dispatching, answered, refuseDisagreeingSpellings } = require('./send-hooks.js');
+const { mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, markRowCreateFailure, markBulkCreateFailure, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, writesOnce, refusedUnstarted } = require('./answer-evidence.js');
 
 // The facts of `url` by the host's parser (the `url` port: eleven facts, or null where the URL Standard says parsing fails), read
 // through the port's own check, so an answer whose facts do not agree is no URL either. Null for both.
@@ -872,6 +872,11 @@ function createHttpClient(orgUrl, deps, options) {
     // idempotent rebuild then adopts whatever did land. A conditional write that got an ANSWER
     // (429, 5xx) keeps the status retry above; that trade-off is unchanged.
     const headerNames = isWrite ? Object.keys(admitted || (options && options.headers) || {}) : [], conditional = headerNames.some((h) => h.toLowerCase() === 'if-match'), rowCreate = method_ === 'POST' && isRowCreate(method_, target.pathname, headerNames);
+    // A bulk create (answer-evidence.js isBulkCreate: CreateMultiple) keeps the row create's send rule, whatever writeOnce says and whatever
+    // condition header it carries: a replay inserts every row again.
+    const bulkCreate = method_ === 'POST' && !rowCreate && isBulkCreate(method_, target.pathname), createOnce = rowCreate || bulkCreate;
+    // A create's transport Error, marked by what its answer proves (a lost row-create answer for the SDK, a send proved never dispatched for the build).
+    const markCreate = (error, res) => (bulkCreate ? markBulkCreateFailure(error, res) : markRowCreateFailure(error, rowCreate && res));
 
     // What the caller is given for an answer that is not sent again — the last the loop got, or a throttled one a budgeted client did not wait for. An answer that is not a success is what an SDK makes an error message of (it quotes the body, and the
     // scripts print that message), so the token is taken out of it first — the body in whatever mode it is read in, and the headers. A success is the caller's data and is returned exactly as it came.
@@ -923,6 +928,7 @@ function createHttpClient(orgUrl, deps, options) {
         'OData-Version': '4.0',
         ...(admitted || (options && options.headers) || {}),
       };
+      refuseDisagreeingSpellings(headers);
       if (ctl.bytes) {
         // A file's content: the bytes as they are. `$value` answers the content, not JSON, so it is asked for as any type.
         if (!(admitted ? Object.keys(admitted).some((h) => h.toLowerCase() === 'accept') : options && options.headers && Object.keys(options.headers).some((h) => h.toLowerCase() === 'accept'))) headers.Accept = '*/*';
@@ -965,11 +971,11 @@ function createHttpClient(orgUrl, deps, options) {
         // as an uncertain outcome rather than replayed. The idempotent rebuild adopts whatever landed.
         // Reads, PATCH/PUT and metadata deletes keep the retry below.
         if (res.incompleteResponse && method_ === 'POST') {
-          throw markRowCreateFailure(transportError(res, `Request failed: ${scrubText(res.error)} — the server had already answered ${res.statusCode}, so this POST may have been applied; it was not re-sent. Re-run to reconcile.`), rowCreate && res);
+          throw markCreate(transportError(res, `Request failed: ${scrubText(res.error)} — the server had already answered ${res.statusCode}, so this POST may have been applied; it was not re-sent. Re-run to reconcile.`), res);
         }
         // A failure the port decided alone once the request may have been dispatched is never re-sent, whatever its words say (answer-evidence.js): the older socket never gave it, so the transient rule was not made for it. Nor a row create (answer-evidence.js isRowCreate, judged once per call, for a POST only, from the path the origin check read and the header names the conditional test above listed, so a failure parses nothing more and no request's headers are read or listed more often than before the rule existed) unless its evidence proves it never left: a reset cannot say the service did not apply it. Such a create whose answer was lost (createAnswerLost) is thrown marked for the SDK, here and above, so it stops with the sent id, and one proved never dispatched is marked for the build; neither mark is a licence to send again.
-        const resendable = rowCreate || writeOnce ? provedNotDispatched(res) : mayResend(res) || (resendSafeReads && method_ === 'GET' && bodyOut === null && mayResendSafeRead(res));
-        if (last || noRetry || publishOnce || !resendable || !isTransientTransportFailure(res.error, res.code)) throw markRowCreateFailure(transportError(res, `Request failed: ${scrubText(res.error)}`), rowCreate && res);
+        const resendable = createOnce || writeOnce ? provedNotDispatched(res) : mayResend(res) || (resendSafeReads && method_ === 'GET' && bodyOut === null && mayResendSafeRead(res));
+        if (last || noRetry || publishOnce || !resendable || !isTransientTransportFailure(res.error, res.code)) throw markCreate(transportError(res, `Request failed: ${scrubText(res.error)}`), res);
         await sleep(backoffMs(attempt));
         continue;
       }
@@ -983,12 +989,18 @@ function createHttpClient(orgUrl, deps, options) {
         }
         continue;
       }
-      // A typed write's `` keeps the batch rule below: only a change set of conditional deletes or of column creates is re-sent here. Any other — a page's,
+      // A typed write (`writeOnce`) keeps the batch rule below: only a change set of conditional deletes or of column creates is re-sent here. Any other — a page's,
       // whose update writes carry `If-Match: *` because the SDK compares the version tokens itself before each push — is handed back, so the caller that owns it
       // sends it again through the SDK (genpage-sdk.js pushThroughThrottle) and a save another writer made during the wait is not written over.
-      if (TRANSIENT.has(res.statusCode) && !last && (writeOnce ? (!isBatch || isConditionalDeleteBatch(bodyOut) || isColumnCreateBatch(bodyOut)) && refusedUnstarted(res, retryAfterMs(res.headers, now(), Infinity, parseDate)) : !noRetry && (!(publishOnce || rowCreate) || isServiceProtectionRefusal(res) || (!publishOnce && isSqlDeadlockVictim(res))))) {
+      if (TRANSIENT.has(res.statusCode) && !last && (writeOnce ? (!isBatch || isConditionalDeleteBatch(bodyOut) || isColumnCreateBatch(bodyOut)) && refusedUnstarted(res, retryAfterMs(res.headers, now(), Infinity, parseDate)) : !noRetry && (!(publishOnce || createOnce) || isServiceProtectionRefusal(res) || (!publishOnce && !bulkCreate && isSqlDeadlockVictim(res))))) {
         // A throttle (HTTP 429) is waited out inside the run's budget when the client has one, and handed back as it came when the wait does not fit (waitOutThrottle). What else is re-sent here — a customization lock or a deadlock victim (500), a gateway (502, 503, 504) — is not throttling, and keeps its own schedule.
         // A row create only on the two answers that prove it did not run (the service protection limits' 429, a deadlock victim rolled back); any other 429 or 5xx goes back as it came, unknown.
+        // A bulk create (CreateMultiple) only on that 429, never on a 500. Its answer's text can quote the rows it carries — a SQL timeout that quotes a row:
+        //   {"error":{"code":"0x80044151","message":"SQL timeout expired while processing sample row 'Sql Number: 1205'."}}
+        // reads as a deadlock victim to isSqlDeadlockVictim — and the one deadlock body on record is another request's, a live capture (lib/retry-policy.js):
+        //   {"error":{"code":"0x80044150","message":" Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205"}}
+        // Neither it nor Microsoft Learn (web-service-error-codes; bulk-operations) fixes where this action's answer puts the trailer, so no 500 is proof that its
+        // rows rolled back, and a second send writes every row again. The 500 goes up as it came, and the build stops on it as an unknown outcome (lib/sample-insert-outcome.js).
         if (throttle && res.statusCode === 429) {
           if (await waitOutThrottle({ res, attempt, method: method_, url })) continue;
           return deliver(res, history);
@@ -1061,10 +1073,10 @@ function createHttpClient(orgUrl, deps, options) {
     // response breaks that — the SDK rejects a non-string response body with a ConnectionError.
     // The boundary-bearing Content-Type comes from `options.headers` (call() only defaults a JSON
     // Content-Type when the caller supplied none), so it passes through untouched.
-    // Contract: cds-maker-sdk src/types/httpClient.ts (postRaw). Without this method the SDK refuses
+    // Contract: HttpClient.postRaw in scripts/vendor/cds-maker-sdk.v2.d.ts. Without this method the SDK refuses
     // to delete an app that owns a sitemap (APP_DELETE_NOT_ATOMIC) rather than strand a row.
     postRaw: (url, body, options) => call('POST', url, body, options, { rawBody: true }),
-    // A PATCH whose body is a file's bytes, verbatim (cds-maker-sdk src/types/httpClient.ts patchRaw): a File column's
+    // A PATCH whose body is a file's bytes, verbatim (HttpClient.patchRaw, cds-maker-sdk.v2.d.ts): a File column's
     // content is not JSON and never rides in a JSON body. The SDK writes a page's rows in one `$batch` when every body is
     // exactly UTF-8, and through this otherwise (a page that carries an image); without it the SDK refuses such a write
     // rather than save a page whose content never uploaded. The caller's Content-Type passes through; Content-Length is

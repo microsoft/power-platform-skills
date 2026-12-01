@@ -8,7 +8,7 @@
 //   "A role named '<name>' already exists in this business unit and was not created by the SDK; refusing to modify or assign it. Choose a different persona/role name."
 //   "A role named '<name>' in this business unit carries the SDK marker but was created by another identity; refusing to modify or assign it. Delete or rename that role, or run as the identity that created it."
 //   "A role named '<name>' in this business unit carries the SDK marker but was last modified by another identity; refusing to modify or assign it. Check the role and its members, then delete or rename it."
-// The bundle vendored today words only the first; the newer one adds the other two (a rebuild after an administrator edited the
+// The bundle vendored today words the first two; the newer one adds the third (a rebuild after an administrator edited the
 // role now stops). A role that changed between the SDK's read and its write answers VERSION_CONFLICT (HTTP 412).
 // Words count only on the SDK's own refusal, the same rule teardown keeps (engine/teardown/delete-outcomes.js): a 403 or a 500
 // whose text happens to quote them is not that refusal, and keeps the SDK's message. "last modified" is tested before "created"

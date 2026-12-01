@@ -111,7 +111,7 @@ test('inside every derive, `bind` is only called — with the transport its own 
 test('the scan goes red on each way out: a producer\'s derive, a passed-on bind, a retargeted transport, a producer requiring the run', () => {
   const real = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const theme = 'engine/gates/theme-read-session.js';
-  const producer = 'scripts/lib/download-theme-reads.js';
+  const producer = 'scripts/lib/app-theme-reads.js';
   const planted = (rel, edit) => scan((r) => (r === rel ? edit(real(r)) : real(r)));
   assert.equal(planted(producer, (t) => `${t}\nconst v = run.views({ clients, derive: (_c, bind) => ({ s: sdk.withTransport((t) => bind(t, 'dataverse')) }) });\n`).outside.length, 1);
   assert.equal(planted(theme, (t) => t.replace('sdk.withTransport((t) => bind(t, \'dataverse\'))', 'keep(bind)')).misused.length, 1, 'bind handed on as a value');

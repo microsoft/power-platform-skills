@@ -27,7 +27,7 @@ const { editSwitchRequired, existingRowDispatches, WORKFLOW_EFFECT_FULFILLED } =
 const { runWithWorkflowEffect } = require('./workflow-effect-context.js');
 const { CODES, COMPLETION_MAX_BYTES } = require('./managed-bindings.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
-const { neverResend } = require('../../engine/support/push-facts.js');
+const { mayHaveWritten } = require('../../engine/support/push-facts.js');
 
 const { ACTIVE, DRAFT } = require('../../engine/contract/workflow-states.js');
 const { BuildHalt } = require('./build-halt.js');
@@ -101,9 +101,10 @@ function causeChain(err) {
   return chain;
 }
 
-// A typed final error on the chain: the newer SDK's push facts say the write must never be sent again (engine/support/push-facts.js
-// neverResend), so it may stand and no refusal code beside it proves it wrote nothing. Never on today's bundle (no facts).
-const isTypedFinal = (chain) => chain.some((e) => neverResend(e));
+// A typed error on the chain whose write may stand: the newer SDK's push facts say it must never be sent again, or that a partial push
+// committed its first write (engine/support/push-facts.js mayHaveWritten, the one predicate every rule and flow guard asks), so no
+// refusal code beside it proves it wrote nothing. Never on today's bundle (no facts).
+const isTypedFinal = (chain) => chain.some((e) => mayHaveWritten(e));
 
 // An answer that leaves the outcome open (no answer, a 5xx, a success the SDK could not use, an unknown outcome, a typed final error).
 function leavesOutcomeOpen(chain) {

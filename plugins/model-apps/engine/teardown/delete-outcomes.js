@@ -55,6 +55,7 @@
 // or protected counts only on the SDK's own refusal (INVALID_ARGUMENT with no status); a 403 or a 500 whose text happens to quote
 // "lacks the SDK marker" is a 403 or an unreadable answer. INVALID_ARGUMENT alone means nothing here.
 const { concreteVersion } = require('../contract/row-version.js');
+const { hasMoreOf } = require('../support/query-completeness.js');
 
 const CAUSES = Object.freeze({
   'changed-since-read': { outcome: 'protected', words: 'it changed after this teardown read it (a concurrent edit), so its conditional delete was refused' },
@@ -275,30 +276,109 @@ function roleDeleteVerdict(evidence) {
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// A guarded role step's listing (lib/sdk-teardown.js KIND_HANDLERS.role.resolve), from the answer of its (name, business unit) query:
-// { items, kept }. Every row must be read whole — an object with a GUID `roleid`, a boolean `ismanaged` and a `description` that is a
-// string or null (a role with no description answers null: read, and no marker) — or the listing throws, and the step is unresolved.
-// A managed role, one without the marker, and one another app still uses are FOREIGN by design: kept, each with its reason, blocking
-// nothing. `appsUsing(id)` reads the app modules associated with a role; an answer that is not a list of rows each naming an app by its
-// GUID (`[{}]`, `[null]`) proves nothing, so it throws too.
-// Only an unmanaged, marked, unused role is a candidate — whose delete then reads creator, modifier and version (roleDeleteVerdict).
-async function guardedRoleListing({ rows, name, marker, appsUsing }) {
-  if (!Array.isArray(rows)) throw new Error('the role query answered no list of roles');
-  const items = [];
-  const kept = [];
+// One evidence rule for a role step on both teardown routes (lib/sdk-teardown.js KIND_HANDLERS.role: the guarded listing below, and the
+// unguarded resolve today's bundle takes), so the two cannot disagree on what licenses a delete. The bundled SDK answers a page that
+// names an `@odata.nextLink` as an array with a non-enumerable `hasMore: true` (support/query-completeness.js) — an empty one too, so
+// by its length alone an empty association page with a next link read as "no app uses this role", when only that next page can say.
+// An answer with no report (a hand-made SDK) is judged by its rows alone, as query-completeness.js documents.
+//   roleInventoryProblem(rows)  why the role inventory (read to its end: paginate, no top) is not every matching role, else null. A
+//                               scan that is not complete stops the whole run (readRoleInventory, below): nothing further is deleted, and a
+//                               role it did not reach is neither judged nor known absent.
+//   roleUseOf(apps)             'used' — an app is named, which is enough to keep the role whatever else the answer says; 'unused' —
+//                               none, on a complete answer; 'unknown' — none on an answer that says more exist, or not a list of rows
+//                               each naming an app by its GUID (`[{}]`, `[null]`), which proves nothing.
+function roleInventoryProblem(rows) {
+  if (!Array.isArray(rows)) return 'the role query answered no list of roles';
+  return hasMoreOf(rows) === true ? 'the role query said more roles exist than it answered, so the roles it did not reach are unknown' : null;
+}
+// A role inventory that was not read whole is no evidence for any role, on either route: not "no role there" (which the unguarded route
+// once made of it, deleting the next persona's role on), and not this step alone — the next persona's role may be the one the unread
+// part names. So the error stops the whole run (lib/sdk-teardown.js runTeardownSteps reads `stopsTeardown`): nothing further is deleted.
+// A teardown is not transactional, so a role an earlier step deleted stays deleted; the promise is about what comes after.
+function inventoryUnread(message) {
+  const e = new Error(message);
+  e.failClosed = true;
+  e.stopsTeardown = true;
+  return e;
+}
+// Reads a role inventory (`read` answers the SDK's paged query) and answers its rows only when they are every matching role: a read that
+// throws — on any page, the SDK's pager throws for the whole query — and an answer that is not a list, or says more roles exist, all end
+// in the same whole-run stop. Both role routes take their inventory through it (lib/sdk-teardown.js KIND_HANDLERS.role.resolve).
+async function readRoleInventory(read) {
+  let rows;
+  try { rows = await read(); } catch (err) { throw inventoryUnread(`the role query failed (${textOf(err)}), so which roles exist is unknown`); }
+  const problem = roleInventoryProblem(rows);
+  if (problem) throw inventoryUnread(problem);
+  return rows;
+}
+function roleUseOf(apps) {
+  if (!Array.isArray(apps) || !apps.every((a) => !!a && typeof a === 'object' && typeof a.appmoduleid === 'string' && GUID_RE.test(a.appmoduleid))) return 'unknown';
+  if (apps.length) return 'used';
+  return hasMoreOf(apps) === true ? 'unknown' : 'unused';
+}
+
+// The role inventory of a complete scan, settled by id — the one selection both role routes make (the guarded listing below, and the
+// unguarded resolve in lib/sdk-teardown.js KIND_HANDLERS.role). Every row is read whole FIRST — an object with a GUID `roleid`, a boolean
+// `ismanaged` and a `description` that is a string or null (a role with no description answers null: read, and no marker) — and one
+// that is not throws before any role is judged: a malformed row stops both routes alike. The rows are then grouped by id (a GUID, so
+// case-insensitive), because a paged scan can answer one role twice, and what each answer says of it — managed, unmarked or owned
+// (unmanaged and marked) — must agree: a role answered owned on one page and managed or unmarked on another is `conflicting`, kept and
+// never also a candidate (a page edited between reads is no licence to delete). Answers { owned, foreign, conflicting }: `owned` the ids
+// to read associations for, once each; `foreign` [{ id, cause: 'managed' | 'no-marker' }]; `conflicting` [{ id, reason }] for the ids
+// whose answers disagree, the reason naming what each read said, in the order read (never an ownership no read showed). Each id as the
+// first row spelled it.
+function settleRoleRows(rows, marker) {
   for (const r of rows) {
     if (!r || typeof r !== 'object' || typeof r.roleid !== 'string' || !GUID_RE.test(r.roleid) || typeof r.ismanaged !== 'boolean'
       || (typeof r.description !== 'string' && r.description !== null)) {
-      throw new Error('a role the query answered could not be read whole (its id, managed state or description is missing)');
+      // Not a "not found", nor only this step: an inventory with an unreadable row was not read whole (inventoryUnread, above).
+      throw inventoryUnread('a role the query answered could not be read whole (its id, managed state or description is missing)');
     }
-    const foreign = r.ismanaged ? 'managed' : r.description !== marker ? 'no-marker' : null;
-    if (foreign) { kept.push({ id: r.roleid, name, reason: `not this tooling's: ${CAUSES[foreign].words}` }); continue; }
-    const apps = await appsUsing(r.roleid);
-    if (!Array.isArray(apps) || !apps.every((a) => !!a && typeof a === 'object' && typeof a.appmoduleid === 'string' && GUID_RE.test(a.appmoduleid))) {
-      throw new Error(`whether another app still uses role ${r.roleid} could not be read`);
-    }
-    if (apps.length) { kept.push({ id: r.roleid, name, reason: `not this tooling's: ${CAUSES.shared.words}` }); continue; }
-    items.push({ id: r.roleid, name });
+  }
+  const byId = new Map();
+  for (const r of rows) {
+    const key = r.roleid.toLowerCase();
+    const reading = r.ismanaged ? 'managed' : r.description !== marker ? 'no-marker' : 'owned';
+    const seen = byId.get(key);
+    if (seen) seen.readings.add(reading); else byId.set(key, { id: r.roleid, readings: new Set([reading]) });
+  }
+  const owned = [], foreign = [], conflicting = [];
+  for (const { id, readings } of byId.values()) {
+    const [only] = readings;
+    if (readings.size > 1) conflicting.push({ id, reason: roleEvidenceConflict([...readings]) });
+    else if (only === 'owned') owned.push(id);
+    else foreign.push({ id, cause: only });
+  }
+  return { owned, foreign, conflicting };
+}
+// Why a role whose answers disagree is kept — the unguarded route's kept line (lib/sdk-teardown.js KIND_HANDLERS.role), the guarded one's
+// error — from what the reads said, in order: "managed, then unmanaged without this tooling's marker". A later reading drops the words
+// an earlier one already said (unmanaged, the marker) so the list reads as a sentence.
+const READING_WORDS = { owned: 'unmanaged with this tooling\'s marker', 'no-marker': 'unmanaged without this tooling\'s marker', managed: 'managed' };
+function roleEvidenceConflict(readings) {
+  const words = readings.map((r, i) => (i && r === 'no-marker' && readings[i - 1] === 'owned' ? 'unmanaged without it' : READING_WORDS[r]));
+  return `the role query answered it with different evidence on different reads (${words.join(', then ')}), so whether it is this tooling's is unknown`;
+}
+
+// A guarded role step's listing (lib/sdk-teardown.js KIND_HANDLERS.role.resolve), from the answer of its (name, business unit) query:
+// { items, kept }. The rows are settled by id first (settleRoleRows): a malformed row throws, and a role whose answers disagree makes the
+// step unresolved (it throws, so nothing further is deleted and the run stops on it) — never kept AND listed. A managed role, one without the
+// marker, and one another app still uses are FOREIGN by design: kept, each with its reason, blocking nothing. `appsUsing(id)` reads the
+// app modules associated with a role, once per settled owned role; an answer that proves no use either way (roleUseOf 'unknown') throws
+// too, as does an inventory that is not complete (roleInventoryProblem). Only an unmanaged, marked, unused role is a candidate — whose
+// delete then reads creator, modifier and version (roleDeleteVerdict).
+async function guardedRoleListing({ rows, name, marker, appsUsing }) {
+  const problem = roleInventoryProblem(rows);
+  if (problem) throw inventoryUnread(problem);
+  const { owned, foreign, conflicting } = settleRoleRows(rows, marker);
+  if (conflicting.length) throw new Error(`role ${conflicting[0].id}: ${conflicting[0].reason}`);
+  const items = [];
+  const kept = foreign.map(({ id, cause }) => ({ id, name, reason: `not this tooling's: ${CAUSES[cause].words}` }));
+  for (const id of owned) {
+    const use = roleUseOf(await appsUsing(id));
+    if (use === 'unknown') throw new Error(`whether another app still uses role ${id} could not be read`);
+    if (use === 'used') kept.push({ id, name, reason: `not this tooling's: ${CAUSES.shared.words}` });
+    else items.push({ id, name });
   }
   return { items, kept };
 }
@@ -368,6 +448,6 @@ function survivorClearRefusal(survivors) {
 }
 
 module.exports = {
-  CAUSES, classifyRefusedDelete, guardedDeleteStep, guardedListing, roleDeleteVerdict, guardedRoleListing, refusalParts, keptRowsError,
+  CAUSES, classifyRefusedDelete, guardedDeleteStep, guardedListing, roleDeleteVerdict, guardedRoleListing, settleRoleRows, readRoleInventory, roleInventoryProblem, roleUseOf, refusalParts, keptRowsError,
   resolveUnprovenError, stepFailedError, stoppedLabel, survivorClearRefusal, isSurvivor,
 };

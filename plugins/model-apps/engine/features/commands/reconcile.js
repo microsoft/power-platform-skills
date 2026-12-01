@@ -43,12 +43,12 @@
 
 const {
   canonicalJson, intentSha256, emptyResult, operation, refusal, isAuthorized,
-  lookupBinding, bindingRecord, driftVerdict, pushIfChanged, normalizeGuid, createThroughPort, boundIdentity,
+  lookupBinding, bindingRecord, driftVerdict, pushIfChanged, normalizeGuid, createThroughPort, boundIdentity, withWriteReceipt,
 } = require('../../contract/declared-reconcile.js');
 
 const KIND = 'command';
 const { isManagedEntity, validateManagedCommands } = require('../../contract/command-reconcile.js');
-// The inspection surface each bar is written to (types/inspection.ts: MainTab -> form 0,
+// The inspection surface each bar is written to (the inspection `location` union of cds-maker-sdk.v2.d.ts: MainTab -> form 0,
 // HomeTab -> homeGrid 1, ContextualTab -> subGrid 2).
 const SURFACE_OF_BAR = { MainTab: 'form', HomeTab: 'homeGrid', ContextualTab: 'subGrid' };
 const KIND_OF_TYPE = { Button: 'button', FlyoutAnchor: 'flyout', SplitButton: 'split' };
@@ -429,13 +429,15 @@ async function applyCommandReconcile(plan, { sdk }, ctx = {}) {
       return write(minted.childIds);
     });
     if (created.status === 'adopted') return recordAdopted(plan, sdk, ctx, created.childIds, result);
+    // The push's facts say it wrote nothing (createThroughPort 'matched'): no control is recorded as created.
+    if (created.status === 'matched') return recordAdopted(plan, sdk, ctx, ids || created.childIds, result, 'adopted');
     if (created.status === 'refused') {
       if (/^creation-/.test(created.code)) result.refused.push(refusal(plan.entity, created.code, 'the creation port did not allow creating controls on this bar now; nothing was written'));
       else for (const o of [...creates, ...updates]) result.refused.push(refusal(o.key, created.code || 'PUSH_NOT_SAVED', 'the command bar push was refused; nothing was written'));
       return result;
     }
     if (created.status === 'unknown') {
-      for (const o of [...creates, ...updates]) result.unknown.push({ key: o.key, code: created.code || 'WRITE_OUTCOME_UNKNOWN' });
+      for (const o of [...creates, ...updates]) result.unknown.push(withWriteReceipt({ key: o.key, code: created.code || 'WRITE_OUTCOME_UNKNOWN' }, created));
       return result;
     }
     ids = ids || created.childIds;
@@ -448,7 +450,7 @@ async function applyCommandReconcile(plan, { sdk }, ctx = {}) {
       return result;
     }
     if (!pushed || pushed.outcome === 'unknown') {
-      for (const o of updates) result.unknown.push({ key: o.key, code: (pushed && pushed.code) || 'WRITE_OUTCOME_UNKNOWN' });
+      for (const o of updates) result.unknown.push(withWriteReceipt({ key: o.key, code: (pushed && pushed.code) || 'WRITE_OUTCOME_UNKNOWN' }, pushed));
       return result;
     }
     if (pushed.outcome === 'refused') {
@@ -469,9 +471,10 @@ async function applyCommandReconcile(plan, { sdk }, ctx = {}) {
  * (an answer only a durable creation port gives; the pass-through port in this release never
  * answers 'adopted'). Nothing is written now: the bar is re-read, every named row that
  * is really there is bound to the spec's key (with the baseline of what it holds now), and the run
- * reports `creation-adopted-rerun` so a second run reconciles those rows like any bound control.
+ * reports `creation-adopted-rerun` so a second run reconciles those rows like any bound control. A create whose push wrote nothing
+ * (its facts: unchanged) is read back the same way, its rows bound as 'adopted', never 'created'.
  */
-async function recordAdopted(plan, sdk, ctx, childIds, result) {
+async function recordAdopted(plan, sdk, ctx, childIds, result, origin = 'created') {
   let index;
   try {
     await sdk.fetchArtifact(KIND, plan.entity);
@@ -487,11 +490,11 @@ async function recordAdopted(plan, sdk, ctx, childIds, result) {
     const row = id && index.get(id);
     if (!row) { missing = true; continue; }
     const parentKey = node.isChild ? `${plan.entity}/${node.keyPath.split('/').slice(0, -1).join('/')}` : undefined;
-    result.managedBindings.push(bindingRecord(ctx, { kind: KIND, key: node.bindingKey, id, parentKey, intentSha256: intentSha256(ownedProjection(row.control)), origin: 'created' }));
+    result.managedBindings.push(bindingRecord(ctx, { kind: KIND, key: node.bindingKey, id, parentKey, intentSha256: intentSha256(ownedProjection(row.control)), origin }));
   }
   result.refused.push(missing
     ? refusal(plan.entity, 'creation-adopted-row-missing', 'a control the resolved create named is not on the bar; repair the binding explicitly before it can be created')
-    : refusal(plan.entity, 'creation-adopted-rerun', 'the controls an earlier create made were bound; run again to apply the spec to them'));
+    : refusal(plan.entity, 'creation-adopted-rerun', origin === 'adopted' ? 'the push found these controls already on the bar and wrote nothing; they were bound as adopted; run again to apply the spec to them' : 'the controls an earlier create made were bound; run again to apply the spec to them'));
   return result;
 }
 

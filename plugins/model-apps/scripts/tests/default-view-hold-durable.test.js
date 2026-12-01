@@ -95,3 +95,15 @@ test('a workspace with no hold file holds nothing for any environment; once one 
   defaultViewHolds({ workspaceDir, environment: ENV, apply: true }).record('account', [VIEW]);
   assert.throws(() => readDefaultViewHolds(workspaceDir, loopback), /HTTPS environment origin/);
 });
+
+test('a table whose held views were all released by hand (an empty list) neither stops the teardown nor warns', (t) => {
+  const { stopHeldTeardown } = require('../lib/default-view-holds.js');
+  const workspaceDir = workspace(t);
+  defaultViewHolds({ workspaceDir, environment: ENV, apply: true }).record('cnt_child', [VIEW]);
+  defaultViewHolds({ workspaceDir, environment: ENV, apply: true }).record('cnt_other', []);
+  const stopped = [];
+  const warned = [];
+  stopHeldTeardown({ stop: (entries) => stopped.push(...entries.map((e) => e.id)) }, { workspaceDir, environment: ENV }, { warn: (m) => warned.push(m) });
+  assert.deepEqual(stopped, [VIEW]);
+  assert.deepEqual(warned.map((m) => m.split(' was not started')[0]), ['default-view reset of cnt_child']);
+});
