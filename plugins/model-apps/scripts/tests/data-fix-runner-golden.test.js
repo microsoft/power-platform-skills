@@ -1,4 +1,4 @@
-'use strict'; // @test area=data layer=unit kind=golden
+'use strict'; // @test area=engine-core layer=unit kind=golden
 // The data fix decides which rows are rewritten and keeps what it needs to undo them: a private folder per plan
 // (`<appDir>/.data-fix/<planId>/`: plan.json, review.txt, approval.json, the journal and the results), a lease on the
 // environment and table, and an app's build lease. Pinned here as a golden of plain data, captured from the module before it

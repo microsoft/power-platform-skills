@@ -1,4 +1,4 @@
-'use strict'; // @test area=verify layer=unit kind=golden
+'use strict'; // @test area=build layer=unit kind=golden
 // The captions `--verify` compares in a language a form's own read does not carry come from ONE translation export of the app's
 // solution (lib/translation-labels.js): the export is asked for once, its base64 archive opened, its workbook decoded as UTF-8 and
 // read; anything it cannot read with certainty is a reason, never an answer. Pinned here as a golden of plain data, captured from
