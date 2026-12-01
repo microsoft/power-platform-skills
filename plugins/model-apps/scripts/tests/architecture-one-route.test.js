@@ -148,7 +148,7 @@ test('the product has one build route: no old host, no selector, no route choice
   assert.equal(fs.existsSync(path.join(__dirname, '..', 'host', 'ambient-build-host.js')), false, 'the old build host is a product file again');
   // By prefix, not by name: this file's own naming of the seam's files is what `seamUsers` counts.
   assert.deepEqual(fs.readdirSync(path.join(__dirname, 'helpers')).filter((f) => f.startsWith('old-route-')), [], 'the old build route is back as test code');
-  const select = require('../host/build-host-select.js');
+  const select = require('../../engine/build/host-select.js');
   assert.equal(Object.hasOwn(select, 'selectBuildHost'), false, 'the host choice exports a selector between two routes again');
   assert.deepEqual(groups.testSeam, {}, 'the build command hands a seam its own edges again');
   // The two left only name the seam: the scanner (helpers/one-route.js) lists its opt-ins and files to count them, and this file's

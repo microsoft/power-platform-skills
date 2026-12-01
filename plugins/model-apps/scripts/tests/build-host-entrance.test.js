@@ -791,7 +791,7 @@ test('on the engine route the journal closes once, after the run\'s root has end
 // The run's net over a root whose end answers `end(outcome, before)`, with a journal that records each close (or answers `close`); `journal`
 // is the one the net hands the build.
 function netOver(end, close = (e, closed) => closed.push(e)) {
-  const { settleNet } = require('../host/build-host-select.js');
+  const { settleNet } = require('../../engine/build/host-select.js');
   const closed = [];
   const built = Object.freeze({ settle: async (outcome, before) => end(outcome, before), settleOuter: async (outcome) => { if (outcome.thrown) throw outcome.thrown.error; return outcome.r; } });
   const net = settleNet(built, { report: require('../host/keep-primary.js').reportToStderr });
@@ -1193,7 +1193,7 @@ test('the provisioned languages are read only when a reader needs them, once per
 });
 
 test('the engine route\'s identity read is refused, not sent, when the sign-in check sent nothing to answer from', async () => {
-  const { engineBootstrap } = require('../host/build-host-select.js');
+  const { engineBootstrap } = require('../../engine/build/host-select.js');
   let sent = 0;
   const boot = engineBootstrap(async () => { sent += 1; return { status: 200 }; }, async () => null);
   await assert.rejects(boot.bootstrap.whoAmI(), { code: 'build-host-refused' });

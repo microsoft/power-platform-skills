@@ -13,12 +13,12 @@ const GOLDEN = path.join(__dirname, 'fixtures', 'build-host-scenarios.golden.jso
 const golden = () => JSON.parse(fs.readFileSync(GOLDEN, 'utf8'));
 
 test('the build host decides, informs and ends a run as the golden recorded (Node)', async () => {
-  const select = require('../../scripts/host/build-host-select.js');
+  const select = require('../build/host-select.js');
   assert.deepEqual(JSON.parse(await traceWith(select)), golden());
 });
 
 test('a net made without a report port is refused by name, before the root is touched', () => {
-  const { settleNet } = require('../../scripts/host/build-host-select.js');
+  const { settleNet } = require('../build/host-select.js');
   const touched = [];
   const built = new Proxy({}, { get: (_, key) => { touched.push(key); return async () => {}; } });
   for (const ports of [undefined, null, {}, { report: 'stderr' }]) {

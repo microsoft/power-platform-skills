@@ -57,7 +57,7 @@ function edgeProblems(records) {
     const at = by ? `${by.fn || '<anonymous>'} in ${by.file}` : 'outside the plugin';
     if (target === 'host') {
       if (!by || by.fn !== 'engine' || by.file !== 'scripts/build-model-app.js') problems.push(`${TARGETS.host} was loaded by ${at}, not the build command's engine callback`);
-      else if (!caller || caller.fn !== 'buildHostOf' || caller.file !== 'scripts/host/build-host-select.js') problems.push(`${TARGETS.host} was loaded by the engine callback outside the selection (${caller ? `${caller.fn} in ${caller.file}` : 'no caller'})`);
+      else if (!caller || caller.fn !== 'buildHostOf' || caller.file !== 'engine/build/host-select.js') problems.push(`${TARGETS.host} was loaded by the engine callback outside the selection (${caller ? `${caller.fn} in ${caller.file}` : 'no caller'})`);
     } else {
       if (!by || by.fn !== 'make' || by.file !== TARGETS.host) problems.push(`${TARGETS[target]} was loaded by ${at}, not the engine host's make`);
       if (!seen.has('host')) problems.push(`${TARGETS[target]} was loaded before the engine host`);

@@ -17,7 +17,7 @@ const drivers = require('../host/build-create-drivers.js');
 const heard = [];
 drivers.selectLeasePort = (_hookup, args) => { heard.push(args.bindings); return Object.freeze({}); };
 const { createProtectedHookup } = require('../host/build-protected-hookup.js');
-const { engineInput } = require('../host/build-host-select.js');
+const { engineInput } = require('../../engine/build/host-select.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
 const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
 const { openManagedContext } = require('../lib/managed-bindings.js');

@@ -5945,7 +5945,7 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   Keep `POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"` on any new job that could run a
   telemetry-emitting hook or script.
 - **The build has one route, held by its recordings.** An apply (a build or a data-stage apply) runs on the engine
-  host and a plan or a preview on the plan host: `scripts/host/build-host-select.js` `buildHostOf` chooses from the
+  host and a plan or a preview on the plan host: `engine/build/host-select.js` `buildHostOf` chooses from the
   invocation alone, reads no environment variable and offers no other host. Every route-oracle recording is made on
   that choice and replayed by `node scripts/tests/record-route-oracle.js --check`; the pieces that replay rests on
   (the recorder's Node peer, its logical clock and jitter supply) and the engine's compat clients and certification

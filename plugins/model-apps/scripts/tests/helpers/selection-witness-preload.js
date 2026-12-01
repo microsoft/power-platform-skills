@@ -32,7 +32,7 @@ process.env = new Proxy(real, {
   getOwnPropertyDescriptor(t, key) { if (!ENUMERATING.test(new Error().stack.split('\n')[2] || '')) noted(key); return Reflect.getOwnPropertyDescriptor(t, key); },
 });
 
-const SELECTOR = path.resolve(__dirname, '..', '..', 'host', 'build-host-select.js');
+const SELECTOR = path.resolve(__dirname, '..', '..', '..', 'engine', 'build', 'host-select.js');
 const fold = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
 const load = Module._load;
 let wrapped = false;

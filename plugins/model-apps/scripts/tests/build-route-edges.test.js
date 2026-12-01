@@ -20,7 +20,7 @@ const { checkBuildRouteEdges } = require('./helpers/architecture.js');
 const { PLUGIN, TARGETS, edgeProblems } = require('./helpers/engine-edges.js');
 
 const ENTRY = 'scripts/build-model-app.js';
-const SELECTOR = 'scripts/host/build-host-select.js';
+const SELECTOR = 'engine/build/host-select.js';
 const COPIED = [ENTRY, SELECTOR, TARGETS.host, TARGETS.parts, TARGETS.root];
 const SEL = '  const host = buildHostOf(input, {';
 

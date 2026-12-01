@@ -4,12 +4,12 @@
 // entrance: never at import and never inside the retry loop, so the host cannot change between attempts.
 // The spec's predicates are taken from the engine's own contract modules (the library modules of the same names re-export these very
 // functions), so nothing here reaches the Node host.
-const { normalizePageSource } = require('../../engine/contract/app-spec.js');
-const { PHASES } = require('../../engine/support/stages.js');
-const { usesCommandStates } = require('../../engine/contract/command-state-contract.js');
-const { usesConfiguration } = require('../../engine/contract/configuration-artifacts.js');
-const { keepPrimary } = require('../../engine/support/keep-primary.js');
-const { requirePorts } = require('../../engine/support/required-ports.js');
+const { normalizePageSource } = require('../contract/app-spec.js');
+const { PHASES } = require('../support/stages.js');
+const { usesCommandStates } = require('../contract/command-state-contract.js');
+const { usesConfiguration } = require('../contract/configuration-artifacts.js');
+const { keepPrimary } = require('../support/keep-primary.js');
+const { requirePorts } = require('../support/required-ports.js');
 
 const refused = (why) => Object.assign(new Error(`the build was not run: ${why}.`), { code: 'build-host-refused' });
 

@@ -98,7 +98,7 @@ const { publicationRiskApproval } = require('./lib/managed-bindings.js');
 const { readVerifyManifest } = require('./lib/declared-form-io.js');
 const { emitSkillCompleted, createStepTally } = require('./lib/telemetry/skill-completed.js');
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
-const { buildHostOf, engineInput, engineBootstrap, settleNet } = require('./host/build-host-select.js');
+const { buildHostOf, engineInput, engineBootstrap, settleNet } = require('../engine/build/host-select.js');
 const { isTranslationExport } = require('./lib/translation-labels.js');
 const { configurationSendOnce } = require('./lib/configuration-transport.js');
 const buildSendOnce = (method, url, scope) => isTranslationExport(method, url) || configurationSendOnce(method, url, scope); // sent once, never retried

@@ -31,6 +31,10 @@
     [
       "scripts/host/js-scopes.js",
       "engine/build/js-scopes.js"
+    ],
+    [
+      "scripts/host/build-host-select.js",
+      "engine/build/host-select.js"
     ]
   ]
 }
