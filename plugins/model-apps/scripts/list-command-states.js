@@ -4,7 +4,8 @@
 // `hidden` / `isdisabled` state, and whether it is a candidate for a row-state edit — and, when it is not, every reason why, in a fixed
 // vocabulary (lib/command-state-contract.js, REASONS). Read-only: it sends GET requests and nothing else, and it accepts no write flag.
 //
-// What it reads (lib/command-state-read.js, through the read-only transport of lib/command-state-transport.js):
+// What it reads (the engine read operation app.commandStates: engine/features/commands/command-state-read.js, through the read-only
+// feature transport engine/features/commands/command-state-transport.js):
 //   the app by its unique name (every page; exactly one), its current saved layer, its complete list of table components, the named table (or
 //   every table of the app), whether the table of commands keeps row versions, and every command bound to each table by `contextvalue` — every
 //   page, every continuation on the same origin.
@@ -37,45 +38,21 @@ const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { createCommandStateTransport } = require('./lib/command-state-transport.js');
-const { resolveCommandStateContext, listCommandStateRows } = require('../engine/features/commands/command-state-read.js');
-const { LOCATION_BY_BAR } = require('./lib/command-state-contract.js');
+// The listing is the engine read operation app.commandStates (engine/operations/app-command-states.js, over
+// engine/features/commands/command-list.js): this script builds the clients it reads through, binds them as the operation's port, runs it
+// on the engine's one pipeline and prints its answer.
+const { BARS } = require('../engine/features/commands/command-list.js');
+const { createNodeEngine } = require('./host/engine-node-core.js');
 const { TABLE_NAME } = require('../engine/managed/app-components.js');
+const { createCommandStateTransport } = require('./lib/command-state-transport.js');
+const { resolveCommandStateContext } = require('../engine/features/commands/command-state-read.js');
 
 const USAGE = 'Usage: node scripts/list-command-states.js --env <envUrl> --app <uniqueName> [--entity <logical>] [--location MainTab|HomeTab|ContextualTab]';
-const BARS = Object.keys(LOCATION_BY_BAR);
 // Flags of the build that change an environment. They are named apart from any other unknown flag so the message says why they are refused.
 const WRITE_FLAGS = ['apply', 'publish', 'authorize', 'yes', 'force'];
 
-// One listed button, for the output.
-function itemOf({ table, eligible, reasons, details, sameCaption, row }) {
-  return {
-    entity: table,
-    location: row.location,
-    bar: row.bar,
-    caption: row.caption,
-    rowId: row.rowId,
-    scope: row.scope,
-    appId: row.appId,
-    hidden: row.hidden,
-    disabled: row.disabled,
-    type: row.type,
-    origin: row.origin,
-    parentId: row.parentId,
-    visibilityType: row.visibilityType,
-    onClickType: row.onClickType,
-    active: row.statecode === 0 && row.statuscode === 1,
-    managed: row.managed,
-    customizable: row.customizable,
-    candidate: eligible,
-    reasons,
-    ...(details.length ? { details } : {}),
-    ...(sameCaption ? { sameCaption } : {}),
-  };
-}
-
 /**
- * Lists the modern commands of an app's tables.
+ * Lists the modern commands of an app's tables, as the engine operation app.commandStates.
  * @param {string} env - a Dataverse https origin
  * @param {{ app: string, entity?: string, location?: string }} args
  * @param {object} [httpClient] - the raw az-token client for `env` (a test seam); made here when omitted
@@ -85,22 +62,29 @@ async function listCommandStates(env, { app, entity, location } = {}, httpClient
   const client = httpClient || createAzHttpClient(env, nodeTransport(env));
   return withThrowawaySdk({ env, httpClient: client, prefix: 'list-command-states-' }, async (make) => {
     const sdk = make();
-    // The SDK says where the API root is; the reads go through the raw client, so each answer is read whole (lib/command-state-transport.js).
-    const reader = createCommandStateTransport({ client, apiUrl: (path) => sdk.dataverse.apiUrl(path) });
-    const context = await resolveCommandStateContext(reader, { appUniqueName: app, entities: entity ? [entity] : undefined });
-    const listed = await listCommandStateRows(reader, context, location === undefined ? {} : { location: LOCATION_BY_BAR[location] });
-    const commands = listed.map(itemOf);
-    return {
-      ok: true,
-      app: { uniqueName: context.appUniqueName, appId: context.appId },
-      ...(entity ? { entity } : {}),
-      ...(location !== undefined ? { location } : {}),
-      optimisticConcurrency: context.optimisticConcurrency,
-      tables: [...context.tables.values()].map((table) => ({ entity: table.entity, metadataId: table.metadataId, inApp: table.inApp })),
-      count: commands.length,
-      candidates: commands.filter((item) => item.candidate).length,
-      commands,
-    };
+    // The SDK says where the API root is; the reads go through the raw client, so each answer is read whole (the operation builds the
+    // read-only command-state transport over these two). The local profile with full diagnostics: a failed read comes back as the
+    // envelope's cause, the thrown value itself, and is rethrown, so its code and words print as they always did (engine-node-core.js).
+    const engine = createNodeEngine({
+      env: process.env,
+      capabilities: ['environment'],
+      environment: { commandStateGet: (url) => client.get(url), apiUrl: (path) => sdk.dataverse.apiUrl(path) },
+    });
+    // listCommandStates is exported, and before it was an operation it handed app and entity to the reader as given: the reader reads
+    // the app first and only then refuses — as a CommandStateError (command-state-context-unverified) in its own words — an app that is
+    // not a name or an entity whose text, lower-cased, is not a table's logical name. The operation's input is stricter (strings only,
+    // every name checked before any read), so for the input it would refuse this asks the reader itself, which makes the same reads and
+    // throws the same error as before; the rule below is the reader's (engine/features/commands/command-state-read.js), so it refuses
+    // all of it. An entity that is not a string but reads as a name (an object or a one-element list) was read, and echoed as given.
+    const name = entity ? String(entity).toLowerCase() : undefined;
+    if (typeof app !== 'string' || (name !== undefined && !TABLE_NAME.test(name))) {
+      const reader = createCommandStateTransport({ client, apiUrl: (path) => sdk.dataverse.apiUrl(path) });
+      await resolveCommandStateContext(reader, { appUniqueName: app, entities: entity ? [entity] : undefined });
+    }
+    const input = { app, ...(entity ? { entity: typeof entity === 'string' ? entity : String(entity) } : {}), ...(location !== undefined ? { location } : {}) };
+    const answer = await engine.run({ op: 'app.commandStates', input });
+    if (!answer.ok) throw 'cause' in answer.error ? answer.error.cause : Object.assign(new Error(answer.error.message), { code: answer.error.code });
+    return { ok: true, ...answer.result, ...(entity && typeof entity !== 'string' ? { entity } : {}) };
   });
 }
 

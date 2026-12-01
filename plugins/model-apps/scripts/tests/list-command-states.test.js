@@ -141,3 +141,33 @@ test('a failed or incomplete read prints ok:false with its code and exits 1, nev
     assert.deepStrictEqual(r.org.writes(), []);
   }
 });
+
+test('listCommandStates keeps its earlier programmatic contract: what it read and how it refused, recorded from the script before the operation', async () => {
+  // listCommandStates is exported, so its callers may hand it what the command line never does (a padded or non-string entity, no app).
+  // Each vector is what the script answered before it ran the operation: the error's class, code and message, and the reads it made
+  // first (by the last segment of each path), or for an accepted input the entity it echoed and the buttons it counted.
+  const CONTEXT = ['appmodules', 'Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()', 'appmodulecomponents'];
+  const refused = (message) => ({ cls: 'CommandStateError', code: 'command-state-context-unverified', message });
+  const vectors = [
+    ['a padded entity', { app: 'contoso_Support', entity: '  contoso_ticket  ' }, refused("'  contoso_ticket  ' is not a table's logical name"), CONTEXT],
+    ['an entity that is not a name', { app: 'contoso_Support', entity: 'bad-name' }, refused("'bad-name' is not a table's logical name"), CONTEXT],
+    ['a number for the entity', { app: 'contoso_Support', entity: 42 }, refused("'42' is not a table's logical name"), CONTEXT],
+    ['no app', {}, refused('an app unique name is required'), []],
+    ['a blank app', { app: '  ' }, refused('an app unique name is required'), []],
+    ['a number for the app', { app: 42 }, refused('an app unique name is required'), []],
+    ['a one-name list for the entity', { app: 'contoso_Support', entity: ['contoso_note'] }, { entity: ['contoso_note'], count: 1 },
+      [...CONTEXT, "EntityDefinitions(LogicalName='contoso_note')", "EntityDefinitions(LogicalName='appaction')", 'appactions']],
+  ];
+  for (const [label, args, expected, reads] of vectors) {
+    const org = createCommandStateOrg({ tables: TABLES, rows: ROWS });
+    let got;
+    try {
+      const value = await listCommandStates(ORIGIN, args, clientFor(org));
+      got = { entity: value.entity, count: value.count };
+    } catch (error) {
+      got = { cls: error.constructor.name, code: error.code, message: error.message };
+    }
+    assert.deepStrictEqual(got, expected, label);
+    assert.deepStrictEqual(org.requests.map((request) => new URL(request.url).pathname.split('/').pop()), reads, `${label}: reads`);
+  }
+});
