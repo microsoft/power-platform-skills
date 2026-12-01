@@ -53,8 +53,15 @@ diagnostic mirror — so an opted-out run still writes the session's `events.jso
 The mirror is laid out per-plugin, per-session at
 `~/.power-platform-skills/telemetry/<pluginName>/sessions/<sessionId>/events.jsonl`,
 so a user can hand over one self-contained file per problem. Session directories
-older than 14 days are pruned best-effort whenever a new session starts, and an
-individual session log is rotated to `events.<stamp>.old` if it ever exceeds 10 MB.
+older than 14 days are pruned best-effort: when a new session starts and the last
+sweep is at least 15 minutes old, one sweep checks up to 2,000 session directories
+(or runs for about 250 ms) and the next sweep resumes where it stopped. When no sweep is
+due, retention adds one file check to a new session. On a machine with more session
+directories than one sweep covers, an expired directory can therefore remain past
+14 days until a sweep reaches it. The sweep keeps two small files in the sessions
+folder: `.prune-state.json` (time of the last sweep and where to resume) and
+`.prune.lock` (held only while a sweep runs, so concurrent runs do not sweep twice).
+An individual session log is rotated to `events.<stamp>.old` if it ever exceeds 10 MB.
 
 ### Current adopters
 
@@ -373,6 +380,7 @@ Every module exposes injectable test seams via `opts._xxx` properties so tests r
 - `agent-info.js` — `opts._exec` swaps `execFileSync`
 - `emit-from-prompt.js` — `opts._emit`, `opts._readPacAuth`, `opts._readAgentInfo`
 - `emit-dispatcher.js` — `POWER_PLATFORM_SKILLS_FAKE_HTTPS` env var captures the would-be POST to a probe file; `POWER_PLATFORM_SKILLS_IKEY` / `POWER_PLATFORM_SKILLS_COLLECTOR` bypass resolver.js / static-key resolution
+- `local-log.js` — `pruneOldSessions(configDir, plugin, now, { _maxEntries, _timeBudgetMs })` runs one sweep at a chosen time and budget
 - `session.js` — `_resetCache()` clears the per-process session-id cache between tests; `getSessionId(override)` accepts an explicit id (no filesystem state to redirect)
 
 Follow this pattern for any new module.

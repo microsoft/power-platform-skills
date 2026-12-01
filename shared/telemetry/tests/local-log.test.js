@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 
 const {
   appendLocal,
@@ -16,7 +16,13 @@ const {
   LOG_FILE_NAME,
   ROTATE_BYTES,
   MAX_LOG_AGE_DAYS,
+  PRUNE_STATE_FILE,
+  PRUNE_LOCK_FILE,
+  PRUNE_INTERVAL_MS,
+  PRUNE_STALE_LOCK_MS,
 } = require("../lib/local-log");
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function mkTmp() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "ppskills-local-log-"));
@@ -25,6 +31,23 @@ function mkTmp() {
 // Path where an event for (plugin, session) should land under the new layout.
 function sessionLog(root, plugin, session) {
   return path.join(root, "telemetry", plugin, "sessions", session, LOG_FILE_NAME);
+}
+
+// A session dir whose events.jsonl was last written `ageMs` ago.
+function makeSession(root, plugin, session, ageMs) {
+  const log = sessionLog(root, plugin, session);
+  fs.mkdirSync(path.dirname(log), { recursive: true });
+  fs.writeFileSync(log, "{}\n");
+  const when = new Date(Date.now() - ageMs);
+  fs.utimesSync(log, when, when);
+  return path.dirname(log);
+}
+
+// Make the next new session's sweep due by ageing the "last sweep" marker.
+function makeSweepDue(root, plugin) {
+  const marker = path.join(pluginLogDir(root, plugin), PRUNE_STATE_FILE);
+  const when = new Date(Date.now() - PRUNE_INTERVAL_MS - 1000);
+  fs.utimesSync(marker, when, when);
 }
 
 test("exports filename, rotate threshold, and retention window", () => {
@@ -154,7 +177,8 @@ test("appendLocal prunes session dirs older than 14 days, keeps recent ones", ()
   const fifteenDaysAgo = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000);
   fs.utimesSync(oldLog, fifteenDaysAgo, fifteenDaysAgo);
 
-  // A NEW write in another session triggers the prune sweep.
+  // A NEW session triggers the prune sweep once one is due.
+  makeSweepDue(root, "power-pages");
   appendLocal({ name: "new", data: { pluginName: "power-pages", sessionId: "new" } }, { configDir: root });
 
   assert.ok(!fs.existsSync(path.dirname(oldLog)), "old session dir should be pruned");
@@ -354,3 +378,144 @@ test("retention and newest-log selection ignore non-directory entries", () => {
   assert.equal(latestSessionLog(root, "power-pages"), sessionLog(root, "power-pages", "real"));
 });
 
+
+// --- Bounded retention sweep -------------------------------------------------
+// The dispatcher makes a new session per script run, and a machine can hold tens
+// of thousands of session dirs. These tests pin the cost model: a new session does
+// O(1) file-system work unless a sweep is due, a sweep is due at most once per
+// PRUNE_INTERVAL_MS, one sweep is bounded, and a later sweep resumes where it stopped.
+
+test("a new session does not touch existing session dirs when no sweep is due", (t) => {
+  const root = mkTmp();
+  // First session ever: the sweep runs and stamps the "last sweep" marker.
+  appendLocal({ name: "first", data: { pluginName: "power-pages", sessionId: "first" } }, { configDir: root });
+  const N = 60;
+  for (let i = 0; i < N; i++) {
+    makeSession(root, "power-pages", `s-${i}`, i % 2 ? 20 * DAY_MS : 0);
+  }
+  const statSync = t.mock.method(fs, "statSync");
+  const lstatSync = t.mock.method(fs, "lstatSync");
+  const readdirSync = t.mock.method(fs, "readdirSync");
+  const opendirSync = t.mock.method(fs, "opendirSync");
+
+  appendLocal({ name: "next", data: { pluginName: "power-pages", sessionId: "next" } }, { configDir: root });
+  const stats = statSync.mock.callCount() + lstatSync.mock.callCount();
+  t.mock.restoreAll();
+
+  assert.ok(fs.existsSync(sessionLog(root, "power-pages", "next")), "the new session is still written");
+  assert.ok(stats <= 3, `expected O(1) stat calls, saw ${stats} with ${N} sessions on disk`);
+  assert.equal(readdirSync.mock.callCount() + opendirSync.mock.callCount(), 0, "no directory listing");
+  assert.ok(fs.existsSync(path.join(pluginLogDir(root, "power-pages"), "s-1")), "an expired dir waits for the next due sweep");
+});
+
+test("a due sweep removes expired sessions, keeps fresh ones, then waits an interval", () => {
+  const root = mkTmp();
+  const old = [1, 2, 3].map((i) => makeSession(root, "power-pages", `old-${i}`, 15 * DAY_MS));
+  const fresh = [1, 2].map((i) => makeSession(root, "power-pages", `fresh-${i}`, DAY_MS));
+  const orphan = path.join(pluginLogDir(root, "power-pages"), "orphan");
+  fs.mkdirSync(orphan);
+  const longAgo = new Date(Date.now() - 15 * DAY_MS);
+  fs.utimesSync(orphan, longAgo, longAgo);
+
+  // No marker yet: the first new session's sweep is due.
+  appendLocal({ name: "new", data: { pluginName: "power-pages", sessionId: "new" } }, { configDir: root });
+  for (const dir of [...old, orphan]) assert.equal(fs.existsSync(dir), false, `${dir} should be pruned`);
+  for (const dir of fresh) assert.ok(fs.existsSync(dir), `${dir} should be kept`);
+  assert.ok(fs.existsSync(path.join(pluginLogDir(root, "power-pages"), PRUNE_STATE_FILE)), "sweep stamps its marker");
+  assert.equal(fs.existsSync(path.join(pluginLogDir(root, "power-pages"), PRUNE_LOCK_FILE)), false, "lock released");
+
+  // Within the interval another new session leaves a newly expired dir alone...
+  const late = makeSession(root, "power-pages", "late", 15 * DAY_MS);
+  appendLocal({ name: "new2", data: { pluginName: "power-pages", sessionId: "new2" } }, { configDir: root });
+  assert.ok(fs.existsSync(late), "no sweep before the interval has passed");
+  // ...and the first new session after it removes the dir.
+  makeSweepDue(root, "power-pages");
+  appendLocal({ name: "new3", data: { pluginName: "power-pages", sessionId: "new3" } }, { configDir: root });
+  assert.equal(fs.existsSync(late), false, "the next due sweep prunes it");
+});
+
+test("a sweep stops at its budget and later sweeps finish the job", () => {
+  const root = mkTmp();
+  // Fresh names sort first on file systems that list in name order, so a sweep
+  // that restarted from the top each time would never reach the expired dirs.
+  const fresh = [0, 1, 2, 3, 4, 5].map((i) => makeSession(root, "power-pages", `a-fresh-${i}`, 0));
+  const old = [0, 1, 2, 3, 4, 5].map((i) => makeSession(root, "power-pages", `z-old-${i}`, 15 * DAY_MS));
+  const remaining = () => old.filter((dir) => fs.existsSync(dir)).length;
+
+  pruneOldSessions(root, "power-pages", Date.now(), { _maxEntries: 4 });
+  assert.ok(remaining() > 0, "one sweep examines at most its entry budget");
+  for (let i = 0; i < 5 && remaining() > 0; i++) {
+    pruneOldSessions(root, "power-pages", Date.now(), { _maxEntries: 4 });
+  }
+  assert.equal(remaining(), 0, "later sweeps resume and reach every expired dir");
+  for (const dir of fresh) assert.ok(fs.existsSync(dir), `${dir} should be kept`);
+
+  // A spent time budget still examines one entry, so every sweep makes progress.
+  const more = [0, 1, 2].map((i) => makeSession(root, "power-pages", `y-old-${i}`, 15 * DAY_MS));
+  pruneOldSessions(root, "power-pages", Date.now(), { _timeBudgetMs: 0 });
+  assert.ok(more.some((dir) => fs.existsSync(dir)), "a zero time budget stops after one entry");
+  for (let i = 0; i < 12 && more.some((dir) => fs.existsSync(dir)); i++) {
+    pruneOldSessions(root, "power-pages", Date.now(), { _timeBudgetMs: 0 });
+  }
+  assert.equal(more.filter((dir) => fs.existsSync(dir)).length, 0);
+});
+
+test("a sweep that loses the race to another holder skips quietly", () => {
+  const root = mkTmp();
+  const old = makeSession(root, "power-pages", "old", 15 * DAY_MS);
+  const lock = path.join(pluginLogDir(root, "power-pages"), PRUNE_LOCK_FILE);
+  fs.writeFileSync(lock, "");
+
+  assert.doesNotThrow(() =>
+    appendLocal({ name: "a", data: { pluginName: "power-pages", sessionId: "a" } }, { configDir: root })
+  );
+  assert.ok(fs.existsSync(old), "the sweep is left to the lock holder");
+  assert.ok(fs.existsSync(lock), "another process's lock is not removed");
+
+  // A holder that died leaves a stale lock: it is cleared, and a later sweep runs.
+  const staleTime = new Date(Date.now() - PRUNE_STALE_LOCK_MS - 60 * 1000);
+  fs.utimesSync(lock, staleTime, staleTime);
+  assert.doesNotThrow(() =>
+    appendLocal({ name: "b", data: { pluginName: "power-pages", sessionId: "b" } }, { configDir: root })
+  );
+  appendLocal({ name: "c", data: { pluginName: "power-pages", sessionId: "c" } }, { configDir: root });
+  assert.equal(fs.existsSync(old), false, "the sweep resumes once the stale lock is gone");
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test("two processes sweeping the same plugin at once neither throw nor leave a lock", { timeout: 60000 }, async () => {
+  const root = mkTmp();
+  const old = [];
+  for (let i = 0; i < 150; i++) old.push(makeSession(root, "power-pages", `old-${i}`, 15 * DAY_MS));
+  const fresh = [0, 1, 2, 3, 4].map((i) => makeSession(root, "power-pages", `fresh-${i}`, 0));
+  const script = path.join(root, "race.js");
+  fs.writeFileSync(
+    script,
+    [
+      '"use strict";',
+      "const { pruneOldSessions } = require(" + JSON.stringify(path.join(__dirname, "../lib/local-log")) + ");",
+      "for (let i = 0; i < 20; i++) {",
+      "  pruneOldSessions(" + JSON.stringify(root) + ', "power-pages", Date.now(), { _maxEntries: Infinity, _timeBudgetMs: Infinity });',
+      "}",
+      'process.stdout.write("done");',
+      "",
+    ].join("\n")
+  );
+  const run = () =>
+    new Promise((resolve) => {
+      const child = spawn(process.execPath, [script], { cwd: root });
+      let out = "";
+      let err = "";
+      child.stdout.on("data", (d) => (out += d));
+      child.stderr.on("data", (d) => (err += d));
+      child.on("close", (code) => resolve({ code, out, err }));
+    });
+  const results = await Promise.all([run(), run()]);
+  for (const r of results) {
+    assert.equal(r.code, 0, r.err);
+    assert.equal(r.out, "done");
+  }
+  assert.equal(old.filter((dir) => fs.existsSync(dir)).length, 0, "expired dirs pruned");
+  for (const dir of fresh) assert.ok(fs.existsSync(dir), `${dir} should be kept`);
+  assert.equal(fs.existsSync(path.join(pluginLogDir(root, "power-pages"), PRUNE_LOCK_FILE)), false);
+});
