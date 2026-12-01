@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { runCommandStateTransportCases, runCommandStateVocabularyCases } = require('./helpers/command-state-transport-cases.js');
+const { createHostedRealm } = require('./helpers/hosted-realm.js');
 
 const recorded = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'command-state-transport.json'), 'utf8'));
 
@@ -25,4 +26,19 @@ test('scripts/lib/command-state-transport.js gives every case the recorded answe
 
 test('scripts/lib/command-state-contract.js says the recorded vocabulary', () => {
   assert.deepEqual(JSON.parse(runCommandStateVocabularyCases(require('../../scripts/lib/command-state-contract.js'))), recorded.vocabulary);
+});
+
+test('engine/contract/command-state-contract.js says the recorded vocabulary, and the library re-exports its very values', () => {
+  const engine = require('../contract/command-state-contract.js');
+  assert.deepEqual(JSON.parse(runCommandStateVocabularyCases(engine)), recorded.vocabulary);
+  const lib = require('../../scripts/lib/command-state-contract.js');
+  for (const name of ['BAR_BY_LOCATION', 'UNSUPPORTED_BAR', 'ROW_VERSION', 'REASONS', 'CODE_BY_REASON', 'codeForReasons', 'guidOf', 'CommandStateError']) {
+    assert.equal(lib[name], engine[name], `scripts/lib re-exports the engine's ${name}`);
+  }
+});
+
+test('on the hosting worker\'s bare V8 the engine contract says the recorded vocabulary and reaches for nothing', () => {
+  const hosted = createHostedRealm({ entries: { contract: 'contract/command-state-contract.js' }, helpers: { cases: 'command-state-transport-cases.js' } });
+  assert.deepEqual(JSON.parse(hosted.helpers.cases.runCommandStateVocabularyCases(hosted.engine.contract)), recorded.vocabulary);
+  assert.deepEqual(hosted.trespass(), [], 'the vocabulary reads nothing the hosting worker lacks');
 });
