@@ -371,9 +371,11 @@ function consumerSpecs(L, files, moves) {
 
 // A plugin-relative path written in the text, bounded so 'scripts/lib/a.js' is not part of 'scripts/lib/a.json' or of
 // plugins/pcf/scripts/lib/a.js (pcf's own copy). Before it: a non-path character, or a '/' that follows 'model-apps', '.'
-// or '..' (plugins/model-apps/scripts/…, ./scripts/…, ../scripts/…).
-function pathEdits(text, pairs, { short = false, plugin = 'model-apps', seps = ['/', '\\\\', '\\'] } = {}) {
-  const lead = new RegExp(`(?:^|[^A-Za-z0-9_-])(?:${plugin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|\\.\\.?)$`);
+// or '..' (plugins/model-apps/scripts/…, ./scripts/…, ../scripts/…). In code (`relative: false`) only the plugin's name may
+// lead: '../engine/x.js' there is relative to a base the code chooses (a table it joins to SCRIPTS later), which only
+// codeEdits can prove; read as plugin-relative its tail would be respelled wrong.
+function pathEdits(text, pairs, { short = false, plugin = 'model-apps', seps = ['/', '\\\\', '\\'], relative = true } = {}) {
+  const lead = new RegExp(`(?:^|[^A-Za-z0-9_-])(?:${plugin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${relative ? '|\\.\\.?' : ''})$`);
   const edits = [];
   for (const [from, to] of pairs) {
     for (const sep of seps) {
@@ -516,7 +518,7 @@ function planRewrites(L, moves) {
     const unproven = [];
     const edits = js ? codeEdits(before, path.resolve(abs), to, moves, { consumers, unproven }) : [];
     // In code a backslash path is never rewritten (its escaping is the code's own business): it is left to the residue list.
-    const textEdits = [...pathEdits(before, rootPairs, { plugin: L.plugin, seps: js ? ['/'] : undefined }), ...(/\.md$/i.test(abs) ? pathEdits(before, shortPairs, { short: true, plugin: L.plugin }) : [])];
+    const textEdits = [...pathEdits(before, rootPairs, { plugin: L.plugin, ...(js ? { seps: ['/'], relative: false } : {}) }), ...(/\.md$/i.test(abs) ? pathEdits(before, shortPairs, { short: true, plugin: L.plugin }) : [])];
     const after = edits.length || textEdits.length ? applyEdits(before, [...edits, ...textEdits]) : before;
     const rel = abs.startsWith(L.pluginRoot + path.sep) ? relOf(L, abs) : posix(path.relative(L.repoRoot, abs));
     const stale = pairs.length ? residue(after, rel, pairs, rooted, L.plugin, { js }) : [];

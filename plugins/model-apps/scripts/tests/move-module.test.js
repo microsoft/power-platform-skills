@@ -297,6 +297,22 @@ test('a rewrite whose target would not exist after the move is not made: a folde
   assert.deepEqual(r.residue.filter((x) => x.file === 'scripts/lib/state/x.js').map((x) => x.line), [1], 'listed under the path it was planned at');
 });
 
+test('in code, a path after ./ or ../ is relative to a base the code chooses, not plugin-relative: listed, never respelled', () => {
+  // The shape that broke a move back: a table of paths the test later joins to SCRIPTS ('../engine/support/a.js' is
+  // engine/support/a.js from scripts/). Reading its tail as plugin-relative made it '../scripts/lib/a.js'.
+  const { root, L } = tree({
+    ...FILES,
+    'plugins/model-apps/scripts/tests/table.test.js': "const FILES = ['../engine/support/a.js', 'lib/c.js'];\nconst ALSO = './engine/support/a.js';\nmodule.exports = { FILES, ALSO };\n",
+  });
+  const r = mover.moveBatch(L, [['scripts/lib/a.js', 'engine/support/a.js']], { unit: 'U99', git: false });
+  assert.equal(r.ok, true, r.report.join('\n'));
+  const before = read(root, 'plugins/model-apps/scripts/tests/table.test.js');
+  const back = mover.moveBatch(L, [['engine/support/a.js', 'scripts/lib/a.js']], { unit: 'U99', git: false });
+  assert.equal(back.ok, true, back.report.join('\n'));
+  assert.equal(read(root, 'plugins/model-apps/scripts/tests/table.test.js'), before, 'the strings stay as written');
+  assert.deepEqual(back.residue.filter((x) => x.file === 'scripts/tests/table.test.js').map((x) => x.line), [1, 2], 'and are listed for a hand edit');
+});
+
 test('backslash paths: a doubled separator is read past its whole width in text, and never rewritten in code; a stand-in on the right of !== follows', () => {
   const { root, L } = tree({
     ...FILES,
