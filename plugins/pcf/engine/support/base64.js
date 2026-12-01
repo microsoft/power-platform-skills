@@ -48,23 +48,47 @@ function sextet(c) {
   return -1;
 }
 
+// The text is built a bounded chunk at a time: CHUNK input bytes become one string of character codes (String.fromCharCode over a
+// fixed work array), appended to the result. Memory is the output and one chunk's work area, whatever the input's size. Building a
+// string per three bytes and joining them at the end held about seventeen times the input on the heap (a solution package is
+// megabytes). CHUNK is a multiple of three, so only the last chunk can end in a partial group, and its codes stay well under any
+// engine's argument limit for fromCharCode.apply. The work area is a plain Array, never a typed array: a helper consults no
+// typed-array prototype member once loaded (support-byte-inputs.test.js), and apply reads an array's own length.
+const CHUNK = 3 * 4096;
+
 function encode(input, alphabet, pad) {
   const { view: bytes, length } = bytesView(input, 'the bytes to encode');
-  const parts = [];
-  let i = 0;
-  for (; i + 2 < length; i += 3) {
-    const v = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
-    parts.push(alphabet[v >> 18] + alphabet[(v >> 12) & 63] + alphabet[(v >> 6) & 63] + alphabet[v & 63]);
+  const codes = Array.from(alphabet, (c) => c.charCodeAt(0));
+  const work = [];
+  let text = '';
+  for (let from = 0; from < length; from += CHUNK) {
+    const to = Math.min(length, from + CHUNK);
+    let n = 0;
+    let i = from;
+    for (; i + 2 < to; i += 3) {
+      const v = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
+      work[n++] = codes[v >> 18];
+      work[n++] = codes[(v >> 12) & 63];
+      work[n++] = codes[(v >> 6) & 63];
+      work[n++] = codes[v & 63];
+    }
+    const rest = to - i;
+    if (rest === 1) {
+      const v = bytes[i] << 16;
+      work[n++] = codes[v >> 18];
+      work[n++] = codes[(v >> 12) & 63];
+      if (pad) { work[n++] = EQUALS; work[n++] = EQUALS; }
+    } else if (rest === 2) {
+      const v = (bytes[i] << 16) | (bytes[i + 1] << 8);
+      work[n++] = codes[v >> 18];
+      work[n++] = codes[(v >> 12) & 63];
+      work[n++] = codes[(v >> 6) & 63];
+      if (pad) work[n++] = EQUALS;
+    }
+    work.length = n;
+    text += String.fromCharCode.apply(null, work);
   }
-  const rest = length - i;
-  if (rest === 1) {
-    const v = bytes[i] << 16;
-    parts.push(alphabet[v >> 18] + alphabet[(v >> 12) & 63] + (pad ? '==' : ''));
-  } else if (rest === 2) {
-    const v = (bytes[i] << 16) | (bytes[i + 1] << 8);
-    parts.push(alphabet[v >> 18] + alphabet[(v >> 12) & 63] + alphabet[(v >> 6) & 63] + (pad ? '=' : ''));
-  }
-  return parts.join('');
+  return text;
 }
 
 // Node's forgiving decode (the rules above), shared by both names.
