@@ -37,6 +37,8 @@ const SUPPORT_CODES = Object.freeze({
   QUOTA_EXCEEDED: 'SUPPORT_QUOTA_EXCEEDED',
   // url-facts: a host's parse answered something that is not the facts object (or null) the contract names.
   BAD_URL_FACTS: 'SUPPORT_BAD_URL_FACTS',
+  // required-port: a pure half made (or entered) without a port it needs; details.port names it. Nothing was called.
+  MISSING_PORT: 'SUPPORT_MISSING_PORT',
 });
 
 const KNOWN_CODES = Object.freeze(Object.values(SUPPORT_CODES));
