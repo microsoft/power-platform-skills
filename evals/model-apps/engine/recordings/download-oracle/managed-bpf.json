@@ -123,9 +123,10 @@
     "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value%20eq%2000000000-0000-4000-8000-000000000878%20and%20componenttype%20eq%2070 [h1]",
     "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms?$select=formid,name,type,objecttypecode&$filter=formid%20eq%2000000000-0000-4000-8000-0000000008d2 [h1]",
     "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode%20eq%20%27contoso_item%27%20and%20type%20eq%202 [h1]",
-    "GET https://contoso.crm.dynamics.com/api/data/v9.0/workflows(76cc3697-6534-5118-8bd9-2b924d32d1b7)?$select=workflowid%2Cname%2Cuniquename%2Cdescription%2Cprimaryentity%2Cstatecode%2Cstatuscode%2Ccategory%2Ctype%2Cbusinessprocesstype%2Cprocessorder%2Cxaml%2Cclientdata [h1]"
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/workflows(76cc3697-6534-5118-8bd9-2b924d32d1b7)?$select=workflowid%2Cname%2Cuniquename%2Cdescription%2Cprimaryentity%2Cstatecode%2Cstatuscode%2Ccategory%2Ctype%2Cbusinessprocesstype%2Cprocessorder%2Cxaml%2Cclientdata [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_itemflow')?$select=LogicalName,IsBPFEntity,Privileges [h2]"
   ],
   "sockets": [
-    "69 × adapter GET contoso.crm.dynamics.com"
+    "70 × adapter GET contoso.crm.dynamics.com"
   ]
 }

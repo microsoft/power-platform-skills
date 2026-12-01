@@ -453,12 +453,48 @@ function recordDifferences(record, golden, { before, platform = process.platform
 //                overflow case's 258 receipts: the built one and 257 of other apps) is NOT one: the command line's listing has its
 //                own, far higher, bounds (host/node-command-run.js LOCAL_RECORD_LIMITS), so it plans as the older plan did; past
 //                those bounds is a declared pair of the command line's (teardown-plan-command-pairs.test.js).
+//   manifest-last (every case whose plan deletes the page manifest) the plugin's SDK guards its deletes, and on such an SDK the
+//                page manifest is moved after the last step (engine/teardown/run-guard.js planFor), so it is deleted only by a run no
+//                survivor stopped: its label leaves the web-resources section, a section of its own is printed after the last one, and
+//                the steps are numbered again. The older plan deleted it among the web resources.
 const PAGES_STEP = 'generative pages proven for this app';
 const WORKSPACE_PREFIX = '<work>/app/.maker-workspace/';
 const ALIAS = /^app\/\.maker-workspace\/(PAGE-OWNERSHIP\.created\.[0-9a-f]{64}\.json)$/;
+const MANIFEST_LABEL = /^web resource \S+ \(page manifest\)$/;
 const APPROVED = Object.freeze(Object.fromEntries(Object.keys(CASES).map((name) => [name, Object.freeze(['scratch',
   ...(['malformed-receipt', 'misnamed-receipt'].includes(name) ? ['record-name'] : []),
-  ...(name === 'alias-receipt' ? ['refused'] : [])])])));
+  ...(name === 'alias-receipt' ? ['refused'] : []),
+  ...(name === 'invalid-spec' ? [] : ['manifest-last'])])])));
+
+// The page manifest moved after the last step, in both streams. The progress stream prints each step under its phase's section,
+// a blank line before every section but the first:
+//   <blank line>
+//   ▶ web-resources
+//     [25/27] ▢ web resource contoso_kitchensink_pagemanifest (page manifest)
+// so the manifest's line leaves its section (and the section, were it left empty), a web-resources section holding it alone is
+// printed after the last step's line (before an error count, when the run ends with one), and every `[i/N]` is numbered again in
+// order. Null when the golden's plan has no page manifest.
+function manifestLast(stdout, stderr) {
+  const said = JSON.parse(stdout);
+  const label = said.plan.find((l) => MANIFEST_LABEL.test(l));
+  if (label === undefined) return null;
+  const step = /^ {2}\[\d+\/\d+\] ▢ (.*)$/;
+  const lines = stderr.split('\n');
+  const at = lines.findIndex((l) => step.test(l) && step.exec(l)[1] === label);
+  assert.ok(at > 0 && lines.findIndex((l, i) => i > at && step.test(l) && step.exec(l)[1] === label) < 0, 'the page manifest is printed once');
+  const own = lines[at];
+  lines.splice(at, 1);
+  if (/^▶ /.test(lines[at - 1]) && !step.test(lines[at] || '') && lines[at - 2] === '') lines.splice(at - 2, 2);
+  let last = -1;
+  lines.forEach((l, i) => { if (step.test(l)) last = i; });
+  lines.splice(last + 1, 0, '', '▶ web-resources', own);
+  let n = 0;
+  const renumbered = lines.map((l) => (step.test(l) ? l.replace(/\[\d+\//, () => `[${n += 1}/`) : l));
+  return {
+    stdout: `${JSON.stringify({ ...said, plan: [...said.plan.filter((l) => l !== label), label] })}\n`,
+    stderr: renumbered.join('\n'),
+  };
+}
 
 // Why a refused case's preview fails, from its golden: the one aliased receipt name its workspace holds.
 function refusedWhy(name, golden) {
@@ -477,19 +513,24 @@ function approvedRecord(name, golden) {
     record.stdout = golden.stdout.split(WORKSPACE_PREFIX).join('');
     record.stderr = golden.stderr.split(WORKSPACE_PREFIX).join('');
   }
+  if (differences.includes('manifest-last')) {
+    const moved = manifestLast(record.stdout, record.stderr);
+    assert.ok(moved, `${name}: the golden's plan deletes the page manifest`);
+    Object.assign(record, moved);
+  }
   if (differences.includes('refused')) {
     const why = refusedWhy(name, golden);
-    const said = JSON.parse(golden.stdout);
+    const said = JSON.parse(record.stdout);
     assert.equal(said.ok, true, `${name}: the older plan read past it`);
     const at = said.plan.findIndex((label) => label.startsWith(PAGES_STEP));
     assert.ok(at >= 0, `${name}: the plan has a pages step`);
     const failed = `${PAGES_STEP} (page discovery failed: ${why})`;
     const line = (label) => `] ▢ ${label}\n`;
-    assert.equal(golden.stderr.split(line(said.plan[at])).length, 2, `${name}: the pages step's line is printed once`);
+    assert.equal(record.stderr.split(line(said.plan[at])).length, 2, `${name}: the pages step's line is printed once`);
     Object.assign(record, {
       exit: 1,
       stdout: `${JSON.stringify({ ok: false, dryRun: true, plan: said.plan.map((label, i) => (i === at ? failed : label)), errors: [{ step: PAGES_STEP, message: why }] })}\n`,
-      stderr: `${golden.stderr.split(line(said.plan[at])).join(line(failed))}Operation completed with 1 error(s); see stdout JSON\n`,
+      stderr: `${record.stderr.split(line(said.plan[at])).join(line(failed))}Operation completed with 1 error(s); see stdout JSON\n`,
       headerSets: {},
       requests: [],
       sockets: [],

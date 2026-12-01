@@ -54,7 +54,7 @@
     "message": "The theme was saved, but it could not be added to the solution."
   },
   "APP_THEME_NOT_RESOLVED": {
-    "message": "The app was published, but the platform does not resolve the expected theme for it."
+    "message": "The theme setting was saved, but after the publish another writer changed it, or the call stopped before its result was confirmed."
   },
   "APP_THEME_NOT_SAVED": {
     "message": "The theme was not saved."
@@ -84,6 +84,9 @@
   },
   "ARTIFACT_DELETE_NO_ETAG": {
     "message": "No concurrency token is held for the artifact, so the delete cannot be conditional."
+  },
+  "ARTIFACT_DELETE_UNVERIFIABLE": {
+    "message": "The delete could only be made atomic and conditional through a change set the injected HttpClient cannot send, so the SDK refused it before any request."
   },
   "ARTIFACT_IN_USE": {
     "message": "The artifact is still used by other components."
@@ -266,7 +269,7 @@
     "message": "One or more views were saved, but their publication failed or could not be confirmed."
   },
   "ENVIRONMENT_LANGUAGES_UNREADABLE": {
-    "message": "The org languages, or the base language a schema call selected, could not be read."
+    "message": "The org languages, the base language a schema call selected, or the language of a form control label defaulted from its column, could not be read."
   },
   "ENVIRONMENT_VARIABLE_DELETE_NOT_ATOMIC": {
     "message": "The injected HttpClient cannot delete the variable and its value atomically."
@@ -368,7 +371,7 @@
     "message": "The artifact could not be read completely."
   },
   "INVALID_ARGUMENT": {
-    "message": "An argument or an observed value is invalid."
+    "message": "An argument or an observed value is invalid. A security role refused this way is not the caller's own (no SDK marker, managed, or created or last modified by another identity): use another name, or remove that role by hand."
   },
   "INVALID_JSON_POINTER": {
     "message": "The JSON pointer is not valid."
@@ -439,8 +442,14 @@
   "PUSH_PREPARATION_STALE": {
     "message": "The local artifact or its version changed after the push was prepared; prepare it again."
   },
+  "PUSH_PREPARATION_UNGUARDED": {
+    "message": "Preparing this push must store an identity the SDK assigned, and the workspace store has no conditional write (replaceTextIf) to store it without risking a save made meanwhile."
+  },
   "PUSH_PREPARATION_USED": {
     "message": "This push preparation was already sent; prepare the push again to send another."
+  },
+  "PUSH_SAVED_NOT_RECORDED": {
+    "message": "The write was saved, but the workspace could not record it; fetch the artifact again before the next push."
   },
   "READ_RESOURCE_INCOMPLETE": {
     "message": "A Discovery read stopped before its last page; no partial list was returned."
@@ -460,6 +469,9 @@
   },
   "ROW_SUMMARY_TEMPLATE_NOT_FOUND": {
     "message": "This org has no AI template for a row summary."
+  },
+  "SDK_OPERATION_STOPPED": {
+    "message": "The host stopped further SDK work."
   },
   "SESSION_DISPOSED": {
     "message": "The authoring session was disposed; create a new session."
@@ -497,6 +509,9 @@
   "TABLE_HAS_BUSINESS_RULES": {
     "message": "The table still has business rules, so it was not deleted; remove each definition, then each activation, first."
   },
+  "TABLE_METADATA_MALFORMED": {
+    "message": "The table metadata answered a name or a choice value that is not well formed, so it was not used."
+  },
   "TABLE_METADATA_NOT_VISIBLE": {
     "message": "The table was created, but its metadata was not readable after repeated attempts; do not run the create again."
   },
@@ -511,7 +526,7 @@
     "message": "The artifact failed validation."
   },
   "VERSION_CONFLICT": {
-    "message": "Another writer changed the artifact since it was read. Fetch it again and re-apply the change."
+    "message": "Another writer changed the artifact since it was read, or the copy names a child row the artifact on the server does not hold. Fetch it again and re-apply the change. A security role delete refused this way found the role changed after its ownership read: call it again, and it checks ownership on the current row."
   },
   "WEB_RESOURCE_UNVERIFIED": {
     "message": "The web resource was written, but the write could not be verified."
@@ -521,6 +536,12 @@
   },
   "WORKFLOW_KIND_MISMATCH": {
     "message": "The workflow is of another kind than requested."
+  },
+  "WORKSPACE_BASELINE_CORRUPT": {
+    "message": "The workspace baseline record is missing or corrupt; preserve local edits and refetch with overwrite, or clean the workspace."
+  },
+  "WORKSPACE_MANIFEST_NOT_RECORDED": {
+    "message": "Workspace files changed, but their manifest update could not be confirmed."
   },
   "WORKSPACE_NOT_INITIALIZED": {
     "message": "The workspace is not initialized; call initWorkspace first."

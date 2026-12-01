@@ -146,6 +146,12 @@ async function readLookupMetadata(sdk, tables) {
       // Only a 404 of that read, for this table, is the table's absence (missingTableOf reads the error's statusCode and url, never the
       // platform's words, as `genpage.js types` does); any other failure — another status, a request below the table, a transport failure
       // or a missing token (the SDK's statusCode 0) — keeps the SDK's own code.
+      // The newer SDK checks the shape of the metadata it read and refuses a value that is not well formed (a non-string target,
+      // column name, logical name or primary id) as TABLE_METADATA_MALFORMED, e.g.
+      //   "The metadata of table 'opportunity' answered a value at attributes[0].targets[1] that is not well formed, so it was not used."
+      // That is the same fault this module reports as LOOKUP_METADATA_INCOMPLETE when it finds it itself, and the CLI documents only
+      // its own codes, so it keeps one code for one fault whichever layer caught it.
+      if (err && err.code === 'TABLE_METADATA_MALFORMED') throw lookupError('LOOKUP_METADATA_INCOMPLETE', `${table}: ${err.message}`);
       if (missingTableOf(err, [table]) === null) throw err;
       throw lookupError('LOOKUP_TABLE_NOT_FOUND', `${table}: the environment has no table with this logical name — ${err.message}`);
     }

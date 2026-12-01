@@ -25,7 +25,9 @@ const spec = (columns = ['contoso_name', 'contoso_status']) => org.spec({ minimu
 const json = (statusCode, body, headers = {}) => ({ statusCode, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
 const refusal = (code, after) => json(429, { error: { code, message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } }, { 'retry-after': after });
 // Six refusals, each code in either case, each wait taken: the transport's six sends all refused. Or one whose wait the run declines.
-const SIX = [refusal('0x80072322', '0'), refusal('0x80072321', '0'), refusal('0X80072326', '0'), refusal('0x80072322', '0'), refusal('0x80072321', '0'), refusal('0x80072326', '0')];
+// The wait asked must be positive: a typed SDK's write is sent again only after a service protection refusal that asked for one
+// (engine/transport/answer-evidence.js refusedUnstarted), so a '0' would end the run at the first refusal.
+const SIX = [refusal('0x80072322', '1'), refusal('0x80072321', '1'), refusal('0X80072326', '1'), refusal('0x80072322', '1'), refusal('0x80072321', '1'), refusal('0x80072326', '1')];
 const LONG = [refusal('0x80072322', '3600')];
 const isCreate = (req) => req.method === 'POST' && /\/savedqueries(\?|$)/.test(req.url);
 const creates = (wire) => wire.filter(isCreate);
@@ -134,7 +136,7 @@ test('a declared view create the service protection limits refused once and then
     const fine = await refused(route, [], healthy);
     assert.deepStrictEqual([fine.run.exit, fine.sent.length, healthy], [0, 1, [0]], `${route}: a healthy create: ${fine.run.stderr.slice(-2500)}`);
     const notes = [];
-    const { folder, orgOf, run, sent, id } = await refused(route, [refusal('0x80072322', '0')], notes);
+    const { folder, orgOf, run, sent, id } = await refused(route, [refusal('0x80072322', '1')], notes);
     assert.deepStrictEqual(notes, [0, 1], `${route}: the refused send noted not started before the re-send`);
     assert.strictEqual(run.exit, 0, `${route}: ${run.stderr.slice(-2500)}`);
     assert.strictEqual(sent.length, 2, `${route}: the refused create and its one re-send`);
@@ -270,8 +272,12 @@ test('a declared view create whose answer does not prove it refused stops on eit
 
 // Two declared views built side by side, the service protection limits refusing every send of one or of both. Each refusal is noted on the
 // window of the view it refused, never on its sibling's. Today's route builds a table's views at once and counts every write on every window
-// open when it leaves (managed-feature-contract.js), so a sibling's own sends keep the refused view's attempt possibly sent there: it stops with
-// the kept-draft advice and records nothing. The engine's views each count only their own lineage's sends, so its refusal is proved.
+// open when it leaves (managed-feature-contract.js), so a sibling's create sent while the refused view's sends are still going would keep that
+// attempt possibly sent. The SDK no longer lets one leave then: before a create, the build reads what the workspace holds at its id
+// (lib/creates-local.js readLocalCreateState), and the SDK's listArtifacts checks each listed view for unsaved edits under that view's own
+// artifact lock, so a listing never reads a view part way through its push. That is the lock a push holds through all of its sends
+// and retries. The sibling's create therefore waits for the refused view's push to settle, nothing of it is counted there, and the refusal is
+// proved on both routes. The engine's views each count only their own lineage's sends, so it was proved there before as well.
 test('a refused declared view create beside another credits only its own attempt on either route: a healthy sibling is created, a refused one keeps its own notes', async () => {
   const app = org.spec({ minimumPluginVersion: '2.21.0', createIdentity: 'stable-v1', entities: [PROJECT], views: [
     { entity: 'contoso_project', name: 'All Projects', reconcile: 'declared', columns: ['contoso_name'] },
@@ -282,17 +288,15 @@ test('a refused declared view create beside another credits only its own attempt
       const folder = appFolder(app);
       const orgOf = org.makeOrg();
       const left = { 'Open Projects': [...SIX], 'All Projects': both ? [...SIX] : [] };
-      // Today's route builds the two views at once, so whether the sibling's create leaves while the refused view's window is open is
-      // the scheduler's to decide: where it left before that window opened (seen on macOS), nothing of the sibling's was counted there
-      // and the refusal was proved. The overlap this test is about is pinned instead: the sibling goes on past its lookup by name only
-      // once the refused view's first create has left (its window is open), and that view's last refusal waits for the sibling's create.
+      // Today's route builds the two views at once. The sibling goes on past its lookup by name only once the refused view's first create
+      // has left (its window is open), so its create is planned while that window is open; the SDK's lock (above) then holds it until the
+      // refused view's push has settled. A refusal that waited for the sibling's create would never be answered, so none does.
       const overlap = route === 'today' && !both ? arrivals() : null;
       const run = await build(route, { app, folder, orgOf, answer: async (req) => {
         const name = isCreate(req) ? JSON.parse(req.body).name : null;
         if (overlap) {
           if (name) overlap.see(name);
           if (req.method === 'GET' && decodeURIComponent(req.url).includes("name eq 'All Projects'")) await overlap.until('Open Projects');
-          if (name === 'Open Projects' && left[name].length === 1) await overlap.until('All Projects');
         }
         return name && left[name].length ? left[name].shift() : null;
       } });
@@ -305,12 +309,19 @@ test('a refused declared view create beside another credits only its own attempt
       const id = sends('Open Projects')[0].savedqueryid;
       assert.deepStrictEqual([sends('Open Projects').length, sends('All Projects').length, store.attempts.map((a) => a.key)], [6, 1, [KEY]], `${at}: ${run.stderr.slice(-2500)}`);
       assert.ok(store.groups.some((g) => g.family === 'view' && g.key === 'contoso_project/All Projects' && g.records[0].origin === 'created'), `${at}: the sibling bound as created`);
-      if (route === 'engine') assert.deepStrictEqual([run.stderr.includes(DEFINITE(id)), store.attempts[0].sendWindow.possible, companion(folder).length], [true, 0, 1], `${at}: proved: ${run.stderr.slice(-2500)}`);
-      else assert.deepStrictEqual([/create-local-draft-kept/.test(run.stderr), run.stderr.includes('view-create-rate-limited'), store.attempts[0].sendWindow.possible > 0, companion(folder)], [true, false, true, []], `${at}: not proved: ${run.stderr.slice(-2500)}`);
-      // Proved or not, the stop never says both that no attempt created the row and that the create may have reached the server.
-      const said = `${run.stderr}\n${run.log}`;
-      assert.doesNotMatch(said, route === 'engine' ? /may still have reached the server/ : /no attempt created the row/i, `${at}: ${said.slice(-2500)}`);
-      if (route === 'today') assert.match(said, /view-write-unknown — The create of view 'contoso_project\/Open Projects' returned HTTP 429 \(Too Many Requests\)\. That answer does not confirm whether the row at .* was created\./, `${at}`);
+      if (route === 'today') assert.ok(sent.findIndex((b) => b.name === 'All Projects') > sent.map((b) => b.name).lastIndexOf('Open Projects'), `${at}: the sibling's create left after the refused view's last: ${sent.map((b) => b.name)}`);
+      // Proved on both routes: the definite line, and the refusal recorded beside the store. Today's window can still count the
+      // sibling's writes sent once the lock is released, before that window closes (the engine counts only its own lineage's sends).
+      // Those are accepted, not a leak: the newer SDK lists the workspace's views under each view's own read lock (reached through
+      // creates-local.js listArtifacts), so the sibling's create waits for the refused view's window and can land inside it. How
+      // many of the sibling's two writes land there is timing (2 when the file runs alone), so the test holds the verdict,
+      // "proved", and on today's route only that no more than the sibling's two writes were counted.
+      const possible = store.attempts[0].sendWindow.possible;
+      assert.deepStrictEqual([run.stderr.includes(DEFINITE(id)), companion(folder).length], [true, 1], `${at}: proved: ${run.stderr.slice(-2500)}`);
+      if (route === 'engine') assert.equal(possible, 0, `${at}: the engine counts only its own lineage's sends`);
+      else assert.ok(Number.isInteger(possible) && possible >= 0 && possible <= 2, `${at}: at most the sibling's two writes counted: ${possible}`);
+      // The stop never says both that no attempt created the row and that the create may have reached the server.
+      assert.doesNotMatch(`${run.stderr}\n${run.log}`, /may still have reached the server/, `${at}: ${run.stderr.slice(-2500)}`);
     }
   }
 });

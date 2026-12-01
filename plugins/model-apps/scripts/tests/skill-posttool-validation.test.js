@@ -27,32 +27,38 @@ function mkTemp() {
   return dir;
 }
 
+// Each staged file's folder is made with it, so a module moved to a new folder is staged where its path now says, with no edit here.
+function copy(from, to) {
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.copyFileSync(from, to);
+}
+
 function stagePlugin() {
   const root = mkTemp();
   fs.mkdirSync(path.join(root, "hooks"), { recursive: true });
   fs.mkdirSync(path.join(root, "scripts", "lib"), { recursive: true });
-  fs.copyFileSync(REAL_HOOK, path.join(root, "hooks", "run-skill-posttool-validation.js"));
-  fs.copyFileSync(
+  copy(REAL_HOOK, path.join(root, "hooks", "run-skill-posttool-validation.js"));
+  copy(
     path.join(PLUGIN_ROOT, "scripts", "lib", "modelapps-hook-utils.js"),
     path.join(root, "scripts", "lib", "modelapps-hook-utils.js")
   );
-  fs.copyFileSync(
+  copy(
     path.join(PLUGIN_ROOT, "scripts", "lib", "utf8-stream.js"),
     path.join(root, "scripts", "lib", "utf8-stream.js")
   );
-  fs.copyFileSync(
+  copy(
     path.join(PLUGIN_ROOT, "scripts", "lib", "output-redaction.js"),
     path.join(root, "scripts", "lib", "output-redaction.js")
   );
   // output-redaction.js takes its list of the texts of a token from the engine's scrubber.
   fs.mkdirSync(path.join(root, "engine", "support"), { recursive: true });
-  fs.copyFileSync(
+  copy(
     path.join(PLUGIN_ROOT, "engine", "support", "token-scrub.js"),
     path.join(root, "engine", "support", "token-scrub.js")
   );
   // ...and its guard of a storage's writes from the engine's stored-text scrub.
   fs.mkdirSync(path.join(root, "engine", "transport"), { recursive: true });
-  fs.copyFileSync(
+  copy(
     path.join(PLUGIN_ROOT, "engine", "transport", "stored-text-scrub.js"),
     path.join(root, "engine", "transport", "stored-text-scrub.js")
   );

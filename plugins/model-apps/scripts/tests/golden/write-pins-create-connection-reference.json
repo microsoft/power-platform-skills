@@ -386,7 +386,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "Create connection reference contoso_weather failed: the outcome is unknown (create-outcome-unknown, CONNECTION_ERROR). The write may have been saved as connectionreferences(<new id>). Check the environment for connection reference contoso_weather before running this again.\n",
+    "stderr": "Create connection reference contoso_weather failed: the outcome is unknown (create-outcome-unknown, PUSH_OUTCOME_UNKNOWN). The write may have been saved as connectionreferences(<new id>). Check the environment for connection reference contoso_weather before running this again.\n",
     "files": {},
     "requests": [
       {

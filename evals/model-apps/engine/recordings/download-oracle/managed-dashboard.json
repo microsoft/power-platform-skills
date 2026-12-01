@@ -121,9 +121,11 @@
     "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value%20eq%2000000000-0000-4000-8000-000000000878%20and%20componenttype%20eq%2070 [h1]",
     "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms?$select=formid,name,type,objecttypecode&$filter=formid%20eq%2000000000-0000-4000-8000-0000000008d2 [h1]",
     "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode%20eq%20%27contoso_item%27%20and%20type%20eq%202 [h1]",
-    "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(7802f7a5-9ea6-5169-8b6f-9a58b090f0e7)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid%2Cname%2Cdescription%2Cformxml%2Ctype%2Cobjecttypecode%2Cistabletenabled%2Ciscustomizable%2Ccomponentstate%2Cversionnumber [h1]"
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(7802f7a5-9ea6-5169-8b6f-9a58b090f0e7)?$select=formid [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(7802f7a5-9ea6-5169-8b6f-9a58b090f0e7)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid%2Cname%2Cdescription%2Cformxml%2Ctype%2Cobjecttypecode%2Cistabletenabled%2Ciscustomizable%2Ccomponentstate%2Cversionnumber [h1]",
+    "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(7802f7a5-9ea6-5169-8b6f-9a58b090f0e7)?$select=formid [h1]"
   ],
   "sockets": [
-    "67 × adapter GET contoso.crm.dynamics.com"
+    "69 × adapter GET contoso.crm.dynamics.com"
   ]
 }

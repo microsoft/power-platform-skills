@@ -568,11 +568,15 @@ test('REAL BUNDLE: the embed round-trips through the SDK — the port\'s ids per
     assert.strictEqual(h.writes.length, writesBefore, 'the refused push wrote nothing');
     assert.ok(pageChecks.some((url) => url.includes(guid(44))), 'the refusal came from the SDK checking the page');
 
-    // A PATCH whose answer is lost: the failure propagates, and nothing is reported saved.
+    // A PATCH whose answer is lost: the failure propagates, and nothing is reported saved. The SDK cannot tell whether the write stood,
+    // so it is the outcome-unknown refusal (never sent again), and the transport's own failure is the cause beneath it.
     pagesInEnv.add(guid(44));
     losePatchAnswer = true;
+    const patchesBefore = h.writes.filter((w) => w.method === 'patch').length;
+    const causes = (e) => (e ? [e, ...causes(e.cause)] : []);
     await assert.rejects(run([{ ...EMBED, page: 'case-notes', after: 'new_name', inputData: { mode: 'full' } }, { key: 'third', page: 'case-third', tab: 'tab_general', section: 'section_general' }], { 'case-notes': OTHER_PAGE, 'case-third': guid(44) }),
-      (e) => /socket hang up/.test(e.message));
+      (e) => e.code === 'PUSH_OUTCOME_UNKNOWN' && e.transient === false && causes(e).some((c) => /socket hang up/.test(c.message)));
+    assert.strictEqual(h.writes.filter((w) => w.method === 'patch').length, patchesBefore + 1, 'the write whose answer was lost is sent once');
   } finally {
     h.cleanup();
   }

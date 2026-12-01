@@ -29,7 +29,9 @@ const BUILDS = planBuilds(path.join(ROOT, 'builds'));
 
 const API = `${ORG}/api/data/v9.0`;
 const PAGES_STEP = 'generative pages proven for this app';
-const PAGE = '00000000-0000-4000-8000-000000000b44';
+// The kitchen page's id in the seeded GUID stream (helpers/download-oracle.js): b41 since the SDK derives a new dashboard tile's cell and
+// control ids instead of minting them, three fewer GUIDs before it.
+const PAGE = '00000000-0000-4000-8000-000000000b41';
 const PAGE_NAME = 'Kitchen Page';
 const FORM_SELECT = '$select=formid,objecttypecode,name,type,formxml';
 const PUBLISHED_FORMS = `${API}/systemforms?${FORM_SELECT}`;
