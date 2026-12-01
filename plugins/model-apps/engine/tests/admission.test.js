@@ -833,7 +833,7 @@ test('a hosted engine that does not bind the legacy delegates is not offered an 
   assert.equal(noFiles.error.details.capability, 'files');
   // A host that says it binds them is offered both, and the command line's profile is offered them without saying so.
   const declaring = createEngine(untouchable(), { profile: 'hosting', capabilities: ['files', 'environment', 'legacy'], services: SERVICES });
-  assert.deepEqual(ids(declaring).filter((id) => id.startsWith('app.')), ['app.plan', 'app.verify']);
+  assert.deepEqual(ids(declaring).filter((id) => id.startsWith('app.')), ['app.plan', 'app.verify', 'app.list']);
   assert.deepEqual(declaring.describe().capabilities, ['files', 'environment'], 'the delegates are not listed as a capability of the host');
   const local = createEngine(untouchable(), { profile: 'local', capabilities: ['files', 'environment'], services: SERVICES });
   assert.ok(ids(local).includes('app.plan') && ids(local).includes('app.verify'));
