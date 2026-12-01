@@ -117,6 +117,7 @@ function tokenize(src) {
     const startLine = line;
     if (c === '"' || c === "'") {
       let text = '';
+      const start = i;
       i++;
       while (i < n && src[i] !== c) {
         if (src[i] === '\\') { if (src[i + 1] === '\n') line++; text += src.slice(i, i + 2); i += 2; continue; }
@@ -124,7 +125,9 @@ function tokenize(src) {
         text += src[i++];
       }
       i++;
-      push('string', text, startLine);
+      // start and end are the offsets of the quotes, so a tool that rewrites a path in place (move-module.js) can
+      // splice the source without re-parsing it.
+      push('string', text, startLine, { start, end: i, quote: c });
       continue;
     }
     if (c === '`') { i++; readTemplateChunk(startLine, true); continue; }
@@ -602,21 +605,41 @@ function checkEngineLayers(pluginRoot = PLUGIN_ROOT) {
   const violations = [];
   for (const abs of listSources(engineRoot, ENGINE_SKIP_DIRS)) {
     const file = toPosix(path.relative(pluginRoot, abs));
-    const layerOf = (p) => {
-      const parts = toPosix(path.relative(engineRoot, p)).split('/');
-      return parts.length > 1 ? parts[0] : '(engine root)';
-    };
-    const layer = layerOf(abs);
+    const parts = toPosix(path.relative(engineRoot, abs)).split('/');
+    const layer = parts.length > 1 ? parts[0] : '(engine root)';
+    const inEngine = (target) => !path.relative(engineRoot, target).startsWith('..') && !path.isAbsolute(path.relative(engineRoot, target));
+    violations.push(...engineFileFindings(fs.readFileSync(abs, 'utf8'), {
+      file,
+      layer,
+      // Resolve to the file Node would load, so `require('../contract')` lands in contract/index.js, not in a
+      // folder that looks like the engine root.
+      resolveTarget: (spec) => resolveRelative(abs, spec) || path.resolve(path.dirname(abs), spec),
+      inEngine,
+      sdk,
+    }));
+  }
+  violations.push(...internalFactoryRequires(pluginRoot));
+  return violations;
+}
+
+/**
+ * The engine file rule for one file's source: what checkEngineLayers reports for it. `resolveTarget(spec)` is the absolute
+ * file a relative require loads, `inEngine(target)` whether that file is (or, for a planned move, will be) inside engine/,
+ * and `layer` the engine folder the file is (or will be) in. scripts/tests/helpers/move-module.js --check runs it on a module
+ * still at its library path, with `inEngine` reading the planned moves, so a builder learns what is left to purify before
+ * the move, by the same rule the move will then be held to.
+ * @returns {{ file: string, line: number, rule: string, message: string }[]}
+ */
+function engineFileFindings(src, { file, layer, resolveTarget, inEngine, sdk }) {
+  const violations = [];
+  {
     const add = (line, rule, message) => violations.push({ file, line, rule, message });
-    const facts = scanSource(fs.readFileSync(abs, 'utf8'));
+    const facts = scanSource(src);
     for (const { spec, line } of facts.requires) {
       if (builtinBase(spec)) { add(line, 'node-builtin', `requires the Node built-in '${spec}'; engine code gets I/O through a port in its per-call context`); continue; }
       if (!spec.startsWith('.')) { add(line, 'package', `requires the package '${spec}'; the engine has no dependencies besides the vendored SDK`); continue; }
-      // Resolve to the file Node would load, so `require('../contract')` lands in contract/index.js, not in a
-      // folder that looks like the engine root.
-      const target = resolveRelative(abs, spec) || path.resolve(path.dirname(abs), spec);
-      const inside = !path.relative(engineRoot, target).startsWith('..') && !path.isAbsolute(path.relative(engineRoot, target));
-      if (!inside) {
+      const target = resolveTarget(spec);
+      if (!inEngine(target)) {
         const isSdk = path.resolve(target) === sdk;
         if (!isSdk) add(line, 'outside-engine', `requires '${spec}', outside engine/; only ../scripts/vendor/cds-maker-sdk.v2.core.cjs may be required from outside`);
         else if (SDK_FREE_FOLDERS.has(layer)) add(line, 'vendored-sdk', `${layer} requires the vendored SDK; ${layer} is pure, and only the layers that run an operation take the SDK`);
@@ -631,7 +654,6 @@ function checkEngineLayers(pluginRoot = PLUGIN_ROOT) {
     for (const { line, what } of facts.hostApis) add(line, 'host-api', `uses ${what}, which a bare V8 host does not have; take it from a port in the per-call context, or use the engine's own helper`);
     if (!DYNAMIC_CODE_ALLOWED.has(file)) for (const { line, what } of facts.dynamicCode) add(line, 'dynamic-code', `uses ${what}; engine code is loaded as a fixed set of files and runs no text as code`);
   }
-  violations.push(...internalFactoryRequires(pluginRoot));
   return violations;
 }
 
@@ -639,8 +661,10 @@ function checkEngineLayers(pluginRoot = PLUGIN_ROOT) {
 // Engine folder graph
 //
 // The layout the engine is moving to, checked over the whole require graph rather than one require at a time:
-//   operations -> families (build, verify, read, teardown, data) -> features -> state | gates -> transport -> context
-//   -> contract | codec | support | ports
+//   operations -> families (build, verify, read, teardown, data) -> features -> managed -> state | gates -> transport
+//   -> context -> contract | codec | support | ports
+// Each artifact kind under features/ is its own unit, ordered by FEATURE_KINDS: a kind may require the kinds listed
+// before it and never one after it, so two kinds cannot require each other (directly or round a cycle).
 // A module may require a module of a LOWER tier, or one in its own folder. A require between two different folders
 // of ONE tier (two operation families, state and gates, two of the lowest folders) is lateral: it fails unless that
 // exact require is enumerated in ENGINE_SAME_TIER_ALLOWED with the reason. In the lowest tier `support` is the true
@@ -653,13 +677,28 @@ function checkEngineLayers(pluginRoot = PLUGIN_ROOT) {
 const ENGINE_FAMILIES = ['build', 'verify', 'read', 'teardown', 'data'];
 const ENGINE_FAMILY_WHY = 'one operation family (its run state, phases and plans); it requires features and below, never another family';
 
+// The artifact kinds under engine/features/, lowest first. A kind may require the kinds before it: a table is below the
+// views over it, a form below the app that shows it, the dashboards and commands above the app they sit in. The order
+// was read off the requires the writer modules make between kinds once they move here, so the moves add no lateral
+// require. A new kind folder has no rule (unruled) until it is placed in this list.
+// `managed` is last only while it is a feature kind: the managed layer is shared by every kind, so it is moving to its
+// own tier (engine/managed/, below features), and its place here goes with the move.
+const FEATURE_KINDS = Object.freeze(['charts', 'security', 'solution', 'tables', 'views', 'ai', 'pages', 'forms', 'app', 'dashboards', 'commands', 'process-flows', 'configuration', 'managed']);
+const FEATURE_UNITS = Object.freeze(['features', ...FEATURE_KINDS.map((kind) => `features/${kind}`)]);
+
 // `tier` for the tiered folders. Every other folder and each root file states what it `requires` (a folder or root
 // file name, or '*' for all), and a side folder says which tiered folders may require it (`requiredBy`). Each rule
 // was read off what the folder requires today; widening one is a reviewed edit with its reason.
 const ENGINE_GRAPH_RULES = Object.freeze({
-  operations: { tier: 6, why: 'the registered operations: the top tier, each running one operation family' },
-  ...Object.fromEntries(ENGINE_FAMILIES.map((name) => [name, { tier: 5, why: ENGINE_FAMILY_WHY }])),
-  features: { tier: 4, why: 'one folder per artifact kind: what one kind of App Spec artifact needs, for whichever family runs it' },
+  operations: { tier: 7, why: 'the registered operations: the top tier, each running one operation family' },
+  ...Object.fromEntries(ENGINE_FAMILIES.map((name) => [name, { tier: 6, why: ENGINE_FAMILY_WHY }])),
+  features: { tier: 5, why: 'a module directly in features/: a helper every artifact kind may share, which requires no kind' },
+  ...Object.fromEntries(FEATURE_KINDS.map((kind, i) => [`features/${kind}`, {
+    tier: 5,
+    requiresInTier: FEATURE_UNITS.slice(0, i + 1),
+    why: 'one artifact kind: what that kind of App Spec artifact needs, for whichever family runs it; it may require the kinds before it in FEATURE_KINDS',
+  }])),
+  managed: { tier: 4, why: 'the managed layer every artifact kind builds on: the create lane, the managed bindings and the published-layer readers, below the kinds and over the record families and gates' },
   state: { tier: 3, why: 'record families over the records port: a pure codec plus port calls, beside the gates and not over them' },
   gates: { tier: 3, why: 'the gates: a pure decision plus per-run state, beside the record families and not over them' },
   transport: { tier: 2, why: 'client policy over the HTTP port: retries, throttling, send-once, scrubbing, and the gate interfaces' },
@@ -673,7 +712,7 @@ const ENGINE_GRAPH_RULES = Object.freeze({
   // Side folders. What each requires today is what it may require.
   pages: {
     requires: ['pages', 'support'],
-    requiredBy: ['features', ...ENGINE_FAMILIES, 'operations'],
+    requiredBy: [...FEATURE_UNITS, 'managed', ...ENGINE_FAMILIES, 'operations'],
     why: 'generative page source analysis and the module that evaluates the compiler script: pure helpers over support, used where pages are a feature',
   },
   compat: {
@@ -713,11 +752,18 @@ const ENGINE_GRAPH_RULES = Object.freeze({
 
 // The enumerated same-tier requires: { from, to, why } between two engine files (plugin-relative paths). Empty: no
 // lateral require is needed today. An entry is a reviewed edit that says why the two folders cannot be layered.
-const ENGINE_SAME_TIER_ALLOWED = Object.freeze([]);
+const ENGINE_SAME_TIER_ALLOWED = Object.freeze([
+  // Two requires against FEATURE_KINDS that exist today; both targets are published-layer readers the managed layer
+  // shares, so each entry goes when its target moves to engine/managed/ (the fold's managed unit).
+  { from: 'engine/features/forms/systemform-inventory.js', to: 'engine/features/app/app-components.js', why: 'app-components moves to engine/managed/ with the managed layer that reads it' },
+  { from: 'engine/features/views/savedquery-published.js', to: 'engine/features/forms/systemform-published.js', why: 'both published-layer readers move to engine/managed/ with the managed layer' },
+]);
 
-// engine/foo/bar.js -> 'foo'; engine/index.js -> 'index.js'. engine/tests is its own unit, which nothing may require.
+// engine/foo/bar.js -> 'foo'; engine/index.js -> 'index.js'; engine/features/forms/x.js -> 'features/forms' (each
+// artifact kind is a unit of its own). engine/tests is its own unit, which nothing may require.
 function engineUnitOf(key) {
   const parts = key.replace(/^engine\//, '').split('/');
+  if (parts[0] === 'features' && parts.length > 2) return `features/${parts[1]}`;
   return parts[0];
 }
 
@@ -812,11 +858,12 @@ function checkEngineGraph(pluginRoot = PLUGIN_ROOT, { sameTier = ENGINE_SAME_TIE
       if (toUnit === 'tests') { add('forbidden', key, node.key, line, `${node.key} requires ${to}; production engine code never requires engine/tests`); continue; }
       if (target.root && !from.root) { add('upward', key, node.key, line, `${node.key} requires the engine root file ${to}; the root files are the facade above every folder`); continue; }
       if (from.tier !== undefined && target.tier !== undefined && target.tier > from.tier) {
-        add('upward', key, node.key, line, `${node.key} (${node.unit}, tier ${from.tier}) requires ${to} (${toUnit}, tier ${target.tier}); requires go down only: operations -> families -> features -> state | gates -> transport -> context -> contract | codec | support | ports`);
+        add('upward', key, node.key, line, `${node.key} (${node.unit}, tier ${from.tier}) requires ${to} (${toUnit}, tier ${target.tier}); requires go down only: operations -> families -> features -> managed -> state | gates -> transport -> context -> contract | codec | support | ports`);
         continue;
       }
       if (from.tier !== undefined && target.tier === from.tier) {
-        add('lateral', key, node.key, line, `${node.key} requires ${to}: ${node.unit} and ${toUnit} are one tier; move what both need down a tier, or enumerate this require in ENGINE_SAME_TIER_ALLOWED with the reason`);
+        const kinds = node.unit.startsWith('features') && toUnit.startsWith('features') ? '; a kind may require only the kinds before it in FEATURE_KINDS' : '';
+        add('lateral', key, node.key, line, `${node.key} requires ${to}: ${node.unit} and ${toUnit} are one tier${kinds}; move what both need down a tier, or enumerate this require in ENGINE_SAME_TIER_ALLOWED with the reason`);
         continue;
       }
       add('forbidden', key, node.key, line, `${node.key} requires ${to}; the rule for ${node.unit} does not allow ${toUnit} (${(from.requires || []).length ? `it may require ${from.requires.join(', ')}` : ENGINE_GRAPH_RULES[toUnit].requiredBy ? `${toUnit} may be required by ${ENGINE_GRAPH_RULES[toUnit].requiredBy.join(', ') || 'the engine root only'}` : 'see ENGINE_GRAPH_RULES'})`);
@@ -2162,6 +2209,12 @@ module.exports = {
   checkEngineGraph,
   ENGINE_GRAPH_RULES,
   ENGINE_SAME_TIER_ALLOWED,
+  FEATURE_KINDS,
+  VENDORED_SDK,
+  resolveRelative,
+  engineFileFindings,
+  engineUnitOf,
+  engineUnitAllows,
   checkHostNodeImports,
   builtinSocketSites,
   scriptsNamedIn,

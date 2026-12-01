@@ -18,6 +18,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const fold = require('./fold-switch.js');
 
 const ENVIRONMENT = 'https://contoso.crm.dynamics.com';
 // Placeholder identities of that environment, as RetrieveCurrentOrganization answers them.
@@ -402,7 +403,9 @@ async function runChain(chain, runDir) {
   const { buildRouteOf } = require('../record-route-oracle.js');
   const run = await recorder.runEntry({ header, mode: 'record', workDir: path.join(runDir, '..', '..', 'chain'), scenarioModule: config.scenarioModule, buildRoute: buildRouteOf(header) });
   const text = recorder.oracleLines(header, run);
-  if (text !== expected) throw new Error(`chain: the first run no longer records ${chain.scenario}.jsonl; record it first:\n${recorder.diffLines(expected, text, { limit: 20 }).join('\n')}`);
+  // While the fold is on, a moved module's path in a stack frame is not a change (recorder.foldProvenance says why).
+  const same = (t) => (fold.relaxed() ? recorder.foldProvenance(t) : t);
+  if (same(text) !== same(expected)) throw new Error(`chain: the first run no longer records ${chain.scenario}.jsonl; record it first:\n${recorder.diffLines(same(expected), same(text), { limit: 20 }).join('\n')}`);
   const roots = recorder.rootsOf(run.dirs);
   const killed = (run.events.find((e) => e.ev === 'host') || {}).pid;
   for (const e of recorder.listTree(run.dirs.run)) {

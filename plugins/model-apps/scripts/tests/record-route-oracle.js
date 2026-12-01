@@ -28,6 +28,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const recorder = require('./helpers/route-oracle-recorder.js');
+const fold = require('./helpers/fold-switch.js');
 const { recordingsDir } = require('./helpers/recordings-dir.js');
 
 const SCENARIOS = path.join(__dirname, 'fixtures', 'route-oracle');
@@ -199,7 +200,9 @@ async function check(operation, file, opts, work) {
   }
   const run = await recorder.runEntry({ header, mode: 'replay', workDir: path.join(work, 'run'), preloads: opts.preload, deny: opts.deny, buildRoute: buildRouteOf(header) });
   const actual = recorder.oracleLines(header, run);
-  const diff = recorder.diffLines(expected, actual);
+  // While the fold is on, a moved module's path in a stack frame is not a change (foldProvenance says why).
+  const same = (text) => (fold.relaxed() ? recorder.foldProvenance(text) : text);
+  const diff = recorder.diffLines(same(expected), same(actual));
   const broken = [...brokenFacts(header.facts, actual), ...unsettled(actual)];
   return { name, ok: !diff.length && !broken.length, lines: diff.length || broken.length ? [...diff, ...broken] : ['identical'] };
 }

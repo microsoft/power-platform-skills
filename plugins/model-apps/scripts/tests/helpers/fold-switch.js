@@ -9,7 +9,11 @@
 //     scripts/tests/fold-moves/*.json are applied to every baseline key before it is compared, so the module's numbers follow it;
 //   - the drift tests of the generated documents (docs/architecture/current-structure.md, docs/architecture/test-map.md) and of the
 //     generated operation lists (engine/operations/index.js, engine/contract/request-operations.js, the operation rows of
-//     engine/profiles/*.json) are skipped. Those files are regenerated once per merge by `move-module.js --integrate`.
+//     engine/profiles/*.json) are skipped. Those files are regenerated once per merge by `move-module.js --integrate`;
+//   - the route oracle's check (scripts/tests/record-route-oracle.js --check, and the chain check of helpers/route-oracle-org.js)
+//     compares recordings with the module path in each stack-derived frame (`by`, `from`, `createdBy`, a file-naming `at`)
+//     read as '<module>': a moved or split module renames those frames and nothing else. Every other byte is compared exactly.
+//     The recordings are re-recorded with the new paths at integration (helpers/route-oracle-recorder.js foldProvenance).
 //
 // A unit therefore never edits a baseline or a generated file. The integrator merges, runs `node scripts/tests/helpers/move-module.js
 // --integrate` (regenerates, folds the moves into the baselines, runs the three --lower commands) and then the whole suite with
@@ -35,19 +39,24 @@ function driftSkip(env = process.env) {
 
 /**
  * Every recorded move, old plugin-relative path -> new, read from scripts/tests/fold-moves/*.json (`{ "moves": [[from, to], …] }`).
- * A path moved twice resolves to where it is now.
+ * A path moved twice (by two units) resolves to where it is now; a path moved back to where it started is no move.
  * @returns {Map<string, string>}
  */
 function readMoves(dir = MOVES_DIR) {
-  const moves = new Map();
-  if (!fs.existsSync(dir)) return moves;
+  const raw = new Map();
+  if (!fs.existsSync(dir)) return raw;
   for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
-    for (const [from, to] of JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')).moves || []) moves.set(from, to);
+    for (const [from, to] of JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')).moves || []) raw.set(from, to);
   }
-  for (const [from] of moves) {
-    let to = moves.get(from);
-    for (let hops = 0; moves.has(to) && hops < moves.size; hops += 1) to = moves.get(to);
-    moves.set(from, to);
+  const moves = new Map();
+  for (const [from, first] of raw) {
+    const seen = new Set([from]);
+    let to = first;
+    while (raw.has(to) && !seen.has(to)) {
+      seen.add(to);
+      to = raw.get(to);
+    }
+    if (to !== from) moves.set(from, to);
   }
   return moves;
 }
@@ -55,23 +64,18 @@ function readMoves(dir = MOVES_DIR) {
 // A path inside a key or a message is bounded by characters that cannot be part of a path: 'scripts/lib/a.js -> scripts/lib/b.js'
 // renames both ends; 'scripts/lib/a.json' is not 'scripts/lib/a.js'.
 const PATH_CHAR = /[A-Za-z0-9_./-]/;
+// One pass over the text, so a new path that is also an old one (a -> b while b -> c) is not renamed twice.
+// The pattern is built once per map: baselines hold thousands of strings and the map may hold hundreds of moves.
+const PATTERNS = new WeakMap();
 function renameString(text, moves) {
   if (!moves.size || typeof text !== 'string') return text;
-  let out = text;
-  for (const [from, to] of moves) {
-    let at = out.indexOf(from);
-    while (at !== -1) {
-      const before = at === 0 ? '' : out[at - 1];
-      const after = out[at + from.length] || '';
-      if ((!before || !PATH_CHAR.test(before)) && (!after || !/[A-Za-z0-9_/-]/.test(after))) {
-        out = out.slice(0, at) + to + out.slice(at + from.length);
-        at = out.indexOf(from, at + to.length);
-      } else {
-        at = out.indexOf(from, at + 1);
-      }
-    }
+  let re = PATTERNS.get(moves);
+  if (!re) {
+    const alts = [...moves.keys()].sort((a, b) => b.length - a.length).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    re = new RegExp(`(?<!${PATH_CHAR.source})(?:${alts.join('|')})(?![A-Za-z0-9_/-])`, 'g');
+    PATTERNS.set(moves, re);
   }
-  return out;
+  return text.replace(re, (from) => moves.get(from));
 }
 
 /** A copy of a baseline with every recorded move applied to its keys and string values. */
