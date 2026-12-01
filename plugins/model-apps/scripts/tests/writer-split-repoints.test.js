@@ -1,4 +1,4 @@
-'use strict'; // @test area=build layer=unit kind=contract
+'use strict'; // @test area=build layer=unit kind=guard
 // Several build-writer parts take names from a module that was split into an engine half and a Node binding (the binding keeps the old
 // library path for its other callers). A part takes a name from the engine half directly only where the binding hands on the engine's
 // OWN function: the binding wraps some of its exports (a default clock, sleep or stderr; a URL parser bound to Node), and a part that took
