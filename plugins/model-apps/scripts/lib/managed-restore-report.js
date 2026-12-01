@@ -10,7 +10,7 @@
 //
 // What a family adapter answers, the fixed reasons and the subtraction are the engine's (engine/contract/managed-restore-report.js),
 // re-exported here for the family adapters; this module holds what needs the host (the store's bytes). The membership check reads
-// only through the SDK it is handed, so it is the engine's too (scripts/lib/managed/managed-restore-report.js), re-exported here.
+// only through the SDK it is handed, so it is the engine's too (engine/managed/managed-restore-report.js), re-exported here.
 //
 // The source store is read, never written, and its bytes are fingerprinted before the first family reads it and again before the
 // download publishes anything (storeRevision): a build that rewrote the store in between could have changed what the families
@@ -18,7 +18,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const { REASONS, omission, subtractRestored } = require('../../engine/contract/managed-restore-report.js');
-const { solutionMembershipCheck } = require('./managed/managed-restore-report.js');
+const { solutionMembershipCheck } = require('../../engine/managed/managed-restore-report.js');
 
 const codeError = (code, message) => Object.assign(new Error(message), { code });
 

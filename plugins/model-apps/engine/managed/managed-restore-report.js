@@ -2,8 +2,8 @@
 // The current-membership check of the explicit managed download (--include-managed): the host-free half of
 // scripts/lib/managed-restore-report.js, which keeps what needs the host (the binding store's bytes and their fingerprint)
 // and re-exports this. It reads only through the SDK it is handed, so it runs unchanged where the engine runs.
-const { createSolutionMembership } = require('../../../engine/managed/membership.js');
-const { tableRefs } = require('../../../engine/managed/app-components.js');
+const { createSolutionMembership } = require('./membership.js');
+const { tableRefs } = require('./app-components.js');
 
 /**
  * The current-membership check a restore makes before it accepts a row: the store proves the build created the row in the app's
