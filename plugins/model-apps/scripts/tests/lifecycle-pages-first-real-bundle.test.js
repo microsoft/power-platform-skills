@@ -158,7 +158,7 @@ const stopped = () => stoppedP || (stoppedP = (async () => {
 })());
 
 test('pages first: the spec these cases build is one 2.17.0 refused — a navigation of pages only, for an app that does not exist', () => {
-  const { navigationHolds } = require('../lib/app-navigation.js');
+  const { navigationHolds } = require('../../engine/contract/app-navigation.js');
   const navigation = navigationHolds(spec);
   assert.deepEqual({ entries: navigation.entries, pages: navigation.pages }, { entries: 1, pages: ['overview'] });
 });

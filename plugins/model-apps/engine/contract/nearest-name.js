@@ -1,4 +1,4 @@
-// plugins/model-apps/scripts/lib/nearest-name.js
+// plugins/model-apps/engine/contract/nearest-name.js
 // Shared "did you mean" matcher for closed vocabularies (CLI flag names, FetchXML operators).
 'use strict';
 

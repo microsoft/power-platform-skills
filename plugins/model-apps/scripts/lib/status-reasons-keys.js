@@ -9,7 +9,7 @@
 // delete). Neither read throws: like readChoiceAttributes, each answers `{ state: 'ok', … }`, `{ state: 'absent' }` (the table answered
 // 404) or `{ state: 'error', why }`, so a read that failed is reported as one, never as "nothing there".
 
-const { odataLit } = require('./odata.js');
+const { odataLit } = require('../../engine/contract/odata.js');
 const { labelText, labelAliases } = require('./app-spec.js');
 const { readMetadata } = require('../../engine/features/tables/lookup-labels.js');
 const { optionCastUrl, parseOptions } = require('../../engine/features/views/filter-labels.js');

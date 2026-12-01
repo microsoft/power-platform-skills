@@ -16,6 +16,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { analyze } = require('./helpers/contract-purity.js');
 const { readCorpus } = require('./helpers/app-spec-contract-corpus.js');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const CONTRACT = path.join(__dirname, '..', '..', 'engine', 'contract');
 const ENTRY = path.join(CONTRACT, 'index.js');
@@ -27,10 +28,17 @@ test('the contract closure requires only contract modules and keeps no state a s
   for (const name of ['app-spec.js', 'spec-lint.js']) assert.ok(modules.has(name), name);
 });
 
-test('the static check bites: the Node wrapper that reads the manifest is refused', () => {
-  const { findings } = analyze(path.join(__dirname, '..', 'lib', 'app-spec.js'));
-  const text = findings.join('\n');
-  for (const expected of [/require\('node:fs'\)/, /top-level let/, /host global '__dirname'/, /assigns top-level/]) assert.match(text, expected);
+// The Node wrapper lib/app-spec.js still reads the manifest (node:fs, __dirname), so it is refused for those; it no longer keeps the version
+// it read in a top-level `let` (that cache is a closure of engine/contract/app-spec-host.js now), so the module-state rules are shown to bite
+// on a planted module of the same shape as the wrapper had: a top-level `let` cache assigned from inside a function.
+test('the static check bites: the Node wrapper that reads the manifest is refused, and so is a module that caches in a top-level let', () => {
+  const wrapper = analyze(path.join(__dirname, '..', 'lib', 'app-spec.js')).findings.join('\n');
+  for (const expected of [/require\('node:fs'\)/, /host global '__dirname'/]) assert.match(wrapper, expected);
+  const dir = makeTempDir('contract-purity-state-');
+  const planted = path.join(dir, 'cached.js');
+  fs.writeFileSync(planted, "'use strict';\nlet cachedVersion;\nfunction version() {\n  if (cachedVersion === undefined) cachedVersion = '1.0.0';\n  return cachedVersion;\n}\nmodule.exports = { version };\n");
+  const state = analyze(planted).findings.join('\n');
+  for (const expected of [/top-level let/, /assigns top-level 'cachedVersion'/]) assert.match(state, expected);
 });
 
 // The CommonJS loader, run INSIDE the bare context: each module is a function compiled in that context, so `require`, `module`

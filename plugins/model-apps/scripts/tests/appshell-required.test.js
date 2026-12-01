@@ -10,7 +10,7 @@
 // assert they validate clean, and the download round-trip depends on that permissiveness. So the
 // contract stays "optional to validation", and the BUILD is what reports the problem — with a
 // message that says exactly what to add. It now reports it before anything is written, from the
-// spec alone (lib/app-navigation.js, pinned in app-navigation-build.test.js); the error `appDef`
+// spec alone (engine/contract/app-navigation.js, pinned in app-navigation-build.test.js); the error `appDef`
 // throws is the backstop these tests keep pinned.
 //
 // Found by live deep-testing the ai-features phase, whose spec legitimately declared no navigation.
@@ -19,7 +19,7 @@ const assert = require('node:assert');
 
 const { validateAppSpec } = require('../lib/app-spec.js');
 const { appDef } = require('../lib/sdk-build.js');
-const { navigationVerdict } = require('../lib/app-navigation.js');
+const { navigationVerdict } = require('../../engine/contract/app-navigation.js');
 
 const base = () => ({
   solution: { uniqueName: 'ZZTest', publisherPrefix: 'zzt' },
@@ -74,7 +74,7 @@ test('a valid appShell builds a sitemap — the guard is not a blanket reject', 
 });
 
 // `areas: []` is VALID for validation, and appDef builds it into an empty sitemap instead of throwing — which is why a refusal, when there is one, comes from
-// the navigation check (lib/app-navigation.js) with its own message. Whether a build writes it depends on the app: Dataverse refuses to CREATE a sitemap with no
+// the navigation check (engine/contract/app-navigation.js) with its own message. Whether a build writes it depends on the app: Dataverse refuses to CREATE a sitemap with no
 // entry, so a new app is refused before anything is written, and accepts one on an UPDATE, so an app that exists is built, with a warning that it is left with
 // no navigation entries.
 test('an EMPTY areas[] is valid and appDef builds it into an empty sitemap — the navigation check, not appDef, refuses it for a new app and lets an existing one through', () => {

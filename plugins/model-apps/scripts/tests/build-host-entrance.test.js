@@ -8,7 +8,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { appFolder: folderFor, command, settle } = require('./helpers/build-command-harness.js');
 const { engineBuildHost } = require('../host/engine-build-host.js');
-const { declaredFeatureOn } = require('../lib/declared-features.js');
+const { declaredFeatureOn } = require('../../engine/contract/declared-features.js');
 const { entriesOver, ROOT_OWNED_OPTS } = require('../lib/sdk-build-entry.js');
 const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const { engineHostOver, refusingSocket } = require('./helpers/engine-host-fixture.js');
@@ -1201,7 +1201,7 @@ test('the engine route\'s identity read is refused, not sent, when the sign-in c
 });
 test('on the engine route declared business rules and process flows are taken in: with no workflow port handed, the body entered through the sealed entry builds on to the lease\'s SDK, for a fresh effect and a stored one alike, and no workflow effect is opened over the process', async (t) => {
   const { BUILD_ENTRY_CODES } = require('../lib/sdk-build-entry.js');
-  const { DECLARED_FEATURES } = require('../lib/declared-features.js');
+  const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
   const { openManagedBindings } = require('../lib/managed-bindings.js');
   let opened = 0;
   t.mock.method(require('../lib/workflow-effect-context.js'), 'runWithWorkflowEffect', async () => { opened += 1; throw new Error('a workflow effect was opened over the process'); });

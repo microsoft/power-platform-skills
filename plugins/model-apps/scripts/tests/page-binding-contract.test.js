@@ -73,7 +73,7 @@ test('declared Custom API kinds: the vocabulary contains exactly ten declared pr
 });
 
 test('declared Custom API kinds: discovery and validation use one immutable pure contract without a CLI dependency', () => {
-  const shared = require('../lib/custom-api-kinds.js');
+  const shared = require('../../engine/contract/custom-api-kinds.js');
   assert.strictEqual(PARAMETER_KINDS, shared.PARAMETER_KINDS);
   assert.strictEqual(PARAMETER_KIND_BY_TYPE, shared.PARAMETER_KIND_BY_TYPE);
   assert.ok(Object.isFrozen(shared.PARAMETER_KINDS) && Object.isFrozen(shared.PARAMETER_KIND_BY_TYPE));

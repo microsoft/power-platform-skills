@@ -2,7 +2,7 @@
 // The pages phase. Moved from lib/sdk-build.js unchanged.
 
 const path = require('node:path');
-const { sha256 } = require('../hash.js');
+const { sha256 } = require('../../../engine/support/hash.js');
 const { recordPageCreation, completePendingCreations, creationIds } = require('../page-ownership-records.js');
 const { leftOnDiskWarning } = require('../../../engine/support/left-on-disk.js');
 // The pages lock: two files (one keyed without regard to case, one spelled as every earlier release spells it), each taken through the snapshot

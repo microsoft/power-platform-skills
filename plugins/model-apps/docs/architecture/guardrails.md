@@ -59,7 +59,7 @@ requires itself (it requires `fs`).
   `https`, `net`, `vm`, `zlib`, `async_hooks`) the module's transitive requires reach. 0 means the module
   computes only. A module that starts reaching one more fails, and the message prints the require path to
   it. `path`, `util`, `crypto` and `url` do not count: they compute.
-- `closureSize` for `scripts/lib/app-spec.js` and `scripts/lib/spec-lint.js`: how many modules each
+- `closureSize` for `scripts/lib/app-spec.js` and `engine/contract/spec-lint.js`: how many modules each
   pulls in. They validate and lint an App Spec, so the less they carry, the easier they are to run
   elsewhere.
 
@@ -216,7 +216,7 @@ The call measurement has three blind spots:
   operation. A `require` of a module that is already loaded is not seen at all, so a new require whose functions the
   operation never calls moves no baseline. The import-graph ratchet catches such an edge only if it adds a cycle, a new
   kind of hard I/O to a module's closure, or a module to the closure of `scripts/lib/app-spec.js` or
-  `scripts/lib/spec-lint.js` (the two closure sizes it holds).
+  `engine/contract/spec-lint.js` (the two closure sizes it holds).
 - **Frozen members.** A Proxy must return a non-writable, non-configurable property unchanged, so its calls are not
   seen. The recorder lists such members as `blind`. A blind member outside `engine/` marks every measurement
   incomplete.

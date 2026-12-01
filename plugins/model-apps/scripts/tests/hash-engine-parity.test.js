@@ -1,5 +1,5 @@
 'use strict'; // @test area=engine-core layer=unit kind=transition
-// scripts/lib/hash.js (Node's crypto) and engine/support/sha256.js (plain JavaScript, for a host with no crypto) must be one function:
+// engine/support/hash.js (Node's crypto) and engine/support/sha256.js (plain JavaScript, for a host with no crypto) must be one function:
 // a module that moves into engine/ takes its SHA-256 from the engine, the Node callers that stay keep hash.js, and a hash one of them
 // persisted (a binding's intentSha256, a page's content fingerprint, a turn record's digests) is compared with a hash the other answers.
 // So every form a caller hands either of them today is hashed here by both and compared byte for byte, and a few known answers pin
@@ -17,7 +17,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { sha256 } = require('../lib/hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const { sha256Hex } = require('../../engine/support/sha256.js');
 
 function random(seed) {

@@ -20,8 +20,8 @@
 // https://learn.microsoft.com/power-apps/maker/model-driven-apps/commanding-scopes
 
 const { collectionRows, currentAppLayer, appComponentRows, tableRefs, TABLE_NAME } = require('../../engine/features/app/app-components.js');
-const { odataLit } = require('./odata.js');
-const { compareText } = require('./compare-text.js');
+const { odataLit } = require('../../engine/contract/odata.js');
+const { compareText } = require('../../engine/contract/compare-text.js');
 const {
   BAR_BY_LOCATION, UNSUPPORTED_BAR, ROW_VERSION, ROW_SELECT, REASONS, CommandStateError, guidOf, normalizeCommandStates, SPEC_FLAG, serviceAnswerText,
 } = require('./command-state-contract.js');
