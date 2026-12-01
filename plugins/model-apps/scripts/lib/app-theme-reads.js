@@ -20,7 +20,7 @@
 // scripts/host/build-root-bases.js makes both bases over. A binder that answers each base's own `.dataverse` shares nothing.
 //
 // Scope. The policy judges an answer only while a theme operation of THIS client is running: `withThemeReadScope` opens a
-// scope (AsyncLocalStorage, so it follows the operation's own awaits and nothing else), and a read made outside every
+// scope (it follows the operation's own awaits and nothing else), and a read made outside every
 // scope — any other feature's read, through the same client — is passed through untouched. Inside a scope only the read
 // shapes the SDK's theme code sends (listed at READ_SHAPES) are judged; every other request is the client's own.
 //
@@ -37,11 +37,15 @@
 // Collection answers: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query-data-web-api
 // Paging: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/page-results
 
-const { AsyncLocalStorage } = require('node:async_hooks');
+const { facetOf } = require('../../engine/context/request-scope.js');
+// The command line opens a theme scope around an operation of the shared SDK, so the scope follows that call's awaits
+// (scripts/host/ambient-context.js, the compatibility path). A run that sends through its own view carries the scope on
+// its requests instead (themeReadFacets), and the guard reads that first.
+const { ambient } = require('../host/ambient-context.js');
 
 // The rules — the read shapes, how each shape's rows are placed, the page checks, the failure's words — are the engine's
 // (engine/gates/theme-read.js), shared with the explicit `themeRead` facet of the gate run; this module is the ambient
-// route over them: the AsyncLocalStorage scope, the delegating Proxy and the Node URL parser.
+// route over them: the ambient scope, the delegating Proxy and the Node URL parser.
 const T = require('../../engine/gates/theme-read.js');
 
 const { READ_INCOMPLETE, MAX_PAGES, THEME_SETTING, HEADER_SETTING, MORE_RECORDS, NEXT_LINK, isGuid, lower } = T;
@@ -53,7 +57,9 @@ const GUARD_TOKEN = Symbol.for('model-apps.app-theme-read-guard');
 const SDK_GUARD = Symbol.for('model-apps.app-theme-read-guarded-sdk');
 const WRITE_METHODS = new Set(['post', 'patch', 'put', 'delete', 'postRaw', 'patchRaw']);
 
-const storage = new AsyncLocalStorage();
+const storage = new ambient.Store();
+// The facet a run's view carries its theme read scope in (themeReadFacets).
+const THEME_SCOPE_FACET = 'appThemeReadScope';
 const defaultError = (code, message) => Object.assign(new Error(message), { code });
 
 // A request of a scope whose verdict was taken (`seal`): refused unsent, so nothing it could answer arrives after the decision.
@@ -102,10 +108,15 @@ function guardAppThemeReads(httpClient, makeError = defaultError) {
   if (httpClient[GUARD_TOKEN]) return httpClient;
   const token = { name: 'app-theme-read-guard' };
   const guard = { client: httpClient, makeError };
-  const active = () => { const scope = storage.getStore(); return scope && scope.token === token ? scope : null; };
+  // The request's own scope first (a run's view), else the ambient one; either answers only for THIS guard.
+  const active = (options) => {
+    const explicit = facetOf(options, THEME_SCOPE_FACET);
+    const scope = explicit !== undefined ? explicit : storage.getStore();
+    return scope && scope.token === token ? scope : null;
+  };
   // A read made inside a scope is tracked on it until it settles (the scope's `join`); outside every scope nothing is kept.
   const get = (url, options) => {
-    const scope = active();
+    const scope = active(options);
     if (scope && scope.sealed) return Promise.reject(sealedRefusal(guard));
     const read = judged(scope, url, options);
     if (scope) {
@@ -136,8 +147,9 @@ function guardAppThemeReads(httpClient, makeError = defaultError) {
     delete body[MORE_RECORDS];
     return { ...response, body };
   };
+  // A write's options: (url, options) for a delete, (url, body, options) for the others.
   const counted = (key, method) => (...args) => {
-    const scope = active();
+    const scope = active(args[key === 'delete' ? 1 : 2]);
     if (scope && scope.sealed) return Promise.reject(sealedRefusal(guard));
     if (scope) scope.writes += 1;
     return method.apply(httpClient, args);
@@ -181,6 +193,12 @@ function withThemeReadScope(sdk, descriptor, work) {
   if (!token) throw new TypeError('withThemeReadScope: the SDK is not marked as guarded (markThemeReadGuarded)');
   const open = storage.getStore();
   if (open && open.token === token) return work(open);
+  const scope = openThemeScope(token, descriptor);
+  return storage.run(scope, () => work(scope));
+}
+
+// A theme read scope of the guard `token` (withThemeReadScope, themeReadFacets).
+function openThemeScope(token, descriptor) {
   const appId = descriptor && isGuid(descriptor.appId) ? lower(descriptor.appId) : null;
   const pending = new Set();
   // `join()`: wait until no judged read of this scope is still in flight, so an operation that finalizes on `scope.incomplete`
@@ -195,7 +213,19 @@ function withThemeReadScope(sdk, descriptor, work) {
     return Object.freeze({ writes: scope.writes, reads: scope.reads, incomplete: scope.incomplete });
   };
   const scope = { token, appId, definitions: new Map(), plain: new Map(), writes: 0, reads: 0, incomplete: null, pending, join, seal, sealed: false };
-  return storage.run(scope, () => work(scope));
+  return scope;
+}
+
+/**
+ * The explicit form of withThemeReadScope: a fresh theme read scope of `sdk`'s guard (`scope`, the object withThemeReadScope
+ * hands its work) and the `facets` a run builds its view with — `maker.withTransport((t) => scopedClient(t, facets))` — so
+ * every request sent through that view, the SDK's own included, is judged and counted on `scope`, and nothing else is.
+ */
+function themeReadFacets(sdk, descriptor) {
+  const token = sdk && sdk[SDK_GUARD];
+  if (!token) throw new TypeError('themeReadFacets: the SDK is not marked as guarded (markThemeReadGuarded)');
+  const scope = openThemeScope(token, descriptor);
+  return Object.freeze({ scope, facets: Object.freeze({ [THEME_SCOPE_FACET]: scope }) });
 }
 
 /**
@@ -286,6 +316,7 @@ module.exports = {
   isThemeReadGuarded,
   assertThemeReadGuard,
   withThemeReadScope,
+  themeReadFacets,
   ambientThemeReads,
   ambientThemeRunFor,
   themeRunsOver,

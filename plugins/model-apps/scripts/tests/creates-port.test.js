@@ -296,8 +296,10 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // step moved out of lib/sdk-build.js — no stable-identity module. 448 with engine/features/security/role-refusal-words.js, which words
 // the SDK's refusal of a security role the build may not change — no stable-identity module. 449 with lib/genpage-compiler-identity.js,
 // which binds a page turn to the SDK core that compiles it (lib/genpage-sdk.js) — no stable-identity module. 450 with lib/sample-insert-outcome.js,
-// which judges the sample rows' bulk insert (sent once; an unknown outcome stops the build) — no stable-identity module.
-const TODAYS_ROUTE = { modules: 450, sha256: '36bdeaf5852bfd13ceeb85607cb742dacce07c2c8032bbbb6f8bc075c54368a6' };
+// which judges the sample rows' bulk insert (sent once; an unknown outcome stops the build) — no stable-identity module. 451 with
+// host/ambient-context.js, the one carrier of the gates' ambient fallback once the seven gate modules stopped requiring node:async_hooks
+// themselves — no stable-identity module.
+const TODAYS_ROUTE = { modules: 451, sha256: '59a6f3da203803bc6e3fa7f5c7a8aec74f642caebb1b503162a3b94ff9297f54' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

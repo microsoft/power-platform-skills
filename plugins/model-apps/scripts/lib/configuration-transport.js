@@ -16,9 +16,12 @@
 //   - inside the scope a GET keeps its ordinary retry: a read changes nothing;
 //   - outside the scope the answer is always false, so every other request of the build keeps exactly the retry
 //     behaviour it had. An App Spec without configuration fields never enters the scope.
-// The scope is an AsyncLocalStorage context, so it follows the awaited work of the call it wraps and nothing else: two
-// writes running side by side do not share it, and it closes when the wrapped promise settles, by value or by throw.
-// See: https://nodejs.org/api/async_context.html#class-asynclocalstorage
+// A run that sends through its own view carries the scope on every request: it builds the view with
+// `maker.withTransport((t) => scopedClient(t, configurationWriteFacets()))` (engine/context/request-scope.js), and the client
+// hands each request's scope to `configurationSendOnce` as its third argument. The command line still opens the scope
+// around an SDK call of the shared SDK (`withConfigurationWrite`); that scope follows the awaited work of the call it wraps
+// and nothing else (scripts/host/ambient-context.js, the compatibility path): two writes running side by side do not share
+// it, and it closes when the wrapped promise settles, by value or by throw. It goes once every caller sends through a view.
 //
 // The build composes this predicate with any it already has (the translation export's), e.g.
 //   createAzHttpClient(env, { sendOnce: (m, u, s) => isTranslationExport(m, u) || configurationSendOnce(m, u, s) })
@@ -26,12 +29,12 @@
 
 // The rule itself is engine/context/configuration-scope.js, where the scope is a facet a caller puts on its client
 // explicitly (engine/context/request-scope.js). The client passes the request's explicit scope as the third argument;
-// when it names the configuration facet, it decides, and the ambient AsyncLocalStorage scope below is not asked.
+// when it names the configuration facet, it decides, and the ambient scope below is not asked.
 
-const { AsyncLocalStorage } = require('node:async_hooks');
 const engine = require('../../engine/context/configuration-scope.js');
+const { ambient } = require('../host/ambient-context.js');
 
-const scope = new AsyncLocalStorage();
+const scope = new ambient.Store();
 
 // Run `fn` inside the send-once scope and return (or throw) exactly what it does.
 function withConfigurationWrite(fn) {
@@ -48,4 +51,7 @@ function configurationSendOnce(method, url, explicitScope) {
 
 const inConfigurationWrite = () => engine.inConfigurationScope(scope.getStore());
 
-module.exports = { withConfigurationWrite, configurationSendOnce, inConfigurationWrite };
+// The facets a run's view is built with, so every request sent through it is in the send-once scope.
+const configurationWriteFacets = () => engine.CONFIGURATION_WRITE;
+
+module.exports = { withConfigurationWrite, configurationSendOnce, inConfigurationWrite, configurationWriteFacets };

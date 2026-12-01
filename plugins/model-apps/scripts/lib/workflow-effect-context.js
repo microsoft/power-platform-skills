@@ -6,7 +6,7 @@
 //   POST /api/data/v9.2/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.UpdateProcessWithWfomJson
 // whatever the rule, and the row it changes is `body.Entity.workflowid`. So the write is identified by the effect it
 // carries out, not by a URL: lib/managed-feature-contract.js `withWorkflowEffect` persists one effect record
-// (lib/managed-bindings.js `workflowEffects`) as definitely-unsent and runs the write inside an AsyncLocalStorage
+// (lib/managed-bindings.js `workflowEffects`) as definitely-unsent and runs the write inside an ambient (scripts/host/ambient-context.js)
 // context that holds that record. The client (lib/sdk-http-client.js, `deps.workflowEffectGate`) asks the gate this
 // module builds before every request:
 //   - a read (GET, HEAD) always passes with its ordinary retry and spends nothing, even for a row whose earlier
@@ -22,13 +22,14 @@
 //
 // The rules live in engine/context/workflow-effect-gate.js, where the context is passed explicitly (a request's scope
 // carries it as its `workflowEffect` facet). This module is the Node host's adapter: it supplies Node's hashing, tokens,
-// byte decoding and URL parsing, and keeps the AsyncLocalStorage context for callers that still open one with
-// `runWithWorkflowEffect`. A request that carries an explicit context is judged by it; one that does not is judged by
-// the ambient context, exactly as before.
+// byte decoding and URL parsing, and keeps the ambient context for callers that still open one with `runWithWorkflowEffect`
+// (scripts/host/ambient-context.js, the compatibility path, until they send through a view built with
+// `workflowEffectFacets(effect)`). A request that carries an explicit context is judged by it; one that does not is judged
+// by the ambient context, exactly as before.
 
 const crypto = require('node:crypto');
-const { AsyncLocalStorage } = require('node:async_hooks');
 const engine = require('../../engine/context/workflow-effect-gate.js');
+const { ambient } = require('../host/ambient-context.js');
 
 const { MISMATCH, WORKFLOW_STATES, headerValue, openWorkflowEffect } = engine;
 
@@ -41,7 +42,7 @@ const kit = engine.createWorkflowEffectKit({
   },
 });
 
-const als = new AsyncLocalStorage();
+const als = new ambient.Store();
 
 /** The effect record of the context the caller runs in, or null. */
 function currentWorkflowEffect() {
@@ -63,6 +64,12 @@ function createWorkflowEffectGate({ store } = {}) {
 }
 
 /**
+ * The facets a run's view is built with (engine/context/request-scope.js scopedClient): every request sent through the view
+ * is judged in the context of the persisted effect `effect`, as runWithWorkflowEffect judges the requests of its call.
+ */
+const workflowEffectFacets = (effect) => ({ workflowEffect: openWorkflowEffect(effect) });
+
+/**
  * The gate a gate run's client is made with (engine/gates/gate-run.js `decisions`): the same screen over `store`, with NO
  * ambient fallback. A run's requests carry their context on their tickets, so an effect opened by runWithWorkflowEffect around
  * a call of such a client must not reach its screen.
@@ -77,6 +84,7 @@ module.exports = {
   requestBodySha256: kit.requestBodySha256,
   currentWorkflowEffect,
   runWithWorkflowEffect,
+  workflowEffectFacets,
   createWorkflowEffectGate,
   createRunWorkflowEffectGate,
   classifyWorkflowRequest: kit.classify,

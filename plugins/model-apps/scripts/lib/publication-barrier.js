@@ -87,9 +87,10 @@
 //                     delete-only `$batch`, a read) goes as it came. Nothing is named in a withheld reply's slot when the
 //                     barrier knows no table it could list.
 
-const { AsyncLocalStorage } = require('node:async_hooks');
 const { readXmlElements } = require('../../engine/codec/strict-xml.js');
-const { transferRequestScope } = require('../../engine/context/request-scope.js');
+const { transferRequestScope, facetOf } = require('../../engine/context/request-scope.js');
+const { ambient } = require('../host/ambient-context.js');
+
 const { tableKey, dashboardKey, withheldAnswer, refusedAnswer, permitOwn, permitSentOnceAnswer, permitRefusedAnswer, permitWithheldAnswer, withoutEmptyElements } = require('../../engine/gates/publication-answers.js');
 const { createChangeTally, addLabelled, addScopes, createCutRecord } = require('../../engine/gates/barrier-changes.js');
 const { isReadMethod, isBatchPath, pinPathOf, headerValue, screenPinnedWrite, screenPinnedBatch, answerTo } = require('./publication-pin-screen.js');
@@ -99,8 +100,12 @@ const { describeWithheld, describeWithheldApp } = require('./publication-withhel
 const PENDING_OWNER = Symbol.for('model-apps.publication.pending-owner');
 
 // The permit a managed publication runs under (withSendPermit). Module-wide because an async context crosses every
-// barrier, but each permit names its barrier, and a gate honours only its own.
-const permits = new AsyncLocalStorage();
+// barrier, but each permit names its barrier, and a gate honours only its own. The command line opens it around a publish
+// of the shared SDK, so it follows that call's awaits (scripts/host/ambient-context.js, the compatibility path); a run that
+// sends through its own view carries it on its requests instead (sendPermitFacets), and the gate reads that first.
+const permits = new ambient.Store();
+// The facet a run's view carries its permit in.
+const PERMIT_FACET = 'publicationSendPermit';
 
 /** A row id as a pinned create names it: lowercased, without braces, or '' (dashboardKey's rule). */
 const guidKey = dashboardKey;
@@ -555,7 +560,9 @@ function barrierOver(everything) {
       if (typeof request !== 'function') throw new TypeError('gateRequest: the transport to wrap must be a function');
       gated = true;
       const onward = (req) => {
-        const permit = permits.getStore();
+        // The raw request carries the scope its client call was sent under (engine/transport/http-client.js withRequestScope).
+        const explicit = facetOf(req, PERMIT_FACET);
+        const permit = explicit !== undefined ? explicit : permits.getStore();
         if (permit && permit.barrier === barrier && isPublish(req)) return permitted(permit, req, request);
         if (!anyGated()) return request(req);
         const screened = screenPublish(req);
@@ -579,8 +586,8 @@ function barrierOver(everything) {
     /**
      * The create-pin screen of gateRequest on its own, for a transport the explicit write gates compose
      * (engine/gates/create-run.js): `(req) =>` the 409 answer of a request a pin stops, or null to send it. It is the same
-     * check gateRequest makes first, without the publish permit (which gateRequest reads from an AsyncLocalStorage the
-     * explicit route does not use). Asking for it gates the transport (gatesTransport), as gateRequest does. `answerTo`: publication-pin-screen.js's.
+     * check gateRequest makes first, without the publish permit (which gateRequest reads from the request's scope or the ambient carrier; the explicit
+     * route's dispatch facets hold their own). Asking for it gates the transport (gatesTransport), as gateRequest does. `answerTo`: publication-pin-screen.js's.
      */
     pinScreen() {
       gated = true;
@@ -588,7 +595,7 @@ function barrierOver(everything) {
     },
     /**
      * The publication screen of gateRequest on its own, for the explicit write gates' dispatch facets
-     * (engine/gates/dispatch-facets.js), which hold the send permit themselves instead of in this module's AsyncLocalStorage
+     * (engine/gates/dispatch-facets.js), which hold the send permit themselves instead of in this module's permit carrier
      * and decide a permitted publish in permitted's order. Asking for it gates the transport, as gateRequest does. Answers a
      * frozen port: `isPublish(req)`; `targets(req)` (permitTargets); `own(scope)` the permit's scope as withSendPermit names
      * it; `screen(req, except)` the ordinary screen ({ req }, { answer }, or { answer, cut, of } for a publish of nothing) or,
@@ -653,6 +660,17 @@ function barrierOver(everything) {
       const own = permitOwn(scope);
       if (!own) throw new TypeError('withSendPermit: the scope names no table or dashboard');
       return permits.run({ barrier, token, own, onDispatch, onWithheld, onRefused, dispatched: false, refused: false }, fn);
+    },
+    /**
+     * The explicit form of withSendPermit: the facets a run builds its view with (`maker.withTransport((t) =>
+     * scopedClient(t, facets))`, engine/context/request-scope.js), so the publish sent through that view runs under this
+     * permit exactly as one sent inside withSendPermit's `fn` does. Same arguments, without `fn`.
+     */
+    sendPermitFacets({ token, scope, onDispatch, onWithheld, onRefused } = {}) {
+      if (!token || !scope || typeof onDispatch !== 'function') throw new TypeError('sendPermitFacets: a token, a scope and onDispatch are required');
+      const own = permitOwn(scope);
+      if (!own) throw new TypeError('sendPermitFacets: the scope names no table or dashboard');
+      return Object.freeze({ [PERMIT_FACET]: { barrier, token, own, onDispatch, onWithheld, onRefused, dispatched: false, refused: false } });
     },
     /**
      * May the build write or publish the app? `added`: the tables whose Main forms this write adds;

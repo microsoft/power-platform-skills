@@ -32,7 +32,8 @@
 
 const { runWithWorkflowEffect } = require('./workflow-effect-context.js');
 const { sendWindowOf, commitThenEnd, sendPermitOf, dispatchMark } = require('./managed-send-ports.js');
-const { AsyncLocalStorage } = require('node:async_hooks');
+const { ambient } = require('../host/ambient-context.js');
+const { facetOf } = require('../../engine/context/request-scope.js');
 const crypto = require('node:crypto');
 const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, dashboardCreateResumable, checkDeclaration, checkCompletionBytes, rootCreateAcknowledged, publicationRiskApproval, publicationRemedy, blockedPublication } = require('./managed-bindings.js');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
@@ -774,8 +775,13 @@ function receiptRefused(message) {
 function createAttemptSendObserver() {
   const windows = new Set();
   // The create receipt (or view refusal witness) in force for the async context of one create push (withDashboardCreateReceipt).
-  // Its own instance per observer, so an observer never reads another's scope.
-  const receipts = new AsyncLocalStorage();
+  // Its own instance per observer, so an observer never reads another's scope. The build opens it around a push of the shared
+  // SDK, so it follows that call's awaits (scripts/host/ambient-context.js, the compatibility path); a run that sends
+  // through its own view carries it on its requests (dashboardReceiptFacets), under this observer's own `self` mark.
+  const receipts = new ambient.Store();
+  const self = Object.freeze({});
+  // The facet a run's view carries a receipt in; the observer that made it is marked on it, so another observer ignores it.
+  const RECEIPT_FACET = 'dashboardCreateReceipt';
   let installed = false;
   // Count `req` on every window now open or trailing, before it leaves. Answers the windows open at that moment.
   const countOnWindows = () => {
@@ -816,6 +822,18 @@ function createAttemptSendObserver() {
     noteNotStarted(openAtSend, req, res, scope);
     return res;
   };
+  // The checked scope of one receipt (or view witness), marked as this observer's (`self`). `fnOk` is the caller's own check
+  // of its push, folded into the one refusal so withDashboardCreateReceipt's errors stay as they were.
+  const receiptScope = ({ store, token, sendEpoch, rootId, bodySha256 } = {}, kind, fnOk, what, last) => {
+    if (!installed) throw codedError(CODES.notSettled, 'a dashboard create receipt needs the send observer installed on the build\'s transport');
+    const root = plainGuid(rootId);
+    if ((kind !== undefined && kind !== 'view') || (kind === undefined && (!store || typeof store.noteDashboardCreateDispatch !== 'function'
+      || typeof store.noteDashboardCreateAnswer !== 'function')) || typeof token !== 'string' || !token || !Number.isSafeInteger(sendEpoch)
+      || sendEpoch < 1 || !root || typeof bodySha256 !== 'string' || !/^[0-9a-f]{64}$/.test(bodySha256) || !fnOk) {
+      throw new TypeError(`${what}: a store, the attempt token, its send epoch, the root id${last}`);
+    }
+    return { store: kind ? null : store, token, sendEpoch, rootId: root, bodySha256, error: null, view: kind === 'view', observer: self };
+  };
   return {
     get installed() { return installed; },
     wrap(transport = require('./dataverse-auth.js').makeRequest) {
@@ -823,7 +841,8 @@ function createAttemptSendObserver() {
       installed = true;
       return async function observedRequest(req) {
         const method = String((req && req.method) || 'GET').toUpperCase();
-        const scope = receipts.getStore();
+        const explicit = facetOf(req, RECEIPT_FACET);
+        const scope = explicit !== undefined ? (explicit && explicit.observer === self ? explicit : null) : receipts.getStore();
         if (scope && !scope.view && method === 'POST' && receiptOwns(scope, req)) return receiptedCreate(scope, req, transport);
         if (!windows.size || method === 'GET' || method === 'HEAD') return transport(req);
         // Which windows were open when the request left: only those may record its not-started answer, and only if they
@@ -852,15 +871,8 @@ function createAttemptSendObserver() {
      * into an unknown write. Answers what `fn` answers. `kind` 'view' makes it a view's refusal witness: no store, no note and no
      * error of its own, so `fn` runs as it is; its exact savedqueries create counts as any mutation and only its own 429 is noted, on its window.
      */
-    withDashboardCreateReceipt({ store, token, sendEpoch, rootId, bodySha256 } = {}, fn, kind) {
-      if (!installed) throw codedError(CODES.notSettled, 'a dashboard create receipt needs the send observer installed on the build\'s transport');
-      const root = plainGuid(rootId);
-      if ((kind !== undefined && kind !== 'view') || (kind === undefined && (!store || typeof store.noteDashboardCreateDispatch !== 'function'
-        || typeof store.noteDashboardCreateAnswer !== 'function')) || typeof token !== 'string' || !token || !Number.isSafeInteger(sendEpoch)
-        || sendEpoch < 1 || !root || typeof bodySha256 !== 'string' || !/^[0-9a-f]{64}$/.test(bodySha256) || typeof fn !== 'function') {
-        throw new TypeError('withDashboardCreateReceipt: a store, the attempt token, its send epoch, the root id, the body hash and the push are required');
-      }
-      const scope = { store: kind ? null : store, token, sendEpoch, rootId: root, bodySha256, error: null, view: kind === 'view' };
+    withDashboardCreateReceipt(receipt = {}, fn, kind) {
+      const scope = receiptScope(receipt, kind, typeof fn === 'function', 'withDashboardCreateReceipt', ', the body hash and the push are required');
       const rethrow = () => { if (scope.error) throw scope.error; };
       return scope.view ? receipts.run(scope, fn) : receipts.run(scope, async () => {
         let out;
@@ -874,6 +886,16 @@ function createAttemptSendObserver() {
         rethrow();
         return out;
       });
+    },
+    /**
+     * The explicit form of withDashboardCreateReceipt, same arguments without the push: `facets` to build the run's view
+     * with (engine/context/request-scope.js scopedClient), so its exact create is this receipt's as one sent inside
+     * withDashboardCreateReceipt's `fn` is; and `settle()`, called once the push through that view has returned or thrown,
+     * which throws the receipt store's error as withDashboardCreateReceipt does then.
+     */
+    dashboardReceiptFacets(receipt = {}, kind) {
+      const scope = receiptScope(receipt, kind, true, 'dashboardReceiptFacets', ' and the body hash are required');
+      return Object.freeze({ facets: Object.freeze({ [RECEIPT_FACET]: scope }), settle() { if (scope.error) throw scope.error; } });
     },
     /**
      * Open the send window of the attempt `token` in `store`, under the `epoch` its markSending answered (fenced: a

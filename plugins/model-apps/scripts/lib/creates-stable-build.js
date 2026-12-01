@@ -61,7 +61,7 @@
 // Without a store (no workspace folder, or a target no store can be kept for) the port and lookup still work by identity alone and
 // nothing is persisted: a rerun finds the row by its derived id the same way, and an observed row is unbound the same way.
 
-const { AsyncLocalStorage } = require('node:async_hooks');
+const { ambient } = require('../host/ambient-context.js');
 const { createCompositePortForSpec, markPreSend } = require('./creates-port.js');
 const { createStop } = require('./creates-identity.js');
 const { assertCleanContinuation, readLocalCreateState } = require('./creates-local.js');
@@ -271,7 +271,9 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
   // `materialised` before the push into the pin scope of the create that made the draft (createRuns), and released by that
   // create's `port.run` once it has run; `draftRefusals` records why a create was not sent (the pin refused it, or it could not
   // be pinned), for `apply` to report as `create-local-draft-changed`. A create's release never touches another's entries.
-  const createRuns = new AsyncLocalStorage();
+  // Per create, around its `execute`, which the reconcilers run on the shared SDK: the scope follows that call's awaits
+  // (scripts/host/ambient-context.js, the compatibility path). It is read by the reconcilers' callbacks, never by a transport.
+  const createRuns = new ambient.Store();
   const draftRefusals = new Map();
   const draftKey = (kind, id) => `${kind}\0${normalizeGuid(id) || String(id)}`;
 

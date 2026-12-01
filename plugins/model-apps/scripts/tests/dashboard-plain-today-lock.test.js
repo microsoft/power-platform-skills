@@ -121,7 +121,9 @@ async function todays() {
 // dda4089c15049f11 since a page turn binds the SDK core that compiles it: lib/genpage-compiler-identity.js joined the loaded set; the rest is unchanged.
 // Modules d2aa9f961bab290a since the sample rows' bulk insert is judged by lib/sample-insert-outcome.js (sent once, an unknown
 // outcome a stop), which joined the loaded set; reads, turns and requests are unchanged.
-const TODAY = Object.freeze({ reads: '63717bb5c550b40c', turns: 639, wire: 'b78bea3ecc0d30bc', modules: 'd2aa9f961bab290a' });
+// Modules f38dddaf8e95c137 since the seven ambient gate stores take their class from host/ambient-context.js instead of
+// node:async_hooks, which joined the loaded set; reads, turns and requests are unchanged.
+const TODAY = Object.freeze({ reads: '63717bb5c550b40c', turns: 639, wire: 'b78bea3ecc0d30bc', modules: 'f38dddaf8e95c137' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

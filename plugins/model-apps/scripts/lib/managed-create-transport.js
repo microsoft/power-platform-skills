@@ -34,7 +34,7 @@
 // it as the typed local failure it is — never as a network error to retry, and never as a saved result.
 
 const crypto = require('node:crypto');
-const { AsyncLocalStorage } = require('node:async_hooks');
+const { ambient } = require('../host/ambient-context.js');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { apiPath } = require('./workflow-effect-context.js');
 const { MAX_BATCH_PARTS, ROLES: BATCH_ROLES, batchConfig, parseCustomApiChangeset, constituentFault, readChangesetAnswer } = require('./managed-create-batch.js');
@@ -42,7 +42,10 @@ const { MAX_BATCH_PARTS, ROLES: BATCH_ROLES, batchConfig, parseCustomApiChangese
 const MISMATCH = 'managed-create-request-mismatch';
 const HEX64 = /^[0-9a-f]{64}$/;
 const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_@.]{0,127}$/;
-const als = new AsyncLocalStorage();
+// The create set in force. runWithManagedCreateSet opens it around an SDK operation of the shared SDK, so it follows that
+// call's awaits (scripts/host/ambient-context.js, the compatibility path); the explicit form, a run's own view, is the gate
+// run's create facet (engine/gates/create-facets.js).
+const als = new ambient.Store();
 
 function mismatch(message, code = MISMATCH) {
   return Object.assign(new Error(message), { code });
