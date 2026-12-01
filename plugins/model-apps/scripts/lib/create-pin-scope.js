@@ -26,16 +26,18 @@ function releasePins(own, draftRefusals) {
   own.wants.clear();
 }
 
-// The pushes a scoped create (port.runScoped) handed out and admitted, while each is in flight, on the create's own scope:
-// promise -> { kind, id }. Answers the push as it is. The settle handler goes on the push's own promise, never a copy
-// (Promise.resolve of a promise from another realm, or of a thenable, makes one that settles turns later), and before the
-// caller can wait for it: a fence the create's end set is released by the time that caller resumes.
+// The pushes a scoped create (port.runScoped) handed out and admitted, while each is in flight, on the create's own scope: one
+// entry { kind, id } per admission, never keyed by its promise — several admitted pushes may share one completion (work a batch
+// coordinator joins), and each of their rows must be fenced. Answers the push as it is. The settle handler goes on the push's
+// own promise, never a copy (Promise.resolve of a promise from another realm, or of a thenable, makes one that settles turns
+// later), and before the caller can wait for it: a fence the create's end set is released by the time that caller resumes.
 function trackPush(own, kind, id, sent) {
   if (!sent || typeof sent.then !== 'function') return sent;
-  if (!own.flying) own.flying = new Map();
-  own.flying.set(sent, { kind, id });
+  if (!own.flying) own.flying = new Set();
+  const admitted = { kind, id };
+  own.flying.add(admitted);
   const done = () => {
-    own.flying.delete(sent);
+    own.flying.delete(admitted);
     if (own.fences && !own.flying.size) {
       for (const f of own.fences) f.release();
       own.fences = null;
@@ -57,7 +59,7 @@ async function fenceAfter(own, work, barrier, family) {
   try {
     return await work();
   } finally {
-    const late = own.flying ? [...own.flying.values()] : [];
+    const late = own.flying ? [...own.flying] : [];
     if (late.length && barrier && typeof barrier.pinCreate === 'function') {
       const fences = [];
       for (const { kind, id } of late) {

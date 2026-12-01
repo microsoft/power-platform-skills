@@ -914,6 +914,29 @@ each('stable create: a push admitted while its create was live and still pending
   }
 });
 
+// Two admitted pushes may share one completion (work a batch coordinator joins): each admitted row is fenced on its own.
+each('stable create: two admitted pushes that share one pending completion are each fenced when their create ends', async (realm) => {
+  const w = stableWorld(realm);
+  for (const ending of ['value', 'throw']) {
+    const held = deferred();
+    let shared;
+    const out = await settled(w.stable.port.runScoped({ kind: 'view', key: 'AB' }, async (ids, own) => {
+      await own.materialised({ kind: 'view', id: V.A, artifact: w.draft(V.A, 'Declared A') });
+      await own.materialised({ kind: 'view', id: V.B, artifact: w.draft(V.B, 'Declared B') });
+      shared = (async () => { await held.p; return [await w.push(V.A, 'Declared A'), await w.push(V.B, 'Declared B')]; })();
+      own.push('view', V.A, () => shared);
+      own.push('view', V.B, () => shared);
+      if (ending === 'throw') throw Object.assign(new Error('boom'), { code: 'BOOM' });
+    }));
+    assert.equal(out, ending === 'throw' ? 'BOOM' : 'ok');
+    const before = w.socket.length;
+    held.release();
+    assert.deepEqual(await shared, [409, 409], `${ending}: neither row's late create is sent`);
+    assert.equal(w.socket.length, before);
+    assert.deepEqual([await w.push(V.A, 'Later'), await w.push(V.B, 'Later')], [204, 204], 'once the shared push settled, both rows are free again');
+  }
+});
+
 // A view made over a SOLUTION-BOUND SDK's client (as the plain dashboard publish makes over `provision.dataverse`, which is the
 // solution-bound SDK when no provision SDK is handed in: build-writer/call-inputs.js) is ABOVE the SDK's entry, which copies a
 // request's options to add a header: the solution header on a write, `Consistency: Strong` on a metadata read, the batch's
