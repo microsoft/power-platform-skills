@@ -493,8 +493,10 @@ MODEL_APPS_FOLD_STRICT=1 node scripts/run-tests.js
 
 The tool never rewrites a baseline, a generated document, a recording or a vendored bundle, and it rewrites a string
 only when, resolved from the file that holds it, it names a moved file: a relative require, a `path.join`/`resolve`
-from `__dirname` or from a constant built from it (a table joined to `SCRIPTS` later included), a plugin-relative path
-anywhere, and a short form (`lib/x.js`) in Markdown only. A string passed to `requireDowngrade` names a file of an
+from `__dirname` or from a constant built from it (a table or a list of paths joined to `SCRIPTS` later included), a
+require stand-in keyed by the spec a product file writes (`id === './lib/x.js'`, rewritten only when every product file
+writing that spec writes it for one change), a plugin-relative path anywhere, and a short form (`lib/x.js`) in Markdown
+only. A string passed to `requireDowngrade` names a file of an
 older release and is never touched. What it cannot resolve (a template literal, a computed require, a backslash path,
 prose in code) it lists with file and line: in product code that refuses the move (`--force` goes on), elsewhere it
 does not. A batch is atomic, its pcf step included: any refusal or failure leaves both plugins as they were. A move

@@ -220,6 +220,37 @@ test('a string that names no moved file is never touched: requireDowngrade, \'..
   assert.deepEqual(r.residue.filter((x) => x.file === 'scripts/tests/held.test.js').map((x) => x.line), [4, 5], 'the downgrade is no reference left behind');
 });
 
+test('a list of SCRIPTS-relative paths and a stand-in keyed by the spec a product file writes follow the move, and back', () => {
+  // The two forms a real three-module move left broken: halt-retry-policy's ENGINE_FILES list (several paths, each its own
+  // string, read beside SCRIPTS) and teardown-model-app's require stand-in (`id === './lib/x.js'`, the spec written by the
+  // entry it loads, not a path from the test). A spec no consumer of a moved module writes ('./c.js') stays as it is.
+  const holder = [
+    "const SCRIPTS = path.join(__dirname, '..');",
+    "const LIST = ['lib/c.js', 'lib/a.js', '../engine/support/s.js'];",
+    "const load = (id) => { if (id === './lib/a.js') return require('../lib/a.js'); if (id === './c.js') return 3; return null; };",
+    '',
+  ].join('\n');
+  const files = {
+    ...FILES,
+    'plugins/model-apps/scripts/entry.js': "const a = require('./lib/a.js');\nmodule.exports = a;\n",
+    'plugins/model-apps/engine/support/c.js': 'module.exports = 4;\n',
+    'plugins/model-apps/engine/support/user.js': "module.exports = require('./c.js');\n",
+    'plugins/model-apps/scripts/tests/held.test.js': holder,
+  };
+  const { root, L } = tree(files);
+  const before = snapshot(root);
+  const r = mover.moveBatch(L, [['scripts/lib/a.js', 'engine/build/a.js']], { unit: 'U99', git: false });
+  assert.equal(r.ok, true, r.report.join('\n'));
+  const lines = read(root, 'plugins/model-apps/scripts/tests/held.test.js').split('\n');
+  assert.equal(lines[1], "const LIST = ['lib/c.js', '../engine/build/a.js', '../engine/support/s.js'];");
+  assert.equal(lines[2], "const load = (id) => { if (id === '../engine/build/a.js') return require('../../engine/build/a.js'); if (id === './c.js') return 3; return null; };");
+  assert.equal(read(root, 'plugins/model-apps/scripts/entry.js').split('\n')[0], "const a = require('../engine/build/a.js');");
+  assert.deepEqual(r.residue.filter((x) => x.file === 'scripts/tests/held.test.js'), [], 'nothing of the holder is left to a person');
+  const back = mover.moveBatch(L, [['engine/build/a.js', 'scripts/lib/a.js']], { unit: 'U99', git: false });
+  assert.equal(back.ok, true, back.report.join('\n'));
+  assert.deepEqual(snapshot(root), before, 'the move back restores every byte');
+});
+
 test('a reference the tool cannot resolve in product code refuses the move unless --force, and nothing changes', () => {
   const files = { ...FILES, 'plugins/model-apps/scripts/lib/dyn.js': "const n = 'a';\nmodule.exports = () => require(`./${n}.js`) && require(`./a.js`);\n" };
   const { root, L } = tree(files);
