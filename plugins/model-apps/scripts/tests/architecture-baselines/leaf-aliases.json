@@ -230,8 +230,6 @@
       "scripts/lib/sdk-http-client.js <- scripts/lib/genpage-sdk.js :: isBatchThrottled": 1,
       "scripts/lib/sdk-http-client.js <- scripts/lib/genpage-sdk.js :: retryAfterMs": 1,
       "scripts/lib/sdk-http-client.js <- scripts/lib/genpage-sdk.js :: throttleBackoffMs": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/lib/power-apps-service-client.js :: scrub": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/lib/power-apps-service-client.js :: scrubAnswer": 1,
       "scripts/lib/sdk-http-client.js <- scripts/lib/rule-settlement.js :: HTTP_SEND_HISTORY": 1,
       "scripts/lib/sdk-http-client.js <- scripts/lib/sdk-build.js :: HTTP_SEND_HISTORY": 1,
       "scripts/lib/sdk-http-client.js <- scripts/lib/sdk-first.js :: createAzHttpClient": 1,
