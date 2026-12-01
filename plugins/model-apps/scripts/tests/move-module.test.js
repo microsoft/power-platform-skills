@@ -182,7 +182,9 @@ test('the moves record: two units moving one module resolve to its last place, a
 
 test('under the fold switch a ratchet that improves passes unrecorded, and one that gets worse still fails', () => {
   const dir = makeTempDir('fold-baselines-');
-  const base = JSON.parse(fs.readFileSync(path.join(__dirname, 'architecture-baselines', 'size-budget.json'), 'utf8'));
+  // A baseline outside the committed folder is read as written (architecture.js readBaseline), so it is written here as the
+  // committed one reads under the fold: with every recorded move applied, or a moved file would read as a new one over budget.
+  const base = fold.baselineOf(JSON.parse(fs.readFileSync(path.join(__dirname, 'architecture-baselines', 'size-budget.json'), 'utf8')), {});
   const [file, lines] = Object.entries(base.groups.linesOverBudget)[0];
   const write = (n) => fs.writeFileSync(path.join(dir, 'size-budget.json'), JSON.stringify({ ...base, groups: { ...base.groups, linesOverBudget: { ...base.groups.linesOverBudget, [file]: n } } }));
   write(lines + 500);
