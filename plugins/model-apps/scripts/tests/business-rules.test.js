@@ -752,7 +752,8 @@ test('every business-rule query constrains workflow type intentionally', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   for (const file of ['sdk-build.js', 'verify-spec.js']) {
-    const src = fs.readFileSync(path.resolve(__dirname, '..', 'lib', file), 'utf8');
+    // sdk-build.js is the writer's facade; its code is in the parts it was cut into (lib/build-writer/), so it is read whole.
+    const src = file === 'sdk-build.js' ? require('./helpers/fresh-writer.js').writerSource().text : fs.readFileSync(path.resolve(__dirname, '..', 'lib', file), 'utf8');
     const raw = src.match(/category eq 2(?! and type eq 1)/g) || [];
     // The only permitted mention of `category eq 2` without `type eq 1` is inside businessRuleFilter
     // itself, which immediately follows it with the type clause — hence the negative lookahead above

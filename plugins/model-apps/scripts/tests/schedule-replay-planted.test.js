@@ -66,7 +66,7 @@ const LAST_ASKED_SHAPE = { order: 'AB', insideAsWindow: false, storeWritten: fal
 // kitchen-sink build under a plant) start first. A run's rejection is seen by the test that awaits it; nothing else waits on these.
 const ALL = [
   ['mark-after-send', 'build:in-order'], ['await-before-commit', 'witness-a'], ['await-null', 'build:seed1'],
-  ['await-null/sdk-build.js', 'build:in-order'], ['await-null/map-limit.js', 'build:in-order'], ['fail-fast-map', 'witness-b'],
+  ['await-null/pages-create.js', 'build:in-order'], ['await-null/map-limit.js', 'build:in-order'], ['fail-fast-map', 'witness-b'],
   ['resend-after-lost', 'witness-f'], ['await-null', 'witness-a'], ['await-null', 'witness-b'], ['await-null', 'witness-f'],
   ['none', 'witness-b'], ['none', 'witness-f'],
 ];
@@ -75,7 +75,7 @@ for (const [plant, scenario] of ALL) child(plant, scenario).catch(() => {});
 test('planted: a send moved before its durable mark — the page create is answered before its pending-create record is written', async () => {
   const r = await child('mark-after-send', 'build:in-order');
   ok(r);
-  planted(r, ['sdk-build.js']);
+  planted(r, ['pages-create.js']);
   red(r, 'markBeforeSend');
   assert.equal(r.recorded, false);
 });
@@ -105,7 +105,7 @@ test('planted: a conditional write re-sent after its answer was lost', async () 
 test('control: order-neutral promise turns change no held replay, and no replay of a step that runs one thing at a time', async () => {
   const [seed1, inOrderPage, a, b, f, noneB, noneF] = await Promise.all([
     child('await-null', 'build:seed1'),
-    child('await-null/sdk-build.js', 'build:in-order'),
+    child('await-null/pages-create.js', 'build:in-order'),
     child('await-null', 'witness-a'),
     child('await-null', 'witness-b'),
     child('await-null', 'witness-f'),
@@ -113,13 +113,13 @@ test('control: order-neutral promise turns change no held replay, and no replay 
     child('none', 'witness-f'),
   ]);
   for (const r of [seed1, inOrderPage, a, b, f, noneB, noneF]) { ok(r); clean(r); }
-  planted(seed1, ['sdk-build.js', 'map-limit.js']);
+  planted(seed1, ['pages-create.js', 'map-limit.js']);
   assert.equal(seed1.recorded, true, seed1.text);
-  planted(inOrderPage, ['sdk-build.js']);
+  planted(inOrderPage, ['pages-create.js']);
   assert.equal(inOrderPage.recorded, true, inOrderPage.text);
-  planted(a, ['sdk-build.js', 'map-limit.js', 'creates-stable-build.js']);
+  planted(a, ['pages-create.js', 'map-limit.js', 'creates-stable-build.js']);
   assert.deepEqual(a.shape, LAST_ASKED_SHAPE, a.text);
-  planted(b, ['sdk-build.js', 'map-limit.js']);
+  planted(b, ['pages-create.js', 'map-limit.js']);
   assert.equal(b.text, noneB.text);
   assert.equal(f.text, noneF.text);
 });
