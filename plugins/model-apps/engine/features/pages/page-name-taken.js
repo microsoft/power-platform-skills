@@ -20,7 +20,7 @@
 // It is for a CREATE that places its page, and the caller decides that (scripts/genpage-upload.js). A run that names its page (`--page-id`: an update, or the
 // completion of a create that did not finish) and a create its turn resumes are about a page that exists — the entry with the title may be its own — and are not asked.
 
-const { requirePorts } = require('../../engine/support/required-ports.js');
+const { requirePorts } = require('../../support/required-ports.js');
 
 // A title as it is compared: "  stock   Levels " and "Stock levels" are one title.
 const titleKey = (text) => String(text).trim().replace(/\s+/g, ' ').toLowerCase();

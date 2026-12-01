@@ -1,5 +1,10 @@
 {
-  "moves": [],
+  "moves": [
+    [
+      "scripts/lib/page-name-taken.js",
+      "engine/features/pages/page-name-taken.js"
+    ]
+  ],
   "splits": {
     "scripts/lib/genpage-sdk.js": [
       "engine/features/app/genpage-sdk.js",

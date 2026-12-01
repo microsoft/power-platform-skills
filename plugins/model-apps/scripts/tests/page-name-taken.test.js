@@ -7,9 +7,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { createBareRealm, moduleTexts } = require('./helpers/bare-commonjs.js');
-const nameTaken = require('../lib/page-name-taken.js');
+const nameTaken = require('../../engine/features/pages/page-name-taken.js');
 
-const MODULE = 'scripts/lib/page-name-taken.js';
+const MODULE = 'engine/features/pages/page-name-taken.js';
 
 // A page backend and marker store that answer from memory and record every call, so "nothing was asked" can be proven.
 function memoryCollaborators({ pages = [], languageCode = 1033, marker = null } = {}) {
