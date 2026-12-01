@@ -1009,7 +1009,7 @@ function runSample(spec) {
   const warnings = [];
   process.stderr.write = (s) => { warnings.push(String(s)); return true; };
   const runner = makeRunner({ emit: () => {}, total: 1 });
-  // Row ids as Dataverse answers them: a keyless insert is proved only by a valid id per row (lib/sample-insert-outcome.js).
+  // Row ids as Dataverse answers them: a keyless insert is proved only by a valid id per row (engine/transport/insert-outcome.js).
   const sdk = { seedRecordGraph: async () => ({ createdIds: { new_log: ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'] } }) };
   const dataModel = { entities: { new_log: { logicalName: 'new_log', entitySetName: 'new_logs' } }, statusReasonValues: {} };
   return provisionSampleData({ sdk, provision: {}, runner, spec, dataModel })

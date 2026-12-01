@@ -365,3 +365,66 @@ test('a newly authored plan must carry every part; an older one is not asked to'
   assert.deepEqual(semantics.writtenSemanticsProblems(written({ assumptions: 'No assumptions.', decisions: 'None.', lookups: 'None.' }), { require: true }), []);
   assert.deepEqual(semantics.writtenSemanticsProblems(written(), { require: true }), []);
 });
+
+// A page file is keyed by its path.posix-normalized spelling (`./a.tsx` is `a.tsx`). The engine's logical-path arithmetic must
+// answer what Node's path.posix.normalize answers for every spelling a plan's page file can take, so the keys do not change when the
+// module leaves Node.
+test('page-file keys: the engine\'s normalizePath answers path.posix.normalize for every spelling a page file can take', () => {
+  const path = require('node:path');
+  const { normalizePath } = require('../../engine/support/logical-path.js');
+  const corpus = ['a.tsx', './a.tsx', '/a.tsx', 'a/', 'a//b.tsx', '.', '..', '../a.tsx', 'a/./b/../c.tsx', '/..', '//a', 'a\\b.tsx', 'pages/ x .tsx',
+    'é/ü.tsx', 'a/b/../../..', './', '/', 'a/..', '~/a.tsx', 'C:/a.tsx', 'a/b/.', '...', '.a', 'a/.../b', 'src/pages/Orders.tsx', './src//pages/./Orders.tsx'];
+  for (const spelling of corpus) assert.equal(normalizePath(spelling), path.posix.normalize(spelling), JSON.stringify(spelling));
+});
+
+// The readers are pure: in a V8 realm with nothing of Node they read the written plan and the preview, and compare them, as on Node.
+// The engine half takes the host's collation as a port; the realm is handed the Node host's own.
+const ENGINE = 'engine/features/pages/genpage-plan-semantics.js';
+const collate = (a, b) => a.localeCompare(b);
+const bound = (m) => ({ ...m, semanticRecord: (read) => m.semanticRecord(read, { collate }), compareSemantics: (a, w, o = {}) => m.compareSemantics(a, w, { ...o, collate }) });
+test('plan semantics: the same records and comparison in a bare V8 realm as on Node', () => {
+  const { createBareRealm, moduleTexts } = require('./helpers/bare-commonjs.js');
+  const { semanticsVectors } = require('./helpers/plan-semantics-vectors.js');
+  const realm = createBareRealm({ texts: moduleTexts([ENGINE]) });
+  const bare = bound(realm.require(ENGINE));
+  const answers = (m) => {
+    const w = m.readWrittenSemantics(written());
+    const p = m.readPreviewSemantics(preview());
+    return JSON.stringify({ w: m.semanticRecord(w), p: m.semanticRecord(p), compared: m.compareSemantics(p, w), problems: m.writtenSemanticsProblems(w) });
+  };
+  assert.equal(answers(bare), answers(semantics));
+  const golden = require('./fixtures/plan-semantics-goldens.json');
+  assert.deepStrictEqual(JSON.parse(semanticsVectors(bound(require('../../' + ENGINE)))), golden);
+  assert.deepStrictEqual(JSON.parse(realm.run(`(${semanticsVectors})`)(bare)), golden);
+  assert.deepStrictEqual([...realm.refused], []);
+  assert.deepStrictEqual(realm.injected, []);
+});
+
+// The records' fixed order, on golden answers taken from the code before the module left Node.
+test('plan semantics: the records and comparison answer the goldens', () => {
+  const { semanticsVectors } = require('./helpers/plan-semantics-vectors.js');
+  assert.deepStrictEqual(JSON.parse(semanticsVectors(semantics)), require('./fixtures/plan-semantics-goldens.json'));
+});
+
+// The order of the names a host collation decides is the port's, not the engine's: a collation that reverses the code-unit order
+// reverses the lookup rows, paths and tied decision ids, and the default sorts (page files, targets, Used by) stay code-unit.
+test('plan semantics: the collate port decides the order of lookup rows, paths and decision ids of one number', () => {
+  const engine = require('../../' + ENGINE);
+  const reverse = (a, b) => (a < b ? 1 : a > b ? -1 : 0);
+  const rows = new Map([['a', { table: 'accounts', column: 'x', targets: ['b', 'a'], usedBy: [] }], ['b', { table: 'account', column: 'x', targets: [], usedBy: [] }]]);
+  const read = { assumptions: null, pages: new Map([['p.tsx', { semantics: { entries: new Map([['R1', { id: 'R1' }], ['F1', { id: 'F1' }]]) }, lookups: { rows, paths: new Map(), strategy: 's' } }]]) };
+  const byPort = (collate) => engine.semanticRecord(read, { collate }).pages['p.tsx'];
+  assert.deepEqual(byPort(reverse).semantics.map((d) => d.id), ['R1', 'F1']);
+  assert.deepEqual(byPort(reverse).lookups.rows.map((r) => r.table), ['account', 'accounts']);
+  assert.deepEqual(byPort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).lookups.rows.map((r) => r.table), ['accounts', 'account'], 'code units: "|" sorts after "s"');
+  assert.deepEqual(byPort(reverse).lookups.rows[1].targets, ['a', 'b']);
+});
+
+test('plan semantics: a host that hands in no collation is refused by name before anything is read', () => {
+  const engine = require('../../' + ENGINE);
+  const w = semantics.readWrittenSemantics(written());
+  for (const [act, where] of [[() => engine.semanticRecord(w), 'semanticRecord'], [() => engine.semanticRecord(w, { collate: 'x' }), 'semanticRecord'], [() => engine.semanticRecord(w, null), 'semanticRecord'], [() => engine.compareSemantics(w, w, null), 'compareSemantics'], [() => engine.compareSemantics(w, w), 'compareSemantics'], [() => engine.compareSemantics(w, w, { promotions: true }), 'compareSemantics']]) {
+    assert.throws(act, (error) => error instanceof TypeError && error.code === 'PORT_MISSING' && JSON.stringify(error.ports) === '["collate"]'
+      && error.message.startsWith(`genpage-plan-semantics ${where}:`), where);
+  }
+});

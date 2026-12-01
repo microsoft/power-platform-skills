@@ -306,9 +306,9 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // and lib/deferred-workflow-gate.js, left the reach. 447 with engine/features/views/default-view-enrich-step.js, where the default views' enrichment
 // step moved out of lib/sdk-build.js — no stable-identity module. 448 with engine/features/security/role-refusal-words.js, which words
 // the SDK's refusal of a security role the build may not change — no stable-identity module. 449 with lib/genpage-compiler-identity.js,
-// which binds a page turn to the SDK core that compiles it (lib/genpage-sdk.js) — no stable-identity module. 450 with lib/sample-insert-outcome.js,
+// which binds a page turn to the SDK core that compiles it (lib/genpage-sdk.js) — no stable-identity module. 450 with engine/transport/insert-outcome.js,
 // which judges the sample rows' bulk insert (sent once; an unknown outcome stops the build) — no stable-identity module. 451 with
-// lib/unanswered-create.js, where the reading of a create that lost its answer moved out of lib/retry-policy.js to keep that module in its
+// engine/transport/unanswered-create.js, where the reading of a create that lost its answer moved out of lib/retry-policy.js to keep that module in its
 // line budget — no stable-identity module. 453 with host/node/state-files.js and host/node/state-locks.js, the workspace file and lock
 // ports the shared Node ports (host/node/ports.js) hand out — no stable-identity module. 468 with the local-state modules moved into
 // engine/state/ and engine/features/pages/ (their lib/ files stay as bindings) — no stable-identity module. 483 with the transport and contract modules moved into engine/transport/ and
@@ -405,7 +405,11 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // requires the writer, plan and receipt modules only inside createUnitsFor, and configuration-artifacts.js requires the plan and the
   // receipt modules only inside the create-unit helpers.
   assert.equal(command.match(/require\('\.\.?\/lib\/configuration-create-(writer|plan|state|bindings)\.js'\)/g), null, 'the build command requires none of the create modules');
-  assert.equal(fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-create-bridge.js'), 'utf8').match(/require\(/g), null, 'the bridge requires nothing');
+  // The bridge is a library binding that holds one table and requires only the bridge's own logic, which requires nothing.
+  const bridgeRequires = [...fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-create-bridge.js'), 'utf8').matchAll(/require\('([^']+)'\)/g)].map((m) => m[1]);
+  assert.equal(bridgeRequires.length, 1, 'the bridge binding requires only the bridge\'s own logic');
+  assert.match(bridgeRequires[0], /\/configuration-create-bridge\.js$/, 'the bridge binding requires only the bridge\'s own logic');
+  assert.equal(fs.readFileSync(path.resolve(SCRIPTS, 'lib', bridgeRequires[0]), 'utf8').match(/require\(/g), null, 'the bridge requires nothing');
   const runtime = fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-build.js'), 'utf8');
   const unitsFactory = runtime.slice(runtime.indexOf('function createUnitsFor('), runtime.indexOf('function createDeclarationsOf('));
   for (const m of ['configuration-create-writer', 'configuration-create-state', 'configuration-create-plan']) {

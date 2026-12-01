@@ -15,7 +15,6 @@
     "scripts/lib/safe-fs.js",
     "scripts/lib/temp-workspace.js",
     "scripts/lib/verify-spec.js",
-    "scripts/lib/view-def.js",
     "scripts/lib/web-resource-content.js",
     "scripts/verify-model-app.js"
   ],

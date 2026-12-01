@@ -23,7 +23,6 @@
     "scripts/lib/publication-barrier.js",
     "scripts/lib/publication-pin-screen.js",
     "scripts/lib/safe-fs.js",
-    "scripts/lib/sample-insert-outcome.js",
     "scripts/vendor/cds-maker-sdk.v2.core.cjs"
   ],
   "constants": [
@@ -31,7 +30,6 @@
     "scripts/host/engine-build-deps.js",
     "scripts/host/node/http-headers.js",
     "scripts/lib/changed-only-flow.js",
-    "scripts/lib/command-state-read.js",
     "scripts/lib/command-state-run.js",
     "scripts/lib/managed-bindings.js",
     "scripts/lib/push-outcome.js",

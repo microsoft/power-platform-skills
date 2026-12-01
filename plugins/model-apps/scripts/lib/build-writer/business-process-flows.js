@@ -18,7 +18,7 @@ const { boundRunner } = require('../dashboard-recovery-workspace.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
-const { bpfDef, bpfFilter } = require('../bpf-def.js');
+const { bpfDef, bpfFilter } = require('../../../engine/features/process-flows/bpf-def.js');
 const { BuildHalt, isDeclaredBpfOn, storeIncarnations } = require('./common.js');
 
 // --- Stage edits to a flow a rebuild reuses ---------------------------------------------------------

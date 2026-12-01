@@ -25,11 +25,11 @@ const { compileFormIntent, formFieldLogicals } = require('../../engine/features/
 const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../../engine/features/dashboards/dashboard-lookup.js');
 const { commandsByEntity } = require('../../engine/features/commands/commands-by-entity.js');
 const { webResourceOpts, webResourceContentState } = require('./web-resource-content.js');
-const { viewDef } = require('./view-def.js');
+const { viewDef } = require('../../engine/features/views/view-def.js');
 const { defaultViewColumns, enrichesDefaultViews, partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
 const { resolveExistingFormId, normalizeFormId } = require('../../engine/features/forms/form-lookup.js');
-const { businessRuleFilter } = require('./business-rule-filter.js');
-const { bpfDef, bpfFilter } = require('./bpf-def.js');
+const { businessRuleFilter } = require('../../engine/features/process-flows/business-rule-filter.js');
+const { bpfDef, bpfFilter } = require('../../engine/features/process-flows/bpf-def.js');
 const { personaRoleSpecFor } = require('../../engine/features/app/persona-role-spec.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features/security/role-lookup.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared

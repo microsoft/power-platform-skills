@@ -1,0 +1,1126 @@
+{
+ "transport": {
+  "roots": [
+   {
+    "keys": [
+     "get",
+     "getAbsolute",
+     "apiUrl",
+     "patchRow"
+    ],
+    "frozen": true,
+    "apiUrl": "https://contoso.crm.dynamics.com/api/data/v9.0/appactions"
+   },
+   {
+    "keys": [
+     "get",
+     "getAbsolute",
+     "apiUrl",
+     "patchRow"
+    ],
+    "frozen": true,
+    "apiUrl": "https://contoso.crm.dynamics.com/api/data/v9.0/appactions"
+   },
+   {
+    "keys": [
+     "get",
+     "getAbsolute",
+     "apiUrl",
+     "patchRow"
+    ],
+    "frozen": true,
+    "apiUrl": "HTTPS://Contoso.CRM.dynamics.com/api/data/v9.2/appactions"
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: the API root 'http://contoso.crm.dynamics.com/api/data/v9.0' is not https",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: the API root 'not a url' is not an absolute url",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: the API root '' is not an absolute url",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: the API root '/api/data/v9.0' is not an absolute url",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: the API root 'https:/' is not an absolute url",
+     "ports": null
+    }
+   },
+   {
+    "keys": [
+     "get",
+     "getAbsolute",
+     "apiUrl",
+     "patchRow"
+    ],
+    "frozen": true,
+    "apiUrl": "https:contoso.crm.dynamics.com/api/data/v9.0/appactions"
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: the API root 'ftp://contoso.crm.dynamics.com/api' is not https",
+     "ports": null
+    }
+   },
+   {
+    "keys": [
+     "get",
+     "getAbsolute",
+     "apiUrl",
+     "patchRow"
+    ],
+    "frozen": true,
+    "apiUrl": " https://contoso.crm.dynamics.com/api/data/v9.0/ /appactions"
+   },
+   {
+    "keys": [
+     "get",
+     "getAbsolute",
+     "apiUrl",
+     "patchRow"
+    ],
+    "frozen": true,
+    "apiUrl": "https://maker:secret@contoso.crm.dynamics.com/api/data/v9.0/appactions"
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: the API root 'file:///c:/api/data' is not https",
+     "ports": null
+    }
+   },
+   {
+    "keys": [
+     "get",
+     "getAbsolute",
+     "apiUrl",
+     "patchRow"
+    ],
+    "frozen": true,
+    "apiUrl": "https://[::1]/api/data/v9.0/appactions"
+   },
+   {
+    "keys": [
+     "get",
+     "getAbsolute",
+     "apiUrl",
+     "patchRow"
+    ],
+    "frozen": true,
+    "apiUrl": "https://contoso.crm.dynamics.com:444/api/data/v9.0/appactions"
+   },
+   {
+    "keys": [
+     "get",
+     "getAbsolute",
+     "apiUrl",
+     "patchRow"
+    ],
+    "frozen": true,
+    "apiUrl": "https://contoso.crm.dynamics.com/api/data/v9.0/?x=1#y/appactions"
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: the API root 'undefined' is not an absolute url",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: the API root 'null' is not an absolute url",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: the API root '42' is not an absolute url",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: the API root 'https://bad host/api' is not an absolute url",
+     "ports": null
+    }
+   },
+   {
+    "keys": [
+     "get",
+     "getAbsolute",
+     "apiUrl",
+     "patchRow"
+    ],
+    "frozen": true,
+    "apiUrl": "https://xn--nxasmq6b.example/api/data/v9.0/appactions"
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: the API root '42' is not an absolute url",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: the API root 'null' is not an absolute url",
+     "ports": null
+    }
+   }
+  ],
+  "options": [
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: no raw client to read with",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: no raw client to read with",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: no raw client to read with",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: no raw client to read with",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: no API root to read under",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport unavailable: no API root to read under",
+     "ports": null
+    }
+   }
+  ],
+  "reads": [
+   {
+    "value": {
+     "status": 200,
+     "headers": {},
+     "body": {
+      "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid"
+     }
+    }
+   },
+   {
+    "value": {
+     "status": 200,
+     "headers": {},
+     "body": {
+      "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$filter=x"
+     }
+    }
+   },
+   {
+    "value": {
+     "status": 200,
+     "headers": {},
+     "body": {
+      "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$filter=y"
+     }
+    }
+   },
+   {
+    "value": {
+     "status": 200,
+     "headers": {},
+     "body": {
+      "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_order')?$select=MetadataId,EntitySetName"
+     }
+    }
+   },
+   {
+    "value": {
+     "status": 200,
+     "headers": {},
+     "body": {
+      "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(11111111-1111-4111-8111-111111111111)?$select=LogicalName"
+     }
+    }
+   },
+   {
+    "value": {
+     "status": 200,
+     "headers": {},
+     "body": {
+      "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appactions?$filter=z"
+     }
+    }
+   },
+   {
+    "value": {
+     "status": 200,
+     "headers": {},
+     "body": {
+      "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appactions(11111111-1111-4111-8111-111111111111)?$select=hidden,isdisabled"
+     }
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: refused a read of a resource this feature does not read",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: refused a read of a resource this feature does not read",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: refused a read of a resource this feature does not read",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: refused a read of a resource this feature does not read",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: refused a read of a resource this feature does not read",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: refused a read of a resource this feature does not read",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: refused a read of a resource this feature does not read",
+     "ports": null
+    }
+   }
+  ],
+  "links": [
+   {
+    "value": {
+     "status": 200,
+     "headers": {},
+     "body": {
+      "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appactions?$skiptoken=1"
+     }
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: the next-page link pointed outside the expected API and was not followed",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: the next-page link pointed outside the expected API and was not followed",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: the next-page link pointed outside the expected API and was not followed",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: the next-page link pointed outside the expected API and was not followed",
+     "ports": null
+    }
+   },
+   {
+    "value": {
+     "status": 200,
+     "headers": {},
+     "body": {
+      "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$skiptoken=2"
+     }
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: the next-page link pointed outside the expected API and was not followed",
+     "ports": null
+    }
+   }
+  ],
+  "writes": [
+   {
+    "value": {
+     "status": 204,
+     "headers": {},
+     "body": null
+    }
+   },
+   {
+    "value": {
+     "status": 204,
+     "headers": {},
+     "body": null
+    }
+   },
+   {
+    "value": {
+     "status": 204,
+     "headers": {},
+     "body": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: a row write names no row id",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: a row write names no row id",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: a row write carries no row version",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: a row write carries no row version",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: a row write carries no row version",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: a row write carries hidden and/or isdisabled, as true or false, and nothing else",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: a row write carries hidden and/or isdisabled, as true or false, and nothing else",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: a row write carries hidden and/or isdisabled, as true or false, and nothing else",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: a row write carries hidden and/or isdisabled, as true or false, and nothing else",
+     "ports": null
+    }
+   },
+   {
+    "error": {
+     "name": "CommandStateError",
+     "code": "command-state-transport-unavailable",
+     "message": "command-state transport: a row write carries hidden and/or isdisabled, as true or false, and nothing else",
+     "ports": null
+    }
+   }
+  ],
+  "readOnly": {
+   "keys": [
+    "get",
+    "getAbsolute",
+    "apiUrl"
+   ],
+   "frozen": true,
+   "apiUrl": "https://contoso.crm.dynamics.com/api/data/v9.0/appactions"
+  },
+  "sends": [
+   true,
+   true,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false
+  ],
+  "readPaths": [
+   "/^\\/appmodules\\?/",
+   "/^\\/appmodules\\/Microsoft\\.Dynamics\\.CRM\\.RetrieveUnpublishedMultiple\\(\\)\\?/",
+   "/^\\/appmodulecomponents\\?/",
+   "/^\\/EntityDefinitions\\(LogicalName='[a-z_][a-z0-9_]*'\\)\\?\\$select=[A-Za-z,]+$/",
+   "/^\\/EntityDefinitions\\([0-9a-f-]{36}\\)\\?\\$select=[A-Za-z,]+$/",
+   "/^\\/appactions\\?/",
+   "/^\\/appactions\\([0-9a-f-]{36}\\)\\?\\$select=[a-z_,]+$/"
+  ],
+  "sent": [
+   [
+    "GET",
+    "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid"
+   ],
+   [
+    "GET",
+    "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$filter=x"
+   ],
+   [
+    "GET",
+    "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$filter=y"
+   ],
+   [
+    "GET",
+    "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_order')?$select=MetadataId,EntitySetName"
+   ],
+   [
+    "GET",
+    "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(11111111-1111-4111-8111-111111111111)?$select=LogicalName"
+   ],
+   [
+    "GET",
+    "https://contoso.crm.dynamics.com/api/data/v9.0/appactions?$filter=z"
+   ],
+   [
+    "GET",
+    "https://contoso.crm.dynamics.com/api/data/v9.0/appactions(11111111-1111-4111-8111-111111111111)?$select=hidden,isdisabled"
+   ],
+   [
+    "GET",
+    "https://contoso.crm.dynamics.com/api/data/v9.0/appactions?$skiptoken=1"
+   ],
+   [
+    "GET",
+    "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$skiptoken=2"
+   ],
+   [
+    "PATCH",
+    "https://contoso.crm.dynamics.com/api/data/v9.0/appactions(11111111-1111-4111-8111-111111111111)",
+    {
+     "hidden": true
+    },
+    {
+     "headers": {
+      "If-Match": "W/\"4893215\""
+     }
+    }
+   ],
+   [
+    "PATCH",
+    "https://contoso.crm.dynamics.com/api/data/v9.0/appactions(11111111-1111-4111-8111-111111111111)",
+    {
+     "isdisabled": false,
+     "hidden": false
+    },
+    {
+     "headers": {
+      "If-Match": "W/\"4893215\""
+     }
+    }
+   ],
+   [
+    "PATCH",
+    "https://contoso.crm.dynamics.com/api/data/v9.0/appactions(11111111-1111-4111-8111-111111111111)",
+    {
+     "hidden": true
+    },
+    {
+     "headers": {
+      "If-Match": "W/\"1\""
+     }
+    }
+   ]
+  ],
+  "edges": {
+   "links": [
+    {
+     "error": {
+      "name": "CommandStateError",
+      "code": "command-state-transport-unavailable",
+      "message": "command-state transport: the next-page link pointed outside the expected API and was not followed",
+      "ports": null
+     }
+    },
+    {
+     "value": {
+      "status": 200,
+      "headers": {},
+      "body": {
+       "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appactions?$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E"
+      }
+     }
+    },
+    {
+     "error": {
+      "name": "CommandStateError",
+      "code": "command-state-transport-unavailable",
+      "message": "command-state transport: the next-page link pointed outside the expected API and was not followed",
+      "ports": null
+     }
+    },
+    {
+     "error": {
+      "name": "CommandStateError",
+      "code": "command-state-transport-unavailable",
+      "message": "command-state transport: the next-page link pointed outside the expected API and was not followed",
+      "ports": null
+     }
+    },
+    {
+     "error": {
+      "name": "CommandStateError",
+      "code": "command-state-transport-unavailable",
+      "message": "command-state transport: the next-page link pointed outside the expected API and was not followed",
+      "ports": null
+     }
+    }
+   ],
+   "writes": [
+    {
+     "value": {
+      "status": 204,
+      "headers": {},
+      "body": null
+     }
+    },
+    {
+     "error": {
+      "name": "CommandStateError",
+      "code": "command-state-transport-unavailable",
+      "message": "command-state transport: a row write carries no row version",
+      "ports": null
+     }
+    },
+    {
+     "error": {
+      "name": "CommandStateError",
+      "code": "command-state-transport-unavailable",
+      "message": "command-state transport: a row write carries no row version",
+      "ports": null
+     }
+    },
+    {
+     "error": {
+      "name": "CommandStateError",
+      "code": "command-state-transport-unavailable",
+      "message": "command-state transport: a row write carries no row version",
+      "ports": null
+     }
+    }
+   ],
+   "sends": [
+    false,
+    true
+   ],
+   "rejections": [
+    {
+     "error": {
+      "name": "Error",
+      "code": "client-refused",
+      "message": "the client refused",
+      "ports": null
+     }
+    },
+    {
+     "error": {
+      "name": "Error",
+      "code": "client-refused",
+      "message": "the client refused",
+      "ports": null
+     }
+    },
+    {
+     "error": {
+      "name": "Error",
+      "code": "client-refused",
+      "message": "the client refused",
+      "ports": null
+     }
+    }
+   ],
+   "sent": [
+    [
+     "GET",
+     "https://contoso.crm.dynamics.com/api/data/v9.0/appactions?$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E"
+    ],
+    [
+     "PATCH",
+     "https://contoso.crm.dynamics.com/api/data/v9.0/appactions(11111111-1111-4111-8111-111111111111)",
+     {
+      "isdisabled": true
+     },
+     {
+      "headers": {
+       "If-Match": "W/\"1\""
+      }
+     }
+    ]
+   ]
+  }
+ },
+ "vocabulary": {
+  "BAR_BY_LOCATION": {
+   "0": "MainTab",
+   "1": "HomeTab",
+   "2": "ContextualTab"
+  },
+  "barFrozen": true,
+  "UNSUPPORTED_BAR": "unsupported",
+  "ROW_VERSION": "/^W\\/\"\\d+\"$/",
+  "versions": [
+   true,
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "REASONS": [
+   "shape-unreadable",
+   "id-mismatch",
+   "context-not-table",
+   "context-mismatch",
+   "table-not-in-app",
+   "location-unsupported",
+   "location-mismatch",
+   "app-scoped",
+   "not-standard-button",
+   "nested",
+   "not-default-origin",
+   "inactive",
+   "managed",
+   "not-customizable",
+   "flags-unreadable",
+   "visibility-formula",
+   "formula-action",
+   "version-unavailable"
+  ],
+  "reasonsFrozen": true,
+  "CODE_BY_REASON": {
+   "shape-unreadable": "command-state-row-unreadable",
+   "flags-unreadable": "command-state-row-unreadable",
+   "id-mismatch": "command-state-target-mismatch",
+   "context-not-table": "command-state-target-mismatch",
+   "context-mismatch": "command-state-target-mismatch",
+   "location-mismatch": "command-state-target-mismatch",
+   "location-unsupported": "command-state-target-mismatch",
+   "app-scoped": "command-state-app-scope-unverified",
+   "table-not-in-app": "command-state-context-unverified",
+   "not-standard-button": "command-state-target-unsupported",
+   "nested": "command-state-target-unsupported",
+   "not-default-origin": "command-state-target-unsupported",
+   "inactive": "command-state-target-unsupported",
+   "managed": "command-state-target-unsupported",
+   "not-customizable": "command-state-target-unsupported",
+   "visibility-formula": "command-state-target-unsupported",
+   "formula-action": "command-state-target-unsupported",
+   "version-unavailable": "command-state-version-unavailable"
+  },
+  "codesFrozen": true,
+  "codes": [
+   null,
+   null,
+   null,
+   null,
+   "command-state-row-unreadable",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-context-unverified",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-app-scope-unverified",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-row-unreadable",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-version-unavailable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-context-unverified",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-app-scope-unverified",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-row-unreadable",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-context-unverified",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-app-scope-unverified",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-row-unreadable",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-context-unverified",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-app-scope-unverified",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-row-unreadable",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-context-unverified",
+   "command-state-context-unverified",
+   "command-state-context-unverified",
+   "command-state-context-unverified",
+   "command-state-context-unverified",
+   "command-state-context-unverified",
+   "command-state-context-unverified",
+   "command-state-context-unverified",
+   "command-state-context-unverified",
+   "command-state-row-unreadable",
+   "command-state-context-unverified",
+   "command-state-context-unverified",
+   "command-state-context-unverified",
+   "command-state-target-mismatch",
+   "command-state-app-scope-unverified",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-row-unreadable",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-app-scope-unverified",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-row-unreadable",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-target-mismatch",
+   "command-state-app-scope-unverified",
+   "command-state-app-scope-unverified",
+   "command-state-app-scope-unverified",
+   "command-state-app-scope-unverified",
+   "command-state-app-scope-unverified",
+   "command-state-app-scope-unverified",
+   "command-state-row-unreadable",
+   "command-state-app-scope-unverified",
+   "command-state-app-scope-unverified",
+   "command-state-app-scope-unverified",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-row-unreadable",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-row-unreadable",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-row-unreadable",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-row-unreadable",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-row-unreadable",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-row-unreadable",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-row-unreadable",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported",
+   "command-state-target-unsupported"
+  ],
+  "guids": [
+   "11111111-1111-4111-8111-111111111111",
+   "11111111-1111-4111-8111-111111111111",
+   "11111111-1111-4111-8111-111111111111",
+   "11111111-1111-4111-8111-111111111111",
+   "11111111-1111-4111-8111-111111111111",
+   "11111111-1111-4111-8111-111111111111",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "00000000-0000-0000-0000-000000000000",
+   null,
+   null
+  ],
+  "errors": [
+   {
+    "name": "CommandStateError",
+    "code": "c",
+    "message": "m",
+    "keys": [
+     "name",
+     "code"
+    ],
+    "hasDetail": false,
+    "detail": "<undefined>",
+    "isError": true,
+    "toString": "CommandStateError: m",
+    "frozen": false
+   },
+   {
+    "name": "CommandStateError",
+    "code": "c",
+    "message": "m",
+    "keys": [
+     "name",
+     "code",
+     "detail"
+    ],
+    "hasDetail": true,
+    "detail": {
+     "a": 1
+    },
+    "isError": true,
+    "toString": "CommandStateError: m",
+    "frozen": false
+   },
+   {
+    "name": "CommandStateError",
+    "code": "c",
+    "message": "m",
+    "keys": [
+     "name",
+     "code"
+    ],
+    "hasDetail": false,
+    "detail": "<undefined>",
+    "isError": true,
+    "toString": "CommandStateError: m",
+    "frozen": false
+   },
+   {
+    "name": "CommandStateError",
+    "code": "c",
+    "message": "m",
+    "keys": [
+     "name",
+     "code",
+     "detail"
+    ],
+    "hasDetail": true,
+    "detail": null,
+    "isError": true,
+    "toString": "CommandStateError: m",
+    "frozen": false
+   },
+   {
+    "name": "CommandStateError",
+    "message": "",
+    "keys": [
+     "name",
+     "code"
+    ],
+    "hasDetail": false,
+    "detail": "<undefined>",
+    "isError": true,
+    "toString": "CommandStateError",
+    "frozen": false
+   },
+   {
+    "name": "CommandStateError",
+    "message": "",
+    "keys": [
+     "name",
+     "code"
+    ],
+    "hasDetail": false,
+    "detail": "<undefined>",
+    "isError": true,
+    "toString": "CommandStateError",
+    "frozen": false
+   }
+  ],
+  "errorName": "CommandStateError",
+  "errorLength": 3
+ }
+}

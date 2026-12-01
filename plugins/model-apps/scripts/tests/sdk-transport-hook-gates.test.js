@@ -228,7 +228,7 @@ const WORKFLOW_SCENARIOS = {
   // A session member (the authoring session, not a family) inside the effect: its reads pass, its delete of a row the
   // effect does not describe is refused before it is sent. The SDK deletes a form only on a version it holds and refuses
   // the delete itself, sending nothing, when it holds none, so the form is fetched first (as teardown's guarded handlers
-  // do, lib/sdk-teardown-guarded.js): the delete then reaches the gate.
+  // do, engine/teardown/guarded.js): the delete then reaches the gate.
   async sessionMismatch(mode) {
     const f = S.fakeEffectStore(sha256Of);
     const h = harness({ workflowEffectGate: createWorkflowEffectGate({ store: f.store }) });

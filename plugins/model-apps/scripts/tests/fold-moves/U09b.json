@@ -1,0 +1,34 @@
+{
+  "moves": [
+    [
+      "scripts/lib/unanswered-create.js",
+      "engine/transport/unanswered-create.js"
+    ],
+    [
+      "scripts/lib/sample-insert-outcome.js",
+      "engine/transport/insert-outcome.js"
+    ],
+    [
+      "scripts/lib/sdk-teardown-guarded.js",
+      "engine/teardown/guarded.js"
+    ],
+    [
+      "scripts/lib/teardown-apply-end.js",
+      "engine/teardown/apply-end.js"
+    ],
+    [
+      "scripts/lib/promotion-plan.js",
+      "engine/read/promotion-plan.js"
+    ]
+  ],
+  "splits": {
+    "scripts/lib/promotion-plan.js": [
+      "scripts/lib/promotion-plan.js",
+      "scripts/host/node/promotion-codec.js"
+    ],
+    "scripts/lib/teardown-apply-end.js": [
+      "scripts/lib/teardown-apply-end.js",
+      "scripts/host/teardown-apply-end.js"
+    ]
+  }
+}

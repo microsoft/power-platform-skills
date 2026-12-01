@@ -24,7 +24,7 @@ const { omission } = require('./managed-restore-report.js');
 const { compareVersions, isPluginVersion } = require('./app-spec.js');
 const { namedByPages } = require('./configuration-build.js');
 const { connectionInventory } = require('./configuration-artifacts.js');
-const { pagesStatingBindings } = require('./page-binding-targets.js');
+const { pagesStatingBindings } = require('../../engine/features/pages/page-binding-targets.js');
 
 const IDENTITY = 'stable-v1';
 // The plugin floor of a restored protected item: exact ids, adopted children and the bound-value rules a no-settings rebuild relies
