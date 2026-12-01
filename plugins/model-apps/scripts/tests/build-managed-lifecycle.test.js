@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
-// The managed lifecycle of a build lease (host/build-managed-lifecycle.js): the bound runner a family's managed settle calls in
+// The managed lifecycle of a build lease (engine/build/managed-lifecycle.js): the bound runner a family's managed settle calls in
 // place of runManagedFeature. It runs the REAL runManagedFeature over the REAL lease publication and build dispatch, on a write
 // root over the memory host with the real binding store, and hands the attempt the owner half of the selection fixed after the
 // feature's preflight: a base workspace's (creates, forms, rules, process flows) or the latest one a workspace scope registered

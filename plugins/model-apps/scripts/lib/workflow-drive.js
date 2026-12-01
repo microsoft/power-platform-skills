@@ -34,7 +34,7 @@ const { BuildHalt } = require('../../engine/transport/halt.js');
 const { RETRY } = require('./retry-policy.js');
 // The state-only body of each workflow state. The effect gate accepts exactly these pairs for a state effect.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/workflow#statecode-choicesoptions
-// The keyed store the lifecycle hands a claimed apply: frozen, each member bound to this attempt (host/build-managed-lifecycle.js).
+// The keyed store the lifecycle hands a claimed apply: frozen, each member bound to this attempt (engine/build/managed-lifecycle.js).
 const KEYED_MEMBERS = Object.freeze(['readGroup', 'noteSaved', 'recordWorkflowEffect', 'recordFulfilledEffect', 'confirmEffect', 'noteEffectOutcome']);
 // A write the lease's runner would send outside a claimed apply. The attempt and its effects are kept, and a later run does not
 // send it either (an acknowledged create waiting on its state is not resumed by an ordinary claim), so the maker verifies the
@@ -194,7 +194,7 @@ function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = nul
   // fresh record of this driver is handed the same one.
   const port = openEffect && Object.freeze({ workflow: Object.freeze({ effect: openEffect }) });
   // On the engine route the lease's runner hands `apply` its claimed window's keyed facet (the frozen `{ store, effect }`
-  // of host/build-managed-lifecycle.js, each member bound to this attempt). While that apply runs (`within`), every effect record, note and
+  // of engine/build/managed-lifecycle.js, each member bound to this attempt). While that apply runs (`within`), every effect record, note and
   // send goes through it: a write through the captured store would break the claim's continuity, and the late activation
   // that follows it would be refused unsent. Today's route, prove and recovery are given no facet and write as they always did.
   let keyed = null;
@@ -519,7 +519,7 @@ function portOriginGiven(url) {
   return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && Boolean(parsed.hostname) && !parsed.username && !parsed.password;
 }
 
-// The one read the engine route's reclaim of a refused activation is decided on (host/build-managed-lifecycle.js), made before
+// The one read the engine route's reclaim of a refused activation is decided on (engine/build/managed-lifecycle.js), made before
 // any claim and sending nothing: `readLive` is the family's (the version first, then the body), `proved(view)` its proof that
 // the body is the one this attempt created, sent to be Active. A 412 proves the row was not activated only while the row is
 // still the Draft the activation was held to, so 'draft-at-version' answers exactly that: a Draft whose ETag is the held one

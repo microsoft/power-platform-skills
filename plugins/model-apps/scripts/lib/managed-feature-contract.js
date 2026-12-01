@@ -269,7 +269,7 @@ const REQUIRED_STEPS = new Set(['preflight', 'resolve', 'plan', 'prove', 'member
  *                               refused when anything changed since, and never retried with a new one in this run.
  * A pending attempt still `prepared` (never marked sending) met by a no-op plan is retired with
  * store.retireUnsentAttempt and its hold ends; a store that refuses it stops the build with the hold kept.
- * Answers { result, committedGroup }: result is { noop: true } or { committed: true, recovered, resumed?, continued?, reclaimed? }; `reclaim` (a second argument, absent on today's route) is the build lifecycle's own (host/build-managed-lifecycle.js), never a field of `args`.
+ * Answers { result, committedGroup }: result is { noop: true } or { committed: true, recovered, resumed?, continued?, reclaimed? }; `reclaim` (a second argument, absent on today's route) is the build lifecycle's own (engine/build/managed-lifecycle.js), never a field of `args`.
  */
 async function runManagedFeature(args, reclaim = null) {
   const { phase, family, key, knownScopes = [], knownIds = [], store, halt, preflight, resolve, plan, apply, prove, ensureMembership } = args || {};
