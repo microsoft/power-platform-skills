@@ -19,6 +19,10 @@
     [
       "scripts/lib/workflow-reclaim-workspace.js",
       "engine/features/process-flows/workflow-reclaim-workspace.js"
+    ],
+    [
+      "scripts/lib/view-def.js",
+      "engine/features/views/view-def.js"
     ]
   ]
 }

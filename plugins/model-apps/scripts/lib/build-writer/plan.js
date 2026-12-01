@@ -50,7 +50,7 @@ const { isDeclaredChart } = require('../../../engine/features/charts/reconcile.j
 // retry policy, the --authorize keys) so this file calls three methods and keeps no configuration state of its own.
 const { configurationPlanItems } = require('../../../engine/contract/configuration-artifacts.js');
 const { commandsByEntity } = require('../../../engine/features/commands/commands-by-entity.js');
-const { viewDef } = require('../view-def.js');
+const { viewDef } = require('../../../engine/features/views/view-def.js');
 const { enrichesDefaultViews } = require('../../../engine/features/views/default-view-enrichment.js');
 const { resolveExistingFormId } = require('../../../engine/features/forms/form-lookup.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
