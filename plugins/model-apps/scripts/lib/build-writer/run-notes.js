@@ -2,7 +2,7 @@
 // One attempt's run state, part 4: what is left incomplete, the theme, what was saved or described, and the fresh reads.
 // Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
-const { markFreshTable, isFreshTableReadLag } = require('../retry-policy.js');
+const { markFreshTable, isFreshTableReadLag } = require('../../../engine/transport/retry-policy.js');
 const { declaredViewKey } = require('../../../engine/managed/view-reconcile.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,

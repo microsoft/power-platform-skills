@@ -11,7 +11,7 @@ const { requireSuccessfulPush } = require('../entity-provision.js');
 const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 const { openDashboardCreations } = require('../dashboard-creation-records.js');
 const { openPlainDashboardPublication, recoverRecordedDashboard } = require('../dashboard-plain-publication.js');
-const { refusal } = require('../retry-policy.js');
+const { refusal } = require('../../../engine/transport/retry-policy.js');
 const { withDashboardWorkspaceScope, boundCoordinator, declaredScope, publisherOf } = require('../dashboard-recovery-workspace.js');
 const { settleDeclaredDashboard, publishDeclaredDashboard, dashboardKey: declaredDashboardKey } = require('../dashboard-reconcile.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of

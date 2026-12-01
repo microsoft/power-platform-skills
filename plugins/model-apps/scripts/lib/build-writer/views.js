@@ -7,10 +7,10 @@
 // (lib/app-operation-lease.js).
 const { applyWorkspaceOf } = require('../app-operation-lease.js');
 const { requireSuccessfulPush } = require('../entity-provision.js');
-const { createdViewIds } = require('../app-components.js');
+const { createdViewIds } = require('../../../engine/managed/app-components.js');
 const { enrichTableDefaultViews } = require('../../../engine/features/views/default-view-enrich-step.js');
 const { typedOutcomesOf } = require('../../../engine/compat/push-result.js');
-const { markFreshTable } = require('../retry-policy.js');
+const { markFreshTable } = require('../../../engine/transport/retry-policy.js');
 const { approvalKey } = require('../../../engine/contract/declared-reconcile.js');
 const { isDeclaredView, declaredViewKey } = require('../../../engine/managed/view-reconcile.js');
 const { planQuickFind, applyQuickFind } = require('../../../engine/features/views/quick-find.js');

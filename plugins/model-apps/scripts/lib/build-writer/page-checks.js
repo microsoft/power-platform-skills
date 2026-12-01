@@ -7,9 +7,9 @@ const { normalizePageSource, FORM_GUID_RE } = require('../../../engine/contract/
 const { PHASES } = require('../../../engine/support/stages.js');
 const { pagesStatingBindings, pagesLeftOutAsDeployed, readBindingTargets, judgeBindingTargets, unconfirmedDeployedText } = require('../../../engine/features/pages/page-binding-targets.js');
 const { pagesPhaseMissingForEmbeds } = require('../../../engine/contract/form-page-embeds.js');
-const { savedPageRows } = require('../app-components.js');
+const { savedPageRows } = require('../../../engine/managed/app-components.js');
 const { navigationHolds, navigationVerdict } = require('../../../engine/contract/app-navigation.js');
-const { RETRY } = require('../retry-policy.js');
+const { RETRY } = require('../../../engine/transport/retry-policy.js');
 // The configuration kinds (environment variables, connection references, Custom APIs, duplicate rules) and the solution's version:
 // the helper plans, applies and reads them back; the runtime closes over what only the build has (its create port, BuildHalt and
 // retry policy, the --authorize keys) so this file calls three methods and keeps no configuration state of its own.

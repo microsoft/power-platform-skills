@@ -4,7 +4,7 @@
 
 const { makeRunner, reportPartialPush } = require('../entity-provision.js');
 const { publishTablesXml, readSavedNotPublished, describeSavedNotPublished } = require('../table-publish.js');
-const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, lockRefusalText } = require('../retry-policy.js');
+const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, lockRefusalText } = require('../../../engine/transport/retry-policy.js');
 const { serviceAnswerText, withCheckedDisplay } = require('../command-state-contract.js');
 const { BuildHalt } = require('./common.js');
 

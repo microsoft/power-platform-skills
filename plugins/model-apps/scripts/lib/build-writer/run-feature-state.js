@@ -2,9 +2,9 @@
 // One attempt's run state, part 1: the result it reports, the CLI approval, the feature context, the bindings, the workflow store and
 // the managed stop. Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
-const { authorizeFlag } = require('../cli-failure.js');
+const { authorizeFlag } = require('../../../engine/contract/cli-failure.js');
 const { RESET_WORKSPACE } = require('../entity-provision.js');
-const { RETRY, isFreshTableReadLag, freshTableLagAnswer } = require('../retry-policy.js');
+const { RETRY, isFreshTableReadLag, freshTableLagAnswer } = require('../../../engine/transport/retry-policy.js');
 const { createFeatureSettlement, refusal: featureRefusal, isAuthorized, approvalKey } = require('../../../engine/contract/declared-reconcile.js');
 const { createPassthroughCreates } = require('../creates-passthrough.js');
 const { captionSharingNoteOf, attachFormCaptionSharing } = require('../form-caption-sharing.js');

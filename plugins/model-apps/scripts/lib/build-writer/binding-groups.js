@@ -6,7 +6,7 @@
 // lease's exclusive create-and-reclaim and reclaimed only from a build that is provably gone; and the build lease an apply holds outside it
 // (lib/app-operation-lease.js).
 const { applyWorkspaceOf } = require('../app-operation-lease.js');
-const { RETRY } = require('../retry-policy.js');
+const { RETRY } = require('../../../engine/transport/retry-policy.js');
 const { openManagedContext, isStoreEnvironment, discoverManagedStore, ROW_FAMILIES } = require('../managed-bindings.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.

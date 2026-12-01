@@ -9,7 +9,7 @@ const { diffBpfStages, deployedBpfStages, desiredBpfStages, describeBpfEdit, des
 const { odataLit } = require('../../../engine/contract/odata.js');
 const { mayHaveWritten } = require('../../../engine/support/push-facts.js');
 const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
-const { RETRY, refusal } = require('../retry-policy.js');
+const { RETRY, refusal } = require('../../../engine/transport/retry-policy.js');
 // Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
 // (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.

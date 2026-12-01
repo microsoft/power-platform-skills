@@ -11,7 +11,7 @@ const {
 } = require('../../../engine/features/forms/artifact-intent.js');
 const { isEngineHostSection } = require('../../../engine/contract/form-container-match.js');
 const { columnSequence, neighbourOf, findGridSection: findSubgridSection } = require('../../../engine/contract/form-subgrid-placement.js');
-const { refusal } = require('../retry-policy.js');
+const { refusal } = require('../../../engine/transport/retry-policy.js');
 const { FORM_EVENTS, QUICK_VIEW_CLASS_ID, SUBGRID_CLASS_ID } = require('./common.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,

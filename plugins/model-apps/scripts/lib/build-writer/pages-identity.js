@@ -4,7 +4,7 @@
 // phase calls them), so what the phase sends, and in what order, is the same.
 
 const { readPageOwnership, readPendingCreations } = require('../page-ownership-records.js');
-const { RETRY } = require('../retry-policy.js');
+const { RETRY } = require('../../../engine/transport/retry-policy.js');
 const { BuildHalt } = require('./common.js');
 
 // `pagesRun` is the pages phase's one shared state object (pagesPhase in pages.js): what this reads from it was set before the call, and what a later part needs

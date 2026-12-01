@@ -18,7 +18,7 @@ const {
 const { resolveAppModuleId, proveAppOverride } = require('../ai-app-settings.js');
 const { noteAppPublishLock } = require('../../../engine/features/app/app-publication-policy.js');
 const { openUnconfirmedWebResources } = require('../web-resource-records.js');
-const { RETRY, refusal } = require('../retry-policy.js');
+const { RETRY, refusal } = require('../../../engine/transport/retry-policy.js');
 const { describeWithheld } = require('../publication-barrier.js');
 const { createFeatureSettlement, refusal: featureRefusal } = require('../../../engine/contract/declared-reconcile.js');
 const { createCommandStateRun } = require('../command-state-run.js');

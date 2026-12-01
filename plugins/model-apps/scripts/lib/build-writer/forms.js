@@ -14,7 +14,7 @@ const { requireSuccessfulPush } = require('../entity-provision.js');
 const { compileFormIntent, quickViewCellIntent } = require('../../../engine/features/forms/artifact-intent.js');
 const { placementOf, resolvePlacement } = require('../../../engine/contract/form-subgrid-placement.js');
 const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
-const { refusal } = require('../retry-policy.js');
+const { refusal } = require('../../../engine/transport/retry-policy.js');
 // isDeclaredFormOn, and the forms the build's default-form promotion and Main Form Set order may write (formOrderForms and
 // formOrderSpecOf: the spec without its declared forms), come from engine/contract/form-order.js: verify reads the same rule.
 const { reconcileDeclaredForm, declaredHostsOf, formLayoutKey, formCatalogIntent } = require('../form-layout-reconcile.js');

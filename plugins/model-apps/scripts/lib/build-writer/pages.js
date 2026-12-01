@@ -29,7 +29,7 @@ const { isRestrictedSolution } = require('../../../engine/managed/system-solutio
 const { noteAppPublishLock } = require('../../../engine/features/app/app-publication-policy.js');
 const { createSolutionMembership } = require('../../../engine/managed/membership.js');
 const { readPageComponentType } = require('../../../engine/features/pages/solution.js');
-const { RETRY, judgeFailure, retryFrom } = require('../retry-policy.js');
+const { RETRY, judgeFailure, retryFrom } = require('../../../engine/transport/retry-policy.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');

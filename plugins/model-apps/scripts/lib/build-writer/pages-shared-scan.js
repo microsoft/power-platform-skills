@@ -7,7 +7,7 @@
 // fail-closed & discriminated; fetchAppsForPages is the only way to prove a generative page is not
 // shared, since a genpage has no appmodulecomponent row (grounded live probe).
 const { fetchAppsForPages, rescanWhileUnreadable } = require('../../../engine/features/app/sitemap-pages.js');
-const { RETRY, retryFrom } = require('../retry-policy.js');
+const { RETRY, retryFrom } = require('../../../engine/transport/retry-policy.js');
 const { BuildHalt } = require('./common.js');
 const { genpageCommand } = require('./page-commands.js');
 

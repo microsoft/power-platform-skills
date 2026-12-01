@@ -2,7 +2,8 @@
 // What every part of the build writer shares: the halt type, the SDK column types, the control class ids the form
 // and plan code compare with, and whether a declared family's flag is on. Moved from lib/sdk-build.js unchanged.
 
-const { BuildHalt: _BuildHalt, SDK_COLUMN_TYPE: _SDK_COLUMN_TYPE } = require('../entity-provision.js');
+const { BuildHalt: _BuildHalt } = require('../../../engine/transport/halt.js');
+const { SDK_COLUMN_TYPE: _SDK_COLUMN_TYPE } = require('../../../engine/contract/column-types.js');
 // Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
 // (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.

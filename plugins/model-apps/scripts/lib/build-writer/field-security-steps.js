@@ -8,7 +8,7 @@ const { sampleRecordsFor } = require('../../../engine/contract/app-spec.js');
 // raises itself is made by refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service), because the build's retry reads a failure's STRUCTURE and the
 // service's words, never a message that quotes what the maker named. tests/halt-retry-policy.test.js enumerates the halts in this file and holds each to a table.
 const { securedBeforeSeed, planFieldSecurity, applyFieldSecurity, assignFieldSecurity } = require('../field-security.js');
-const { refusal } = require('../retry-policy.js');
+const { refusal } = require('../../../engine/transport/retry-policy.js');
 
 // What the plan, the dry run and the progress call the field security work, by the name the spec gives each profile. The design asks the
 // preview to name who will actually gain access to the secured columns, or to say that no one is named: a profile with no `assignTo`

@@ -3,7 +3,7 @@
 // app icon and page manifest writes. Moved from lib/sdk-build.js unchanged.
 
 const { odataLit } = require('../../../engine/contract/odata.js');
-const { RETRY, retryPolicyFor, refusal, serviceFailure } = require('../retry-policy.js');
+const { RETRY, retryPolicyFor, refusal, serviceFailure } = require('../../../engine/transport/retry-policy.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');

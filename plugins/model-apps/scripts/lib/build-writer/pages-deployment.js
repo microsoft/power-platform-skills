@@ -5,7 +5,7 @@
 
 const { readPublishedPages, writePublishedPages, sameFileVersions } = require('../page-publish-records.js');
 const { pageComponent } = require('../../../engine/features/pages/solution.js');
-const { retryFrom } = require('../retry-policy.js');
+const { retryFrom } = require('../../../engine/transport/retry-policy.js');
 const { BuildHalt } = require('./common.js');
 
 // `pagesRun` is the pages phase's one shared state object (pagesPhase in pages.js): what this reads from it was set before the call, and what a later part needs

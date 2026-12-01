@@ -6,8 +6,8 @@ const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../../engine/contract/
 const { requireSuccessfulPush, errorCodeChain } = require('../entity-provision.js');
 const { mayHaveWritten } = require('../../../engine/support/push-facts.js');
 const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
-const { refusal } = require('../retry-policy.js');
-const { HTTP_SEND_HISTORY } = require('../sdk-http-client.js');
+const { refusal } = require('../../../engine/transport/retry-policy.js');
+const { HTTP_SEND_HISTORY } = require('../../../engine/transport/http-client.js');
 // Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
 // (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
