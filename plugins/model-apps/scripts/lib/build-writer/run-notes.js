@@ -22,7 +22,7 @@ function setupNotes(run) {
   // app.theme (Preview): the app's theme, set once per build on the header-less `provision` SDK (made with `themeReads` by
   // build-model-app.js), through engine/features/app/app-theme.js — required only here, so a spec without a theme never loads it.
   // The apply and the verify below are one theme run (themeRunOf: what the apply left unknown, the proven row key and
-  // membership carry to the verify), read through the ambient theme read scope of that SDK (lib/app-theme-reads.js). The theme's
+  // membership carry to the verify), read through a theme read view of that SDK per operation (lib/app-theme-reads.js). The theme's
   // app publication is QUEUED on appPublication, never made here, so it must run BEFORE the app publication that is to pay it:
   //   existing app       in the app step, before either of its publishes and before the pages finalizer's;
   //   new app            after its create, whose own publication came first and cannot pay a later edit: the theme is paid by

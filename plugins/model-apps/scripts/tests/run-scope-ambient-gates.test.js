@@ -626,6 +626,59 @@ test('configuration write and managed create set over views: a write through a s
   assert.ok(bare.socket.length > 1);
 });
 
+// The theme run of a build and a verify (build-writer/run-notes.js themeRunOf, verify-model-app.js: lib/app-theme-reads.js
+// ambientThemeRunFor over its `ambientThemeReads` port) opens each theme operation over a theme read view of the guarded SDK,
+// which is solution-bound when the spec names a solution. A write through that view, or any SDK derived from it, is sent
+// through the guarded client and counted on the operation's scope, as the same write through the SDK itself was inside the
+// ambient scope; a nested step reuses the scope; once the operation is over its view sends nothing.
+test('theme read over a view: a write through a guarded, solution-bound SDK, and every SDK derived from its view, is counted on the operation\'s scope, as the ambient write was', async () => {
+  const themeReads = require('../lib/app-theme-reads.js');
+  const make = () => {
+    const socket = [];
+    const raw = Object.fromEntries(['get', 'delete', 'post', 'patch', 'put', 'postRaw', 'patchRaw'].map((m) => [m, async (url, ...rest) => {
+      const options = rest[m === 'get' || m === 'delete' ? 0 : 1] || {};
+      socket.push([m, url.slice(API.length), (options.headers || {})['MSCRM.SolutionUniqueName'] || null]);
+      return { status: 204, headers: {}, body: undefined };
+    }]));
+    const guarded = themeReads.guardAppThemeReads(raw);
+    const sdk = require('../lib/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: guarded, solutionUniqueName: 'Contoso' });
+    return { socket, sdk: themeReads.markThemeReadGuarded(sdk, guarded) };
+  };
+  const derived = {
+    view: (v) => v.dataverse,
+    child: (v) => v.withTransport((t) => t).dataverse,
+    unbound: (v) => v.dataverse.withoutSolution(),
+  };
+  const w = make();
+  let kept = null;
+  let outer = null;
+  const counted = await themeReads.ambientThemeReads.open(w.sdk, { appId: APP }, async (scope, v) => {
+    outer = scope;
+    assert.notEqual(v, w.sdk, 'the work is handed a view, not the shared SDK');
+    assert.equal(themeReads.isThemeReadGuarded(v), true, 'the view keeps the guard');
+    for (const of of Object.values(derived)) { kept = of(v); await kept.post('/webresourceset', {}); }
+    await themeReads.ambientThemeReads.open(v, { appId: APP }, async (inner, nested) => { assert.equal(inner, scope, 'a nested step is the same scope'); await nested.dataverse.post('/webresourceset', {}); });
+    return scope.writes;
+  });
+  assert.equal(counted, 4, 'each write counted on the operation\'s scope');
+  assert.deepEqual(w.socket, [['post', '/webresourceset', 'Contoso'], ['post', '/webresourceset', 'Contoso'], ['post', '/webresourceset', null], ['post', '/webresourceset', 'Contoso']]);
+  // The SDK answers the guard's refusal as a connection error; its cause is the guard's.
+  const why = (p) => Promise.resolve(p).then(() => 'ok', (e) => { while (e.cause && e.cause.code) e = e.cause; return e.code; });
+  assert.equal(await why(kept.post('/webresourceset', {})), 'RUN_SCOPE_ENDED', 'the scope ended with its operation: a later write through its view is refused unsent');
+  assert.equal(w.socket.length, 4);
+  assert.equal(outer.writes, 4);
+  // The old code: the same writes through the solution-bound SDK itself, inside the ambient scope.
+  const old = make();
+  const was = await themeReads.withThemeReadScope(old.sdk, { appId: APP }, async (scope) => {
+    await old.sdk.dataverse.post('/webresourceset', {});
+    await old.sdk.withTransport((t) => t).dataverse.post('/webresourceset', {});
+    await old.sdk.dataverse.withoutSolution().post('/webresourceset', {});
+    await themeReads.withThemeReadScope(old.sdk, { appId: APP }, () => old.sdk.dataverse.post('/webresourceset', {}));
+    return scope.writes;
+  });
+  assert.deepEqual([was, old.socket], [counted, w.socket], 'the same count and requests as the ambient writes');
+});
+
 test('the ambient carrier keeps two interleaved runs apart on Node, and refuses an enter on a host without one', async () => {
   const { ambient } = require('../host/ambient-context.js');
   const store = new ambient.Store();

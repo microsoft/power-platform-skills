@@ -33,15 +33,16 @@ function storedAnswer(path) {
 }
 
 // An SDK double made over a guarded client, as a themeReads SDK is. `methods(client)` gives its theme methods; a write
-// sent through `client` is counted by the policy like one the real SDK sends.
+// sent through `client` is counted by the policy like one the real SDK sends. A theme operation runs on a view of the SDK
+// (`withTransport`, as the real SDK's), so the methods of each view send through that view's client.
 function guardedSdk(methods = () => ({})) {
   const client = {
     async get(path) { return storedAnswer(path); },
     async post() { return { status: 204, headers: {}, body: null }; },
   };
   const guard = guardAppThemeReads(client);
-  const sdk = { dataverse: guard, ...methods(guard) };
-  return markThemeReadGuarded(sdk, guard);
+  const double = (dataverse) => ({ dataverse, withTransport: (wrap) => double(wrap(dataverse)), ...methods(dataverse) });
+  return markThemeReadGuarded(double(guard), guard);
 }
 
 // One theme run, as a build's apply and verify share one: what it leaves unknown holds for the rest of that run.
@@ -213,10 +214,11 @@ test('download: a read left in flight when the SDK answered is waited for, and i
   const capture = async (reads) => {
     const client = { async get() { await new Promise((resolve) => setTimeout(resolve, 20)); return { status: 200, headers: {}, body: { value: [], '@Microsoft.Dynamics.CRM.morerecords': true } }; } };
     const guard = guardAppThemeReads(client);
-    const sdk = markThemeReadGuarded({ dataverse: guard, getAppTheme: async () => {
-      guard.get(LATE).catch(() => {});
+    const double = (dataverse) => ({ dataverse, withTransport: (wrap) => double(wrap(dataverse)), async getAppTheme() {
+      this.dataverse.get(LATE).catch(() => {});
       return { row: { state: 'removalPending', latestValue: VERSION } };
-    } }, guard);
+    } });
+    const sdk = markThemeReadGuarded(double(guard), guard);
     return downloadAppTheme({ sdk, appId: APP, themeRun: createAppThemeRun(reads) });
   };
   assert.deepEqual(await capture(ambientThemeReads), { status: 'refused', code: 'APP_THEME_READ_INCOMPLETE' });

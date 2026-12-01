@@ -19,10 +19,10 @@
 // A build root's runs (themeRunsOver) key it on the `client` their binder answers: the root's Dataverse session, the one object
 // scripts/host/build-root-bases.js makes both bases over. A binder that answers each base's own `.dataverse` shares nothing.
 //
-// Scope. The policy judges an answer only while a theme operation of THIS client is running: `withThemeReadScope` opens a
-// scope (it follows the operation's own awaits and nothing else), and a read made outside every
-// scope — any other feature's read, through the same client — is passed through untouched. Inside a scope only the read
-// shapes the SDK's theme code sends (listed at READ_SHAPES) are judged; every other request is the client's own.
+// Scope. The policy judges an answer only while a theme operation of THIS client is running: each operation sends through a
+// theme read view (themeReadView, the command line's ambientThemeReads port) whose requests carry its scope, and a read made
+// outside every scope — any other feature's read, through the same client — is passed through untouched. Inside a scope only
+// the read shapes the SDK's theme code sends (listed at READ_SHAPES) are judged; every other request is the client's own.
 //
 // Pages. A judged collection is read to its end here, through the original client: every `@odata.nextLink` is followed
 // (same origin and API root only, never a link seen before, at most MAX_PAGES pages), every page must carry a `value`
@@ -38,10 +38,10 @@
 // Paging: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/page-results
 
 const { scopedClient } = require('../../engine/context/request-scope.js');
-const { Lifetime, ViewMark, requestFacet, refuseUnusable, coded, missingScope } = require('./run-scope-gates.js');
-// The command line opens a theme scope around an operation of the shared SDK, so the scope follows that call's awaits
-// (scripts/host/ambient-context.js, the compatibility path). A run that sends through its own view carries the scope on
-// its requests instead (themeReadView, themeReadFacets). Precedence is strict (lib/run-scope-gates.js): a request that
+const { Lifetime, ViewMark, requestFacet, refuseUnusable, coded, missingScope, runScoped } = require('./run-scope-gates.js');
+// The command line's theme operations send through a view that carries their scope (ambientThemeReads: themeReadView). The
+// ambient store is the compatibility path of withThemeReadScope, which no production caller enters any more
+// (scripts/host/ambient-context.js). Precedence is strict (lib/run-scope-gates.js): a request that
 // carries a scope is judged by its own theme scope alone (none: used as it is), and the ambient one only decides a
 // request that carries no scope.
 const { ambient } = require('../host/ambient-context.js');
@@ -272,14 +272,14 @@ function themeReadView(sdk, descriptor) {
 }
 
 /**
- * The theme reads port of engine/features/app/app-theme.js over this ambient route: `guarded(sdk)` — the SDK was made over a
- * guarded client; `open(sdk, descriptor, work)` — run `work(scope, sdk)` inside a theme read scope of that client. The SDK the
- * work is handed is the one it was given: the ambient scope follows the work's awaits, so every request the SDK sends from it
- * is under the policy without a view of its own.
+ * The theme reads port of engine/features/app/app-theme.js over the command line route: `guarded(sdk)` — the SDK was made over a
+ * guarded client; `open(sdk, descriptor, work)` — run `work(scope, view)` with `view` the SDK's theme read view (themeReadView):
+ * every request the work sends through it is judged and counted on `scope`, and once the work settles the scope ends, so a
+ * request sent later through the view is refused unsent. On a run's own view (a nested step) it is that view and its scope.
  */
 const ambientThemeReads = Object.freeze({
   guarded: (sdk) => isThemeReadGuarded(sdk),
-  open: (sdk, descriptor, work) => withThemeReadScope(sdk, descriptor, (scope) => work(scope, sdk)),
+  open: (sdk, descriptor, work) => { const run = themeReadView(sdk, descriptor); return runScoped(run, work, run.scope, run.sdk); },
 });
 
 // The theme run state (engine/features/app/app-theme.js createAppThemeRun) of a build or a verify over this ambient route,
