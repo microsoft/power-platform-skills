@@ -1191,7 +1191,7 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
     throw attachCaptionSharing(((b) => codedError(PUBLICATION_UNCONFIRMED, `${names(cover.uncertain)} shares the publish of this scope and ${b.dispatchToken ? 'an earlier publish of it may still complete' : 'a change of it may have been sent and is not confirmed; no earlier publish of this scope is recorded'}; this publish was not sent`, b))(blockedOn()), sharing.note);
   }
   // A change is being made on the scope. A table's is held under that attempt's own token, as discovery holds one found at the start: an attempt prepared since (another handle, a sibling) is otherwise held by nothing, and an app write would put the table's forms live ahead of it. Its proof or retirement releases it.
-  if (cover.pending.length && scope.type === 'table') for (const p of cover.pending) gate.hold(p.token, require('./publication-withheld-text.js').withPendingOwner(p.targets.scopes, p), p.targets.ids, `managed ${p.family} "${p.key}" (an earlier change is not yet proved)`);
+  if (cover.pending.length && scope.type === 'table') for (const p of cover.pending) gate.hold(p.token, require('../../engine/support/publication-withheld-text.js').withPendingOwner(p.targets.scopes, p), p.targets.ids, `managed ${p.family} "${p.key}" (an earlier change is not yet proved)`);
   if (cover.pending.length) return { sent: false, withheld: true, confirmed: readConfirmed };
   const unread = cover.groups.filter((o) => !Object.prototype.hasOwnProperty.call(readers, o.family) || typeof readers[o.family] !== 'function');
   if (unread.length) {

@@ -1,6 +1,6 @@
 'use strict';
 
-const { refusal } = require('../../engine/support/refusal.js');
+const { refusal } = require('./refusal.js');
 
 // Canonical ordered list of the engine's 16 build phases. This is the SINGLE source of truth —
 // sdk-build.js imports it from here so the stage layer and the engine can never drift. Order is

@@ -956,7 +956,7 @@ test('an INCONCLUSIVE existence probe HALTS a localized table rather than fallin
   // The halt must name a REAL phase. `stages.js` is the single source of truth for the 16 phase
   // names, and a halt tagged with one that is not in it makes the error report and the logs
   // disagree with every other halt in the file — which both use `data-model`.
-  const { PHASES } = require('../lib/stages.js');
+  const { PHASES } = require('../../engine/support/stages.js');
   let halted;
   await provisionDataModel(args({ 1033: 'Table', 3082: 'Tabla' })).catch((e) => { halted = e; });
   assert.ok(PHASES.includes(halted.phase), `phase '${halted.phase}' is not one of ${JSON.stringify(PHASES)}`);

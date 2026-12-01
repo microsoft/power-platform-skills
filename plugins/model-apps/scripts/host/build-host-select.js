@@ -3,7 +3,7 @@
 // Which build host runs this invocation (the engine host for an apply, the plan host for a plan or preview), and what the engine host is told. build-model-app.js runBuildCommand calls both once, at its
 // entrance: never at import and never inside the retry loop, so the host cannot change between attempts.
 const { normalizePageSource } = require('../lib/app-spec.js');
-const { PHASES } = require('../lib/stages.js');
+const { PHASES } = require('../../engine/support/stages.js');
 const { usesCommandStates } = require('../lib/command-state-contract.js');
 const { usesConfiguration } = require('../lib/configuration-artifacts.js');
 const { keepPrimary } = require('./keep-primary.js');

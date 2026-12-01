@@ -1,0 +1,44 @@
+{
+  "moves": [
+    [
+      "scripts/lib/build-halt.js",
+      "engine/transport/halt.js"
+    ],
+    [
+      "scripts/lib/stages.js",
+      "engine/support/stages.js"
+    ],
+    [
+      "scripts/lib/publication-withheld-text.js",
+      "engine/support/publication-withheld-text.js"
+    ],
+    [
+      "scripts/lib/language-code.js",
+      "engine/features/tables/language-code.js"
+    ],
+    [
+      "scripts/lib/persona-role-spec.js",
+      "engine/features/app/persona-role-spec.js"
+    ],
+    [
+      "scripts/lib/app-roles.js",
+      "engine/features/app/app-roles.js"
+    ],
+    [
+      "scripts/lib/app-publication-policy.js",
+      "engine/features/app/app-publication-policy.js"
+    ],
+    [
+      "scripts/lib/app-sitemap-dangling.js",
+      "engine/features/app/app-sitemap-dangling.js"
+    ],
+    [
+      "scripts/lib/status-reasons-keys.js",
+      "engine/features/tables/status-reasons-keys.js"
+    ],
+    [
+      "engine/features/views/filter-labels.js",
+      "engine/features/tables/filter-labels.js"
+    ]
+  ]
+}

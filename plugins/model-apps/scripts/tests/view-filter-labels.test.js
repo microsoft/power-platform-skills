@@ -33,7 +33,7 @@ const {
   readGlobalChoiceOptions,
   makeChoiceReader,
   makeGlobalChoiceReader,
-} = require('../../engine/features/views/filter-labels.js');
+} = require('../../engine/features/tables/filter-labels.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { runSdkBuild: runSdkBuildInPlace, viewDef, annotateLivePlan, planFor, BuildHalt } = require('../lib/sdk-build.js');

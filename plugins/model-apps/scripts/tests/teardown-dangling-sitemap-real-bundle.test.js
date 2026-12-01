@@ -41,7 +41,7 @@ const { KIND_HANDLERS } = require('../lib/sdk-teardown.js');
 const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
 
 // Loaded where it is used, so that a test fails on its own assertion when the module is not there.
-const dangling = () => require('../lib/app-sitemap-dangling.js');
+const dangling = () => require('../../engine/features/app/app-sitemap-dangling.js');
 
 const SOLUTION = 'ContosoNav';
 const APP = 'contoso_navc';

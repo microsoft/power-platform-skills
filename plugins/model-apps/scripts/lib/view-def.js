@@ -7,7 +7,7 @@ const { choiceValueMap } = require('./app-spec.js');
 // Resolve a view-filter value: a Choice/MultiChoice label becomes its option int; everything
 // else (raw ints, strings, ISO dates) passes through. No-value operators omit the value entirely.
 //
-// `resolution` (ADO 6691114, engine/features/views/filter-labels.js) is what the build resolved against the
+// `resolution` (ADO 6691114, engine/features/tables/filter-labels.js) is what the build resolved against the
 // ENVIRONMENT's option metadata before it wrote any view. It answers first, because the spec can only prove
 // a value for an option set this build created: 100000000 + index is wrong for a global choice that already
 // existed with other values, and the spec says nothing of a column it does not declare. Without one — a
