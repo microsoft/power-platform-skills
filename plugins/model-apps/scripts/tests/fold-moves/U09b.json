@@ -25,6 +25,10 @@
     "scripts/lib/promotion-plan.js": [
       "scripts/lib/promotion-plan.js",
       "scripts/host/node/promotion-codec.js"
+    ],
+    "scripts/lib/teardown-apply-end.js": [
+      "scripts/lib/teardown-apply-end.js",
+      "scripts/host/teardown-apply-end.js"
     ]
   }
 }

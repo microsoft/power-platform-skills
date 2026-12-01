@@ -449,7 +449,7 @@ function loadTeardownCli({
       };
     }
     if (id === './lib/configuration-artifacts.js') return require('../lib/configuration-artifacts.js');
-    if (id === '../engine/teardown/apply-end.js') return require('../../engine/teardown/apply-end.js');
+    if (id === './host/teardown-apply-end.js') return require('../host/teardown-apply-end.js');
     if (id === './host/teardown-records.js') return require('../host/teardown-records.js');
     if (id === './lib/dashboard-create-journal.js') return require('../lib/dashboard-create-journal.js');
     if (id === './lib/ordinary-view-continuation.js') return require('../lib/ordinary-view-continuation.js');

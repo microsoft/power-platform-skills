@@ -32,7 +32,7 @@ const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { withAppBuildLease } = require('./lib/app-operation-lease.js');
 const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { assertTeardownClear } = require('./lib/configuration-create-guard.js');
-const { applyOnEngine, keptSnapshot } = require('../engine/teardown/apply-end.js');
+const { applyOnEngine, keptSnapshot } = require('./host/teardown-apply-end.js');
 const { TEARDOWN_FLAGS, teardownArguments } = require('./lib/teardown-arguments.js');
 
 // The highest folder on the way to `dir` that does not exist yet (`dir` itself when only it is missing), or null when `dir` exists: what
@@ -244,7 +244,7 @@ function runOnEngine(host) {
 }
 
 // The engine route's SDK in a throwaway folder: a failed construction (it builds the filesystem adapter) removes the folder quietly,
-// so its own error is the one emitted; a made one's folder goes to `keep`, retired by the owner (engine/teardown/apply-end.js applyOnEngine).
+// so its own error is the one emitted; a made one's folder goes to `keep`, retired by the owner (host/teardown-apply-end.js applyOnEngine).
 function sdkOver(env, client, keep) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js'), sdkTempDir = makeTempWorkspace('teardown-'), workspace = sdkWorkspace(sdkTempDir);
   let sdk;
