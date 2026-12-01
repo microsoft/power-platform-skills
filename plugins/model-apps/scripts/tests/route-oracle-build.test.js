@@ -1070,3 +1070,49 @@ test('recording twice gives the committed bytes', { skip }, (t) => {
     }
   }
 });
+
+// The recorder runs the build command line only on the product's own selection: no recording, new or committed, is given a build route
+// of its own. buildRoutePreloads refuses any other route for the build entry and any route at all for another entry, and sourceOf refuses
+// to record from a scenario module that does not name the product route, before anything runs — without it the header would carry no
+// source.route, buildRouteOf would answer undefined, and the recording could not be replayed.
+test('the recorder hands every committed recording the product\'s own route and refuses any other', { skip }, () => {
+  const { buildRoutePreloads } = require('./helpers/route-oracle-recorder.js');
+  const { buildRouteOf } = require('./record-route-oracle.js');
+  const BUILD = 'scripts/build-model-app.js';
+  const root = require('./helpers/recordings-dir.js').recordingsDir('route-oracle');
+  const count = { product: 0, none: 0 };
+  for (const operation of fs.readdirSync(root).filter((name) => fs.statSync(path.join(root, name)).isDirectory())) {
+    for (const file of fs.readdirSync(path.join(root, operation)).filter((name) => name.endsWith('.jsonl'))) {
+      const text = fs.readFileSync(path.join(root, operation, file), 'utf8');
+      const header = JSON.parse(text.slice(0, text.indexOf('\n')));
+      const { entry } = header.source;
+      assert.deepEqual(buildRoutePreloads(entry, buildRouteOf(header)), [], `${operation}/${file} (${entry}): replayed with nothing injected`);
+      count[entry === BUILD ? 'product' : 'none'] += 1;
+      if (entry !== BUILD) assert.throws(() => buildRoutePreloads(entry, null), /chooses no build host/, `${operation}/${file}: no route is named for it`);
+    }
+  }
+  // At least the 120 recordings (103 of the build command line: build, data, inline-verify and plan; 17 others) there were when the old
+  // route's seam was removed: a recording deleted without a replacement shows here.
+  assert.ok(count.product >= 103 && count.product + count.none >= 120, JSON.stringify(count));
+  assert.deepEqual(buildRoutePreloads(BUILD, null), [], 'null: the product\'s own choice, nothing injected');
+  for (const value of [undefined, 'engine', 'seam', 'ambient', '', true]) {
+    assert.throws(() => buildRoutePreloads(BUILD, value), /a build runs only on the product's own selection/, JSON.stringify(value));
+  }
+  assert.deepEqual(buildRoutePreloads('scripts/verify-model-app.js', undefined), [], 'another entry, named no route: nothing');
+});
+
+test('a new recording is made only on the product route: a scenario module that does not name it is refused before anything runs', () => {
+  const { sourceOf, SCENARIOS } = require('./record-route-oracle.js');
+  for (const mod of [{ entry: 'scripts/build-model-app.js' }, { entry: 'scripts/build-model-app.js', route: 'ambient' }, { entry: 'scripts/verify-model-app.js', route: '' }]) {
+    assert.throws(() => sourceOf(mod, {}, 'x'), /records only on the product route/, JSON.stringify(mod));
+  }
+  let scenarios = 0;
+  for (const operation of fs.readdirSync(SCENARIOS).filter((name) => fs.existsSync(path.join(SCENARIOS, name, 'scenarios.js')))) {
+    const mod = require(path.join(SCENARIOS, operation, 'scenarios.js'));
+    for (const scenario of Object.values(mod.scenarios)) {
+      assert.equal(sourceOf(mod, scenario, 'x').route, 'product', operation);
+      scenarios += 1;
+    }
+  }
+  assert.ok(scenarios >= 120, `${scenarios} committed scenarios record on the product route`);
+});
