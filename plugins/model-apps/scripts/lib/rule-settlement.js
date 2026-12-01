@@ -526,7 +526,7 @@ async function settleDeclaredRule(input, runFeature = null) {
 
   // ----- reads and writes (lib/workflow-drive.js): the version is read before the body, every write is sent once inside
   // its persisted effect, and an unproved write is proved by reading, never sent again.
-  const { readVersion, attemptOf, effectOf, sendOnce, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = createWorkflowDriver({
+  const { readVersion, versionUnmoved, attemptOf, effectOf, sendOnce, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = createWorkflowDriver({
     store, sdk, httpClient, instanceUrl, family: FAMILY, key, label, noun: 'rule', driftCode: 'rule-drift',
     conditionalEdits: switchOn, editRefusedRemedy: EDIT_REFUSED_REMEDY, effect: workflowEffect, claimed: Boolean(runFeature),
   });
@@ -685,12 +685,7 @@ async function settleDeclaredRule(input, runFeature = null) {
     if (savedShaOf(staged.sent.projection, staged.desiredStatus) !== planned.expected.sentProjectionSha256) {
       throw coded('rule-drift', `${label}: the rule read back differently from the proof it was planned on; nothing more is sent`);
     }
-    // The SDK's prepared `version` is opaque for every kind but a command bar (PushPreparation.version: a held, possibly
-    // composite precondition, not necessarily the If-Match one push sends), so it is neither compared nor recorded. The build
-    // reads the row's version again instead: unchanged, the row did not move while the SDK read the body this edit is staged
-    // on, and the effect gate admits the body write only with an If-Match that is this version (workflow-effect-gate.js).
-    const still = await readVersion(id);
-    if (!still || still.version !== live.version) throw coded('rule-drift', `${label}: the rule's version moved between two reads; nothing more is sent`);
+    if (!(await versionUnmoved(id, live.version))) throw coded('rule-drift', `${label}: the rule's version moved between two reads; nothing more is sent`);
     const failure = await sendOnce(token, null, {
       rowId: id, effect: 'body', request: { method: 'POST', shape: 'rule-update' }, desiredSha256: staged.desiredSha256, desiredState: null, expectedVersion: live.version,
     }, (w) => (w ? w.provision : sdk).pushPrepared(staged.prep));

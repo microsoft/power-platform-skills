@@ -223,6 +223,14 @@ function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = nul
     if (!row) return null;
     return { version: row['@odata.etag'] || null, state: Number(row.statecode) === 1 ? ACTIVE : DRAFT };
   }
+  // The SDK's prepared `version` is opaque for every kind but a command bar (PushPreparation.version: a held, possibly
+  // composite precondition, not necessarily the If-Match one push sends), so an edit neither compares nor records it. It
+  // reads the row's version again instead: unchanged, the row did not move while the SDK read the body the edit is staged
+  // on, and the effect gate admits the body write only with an If-Match that is this version (workflow-effect-gate.js).
+  async function versionUnmoved(id, version) {
+    const still = await readVersion(id);
+    return Boolean(still) && still.version === version;
+  }
 
   function attemptOf(token) {
     const { pending, effects } = store.readGroup(family, key);
@@ -498,7 +506,7 @@ function createWorkflowDriver({ store, sdk, httpClient = null, instanceUrl = nul
     }, { observedState: ACTIVE, observedVersion: live.version });
   }
 
-  return { readVersion, attemptOf, effectOf, sendOnce, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits, within, writer };
+  return { readVersion, versionUnmoved, attemptOf, effectOf, sendOnce, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits, within, writer };
 }
 
 // On the engine route the state change addresses its row by this URL, and it is checked before the settlement's first write:
