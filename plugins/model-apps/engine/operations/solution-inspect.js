@@ -10,7 +10,7 @@
 // az-token client and throwaway SDK; a hosted host binds its own. A host that binds no environment port, or one without these methods,
 // is refused CAPABILITY_UNAVAILABLE naming the port before any read.
 const { R } = require('../contract/result-schema.js');
-const { inspectSolution } = require('../read/solution-inventory.js');
+const { inspectSolution, SUPPORTED_KINDS, LIMITS } = require('../read/solution-inventory.js');
 
 module.exports = {
   id: 'solution.inspect',
@@ -41,17 +41,21 @@ module.exports = {
     });
   },
   // The solution, its artifacts and its publisher are the environment's: a safe answer says whether the read was whole, counts what it
-  // found and keeps the request counts.
+  // found and keeps the request counts. The kinds it reads and the limits it states are the engine's own words, kept whole; the count
+  // by kind is keyed by kind names the environment answered (an unknown kind among them), so it is only said to be there.
   result: R.object({
     ok: R.boolean,
     solution: R.presence,
     error: R.presence,
     inventory: R.object({
+      supportedKinds: R.list(R.engine(SUPPORTED_KINDS)),
+      byKind: R.presence,
       artifacts: R.counted,
       notExpanded: R.counted,
       skipped: R.counted,
       unknownKinds: R.counted,
       complete: R.boolean,
+      limits: R.list(R.engine(LIMITS)),
     }),
     cost: R.object({ gets: R.count, refusedWrites: R.count }),
   }),

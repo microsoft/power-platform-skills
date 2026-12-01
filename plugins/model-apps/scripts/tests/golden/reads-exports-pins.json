@@ -747,5 +747,54 @@
         }
       ]
     }
+  },
+  "write-app-spec-doc designGaps": {
+    "value": [
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ],
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ],
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ],
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ]
+    ]
+  },
+  "write-app-spec-doc discoverAppAccess": {
+    "value": [
+      {
+        "state": "unreadable",
+        "appUnique": "",
+        "reason": "the spec does not name the app (it needs app.uniqueName, or app.name and solution.publisherPrefix)"
+      },
+      {
+        "state": "unreadable",
+        "appUnique": "",
+        "reason": "the spec does not name the app (it needs app.uniqueName, or app.name and solution.publisherPrefix)"
+      },
+      {
+        "state": "unreadable",
+        "appUnique": "contoso_App",
+        "reason": "'not a url' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials)."
+      },
+      {
+        "state": "unreadable",
+        "appUnique": "cr_contoso",
+        "reason": "'https://example.com' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials)."
+      },
+      {
+        "state": "unreadable",
+        "appUnique": "",
+        "reason": "the spec does not name the app (it needs app.uniqueName, or app.name and solution.publisherPrefix)"
+      }
+    ]
   }
 }

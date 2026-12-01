@@ -23,16 +23,14 @@
 // The read never costs the document: a read that cannot be made (no sign-in, no permission, a URL that is no Dataverse
 // environment) is reported in the document and in `warnings` as "not checked", and the command still writes it and exits 0.
 
-const path = require('node:path');
-const { assertSafeOutputDir, writeFileSafe } = require('./lib/safe-fs.js');
-const { parseArgs, validateFlags, readJsonArg, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { migrateAppSpec } = require('./lib/app-spec.js');
+const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
 const { designGaps } = require('../engine/features/app/design-gaps.js');
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { appRolesOf } = require('../engine/features/app/app-roles.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
+const { createNodeStateFiles } = require('./host/node/state-files.js');
 
 // The design gaps the document calls out (engine/features/app/design-gaps.js), re-exported: the engine's `spec.render` returns them
 // beside the document, and existing callers of this module keep the function where they found it.
@@ -83,36 +81,20 @@ async function main() {
     process.exit(1);
   }
 
-  const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
-  let spec;
-  try {
-    spec = migrateAppSpec(readJsonArg('@' + specPath));
-  } catch (e) {
-    emitResult(false, new Error(`cannot read app spec at ${specPath}: ${e.message}`));
+  // The engine's `spec.writeDoc` reads the spec, reads the environment (only when --env was given, and before anything is drawn or
+  // written), draws the document and its design gaps, and writes it through this process's files port: beside the spec, which is the
+  // working directory the skill created in Phase 0, unless --out names another place.
+  const input = { specFile: specArg.startsWith('@') ? specArg.slice(1) : specArg, ...(flags.out ? { out: flags.out } : {}), ...(flags.env ? { envUrl: flags.env } : {}) };
+  const engine = createNodeEngine({ env: process.env, environment: { readAppAccess: discoverAppAccess }, files: { ...createNodeStateFiles() } });
+  const envelope = await engine.run({ op: 'spec.writeDoc', input });
+  // A spec that cannot be read is the operation's refusal, printed in its own words; a write the files port refused (a link at the
+  // document's folder or name) or anything else that failed is thrown with its cause, which the catch below prints as it always has.
+  if (!envelope.ok && envelope.error.code === 'SPEC_INVALID' && !('cause' in envelope.error)) {
+    emitResult(false, new Error(envelope.error.message));
     return;
   }
-
-  // The environment is read only when --env was given, and before anything is rendered: both the document and the warnings say what it answered.
-  // The document and its design gaps are the engine's `spec.render` (view `doc`); this script reads the spec and writes the file.
-  const envelope = await createNodeEngine({ env: process.env, environment: { readAppAccess: discoverAppAccess } })
-    .run({ op: 'spec.render', input: { view: 'doc', spec, ...(flags.env ? { envUrl: flags.env } : {}) } });
   if (!envelope.ok) rethrow(envelope);
-  // The gaps come back with the document, BEFORE anything is written: a failure computing them used to leave a written document
-  // behind and then exit with a raw stack, so the caller saw a crash next to a file that looked fine.
-  const { markdown, gaps: warnings } = envelope.result;
-  // Default next to the spec, which is the working directory the skill created in Phase 0.
-  const docPath = flags.out ? path.resolve(flags.out) : path.join(path.dirname(specPath), 'model-app-plan.md');
-  // A link at the document directory, or at the document name, would put the plan wherever
-  // it points. Refuse that instead of following it. A normal directory is created if missing.
-  try {
-    assertSafeOutputDir(path.dirname(docPath), { create: true });
-    writeFileSafe(docPath, markdown, { encoding: 'utf8' });
-  } catch (e) {
-    emitResult(false, e instanceof Error ? e : new Error(String(e)));
-    return;
-  }
-
-  emitResult(true, { ok: true, docPath, bytes: Buffer.byteLength(markdown, 'utf8'), warnings });
+  emitResult(true, { ok: true, ...envelope.result });
 }
 
 if (require.main === module) main().catch((err) => emitResult(false, err instanceof Error ? err : new Error(String(err))));

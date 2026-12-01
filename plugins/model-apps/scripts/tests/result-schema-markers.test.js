@@ -301,9 +301,88 @@ function cases() {
       },
       planted: () => true,
     },
+    {
+      // customApi.list: every API listed is what the environment holds, so the list is planted.
+      op: 'customApi.list',
+      sources: ['customApis'],
+      request: { op: 'customApi.list', input: { entities: ['account'] } },
+      ports: () => ({ environment: { compareNames: (a, b) => (a < b ? -1 : a > b ? 1 : 0), origin: () => ENV, customApiQuery: async () => ({ value: [
+        { uniquename: mark('api'), isprivate: false, bindingtype: 0, isfunction: false, CustomAPIRequestParameters: [{ uniquename: mark('parameter'), type: 10 }], CustomAPIResponseProperties: [] },
+      ] }) } }),
+      planted: () => true,
+    },
+    {
+      // language.list: the names are the host's, of codes the environment answered; the summary is drawn from them.
+      op: 'language.list',
+      sources: ['baseLanguage', 'languages', 'unmapped', 'summary'],
+      request: { op: 'language.list', input: {} },
+      ports: () => ({ environment: { environmentLanguages: async () => ({ baseLanguage: 1033, provisioned: [1033, 4096] }), languageName: () => mark('language') } }),
+      planted: () => true,
+    },
+    {
+      // table.list: the tables are the environment's and the terms the caller's search — each a list a safe answer counts.
+      op: 'table.list',
+      sources: ['search', 'tables', 'missing'],
+      request: { op: 'table.list', input: { terms: [mark('table'), mark('missing')], exact: true } },
+      ports: () => ({ environment: { findTables: async () => [{ logicalName: mark('table'), schemaName: mark('schema'), displayName: mark('display'), isCustom: true }] } }),
+      planted: () => true,
+    },
+    {
+      op: 'solution.inspect',
+      label: 'an inventory whose names carry markers',
+      sources: ['solution', 'inventory.byKind', 'inventory.artifacts', 'inventory.notExpanded', 'inventory.skipped', 'inventory.unknownKinds'],
+      request: { op: 'solution.inspect', input: { solution: 'ContosoCore', includeArtifacts: true } },
+      ports: () => inspectPorts('ContosoCore'),
+      planted: () => true,
+    },
+    {
+      op: 'solution.inspect',
+      label: 'a read that failed with a marked message',
+      sources: ['error'],
+      request: { op: 'solution.inspect', input: { solution: mark('solution') } },
+      ports: () => inspectPorts(mark('solution'), true),
+      planted: () => true,
+    },
+    {
+      // spec.writeDoc answers what spec.render's document answers of the environment's read — here a reason the service gave — in its
+      // warnings: projected before they are drawn under 'safe', so the marker is in the 'full' answer only. The document written is
+      // drawn the same way, and must not carry it either.
+      op: 'spec.writeDoc',
+      label: 'an unreadable read',
+      sources: [],
+      run: async (diagnostics) => {
+        const stored = { '/work/app-spec.json': JSON.stringify(membershipSpec()) };
+        const files = {
+          resolve: (p) => (p.startsWith('/') ? p : `/work/${p}`), dirname: (p) => p.slice(0, p.lastIndexOf('/')) || '/', join: (...parts) => parts.join('/'),
+          readText: (p) => stored[p], safeDir: () => {}, writeSafe: (p, text) => { stored[p] = text; },
+        };
+        const environment = { readAppAccess: async (url, spec) => ({ state: 'unreadable', appUnique: appUniqueName(spec), reason: `${mark('reason')} the service said no` }) };
+        const answer = await createEngine({ files, environment }, { profile: 'local', capabilities: [...CAPABILITIES], ...(diagnostics ? { diagnostics } : {}), services })
+          .run({ op: 'spec.writeDoc', input: { specFile: 'app-spec.json', envUrl: ENV } });
+        assert.equal(stored['/work/model-app-plan.md'].includes(MARK), diagnostics === 'full', 'the document written is drawn as the answer is');
+        return answer;
+      },
+      planted: () => true,
+    },
   ];
   return { list, captured };
 }
+
+// The read scripts' operations over in-memory environment ports of the shapes their command lines bind, each name the environment answers marked.
+const inspectPorts = (name, failing) => ({
+  environment: {
+    sdkHttpClient: () => ({ get: async () => ({ data: {} }) }),
+    makeSdk: () => ({
+      getSolution: async (unique) => {
+        // A read error answers only its own public words: a host that sets them is where a marker could ride.
+        if (failing) throw Object.assign(new Error('the read failed'), { publicMessage: `${mark('read')} the read failed` });
+        return { solutionId: 's1', uniqueName: unique, friendlyName: mark('friendly'), version: '1.0.0.0', isManaged: false, publisherUniqueName: mark('publisher') };
+      },
+      initWorkspace: async () => {},
+      fetchSolution: async () => ({ summaries: [{ type: 'form', id: 'f1', name: mark('form'), entityLogicalName: 'account' }, { type: mark('kind'), id: 'g1', name: 'G' }], skipped: [mark('skipped')] }),
+    }),
+  },
+});
 
 // The marked app, recorded once and replayed per run.
 let markedRecording = null;

@@ -153,3 +153,75 @@ test('solution.inspect: the SDK is made over the read-only wrapper of the port\'
   assert.equal(missing.result.error.code, 'SOLUTION_READ_FAILED');
   assert.doesNotMatch(JSON.stringify(missing.result), /secret/);
 });
+
+// spec.writeDoc's files port, in memory: POSIX path math rooted at /work, a map of files, and every call in order.
+function memoryFiles(stored) {
+  const calls = [];
+  const norm = (p) => p.replace(/\/+/g, '/');
+  const record = (name, fn) => (...args) => { calls.push([name, ...args]); return fn(...args); };
+  const files = {
+    resolve: record('resolve', (p) => norm(p.startsWith('/') ? p : `/work/${p}`)),
+    dirname: record('dirname', (p) => p.slice(0, p.lastIndexOf('/')) || '/'),
+    join: record('join', (...parts) => norm(parts.join('/'))),
+    readText: record('readText', (p) => { if (!(p in stored)) throw new Error(`ENOENT: no such file, open '${p}'`); return stored[p]; }),
+    safeDir: record('safeDir', () => {}),
+    writeSafe: record('writeSafe', (p, text) => { stored[p] = text; }),
+  };
+  return { files, calls };
+}
+const docEngine = (profile, ports) => E.createEngine(ports, {
+  profile, capabilities: Object.keys(ports), diagnostics: profile === 'local' ? 'full' : 'safe', services: SERVICES,
+});
+
+test('spec.writeDoc: off in the hosting profile; locally a missing files or environment port is refused naming it before any call', async () => {
+  const hosted = await docEngine('hosting', { files: memoryFiles({}).files }).run({ op: 'spec.writeDoc', input: { specFile: 'app/app-spec.json' } });
+  assert.equal(hosted.error.code, 'NOT_ENABLED_IN_PROFILE');
+  const none = await docEngine('local', {}).run({ op: 'spec.writeDoc', input: { specFile: 'app/app-spec.json' } });
+  assert.equal(none.error.code, 'CAPABILITY_UNAVAILABLE');
+  assert.match(JSON.stringify(none.error), /files/);
+  for (const missing of ['resolve', 'dirname', 'join', 'readText', 'safeDir', 'writeSafe']) {
+    const { files, calls } = memoryFiles({});
+    delete files[missing];
+    const answer = await docEngine('local', { files }).run({ op: 'spec.writeDoc', input: { specFile: 'app/app-spec.json' } });
+    assert.equal(answer.error.code, 'CAPABILITY_UNAVAILABLE', missing);
+    assert.deepEqual(calls, [], missing);
+  }
+  const { files, calls } = memoryFiles({});
+  const noEnv = await docEngine('local', { files }).run({ op: 'spec.writeDoc', input: { specFile: 'app/app-spec.json', envUrl: 'https://contoso.crm.dynamics.com' } });
+  assert.equal(noEnv.error.code, 'CAPABILITY_UNAVAILABLE');
+  assert.match(JSON.stringify(noEnv.error), /environment/);
+  assert.deepEqual(calls, []);
+});
+
+test('spec.writeDoc: writes spec.render\'s document beside the spec (or at out), after the environment read; an unreadable spec is SPEC_INVALID, unwritten', async () => {
+  const spec = { schemaVersion: 2, app: { name: 'Contoso', uniqueName: 'contoso_app' }, tables: [] };
+  const stored = { '/work/app/app-spec.json': JSON.stringify(spec) };
+  const { files, calls } = memoryFiles(stored);
+  const reads = [];
+  const environment = { readAppAccess: async (envUrl, s) => { reads.push([envUrl, s.app.uniqueName, calls.length]); return { state: 'absent', appUnique: 'contoso_app' }; } };
+  const envUrl = 'https://contoso.crm.dynamics.com';
+  const answer = await docEngine('local', { files, environment }).run({ op: 'spec.writeDoc', input: { specFile: 'app/app-spec.json', envUrl } });
+  assert.equal(answer.ok, true, JSON.stringify(answer.error));
+  const rendered = await docEngine('local', { environment }).run({ op: 'spec.render', input: { view: 'doc', spec, envUrl } });
+  assert.equal(stored['/work/app/model-app-plan.md'], rendered.result.markdown);
+  assert.deepEqual(answer.result, { docPath: '/work/app/model-app-plan.md', bytes: Buffer.byteLength(rendered.result.markdown, 'utf8'), warnings: rendered.result.gaps });
+  // The environment was read after the spec and before anything was written.
+  assert.deepEqual(reads[0], [envUrl, 'contoso_app', 2]);
+  assert.deepEqual(calls.map((c) => c[0]), ['resolve', 'readText', 'dirname', 'join', 'dirname', 'safeDir', 'writeSafe']);
+  const out = await docEngine('local', { files }).run({ op: 'spec.writeDoc', input: { specFile: '/work/app/app-spec.json', out: 'docs/plan.md' } });
+  assert.equal(out.result.docPath, '/work/docs/plan.md');
+  const unlabelled = await docEngine('local', {}).run({ op: 'spec.render', input: { view: 'doc', spec } });
+  assert.equal(stored['/work/docs/plan.md'], unlabelled.result.markdown);
+  const bad = memoryFiles({ '/work/app/app-spec.json': '{ not json' });
+  const refused = await docEngine('local', { files: bad.files }).run({ op: 'spec.writeDoc', input: { specFile: 'app/app-spec.json' } });
+  assert.equal(refused.error.code, 'SPEC_INVALID');
+  assert.match(refused.error.message, /^cannot read app spec at \/work\/app\/app-spec\.json: /);
+  assert.deepEqual(bad.calls.map((c) => c[0]), ['resolve', 'readText']);
+  // A write the files port refuses is OPERATION_FAILED carrying the thrown error whole.
+  const linked = memoryFiles({ '/work/app/app-spec.json': '{}' });
+  const thrown = new Error('refusing to write through a link');
+  linked.files.writeSafe = () => { throw thrown; };
+  const failed = await docEngine('local', { files: linked.files }).run({ op: 'spec.writeDoc', input: { specFile: 'app/app-spec.json' } });
+  assert.equal(failed.error.code, 'OPERATION_FAILED');
+  assert.equal(failed.error.cause, thrown);
+});

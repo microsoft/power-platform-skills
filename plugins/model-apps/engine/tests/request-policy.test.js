@@ -33,8 +33,9 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 const withRule = (rule, value) => { const p = clone(PROFILES.hosting); p.rules[rule] = value; return p; };
 
 // Hosting does not offer reading an app back, previewing a teardown or applying one yet, nor the general Web API request until an
-// independent probe of its guards passes (their profile cells are off): those are the only refusals, and they are the profile's.
-const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'dataverse.request']) });
+// independent probe of its guards passes, nor writing an app spec's document to a local file (their profile cells are off): those are
+// the only refusals, and they are the profile's.
+const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'dataverse.request', 'spec.writeDoc']) });
 
 // The teardown apply is not an engine operation yet, so today no hosted request can reach it whatever its cell says. The cell is
 // off as well, so that registering the operation does not by that alone offer a hosted delete: the apply has not been verified

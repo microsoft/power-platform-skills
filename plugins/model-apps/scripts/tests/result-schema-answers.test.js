@@ -230,6 +230,76 @@ BRANCHES.push(
   },
 );
 
+// The read scripts' operations over in-memory environment ports of the shapes their command lines bind.
+const inspectPorts = (name, failing) => ({
+  environment: {
+    sdkHttpClient: () => ({ get: async () => ({ data: {} }) }),
+    makeSdk: () => ({
+      getSolution: async (unique) => {
+        if (failing) throw new Error('the read failed');
+        return { solutionId: 's1', uniqueName: unique, friendlyName: 'Core', version: '1.0.0.0', isManaged: false, publisherUniqueName: 'contoso' };
+      },
+      initWorkspace: async () => {},
+      fetchSolution: async () => ({ summaries: [{ type: 'form', id: 'f1', name: 'Main', entityLogicalName: 'account' }, { type: 'gadget', id: 'g1', name: 'G' }], skipped: ['webresource w1'] }),
+    }),
+  },
+});
+// spec.writeDoc's files port in memory: the spec at /work/app-spec.json, the document kept where it is written.
+const docFiles = () => {
+  const stored = { '/work/app-spec.json': JSON.stringify(membershipSpec()) };
+  return {
+    resolve: (p) => (p.startsWith('/') ? p : `/work/${p}`), dirname: (p) => p.slice(0, p.lastIndexOf('/')) || '/', join: (...parts) => parts.join('/').replace(/\/+/g, '/'),
+    readText: (p) => stored[p], safeDir: () => {}, writeSafe: (p, text) => { stored[p] = text; },
+  };
+};
+BRANCHES.push(
+  {
+    op: 'customApi.list',
+    label: 'a global API and one bound to a table',
+    input: { entities: ['account'] },
+    ports: () => ({ environment: { compareNames: (a, b) => (a < b ? -1 : a > b ? 1 : 0), origin: () => ENV, customApiQuery: async () => ({ value: [
+      { uniquename: 'contoso_Global', isprivate: false, bindingtype: 0, isfunction: false, CustomAPIRequestParameters: [{ uniquename: 'Target', type: 10 }], CustomAPIResponseProperties: [] },
+      { uniquename: 'contoso_Bound', isprivate: false, bindingtype: 1, boundentitylogicalname: 'account', isfunction: true, CustomAPIRequestParameters: [], CustomAPIResponseProperties: [{ uniquename: 'Out', type: 10 }] },
+    ] }) } }),
+    shows: (r) => (Array.isArray(r.customApis) ? r.customApis.length === 2 : r.customApis === 2),
+  },
+  {
+    op: 'language.list',
+    label: 'the base language and one without a culture',
+    input: {},
+    ports: () => ({ environment: { environmentLanguages: async () => ({ baseLanguage: 1033, provisioned: [1033, 4096] }), languageName: (code) => (code === 'en-US' ? 'English (United States)' : undefined) } }),
+    shows: (r) => (Array.isArray(r.languages) ? r.languages.length === 2 && r.unmapped.length === 1 : r.languages === 2),
+  },
+  {
+    op: 'table.list',
+    label: 'an exact search with a missing term',
+    input: { terms: ['account', 'incident'], exact: true, type: 'all' },
+    ports: () => ({ environment: { findTables: async () => [{ logicalName: 'account', schemaName: 'Account', displayName: 'Account', isCustom: false }] } }),
+    shows: (r) => r.count === 1 && (Array.isArray(r.missing) ? r.missing[0] === 'incident' : r.missing === 1),
+  },
+  {
+    op: 'solution.inspect',
+    label: 'an inventory with a kind it does not know',
+    input: { solution: 'ContosoCore', includeArtifacts: true },
+    ports: () => inspectPorts('ContosoCore'),
+    shows: (r) => r.ok === true && r.cost.gets === 0 && (r.inventory.unknownKinds.length === 1 || r.inventory.unknownKinds === 1),
+  },
+  {
+    op: 'solution.inspect',
+    label: 'a read that failed',
+    input: { solution: 'ContosoCore' },
+    ports: () => inspectPorts('ContosoCore', true),
+    shows: (r) => r.ok === false && (r.error === true || r.error.code === 'SOLUTION_READ_FAILED'),
+  },
+  {
+    op: 'spec.writeDoc',
+    label: 'a document written beside the spec, with the app\'s roles read',
+    input: { specFile: 'app-spec.json', envUrl: ENV },
+    ports: () => ({ files: docFiles(), environment: { readAppAccess: async () => ({ state: 'absent', appUnique: 'x' }) } }),
+    shows: (r) => r.docPath === '/work/model-app-plan.md' && r.bytes > 0 && Array.isArray(r.warnings),
+  },
+);
+
 async function rawAnswers(branch) {
   const op = OPERATIONS.find((o) => o.id === branch.op);
   if (branch.native) {

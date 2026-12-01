@@ -113,6 +113,21 @@ vector('list-custom-apis helpers', async (load) => outcome(() => {
   };
 }));
 
+// write-app-spec-doc.js: designGaps(spec, options) and discoverAppAccess(env, spec) — the reads that make no request.
+vector('write-app-spec-doc designGaps', async (load) => outcome(() => [
+  [{}], [{ schemaVersion: 2, personas: [], tables: [{ logicalName: 'new_a', create: true }] }], [[]], [null],
+].map((args) => { try { return load('write-app-spec-doc').designGaps(...args); } catch (err) { return thrown(err); } })));
+vector('write-app-spec-doc discoverAppAccess', async (load) => outcome(async () => {
+  const m = load('write-app-spec-doc');
+  return [
+    await m.discoverAppAccess(ENV, {}),
+    await m.discoverAppAccess(ENV, { app: { name: 'Contoso' } }),
+    await m.discoverAppAccess('not a url', { app: { uniqueName: 'contoso_App' } }),
+    await m.discoverAppAccess('https://example.com', { app: { name: 'Contoso' }, solution: { publisherPrefix: 'cr' } }),
+    await m.discoverAppAccess(ENV, null),
+  ];
+}));
+
 async function runVectors(load) {
   const out = {};
   for (const [name, run] of VECTORS) out[name] = await run(load);

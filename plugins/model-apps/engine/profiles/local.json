@@ -22,6 +22,7 @@
     "language.list": "on",
     "table.list": "on",
     "solution.inspect": "on",
+    "spec.writeDoc": "on",
     "solution.addPage": "on",
     "dataverse.request": "on"
   },

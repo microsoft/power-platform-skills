@@ -12,6 +12,7 @@ const assert = require('node:assert/strict');
 const { registeredEngine } = require('./helpers/registered-engine.js');
 const { engineRealm } = require('./helpers/strict-sdk-realms.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
+const { SUPPORTED_KINDS, LIMITS } = require('../read/solution-inventory.js');
 
 const { engineDir } = registeredEngine();
 
@@ -201,12 +202,69 @@ test('solution.inspect in a bare V8 host reads through the read-only wrapper as 
       assert.deepEqual(onNode.result.inventory.unknownKinds, ['gadget']);
       assert.doesNotMatch(JSON.stringify(onNode), /quoted a value/);
     } else {
-      assert.deepEqual(onNode.result, { ok: false, solution: true, inventory: { artifacts: 2, notExpanded: 1, skipped: 1, unknownKinds: 1, complete: false }, cost: { gets: 2, refusedWrites: 1 } });
+      assert.deepEqual(onNode.result, { ok: false, solution: true, inventory: { supportedKinds: [...SUPPORTED_KINDS], byKind: true, artifacts: 2, notExpanded: 1, skipped: 1, unknownKinds: 1, complete: false, limits: [...LIMITS] }, cost: { gets: 2, refusedWrites: 1 } });
     }
     const unbound = JSON.parse(await driver.run(profile, input, false));
     assert.equal(unbound.error.code, 'CAPABILITY_UNAVAILABLE');
     assert.match(JSON.stringify(unbound.error), /environment/);
     assert.deepEqual(JSON.parse(driver.calls()), [], `${profile}: no call before the refusal`);
+  }
+  await realms.realm.drain();
+  assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
+});
+
+// --- spec.writeDoc ---------------------------------------------------------------------------------------------------------
+// Its I/O is the files port (the spec read, the document written) and, with an envUrl, the environment's readAppAccess: each call is
+// recorded and answered from outside as JSON text, the write included, so the document the realm writes is compared with Node's.
+function composeWriteDoc(engineApi, outer) {
+  const calls = [];
+  const relay = (name) => (...args) => { calls.push([name, ...args]); const t = outer.callSync(name, JSON.stringify(args)); return t === undefined ? undefined : JSON.parse(t); };
+  const files = {};
+  for (const name of ['resolve', 'dirname', 'join', 'readText', 'safeDir', 'writeSafe']) files[name] = relay(name);
+  const environment = { readAppAccess: (...args) => { calls.push(['readAppAccess', ...args]); return outer.call('readAppAccess', JSON.stringify(args)).then((t) => JSON.parse(t)); } };
+  const engineFor = (profile, bound) => engineApi.createEngine(bound ? { files, environment } : {}, {
+    profile, capabilities: bound ? ['files', 'environment'] : [], diagnostics: profile === 'local' ? 'full' : 'safe', services: { facts: { pluginVersion: '0.0.0-test' } },
+  });
+  return {
+    run: (profile, input, bound) => engineFor(profile, bound).run({ op: 'spec.writeDoc', input: JSON.parse(input) }).then((answer) => JSON.stringify(answer)),
+    calls: () => JSON.stringify(calls.splice(0)),
+  };
+}
+
+test('spec.writeDoc in a bare V8 host reads the spec and the app\'s roles, and writes the same document, as on Node; hosting refuses it unread', async () => {
+  const spec = { schemaVersion: 2, app: { name: 'Contoso', uniqueName: 'contoso_app' }, personas: [{ persona: 'Agent' }], tables: [] };
+  const answers = {
+    resolve: ([p]) => (p.startsWith('/') ? p : `/work/${p}`),
+    dirname: ([p]) => p.slice(0, p.lastIndexOf('/')),
+    join: (parts) => parts.join('/'),
+    readText: () => JSON.stringify(spec),
+    safeDir: () => undefined,
+    writeSafe: () => undefined,
+  };
+  const outer = {
+    callSync: (name, argsText) => { const v = answers[name](JSON.parse(argsText)); return v === undefined ? undefined : JSON.stringify(v); },
+    call: () => Promise.resolve(JSON.stringify({ state: 'present', appUnique: 'contoso_app', roles: [{ roleId: 'r1', name: 'Agent', managed: false }] })),
+  };
+  const realms = engineRealm({ root: engineDir });
+  const driver = realms.realm.evaluate(`(${composeWriteDoc.toString()})`, { filename: 'write-doc-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner(outer));
+  const onNodeDriver = composeWriteDoc(registeredEngine().engine, outer);
+  for (const input of [{ specFile: 'app/app-spec.json', envUrl: ORIGIN }, { specFile: 'app/app-spec.json', out: 'docs/plan.md' }]) {
+    const text = JSON.stringify(input);
+    const onNode = JSON.parse(await onNodeDriver.run('local', text, true));
+    const nodeCalls = JSON.parse(onNodeDriver.calls());
+    assert.equal(onNode.ok, true, JSON.stringify(onNode.error));
+    assert.deepEqual(JSON.parse(await driver.run('local', text, true)), onNode);
+    assert.deepEqual(JSON.parse(driver.calls()), nodeCalls, 'the files and environment calls, the document written included');
+    const written = nodeCalls.find((c) => c[0] === 'writeSafe');
+    assert.equal(written[1], onNode.result.docPath);
+    assert.equal(Buffer.byteLength(written[2], 'utf8'), onNode.result.bytes);
+    // Hosting has it off, and a local host with no files port is refused naming it — both before any call, in the realm as on Node.
+    const hosted = JSON.parse(await driver.run('hosting', text, true));
+    assert.equal(hosted.error.code, 'NOT_ENABLED_IN_PROFILE');
+    const unbound = JSON.parse(await driver.run('local', text, false));
+    assert.equal(unbound.error.code, 'CAPABILITY_UNAVAILABLE');
+    assert.match(JSON.stringify(unbound.error), /files/);
+    assert.deepEqual(JSON.parse(driver.calls()), []);
   }
   await realms.realm.drain();
   assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');

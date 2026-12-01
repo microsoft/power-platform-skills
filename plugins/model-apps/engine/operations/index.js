@@ -17,6 +17,7 @@ const OPERATIONS = Object.freeze([
   require('./language-list.js'),
   require('./table-list.js'),
   require('./solution-inspect.js'),
+  require('./spec-write-doc.js'),
   require('./solution-add-page.js'),
   require('./dataverse-request.js'),
 ]);

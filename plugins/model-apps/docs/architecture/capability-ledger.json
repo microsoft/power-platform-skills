@@ -1176,8 +1176,8 @@
       "untestedFlags": ["--inspect-components"]
     },
     "write-app-spec-doc.js": {
-      "servedBy": ["op:spec.render", "script:write-app-spec-doc.js"],
-      "profile": ["operations.spec.render"],
+      "servedBy": ["op:spec.writeDoc", "script:write-app-spec-doc.js"],
+      "profile": ["operations.spec.writeDoc"],
       "flags": ["spec", "env", "out"],
       "tests": ["scripts/tests/app-spec-doc.test.js", "scripts/tests/golden/cli-write-app-spec-doc.json"],
       "passedBy": {
