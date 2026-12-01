@@ -1,19 +1,23 @@
 'use strict';
 // V8 precise coverage around each step of op-closure-driver.js (OP_CLOSURE_COVERAGE=1): which lines of each first-party module an
-// operation executes, and which top-level functions of scripts/lib/sdk-build.js. The call measurement (op-closure.js) sees only calls
-// that cross a module's exports; inside sdk-build.js (eleven thousand lines behind a few exports) only coverage can say what share of it
-// each operation runs. Analysis only: a coverage count changes with every refactor of a function's body, so no test asserts it.
+// operation executes, and which top-level functions of the build writer — scripts/lib/sdk-build.js and the modules it was cut into,
+// scripts/lib/build-writer/*.js, read as one. The call measurement (op-closure.js) sees only calls that cross a module's exports; inside the
+// writer (eleven thousand lines, most of it closures behind a few exports) only coverage can say what share of it each operation runs. Analysis only: a coverage count changes with every refactor of a function's body, so no test asserts it.
 //
 // A line counts as executed when the innermost coverage range around its first non-blank character ran at least once in the step's
 // window and lies inside a function. A module's top-level code runs as it loads, so it is counted for no operation; blank lines and lines
 // that start a comment are not code and are counted for neither side.
 // See: https://chromedevtools.github.io/devtools-protocol/tot/Profiler/#method-takePreciseCoverage
+const fs = require('node:fs');
 const inspector = require('node:inspector');
 const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 const { PLUGIN } = require('./op-closure.js');
 
 const SDK_BUILD = 'scripts/lib/sdk-build.js';
+// Every part of the writer, read from the folder so a part a later cut adds is counted without a change here.
+const WRITER = [SDK_BUILD, ...fs.readdirSync(path.join(PLUGIN, 'scripts', 'lib', 'build-writer')).filter((f) => f.endsWith('.js')).sort().map((f) => `scripts/lib/build-writer/${f}`)];
+const inWriter = (key) => WRITER.includes(key);
 const rel = (file) => path.relative(PLUGIN, file).split(path.sep).join('/');
 const measured = (key) => !key.startsWith('..') && !path.isAbsolute(key) && !key.includes('node_modules/') && !key.startsWith('scripts/tests/') && !key.startsWith('engine/tests/') && !key.startsWith('scripts/vendor/');
 
@@ -66,7 +70,7 @@ function start(hook) {
   post(session, 'Profiler.startPreciseCoverage', { callCount: true, detailed: true });
   const layouts = new Map();
   const lines = new Map(); // op -> module -> Set of line numbers
-  const functions = new Map(); // op -> Set of sdk-build.js top-level function names
+  const functions = new Map(); // op -> Set of the writer's top-level function names
 
   const layout = (key) => {
     if (!layouts.has(key)) { const source = hook.source(key); layouts.set(key, source === undefined ? null : layoutOf(source)); }
@@ -91,7 +95,7 @@ function start(hook) {
         // The module's own top-level function spans the file and ran as it loaded, in no window: only code inside a function counts.
         if (fn.functionName === '' && fn.ranges[0].startOffset === 0) continue;
         for (const r of fn.ranges) ranges.push(r);
-        if (key === SDK_BUILD && shape.topLevel.has(fn.functionName) && fn.ranges[0].count > 0) functions.get(op).add(fn.functionName);
+        if (inWriter(key) && shape.topLevel.has(fn.functionName) && fn.ranges[0].count > 0) functions.get(op).add(fn.functionName);
       }
       // Outer ranges first: a nested range (a block, a function inside) is painted over the one around it.
       ranges.sort((a, b) => a.startOffset - b.startOffset || b.endOffset - a.endOffset);
@@ -117,11 +121,11 @@ function start(hook) {
         out.modules[key].byOp[op] = set.size;
         out.modules[key].ran[op] = spans(set);
       }
-      const shape = layout(SDK_BUILD);
+      const shapes = WRITER.map(layout).filter(Boolean);
       out.sdkBuild[op] = {
-        codeLines: shape ? shape.offsets.length : 0,
-        linesExecuted: byModule.has(SDK_BUILD) ? byModule.get(SDK_BUILD).size : 0,
-        functions: shape ? shape.topLevel.size : 0,
+        codeLines: shapes.reduce((n, s) => n + s.offsets.length, 0),
+        linesExecuted: WRITER.reduce((n, key) => n + (byModule.has(key) ? byModule.get(key).size : 0), 0),
+        functions: shapes.reduce((n, s) => n + s.topLevel.size, 0),
         functionsExecuted: [...functions.get(op)].sort(),
       };
     }

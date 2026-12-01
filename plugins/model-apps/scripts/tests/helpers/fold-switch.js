@@ -24,6 +24,10 @@
 //     keys of the same name dropped by at least as much (listed as carried by a split), and creates-port.test.js holds today's
 //     route to "loads no stable-identity module" instead of its exact module count and hash. Both follow relaxed(): the strict
 //     integration run keeps the exact pins, and the integrator updates them once per merge.
+//   - a module cut into parts in a folder of their own, its old file staying as the facade that re-exports them (FOLD_SPLITS:
+//     scripts/lib/sdk-build.js into scripts/lib/build-writer/), is no move either: the old file still runs. An operation that ran the
+//     old file now runs its parts, and takes data from them that was the old file's own; op-closure-baseline.js comparison passes a part
+//     as carried by the split when the operation's recorded closure holds the file it was cut from. relaxed() only, like one-route.
 //
 // A unit therefore never edits a baseline or a generated file. The integrator merges, runs `node scripts/tests/helpers/move-module.js
 // --integrate` (regenerates, folds the moves into the baselines, runs the three --lower commands) and then the whole suite with
@@ -40,6 +44,16 @@ const MOVES_DIR = path.resolve(__dirname, '..', 'fold-moves');
 /** While folding: a module under scripts/host/node/, the Node adapters the shared factory hands a split module's binding. */
 function isFoldNodePort(rel, folding = FOLD_IN_PROGRESS) {
   return folding && /^scripts\/host\/node\//.test(rel);
+}
+
+// [the file a module was cut from, the parts it was cut into]. Read by foldSplitOrigin.
+const FOLD_SPLITS = Object.freeze([['scripts/lib/sdk-build.js', /^scripts\/lib\/build-writer\/[^/]+\.js$/]]);
+
+/** While folding: the file a module (plugin-relative) was cut out of, when it is a part of a FOLD_SPLITS cut; else null. */
+function foldSplitOrigin(rel, folding = FOLD_IN_PROGRESS) {
+  if (!folding) return null;
+  const split = FOLD_SPLITS.find(([, parts]) => parts.test(rel));
+  return split ? split[0] : null;
 }
 
 /** True when an improvement may pass without its baseline being lowered, and the generated-file drift tests are skipped. */
@@ -124,4 +138,4 @@ function renameDeep(value, moves = readMoves()) {
   return value;
 }
 
-module.exports = { FOLD_IN_PROGRESS, STRICT_ENV, MOVES_DIR, relaxed, isFoldNodePort, driftSkip, readMoves, renameString, renameDeep, foldRecording };
+module.exports = { FOLD_IN_PROGRESS, STRICT_ENV, MOVES_DIR, relaxed, isFoldNodePort, foldSplitOrigin, driftSkip, readMoves, renameString, renameDeep, foldRecording };
