@@ -115,7 +115,7 @@ const REASONS = {
  *   judged — no default export (a fragment, not a page), a parse error (the compile gate reports it), or a page that renders nothing
  */
 function pageScrollProblems(source, options) {
-  return analyzePageScroll(source, options).problems;
+  return analyze('page-scroll pageScrollProblems', source, options).problems;
 }
 
 /**
@@ -123,10 +123,16 @@ function pageScrollProblems(source, options) {
  * @returns {{ judged: boolean, why?: string, problems: object[], verdicts: { line: number, column: number, element: string, verdict: string, reason?: string }[] }}
  * @throws when the page has a default export and the vendored TypeScript compiler cannot be loaded (`code: 'scroll-compiler-unavailable'`)
  */
-function analyzePageScroll(source, { ts = null, loadTypeScript } = {}) {
-  // The compiler is the host's (it is large and Node-bound): a host that hands in neither a compiler nor its loader is refused at entry,
-  // by name, before anything is read — not first when a page with a default export reaches for it.
-  if (!ts) requirePorts('page-scroll analyzePageScroll', { loadTypeScript }, { loadTypeScript: null });
+function analyzePageScroll(source, options) {
+  return analyze('page-scroll analyzePageScroll', source, options);
+}
+
+function analyze(where, source, options) {
+  // The compiler is the host's (it is large and Node-bound): a host that hands in neither a compiler nor its loader, or a compiler that is
+  // not one, is refused at entry, by name, before anything is read — not first when a page with a default export reaches for it.
+  const { ts = null, loadTypeScript } = options !== null && typeof options === 'object' ? options : {};
+  if (ts) requirePorts(where, { ts }, { ts: ['createSourceFile', 'forEachChild'] });
+  else requirePorts(where, { loadTypeScript }, { loadTypeScript: null });
   const text = String(source == null ? '' : source);
   // Cheap gate before the parser is loaded: a file with no default export is a fragment, not a page (the Griffel tests check fragments, and so
   // may a flow), and its result must stay what it was before this check existed. `export { Page as default }` is the other way to write one.

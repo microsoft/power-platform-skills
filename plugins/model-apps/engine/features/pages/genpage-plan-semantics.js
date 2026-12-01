@@ -27,6 +27,10 @@ const { normalizePath } = require('../../support/logical-path.js');
 const { planSection } = require('./plan-sections.js');
 const { requirePorts } = require('../../support/required-ports.js');
 
+// Options that are not an object (`null` included) hand in no ports, so the entry's port check refuses them by name rather than the
+// destructuring failing first with a TypeError that names nothing.
+const optionsOf = (options) => (options !== null && typeof options === 'object' ? options : {});
+
 const ASSUMPTION_ID = /^A[1-9][0-9]*$/;
 const DECISION_ID = /^([RF])[1-9][0-9]*$/;
 const QUESTION_ID = /^[^\s/()]+$/;
@@ -526,7 +530,8 @@ function requiredContractProblems(read, files, label) {
 // paths and decision ids of one number (F1, R1) are ordered by the host's `collate` port: the Node host's is `localeCompare`, the order
 // these records — and every semanticsHash over them — have always had there. A code-unit order would sort `account|x` after
 // `accounts|x` and change those hashes; a host-independent order is a decision of its own, not a side effect of leaving Node.
-function semanticRecord(read, { collate } = {}) {
+function semanticRecord(read, options) {
+  const { collate } = optionsOf(options);
   requirePorts('genpage-plan-semantics semanticRecord', { collate }, { collate: null });
   const byNumber = (a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)) || collate(a.id, b.id);
   const assumptions = read.assumptions === null ? null : (read.assumptions.sentinel ? NO_ASSUMPTIONS
@@ -559,7 +564,8 @@ const describe = (value) => (value === null ? 'not recorded' : value === NO_ASSU
 // field needs new approval even when the page files are the same. The one change allowed is the post-provision reconciliation
 // (references/plan-schema.md "Lookup metadata"): with `promotions` (successful lookup-metadata evidence, checked separately), a
 // lookup approved as `planned` may be written as `observed` and gain its measured paths — never another column, target set or use.
-function compareSemantics(approvedRead, writtenRead, { promotions = false, collate } = {}) {
+function compareSemantics(approvedRead, writtenRead, options) {
+  const { promotions = false, collate } = optionsOf(options);
   requirePorts('genpage-plan-semantics compareSemantics', { collate }, { collate: null });
   const approved = semanticRecord(approvedRead, { collate });
   const written = semanticRecord(writtenRead, { collate });
@@ -655,10 +661,11 @@ function lookupEvidenceProblems(writtenRead, evidence) {
 
 // The written plan's semantic problems for the schema validator: what readWrittenSemantics found, and — when `require` is set
 // (a newly authored plan) — the parts a new plan must have for each of its pages.
-function writtenSemanticsProblems(plan, { require = false } = {}) {
+// The option keeps its name; the local binding may not be `require`, the name the engine bundler's module wrapper reserves.
+function writtenSemanticsProblems(plan, { require: required = false } = {}) {
   const read = readWrittenSemantics(plan);
   const problems = [...read.problems];
-  if (require) problems.push(...requiredContractProblems(read, [...read.pages.keys()], 'the plan'));
+  if (required) problems.push(...requiredContractProblems(read, [...read.pages.keys()], 'the plan'));
   return problems;
 }
 

@@ -66,3 +66,14 @@ test('page views: every reader of the oracle refuses options with no page reader
     assert.equal(memory.calls.length > 0 || name === 'pageref-resolver resolvePageRefs', true, `${name}: reads through the port`);
   }
 });
+
+// The in-memory set made with no compiler at all — what a host without TypeScript holds: a page the lexer reads alone is answered, and a
+// guess, which needs the parser, is refused with PAGE_PARSER_UNAVAILABLE rather than read as if no parser could settle it.
+test('pageViews: the in-memory set made with no compiler answers a plain page and refuses a guess with PAGE_PARSER_UNAVAILABLE', () => {
+  const { port, loads } = createMemoryPageViews();
+  const plain = port.guessedPageViews(PAGES.PLAIN);
+  assert.deepEqual({ frontier: plain.frontier, views: plain.views, tooDeep: plain.tooDeep }, { frontier: null, views: null, tooDeep: false });
+  assert.equal(typeof plain.keep, 'string');
+  assert.throws(() => port.guessedPageViews(PAGES.GUESSED), { code: 'PAGE_PARSER_UNAVAILABLE' });
+  assert.deepEqual(loads, []);
+});

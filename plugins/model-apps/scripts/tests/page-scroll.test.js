@@ -576,3 +576,18 @@ test('page-scroll: the engine half refuses a host with no compiler, and judges a
   assert.deepStrictEqual([...realm.refused], []);
   assert.deepStrictEqual(realm.injected, []);
 });
+
+// A compiler handed in is held to its shape at entry, as a missing one is: an object that is not a TypeScript namespace is refused by name
+// before the page is read — a fragment included, which never reaches the parser — and so are options that are not an object at all. Each
+// entry point refuses under its own name.
+test('page-scroll: a malformed compiler or no options at all is refused at entry, by the name of the entry point called', () => {
+  const engine = require('../../engine/features/pages/page-scroll.js');
+  for (const [where, call] of [['analyzePageScroll', engine.analyzePageScroll], ['pageScrollProblems', engine.pageScrollProblems]]) {
+    for (const source of [CASES[0][1], 'const fragment = 1;\n']) {
+      for (const [options, missing] of [[null, ['loadTypeScript']], [{ ts: {} }, ['ts.createSourceFile', 'ts.forEachChild']], [{ ts: 'typescript' }, ['ts.createSourceFile', 'ts.forEachChild']], [{}, ['loadTypeScript']]]) {
+        assert.throws(() => call(source, options), (e) => e instanceof TypeError && e.code === 'PORT_MISSING'
+          && JSON.stringify(e.ports) === JSON.stringify(missing) && e.message.startsWith(`page-scroll ${where}:`), `${where} ${JSON.stringify(options)}`);
+      }
+    }
+  }
+});

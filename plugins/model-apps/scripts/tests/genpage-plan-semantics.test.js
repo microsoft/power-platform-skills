@@ -423,7 +423,7 @@ test('plan semantics: the collate port decides the order of lookup rows, paths a
 test('plan semantics: a host that hands in no collation is refused by name before anything is read', () => {
   const engine = require('../../' + ENGINE);
   const w = semantics.readWrittenSemantics(written());
-  for (const [act, where] of [[() => engine.semanticRecord(w), 'semanticRecord'], [() => engine.semanticRecord(w, { collate: 'x' }), 'semanticRecord'], [() => engine.compareSemantics(w, w), 'compareSemantics'], [() => engine.compareSemantics(w, w, { promotions: true }), 'compareSemantics']]) {
+  for (const [act, where] of [[() => engine.semanticRecord(w), 'semanticRecord'], [() => engine.semanticRecord(w, { collate: 'x' }), 'semanticRecord'], [() => engine.semanticRecord(w, null), 'semanticRecord'], [() => engine.compareSemantics(w, w, null), 'compareSemantics'], [() => engine.compareSemantics(w, w), 'compareSemantics'], [() => engine.compareSemantics(w, w, { promotions: true }), 'compareSemantics']]) {
     assert.throws(act, (error) => error instanceof TypeError && error.code === 'PORT_MISSING' && JSON.stringify(error.ports) === '["collate"]'
       && error.message.startsWith(`genpage-plan-semantics ${where}:`), where);
   }

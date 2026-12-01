@@ -140,11 +140,14 @@ test('compiler refresh: the engine half refuses a missing port at entry, and ans
   const engine = require('../../engine/features/pages/compiler-refresh.js');
   const reads = [];
   const genpage = { read: async (id) => { reads.push(id); return { source: SOURCE }; } };
-  for (const [deps, missing] of [[undefined, ['genpage.read', 'typescript']], [{ genpage }, ['typescript']], [{ typescript: ts }, ['genpage.read']]]) {
+  for (const [deps, missing] of [[undefined, ['genpage.read', 'typescript']], [null, ['genpage.read', 'typescript']], [{ genpage }, ['typescript']], [{ typescript: ts }, ['genpage.read']]]) {
     await assert.rejects(engine.prepareCompilerRefresh({ pageId: PAGE, localSource: SOURCE }, deps), (e) => e instanceof TypeError && e.code === 'PORT_MISSING'
       && JSON.stringify(e.ports) === JSON.stringify(missing) && e.message.startsWith('compiler-refresh prepareCompilerRefresh:'));
   }
   assert.deepStrictEqual(reads, []);
+  // The library binding hands `deps` on whole: given none at all (`null`), it refuses by the engine's names, not with a TypeError of its own.
+  await assert.rejects(prepareCompilerRefresh({ pageId: PAGE, localSource: SOURCE }, null), (e) => e instanceof TypeError && e.code === 'PORT_MISSING'
+    && JSON.stringify(e.ports) === '["genpage.read"]');
   const onNode = await prepareCompilerRefresh({ pageId: PAGE, localSource: SOURCE }, { genpage });
   const { createBareRealm, moduleTexts } = require('./helpers/bare-commonjs.js');
   const MODULE = 'engine/features/pages/compiler-refresh.js';

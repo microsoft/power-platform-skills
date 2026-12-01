@@ -6,9 +6,11 @@
 const engine = require('../../engine/features/pages/compiler-refresh.js');
 
 async function prepareCompilerRefresh(input = {}, deps = {}) {
-  const given = deps.typescript;
-  const typescript = given ? (typeof given === 'function' ? given : () => given) : () => require('./typescript-compiler.js').loadVendoredTypeScript();
-  return engine.prepareCompilerRefresh(input, { ...deps, typescript });
+  // `null` (or any non-object) hands in no ports: the engine then refuses the missing page backend by name, as it does for `{}`.
+  const given = deps !== null && typeof deps === 'object' ? deps : {};
+  const compiler = given.typescript;
+  const typescript = compiler ? (typeof compiler === 'function' ? compiler : () => compiler) : () => require('./typescript-compiler.js').loadVendoredTypeScript();
+  return engine.prepareCompilerRefresh(input, { ...given, typescript });
 }
 
 module.exports = { prepareCompilerRefresh, readCompilerRefreshReceipt: engine.readCompilerRefreshReceipt, COMPILER_REFRESH_MARKER: engine.COMPILER_REFRESH_MARKER };
