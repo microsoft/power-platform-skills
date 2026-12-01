@@ -33,6 +33,10 @@
     "scripts/generate-page-manifest.js": [
       "engine/features/pages/workspace-manifest.js",
       "scripts/generate-page-manifest.js"
+    ],
+    "scripts/lib/genpage-plan-semantics.js": [
+      "engine/features/pages/genpage-plan-semantics.js",
+      "scripts/lib/genpage-plan-semantics.js"
     ]
   }
 }
