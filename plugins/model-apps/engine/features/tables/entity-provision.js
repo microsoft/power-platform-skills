@@ -36,42 +36,42 @@ const {
   KEY_BYTES_LIMIT,
   maxLengthSent,
   PRIMARY_NAME_MAX_LENGTH,
-} = require('../../../engine/contract/app-spec.js');
-const { readColumnLabels, makeTableLabelReader, lookupKey, labelsByLcid } = require('../../../engine/features/tables/lookup-labels.js');
-const { topoOrderEntities, entityByLogical } = require('../../../engine/contract/_graph.js');
-const { ownValue } = require('../../../engine/support/own-keys.js');
+} = require('../../contract/app-spec.js');
+const { readColumnLabels, makeTableLabelReader, lookupKey, labelsByLcid } = require('./lookup-labels.js');
+const { topoOrderEntities, entityByLogical } = require('../../contract/_graph.js');
+const { ownValue } = require('../../support/own-keys.js');
 // OData string-literal escaping for spec-controlled values interpolated into $filter (a solution
 // uniquename / publisher prefix with a `'` would otherwise break the query or inject a clause).
-const { odataLit } = require('../../../engine/contract/odata.js');
+const { odataLit } = require('../../contract/odata.js');
 // The one PublishXml that publishes tables by name (also the pre-app publish of sdk-build.js).
-const { publishTablesXml } = require('../../../engine/managed/table-publish.js');
-const { unreadableAnswer } = require('../../../engine/transport/collection-answers.js');
-const { readRelationshipsOf, findRelationshipHolder, compareRelationship, describeRelationship, describeIncomplete, intersectRemedy, pickProjectionRow, projectionHolder } = require('../../../engine/features/tables/relationship-metadata.js');
+const { publishTablesXml } = require('../../managed/table-publish.js');
+const { unreadableAnswer } = require('../../transport/collection-answers.js');
+const { readRelationshipsOf, findRelationshipHolder, compareRelationship, describeRelationship, describeIncomplete, intersectRemedy, pickProjectionRow, projectionHolder } = require('./relationship-metadata.js');
 // Transport-level language reads are the caller's (resolveAuthoringLanguage): `MakerSdkOptions.languageCode` is a construction-time
 // option, so the LCID must be known before the SDK that would normally read it.
-const { requirePorts } = require('../../../engine/support/required-ports.js');
-const { checkedDisplay } = require('../../../engine/contract/command-state-contract.js');
+const { requirePorts } = require('../../support/required-ports.js');
+const { checkedDisplay } = require('../../contract/command-state-contract.js');
 // The build's retry policy (see the header of retry-policy.js): every halt below says what a run again may do, decided where it is raised, and every failure this engine raises itself is made by
 // refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) — never a bare `new Error`, whose message the build's retry would read.
-const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('../../../engine/transport/retry-policy.js');
-const { sampleInsertStep, reuseSeededThisRun, isBulkInsertUrl } = require('../../../engine/transport/insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
+const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('../../transport/retry-policy.js');
+const { sampleInsertStep, reuseSeededThisRun, isBulkInsertUrl } = require('../../transport/insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
 // What the run's throttle budget says when it refuses a wait (the words of the build's own halt for it), for the step guard in makeRunner.
-const { waitDoesNotFit } = require('../../../engine/transport/throttle-budget.js');
-const { BuildHalt } = require('../../../engine/transport/halt.js');
-const { mapLimit } = require('../../../engine/support/map-limit.js');
+const { waitDoesNotFit } = require('../../transport/throttle-budget.js');
+const { BuildHalt } = require('../../transport/halt.js');
+const { mapLimit } = require('../../support/map-limit.js');
 // Moved out of this module unchanged and re-exported below, so that verify and the modules that push can take them without loading this one.
-const { resolveLanguageCode } = require('../../../engine/features/tables/language-code.js');
-const { isVisualizationUnsupported } = require('../../../engine/features/charts/visualization-support.js');
-const { statusReasonTargets } = require('../../../engine/features/tables/status-reason-targets.js');
-const { pushFailed, requireSuccessfulPush, reportPartialPush, RESET_WORKSPACE } = require('../../../engine/managed/push-outcome.js');
-const { readStatusOptions, alternateKeyMatches, alternateKeyOverColumns, sameKeyColumnSet } = require('../../../engine/features/tables/schema-metadata.js');
+const { resolveLanguageCode } = require('./language-code.js');
+const { isVisualizationUnsupported } = require('../charts/visualization-support.js');
+const { statusReasonTargets } = require('./status-reason-targets.js');
+const { pushFailed, requireSuccessfulPush, reportPartialPush, RESET_WORKSPACE } = require('../../managed/push-outcome.js');
+const { readStatusOptions, alternateKeyMatches, alternateKeyOverColumns, sameKeyColumnSet } = require('./schema-metadata.js');
 // Choice options may be written `{ value, label }` as well as a plain or localized label; one normalizer turns every form into what
 // the SDK takes, and keeps the positional `100000000 + index` numbering for the forms that do not state a value.
-const { choiceOptionsForSdk, choiceOptionLabels, declaredTableFlags, readTableFlags, planTableFlags, applyTableFlags } = require('../../../engine/features/tables/schema-feature-contract.js');
-const { readExistingDateBehaviors, planDateBehaviorRepairs, applyDateBehaviorRepairs, assertSchemaWriteReady } = require('../../../engine/features/tables/date-behavior.js');
-const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require('../../../engine/features/tables/field-security.js');
+const { choiceOptionsForSdk, choiceOptionLabels, declaredTableFlags, readTableFlags, planTableFlags, applyTableFlags } = require('./schema-feature-contract.js');
+const { readExistingDateBehaviors, planDateBehaviorRepairs, applyDateBehaviorRepairs, assertSchemaWriteReady } = require('./date-behavior.js');
+const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require('./field-security.js');
 
-const { SDK_COLUMN_TYPE } = require('../../../engine/contract/column-types.js');
+const { SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
 // (requiredValueProblem, lib/app-spec.js) — it refuses the rest instead of having them read as None here.
 const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');

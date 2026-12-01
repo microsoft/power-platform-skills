@@ -16,7 +16,7 @@ const arch = require('./helpers/architecture');
 
 const BUILD = 'scripts/lib/sdk-build.js';
 // The table provisioning is its Node binding and the engine's half the binding hands its ports to.
-const PROVISION = ['scripts/lib/entity-provision.js', 'scripts/lib/tables/entity-provision.js'];
+const PROVISION = ['scripts/lib/entity-provision.js', 'engine/features/tables/entity-provision.js'];
 
 // The modules `start` requires directly through which `target` can be reached (`target` itself when it is required directly).
 // Empty when `start` never reaches it, however indirectly.

@@ -11,6 +11,10 @@
     [
       "scripts/lib/field-security.js",
       "engine/features/tables/field-security.js"
+    ],
+    [
+      "scripts/lib/tables/entity-provision.js",
+      "engine/features/tables/entity-provision.js"
     ]
   ]
 }
