@@ -1,6 +1,6 @@
 'use strict';
 // The model-driven apps of an environment, drafts included, as `apps.js list` reports them, read through a Dataverse reader with the
-// SDK dataverse client's shape (`get`, `getAbsolute`, `apiUrl`: features/app/app-components.js collectionRows). The SDK's own
+// SDK dataverse client's shape (`get`, `getAbsolute`, `apiUrl`: managed/app-components.js collectionRows). The SDK's own
 // `fetchArtifactList('app')` reads the same collection but keeps only each app's id and name, and the skill also needs the unique
 // name and whether the app is published, so this reads the collection itself — the saved layer, then the published one. Shared by
 // the app.list operation and `apps.js create`, which looks with the same reads for what a failed create left.

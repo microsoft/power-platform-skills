@@ -23,8 +23,8 @@ const { tokenize } = require('./architecture.js');
 const EFFECT_MODULES = [
   './page-ownership-records.js', '../../engine/features/forms/page-reference-guard.js', './app-sitemap-dangling.js', './managed-standalone-fence.js',
   '../../engine/teardown/reset-publishes.js', '../../engine/teardown/page-preview.js',
-  '../../engine/features/app/app-components.js', '../../engine/features/app/sitemap-pages.js', '../../engine/features/dashboards/dashboard-lookup.js',
-  '../../engine/features/forms/form-lookup.js', '../../engine/features/forms/systemform-published.js', '../../engine/features/security/role-lookup.js',
+  '../../engine/managed/app-components.js', '../../engine/features/app/sitemap-pages.js', '../../engine/features/dashboards/dashboard-lookup.js',
+  '../../engine/features/forms/form-lookup.js', '../../engine/managed/systemform-published.js', '../../engine/features/security/role-lookup.js',
   // The guarded handlers' bodies: named only inside the GUARDED_HANDLERS table, and called only as handlers are; and the main
   // form's stock-default restore, which writes, named only inside the handler tables.
   './sdk-teardown-guarded.js', '../../engine/teardown/stock-main-form.js',

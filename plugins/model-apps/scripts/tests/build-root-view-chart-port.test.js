@@ -216,7 +216,7 @@ test('with no latched store a create is refused protected-store-missing before i
   }
 });
 
-// The real reconcilers' call (engine/managed/view-reconcile.js and charts/reconcile.js createOnPort) on the port the production
+// The real reconcilers' call (engine/managed/view-reconcile.js and engine/managed/chart-reconcile.js createOnPort) on the port the production
 // managed maker made: the context's `managedPort` holds that port's `creates` alone, and its `creates` is a pass-through port that
 // hands each create its reserved row and reads the push's outcome as the outer stable composite would (that composite, which
 // interprets the outcome, is the build's own: this port only runs the pin and the push).

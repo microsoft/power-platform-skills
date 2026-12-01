@@ -234,13 +234,13 @@ async function readObserved(sdk, id) {
 // with the binding taken from what was read back so the next run is not false drift.
 const TITLE_NOT_STORED = 'the chart was written, but it has no title element the SDK can write, so the declared title was not stored; remove the title from the spec or add a title to the chart in the chart designer';
 
-// A view or chart create run on a managed create port (see views/reconcile.js applyViewCreate). The port and its child
+// A view or chart create run on a managed create port (see view-reconcile.js applyViewCreate). The port and its child
 // must be complete for this route, checked as own data members before anything is pinned: the port's `creates` holding a
 // `run` function, the child's `materialised` and `pushArtifact` functions. Anything else is refused, typed
 // (`creation-port-incomplete`), with nothing pinned or sent and never the build's own SDK instead — whatever the port made
 // of the throw. A throw once the push has started is the push's unknown outcome, never a refusal. The draft is made by the
 // build's own SDK (createArtifact) and pinned and pushed by the child, so the port must hand a child over that same
-// workspace. views/reconcile.js holds the same function.
+// workspace. view-reconcile.js holds the same function.
 function createOnPort(port, request, artifact) {
   const own = (o, k) => { const d = o !== null && typeof o === 'object' ? Object.getOwnPropertyDescriptor(o, k) : undefined; return d && 'value' in d ? d.value : undefined; };
   const creates = own(port, 'creates'), run = own(creates, 'run'), refused = { outcome: 'refused', code: 'creation-port-incomplete' };
