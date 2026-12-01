@@ -58,7 +58,7 @@ const { noteAppPublishLock } = require('../app-publication-policy.js');
 const { hasUnsyncedEdits } = require('../../../engine/support/unsynced-edits.js');
 const { ensureSolutionComponent } = require('../../../engine/features/solution/membership.js');
 const { openUnconfirmedWebResources } = require('../web-resource-records.js');
-const { RETRY, refusal, markFreshTable, isFreshTableReadLag } = require('../retry-policy.js');
+const { RETRY, refusal } = require('../retry-policy.js');
 const { describeWithheld } = require('../publication-barrier.js');
 const { createFeatureSettlement, refusal: featureRefusal, approvalKey } = require('../../../engine/contract/declared-reconcile.js');
 const { declaredViewKey, planViewReconcile, applyViewReconcile } = require('../../../engine/features/views/reconcile.js');
@@ -95,6 +95,7 @@ const { createCallInputs } = require('./call-inputs.js');
 const { setupFeatureState } = require('./run-feature-state.js');
 const { setupFormRetirement } = require('./run-form-retirement.js');
 const { setupPublishAndApp } = require('./run-publish-app.js');
+const { setupNotes } = require('./run-notes.js');
 
 // One workflow row read by its EXACT id, through the plugin's client (the one every state change of a declared workflow goes through):
 //   GET <envUrl>/api/data/v9.2/workflows(<id>)?$select=workflowid
@@ -419,135 +420,8 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
   if (has('solution') || has('data-model')) preflightResolved = await preflightViewLabels(spec, provision, sayViewLabel);
   setupPublishAndApp(run);
   const { solutionMembers, ensureInSolution, declaredWorkflowStop, settleManagedResult, publishInPhase8, oweTablePublish, publishReconciled, commitSettledPublishes, publishTablesBeforeApp, appWriters, appPublication } = run;
-  // Work the maker asked for that the build could not finish or prove (a pin whose outcome stays unknown, an exact
-  // Main-form list Dataverse did not read back, a publication still owed). Collected while the phases run, so one such
-  // entry never cuts the rest of the build short, and turned into ONE halt after the last phase (below): never a
-  // warning only. The change is saved; the halt is RETRY.NEVER because running the same attempt again cannot prove it —
-  // the maker re-runs once the cause is cleared.
-  const incomplete = [];
-  const markIncomplete = (entry) => { incomplete.push(entry); };
-  run.markIncomplete = markIncomplete;
-
-  // app.theme (Preview): the app's theme, set once per build on the header-less `provision` SDK (made with `themeReads` by
-  // build-model-app.js), through engine/features/app/app-theme.js — required only here, so a spec without a theme never loads it.
-  // The apply and the verify below are one theme run (themeRunOf: what the apply left unknown, the proven row key and
-  // membership carry to the verify), read through the ambient theme read scope of that SDK (lib/app-theme-reads.js). The theme's
-  // app publication is QUEUED on appPublication, never made here, so it must run BEFORE the app publication that is to pay it:
-  //   existing app       in the app step, before either of its publishes and before the pages finalizer's;
-  //   new app            after its create, whose own publication came first and cannot pay a later edit: the theme is paid by
-  //                      the next app publication (the pages finalizer, phase 8's) or, failing those, by the flush at the end;
-  //   pages-first app    inside createAppWithPages, once the app exists (the same payers as a new app);
-  //   pages finalizer    before its publish, as a fallback that finds the theme already applied.
-  // Done once (`themeDone`), and only after a real app id and a finished operation. A refused or unknown theme ends the build
-  // (APP_THEME_INCOMPLETE, never retried: app-theme.js appThemeIncomplete); what was saved is kept in result.created.appTheme.
-  const declaresTheme = Boolean(spec.app) && spec.app.theme !== undefined && has('app-shell');
-  let themeDone = false;
-  let themeAppId = null;
-  // Kept per SDK, not per attempt: a whole-build retry with the same SDK keeps what the theme proved (app-theme-reads.js). On the engine route the run is the lease's theme port's, per base across leases; a lease with none hands no run (the feature refuses), never the SDK's.
-  const themeRunOf = () => (ops ? ops.theme && ops.theme.open('provision') : require('../app-theme-reads.js').ambientThemeRunFor(provision));
-  const ensureThemeApplied = async (appId) => {
-    if (!declaresTheme || themeDone || !appId) return;
-    await runner.run('app-shell', 'app theme (Preview)', async () => {
-      const { applyDeclaredAppTheme, isComplete, appThemeIncomplete } = require('../../../engine/features/app/app-theme.js');
-      const applied = await applyDeclaredAppTheme(spec, {
-        sdk: provision, themeRun: themeRunOf(), appId, publication: appPublication, creates: opts.creates,
-        publisherPrefix: spec.solution && spec.solution.publisherPrefix, solution: spec.solution && spec.solution.uniqueName,
-      });
-      result.created.appTheme = applied;
-      if (!isComplete(applied)) throw appThemeIncomplete(applied);
-      return applied;
-    });
-    themeDone = true;
-    themeAppId = appId;
-  };
-
-  // The names of what this run CREATED on each table (`view Open Tickets`, `form Ticket`, `chart By Area`), and of a
-  // chart whose description it wrote — labels only. A created artifact is as unpublished as a reconciled one, but a
-  // create defers no publish into `owed.tables` (only the reconcile, event-wiring and quick-view paths and the
-  // default-view enrichment do), so on a first build a table's record held no more than what those left (its default
-  // views, a quick view's placement, a form's event wiring) and a failed publish read as if only those were not live.
-  // These names deliberately stay OUT of `owed.tables`: that record is what a halted build publishes, and a created
-  // artifact in it would make a halt publish tables it has never published. Phase 8 reads them (forTable) to
-  // complete the label of the table's one publish; no request, read or write depends on them.
-  const savedOnTable = new Map();
-  run.savedOnTable = savedOnTable;
-  const noteSaved = (entityLogical, name) => {
-    const logical = String(entityLogical || '').toLowerCase();
-    if (!logical) return;
-    if (!savedOnTable.has(logical)) savedOnTable.set(logical, new Set());
-    savedOnTable.get(logical).add(name);
-  };
-  // The charts whose DESCRIPTION this run wrote, by table: a PATCH of the saved row, which only a publish of its table makes live. `savedOnTable` names
-  // such a chart `chart <name>`, the same as one this run created; the warning for a refused pre-app publish (describePreAppRefusal) says which it was.
-  const describedCharts = new Map();
-  run.describedCharts = describedCharts;
-  const noteDescribed = (entityLogical, name) => {
-    const logical = String(entityLogical || '').toLowerCase();
-    if (!logical) return;
-    if (!describedCharts.has(logical)) describedCharts.set(logical, new Set());
-    describedCharts.get(logical).add(name);
-  };
-  // The declared views this run settled through the binding store and proved as they are (the planner answered noChange for a row
-  // the store binds, nothing was saved), as `<table>` -> Set of store keys. The publish phase used to ask for the table of EVERY declared view, changed or not, so a rebuild
-  // that changed nothing on a stable app still republished each such table — shipping whatever else was saved there, by anyone. A
-  // managed view owes its table a publish only through its store debt (managedTables.owedTables), which the phase pays anyway; so a
-  // table is no longer asked for on account of a view listed here. Every other reason to publish it — a form, a chart this run wrote,
-  // a deferred reconcile, a debt, a view not listed here — still asks for it. Only views; no request depends on it otherwise.
-  const unchangedManagedViews = new Map();
-  const noteUnchangedManagedView = (entityLogical, key) => {
-    const logical = String(entityLogical || '').toLowerCase();
-    if (!logical) return;
-    if (!unchangedManagedViews.has(logical)) unchangedManagedViews.set(logical, new Set());
-    unchangedManagedViews.get(logical).add(key);
-  };
-  const viewAsksForTable = (v) => !(v && v.reconcile === 'declared' && (unchangedManagedViews.get(String(v.entity).toLowerCase()) || new Set()).has(declaredViewKey(v)));
-  // The fresh-table reads, over the tables this build created and the caller's retry of a lagging read: both are attempt-state
-  // members the fresh-table-reads step sets after the solution steps (where they were always read from the options), so these
-  // closures, called only by later steps, read them from there.
-  const freshMark = (err, table) => {
-    const logical = typeof table === 'string' ? table.toLowerCase() : '';
-    return logical && attemptState.createdTables.has(logical) ? markFreshTable(err, logical) : err;
-  };
-  const readAgain = async (err, table) => {
-    // Read off the member first, so the caller's retry is called as the plain function it always was (no receiver).
-    const { retryFreshRead } = attemptState;
-    return Boolean(retryFreshRead) && isFreshTableReadLag(err) && (await retryFreshRead(err, String(table).toLowerCase())) === true;
-  };
-  const readFresh = async (table, read) => {
-    for (;;) {
-      try {
-        return await read();
-      } catch (err) {
-        const marked = freshMark(err, table);
-        if (!(await readAgain(marked, table))) throw marked;
-      }
-    }
-  };
-  // A planner keeps a failed read by value, as an `unknown` finding whose (non-enumerable) cause is the read's own failure
-  // (reconcile-common.js readFailure); a plan holding one sends nothing when applied. `planFresh` plans again, in place, while that
-  // failure is the lag of a table this invocation created and the allowance lasts; once it is spent the plan is returned as it is, and
-  // `throwFreshLag` throws that failure after the (empty) apply instead of settling the finding — settled, it would be a final stop
-  // that hides the service's answer. Any other unknown settles exactly as before.
-  const freshLagOf = (table, r) => {
-    for (const u of (r && r.unknown) || []) {
-      if (u && u.cause && isFreshTableReadLag(freshMark(u.cause, table))) return u.cause;
-    }
-    return null;
-  };
-  const planFresh = async (table, plan) => {
-    for (;;) {
-      const p = await plan();
-      const lag = freshLagOf(table, p);
-      if (!lag || !(await readAgain(lag, table))) return p;
-    }
-  };
-  const throwFreshLag = (table, r) => {
-    const lag = freshLagOf(table, r);
-    if (lag) throw lag;
-  };
-  // The field security profiles, after the columns are secured and before any sample data (provisionFieldSecurityProfiles). A spec
-  // that declares none takes no step and sends nothing.
-  const fieldSecurityIds = new Map();
+  setupNotes(run);
+  const { incomplete, markIncomplete, declaresTheme, themeRunOf, ensureThemeApplied, savedOnTable, noteSaved, noteDescribed, noteUnchangedManagedView, viewAsksForTable, readFresh, planFresh, throwFreshLag, fieldSecurityIds } = run;
 
   // --- Form authoring via the SDK's generic surface (addElement/updateElement/removeElement) -------
   // The new SDK removed the per-artifact form mutators; a form is built as canonical intent
@@ -2933,6 +2807,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
     entitySetFor: null,
     orderSpec: undefined,
   });
+  run.attemptState = attemptState;
   await driveBuildSteps(BUILD_STEPS, callInputs, attemptState);
 
   // 8b. AI feature re-issue + re-confirmation. An app-scope setting write lands in the app's UNPUBLISHED
@@ -3074,7 +2949,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
 
   // A declared theme the run never reached (no app id this run: the app step did not make or find the app) is not done: the
   // plan's step is taken up as a skip, and the build ends incomplete rather than reading as if the theme were applied.
-  if (declaresTheme && !themeDone) {
+  if (declaresTheme && !run.themeDone) {
     runner.skip('app-shell', 'app theme (Preview) (no app in this run)');
     markIncomplete({ phase: 'app-shell', code: 'APP_THEME_PREREQUISITE_UNRESOLVED', message: 'app.theme: the app was not built in this run, so its theme was not applied; run a build that includes the app step' });
   }
@@ -3094,12 +2969,12 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
   // theme leaves the build incomplete (APP_THEME_UNVERIFIED), and the publish is never sent again. While the app's
   // publication is still owed (withheld, failed or unconfirmed: reported above) nothing is read. A dry run applied nothing
   // (no result.created.appTheme), and a spec without a theme never gets here, so neither makes a read.
-  if (themeAppId && result.created.appTheme && !appPublication.owed().some((entry) => entry.kind === 'app' && String(entry.id).toLowerCase() === String(themeAppId).toLowerCase())) {
+  if (run.themeAppId && result.created.appTheme && !appPublication.owed().some((entry) => entry.kind === 'app' && String(entry.id).toLowerCase() === String(run.themeAppId).toLowerCase())) {
     const { verifyAppTheme } = require('../../../engine/features/app/app-theme.js');
     let proof;
     try {
       [proof] = await verifyAppTheme(spec, {
-        sdk: provision, themeRun: themeRunOf(), appId: themeAppId, publisherPrefix: spec.solution && spec.solution.publisherPrefix, solution: spec.solution && spec.solution.uniqueName,
+        sdk: provision, themeRun: themeRunOf(), appId: run.themeAppId, publisherPrefix: spec.solution && spec.solution.publisherPrefix, solution: spec.solution && spec.solution.uniqueName,
       });
     } catch (error) {
       proof = { key: 'app.theme', ok: false, state: 'unknown', code: (error && error.code) || 'APP_THEME_FAILED' };
