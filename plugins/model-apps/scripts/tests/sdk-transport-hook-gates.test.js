@@ -10,8 +10,11 @@
 // transport is the scoped client — the same scenarios, asserted equal to one pinned trail.
 //
 // A trail is every request the fake Dataverse received, in order, as `<METHOD> <path> #<n>` (n counts sends of that
-// method and path). The fake answers 503 to the FIRST send of each method and path, so a request the HTTP client may send
-// again shows `#2`, and a send-once request shows only `#1`. Reads always keep their retry under both gates.
+// method and path). The fake refuses the FIRST send of each method and path with an answer the HTTP client may send again on,
+// so a request it may send again shows `#2`, and a send-once request shows only `#1`. Reads always keep their retry under both
+// gates. A read's first answer is a 503. A write's is the service protection limits' 429 asking a wait (THROTTLE): the compat SDK
+// sends every write once but for that answer (engine/transport/answer-evidence.js, THE SEND RULE OF A TYPED SDK'S WRITE), so it is
+// the one first answer on which an ungated write is still sent again and a gated one still is not.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -44,6 +47,13 @@ const DEADLOCK = {
   body: JSON.stringify({ error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } }),
 };
 const CLIENT_DEADLOCK_ATTEMPTS = 6;
+// The service protection limits' refusal that asks for a wait (answer-evidence.js SERVICE_PROTECTION_CODES, refusedUnstarted): the
+// documented answer to a request the service did not run. Its message holds no three-digit number, so `settle` reads its status.
+const THROTTLE = {
+  statusCode: 429,
+  headers: { 'content-type': 'application/json', 'retry-after': '1' },
+  body: JSON.stringify({ error: { code: '0x80072322', message: 'Number of requests exceeded the limit.' } }),
+};
 
 /**
  * The HTTP client over a fake Dataverse that answers enough for the SDK's record and form calls: an entity's metadata, a
@@ -62,11 +72,13 @@ function harness({ sendOnce, workflowEffectGate, answer } = {}) {
     await S.tick();
     const scripted = answer && answer(key, n);
     if (scripted) return scripted;
-    if (n === 1) return { statusCode: 503, headers: {}, body: '' };
+    if (n === 1) return req.method === 'GET' ? { statusCode: 503, headers: {}, body: '' } : THROTTLE;
     if (req.method !== 'GET') return { statusCode: 204, headers: { 'odata-entityid': `${S.API}/rows(44444444-4444-4444-4444-444444444444)` }, body: '' };
     const entity = /^EntityDefinitions\(LogicalName='(\w+)'\)/.exec(at);
     if (entity) return json({ LogicalName: entity[1], EntitySetName: `${entity[1]}s`, PrimaryIdAttribute: `${entity[1]}id`, MetadataId: '33333333-3333-3333-3333-333333333333' });
-    if (/RetrieveUnpublished/.test(at)) return json({ systemformid: ROW_A, type: 2, objecttypecode: 'account', name: 'Main', formxml: '<form/>' });
+    // A form's rows carry their version (`@odata.etag`): the SDK deletes a form only on a version it holds.
+    if (/RetrieveUnpublished/.test(at)) return json({ '@odata.etag': 'W/"1"', formid: ROW_A, systemformid: ROW_A, type: 2, objecttypecode: 'account', name: 'Main', formxml: '<form/>' });
+    if (/^systemforms\(/.test(at)) return json({ '@odata.etag': 'W/"1"', formid: ROW_A });
     return json({ value: [] });
   };
   const client = createAzHttpClient(S.ORG, {
@@ -167,20 +179,20 @@ const CONFIGURATION_SCENARIOS = {
 const META = (entity, n) => `GET EntityDefinitions(LogicalName='${entity}') #${n}`;
 const CONFIGURATION_EXPECTED = {
   interleaved: {
-    // B (no gate) is sent again after its 503 and succeeds; A (gated) is sent once and handed its first answer.
+    // B (no gate) is sent again after its throttle and succeeds; A (gated) is sent once and handed its first answer.
     trail: [META('account', 1), META('account', 2), 'POST accounts #1', 'POST accounts #2',
       META('environmentvariabledefinition', 1), META('environmentvariabledefinition', 2), 'POST environmentvariabledefinitions #1'],
-    outcomes: ['status 503', 'ok'],
+    outcomes: ['status 429', 'ok'],
   },
   parallel: {
     // Metadata reads interleave with the writes; a read keeps its retry inside the gate.
     trail: [META('customapi', 1), META('solution', 1), META('solution', 2), 'POST duplicaterules #1', META('customapi', 2),
       META('solution', 3), 'GET solutions #1', 'POST customapis #1', `PATCH solutions(${ROW_A}) #1`, 'GET solutions #2'],
-    outcomes: ['status 503', 'status 503', 'ok', 'status 503'],
+    outcomes: ['status 429', 'status 429', 'ok', 'status 429'],
   },
   deferred: {
     trail: [META('connectionreference', 1), META('connectionreference', 2), 'POST connectionreferences #1'],
-    outcomes: ['scheduled', 'status 503'],
+    outcomes: ['scheduled', 'status 429'],
   },
   outside: {
     trail: [META('environmentvariablevalue', 1), META('environmentvariablevalue', 2), 'POST environmentvariablevalues #1', 'POST environmentvariablevalues #2'],
@@ -214,12 +226,17 @@ const WORKFLOW_SCENARIOS = {
     return { trail: h.trail, outcomes: [ra, ...rb], marks: f.marks };
   },
   // A session member (the authoring session, not a family) inside the effect: its reads pass, its delete of a row the
-  // effect does not describe is refused before it is sent.
+  // effect does not describe is refused before it is sent. The SDK deletes a form only on a version it holds and refuses
+  // the delete itself, sending nothing, when it holds none, so the form is fetched first (as teardown's guarded handlers
+  // do, lib/sdk-teardown-guarded.js): the delete then reaches the gate.
   async sessionMismatch(mode) {
     const f = S.fakeEffectStore(sha256Of);
     const h = harness({ workflowEffectGate: createWorkflowEffectGate({ store: f.store }) });
     const sdk = compatSdk(h.client);
-    const outcomes = [await mode.workflow(sdk, f.effect, (op) => settle(op.deleteRemoteArtifact('form', ROW_A)))];
+    const outcomes = await mode.workflow(sdk, f.effect, async (op) => [
+      await settle(op.fetchArtifact('form', ROW_A, { overwrite: true })),
+      await settle(op.deleteRemoteArtifact('form', ROW_A)),
+    ]);
     return { trail: h.trail, outcomes, marks: f.marks };
   },
   async secondWrite(mode) {
@@ -295,22 +312,26 @@ const WORKFLOW_EXPECTED = {
   interleaved: {
     // The entity's set name is read once (a 503, then its answer): the SDK remembers it, so the later writes read no metadata.
     trail: [META('workflow', 1), META('workflow', 2), `PATCH ${ROW(ROW_B)} #1`, `PATCH ${ROW(ROW_B)} #2`, `PATCH ${ROW(ROW_A)} #1`],
-    outcomes: ['status 503', 'ok', 'refused'],
+    outcomes: ['status 429', 'ok', 'refused'],
     marks: MARKS,
   },
   sessionMismatch: {
-    trail: [`GET systemforms(${ROW_A})/Microsoft.Dynamics.CRM.RetrieveUnpublished() #1`, `GET systemforms(${ROW_A})/Microsoft.Dynamics.CRM.RetrieveUnpublished() #2`],
-    outcomes: ['refused'],
+    // The fetch reads the form's rows (the first read of each a 503, then its answer); the delete reads the form again
+    // and is then refused unsent: no DELETE in the trail.
+    trail: [`GET systemforms(${ROW_A}) #1`, `GET systemforms(${ROW_A}) #2`,
+      `GET systemforms(${ROW_A})/Microsoft.Dynamics.CRM.RetrieveUnpublished() #1`, `GET systemforms(${ROW_A})/Microsoft.Dynamics.CRM.RetrieveUnpublished() #2`,
+      `GET systemforms(${ROW_A}) #3`, `GET systemforms(${ROW_A}) #4`, `GET systemforms(${ROW_A})/Microsoft.Dynamics.CRM.RetrieveUnpublished() #3`],
+    outcomes: ['ok', 'refused'],
     marks: [],
   },
   secondWrite: {
     trail: [META('workflow', 1), META('workflow', 2), `PATCH ${ROW(ROW_A)} #1`],
-    outcomes: ['status 503', 'refused'],
+    outcomes: ['status 429', 'refused'],
     marks: MARKS,
   },
   deferred: {
     trail: [META('workflow', 1), META('workflow', 2), `PATCH ${ROW(ROW_A)} #1`],
-    outcomes: ['scheduled', 'status 503'],
+    outcomes: ['scheduled', 'status 429'],
     marks: MARKS,
   },
   outside: { trail: [META('workflow', 1), META('workflow', 2), `PATCH ${ROW(ROW_A)} #1`, `PATCH ${ROW(ROW_A)} #2`], outcomes: ['ok'], marks: [] },

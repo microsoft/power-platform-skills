@@ -12,10 +12,10 @@ const RULE = '44444444-4444-4444-4444-444444444444';
 const NO_CONTENT = Object.freeze({ statusCode: 204, headers: { etag: 'W/"2"' }, body: '' });
 const idIn = (sent) => (/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/.exec(sent.path) || [])[1];
 
-// Each scenario as two tests: today's bundle, and the newer SDK's (skipped, with the reason, where it is not loaded).
+// Each scenario on the vendored bundle. Until 2.30.0 each also ran on a newer SDK's bundle beside it; that bundle is the vendored
+// one now, so its answers are the ones pinned, and a name that says "today …; newer …" records the change it made.
 function both(name, run) {
-  test(`today's bundle: ${name}`, () => run(H.today(), 'today'));
-  test(`newer SDK: ${name}`, { skip: H.skipWithoutTrial() }, () => run(H.trial(), 'trial'));
+  test(name, () => run(H.today()));
 }
 
 // The table's generated pair of default views (Active/Inactive, one statecode condition each, created together), so

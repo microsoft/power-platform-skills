@@ -61,9 +61,13 @@ const PLANTS = {
     ]],
   },
   // A request re-sent after an unknown outcome: the HTTP client no longer exempts a conditional write whose answer was lost from its
-  // transport retry.
+  // transport retry. An SDK that answers typed outcomes marks each of its writes to go once (answer-evidence.js writesOnce), a second
+  // guard behind the first, so the plant drops both: with only the first gone, the lost write is still sent once.
   'resend-after-lost': {
-    'http-client.js': [['        if (conditional) {\n          throw transportError(res, `Request failed: ${scrubText(res.error)} — this conditional', '        if (false) {\n          throw transportError(res, `Request failed: ${scrubText(res.error)} — this conditional']],
+    'http-client.js': [
+      ['        if (conditional) {\n          throw transportError(res, `Request failed: ${scrubText(res.error)} — this conditional', '        if (false) {\n          throw transportError(res, `Request failed: ${scrubText(res.error)} — this conditional'],
+      ['const resendable = createOnce || writeOnce ? provedNotDispatched(res)', 'const resendable = createOnce ? provedNotDispatched(res)'],
+    ],
   },
   // The control: promise turns that change no order — an `await null` at each place the plants above change, and around every item of
   // the bounded map. Every replay must stay exactly as recorded.

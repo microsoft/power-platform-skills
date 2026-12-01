@@ -249,8 +249,8 @@ test('deliverable outputs: a download\'s spec and stdout, a plan\'s stdout and e
   assert.deepEqual(cmp(record, workspace), [], 'a workspace file is not compared');
 
   const write = clone(record);
-  // The app's own row, which the reads name too: numbered in the order sent, the added write renumbers nothing before it.
-  write.requests.push(`PATCH ${ORG}/appmodules(00000000-0000-4000-8000-000000000b43) [h1] body "{\\"name\\":\\"x\\"}"`);
+  // A row the reads name too (the download's page id): numbered in the order sent, the added write renumbers nothing before it.
+  write.requests.push(`PATCH ${ORG}/appmodules(00000000-0000-4000-8000-000000000b40) [h1] body "{\\"name\\":\\"x\\"}"`);
   assert.deepEqual(cmp(record, write), ['write:added'], 'a download write');
   const write2 = clone(write);
   write2.requests[write2.requests.length - 1] = write2.requests[write2.requests.length - 1].replace('\\"x\\"', '\\"y\\"');

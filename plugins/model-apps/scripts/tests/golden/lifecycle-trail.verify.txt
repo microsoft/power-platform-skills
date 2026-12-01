@@ -1,4 +1,4 @@
-# 78 requests, 0 publishes
+# 80 requests, 0 publishes
 ## after the last publish
   1x GET /EntityDefinitions(LogicalName='appaction')?$select=EntitySetName -> 200
   1x GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName -> 200
@@ -53,6 +53,7 @@
   1x GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq <id>&$top=1 -> 200
   1x GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled,iscustomizable,componentstate,versionnumber -> 200
   2x GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml -> 200
+  2x GET /systemforms(<id>)?$select=formid -> 200
   1x GET /systemforms/Microsoft.Dynamics.CRM.RetrieveFilteredForms(EntityLogicalName=@e,FormType=@t,User=@u)?@e='contoso_task'&@t=2&@u={'@odata.id':'systemusers(<id>)'} -> 200
   2x GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project Card' and type eq 6&$top=2 -> 200
   2x GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 -> 200

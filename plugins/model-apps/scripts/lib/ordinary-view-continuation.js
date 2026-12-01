@@ -90,11 +90,13 @@ function underLease(at, change) {
   if (!leased.ok) throw new Error(leased.reason);
 }
 
-// The kept draft, still the never-pushed draft fingerprinted here (one root "added" entry, no version); one re-drafted or edited is not.
+// The kept draft, still the never-pushed draft fingerprinted here (one root "added" entry, prepared as a create); one re-drafted or
+// edited is not. A create is told by the prepared `kind`, not by a null `version`: PushPreparation.version is opaque for every kind
+// but a command bar, and an update may carry none, so it is not compared here.
 function isKeptDraft(diff, prep, id, draftSha256) {
   const changes = diff && Array.isArray(diff.changes) ? diff.changes : null;
   return Boolean(changes) && changes.length === 1 && changes[0].pointer === '' && changes[0].type === 'added'
-    && fingerprintOf(changes[0].newValue) === draftSha256 && prep && prep.version === null && normalizeGuid(prep.id) === id;
+    && fingerprintOf(changes[0].newValue) === draftSha256 && prep && prep.kind === 'create' && normalizeGuid(prep.id) === id;
 }
 
 // One layer of the row at `id`, by its id through the build's client (a non-2xx is { status, headers, body }; it throws on no answer):

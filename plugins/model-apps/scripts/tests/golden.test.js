@@ -78,7 +78,15 @@ test('sitemap-XML golden: area + subarea icons', async () => {
       }
       return { status: 200, headers: {}, body: {} };
     },
-    post: async (url, body) => { if (/\/sitemaps\b/.test(url) && body && body.sitemapxml) xml = String(body.sitemapxml); return { status: 204, headers: { 'odata-entityid': 'https://x/y(11111111-1111-1111-1111-111111111111)' }, body: {} }; },
+    // A create's OData-EntityId names the row it made, which is the id the SDK sent (`appmoduleid` for an appmodules POST):
+    //   POST /appmodules { "appmoduleid": "<id>", … }  ->  204, OData-EntityId: https://<org>/api/data/v9.0/appmodules(<id>)
+    // The SDK holds a create whose answer names another id as not completed, and reports the push's outcome unknown.
+    post: async (url, body) => {
+      if (/\/sitemaps\b/.test(url) && body && body.sitemapxml) xml = String(body.sitemapxml);
+      const set = /\/(\w+)s(?:\?|$)/.exec(url);
+      const id = (set && body && body[`${set[1]}id`]) || '11111111-1111-1111-1111-111111111111';
+      return { status: 204, headers: { 'odata-entityid': `https://x/y(${id})` }, body: {} };
+    },
     patch: async () => ({ status: 204, headers: {}, body: {} }),
     delete: async () => ({ status: 204, headers: {}, body: {} }),
     put: async () => ({ status: 204, headers: {}, body: {} }),

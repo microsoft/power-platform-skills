@@ -152,7 +152,7 @@ test('the stop names the keyless tables this build already inserted, whose rows 
 });
 
 test('a failure that proves the insert never left is still run again by the build\'s retry, once', async () => {
-  // The name of the environment did not resolve: nothing was sent (retry-policy.js unansweredCreateOf, a failure before the request could leave).
+  // The name of the environment did not resolve: nothing was sent (unanswered-create.js unansweredCreateOf, a failure before the request could leave).
   const refusedBeforeSend = { ran: false, answer: () => ({ error: 'getaddrinfo EAI_AGAIN contoso.crm.dynamics.com', code: 'EAI_AGAIN' }) };
   const env = environment({ cut: refusedBeforeSend, until: () => env.attempts.length > 0 });
   assert.strictEqual(await run(env), null, 'the build succeeds');

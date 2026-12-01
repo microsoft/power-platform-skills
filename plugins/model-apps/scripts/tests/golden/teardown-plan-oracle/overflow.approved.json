@@ -1,7 +1,8 @@
 {
   "case": "overflow",
   "differences": [
-    "scratch"
+    "scratch",
+    "manifest-last"
   ],
-  "recordSha256": "8664948fd9f227890f79d98e909b1588e3993aa006466c966e5e20578abdfad5"
+  "recordSha256": "77d283fa93616ee0cc3011007022296f035790ce35d9ad6ef0ea2dfe3f1656e9"
 }

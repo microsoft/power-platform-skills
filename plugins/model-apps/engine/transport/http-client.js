@@ -989,7 +989,10 @@ function createHttpClient(orgUrl, deps, options) {
         }
         continue;
       }
-      if (TRANSIENT.has(res.statusCode) && !last && (writeOnce ? refusedUnstarted(res, retryAfterMs(res.headers, now(), Infinity, parseDate)) : !noRetry && (!(publishOnce || createOnce) || isServiceProtectionRefusal(res) || (!publishOnce && !bulkCreate && isSqlDeadlockVictim(res))))) {
+      // A typed write (`writeOnce`) keeps the batch rule below: only a change set of conditional deletes or of column creates is re-sent here. Any other — a page's,
+      // whose update writes carry `If-Match: *` because the SDK compares the version tokens itself before each push — is handed back, so the caller that owns it
+      // sends it again through the SDK (genpage-sdk.js pushThroughThrottle) and a save another writer made during the wait is not written over.
+      if (TRANSIENT.has(res.statusCode) && !last && (writeOnce ? (!isBatch || isConditionalDeleteBatch(bodyOut) || isColumnCreateBatch(bodyOut)) && refusedUnstarted(res, retryAfterMs(res.headers, now(), Infinity, parseDate)) : !noRetry && (!(publishOnce || createOnce) || isServiceProtectionRefusal(res) || (!publishOnce && !bulkCreate && isSqlDeadlockVictim(res))))) {
         // A throttle (HTTP 429) is waited out inside the run's budget when the client has one, and handed back as it came when the wait does not fit (waitOutThrottle). What else is re-sent here — a customization lock or a deadlock victim (500), a gateway (502, 503, 504) — is not throttling, and keeps its own schedule.
         // A row create only on the two answers that prove it did not run (the service protection limits' 429, a deadlock victim rolled back); any other 429 or 5xx goes back as it came, unknown.
         // A bulk create (CreateMultiple) only on that 429, never on a 500. Its answer's text can quote the rows it carries — a SQL timeout that quotes a row:

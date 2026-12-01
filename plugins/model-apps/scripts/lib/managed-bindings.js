@@ -2843,8 +2843,8 @@ function openManagedBindings({ workspaceDir, environment, appUniqueName, solutio
     },
     /**
      * Release the configuration attempt `token` that the run holding it at `epoch` just stopped before anything left: the
-     * SDK refused the operation before its first request (a Custom API label edit on an environment with more than one
-     * language, CUSTOM_API_LABELS_UNSUPPORTED), so the attempt is `sending` but its own record proves nothing it may have
+     * SDK refused the operation before its first request (a Custom API label cleared to empty on an environment with more
+     * than one language, CUSTOM_API_LABELS_UNSUPPORTED), so the attempt is `sending` but its own record proves nothing it may have
      * sent can land (attemptProvenUnsent: a send window that counted no possible send, no row or effect dispatched, no
      * acknowledgement or saved observation). Kept, it would hold its group for a declaration that will never be sent:
      * every later build — the earlier declaration, any other edit, even the same one — would stop on a pending attempt

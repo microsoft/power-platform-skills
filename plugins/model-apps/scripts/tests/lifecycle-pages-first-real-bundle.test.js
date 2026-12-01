@@ -63,7 +63,7 @@ async function environment() {
   const seen = { emptySitemapCreates: 0, sitemapCreates: [], sitemapWrites: [], appCreatesRefused: 0, refuseAppCreate: false, gatewayRefusals: 0 };
   const request = async (req) => {
     const where = pathOf(req);
-    // A gateway that answers the app's create with a 503 the next `gatewayRefusals` times: a failure the HTTP client re-sends, and the build retries.
+    // A gateway that answers the app's create with a 503 the next `gatewayRefusals` times: an answer that leaves the create's outcome unknown.
     if (seen.gatewayRefusals > 0 && req.method === 'POST' && /^\/appmodules$/.test(where)) {
       seen.gatewayRefusals -= 1;
       return { statusCode: 503, headers: { 'content-type': 'application/json; odata.metadata=minimal' }, body: JSON.stringify({ error: { code: '0x80040216', message: 'Service Unavailable' } }) };
@@ -294,17 +294,21 @@ test('pages first: a page made by a build of this app in another workspace is no
   assertBackToSeed(env);
 });
 
-test('pages first: a gateway failure at the app\u2019s create is retried by the build itself — the retry adopts the page, so one page and one app are made', async () => {
+// A 503 to the app's create is an answer that does not say whether the create ran. The SDK that answers typed push outcomes reports it as
+// unknown and never sends that write again (engine/transport/answer-evidence.js writesOnce), so neither the HTTP client nor the build's
+// retry of a transient halt sends it a second time: the build stops. The maker's next build adopts the page by its receipt and makes the app.
+test('pages first: a gateway failure at the app\u2019s create stops the build with its outcome unknown, sent once — the next build adopts the page, so one page and one app are made', async () => {
   const env = await environment();
-  // The HTTP client sends a request at most six times (lib/sdk-http-client.js maxAttempts), so six refusals fail the first attempt of the build
-  // and the seventh send — the build's own retry of a transient halt — gets through.
-  env.seen.gatewayRefusals = 6;
-  const build = ran(await env.harness.measure(() => env.harness.build(spec)), 'the build');
-  assert.equal(env.seen.gatewayRefusals, 0, 'every refusal was spent');
+  env.seen.gatewayRefusals = 2;
+  const stopped = await env.harness.measure(() => env.harness.build(spec));
+  assert.match(String(stopped.error && stopped.error.message), /app-shell failed: push app [0-9a-f-]+: a write was sent and its answer was lost or ambiguous/);
+  assert.equal(env.seen.gatewayRefusals, 1, 'the app create was sent once');
+  env.seen.gatewayRefusals = 0;
+  assert.deepEqual(holds(env.org).app, null, 'the gateway let no app through');
+  const build = ran(await env.harness.measure(() => env.harness.build(spec)), 'the next build');
   assert.equal(build.value.result.ok, true, JSON.stringify(build.value.result.errors));
-  assert.ok(build.value.log.some((line) => /⟳ transient error in app-shell — retrying \(attempt 1\/3\)/.test(line)), build.value.log.join('\n'));
-  const requests = env.org.since(build.mark);
-  assert.equal(requests.filter(createsPage).length, 1, 'the page is created once: the retry adopts it by its receipt');
+  const requests = env.org.since(stopped.mark);
+  assert.equal(requests.filter(createsPage).length, 1, 'the page is created once: the next build adopts it by its receipt');
   assert.equal(requests.filter((r) => createsApp(r) && r.status < 300).length, 1, 'and the app is created once');
   const after = holds(env.org);
   assert.equal(after.pages.length, 1);

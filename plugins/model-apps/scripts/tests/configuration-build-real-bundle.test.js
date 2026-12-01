@@ -1514,37 +1514,47 @@ test('protected configuration through the build command: a duplicate rule answer
   assert.deepEqual(org.unexpected, []);
 });
 
-// A Custom API label edit is refused by the SDK before anything is sent when the environment has more than one language. The
-// refused edit leaves nothing pending, so the build that follows — the earlier declaration, another edit or the same one — is
-// judged on its own.
-test('protected configuration through the build command: a label edit refused before any send leaves nothing pending, so the next declaration is built', async () => {
+// On an environment with more than one language the SDK writes a Custom API label edit as the row's PATCH (kept, as `{}`, so
+// the held version still guards it) and a SetLocLabels call, in one change set the managed create gate admits as that row's
+// label edit. The released plugin saved the same edit as one PATCH, so the build saves it here too and leaves nothing
+// pending. A label the SDK still cannot write there (one cleared to nothing) is refused before any send, also leaving
+// nothing pending, so the build that follows — the earlier declaration or another one — is judged on its own.
+test('protected configuration through the build command: a label edit on an environment with several languages is saved through SetLocLabels; one refused before any send leaves nothing pending, so the next declaration is built', async () => {
   const org = commandOrg({ languages: [1033, 1036] });
   const spec = apiSpec();
   const out = await runCommand(spec, { org });
   succeeded(out, 'the create');
+  const param = (uniquename) => org.rows('customapirequestparameters').find((p) => p.uniquename === uniquename);
   const labelled = withApi(spec, { requestParameters: [{ ...spec.customApis[0].requestParameters[0], displayName: 'Alpha' }] });
-  const refused = async (what) => {
-    const mark = org.requests.length;
-    const r = await runAgain(labelled, out);
-    assert.notEqual(r.exitCode, 0, what);
-    assert.match(String(r.thrown && r.thrown.message), /CUSTOM_API_LABELS_UNSUPPORTED/, `${what}: ${r.thrown && r.thrown.message}`);
-    assert.doesNotMatch(String(r.thrown && r.thrown.message), /another declaration/, what);
-    assert.deepEqual(org.writes(mark), [], `${what}: nothing is sent`);
-    assert.deepEqual(apiGroup(out), { committed: true, pending: false }, `${what}: nothing is left pending`);
-  };
-  await refused('the label edit');
-
   let mark = org.requests.length;
-  succeeded(await runAgain(spec, out), 'the earlier declaration');
-  assert.deepEqual(org.writes(mark), []);
+  const saved = await runAgain(labelled, out);
+  succeeded(saved, 'the label edit');
+  noUnexpectedError(saved, 'the label edit');
+  assert.deepEqual(org.writes(mark), [`PATCH /customapirequestparameters(${param('A').customapirequestparameterid})`, 'POST /SetLocLabels']);
+  assert.equal(param('A').displayname, 'Alpha', 'the label was written');
+  assert.deepEqual(apiGroup(out), { committed: true, pending: false }, 'the label edit: nothing is left pending');
+  mark = org.requests.length;
+  succeeded(await runAgain(labelled, out), 'the unchanged rebuild');
+  assert.deepEqual(org.writes(mark), [], 'the saved label is not written again');
 
-  await refused('the label edit again');
+  const cleared = withApi(spec, { requestParameters: [{ ...spec.customApis[0].requestParameters[0], displayName: 'Alpha', description: '' }] });
+  mark = org.requests.length;
+  const refused = await runAgain(cleared, out);
+  assert.notEqual(refused.exitCode, 0, 'the cleared label');
+  assert.match(String(refused.thrown && refused.thrown.message), /CUSTOM_API_LABELS_UNSUPPORTED/, String(refused.thrown && refused.thrown.message));
+  assert.doesNotMatch(String(refused.thrown && refused.thrown.message), /another declaration/);
+  assert.deepEqual(org.writes(mark), [], 'the cleared label: nothing is sent');
+  assert.deepEqual(apiGroup(out), { committed: true, pending: false }, 'the cleared label: nothing is left pending');
+
+  mark = org.requests.length;
+  succeeded(await runAgain(spec, out), 'the earlier declaration');
+  assert.deepEqual(org.writes(mark), [], 'it declares no label, so the saved one is kept');
+  assert.equal(param('A').displayname, 'Alpha');
   const extended = withRequest(spec, 'B');
   mark = org.requests.length;
   succeeded(await runAgain(extended, out), 'another declaration');
   assert.deepEqual(org.writes(mark), ['POST /customapirequestparameters', 'POST /AddSolutionComponent']);
   assert.deepEqual(apiGroup(out), { committed: true, pending: false });
-  assert.equal(org.rows('customapirequestparameters').find((p) => p.uniquename === 'A').displayname, 'A', 'the refused label was never written');
   assert.deepEqual(org.unexpected, []);
 });
 

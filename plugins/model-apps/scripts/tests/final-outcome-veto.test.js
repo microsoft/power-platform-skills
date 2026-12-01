@@ -72,6 +72,30 @@ test('the SDK keeps its identity (the lease knows its base by it), and a second 
   assert.deepEqual([finalOutcomesOf(first).length, finalOutcomesOf(second).length], [0, 1]);
 });
 
+// A typed SDK's create that ended on Dataverse's service protection limits reaches the build as PUSH_OUTCOME_UNKNOWN (final), the
+// client's own 429 ConnectionError beneath it (push-facts.js answerBeneath):
+//   { code: 'PUSH_OUTCOME_UNKNOWN', pushFacts: { outcome: 'unknown', resend: 'never', error: { statusCode: 429, url: '…/savedqueries?$select=savedqueryid',
+//     cause: { error: { code: '0x80072322', … } } } } }
+// When the client's send history leaves no earlier send of it in doubt, no attempt created the row (answer-evidence.js
+// rateLimitedCreate): it saved nothing, so a publish of its table puts nothing of it live and the scope is not blocked for it; the
+// reconciler withholds the table for the pending create in its own words. It is still final for this invocation (the registry).
+const SEND_HISTORY = Symbol.for('power-platform-skills.http-send-history');
+function rateLimited(id, { earlierAmbiguous = false, code = '0x80072322' } = {}) {
+  const cause = { error: { code, message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } };
+  Object.defineProperty(cause, SEND_HISTORY, { value: { earlierAmbiguous } });
+  const beneath = Object.assign(new Error('Too Many Requests'), { code: 'CONNECTION_ERROR', statusCode: 429, url: 'https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries?$select=savedqueryid', cause });
+  return withFacts(Object.assign(new Error('the outcome is unknown'), { code: 'PUSH_OUTCOME_UNKNOWN' }), { type: 'view', id, outcome: 'unknown', resend: 'never', error: beneath });
+}
+
+test('a create every send of which the service protection limits refused is final but blocks no publish; one left in doubt still does', async () => {
+  for (const [label, options, blocked] of [['proved refused', {}, false], ['an earlier send in doubt', { earlierAmbiguous: true }, true], ['not a service protection code', { code: '0x80071151' }, true]]) {
+    const barrier = createPublicationBarrier();
+    const provision = vetoFinalPushes(typedSdk([(type, id) => { throw rateLimited(id, options); }]), barrier);
+    await assert.rejects(provision.pushArtifact('view', FORM), (e) => e.code === 'PUSH_OUTCOME_UNKNOWN');
+    assert.deepEqual([finalOutcomesOf(barrier).map((e) => [e.type, e.id, e.code]), barrier.blocks('account')], [[['view', FORM, 'PUSH_OUTCOME_UNKNOWN']], blocked], label);
+  }
+});
+
 // A deferred create is pushed unpublished, so its facts name no publish scope; when the local artifact cannot be read after the
 // push, the table it was read under before the push still holds it.
 test('a final create whose facts name no scope and whose local copy cannot be read afterwards still holds its table', async () => {
