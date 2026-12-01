@@ -99,11 +99,13 @@ const NODE_KIT = vm.runInThisContext(KIT, { filename: KIT_FILE })();
 const PLAIN_PROTOTYPES = '[Reflect.getPrototypeOf({}), Reflect.getPrototypeOf([])]';
 
 /**
- * @param {{ inner: object, outer?: object[] }} options  `inner`: the engine's realm (createStrictRealm, mode 'throw');
- *   `outer`: the other realms whose values may cross (their code makers are refused, their frames of this file are 'bridge')
+ * @param {{ inner: object, outer?: object[], marshalsPlainData?: boolean }} options  `inner`: the engine's realm (createStrictRealm,
+ *   mode 'throw'); `outer`: the other realms whose values may cross (their code makers are refused, their frames of this file are
+ *   'bridge'); `marshalsPlainData` (default true): whether an outer plain prototype is answered as the engine's own (below) — false
+ *   models an UNMARSHALLED port, whose live foreign object the engine must see as foreign (a control that it is refused)
  * @returns {{ toInner: (value: unknown) => unknown, toOuter: (value: unknown) => unknown }}
  */
-function createBridge({ inner, outer = [] }) {
+function createBridge({ inner, outer = [], marshalsPlainData = true }) {
   inner.passThrough(__filename);
   for (const realm of outer) realm.register(__filename, 'bridge');
   const innerKit = inner.evaluate(KIT, { filename: KIT_FILE, owner: 'bridge' })();
@@ -114,7 +116,7 @@ function createBridge({ inner, outer = [] }) {
   // refuses an object whose prototype is not the engine's Object.prototype, or null) — so a membrane that answered the
   // outer prototype would make every typed SDK answer "not plain data". The mapping is of the prototype only: reads still
   // act on the real object, so an inherited member (`o.hasOwnProperty`, `a.map`) is still the outer realm's, crossed.
-  const plainPrototype = new Map([vm.runInThisContext(PLAIN_PROTOTYPES), ...outer.map((realm) => vm.runInContext(PLAIN_PROTOTYPES, realm.context))]
+  const plainPrototype = new Map(!marshalsPlainData ? [] : [vm.runInThisContext(PLAIN_PROTOTYPES), ...outer.map((realm) => vm.runInContext(PLAIN_PROTOTYPES, realm.context))]
     .flatMap(([object, array]) => [[object, innerKit.plainPrototypes[0]], [array, innerKit.plainPrototypes[1]]]));
 
   const inward = new WeakMap(); // outer value → its engine-realm proxy
