@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { applyAppMainForms, pinDeclaredArtifacts, declaredAppPins, appComponentsFor, exactMembershipOutcome, publishedMainFormsProof } = require('../../engine/features/app/app-components.js');
 const { APP, FORM_A, FORM_B, META } = require('./helpers/app-membership-sdk.js');
-const { createAppPublication } = require('../lib/app-publication-policy.js');
+const { createAppPublication } = require('../../engine/features/app/app-publication-policy.js');
 const { publishTargets } = require('../lib/sdk-build.js');
 const { appPinServer, SITEMAP, VIEW, CHART, OFFNAV_CHART, FORM_QUICK, OFFNAV_FORM_A, OFFNAV_FORM_B } = require('./helpers/app-pin-server.js');
 

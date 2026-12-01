@@ -33,7 +33,6 @@
     "scripts/host/node/workspace-upgrade.js",
     "scripts/lib/app-operation-lease.js",
     "scripts/lib/app-pin-recovery.js",
-    "scripts/lib/app-publication-policy.js",
     "scripts/lib/app-source-path.js",
     "scripts/lib/app-spec.js",
     "scripts/lib/app-theme-reads.js",
@@ -60,7 +59,6 @@
     "scripts/lib/final-outcome-veto.js",
     "scripts/lib/form-page-embeds.js",
     "scripts/lib/genpage-sdk.js",
-    "scripts/lib/language-code.js",
     "scripts/lib/managed-bindings.js",
     "scripts/lib/managed-feature-contract.js",
     "scripts/lib/managed-scope-publisher.js",
@@ -70,7 +68,6 @@
     "scripts/lib/page-ownership-records.js",
     "scripts/lib/page-publish-records.js",
     "scripts/lib/pageref-resolver.js",
-    "scripts/lib/persona-role-spec.js",
     "scripts/lib/power-apps-service-client.js",
     "scripts/lib/process-owner.js",
     "scripts/lib/process-runner.js",
@@ -120,7 +117,6 @@
     "scripts/lib/retry-policy.js",
     "scripts/lib/sdk-build-entry.js",
     "scripts/lib/sdk-first.js",
-    "scripts/lib/sdk-http-client.js",
-    "scripts/lib/stages.js"
+    "scripts/lib/sdk-http-client.js"
   ]
 }

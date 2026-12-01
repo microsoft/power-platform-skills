@@ -10,7 +10,8 @@
 //   app        true | { publishFailures, published: [id], savedOnly: [id], views: [id] }
 //                                                                    one app (APP_ID) with its navigation: it names the page APP_EXISTING_PAGE_ID, `published` more pages in
 //                                                                    both layers and `savedOnly` more in the saved one alone; `views` are view ids its components already hold
-//   refuse     { status }                                           every request is answered that
+//   refuse     { status, writes }                                   every request is answered that; with `writes: true` only the ones that are not a GET
+//                                                                    (a refused write that comes after the reads it needs, as a maker without write privilege sees)
 // When FAKE_GENPAGE_LOG names a file, what the run did is written there, as JSON, as the process exits:
 //   { requests: [{ method, path }], writes: [...], published: [page id], pages: [{ id, name }], messages: <n>, app: { xml, publishedXml, views, publishAttempts } | null,
 //     workspaces: [{ dir, exists }] }
@@ -31,7 +32,7 @@ server.serveTable(ACCOUNT_TABLE);
 for (const table of options.tables || []) server.serveTable(table);
 if (options.languages) Object.assign(server.languages, options.languages);
 for (const { id, ...page } of options.pages || []) server.seedPage(id, page);
-if (options.refuse) server.failOn = () => options.refuse.status;
+if (options.refuse) server.failOn = (method) => (options.refuse.writes && String(method).toUpperCase() === 'GET' ? undefined : options.refuse.status);
 
 const app = options.app ? appTransport(server, options.app === true ? {} : { publishFailures: options.app.publishFailures || 0 }) : null;
 if (app && options.app !== true) {

@@ -1279,7 +1279,7 @@ test('the two skip REASONS are reported separately — they warrant opposite mes
 test('a FULL-phase verify still demands the rule', async () => {
   // The over-correction to avoid: treating every phase list as permission to stop checking. A full
   // build lists every phase, so nothing is relaxed there.
-  const { PHASES } = require('../lib/stages.js');
+  const { PHASES } = require('../../engine/support/stages.js');
   const r = await verifySpec(ruleSpec(), baseReader([]), { phases: PHASES });
   assert.strictEqual(ruleCheck(r).present, false);
   assert.ok(r.missing.some((m) => m.kind === 'business-rule'));

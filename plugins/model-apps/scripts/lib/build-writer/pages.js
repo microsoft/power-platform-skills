@@ -26,7 +26,7 @@ const { fetchSitemap, navigationProof } = require('../../../engine/features/app/
 // classifies every generative navigateTo pageId at a REAL call site (never a decoy string / comment GUID).
 const { resolvePageRefs, describePageRefLocations, pageRefAdvice } = require('../pageref-resolver.js');
 const { isRestrictedSolution } = require('../../../engine/features/solution/system-solutions.js');
-const { noteAppPublishLock } = require('../app-publication-policy.js');
+const { noteAppPublishLock } = require('../../../engine/features/app/app-publication-policy.js');
 const { createSolutionMembership } = require('../../../engine/features/solution/membership.js');
 const { readPageComponentType } = require('../../../engine/features/pages/solution.js');
 const { RETRY, judgeFailure, retryFrom } = require('../retry-policy.js');

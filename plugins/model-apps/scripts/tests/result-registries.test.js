@@ -20,7 +20,7 @@ const sorted = (values) => [...new Set(values)].sort();
 // The files whose checks a verification reports: verify-spec.js and the checkers whose `checks` it adds as they are, by their path
 // from the plugin folder (some of them live in engine/).
 const PLUGIN = path.join(__dirname, '..', '..');
-const VERIFY_PRODUCERS = ['scripts/lib/verify-spec.js', 'engine/features/charts/verify.js', 'engine/features/tables/schema-feature-contract.js', 'engine/features/tables/date-behavior.js', 'scripts/lib/field-security.js', 'scripts/lib/status-reasons-keys.js'];
+const VERIFY_PRODUCERS = ['scripts/lib/verify-spec.js', 'engine/features/charts/verify.js', 'engine/features/tables/schema-feature-contract.js', 'engine/features/tables/date-behavior.js', 'scripts/lib/field-security.js', 'engine/features/tables/status-reasons-keys.js'];
 // Literals the patterns below also see that are not check kinds: an apply operation's kind (`tableFlags` — the check is `tableFlag`)
 // and the Main-form membership read's own state (`{ kind: 'inconclusive', reason }`, verify-spec.js), neither ever a check's kind.
 const NOT_CHECK_KINDS = ['inconclusive', 'tableFlags'];
@@ -69,7 +69,7 @@ test('the calls that add a check by a variable kind are the known ones', () => {
 });
 
 test('the plan registries are the build\'s own phases, item states, listed operations and command-state statuses', () => {
-  assert.deepEqual([...R.PLAN_PHASES], [...require('../lib/stages.js').PHASES]);
+  assert.deepEqual([...R.PLAN_PHASES], [...require('../../engine/support/stages.js').PHASES]);
   // The writer is lib/sdk-build.js and the parts it was cut into (lib/build-writer/): read all of it.
   const build = require('./helpers/fresh-writer.js').writerSource().text;
   // item.state = 'unknown';   item.state = t.found === null ? 'unknown' : (t.found ? 'reuse' : 'create');   — an assignment, never `===`
@@ -99,6 +99,6 @@ test('the configuration-create codes are every code the configuration create gua
 });
 
 test('the app-access states are the ones the roles read answers', () => {
-  const src = read('app-roles.js');
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'app', 'app-roles.js'), 'utf8');
   assert.deepEqual(sorted([...src.matchAll(/\bstate:\s*'([a-z-]+)'/g)].map((m) => m[1])), sorted(R.APP_ACCESS_STATES));
 });

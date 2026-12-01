@@ -7,7 +7,7 @@
 // (lib/app-operation-lease.js).
 const { withAppBuildLease, applyWorkspaceOf } = require('../app-operation-lease.js');
 const { assertConfigurationCreatesClear } = require('../configuration-create-guard.js');
-const { PHASES } = require('../stages.js');
+const { PHASES } = require('../../../engine/support/stages.js');
 const { createPublicationBarrier } = require('../publication-barrier.js');
 const { commandStateSpecHalt, createCommandStatePublicationObserver } = require('../command-state-run.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared

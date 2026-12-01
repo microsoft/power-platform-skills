@@ -12,7 +12,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { verifySpec } = require('../lib/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
-const { readChoiceAttributes } = require('../../engine/features/views/filter-labels.js');
+const { readChoiceAttributes } = require('../../engine/features/tables/filter-labels.js');
 const { statusReasonTargets } = require('../lib/entity-provision.js');
 const { instrument } = require('./helpers/read-probe.js');
 

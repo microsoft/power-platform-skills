@@ -3,7 +3,7 @@
   "lower": "node scripts/tests/helpers/architecture.js --lower",
   "groups": {
     "entryLines": {
-      "scripts/add-page-to-solution.js": 200,
+      "scripts/add-page-to-solution.js": 123,
       "scripts/ai-preflight.js": 230,
       "scripts/apps.js": 679,
       "scripts/build-model-app.js": 2287,
@@ -16,7 +16,7 @@
       "scripts/connector.js": 237,
       "scripts/create-connection-reference.js": 231,
       "scripts/data-fix.js": 134,
-      "scripts/dataverse-request.js": 84,
+      "scripts/dataverse-request.js": 98,
       "scripts/download-model-app.js": 245,
       "scripts/feature-flags.js": 15,
       "scripts/generate-page-manifest.js": 531,

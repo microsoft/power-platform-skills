@@ -20,7 +20,6 @@
     "scripts/lib/command-state-run.js",
     "scripts/lib/managed-bindings.js",
     "scripts/lib/retry-policy.js",
-    "scripts/lib/sdk-http-client.js",
-    "scripts/lib/stages.js"
+    "scripts/lib/sdk-http-client.js"
   ]
 }

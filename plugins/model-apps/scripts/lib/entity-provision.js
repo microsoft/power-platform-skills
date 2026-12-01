@@ -47,14 +47,14 @@ const { readRelationshipsOf, findRelationshipHolder, compareRelationship, descri
 const { readOrgLanguageCode, readProvisionedLanguages } = require('./dataverse-auth.js');
 // The build's retry policy (see the header of retry-policy.js): every halt below says what a run again may do, decided where it is raised, and every failure this engine raises itself is made by
 // refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) — never a bare `new Error`, whose message the build's retry would read.
-const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('./retry-policy.js');
+const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('../../engine/transport/retry-policy.js');
 const { sampleInsertStep, reuseSeededThisRun, isBulkInsertUrl } = require('../../engine/transport/insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
 // What the run's throttle budget says when it refuses a wait (the words of the build's own halt for it), for the step guard in makeRunner.
 const { waitDoesNotFit } = require('../../engine/transport/throttle-budget.js');
-const { BuildHalt } = require('./build-halt.js');
+const { BuildHalt } = require('../../engine/transport/halt.js');
 const { mapLimit } = require('../../engine/support/map-limit.js');
 // Moved out of this module unchanged and re-exported below, so that verify and the modules that push can take them without loading this one.
-const { resolveLanguageCode } = require('./language-code.js');
+const { resolveLanguageCode } = require('../../engine/features/tables/language-code.js');
 const { isVisualizationUnsupported } = require('./visualization-support.js');
 const { statusReasonTargets } = require('../../engine/features/tables/status-reason-targets.js');
 const { pushFailed, requireSuccessfulPush, reportPartialPush, RESET_WORKSPACE } = require('./push-outcome.js');
@@ -112,7 +112,7 @@ function entityHasLocalizedLabels(entity) {
 // Spanish, gets a green build, and the Spanish is simply gone — "a successful build with the request
 // gone and nothing reporting the loss", which is the failure this whole feature exists to end.
 //
-// Distinct from `checkProvisioned` (lib/language-code.js), which guards the single build-wide authoring language: that
+// Distinct from `checkProvisioned` (engine/features/tables/language-code.js), which guards the single build-wide authoring language: that
 // one can also fail LOUDLY later (a DateTime/Memo column is rejected outright), whereas a dropped
 // localized label has no downstream symptom at all.
 //

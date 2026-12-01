@@ -6,7 +6,7 @@
 
 const { RETRY, retryPolicyFor } = require('./retry-policy.js');
 const { unansweredCreateOf } = require('../../engine/transport/unanswered-create.js');
-const { BuildHalt } = require('./build-halt.js');
+const { BuildHalt } = require('../../engine/transport/halt.js');
 const pushFacts = require('../../engine/support/push-facts.js');
 
 // How the readers of a lost or unanswered create (here and lib/ordinary-view-continuation.js) see an SDK that answers

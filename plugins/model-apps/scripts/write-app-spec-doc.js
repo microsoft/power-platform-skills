@@ -17,7 +17,7 @@
 // user may not open.
 //
 // --env <orgUrl> labels the document with the environment AND reads, read-only, which security roles the app has associated
-// with it there (lib/app-roles.js), so the document can say who can already open the app and keep that apart from the privileges
+// with it there (engine/features/app/app-roles.js), so the document can say who can already open the app and keep that apart from the privileges
 // on the tables the spec introduces. A spec with no personas[] authors no role, and who can open an app that already exists is
 // decided by the roles associated with it — so without the read the document says what the spec authors and nothing more.
 // The read never costs the document: a read that cannot be made (no sign-in, no permission, a URL that is no Dataverse
@@ -30,7 +30,7 @@ const { migrateAppSpec } = require('./lib/app-spec.js');
 const { designGaps } = require('../engine/features/app/design-gaps.js');
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { appRolesOf } = require('./lib/app-roles.js');
+const { appRolesOf } = require('../engine/features/app/app-roles.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
 

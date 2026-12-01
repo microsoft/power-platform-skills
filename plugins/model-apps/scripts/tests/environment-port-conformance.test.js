@@ -1,0 +1,38 @@
+'use strict'; // @test area=hosts layer=unit kind=behaviour
+// The Node `environment` port of the operations that send one Web API request at a time (scripts/host/node/environment.js over
+// lib/dataverse-auth.js dataverseRequest, as add-page-to-solution.js and dataverse-request.js compose it) held to the conformance
+// cases (engine/tests/port-conformance/environment.js) the in-memory port passes too — so the bare-V8 proof of those operations,
+// which runs over the in-memory port, says what the command line's port does.
+//
+// Only the socket and the token read are replaced: dataverseRequest takes both as options (`request`, `getToken`), and its own
+// URL, headers, retries, waits and scrubbing run as they are. The socket answers from the same scripted environment the in-memory
+// port serves (its `socket` hook). A backoff is Node's own setTimeout, so it is recorded and made to elapse at once while a request runs.
+const { registerEnvironmentConformance } = require('../../engine/tests/port-conformance/environment.js');
+const { createMemoryEnvironment } = require('../../engine/tests/helpers/memory-environment.js');
+const { createNodeEnvironment } = require('../host/node/environment.js');
+const { dataverseRequest, ensureOk } = require('../lib/dataverse-auth.js');
+
+registerEnvironmentConformance('node', ({ origin, answers, token, refreshedToken }) => {
+  const scripted = createMemoryEnvironment({ origin, answers });
+  const wire = [];
+  const waits = [];
+  const socket = async ({ method, url, headers, body }) => {
+    wire.push({ method, url, headers: { ...headers }, body: body === undefined ? null : body });
+    return scripted.socket(method, url);
+  };
+  const getToken = (_origin, { fresh } = {}) => (fresh ? refreshedToken : token);
+  const send = async (method, path, body, opts) => {
+    const realSetTimeout = global.setTimeout;
+    global.setTimeout = (fn, ms, ...rest) => {
+      waits.push(ms);
+      return realSetTimeout(fn, 0, ...rest);
+    };
+    try {
+      return await dataverseRequest(origin, method, path, body, { request: socket, getToken, ...opts });
+    } finally {
+      global.setTimeout = realSetTimeout;
+    }
+  };
+  const port = createNodeEnvironment({ origin, send, ensureOk });
+  return { port, wire: () => JSON.parse(JSON.stringify(wire)), waits: () => waits.slice() };
+});
