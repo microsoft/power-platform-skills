@@ -20,6 +20,7 @@ const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createMakerSdk } = require('../lib/maker-sdk.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { buildModelApp } = require('../build-model-app.js');
+const fold = require('./helpers/fold-switch.js');
 
 const PLUGIN = path.resolve(__dirname, '..', '..');
 const TOKEN = 'dashboard-plain-today-token-0123456789';
@@ -121,16 +122,20 @@ async function todays() {
 // dda4089c15049f11 since a page turn binds the SDK core that compiles it: lib/genpage-compiler-identity.js joined the loaded set; the rest is unchanged.
 // Modules d2aa9f961bab290a since the sample rows' bulk insert is judged by lib/sample-insert-outcome.js (sent once, an unknown
 // outcome a stop), which joined the loaded set; reads, turns and requests are unchanged.
-// Modules f38dddaf8e95c137 since the seven ambient gate stores take their class from host/ambient-context.js instead of
-// node:async_hooks, which joined the loaded set; reads, turns and requests are unchanged.
-const TODAY = Object.freeze({ reads: '63717bb5c550b40c', turns: 639, wire: 'b78bea3ecc0d30bc', modules: 'f38dddaf8e95c137' });
+// Modules 901cc3881ce8a0aa since the shared Node ports (host/node/ports.js) hand out the workspace file and lock ports:
+// host/node/state-files.js and host/node/state-locks.js joined the loaded set; reads, turns and requests are unchanged.
+const TODAY = Object.freeze({ reads: '63717bb5c550b40c', turns: 639, wire: 'b78bea3ecc0d30bc', modules: '901cc3881ce8a0aa' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();
   const r = await todays();
   assert.equal(r.ok, true, JSON.stringify(r.errors));
   const seen = { reads: digest(r.trace), turns: r.turns, wire: digest(r.wire), modules: digest(r.modules) };
-  assert.deepEqual(seen, TODAY);
+  // Which modules load is the code's layout, not what the route does, and every unit of the fold moves or splits some: while
+  // the fold switch is relaxed only the behaviour (reads, turns, requests) is held exactly, and the integrator's strict run
+  // (MODEL_APPS_FOLD_STRICT=1) holds the module hash too and updates it once per merge.
+  if (fold.relaxed()) assert.deepEqual({ ...seen, modules: undefined }, { ...TODAY, modules: undefined });
+  else assert.deepEqual(seen, TODAY);
 });
 
 test("today's route, a plain iframe dashboard: created once, published once, then added; its record prepared once before the create leaves and told the answer once before the push settles", async () => {
