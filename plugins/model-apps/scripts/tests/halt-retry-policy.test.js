@@ -23,6 +23,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { scanHaltSites, scanBareErrors, haltSitesOf } = require('./helpers/halt-sites.js');
+const { WRITER_DIRS } = require('./helpers/fresh-writer.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const {
@@ -160,8 +161,10 @@ const DYNAMIC = [
 const NOT_HALTS = [{ file: 'build-model-app.js', what: 'the journal record of a halt, written after the retry decision' }];
 // The files whose errors are all made by lib/retry-policy.js (see the scan): the engine and the table provisioning, and every module
 // whose body was moved out of either unchanged (the readers, projections, scheduler and leaves the build and verify share). The engine is
-// the facade lib/sdk-build.js and EVERY part it was cut into, listed from lib/build-writer/ so a part a later cut adds is scanned too.
-const WRITER_PARTS = fs.readdirSync(path.join(__dirname, '..', 'lib', 'build-writer')).filter((f) => f.endsWith('.js')).sort().map((f) => `lib/build-writer/${f}`);
+// the facade lib/sdk-build.js and EVERY part it was cut into, listed from both of the writer's folders — lib/build-writer/ and the parts
+// moved from it into engine/build/writer/ (helpers/fresh-writer.js WRITER_DIRS) — so a part a later cut adds, or a move carries into the
+// engine, is scanned too. Named from scripts/, as ENGINE_FILES names them.
+const WRITER_PARTS = WRITER_DIRS.flatMap((dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort().map((f) => path.relative(SCRIPTS, path.join(dir, f)).split(path.sep).join('/')));
 const ENGINE_FILES = [
   'lib/sdk-build.js', ...WRITER_PARTS, '../engine/features/tables/entity-provision.js', 'lib/dashboard-plain-publication.js', '../engine/features/forms/dashboard-create-projection.js',
   '../engine/features/process-flows/bpf-def.js', '../engine/transport/halt.js', '../engine/features/process-flows/business-rule-filter.js', '../engine/features/commands/commands-by-entity.js', '../engine/features/dashboards/dashboard-lookup.js', '../engine/features/views/default-view-enrichment.js',
@@ -215,6 +218,8 @@ test('a halt built without the constructor (an object with phase, code and recov
 });
 
 test('the build\'s engine makes no bare `new Error(`: every failure it raises says what a run again may do (refusal, serviceFailure)', () => {
+  // The scan reads the parts in both of the writer's folders: one moved into the engine is still read, not dropped from the list.
+  for (const dir of ['lib/build-writer/', '../engine/build/writer/']) assert.ok(WRITER_PARTS.some((f) => f.startsWith(dir)), `no writer part read from ${dir}`);
   const bare = scanBareErrors(SCRIPTS, ENGINE_FILES).map((b) => `${b.file}:${b.line}`);
   assert.deepStrictEqual(bare, [], 'use refusal(message) for a deterministic refusal and serviceFailure(message, …) for a failure of the service (lib/retry-policy.js)');
 });
