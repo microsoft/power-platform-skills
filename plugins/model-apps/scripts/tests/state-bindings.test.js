@@ -166,3 +166,74 @@ test('over a caller\'s fs the locks port refuses before it takes anything, and a
   assert.deepEqual(native.filter((call) => call.includes(dir)), [], 'no native call touched the workspace');
   assert.deepEqual(fs.existsSync(workspace) ? fs.readdirSync(workspace).filter((n) => n.endsWith('.lock')) : [], []);
 });
+
+// On the Node route a default-view hold is recorded exactly as the released module recorded it: the files port claims no compare-and-set,
+// so the logic takes the released read and single atomic replace — no lock, no claim, no retry. The sequence below is the released
+// module's (proven against it, file call by file call and byte by byte, when the lock was taken out): pinned here so it cannot drift.
+// Module loads (a lazily required helper's source being read) are not part of the write and are left out; the temp name's pid, time
+// and random part are the write's own and are normalised.
+test('on the Node route a hold is written with the released sequence of file calls, bytes and random draws, and no lock', (t) => {
+  const { nodePorts } = require('../host/node/ports.js');
+  const { defaultViewHolds } = require('../lib/default-view-holds.js');
+  const files = nodePorts().files;
+  assert.equal(typeof files.readVersioned, 'undefined', 'the Node files port claims no compare-and-set');
+  assert.equal(typeof files.writeIfVersion, 'undefined', 'the Node files port claims no compare-and-set');
+  const workspace = makeTempDir('state-hold-released-');
+  const record = path.join(workspace, 'default-view-holds.json');
+  const env = 'https://contoso.crm.dynamics.com';
+  fs.writeFileSync(record, `${JSON.stringify({ version: 1, holds: { other: { contact: ['3'] } } }, null, 2)}\n`);
+  const roots = [...new Set([workspace, fs.realpathSync(workspace)])];
+  const norm = (value) => {
+    if (typeof value === 'number') return '<fd>';
+    if (typeof value !== 'string') return value;
+    let text = value;
+    for (const root of roots) text = text.split(root).join('<ws>');
+    return text.replace(/\.\d+\.\d+\.[a-z0-9]*\.tmp$/, '.<tmp>');
+  };
+  const calls = [];
+  const traced = (name, original) => function (...args) {
+    const call = [name, ...args.map(norm)];
+    try { return original.apply(this, args); } catch (e) { call.push(`throws ${e.code}`); throw e; } finally {
+      if (!(typeof args[0] === 'string' && !norm(args[0]).startsWith('<ws>') && /\.js(on)?$/.test(args[0]))) calls.push(call);
+    }
+  };
+  // lib/safe-fs.js resolves a folder with `realpathSync.native` (the long name, in its stored case, on Windows), a member of its own,
+  // which a mock of realpathSync hands through to: it is traced on the function itself, first, so restoring undoes it.
+  const native = fs.realpathSync.native;
+  t.mock.method(fs.realpathSync, 'native', traced('realpathSync.native', native));
+  for (const name of Object.keys(fs)) {
+    if (!/Sync$/.test(name) || typeof fs[name] !== 'function') continue;
+    t.mock.method(fs, name, traced(name, fs[name]));
+  }
+  const random = Math.random;
+  const now = Date.now;
+  t.mock.method(Math, 'random', () => { calls.push(['Math.random']); return random(); });
+  t.mock.method(Date, 'now', () => { calls.push(['Date.now']); return now(); });
+  try {
+    defaultViewHolds({ workspaceDir: workspace, environment: env, apply: true }).record('account', new Set(['2', '1']).values());
+  } finally {
+    t.mock.restoreAll();
+  }
+  const written = fs.readFileSync(record, 'utf8');
+  const target = path.join('<ws>', 'default-view-holds.json');
+  const temp = `${target}.<tmp>`;
+  assert.equal(fs.realpathSync.native, native, 'the tracing is undone');
+  assert.deepEqual(calls, [
+    ['lstatSync', '<ws>'],
+    ['readlinkSync', '<ws>', 'throws EINVAL'],
+    ['realpathSync.native', '<ws>'],
+    ['readFileSync', target, 'utf8'],
+    ['Date.now'],
+    ['Math.random'],
+    ['openSync', temp, 'w'],
+    ['writeFileSync', '<fd>', written],
+    ['fsyncSync', '<fd>'],
+    ['closeSync', '<fd>'],
+    ['renameSync', temp, target],
+  ]);
+  assert.equal(written, `${JSON.stringify({ version: 1, holds: {
+    other: { contact: ['3'] },
+    e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15: { account: ['1', '2'] },
+  } }, null, 2)}\n`);
+  assert.deepEqual(fs.readdirSync(workspace), ['default-view-holds.json'], 'no lock, no claim, no temp left behind');
+});
