@@ -1,95 +1,15 @@
 'use strict';
-// The pure rule of lib/output-redaction.js: how a token is spelled (spellingsOf), how a text or bytes are read for one and what is taken
-// out (prepare, redactWith, maskWith, redactTokens) — split from its Node binding, which keeps what is the process's: the tokens it
-// obtained, the guards on stdout, stderr, the error that ends the process and the files it writes, util.inspect, and the Buffer it hands
-// back. The binding's header says what is read, why and where; nothing here reads the process, the clock or the file system, and no
-// Node built-in or Buffer is named: UTF-8 and base64 come from engine/support, which give exactly the bytes Buffer gives, and the copy
-// maskWith makes is a plain Uint8Array (the binding hands it back as a Buffer, as before).
+// The pure rule of lib/output-redaction.js: how a text is read for a token and what is taken out of it (prepare, redactWith, redactTokens)
+// — split from its Node binding, which keeps what is the process's: the tokens it obtained, the guards on stdout, stderr, the error that
+// ends the process and the files it writes, util.inspect, and the Buffer it hands back. The binding's header says what is read, why and
+// where. Nothing here reads the process, the clock or the file system, and no Node built-in or Buffer is named. The spellings of a token
+// (contract/token-spellings.js) and the masking of bytes (contract/token-bytes.js) are their own modules beside it.
 //
 // The readers below keep three numbers between calls (spelledWidth, primaryCode, literalFrom: the width, code and start of the last
 // character readSpelled read). They are scratch for the read in progress, set before each use and never read across reads, so the rule
 // is the same whichever read came before.
 const { TOKEN_MARKER, MIN_TOKEN_PART_LENGTH, needlesOf } = require('../../../engine/support/token-scrub.js');
-const { encodeUtf8 } = require('../../../engine/support/utf8.js');
-const { encodeBase64 } = require('../../../engine/support/base64.js');
-
-// What is kept as a token: the floor of the Dataverse client's own scrubbing. A shorter value is a test's, and would be taken out of ordinary words.
-const MIN_TOKEN_LENGTH = 16;
-
-// The characters a percent-encoded text leaves as they are: the unreserved ones of https://www.rfc-editor.org/rfc/rfc3986#section-2.3 (`A-Z a-z 0-9 - . _ ~`). `encodeURIComponent` also leaves `! ' ( ) *` — none of
-// which a base64 or base64url token holds, so the two agree on every token a service issues.
-const unreserved = (byte) => (byte >= 0x41 && byte <= 0x5a) || (byte >= 0x61 && byte <= 0x7a) || (byte >= 0x30 && byte <= 0x39) || byte === 0x2d || byte === 0x2e || byte === 0x5f || byte === 0x7e;
-
-// `bytes` with `offset` zero bytes before them — Buffer.concat([Buffer.alloc(offset), bytes]), which this rule read before it was split
-// from its Node binding: base64 of the result puts the needle's bits at each of the three alignments a longer value can give them.
-function behind(offset, bytes) {
-  const out = new Uint8Array(offset + bytes.length);
-  out.set(bytes, offset);
-  return out;
-}
-
-// Whether `haystack` holds the run `run` somewhere — Buffer#indexOf(run) >= 0. A Uint8Array's own indexOf looks for one ELEMENT equal
-// to its argument, so it would never find a run: hence this. Both are a needle's length at most (a token's), so the plain search is enough.
-function holds(haystack, run) {
-  outer: for (let at = 0; at + run.length <= haystack.length; at += 1) {
-    for (let i = 0; i < run.length; i += 1) if (haystack[at + i] !== run[i]) continue outer;
-    return true;
-  }
-  return false;
-}
-
-// `text` percent-encoded (https://www.rfc-editor.org/rfc/rfc3986#section-2.1): every UTF-8 byte that is not unreserved as `%` and two hex digits — upper case, which the RFC asks for, or lower case, which some encoders
-// write (`%2b`). A standard-base64 token in a query string: `abc+def/ghi=` → `abc%2Bdef%2Fghi%3D`.
-function percentSpelling(text, upper) {
-  let out = '';
-  for (const byte of encodeUtf8(text)) {
-    if (unreserved(byte)) out += String.fromCharCode(byte);
-    else out += `%${(upper ? byte.toString(16).toUpperCase() : byte.toString(16)).padStart(2, '0')}`;
-  }
-  return out;
-}
-
-// The characters HTML text and attribute values spell as entities (https://html.spec.whatwg.org/multipage/parsing.html#escapingString, and `'` for an attribute in single quotes), as an HTML error page quotes a value.
-const HTML_ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-
-/**
- * The other spellings of `token` that are taken out of what the process writes, each an exact needle read as any needle is (with folds and escapes in it):
- *   - the base64, standard and URL-safe (https://www.rfc-editor.org/rfc/rfc4648#section-4 and #section-5), of the token AND of each of its parts of 24 characters or more (needlesOf) — a diagnostic can encode the one
- *     part it complains about as well as the whole header — as each is spelled INSIDE a longer value: base64 spells three bytes as four characters of six bits, so a needle's first byte can stand at any of three
- *     places in a group and each place spells it differently. Of each, only the characters made of the needle's own bits — a character that also holds bits of the byte before or after it changes with that byte,
- *     so it is left out at either end: a complete encoding of a part keeps that character and its padding (`<token>Q==`), and so does one of the token;
- *   - its percent-encoded spelling (upper- and lower-case hex) and its HTML spelling, and those of each of its parts of 24 characters or more — only where they differ from it: a JWT is base64url and dots, which
- *     neither changes, so a JWT has base64 spellings only.
- * Each is kept only when it is MIN_TOKEN_PART_LENGTH characters or more — the length of the SPELLING, so that a token of 18 characters keeps the 24 characters of its first alignment; a part shorter than 24 characters
- * is no needle and so has no spelling — and a spelling that is already a needle of the token, or another needle's spelling, is not repeated. The longest first. needlesOf is not changed by any of it: the Dataverse
- * client scrubs the answers it fails with by that list alone (lib/sdk-http-client.js).
- * @param {string} token
- * @returns {string[]}
- */
-function spellingsOf(token) {
-  if (typeof token !== 'string' || token === '') return [];
-  const plain = needlesOf(token);
-  const spellings = new Set();
-  const keep = (spelled) => {
-    if (spelled.length >= MIN_TOKEN_PART_LENGTH && !plain.includes(spelled)) spellings.add(spelled);
-  };
-  for (const needle of plain) {
-    const bytes = encodeUtf8(needle);
-    for (let offset = 0; offset < 3; offset += 1) {
-      // With `offset` bytes before the needle, its bits are bits [8 * offset, 8 * (offset + n)) of the value, and character i holds bits [6i, 6i + 6): the characters from ceil(8 * offset / 6) to floor(8 * (offset + n) / 6)
-      // hold the needle's bits and nothing else.
-      const standard = encodeBase64(behind(offset, bytes)).slice(Math.ceil((4 * offset) / 3), Math.floor((4 * (offset + bytes.length)) / 3));
-      keep(standard);
-      keep(standard.replace(/\+/g, '-').replace(/\//g, '_'));
-    }
-  }
-  for (const needle of plain) {
-    keep(percentSpelling(needle, true));
-    keep(percentSpelling(needle, false));
-    keep(needle.replace(/[&<>"']/g, (char) => HTML_ENTITIES[char]));
-  }
-  return [...spellings].sort((a, b) => b.length - a.length);
-}
+const { MIN_TOKEN_LENGTH, spellingsOf } = require('./token-spellings.js');
 
 // ---- Reading a text as it spells a token ----------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -633,76 +553,6 @@ function redactWith(prepared, text, edges = false, from = 0) {
   return from === 0 ? rest : out.slice(0, from) + rest;
 }
 
-// ---- Bytes ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-// What stands in the place of each byte of a token in bytes: one byte for one, so that bytes keep their length — a test runner's frames say how many bytes follow them.
-const MASK_BYTE = 0x2a;
-
-// The needles of `prepared` as the bytes they are written as (UTF-8): every one of them, read literally — bytes are not a text a formatter made, so no fold and no escape is read in them. Made the first time bytes are read.
-function bytesOf(prepared) {
-  if (prepared.bytes !== null) return prepared.bytes;
-  const needles = prepared.every.map((needle) => encodeUtf8(needle));
-  const firstBytes = new Uint8Array(256);
-  const inNeedles = new Uint8Array(256);
-  for (const needle of needles) {
-    firstBytes[needle[0]] = 1;
-    for (const byte of needle) inNeedles[byte] = 1;
-  }
-  prepared.bytes = {
-    needles,
-    tables: needles.map((needle) => borders(needle.length, (i) => needle[i])),
-    reversed: needles.map((needle) => borders(needle.length, (i) => needle[needle.length - 1 - i])),
-    firstBytes,
-    inNeedles,
-    states: new Int32Array(needles.length),
-  };
-  return prepared.bytes;
-}
-
-// `bytes` with every needle in them — and, with `edges`, a run of MIN_TOKEN_PART_LENGTH bytes or more at their end that begins a needle and at their start that ends one — masked, in a COPY: the bytes given are the
-// caller's (a frame it may write again, a pooled buffer); a plain Uint8Array here, which the Node binding hands back as a Buffer. The very bytes when nothing is found. One pass, every needle in lockstep as Knuth-Morris-Pratt does it, the start read for at most each needle's length.
-function maskWith(prepared, bytes, edges, from = 0) {
-  const { needles, tables, reversed, firstBytes, inNeedles, states } = bytesOf(prepared);
-  const to = edges ? unfinishedEscape((i) => bytes[i], from, bytes.length) : bytes.length;
-  states.fill(0);
-  const spans = [];
-  let matching = false;
-  for (let i = from; i < to; i += 1) {
-    const unit = bytes[i];
-    if (!matching && firstBytes[unit] === 0) continue;
-    matching = false;
-    for (let n = 0; n < needles.length; n += 1) {
-      const needle = needles[n];
-      let state = states[n];
-      while (state > 0 && needle[state] !== unit) state = tables[n][state - 1];
-      if (needle[state] === unit) state += 1;
-      if (state === needle.length) {
-        spans.push(i + 1 - state, i + 1);
-        state = tables[n][state - 1];
-      }
-      states[n] = state;
-      if (state > 0) matching = true;
-    }
-  }
-  if (edges) {
-    // The start: an end of a needle of MIN_TOKEN_PART_LENGTH bytes or more begins with bytes that stand somewhere in that needle — each of them a byte some needle holds — so only a needle that holds the first ones
-    // is matched. The start and the end are those of the write less an escape cut at either of them (see unfinishedEscape).
-    let first = to - from >= MIN_TOKEN_PART_LENGTH ? bytes.subarray(from, from + MIN_TOKEN_PART_LENGTH) : null;
-    for (let i = 0; first !== null && i < MIN_TOKEN_PART_LENGTH; i += 1) if (inNeedles[bytes[from + i]] === 0) first = null;
-    for (let n = 0; n < needles.length; n += 1) {
-      const needle = needles[n];
-      if (states[n] >= MIN_TOKEN_PART_LENGTH) spans.push(to - states[n], to);
-      if (first === null || !holds(needle, first)) continue;
-      const length = endsAtStart(needle.length, (i) => needle[i], reversed[n], Math.min(to - from, needle.length), (i) => bytes[from + i]);
-      if (length >= MIN_TOKEN_PART_LENGTH) spans.push(from, from + length);
-    }
-  }
-  if (spans.length === 0) return bytes;
-  const copy = new Uint8Array(bytes);
-  for (let i = 0; i < spans.length; i += 2) copy.fill(MASK_BYTE, spans[i], spans[i + 1]);
-  return copy;
-}
-
 /**
  * `text` with every token in `tokens` taken out of it — whole, by each of its parts of 24 characters or more, and by each of its other spellings (spellingsOf) — wherever the text spells it: plainly, with a fold in it, with
  * an escape in it (or a stray backslash), or printed over several lines the way `util.inspect` prints a long string, in colours or not; and the beginning of one, 24 characters or more, where the text says it was cut.
@@ -718,14 +568,16 @@ function redactTokens(text, tokens, { edges = false, from = 0 } = {}) {
   return prepared === null || typeof text !== 'string' || text === '' ? text : redactWith(prepared, text, edges === true, edges === true ? from : 0);
 }
 
+// borders, endsAtStart and unfinishedEscape are also read by contract/token-bytes.js, which masks bytes with the same tables.
 module.exports = {
   MIN_TOKEN_LENGTH,
   spellingsOf,
   prepare,
+  borders,
+  endsAtStart,
   unfinishedEscape,
   openEscapeOf,
   finishEscape,
   redactWith,
-  maskWith,
   redactTokens,
 };

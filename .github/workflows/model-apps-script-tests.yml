@@ -35,6 +35,8 @@ on:
             - "plugins/pcf/scripts/lib/sdk-http-client.js"
             - "plugins/pcf/scripts/lib/output-redaction.js"
             - "plugins/pcf/scripts/lib/contract/output-redaction.js"
+            - "plugins/pcf/scripts/lib/contract/token-spellings.js"
+            - "plugins/pcf/scripts/lib/contract/token-bytes.js"
             - "plugins/pcf/scripts/lib/odata.js"
             - "plugins/pcf/scripts/lib/source-literals.js"
             - "plugins/pcf/scripts/lib/interaction-mode.js"

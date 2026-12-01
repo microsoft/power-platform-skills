@@ -80,15 +80,16 @@ const { inspect, types: { isUint8Array, isArrayBufferView } } = require('node:ut
 // the scrubber of a service's answers.
 const { TOKEN_MARKER, MIN_TOKEN_PART_LENGTH, needlesOf } = require('../../engine/support/token-scrub.js');
 const { scrubStoredText } = require('../../engine/transport/stored-text-scrub.js');
-// The pure rule (contract/output-redaction.js) — what a token is spelled as, and how a text or bytes are read for it.
-const rule = require('./contract/output-redaction.js');
-const { MIN_TOKEN_LENGTH, spellingsOf, prepare, unfinishedEscape, openEscapeOf, finishEscape, redactWith, redactTokens } = rule;
+// The pure rule — how a text is read for a token (contract/output-redaction.js), what a token is spelled as (contract/token-spellings.js,
+// re-exported by the rule) and how bytes are masked (contract/token-bytes.js).
+const { MIN_TOKEN_LENGTH, spellingsOf, prepare, unfinishedEscape, openEscapeOf, finishEscape, redactWith, redactTokens } = require('./contract/output-redaction.js');
+const bytesRule = require('./contract/token-bytes.js');
 
 // The rule's maskWith answers a masked copy as a plain Uint8Array; every caller here has always been handed a Buffer (a stream's write
 // and a file writer take either, but a caller may ask Buffer.isBuffer), so the copy is handed back as a Buffer over the same memory —
 // no second copy. The very bytes, when nothing was masked, are handed back as they came.
 function maskWith(prepared, bytes, edges, from = 0) {
-  const masked = rule.maskWith(prepared, bytes, edges, from);
+  const masked = bytesRule.maskWith(prepared, bytes, edges, from);
   return masked === bytes ? bytes : Buffer.from(masked.buffer, masked.byteOffset, masked.byteLength);
 }
 

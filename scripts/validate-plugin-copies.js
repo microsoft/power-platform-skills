@@ -29,6 +29,8 @@ const COPY_SETS = [
       ['engine/contract/dataverse-origin.js', 'engine/contract/dataverse-origin.js'],
       ['scripts/lib/output-redaction.js', 'scripts/lib/output-redaction.js'],
       ['scripts/lib/contract/output-redaction.js', 'scripts/lib/contract/output-redaction.js'],
+      ['scripts/lib/contract/token-spellings.js', 'scripts/lib/contract/token-spellings.js'],
+      ['scripts/lib/contract/token-bytes.js', 'scripts/lib/contract/token-bytes.js'],
       ['engine/contract/odata.js', 'scripts/lib/odata.js'],
       ['engine/features/pages/source-literals.js', 'scripts/lib/source-literals.js'],
       ['scripts/lib/interaction-mode.js', 'scripts/lib/interaction-mode.js'],

@@ -20,6 +20,8 @@ on:
             - "plugins/model-apps/engine/contract/dataverse-origin.js"
             - "plugins/model-apps/scripts/lib/output-redaction.js"
             - "plugins/model-apps/scripts/lib/contract/output-redaction.js"
+            - "plugins/model-apps/scripts/lib/contract/token-spellings.js"
+            - "plugins/model-apps/scripts/lib/contract/token-bytes.js"
             - "plugins/model-apps/engine/contract/odata.js"
             - "plugins/model-apps/engine/features/pages/source-literals.js"
             - "plugins/model-apps/scripts/lib/interaction-mode.js"

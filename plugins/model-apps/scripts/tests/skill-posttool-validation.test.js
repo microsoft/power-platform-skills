@@ -50,12 +50,11 @@ function stagePlugin() {
     path.join(PLUGIN_ROOT, "engine", "support", "token-scrub.js"),
     path.join(root, "engine", "support", "token-scrub.js")
   );
-  // ...its pure rule from contract/output-redaction.js, which reads UTF-8 and base64 through the engine's support helpers...
+  // ...its pure rule from contract/ (the text rule, a token's spellings, masking bytes), which reads UTF-8 and base64 through the engine's support helpers...
   fs.mkdirSync(path.join(root, "scripts", "lib", "contract"), { recursive: true });
-  fs.copyFileSync(
-    path.join(PLUGIN_ROOT, "scripts", "lib", "contract", "output-redaction.js"),
-    path.join(root, "scripts", "lib", "contract", "output-redaction.js")
-  );
+  for (const name of ["output-redaction.js", "token-spellings.js", "token-bytes.js"]) {
+    fs.copyFileSync(path.join(PLUGIN_ROOT, "scripts", "lib", "contract", name), path.join(root, "scripts", "lib", "contract", name));
+  }
   for (const name of ["utf8.js", "base64.js", "bytes.js", "errors.js"]) {
     fs.copyFileSync(path.join(PLUGIN_ROOT, "engine", "support", name), path.join(root, "engine", "support", name));
   }

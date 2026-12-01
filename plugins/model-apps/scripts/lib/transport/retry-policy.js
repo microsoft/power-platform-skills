@@ -1,9 +1,8 @@
 'use strict';
 // The build's retry policy: when a failure is worth running the whole build again for.
 //
-// This is the policy with nothing of Node in it, bound for engine/transport/retry-policy.js: the one reader that parses a URL
-// (publishLockRefusalOf) takes the engine's `url` port (engine/ports/url.js) as its second argument. scripts/lib/retry-policy.js is
-// its Node binding and hands it Node's parser, so every caller keeps the one-argument function it had.
+// This is the policy with nothing of Node in it, bound for engine/transport/retry-policy.js: the one reader that parses a URL (publishLockRefusalOf) takes the engine's `url` port
+// (engine/ports/url.js) as its second argument. scripts/lib/retry-policy.js is its Node binding and hands it Node's parser, so every caller keeps the one-argument function it had.
 //
 // buildModelApp (build-model-app.js) runs every phase again — up to three more times, after a back-off — when a halt looks transient. The build is idempotent, so that is
 // safe, but it is not free, and it blames the service in the log. So it must be decided from what the SERVICE said, never from what the maker named: a halt's message quotes
@@ -45,8 +44,7 @@
 //     tests/halt-retry-policy.test.js enumerates every halt in the sources and holds each to a table, so a halt added without a policy fails there.
 // An error that carries none of this — an SDK or transport error that reaches the build as it is — is read by the rule above, as it always was.
 // The platform's signature of a SQL deadlock victim, the one the HTTP client already sends requests again on (engine/transport/http-client.js): `Sql Number: 1205`.
-// Taken from the engine's policy itself, not its Node wrapper (lib/sdk-http-client.js): the policy reads nothing of a socket or a
-// token, so neither is loaded for it. Its publish test reads a URL with the parser it is handed (the `url` port).
+// Taken from the engine's policy itself, not its Node wrapper (lib/sdk-http-client.js): the policy reads nothing of a socket or a token, so neither is loaded for it. Its publish test reads a URL with the parser it is handed (the `url` port).
 const { SQL_DEADLOCK_VICTIM, HTTP_RETRY_AFTER, isPublishRequest } = require('../../../engine/transport/http-client.js');
 // The policies themselves are the engine's (an engine feature raises failures that carry one); this is the same frozen object.
 const { RETRY } = require('../../../engine/support/retry.js');
@@ -549,9 +547,8 @@ const reconciledPublish = (error) => error.code === 'WEB_RESOURCE_UNVERIFIED' &&
 // A publish the customization lock refused, found along the failure's chain, as { code, askedMs, notBefore } — or null. All four must hold: the publish was one of
 // those above (the refusal is found under the error that says so), the service answered 429 (a 500 or a 503 that carries a lock code is a failure of another kind, and
 // keeps the ordinary wait), the code of its answer is a lock's (CUSTOMIZATION_LOCK_CODES; a service-protection 429 is waited out by the HTTP client, and words alone are
-// not a code), and the request was a publish (read with `url`, the engine's url port: { parse(text) }). Only the wait before the build's next run reads it; whether the failure is run again at all is judgeFailure's, as for any other.
+// not a code), and the request was a publish (read with `url`, the engine's url port: { parse(text) }). Only the wait before the build's next run reads it; whether the failure is run again at all is judgeFailure's, as for any other. A missing url port is refused before the failure is read: answering null would drop the lock's wait.
 function publishLockRefusalOf(failure, url) {
-  // Refused before the failure is read: without the url port no publish can be recognised, and answering null would drop the lock's wait.
   requirePorts('publishLockRefusalOf', { url }, { url: ['parse'] });
   if (!isObject(failure)) return null;
   let reconciled = false;
