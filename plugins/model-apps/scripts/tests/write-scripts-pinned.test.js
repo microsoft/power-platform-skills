@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { runCases } = require('./helpers/cli-characterization.js');
+const { runCases, refuseSystemEnded } = require('./helpers/cli-characterization.js');
 const reads = require('./helpers/cli-cases-env-reads.js');
 const writes = require('./helpers/cli-cases-env-writes.js');
 const { GOLDEN_DIR, UPDATE } = require('./helpers/golden.js');
@@ -88,6 +88,7 @@ for (const script of ['apps.js', 'configuration-recovery.js', 'create-connection
     const file = path.join(GOLDEN_DIR, name(script));
     const text = JSON.stringify(records, null, 2) + '\n';
     if (UPDATE) {
+      refuseSystemEnded(script, name(script), records);
       fs.writeFileSync(file, text);
       return;
     }
