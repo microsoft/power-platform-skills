@@ -39,7 +39,6 @@ const {
   RESET_WORKSPACE,
   makeEntitySetResolver,
   provisionSolution,
-  provisionDataModel,
   settleOwedLengths,
   checkLocalizedLabelLanguages,
 } = require('./entity-provision.js');
@@ -151,6 +150,7 @@ const { pagesPhase } = require('./build-writer/pages.js');
 const { appHeaderNavigationRefreshPhase, appNewLookPhase } = require('./build-writer/app-settings.js');
 const { aiFeaturesPhase } = require('./build-writer/ai-features.js');
 const { publishPhase } = require('./build-writer/publish.js');
+const { configurationPhase, dataModelPhase } = require('./build-writer/data-model.js');
 
 // One workflow row read by its EXACT id, through the plugin's client (the one every state change of a declared workflow goes through):
 //   GET <envUrl>/api/data/v9.2/workflows(<id>)?$select=workflowid
@@ -4222,16 +4222,6 @@ function dataModelStep(callInputs, attemptState) {
   return undefined;
 }
 
-// The data-model phase: the tables, columns and relationships.
-async function dataModelPhase(callInputs, attemptState) {
-  const { spec, opts, sdk, apply, provision } = callInputs;
-  const { createdTables, owed, runner, checkLabelLanguagesEarly, result } = attemptState;
-  {
-    attemptState.dataModel = await provisionDataModel({ sdk, provision, runner, spec, apply, languageCode: opts.languageCode, warn: opts.warn, provisionedLanguages: opts.provisionedLanguages, preResolvedLanguageCode: opts.preResolvedLanguageCode, reconcileLookupLabels: true, owedLengths: owed.lengths, createdTables, dateBehaviorPreflight: true, authorizedDestructive: opts.authorizedDestructive, publicationBarrier: owed.barrier, localizedLabelsChecked: checkLabelLanguagesEarly });
-    Object.assign(result.created.entities, attemptState.dataModel.entities);
-  }
-}
-
 // The field security profiles, after the columns are secured and before any sample data (provisionFieldSecurityProfiles).
 function fieldSecurityProfilesStep(callInputs, attemptState) {
   const { spec, opts, provision, has } = callInputs;
@@ -4247,32 +4237,6 @@ function configurationStep(callInputs, attemptState) {
   const { configurationRun } = attemptState;
   if (configurationRun && has('data-model') && hasConfigurationDefinitions(spec)) return configurationPhase(callInputs, attemptState);
   return undefined;
-}
-
-// data-model: the configuration kinds.
-async function configurationPhase(callInputs, attemptState) {
-  const { spec } = callInputs;
-  const { runner, bindingReadsOfAttempt, result, configurationRun } = attemptState;
-  {
-    await runner.run('data-model', 'configuration', async () => {
-      const step = await configurationRun.apply('data-model');
-      result.created.configuration = step.outcome;
-      result.configurationBlocking = step.blocking;
-      configurationRun.throwIfIncomplete(step);
-    });
-    // The binding check before writing (checkPageBindingsBeforeWriting) read the declared references and Custom APIs as they were BEFORE this
-    // step made or changed them, and kept the answers for the attempt (bindingReadsOfAttempt, keyed by lower-cased name). Forget them, so a
-    // navigation target the pages phase judges later reads them as they are now and a just-made reference is not "missing".
-    const forgetDeclared = (answers, list, field) => {
-      for (const entry of Array.isArray(list) ? list : []) {
-        if (!entry || typeof entry[field] !== 'string') continue;
-        answers.delete(entry[field].toLowerCase());
-        answers.delete(entry[field].trim().toLowerCase());
-      }
-    };
-    forgetDeclared(bindingReadsOfAttempt.references, spec.connectionReferences, 'logicalName');
-    forgetDeclared(bindingReadsOfAttempt.apis, spec.customApis, 'uniqueName');
-  }
 }
 
 // The entity-set resolver over what data-model left (or the empty model when data-model did not run): a statement, run whether or not
