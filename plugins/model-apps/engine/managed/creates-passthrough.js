@@ -21,8 +21,8 @@
 // answer `outcome: 'unknown'`) is meant to plug in behind this same call shape. Callers already treat any outcome other than
 // 'created' as unknown, so they need no change when it does.
 
-const { pushFactsOf, neverResend, createdEvidence, wroteNothing, mayHaveWritten } = require('../../../engine/support/push-facts.js');
-const { requirePorts } = require('../../../engine/support/required-ports.js');
+const { pushFactsOf, neverResend, createdEvidence, wroteNothing, mayHaveWritten } = require('../support/push-facts.js');
+const { requirePorts } = require('../support/required-ports.js');
 
 // `newId` is the host's entropy (scripts/host/node/ports.js `entropy.uuid` in Node, through the binding scripts/lib/creates-passthrough.js):
 // this module takes no id source of its own, so a host that composes it without one is refused by name (PORT_MISSING) before any create.

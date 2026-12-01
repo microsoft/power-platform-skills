@@ -67,6 +67,10 @@
     [
       "scripts/lib/managed-activation-reclaim.js",
       "engine/managed/managed-activation-reclaim.js"
+    ],
+    [
+      "scripts/lib/managed/creates-passthrough.js",
+      "engine/managed/creates-passthrough.js"
     ]
   ]
 }

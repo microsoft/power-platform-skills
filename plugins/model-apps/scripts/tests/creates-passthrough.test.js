@@ -65,7 +65,7 @@ test('creates port: a malformed request is refused before the create runs', asyn
 });
 
 test('creates port: the engine half takes no id source of its own — without one it is refused by name before any create', async () => {
-  const engine = require('../lib/managed/creates-passthrough.js');
+  const engine = require('../../engine/managed/creates-passthrough.js');
   for (const ports of [undefined, {}, { newId: undefined }, { newId: 'x' }]) {
     assert.throws(() => engine.createPassthroughCreates(ports), { name: 'TypeError', code: 'PORT_MISSING', ports: ['newId'] });
   }
