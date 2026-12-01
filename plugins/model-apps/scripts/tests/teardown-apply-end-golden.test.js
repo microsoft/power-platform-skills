@@ -1,0 +1,20 @@
+'use strict'; // @test area=teardown layer=unit kind=golden
+// How a teardown's apply ends: the order of the run's end, the lease and the clear; what is said, emitted and kept; which result fails;
+// and when --clear-workspace deletes the workspace or refuses to.
+// Pinned as a golden of plain data (engine/tests/helpers/teardown-apply-end-vectors.js makes them), captured from the module before it moved, so a move
+// or a port change that alters one verdict, call or word fails. Regenerate (only for an intended change) with UPDATE_GOLDENS=1.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { applyEndVectors } = require('../../engine/tests/helpers/teardown-apply-end-vectors.js');
+const subject = require('../lib/teardown-apply-end.js');
+
+const GOLDEN = path.join(__dirname, 'golden', 'teardown-apply-end-vectors.json');
+const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;
+
+test('teardown apply end vectors match the golden (Node)', async () => {
+  const vectors = await applyEndVectors(subject);
+  if (process.env.UPDATE_GOLDENS === '1') fs.writeFileSync(GOLDEN, text(vectors));
+  assert.equal(text(vectors), fs.readFileSync(GOLDEN, 'utf8'));
+});
