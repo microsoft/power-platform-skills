@@ -292,9 +292,6 @@
       "fs",
       "path"
     ],
-    "scripts/lib/genpage-plan-semantics.js": [
-      "path"
-    ],
     "scripts/lib/genpage-sdk.js": [
       "crypto",
       "fs",
@@ -1686,9 +1683,6 @@
     ],
     "scripts/lib/pac-fallback.js": [
       "child_process",
-      "fs"
-    ],
-    "scripts/lib/page-binding-targets.js": [
       "fs"
     ],
     "scripts/lib/page-file-targets.js": [
