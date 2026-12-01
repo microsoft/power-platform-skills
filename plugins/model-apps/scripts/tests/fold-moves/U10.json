@@ -17,6 +17,10 @@
     "scripts/lib/genpage-compiler-identity.js": [
       "engine/features/pages/compiler-identity.js",
       "scripts/lib/genpage-compiler-identity.js"
+    ],
+    "scripts/lib/compiler-refresh.js": [
+      "engine/features/pages/compiler-refresh.js",
+      "scripts/lib/compiler-refresh.js"
     ]
   }
 }
