@@ -193,6 +193,10 @@ function danglingPluginPaths(rel, text) {
 
 test('the scan for gone plugin paths finds a joined path, a helper\'s literal call, and a written-out path', () => {
   const at = 'evals/model-apps/app-builder/lib/example.js';
+  // These fixtures must keep naming files that moved away. The move tool repoints any
+  // written-out old path it finds in a test, so the folder is assembled here rather than
+  // spelled out next to the file name — otherwise an integrate run "fixes" the fixture.
+  const GONE_LIB = ['plugins/model-apps/scripts', 'lib'].join('/');
   const src = [
     "function pluginLib(name) { return require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', 'lib', name)); }",
     "const PLUGIN = path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps');",
@@ -203,12 +207,12 @@ test('the scan for gone plugin paths finds a joined path, a helper\'s literal ca
     "const gone = require(path.join(PLUGIN, 'scripts', 'lib', 'nearest-name.js'));",
     "pluginFile('scripts', 'tests', 'helpers', 'no-such-helper.js');",
     "pluginEngine('contract/spec-lint.js'); pluginEngine('contract/spec-lints.js');",
-    '// see plugins/model-apps/scripts/lib/form-order.js and plugins/model-apps/scripts/lib/app-spec.js',
+    `// see ${GONE_LIB}/form-order.js and plugins/model-apps/scripts/lib/app-spec.js`,
   ].join('\n');
   assert.deepEqual(danglingPluginPaths(at, src), [
-    `${at}:10 names plugins/model-apps/scripts/lib/form-order.js`,
-    `${at}:7 joins plugins/model-apps/scripts/lib/nearest-name.js`,
-    `${at}:5 joins plugins/model-apps/scripts/lib/spec-lint.js`,
+    `${at}:10 names ${GONE_LIB}/form-order.js`,
+    `${at}:7 joins ${GONE_LIB}/nearest-name.js`,
+    `${at}:5 joins ${GONE_LIB}/spec-lint.js`,
     `${at}:8 joins plugins/model-apps/scripts/tests/helpers/no-such-helper.js`,
     `${at}:9 joins plugins/model-apps/engine/contract/spec-lints.js`,
   ]);
