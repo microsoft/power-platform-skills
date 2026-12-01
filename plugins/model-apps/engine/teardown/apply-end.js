@@ -5,7 +5,7 @@
 // to the emitted result, and the end of the run (engine/gates/teardown-root.js `settle`) awaited under the lease.
 // Every collaborator that touches the disk, the process or the network is the entry's, handed in.
 
-const { survivorClearRefusal } = require('../../engine/teardown/delete-outcomes.js');
+const { survivorClearRefusal } = require('./delete-outcomes.js');
 
 // What a failure says, whatever was thrown: a throw of nothing, a primitive, a frozen object or a proxy whose traps throw.
 function said(error) {

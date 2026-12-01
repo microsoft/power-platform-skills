@@ -86,7 +86,7 @@ const { errMsg } = require('../../engine/support/err-msg.js');
 const { readPageOwnership, readPendingCreations, recordPageTeardown, completePageDeletions, completePendingCreations } = require('./page-ownership-records.js');
 const { danglingSitemapOf, deleteAppWithoutSitemap } = require('./app-sitemap-dangling.js');
 const { guardedDeletesOf } = require('../../engine/compat/push-result.js');
-const { guardedHandlers } = require('./sdk-teardown-guarded.js');
+const { guardedHandlers } = require('../../engine/teardown/guarded.js');
 const { restoreStockMainForm } = require('../../engine/teardown/stock-main-form.js');
 
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible

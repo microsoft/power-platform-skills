@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { applyEndVectors } = require('../../engine/tests/helpers/teardown-apply-end-vectors.js');
-const subject = require('../lib/teardown-apply-end.js');
+const subject = require('../../engine/teardown/apply-end.js');
 
 const GOLDEN = path.join(__dirname, 'golden', 'teardown-apply-end-vectors.json');
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;

@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { guardedVectors } = require('../../engine/tests/helpers/teardown-guarded-vectors.js');
-const subject = require('../lib/sdk-teardown-guarded.js');
+const subject = require('../../engine/teardown/guarded.js');
 
 const GOLDEN = path.join(__dirname, 'golden', 'teardown-guarded-vectors.json');
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;

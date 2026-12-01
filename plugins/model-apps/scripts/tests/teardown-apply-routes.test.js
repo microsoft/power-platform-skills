@@ -668,7 +668,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
   });
 
   test('an owner that runs the real work (the SDK folder made) and then rejects: the rejection is the run\'s, exit 1, and the folder is retired', async () => {
-    const realEnd = require('../lib/teardown-apply-end.js');
+    const realEnd = require('../../engine/teardown/apply-end.js');
     const ran = [];
     // The host root's own(): the real root's, awaited to the end, then a rejection of its own — not a returned failure.
     const rejecting = (openTeardownApply) => (args) => {
@@ -821,7 +821,7 @@ describe('the lease\'s take-over warning is said inside the engine route\'s held
   test('a take-over warning that cannot be written while a read of the run is in flight: the run is ended — the read cut — before the lease is let go', async () => {
     const { deadPid } = require('./helpers/kill-target-client.js');
     const { ownerStamp } = require('../lib/process-owner.js');
-    const realEnd = require('../lib/teardown-apply-end.js');
+    const realEnd = require('../../engine/teardown/apply-end.js');
     const hold = gate();
     const reached = gate();
     let seenReads = 0;
