@@ -57,8 +57,9 @@ function parseArgs(argv) {
 }
 
 // Git checks a fixture out with CRLF line ends where `core.autocrlf` is on; the oracle's own line end is LF, and no line of it
-// carries a raw CR (JSON escapes one), so reading CRLF as LF loses nothing.
-const readFixture = (file) => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+// carries a raw CR (JSON escapes one), so reading CRLF as LF loses nothing. While the fold is on, a recording is read with the
+// recorded moves applied (fold-switch.js foldRecording), so every reader sees today's module paths and the file stays as recorded.
+const readFixture = (file) => fold.foldRecording(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
 
 function sourceSha(opts) {
   if (opts.sourceSha) return opts.sourceSha;
@@ -200,7 +201,8 @@ async function check(operation, file, opts, work) {
   }
   const run = await recorder.runEntry({ header, mode: 'replay', workDir: path.join(work, 'run'), preloads: opts.preload, deny: opts.deny, buildRoute: buildRouteOf(header) });
   const actual = recorder.oracleLines(header, run);
-  // While the fold is on, a moved module's path in a stack frame is not a change (foldProvenance says why).
+  // While the fold is on, the recording was read through the recorded moves; a module split in two (no move can say which half
+  // a frame names) is still a different path in a frame, which foldProvenance reads as the same.
   const same = (text) => (fold.relaxed() ? recorder.foldProvenance(text) : text);
   const diff = recorder.diffLines(same(expected), same(actual));
   const broken = [...brokenFacts(header.facts, actual), ...unsettled(actual)];

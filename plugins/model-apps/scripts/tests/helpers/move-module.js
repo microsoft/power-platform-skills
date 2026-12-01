@@ -30,7 +30,9 @@
 //     moved file, or any relative path in a moved file, recomputed from the new places (an omitted '.js' stays omitted);
 //   - a run of joined segments: path.join(__dirname, '..', 'lib', 'x.js'), or ('scripts', 'lib', 'x.js') from the root;
 //   - a plugin-relative path anywhere in the text (comments, Markdown, JSON): scripts/lib/x.js, ../scripts/lib/x.js,
-//     plugins/model-apps/scripts/lib/x.js, with / or \ separators.
+//     plugins/model-apps/scripts/lib/x.js, with / or \ separators;
+//   - the short form prose uses, 'lib/x.js' for scripts/lib/x.js and 'support/x.js' for engine/support/x.js, into the new
+//     short form (or the full path where the new place has none), so a move and its move back leave the text as it was.
 // Never touched: the ratchet baselines, the generated documents, the recordings, the vendored bundles, fold-moves/ (each is
 // regenerated or re-recorded at integration). A form the tool cannot rewrite (a dynamic require, a path built from a
 // variable and a segment) is listed in the report with its file and line; in product code it stops the move (--force goes
@@ -52,6 +54,9 @@ const NEVER = [
   'scripts/tests/fold-moves/',
   'docs/architecture/current-structure.md',
   'docs/architecture/test-map.md',
+  // The tool's own source and test name example paths.
+  'scripts/tests/helpers/move-module.js',
+  'scripts/tests/move-module.test.js',
 ];
 const NEVER_EVALS = ['engine/recordings/'];
 // Code that runs as the product: a reference the tool cannot rewrite here would break the plugin, so it stops the move.
@@ -64,7 +69,8 @@ function layout(pluginRoot) {
   return {
     pluginRoot,
     repoRoot,
-    evalsRoot: path.join(repoRoot, 'evals', 'model-apps'),
+    plugin: path.basename(pluginRoot),
+    evalsRoot: path.join(repoRoot, 'evals', path.basename(pluginRoot)),
     pcfRoot: path.join(repoRoot, 'plugins', 'pcf'),
     copiesFile: path.join(repoRoot, 'scripts', 'validate-plugin-copies.js'),
     movesDir: path.join(pluginRoot, 'scripts', 'tests', 'fold-moves'),
@@ -86,7 +92,8 @@ function walk(dir, skip, out = []) {
   return out;
 }
 
-// Every file a reference to a module can live in: the plugin's own folders and root files, and the evaluations.
+// Every file a reference to a module can live in: the plugin's own folders and root files, the evaluations, and the CI
+// workflows (their path filters name plugin files as plugins/<plugin>/..., and a test pins those filters).
 function scanFiles(L) {
   const skipPlugin = (abs, isDir) => {
     const rel = relOf(L, abs) + (isDir ? '/' : '');
@@ -97,6 +104,7 @@ function scanFiles(L) {
   for (const entry of fs.existsSync(L.pluginRoot) ? fs.readdirSync(L.pluginRoot, { withFileTypes: true }) : []) {
     if (entry.isFile() && TEXT.test(entry.name)) files.push(path.join(L.pluginRoot, entry.name));
   }
+  walk(path.join(L.repoRoot, '.github', 'workflows'), () => false, files);
   walk(L.evalsRoot, (abs, isDir) => {
     const rel = posix(path.relative(L.evalsRoot, abs)) + (isDir ? '/' : '');
     return NEVER_EVALS.some((p) => rel.startsWith(p));
@@ -183,7 +191,8 @@ function codeEdits(text, oldAbs, newAbs, moves, rooted = new Map()) {
 // A plugin-relative path written in the text, bounded so 'scripts/lib/a.js' is not part of 'scripts/lib/a.json' or of
 // plugins/pcf/scripts/lib/a.js (pcf's own copy). Before it: a non-path character, or a '/' that follows 'model-apps', '.'
 // or '..' (plugins/model-apps/scripts/…, ./scripts/…, ../scripts/…).
-function pathEdits(text, pairs) {
+function pathEdits(text, pairs, { short = false, plugin = 'model-apps' } = {}) {
+  const lead = new RegExp(`(?:^|[^A-Za-z0-9_-])(?:${plugin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|\\.\\.?)$`);
   const edits = [];
   for (const [from, to] of pairs) {
     for (const sep of ['/', '\\\\', '\\']) {
@@ -195,9 +204,8 @@ function pathEdits(text, pairs) {
         const after = text.slice(at + a.length, at + a.length + 2);
         const okAfter = !after || !/^[A-Za-z0-9_\\/-]/.test(after) && !/^\.[A-Za-z0-9]/.test(after);
         let okBefore = !before || !/[A-Za-z0-9_.\\/-]/.test(before);
-        if (!okBefore && (before === '/' || before === '\\')) {
-          const lead = text.slice(Math.max(0, at - 12), at - 1);
-          okBefore = /(?:^|[^A-Za-z0-9_-])(?:model-apps|\.\.?)$/.test(lead);
+        if (!okBefore && !short && (before === '/' || before === '\\')) {
+          okBefore = lead.test(text.slice(Math.max(0, at - plugin.length - 2), at - 1));
         }
         if (okBefore && okAfter) edits.push([at, at + a.length, b]);
         at = text.indexOf(a, at + a.length);
@@ -206,6 +214,9 @@ function pathEdits(text, pairs) {
   }
   return edits;
 }
+
+// A short form keeps a folder ('support/x.js'): a bare file name ('app.js', for engine/app.js) would match every mention of it.
+const shortOf = (p) => (/^scripts\/(?:lib|host)\//.test(p) ? p.slice('scripts/'.length) : /^engine\/(?!tests\/)[^/]+\//.test(p) ? p.slice('engine/'.length) : null);
 
 function applyEdits(text, edits) {
   const sorted = edits.sort((x, y) => x[0] - y[0]);
@@ -221,9 +232,11 @@ function applyEdits(text, edits) {
 
 // What the tool cannot rewrite: the old folder and the module's name side by side in a form left after the rewrite, e.g.
 // lib('lib', 'x.js'), path.join(LIB, 'x.js') next to a 'lib', `${root}/lib/x.js`, or a require of a computed path.
-function residue(text, rel, pairs, moved = new Map()) {
+function residue(text, rel, pairs, moved = new Map(), plugin = 'model-apps') {
   const found = [];
-  const lines = text.split('\n');
+  // A path into another plugin (a CI filter naming plugins/pcf/scripts/lib/x.js) is that plugin's reference, not this one's.
+  const foreign = new RegExp(`plugins/(?!${plugin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/)[A-Za-z0-9_-]+/[^\\s'"\`]*`, 'g');
+  const lines = text.split('\n').map((line) => line.replace(foreign, ''));
   for (const [from] of pairs) {
     const parts = from.split('/');
     const base = parts[parts.length - 1].replace(/\.(?:c?js|json)$/, '');
@@ -261,18 +274,19 @@ function planRewrites(L, moves) {
   }
   const textPairs = pairs.filter(([a]) => !a.startsWith('..'));
   const rooted = new Map(textPairs);
-  // Comments and docs name library modules in a short form, 'lib/stages.js' or 'host/x.js' for scripts/lib/… and scripts/host/….
-  // That form becomes the full new path. pathEdits' boundary keeps it from matching inside a longer path (scripts/lib/…,
-  // plugins/pcf/scripts/lib/…), which the full pair already handles or must not touch.
-  const shortPairs = textPairs.filter(([a]) => /^scripts\/(?:lib|host)\//.test(a)).map(([a, b]) => [a.slice('scripts/'.length), b]);
+  // Comments and docs name modules in a short form: 'lib/stages.js' for scripts/lib/stages.js, 'support/refusal.js' for
+  // engine/support/refusal.js. A short form becomes the new place's short form, so a move back restores the text exactly. The
+  // short match is strict, never after a '/' (scripts/lib/…, plugins/pcf/scripts/lib/…, ../support/… are a longer path, which
+  // the full pair or the relative-spec pass handles, or which is not this plugin's).
+  const shortPairs = textPairs.filter(([a]) => shortOf(a)).map(([a, b]) => [shortOf(a), shortOf(b) || b]);
   for (const abs of scanFiles(L)) {
     const before = fs.readFileSync(abs, 'utf8');
     const to = placeOf(moves, abs);
     const edits = /\.(?:c?js|mjs|ts)$/.test(abs) ? codeEdits(before, path.resolve(abs), to, moves, rooted) : [];
-    const textEdits = pathEdits(before, [...textPairs, ...shortPairs]);
+    const textEdits = [...pathEdits(before, textPairs, { plugin: L.plugin }), ...pathEdits(before, shortPairs, { short: true, plugin: L.plugin })];
     const after = edits.length || textEdits.length ? applyEdits(before, [...edits, ...textEdits]) : before;
     const rel = abs.startsWith(L.pluginRoot + path.sep) ? relOf(L, abs) : posix(path.relative(L.repoRoot, abs));
-    const stale = textPairs.length ? residue(after, rel, textPairs, new Map(textPairs)) : [];
+    const stale = textPairs.length ? residue(after, rel, textPairs, new Map(textPairs), L.plugin) : [];
     left.push(...stale.map((r) => ({ ...r, product: PRODUCT.test(rel) })));
     if (after !== before || to !== path.resolve(abs)) files.push({ abs, to, before, after });
   }
@@ -372,19 +386,22 @@ function moveFile(L, from, to, git) {
 }
 
 // The unit's record: a move of a path this unit already moved replaces that record (Z->X then X->Y is Z->Y), and a move
-// back where it started drops it, so a round trip leaves the file as it was.
-function recordMoves(L, unit, pairs) {
+// back where it started drops it, so a round trip leaves the file as it was. `key` is 'moves' (model-apps paths) or 'pcf'
+// (the pcf copies that moved with them, pcf-relative), so --repoint can follow both plugins.
+function recordMoves(L, unit, pairs, key = 'moves') {
   const file = path.join(L.movesDir, `${unit}.json`);
-  const moves = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).moves || [] : [];
+  const record = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  const moves = record[key] || [];
   for (const [from, to] of pairs) {
     const prior = moves.findIndex(([, b]) => b === from);
     if (prior === -1) { moves.push([from, to]); continue; }
     if (moves[prior][0] === to) moves.splice(prior, 1);
     else moves[prior] = [moves[prior][0], to];
   }
-  if (!moves.length) { if (fs.existsSync(file)) fs.rmSync(file); return null; }
+  if (moves.length) record[key] = moves; else delete record[key];
+  if (!Object.keys(record).some((k) => record[k].length)) { if (fs.existsSync(file)) fs.rmSync(file); return null; }
   fs.mkdirSync(L.movesDir, { recursive: true });
-  fs.writeFileSync(file, `${JSON.stringify({ moves }, null, 2)}\n`);
+  fs.writeFileSync(file, `${JSON.stringify({ moves: record.moves || [], ...(record.pcf ? { pcf: record.pcf } : {}) }, null, 2)}\n`);
   return file;
 }
 
@@ -412,17 +429,30 @@ function pcfPlan(L, pairs) {
   return plan;
 }
 
-function applyPcf(L, plan, git) {
+// The pcf side of a batch, in the same change: the copies kept at their source's path move with it, pcf's own references to
+// them are rewritten as the model-apps ones were (pcf's plugin and evals/pcf), COPY_SETS names the new paths, and every copy
+// whose source the batch moved or rewrote takes the source's new bytes (the copies are verbatim: validate-plugin-copies.js).
+// Returns the pcf references the tool could not rewrite.
+function applyPcf(L, plan, touched, git, pcfMoved = []) {
   let text = fs.readFileSync(L.copiesFile, 'utf8');
+  const P = layout(L.pcfRoot);
+  const pcfMoves = new Map();
   for (const p of plan) {
     text = text.replace(`['${p.from}', '${p.copy}']`, `['${p.to}', '${p.copyTo}']`);
-    const copyAbs = path.join(L.pcfRoot, ...p.copy.split('/'));
-    const copyToAbs = path.join(L.pcfRoot, ...p.copyTo.split('/'));
-    if (copyAbs !== copyToAbs && fs.existsSync(copyAbs)) moveFile({ pluginRoot: L.pcfRoot }, copyAbs, copyToAbs, git);
-    // The copy is byte-identical to its source (validate-plugin-copies.js), so it takes the rewritten source's bytes.
-    fs.copyFileSync(absOf(L, p.to), copyToAbs);
+    const copyAbs = path.resolve(absOf(P, p.copy));
+    const copyToAbs = path.resolve(absOf(P, p.copyTo));
+    if (copyAbs !== copyToAbs && fs.existsSync(copyAbs)) pcfMoves.set(copyAbs, copyToAbs);
   }
+  const { files, residue: left } = pcfMoves.size ? planRewrites(P, pcfMoves) : { files: [], residue: [] };
+  for (const [a, b] of pcfMoves) moveFile(P, a, b, git);
+  pcfMoved.push(...[...pcfMoves].map(([a, b]) => [relOf(P, a), relOf(P, b)]));
+  for (const f of files) if (f.after !== f.before) fs.writeFileSync(f.to, f.after);
   fs.writeFileSync(L.copiesFile, text);
+  const rows = copyPairs(L);
+  for (const source of touched) {
+    for (const [s, copy] of rows) if (s === source) fs.copyFileSync(absOf(L, s), absOf(P, copy));
+  }
+  return left.map((r) => ({ ...r, file: `plugins/pcf/${r.file}` }));
 }
 
 /**
@@ -448,6 +478,7 @@ function moveBatch(L, pairs, { unit, dryRun = false, pcf = false, force = false,
     for (const [from] of pairs) if (listed.includes(`"${from}"`) || listed.includes(`"${path.posix.basename(from)}"`)) problems.push(`${from} is an older unstamped test, pinned by its origin digest: it does not move`);
   }
   const copied = pcfPlan(L, pairs);
+  const copySources = new Set(copyPairs(L).map(([s]) => s));
   if (copied.length && !pcf) problems.push(`${copied.map((c) => c.from).join(', ')} ${copied.length > 1 ? 'are' : 'is'} copied into plugins/pcf: move with --pcf, so the copy and COPY_SETS move in the same change`);
   // The destination is held to the engine rules before anything moves, against every planned place.
   const engineBound = pairs.filter(([, to]) => to.startsWith('engine/') && !to.startsWith('engine/tests/') && /\.c?js$/.test(to));
@@ -457,6 +488,14 @@ function moveBatch(L, pairs, { unit, dryRun = false, pcf = false, force = false,
   }
   if (problems.length && !dryRun) return { ok: false, report: [...problems.map((p) => `refused: ${p}`), ...report], residue: [], rewritten: [] };
   const { files, residue: left } = planRewrites(L, moves);
+  // A COPY_SETS source the batch moves or rewrites (a module it requires moved) has a pcf copy that must follow in this change.
+  const touchedCopies = files.filter((f) => copySources.has(relOf(L, f.abs)) && (f.after !== f.before || f.to !== path.resolve(f.abs))).map((f) => relOf(L, f.to));
+  const unmoved = touchedCopies.filter((s) => !copied.some((c) => c.to === s));
+  if (unmoved.length && !pcf) {
+    const why = `${unmoved.join(', ')}: copied into plugins/pcf and rewritten by this move: move with --pcf, so the copy follows in the same change`;
+    if (!dryRun) return { ok: false, report: [`refused: ${why}`], residue: left, rewritten: [] };
+    problems.push(why);
+  }
   const productLeft = left.filter((r) => r.product);
   if (productLeft.length && !force && !dryRun) {
     return { ok: false, report: [...productLeft.map((r) => `refused: product code keeps a reference the tool cannot rewrite: ${r.file}:${r.line} (${r.module}): ${r.text}`)], residue: left, rewritten: [] };
@@ -469,21 +508,42 @@ function moveBatch(L, pairs, { unit, dryRun = false, pcf = false, force = false,
   if (dryRun) return { ok: !problems.length && (force || !productLeft.length), report, residue: left, rewritten };
   for (const [a, b] of moves) moveFile(L, a, b, git);
   for (const f of files) if (f.after !== f.before) fs.writeFileSync(f.to, f.after);
-  if (record && unit) {
-    const file = recordMoves(L, unit, pairs);
-    report.push(file ? `recorded in ${posix(path.relative(L.pluginRoot, file))}` : `the round trip left no record for ${unit}`);
+  let file = record && unit ? recordMoves(L, unit, pairs) : null;
+  if (touchedCopies.length) {
+    const pcfMoved = [];
+    const pcfLeft = applyPcf(L, copied, touchedCopies, git, pcfMoved);
+    if (record && unit && pcfMoved.length) file = recordMoves(L, unit, pcfMoved, 'pcf');
+    report.push(`pcf: ${copied.length} copy(ies) moved with COPY_SETS, ${touchedCopies.length} refreshed from their source`);
+    for (const r of pcfLeft) report.push(`not rewritten (pcf): ${r.file}:${r.line} (${r.module}): ${r.text}`);
   }
-  if (copied.length) { applyPcf(L, copied, git); report.push(`pcf: moved ${copied.length} copy(ies) and updated COPY_SETS`); }
+  if (record && unit) report.push(file ? `recorded in ${posix(path.relative(L.pluginRoot, file))}` : `the round trip left no record for ${unit}`);
   return { ok: true, report, residue: left, rewritten };
 }
 
 // Every recorded move whose old path is still referenced somewhere: rewrite the references (no file moves; the module is
 // already at its new place).
 function repoint(L, { dryRun = false } = {}) {
-  const recorded = fold.readMoves(L.movesDir);
+  const own = repointIn(L, fold.readMoves(L.movesDir), dryRun);
+  if (path.resolve(L.pcfRoot) === path.resolve(L.pluginRoot)) return own;
+  const pcf = repointIn(layout(L.pcfRoot), pcfMoves(L), dryRun, 'pcf');
+  return { ok: true, report: [...own.report, ...pcf.report], residue: [...own.residue, ...pcf.residue], rewritten: [...own.rewritten, ...pcf.rewritten] };
+}
+
+// The pcf copies every unit moved (the 'pcf' key of each record), in record order.
+function pcfMoves(L) {
+  if (!fs.existsSync(L.movesDir)) return [];
+  const out = [];
+  for (const name of fs.readdirSync(L.movesDir).filter((n) => n.endsWith('.json')).sort()) {
+    out.push(...(JSON.parse(fs.readFileSync(path.join(L.movesDir, name), 'utf8')).pcf || []));
+  }
+  return out;
+}
+
+function repointIn(L, recorded, dryRun, label = '') {
   const moves = new Map();
   for (const [a, b] of recorded) if (!isFile(absOf(L, a)) && isFile(absOf(L, b))) moves.set(path.resolve(absOf(L, a)), path.resolve(absOf(L, b)));
-  if (!moves.size) return { ok: true, report: ['nothing to repoint'], residue: [], rewritten: [] };
+  const tag = label ? ` (${label})` : '';
+  if (!moves.size) return { ok: true, report: [`nothing to repoint${tag}`], residue: [], rewritten: [] };
   // A relative require of the OLD path no longer resolves (the file is gone), so the relative pass works from a view in
   // which the old path still answers: resolveSpec sees the moved file at its old name through this shim.
   const shim = [];
@@ -505,8 +565,8 @@ function repoint(L, { dryRun = false } = {}) {
     if (!dryRun) fs.writeFileSync(f.abs, f.after);
     rewritten.push(posix(path.relative(L.repoRoot, f.abs)));
   }
-  report.push(`${dryRun ? 'would repoint' : 'repointed'} ${rewritten.length} file(s) over ${moves.size} recorded move(s)`);
-  for (const r of plan.residue) report.push(`not rewritten${r.product ? ' (product)' : ''}: ${r.file}:${r.line} (${r.module}): ${r.text}`);
+  report.push(`${dryRun ? 'would repoint' : 'repointed'} ${rewritten.length} file(s) over ${moves.size} recorded move(s)${tag}`);
+  for (const r of plan.residue) report.push(`not rewritten${tag}${r.product ? ' (product)' : ''}: ${r.file}:${r.line} (${r.module}): ${r.text}`);
   return { ok: true, report, residue: plan.residue, rewritten };
 }
 
@@ -520,14 +580,36 @@ const INTEGRATE = [
   ['scripts/tests/helpers/read-closure-baseline.js', '--lower'],
 ];
 
+// The route oracle's recordings name modules in their reach witness and their stack frames. A recorded move is the same rename a
+// fresh recording would make, so integration writes it into the recordings; nothing else in them changes, the source sha included.
+function renameRecordings(L) {
+  const moves = fold.readMoves(L.movesDir);
+  const root = path.join(L.evalsRoot, 'engine', 'recordings', 'route-oracle');
+  if (!moves.size || !fs.existsSync(root)) return [];
+  let n = 0;
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, e.name);
+      if (e.isDirectory()) { walk(abs); continue; }
+      if (!e.name.endsWith('.jsonl')) continue;
+      const text = fs.readFileSync(abs, 'utf8');
+      const next = fold.renameString(text, moves);
+      if (next !== text) { fs.writeFileSync(abs, next); n += 1; }
+    }
+  };
+  walk(root);
+  return [`renamed the recorded moves in ${n} route oracle recording(s)`];
+}
+
 function integrate(L, { run = (args) => execFileSync(process.execPath, args, { cwd: L.pluginRoot, stdio: 'inherit', env: { ...process.env, [fold.STRICT_ENV]: '1' } }) } = {}) {
   const report = [...repoint(L).report];
+  report.push(...renameRecordings(L));
   for (const args of INTEGRATE) {
     if (!fs.existsSync(path.join(L.pluginRoot, args[0]))) { report.push(`skipped ${args.join(' ')} (not in this tree)`); continue; }
     run(args);
     report.push(`ran ${args.join(' ')}`);
   }
-  report.push(`now run the whole suite with ${fold.STRICT_ENV}=1, and re-record the route oracle (node scripts/tests/record-route-oracle.js) if a moved module named a stack frame`);
+  report.push(`now run the whole suite with ${fold.STRICT_ENV}=1; a module split in two still names its old path in a recorded frame: re-record those scenarios (node scripts/tests/record-route-oracle.js --only <name>)`);
   return { ok: true, report };
 }
 

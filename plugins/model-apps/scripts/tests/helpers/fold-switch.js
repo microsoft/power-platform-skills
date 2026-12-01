@@ -10,10 +10,11 @@
 //   - the drift tests of the generated documents (docs/architecture/current-structure.md, docs/architecture/test-map.md) and of the
 //     generated operation lists (engine/operations/index.js, engine/contract/request-operations.js, the operation rows of
 //     engine/profiles/*.json) are skipped. Those files are regenerated once per merge by `move-module.js --integrate`;
-//   - the route oracle's check (scripts/tests/record-route-oracle.js --check, and the chain check of helpers/route-oracle-org.js)
-//     compares recordings with the module path in each stack-derived frame (`by`, `from`, `createdBy`, a file-naming `at`)
-//     read as '<module>': a moved or split module renames those frames and nothing else. Every other byte is compared exactly.
-//     The recordings are re-recorded with the new paths at integration (helpers/route-oracle-recorder.js foldProvenance).
+//   - a route oracle recording names modules in its reach witness and its stack-derived frames (`by`, `from`, `createdBy`, a
+//     file-naming `at`). It is read with the recorded moves applied (foldRecording, used by record-route-oracle.js readFixture
+//     and the chain check of helpers/route-oracle-org.js), and its check also reads each module path in a frame as '<module>'
+//     (route-oracle-recorder.js foldProvenance), for a module split in two. Every other byte is compared exactly. Integration
+//     writes the moves into the recordings; a split module's scenarios are re-recorded.
 //
 // A unit therefore never edits a baseline or a generated file. The integrator merges, runs `node scripts/tests/helpers/move-module.js
 // --integrate` (regenerates, folds the moves into the baselines, runs the three --lower commands) and then the whole suite with
@@ -42,10 +43,20 @@ function driftSkip(env = process.env) {
  * A path moved twice (by two units) resolves to where it is now; a path moved back to where it started is no move.
  * @returns {Map<string, string>}
  */
+// One map per state of the folder (its files' names, sizes and times), so the many readers of one test process share it, and
+// share the rename pattern built from it, while the move tool, which writes a record and reads again, sees its own write.
+const MOVES_CACHE = new Map();
 function readMoves(dir = MOVES_DIR) {
+  if (!fs.existsSync(dir)) return new Map();
+  const names = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
+  const key = `${path.resolve(dir)}|${names.map((n) => { const s = fs.statSync(path.join(dir, n)); return `${n}:${s.size}:${s.mtimeMs}`; }).join('|')}`;
+  if (!MOVES_CACHE.has(key)) MOVES_CACHE.set(key, resolveMoves(dir, names));
+  return MOVES_CACHE.get(key);
+}
+
+function resolveMoves(dir, names) {
   const raw = new Map();
-  if (!fs.existsSync(dir)) return raw;
-  for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+  for (const name of names) {
     for (const [from, to] of JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')).moves || []) raw.set(from, to);
   }
   const moves = new Map();
@@ -78,6 +89,14 @@ function renameString(text, moves) {
   return text.replace(re, (from) => moves.get(from));
 }
 
+/**
+ * A recording read while the fold is on: every recorded move applied to its text, so the module paths a recording names (its
+ * reach witness, the frames of its provenance) are today's. Off the fold, or with no move recorded, the text as it is.
+ */
+function foldRecording(text, env = process.env) {
+  return relaxed(env) ? renameString(text, readMoves()) : text;
+}
+
 /** A copy of a baseline with every recorded move applied to its keys and string values. */
 function renameDeep(value, moves = readMoves()) {
   if (!moves.size) return value;
@@ -91,4 +110,4 @@ function renameDeep(value, moves = readMoves()) {
   return value;
 }
 
-module.exports = { FOLD_IN_PROGRESS, STRICT_ENV, MOVES_DIR, relaxed, driftSkip, readMoves, renameString, renameDeep };
+module.exports = { FOLD_IN_PROGRESS, STRICT_ENV, MOVES_DIR, relaxed, driftSkip, readMoves, renameString, renameDeep, foldRecording };

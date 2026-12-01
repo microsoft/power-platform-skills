@@ -1948,7 +1948,8 @@ function oracleLines(header, run, { ordinals = null, markPreimages = null } = {}
 // The fold's compare mode (scripts/tests/helpers/fold-switch.js). While the writer folds into the engine, a module moves from
 // scripts/lib or scripts/host into engine/ (or is split), and every stack-derived frame that names it changes with it: the
 // `by` and `from` lists of plugin frames ([file, function], nearest first), `createdBy`, and an `at` that names a file.
-// Nothing the plugin sends or writes changes. So, with the switch on, a check compares both sides with each module path in a
+// Nothing the plugin sends or writes changes. A recorded move is applied when the recording is read (fold-switch.js
+// foldRecording); a split has no one new path, so, with the switch on, a check also compares both sides with each module path in a
 // frame replaced by '<module>' (and the repeats that leaves next to each other collapsed, as the recorder collapses a repeated
 // frame); everything else, the function names in a frame included, stays exact. A recorded line reads e.g.
 //   {"ev":"reach","n":1,"at":"sdk.createWebResource","within":null,"by":[["engine/gates/build-ports.js","<anonymous>"],

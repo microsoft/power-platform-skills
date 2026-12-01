@@ -223,6 +223,23 @@ test('a require of scripts/host/node/ from engine/ (tests included), scripts/lib
   assert.match(checkHostNodeImports(root)[0].message, /take the port from the host that composes it/);
 });
 
+// During the fold a split library module stays at its path as a binding of its logic to the Node ports, so its callers keep
+// their API; the binding's one way to Node is the shared factory. Only that file, only from scripts/lib/, only while folding.
+test('while the fold is in progress a scripts/lib binding may require scripts/host/node/ports.js and nothing else', () => {
+  const root = tree({
+    'scripts/host/node/ports.js': "require('./clock');",
+    'scripts/host/node/clock.js': '',
+    'scripts/lib/binding.js': "require('../host/node/ports.js');",
+    'scripts/lib/other.js': "require('../host/node/clock.js');",
+    'scripts/lib/caller.js': "require('./binding.js');",
+    'hooks/h.js': "require('../scripts/host/node/ports.js');",
+    'engine/state/s.js': "require('../../scripts/host/node/ports.js');",
+  });
+  const found = (folding) => checkHostNodeImports(root, { folding }).map((v) => `${v.file}:${v.line}`);
+  assert.deepEqual(found(true), ['engine/state/s.js:1', 'hooks/h.js:1', 'scripts/lib/other.js:1']);
+  assert.deepEqual(found(false), ['engine/state/s.js:1', 'hooks/h.js:1', 'scripts/lib/binding.js:1', 'scripts/lib/other.js:1']);
+});
+
 test('planted: a literal module.require of scripts/host/node/ is reported like require; another object\'s .require is not', () => {
   const root = tree({
     'scripts/host/node/http.js': '',

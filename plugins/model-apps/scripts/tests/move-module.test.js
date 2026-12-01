@@ -27,9 +27,9 @@ const FILES = {
     "const json = 'scripts/lib/a.json';",
     '',
   ].join('\n'),
-  'plugins/model-apps/docs/notes.md': 'See scripts/lib/a.js, [a](../scripts/lib/a.js), plugins/model-apps/scripts/lib/a.js and plugins/pcf/scripts/lib/a.js.\n',
+  'plugins/model-apps/docs/notes.md': 'See scripts/lib/a.js (lib/a.js), [a](../scripts/lib/a.js), plugins/model-apps/scripts/lib/a.js and plugins/pcf/scripts/lib/a.js; not telemetry/lib/a.js.\n',
   'evals/model-apps/eval.js': "const a = require('../../plugins/model-apps/scripts/lib/a.js');\n",
-  'evals/model-apps/engine/recordings/r.jsonl': '{"by":[["scripts/lib/a.js","f"]]}\n',
+  'evals/model-apps/engine/recordings/route-oracle/build/r.jsonl': '{"by":[["scripts/lib/a.js","f"]]}\n',
   'plugins/model-apps/scripts/tests/architecture-baselines/x.json': '{"scripts/lib/a.js":1}\n',
 };
 
@@ -71,12 +71,13 @@ test('a move rewrites requires, joined segments and written paths, lists what it
   assert.match(t, /path\.join\(ROOT, 'engine', 'support', 'a\.js'\)/, 'a run that names the module whole from the root');
   assert.match(t, /lib\('lib', 'a\.js'\)/, 'a run naming part of it is not guessed at');
   assert.match(t, /'scripts\/lib\/a\.json'/, 'a longer path is not the moved one');
-  assert.equal(read(root, 'plugins/model-apps/docs/notes.md'), 'See engine/support/a.js, [a](../engine/support/a.js), plugins/model-apps/engine/support/a.js and plugins/pcf/scripts/lib/a.js.\n');
+  assert.equal(read(root, 'plugins/model-apps/docs/notes.md'), 'See engine/support/a.js (support/a.js), [a](../engine/support/a.js), plugins/model-apps/engine/support/a.js and plugins/pcf/scripts/lib/a.js; not telemetry/lib/a.js.\n');
   assert.match(read(root, 'evals/model-apps/eval.js'), /require\('\.\.\/\.\.\/plugins\/model-apps\/engine\/support\/a\.js'\)/);
-  assert.equal(read(root, 'evals/model-apps/engine/recordings/r.jsonl'), FILES['evals/model-apps/engine/recordings/r.jsonl'], 'recordings are never rewritten');
+  assert.equal(read(root, 'evals/model-apps/engine/recordings/route-oracle/build/r.jsonl'), FILES['evals/model-apps/engine/recordings/route-oracle/build/r.jsonl'], 'a move never rewrites a recording');
   assert.equal(read(root, 'plugins/model-apps/scripts/tests/architecture-baselines/x.json'), FILES['plugins/model-apps/scripts/tests/architecture-baselines/x.json'], 'baselines are never rewritten');
   const left = there.residue.map((r) => `${r.file}:${r.line}`).sort();
-  assert.deepEqual(left, ['scripts/tests/a.test.js:4']);
+  // telemetry/lib/a.js is another module, but the scan cannot tell; it lists the line for a person to read, and changes nothing.
+  assert.deepEqual(left, ['docs/notes.md:1', 'scripts/tests/a.test.js:4']);
   assert.deepEqual(JSON.parse(read(root, 'plugins/model-apps/scripts/tests/fold-moves/U99.json')).moves, [['scripts/lib/a.js', 'engine/support/a.js']]);
 
   const back = mover.moveBatch(L, [['engine/support/a.js', 'scripts/lib/a.js']], { unit: 'U99', git: false });
@@ -131,6 +132,10 @@ test('--repoint rewrites what still names another unit\'s moved module, and a pc
   assert.match(read(root, 'plugins/model-apps/scripts/lib/b.js'), /require\('\.\.\/\.\.\/engine\/state\/a'\)/);
   assert.match(read(root, 'plugins/model-apps/docs/notes.md'), /See engine\/state\/a\.js/);
   assert.ok(!fs.existsSync(path.join(root, 'plugins', 'model-apps', 'scripts', 'lib', 'a.js')), 'the shim the relative pass reads through is gone');
+  const ran = [];
+  mover.integrate(L, { run: (args) => ran.push(args[0]) });
+  assert.equal(read(root, 'evals/model-apps/engine/recordings/route-oracle/build/r.jsonl'), '{"by":[["engine/state/a.js","f"]]}\n', 'integration writes the moves into the recordings');
+  assert.deepEqual(ran, [], 'the generators are not in the fixture, so none is run');
 
   const refused = mover.moveBatch(L, [['scripts/lib/c.js', 'engine/support/c.js']], { unit: 'U99', git: false });
   assert.equal(refused.ok, false);

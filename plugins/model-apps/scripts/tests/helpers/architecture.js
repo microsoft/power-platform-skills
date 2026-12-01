@@ -1124,13 +1124,22 @@ const HOST_NODE_SKIP_DIRS = new Set(['vendor', '_vendor-build', 'node_modules'])
 
 const mayRequireHostNode = (file) => file.startsWith('scripts/host/') || file.startsWith('scripts/tests/') || /^scripts\/[^/]+$/.test(file);
 
+// While the fold is in progress, a library module that is split into port-taking logic may stay at its library path as a thin
+// binding of that logic to Node, so its callers keep their API. That binding takes its ports from exactly one file,
+// scripts/host/node/ports.js (the one factory the units share), and only scripts/lib/ may do so: a hook or an engine file
+// requiring it is still reported, and so is a library module requiring any other adapter. Tied to FOLD_IN_PROGRESS and not
+// to the strict environment variable, because a binding is a legitimate state between units, not a number to lower; when
+// the last unit turns the fold off, every binding left is reported here.
+const HOST_NODE_PORTS = `${HOST_NODE_DIR}/ports.js`;
+const mayBindNodePorts = (file, target, folding = fold.FOLD_IN_PROGRESS) => folding && target === HOST_NODE_PORTS && file.startsWith('scripts/lib/');
+
 /**
  * Every route to scripts/host/node/ from a file that may not take one: anything outside scripts/host/, scripts/tests/ and
  * the entry scripts directly under scripts/ — a direct require of an adapter, or a require of a module of the allowed ring
  * from which an adapter is reachable through relative requires. Sorted by file, then line.
  * @returns {{ file: string, line: number, rule: string, message: string }[]}
  */
-function checkHostNodeImports(pluginRoot = PLUGIN_ROOT) {
+function checkHostNodeImports(pluginRoot = PLUGIN_ROOT, { folding = fold.FOLD_IN_PROGRESS } = {}) {
   const isAdapter = (file) => file === HOST_NODE_DIR || file.startsWith(`${HOST_NODE_DIR}/`);
   // An old path left by a module that moved into scripts/host/ is part of the ring, and only while it is nothing but the
   // re-export: the moment it holds code of its own, its require of the host module is reported like any other.
@@ -1176,6 +1185,7 @@ function checkHostNodeImports(pluginRoot = PLUGIN_ROOT) {
       if (inRing(file)) continue;
       for (const { spec, line, resolved, file: target } of relativeTargets(abs)) {
         if (isAdapter(target)) {
+          if (mayBindNodePorts(file, target, folding)) continue;
           violations.push({ file, line, rule: 'host-node', message: `requires '${spec}', a Node host adapter; take the port from the host that composes it (only scripts/host/, the entry scripts and tests choose an implementation)` });
           continue;
         }
