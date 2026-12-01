@@ -85,15 +85,35 @@ async function main() {
   // written), draws the document and its design gaps, and writes it through this process's files port: beside the spec, which is the
   // working directory the skill created in Phase 0, unless --out names another place.
   const input = { specFile: specArg.startsWith('@') ? specArg.slice(1) : specArg, ...(flags.out ? { out: flags.out } : {}), ...(flags.env ? { envUrl: flags.env } : {}) };
-  const engine = createNodeEngine({ env: process.env, environment: { readAppAccess: discoverAppAccess }, files: { ...createNodeStateFiles() } });
+  // The writes' own errors are marked, so a refused write (a link at the document's folder or name) is printed and exits 1 from here as it
+  // always was, even when main() is called in-process; anything else still rejects main().
+  const writeErrors = new WeakSet();
+  const marking = (write) => (...args) => {
+    try {
+      return write(...args);
+    } catch (err) {
+      if (err !== null && typeof err === 'object') writeErrors.add(err);
+      throw err;
+    }
+  };
+  const files = createNodeStateFiles();
+  const engine = createNodeEngine({ env: process.env, environment: { readAppAccess: discoverAppAccess }, files: { ...files, safeDir: marking(files.safeDir), writeSafe: marking(files.writeSafe) } });
   const envelope = await engine.run({ op: 'spec.writeDoc', input });
-  // A spec that cannot be read is the operation's refusal, printed in its own words; a write the files port refused (a link at the
-  // document's folder or name) or anything else that failed is thrown with its cause, which the catch below prints as it always has.
+  // A spec that cannot be read is the operation's refusal, printed in its own words; a write the files port refused is printed the same
+  // way; anything else that failed is thrown with its cause, which the catch below prints as it always has.
   if (!envelope.ok && envelope.error.code === 'SPEC_INVALID' && !('cause' in envelope.error)) {
     emitResult(false, new Error(envelope.error.message));
     return;
   }
-  if (!envelope.ok) rethrow(envelope);
+  if (!envelope.ok) {
+    try {
+      rethrow(envelope);
+    } catch (err) {
+      if (!writeErrors.has(err)) throw err;
+      emitResult(false, err instanceof Error ? err : new Error(String(err)));
+      return;
+    }
+  }
   emitResult(true, { ok: true, ...envelope.result });
 }
 
