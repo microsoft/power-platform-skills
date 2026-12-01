@@ -33,7 +33,7 @@ async function capturingStderr(run, { omit = [] } = {}) {
   }
 }
 
-const ENGINE = '../lib/tables/entity-provision.js';
+const ENGINE = '../../engine/features/tables/entity-provision.js';
 const golden = () => JSON.parse(fs.readFileSync(GOLDEN, 'utf8'));
 
 test('table provisioning sends, says and answers what the golden holds (Node, library module)', async () => {
@@ -52,6 +52,22 @@ test('the library module binds what a caller does not hand: the process\'s stder
   // A create meets no wait: the clock, timer and jitter the module binds itself give the run the golden pins.
   const create = await dataModelRun(lib, environment(), ticketSpec(), {}, (io) => ({ warn: (m) => io.warnings.push(String(m)) }));
   assert.equal(JSON.stringify(create), JSON.stringify(golden().dataModel.create));
+});
+
+// The same vectors made and judged INSIDE a hosted realm (the hosting worker's globals only): the engine's half runs from the engine
+// bundle with the helper's own seams, and reaches for nothing the worker does not offer.
+test('table provisioning sends, says and answers what the golden holds (bare V8)', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const hosted = createHostedRealm({
+    entries: { ep: 'features/tables/entity-provision.js' },
+    helpers: { vectors: 'entity-provision-vectors.js' },
+  });
+  const copy = createRealmCopy({ realm: hosted.realm });
+  const run = copy.toHost(hosted.helpers.vectors.entityProvisionVectors);
+  const vectors = await run(copy.toHost(hosted.engine.ep));
+  assert.equal(text(vectors), fs.readFileSync(GOLDEN, 'utf8'));
+  assert.deepEqual(hosted.trespass(), [], 'the module reached for nothing the hosting worker lacks');
 });
 
 // Every port a function names is refused by name, as a TypeError with code PORT_MISSING, before anything is read, sent or written.
