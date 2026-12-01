@@ -1703,8 +1703,8 @@ async function applyUpdate(op, ctx, result, known) {
   };
 
   // Every new child is created through the port, one record per child, nested so that the one push runs inside
-  // all of them: each record holds its id before the push, and each learns how the push ended. Its port key is
-  // `<root port key>|<slot>` and its identity names the parent's id, so a later run finds the same child.
+  // all of them: each record holds its id before the push, and each learns how the push ended. Its port key is `<root port key>|<slot>` and its identity names the parent's id, so a later run finds the same child. A level's view (its create's
+  // own, `inner`) composes with those around it: the push runs in every create's view.
   const level = async (index, view) => {
     if (index === created.length) return write(undefined, view);
     const { change, child } = created[index];
@@ -1716,8 +1716,6 @@ async function applyUpdate(op, ctx, result, known) {
         placeChild(change, child, childId);
         childIds[child.slot] = childId;
         handle.ids = { id, childIds: { ...childIds } };
-        // Each level's view (the create's own, `inner`) composes with the levels around it, never replaces them: the push
-        // runs inside every create of this update, as the nested ambient scopes did.
         return level(index + 1, view && inner ? (t) => inner(view(t)) : inner || view);
       });
     } catch (error) {
