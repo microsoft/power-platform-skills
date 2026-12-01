@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { checkEngineLayers, checkEngineGraph, checkHostNodeImports, HOST_NODE_FOLD_ALLOWED, measures } = require('./helpers/architecture');
+const { checkEngineLayers, checkEngineGraph, checkHostNodeImports, nodePortsFactoryShape, HOST_NODE_FOLD_ALLOWED, measures } = require('./helpers/architecture');
 
 function tree(files) {
   const root = makeTempDir('engine-layers-');
@@ -311,7 +311,9 @@ test('the shared Node ports factory is plain: one export, nodePorts, answering a
 });
 
 // The factory's key modules share one shape too, so a binding takes a key the same way whichever it is: ports/<key>.js exports one
-// function, `<key>Port`, answering a frozen port object; a key the factory composes is the same port it hands out.
+// function, `<key>Port`, answering a frozen port object; a key the factory composes is the same port it hands out. Both directions:
+// every key module has that shape, and every key nodePorts hands out is a line of its tables with its own module (nodePortsFactoryShape),
+// so a key written inline in ports.js, lazily or on request, fails here.
 test('each key module of the factory exports one function, <key>Port, answering a frozen port; a composed key is the factory\'s', () => {
   const dir = path.join(__dirname, '..', 'host', 'node', 'ports');
   const keys = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3));
@@ -319,6 +321,11 @@ test('each key module of the factory exports one function, <key>Port, answering 
   // What a key present only on request needs (ports.js GIVEN); every other key ignores it.
   const options = { languageReads: { load: () => ({}), request: async () => null } };
   const composed = require('../host/node/ports.js').nodePorts(options);
+  const shape = nodePortsFactoryShape(path.join(__dirname, '..', '..'));
+  assert.deepEqual(shape.findings, []);
+  for (const key of Object.keys(composed)) {
+    assert.ok(shape.keys.includes(key) && keys.includes(key), `nodePorts hands out ${key}: it must be a KEYS or GIVEN line with its module ports/${key}.js`);
+  }
   for (const key of keys) {
     const mod = require(path.join(dir, `${key}.js`));
     assert.deepEqual(Object.keys(mod).filter((n) => n.endsWith('Port')), [`${key}Port`], key);
@@ -326,6 +333,25 @@ test('each key module of the factory exports one function, <key>Port, answering 
     assert.ok(port && typeof port === 'object' && Object.isFrozen(port), `${key}Port answers a frozen port object`);
     if (key in composed) assert.deepEqual(Object.keys(port), Object.keys(composed[key]), `${key}: the factory's port has the same members`);
   }
+});
+
+test('planted: a key written in the factory itself — an adapter required there, an inline port, a line without its module — is reported', () => {
+  const factory = (keys, given = '', head = '') => `'use strict';\n${head}const KEYS = Object.freeze({\n${keys}});\n${given}module.exports = {};\n`;
+  const good = "  clock: () => require('./ports/clock.js').clockPort(),\n  // a comment line\n\n";
+  const shapeOf = (text, extra = {}) => nodePortsFactoryShape(tree({ 'scripts/host/node/ports.js': text, 'scripts/host/node/ports/clock.js': '', ...extra }));
+  assert.deepEqual(shapeOf(factory(good)), { keys: ['clock'], findings: [] });
+  const given = "const GIVEN = Object.freeze({\n  languages: (o) => (o.languageReads === undefined ? undefined : require('./ports/languages.js').languagesPort(o)),\n});\n";
+  assert.deepEqual(shapeOf(factory(good, given), { 'scripts/host/node/ports/languages.js': '' }), { keys: ['clock', 'languages'], findings: [] });
+  const planted = {
+    'an adapter required at the top (the old shape)': [factory(good, '', "const { createNodeFoo } = require('./foo.js');\n"), /requires \.\/foo\.js/],
+    'a lazy KEYS line over an adapter': [factory(`${good}  foo: () => require('./foo.js').createNodeFoo(),\n`), /requires \.\/foo\.js[\s\S]*KEYS\.foo does not make its port/],
+    'an inline port with no require': [factory(`${good}  foo: () => Object.freeze({ now: () => Date.now() }),\n`), /KEYS\.foo does not make its port[\s\S]*KEYS\.foo has no module/],
+    'a GIVEN line over an adapter': [factory(good, "const GIVEN = Object.freeze({\n  foo: (o) => (o.fooReads === undefined ? undefined : require('./foo.js').createNodeFoo(o.fooReads)),\n});\n"), /requires \.\/foo\.js[\s\S]*GIVEN\.foo does not make its port[\s\S]*GIVEN\.foo has no module/],
+    'a key made from another key\'s module': [factory(`${good}  foo: () => require('./ports/clock.js').clockPort(),\n`), /KEYS\.foo does not make its port[\s\S]*KEYS\.foo has no module/],
+    'a line that is not one key': [factory(`${good}  ...require('./ports/clock.js'),\n`), /is not one line of <key>/],
+    'no KEYS table': ["'use strict';\nmodule.exports = { nodePorts: () => ({ clock: require('./ports/clock.js').clockPort() }) };\n", /has no KEYS table/],
+  };
+  for (const [what, [text, finding]] of Object.entries(planted)) assert.match(shapeOf(text).findings.join('\n'), finding, what);
 });
 
 test('planted: a literal module.require of scripts/host/node/ is reported like require; another object\'s .require is not', () => {

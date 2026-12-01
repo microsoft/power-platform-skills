@@ -7502,8 +7502,9 @@ node scripts/tests/helpers/move-module.js --integrate   # integrator only; then 
 
 The tool rewrites a reference only from a base it can prove and lists the rest (a bare `'lib/x.js'` in a table or
 label included) for a hand edit; in product code a listed line refuses the move unless `--force`. The tiers a destination must fit, the binding a split module may leave at its library path
-(`scripts/host/node/ports.js`) and every relaxation are in `docs/architecture/guardrails.md`, "Folding the writer
-into the engine".
+(`scripts/host/node/ports.js` or one of its key modules `scripts/host/node/ports/<key>.js`) and every relaxation are
+in `docs/architecture/guardrails.md`, "Folding the writer into the engine"; how a Node port key is added is there too,
+"Adding a Node port key".
 
 ### Test stamps
 
