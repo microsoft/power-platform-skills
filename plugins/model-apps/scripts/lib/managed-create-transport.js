@@ -36,11 +36,11 @@
 const crypto = require('node:crypto');
 const { ambient } = require('../host/ambient-context.js');
 const { Lifetime, gateFacet, missingScope, liveAfterMark } = require('./run-scope-gates.js');
+const { MISMATCH, CREATE_SET_FACET, openCreateSet, closeCreateSet, createSetFacets } = require('./managed-create-set-scope.js');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { apiPath } = require('./workflow-effect-context.js');
 const { MAX_BATCH_PARTS, ROLES: BATCH_ROLES, batchConfig, parseCustomApiChangeset, constituentFault, readChangesetAnswer } = require('./managed-create-batch.js');
 
-const MISMATCH = 'managed-create-request-mismatch';
 const HEX64 = /^[0-9a-f]{64}$/;
 const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_@.]{0,127}$/;
 // The create set in force. runWithManagedCreateSet opens it around an SDK operation of the shared SDK, so it follows that
@@ -48,7 +48,6 @@ const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_@.]{0,127}$/;
 // (managedCreateSetFacets). Strict precedence (lib/run-scope-gates.js): a scoped request is judged by its own set only
 // (none: inert, as outside every set); the ambient set decides only a request that carries no scope.
 const als = new ambient.Store();
-const CREATE_SET_FACET = 'managedCreateSet';
 // The set a request is judged in. A scoped mutation that names no set while it runs inside an ambient one is refused unsent
 // (lib/run-scope-gates.js `missing`): judged as outside every set it would leave unscreened by the set its operation runs.
 const setOf = (carried, method) => {
@@ -541,7 +540,7 @@ function createDeferredManagedCreateGate() {
  * request it left running is refused after that, and an answer that arrives after it is not read.
  */
 async function runWithManagedCreateSet(set, fn) {
-  const scope = openCreateSet(set, 'runWithManagedCreateSet', typeof fn === 'function');
+  const scope = openCreateSet(set, 'runWithManagedCreateSet', typeof fn === 'function', batchConfig);
   let value;
   let error = null;
   try {
@@ -552,37 +551,8 @@ async function runWithManagedCreateSet(set, fn) {
   return { value, error, ...closeCreateSet(scope) };
 }
 
-// The scope of one create set (runWithManagedCreateSet's `set`, checked as `who` checks it; `fnOk`: its operation's check).
-function openCreateSet(set, who, fnOk = true) {
-  if (!set || typeof set.classify !== 'function' || !Array.isArray(set.entries) || set.entries.length === 0) throw new TypeError(`${who} needs the set's entries and its classifier`);
-  if (!fnOk) throw new TypeError(`${who} needs the operation to run`);
-  const batch = set.batch === undefined || set.batch === null ? null : batchConfig(set.batch);
-  const entries = new Map();
-  for (const e of set.entries) {
-    if (!e || typeof e.token !== 'string' || entries.has(e.token)) throw new TypeError(`${who} entries are distinct { token, epoch }`);
-    entries.set(e.token, { token: e.token, epoch: e.epoch === undefined ? null : e.epoch });
-  }
-  return {
-    store: set.store || null, entries, classify: set.classify, deleteCode: set.deleteCode || MISMATCH, label: set.label || 'create set', batch,
-    sent: new Set(), facts: [], errors: [], handles: [], closed: false,
-  };
-}
-
-// Close the set once its operation has settled (a later request of it is refused unsent). A request dispatched and never
-// answered by then may still be applied: an unknown fact, never silence a later check could read as success.
-function closeCreateSet(scope) {
-  const open = !scope.closed;
-  scope.closed = true;
-  if (open) for (const pending of scope.handles) scope.facts.push(...pending());
-  return { localError: scope.errors[0] || null, facts: scope.facts.slice() };
-}
-
-// runWithManagedCreateSet's explicit form, `set` without `fn`: `facets` for a run's view (scopedClient), whose every request
-// is screened in this set, and `end()` when the operation settles, even by throw: closes it, answers `{ localError, facts }`.
-function managedCreateSetFacets(set) {
-  const scope = Lifetime.open(openCreateSet(set, 'managedCreateSetFacets'));
-  return Object.freeze({ facets: Object.freeze({ [CREATE_SET_FACET]: scope }), end: () => { Lifetime.end(scope); return closeCreateSet(scope); } });
-}
+// The scope's lifecycle (open, close, a run's facet) is in managed-create-set-scope.js.
+const managedCreateSetFacets = (set) => createSetFacets(set, batchConfig);
 
 /** Is the caller inside a protected create-set scope? */
 function inManagedCreateSet() {
