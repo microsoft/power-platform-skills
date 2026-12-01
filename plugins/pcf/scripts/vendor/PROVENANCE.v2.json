@@ -1,5 +1,5 @@
 {
-  "commit": "176560a0dc0ffa015d4864875b48675c9af81c12",
+  "commit": "a8e6f5bd24497e08799ef0cce2f41d67f13b8934",
   "dirtySdkPackage": 0,
   "libBuiltAt": "2026-11-27T23:26:57.895Z",
   "newestSrcAt": "2026-12-01T01:20:44.514Z",
@@ -8,7 +8,7 @@
   "nostub": false,
   "esbuildVersion": "0.28.1",
   "nodeVersion": "v24.21.0",
-  "builtAt": "2026-12-01T01:43:30.833Z",
+  "builtAt": "2026-12-01T08:00:05.974Z",
   "thirdPartyPackages": {
     "@xmldom/xmldom": "0.8.15",
     "compare-versions": "3.4.0",
