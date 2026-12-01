@@ -26,6 +26,10 @@
 //     [--connection-refs <logicalName1,logicalName2>]
 //
 // Output: { "ok": true, "added": [...] }
+//
+// The rules — which ids are refused, what is read before anything is written, the order of the writes — are the solution.addPage
+// operation's (engine/operations/solution-add-page.js), run through the engine. This is its command line: the arguments, the
+// environment port over this host's Dataverse transport, and the printing.
 
 const {
   dataverseRequest,
@@ -34,52 +38,34 @@ const {
   validateFlags,
   emitResult,
 } = require('./lib/dataverse-auth');
-const { odataLit } = require('./lib/odata');
-const { FORM_GUID_RE } = require('./lib/app-spec');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { UXAGENTPROJECT_LOGICAL_NAME, PAGE_ADD_REQUIRED_COMPONENTS, componentTypePath, componentTypeOf } = require('../engine/features/pages/solution.js');
-const APPMODULE_COMPONENT_TYPE = 80;
-const CONNECTION_REFERENCE_LOGICAL_NAME = 'connectionreference';
+const { createNodeEngine } = require('./host/engine-node-core.js');
+const addPage = require('../engine/operations/solution-add-page.js');
+const { UXAGENTPROJECT_LOGICAL_NAME } = require('../engine/features/pages/solution.js');
 
-async function addComponent(envUrl, solutionUniqueName, componentId, componentType, addRequired) {
-  const body = {
-    ComponentId: componentId,
-    ComponentType: componentType,
-    SolutionUniqueName: solutionUniqueName,
-    AddRequiredComponents: addRequired,
+const { APPMODULE_COMPONENT_TYPE, CONNECTION_REFERENCE_LOGICAL_NAME } = addPage;
+
+// The operation's environment port on this host: a Web API request with the Azure CLI token, and the host's explanation of a reply
+// that is not a success (a 401 names the Azure CLI identity it was refused for).
+function nodeEnvironment(envUrl) {
+  return {
+    request: ({ method, path, body }) => dataverseRequest(envUrl, method, path, body, nodeTransport(envUrl)),
+    ensureOk,
   };
-  const res = await dataverseRequest(envUrl, 'POST', 'AddSolutionComponent', body, nodeTransport(envUrl));
-  ensureOk(res, `Add component ${componentId} (type ${componentType}) to ${solutionUniqueName}`);
 }
 
 async function resolveEntityComponentType(envUrl, logicalName) {
-  const res = await dataverseRequest(envUrl, 'GET', componentTypePath(logicalName), null, nodeTransport(envUrl));
-  ensureOk(res, `Resolve component type for ${logicalName}`);
-  return componentTypeOf(res.data, logicalName);
+  return addPage.readComponentType(nodeEnvironment(envUrl), logicalName);
 }
 
 async function resolveConnectionReferences(envUrl, refs) {
-  const resolved = [];
-  for (const logicalName of refs) {
-    const query =
-      `connectionreferences?$filter=connectionreferencelogicalname eq '${odataLit(logicalName)}'` +
-      '&$select=connectionreferenceid&$top=1';
-    const lookup = await dataverseRequest(envUrl, 'GET', query, null, nodeTransport(envUrl));
-    ensureOk(lookup, `Lookup connection reference ${logicalName}`);
-    const id = lookup.data?.value?.[0]?.connectionreferenceid;
-    if (!id) throw new Error(`Connection reference '${logicalName}' not found in env`);
-    // The id becomes the ComponentId of a write, so it is held to the same GUID rule as the ids on the
-    // command line — and, like them, before anything is written: a bad reply refused here leaves the
-    // solution untouched, where one refused at its own AddSolutionComponent would follow the app and pages.
-    // A damaged or unexpected reply can carry a number, an object or a braced/padded string, so the type
-    // is checked too, not only the pattern.
-    if (typeof id !== 'string' || !FORM_GUID_RE.test(id)) {
-      throw new Error(`Connection reference '${logicalName}' has a connectionreferenceid that is not a GUID (${JSON.stringify(id).slice(0, 80)}).`);
-    }
-    resolved.push({ logicalName, id });
-  }
-  return resolved;
+  return addPage.readConnectionReferences(nodeEnvironment(envUrl), refs);
+}
+
+// A comma-joined list, as the command line takes it: blanks around an entry and empty entries dropped.
+function listOf(value) {
+  return (value || '').split(',').map((s) => s.trim()).filter(Boolean);
 }
 
 async function main() {
@@ -103,84 +89,19 @@ async function main() {
     process.exit(1);
   }
   const [envUrl, solutionUniqueName, appId] = positional;
-  const added = [];
-
-  // Parsed BEFORE the first mutation so lookup failures refuse the whole run rather
-  // than leaving a half-packaged solution (app + pages added, refs missing). A repeated
-  // entry (in any letter case) is dropped: adding the same component twice is a wasted write.
-  const unique = (list) => {
-    const seen = new Set();
-    return list.filter((v) => {
-      const key = v.toLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  };
-  const refs = unique((flags['connection-refs'] || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean));
-  const pageIds = unique((flags['page-ids'] || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean));
-  // Every id must be a GUID before anything is read or written. A malformed page id used to reach
-  // Dataverse only at its own AddSolutionComponent — after the app had been added — so the run failed
-  // with the solution holding the app but not its page.
-  const malformed = [
-    ...(appId === undefined || FORM_GUID_RE.test(appId) ? [] : [`app id '${appId}'`]),
-    ...pageIds.filter((id) => !FORM_GUID_RE.test(id)).map((id) => `page id '${id}'`),
-  ];
-  if (malformed.length) {
-    emitResult(false, new Error(`Not a GUID: ${malformed.join(', ')}. Nothing was added to ${solutionUniqueName}.`));
+  const engine = createNodeEngine({ env: process.env, capabilities: ['environment'], environment: nodeEnvironment(envUrl) });
+  // An omitted app id is undefined, which the engine's request encoding leaves out.
+  const answer = await engine.run({
+    op: 'solution.addPage',
+    input: { solutionUniqueName, appId, pageIds: listOf(flags['page-ids']), connectionRefs: listOf(flags['connection-refs']) },
+  });
+  if (answer.ok) {
+    emitResult(true, { ok: true, added: answer.result.added });
     return;
   }
-  // A list that holds only separators (`--page-ids ,`) names nothing, and with no app that is a run with nothing to do: said, not reported as done.
-  if (appId === undefined && !pageIds.length && !refs.length) {
-    emitResult(false, new Error(`Nothing to add: name an app, --page-ids or --connection-refs. Nothing was added to ${solutionUniqueName}.`));
-    return;
-  }
-  try {
-    // ObjectTypeCode for custom tables is allocated per environment. Resolve both
-    // types before the first AddSolutionComponent so a metadata failure leaves the
-    // target solution untouched instead of half-packaged.
-    const pageComponentType = pageIds.length
-      ? await resolveEntityComponentType(envUrl, UXAGENTPROJECT_LOGICAL_NAME)
-      : null;
-    const connectionReferenceComponentType = refs.length
-      ? await resolveEntityComponentType(envUrl, CONNECTION_REFERENCE_LOGICAL_NAME)
-      : null;
-    const resolvedConnectionRefs = refs.length
-      ? await resolveConnectionReferences(envUrl, refs)
-      : [];
-
-    // The appmodule (type 80) with AddRequiredComponents=true pulls the sitemap and
-    // appmodulecomponent, but NOT the GenPage — the page is added explicitly below. When an app is
-    // named it goes first, so a run that stops part-way never leaves pages in the solution without
-    // the app whose navigation opens them.
-    if (appId !== undefined) {
-      await addComponent(envUrl, solutionUniqueName, appId, APPMODULE_COMPONENT_TYPE, true);
-      added.push({ type: 'appmodule', id: appId });
-    }
-
-    // Add each GenPage (uxagentproject) explicitly. AddRequiredComponents
-    // pulls its uxagentprojectfile rows — including config.json with the
-    // connectorBindings that must travel with the page.
-    for (const pageId of pageIds) {
-      await addComponent(envUrl, solutionUniqueName, pageId, pageComponentType, PAGE_ADD_REQUIRED_COMPONENTS);
-      added.push({ type: 'uxagentproject', id: pageId });
-    }
-
-    for (const { logicalName, id } of resolvedConnectionRefs) {
-      await addComponent(envUrl, solutionUniqueName, id, connectionReferenceComponentType, false);
-      added.push({ type: 'connectionreference', logicalName, id });
-    }
-
-    emitResult(true, { ok: true, added });
-  } catch (e) {
-    emitResult(false, e);
-  }
+  // A refusal is the operation's words; a failed read or write is the error it threw (the local engine keeps it whole as the
+  // envelope's `cause`, and gives no token source, so no redaction scope rewrites it), printed as it always was.
+  emitResult(false, 'cause' in answer.error ? answer.error.cause : new Error(answer.error.message));
 }
 
 // Only run when invoked directly as a CLI; requiring the module (e.g. from tests)

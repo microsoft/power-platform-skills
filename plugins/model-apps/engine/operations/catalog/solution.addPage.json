@@ -1,0 +1,17 @@
+{
+  "id": "solution.addPage",
+  "order": 300,
+  "module": "solution-add-page.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "solution.addPage": "on"
+  },
+  "hosting": {
+    "solution.addPage": "on"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {}
+  }
+}

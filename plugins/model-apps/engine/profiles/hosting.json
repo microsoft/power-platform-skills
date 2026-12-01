@@ -17,7 +17,9 @@
     "data.plan": "on",
     "data.add": "on",
     "solution.provision": "on",
-    "app.list": "on"
+    "app.list": "on",
+    "solution.addPage": "on",
+    "dataverse.request": "on"
   },
   "features": {
     "schemaVersion": "on",

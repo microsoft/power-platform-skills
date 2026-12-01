@@ -158,6 +158,21 @@ const name = (script) => `page-write-pins-${script.replace(/\.js$/, '')}.json`;
 // The data-fix runs' ids and digests travel in URLs and bodies too; the recorder renames GUIDs, so only a digest is left to replace.
 const normalizeRequests = (requests) => JSON.parse(JSON.stringify(requests).replace(/\b[0-9a-f]{64}\b/g, '<digest>'));
 
+// The one intended difference from the pins, which keep what the scripts did before they became engine operations. dataverse-request's
+// guards (a Dataverse origin, a path under the Web API root) are now the dataverse.request operation's, checked before its port is
+// called; before, they were checked inside lib/dataverse-auth.js dataverseRequest, so the recorder saw that function entered. Nothing
+// reached the wire or the Azure CLI in either version — the pinned entry is the in-process function call, never an http, client or az
+// one — and what is printed, the exit code and the files are still compared whole. Only for these runs is that one function-call
+// entry left out of what is expected, and the run must then record no request of any kind.
+const GUARD_IN_OPERATION = { 'dataverse-request.js': new Set(['contract/bad-env', 'pin/bad-env-with-path', 'pin/path-escapes-plain', 'pin/path-escapes-root']) };
+function expectedOf(script, id, pinned) {
+  if (!(GUARD_IN_OPERATION[script] || new Set()).has(id)) return pinned;
+  // A pin recorded again after the change already holds no request for these runs; one recorded before holds just the function call.
+  const before = pinned.requests.length === 1 && pinned.requests[0].via === 'dataverseRequest';
+  assert.ok(before || pinned.requests.length === 0, `${id}: a refused request pinned more than the one function call`);
+  return { ...pinned, requests: [] };
+}
+
 let recorded;
 function all() {
   if (recorded) return recorded;
@@ -193,6 +208,7 @@ for (const script of ['genpage.js', 'genpage-upload.js', 'add-page-to-solution.j
     const problems = [];
     for (const id of new Set([...Object.keys(expected), ...Object.keys(records)])) {
       if (!(id in records) || !(id in expected)) { problems.push(`${id}: ${id in records ? 'new' : 'no longer run'}`); continue; }
+      expected[id] = expectedOf(script, id, expected[id]);
       for (const field of ['argv', 'exit', 'stdout', 'stderr', 'files', 'requests']) {
         if (JSON.stringify(expected[id][field]) === JSON.stringify(records[id][field])) continue;
         if (field === 'requests' && Array.isArray(expected[id].requests) && Array.isArray(records[id].requests)) {
