@@ -7,7 +7,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadCli } = require('./cli-harness.js');
-const { seamRequires } = require('./old-route-seam.js');
 
 const SCRIPTS = path.join(__dirname, '..', '..');
 const realHttp = require(path.join(SCRIPTS, 'lib', 'sdk-http-client.js'));
@@ -32,12 +31,10 @@ const TOKEN = 'fake-token-0123456789abcdef';
  */
 async function runEntry(script, { argv, request, requires = {}, env = {}, auth: authOverrides = {}, deps, enter, until }) {
   const auth = loadCli(path.join(SCRIPTS, 'lib', 'dataverse-auth.js'));
-  // The build runs on the host its invocation chooses, or on the old route seam when the test file opted into it (or the caller's
-  // `requires` put it there: helpers/old-route-seam.js oldRouteSeam). Off the seam the hosts' own sends reach `request` too
-  // (engineRouteOver), unless the caller names a host module of its own.
-  const seam = script === 'build-model-app.js' ? seamRequires() : {};
+  // The build runs on the host its invocation chooses, and the hosts' own sends reach `request` too (engineRouteOver), unless the
+  // caller names a host module of its own.
   const ownHost = ['./host/build-host-select.js', './host/engine-build-host.js', './host/build-plan-host.js'].some((name) => Object.hasOwn(requires, name));
-  const route = script === 'build-model-app.js' && !Object.keys(seam).length && !ownHost ? engineRouteOver(request) : null;
+  const route = script === 'build-model-app.js' && !ownHost ? engineRouteOver(request) : null;
   const cli = loadCli(path.join(SCRIPTS, script), {
     argv,
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', ...env },
@@ -45,7 +42,6 @@ async function runEntry(script, { argv, request, requires = {}, env = {}, auth: 
       './lib/dataverse-auth.js': { ...auth.exports, ...authOverrides },
       './host/node-transport.js': { nodeTransport: () => ({ request }), processSocket: unsuppliedSocket },
       './lib/sdk-http-client.js': { ...realHttp, createAzHttpClient: (environment, options = {}) => realHttp.createAzHttpClient(environment, { ...options, getToken: () => TOKEN, sleep: async () => {} }) },
-      ...seam,
       ...(route ? route.requires : {}),
       ...requires,
     },
@@ -87,15 +83,15 @@ async function runEntry(script, { argv, request, requires = {}, env = {}, auth: 
   // a sandboxed process of its own; `null` means neither exited, which is the command line's exit code 0.
   const exitCode = cli.exitCode !== null ? cli.exitCode : auth.exitCode;
   return { exitCode, thrown, payload, stdout, stderr: cli.stderrText() + auth.stderrText(), processStderr, ...(until === undefined ? {} : { pending }),
-    // `engineHost`: whether the build reached the engine host's parts; null when the route is not this helper's (another entry, the
-    // old route seam, a caller's own host module).
+    // `engineHost`: whether the build reached the engine host's parts; null when the route is not this helper's (another entry, a
+    // caller's own host module).
     engineHost: route ? route.reached() : null, ...(route && pending ? { release: () => route.close() } : {}) };
 }
 
 const isExit = (error) => Boolean(error) && typeof error.exitCode === 'number';
 
 // The build's hosts send on a socket they take themselves (host/build-write-parts.js, host/build-plan-host.js: processSocket), not on
-// the entry's transport replaced above, so a run off the old route seam loads each host over an in-memory https agent
+// the entry's transport replaced above, so a build run loads each host over an in-memory https agent
 // (helpers/in-memory-https.js) answered by the same `request`: a ClientRequest, its framing and the adapter's evidence stay the
 // product's own, and a lost answer (`{ error, code }`) is the connection dropped with none. The parts read their tokens from the
 // real lib/dataverse-auth.js, which answers TOKEN meanwhile; Node's global agent refuses every connection, so a send that ignored the

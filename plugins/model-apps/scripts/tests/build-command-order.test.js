@@ -17,8 +17,6 @@ const pages = require('../lib/genpage-sdk.js');
 const maker = require('../lib/maker-sdk.js');
 const http = require('../lib/sdk-http-client.js');
 const { TOKEN } = require('./helpers/reach-cli.js');
-const { useOldRouteSeam } = require('./helpers/old-route-seam.js');
-useOldRouteSeam('on the engine host its first failure is: today implicit inline page verify awaits its reader disposal before closing the journal and disposing the SDKs');
 
 function pageSpec() {
   const app = spec();
