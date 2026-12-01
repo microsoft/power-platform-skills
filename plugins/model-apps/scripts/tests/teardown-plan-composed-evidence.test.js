@@ -27,7 +27,9 @@ const { createNodeClock } = require('../host/node/clock.js');
 
 const PAGES_STEP = 'generative pages proven for this app';
 // The kitchen-sink app's page, as the oracle's seeded GUID stream makes it (scripts/tests/golden/teardown-plan-oracle/pages.json).
-const PAGE = '00000000-0000-4000-8000-000000000b44';
+// The kitchen page's id in the seeded GUID stream (helpers/download-oracle.js): b41 since the SDK derives a new dashboard tile's cell and
+// control ids instead of minting them, three fewer GUIDs before it.
+const PAGE = '00000000-0000-4000-8000-000000000b41';
 const PAGE_NAME = 'Kitchen Page';
 // Pages no environment holds: one a teardown receipt names, one a pending creation names.
 const GONE = '55555555-0000-4000-8000-000000000001';
