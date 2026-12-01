@@ -10,8 +10,9 @@ const assert = require('node:assert/strict');
 const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
 const record = require('./fold-moves/U10.json');
 
-// Engine halves of the unit that no move or split names: the page-views port and the resolver that gained its entry checks.
-const ALSO = ['engine/ports/page-views.js', 'engine/features/pages/pageref-resolver.js'];
+// Engine halves of the unit that no move or split names: the page-views port, the resolver that gained its entry checks, and the parts
+// moved out of two engine halves to bring their files' line counts down.
+const ALSO = ['engine/ports/page-views.js', 'engine/features/pages/pageref-resolver.js', 'engine/features/pages/page-scroll-syntax.js', 'engine/features/pages/plan-headings.js', 'engine/features/pages/lookup-evidence.js'];
 const MODULES = [...new Set([
   ...record.moves.map(([, to]) => to),
   ...Object.values(record.splits).flat().filter((file) => file.startsWith('engine/')),

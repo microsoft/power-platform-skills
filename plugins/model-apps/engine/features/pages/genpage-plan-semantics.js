@@ -26,6 +26,8 @@
 const { normalizePath } = require('../../support/logical-path.js');
 const { planSection } = require('./plan-sections.js');
 const { requirePorts } = require('../../support/required-ports.js');
+const { heading, sectionsAt, blocksAt } = require('./plan-headings.js');
+const { lookupEvidenceProblems } = require('./lookup-evidence.js');
 
 // Options that are not an object (`null` included) hand in no ports, so the entry's port check refuses them by name rather than the
 // destructuring failing first with a TypeError that names nothing.
@@ -56,47 +58,6 @@ function problem(code, message) {
 // What a value is compared as: NFC, every run of whitespace one space, trimmed. Case and wording are kept.
 function normalizeValue(value) {
   return String(value ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
-}
-
-// An ATX heading: `### A1 — Opportunity relationship` → { level: 3, title: 'A1 — Opportunity relationship' }.
-function heading(line) {
-  const match = /^(#{1,6})[ \t]+(.*?)[ \t]*$/.exec(line);
-  return match && match[2] ? { level: match[1].length, title: match[2] } : null;
-}
-
-// Every heading of exactly `level` among `lines`, each with its body: the lines up to the next heading at `level` or shallower.
-function sectionsAt(lines, level) {
-  const out = [];
-  for (let i = 0; i < lines.length; i += 1) {
-    const found = heading(lines[i]);
-    if (!found || found.level !== level) continue;
-    let end = i + 1;
-    while (end < lines.length) {
-      const next = heading(lines[end]);
-      if (next && next.level <= level) break;
-      end += 1;
-    }
-    out.push({ title: found.title, index: i, body: lines.slice(i + 1, end) });
-  }
-  return out;
-}
-
-// A bounded body split at its headings of `level`: { lead, blocks: [{ title, body }] }. A heading of any other level stays in the
-// body it falls in, where the grammar refuses it.
-function blocksAt(lines, level) {
-  const lead = [];
-  const blocks = [];
-  let current = null;
-  for (const line of lines) {
-    const found = heading(line);
-    if (found && found.level === level) {
-      current = { title: found.title, body: [] };
-      blocks.push(current);
-      continue;
-    }
-    (current ? current.body : lead).push(line);
-  }
-  return { lead, blocks };
 }
 
 const meaningful = (lines) => lines.map((line) => line.trim()).filter(Boolean);
@@ -617,43 +578,6 @@ function compareSemantics(approvedRead, writtenRead, options) {
       }
       const pathsOf = (record) => record.lookups.paths.filter((entry) => `${entry.table}.${entry.column}` === key);
       if (!(promoted && promotions) && !same(pathsOf(a), pathsOf(w))) out.push(`${file} Lookup metadata: the paths of ${key} changed`);
-    }
-  }
-  return out;
-}
-
-// Checks every `observed` lookup of the written plan against the successful JSON answer of scripts/get-lookup-metadata.js:
-//   { "ok": true, "tables": [ { "logicalName": "opportunity", "lookups": [ { "column": "customerid", "readProperty": "_customerid_value",
-//     "targets": ["account", "contact"], "paths": [ { "target": "account", "navigationProperty": "customerid_account",
-//     "referencedKey": "accountid" } ], "sharedPaths": [ … ] } ] } ] }
-// The column must be a lookup of that table with the same read property and the SAME COMPLETE target set, and every path the plan
-// records must be one of the concrete paths read (a shared path such as Owner's `ownerid` is not a target discriminator). A bare
-// `observed` claim with no such answer, a failed answer, or any mismatch is a problem: no network I/O happens here.
-function lookupEvidenceProblems(writtenRead, evidence) {
-  const fail = (message) => problem('invalid-lookup-metadata', message);
-  if (!evidence || typeof evidence !== 'object' || evidence.ok !== true || !Array.isArray(evidence.tables)) {
-    return [fail('the lookup metadata evidence is not a successful get-lookup-metadata.js answer ({ "ok": true, "tables": [...] })')];
-  }
-  const tables = new Map(evidence.tables.filter((table) => table && typeof table.logicalName === 'string').map((table) => [table.logicalName, table]));
-  const out = [];
-  for (const [file, page] of writtenRead.pages) {
-    if (!page.lookups || page.lookups.sentinel) continue;
-    for (const row of page.lookups.rows.values()) {
-      if (row.state !== 'observed') continue;
-      const label = `${file} ${row.table}.${row.column}`;
-      const table = tables.get(row.table);
-      const lookup = table && Array.isArray(table.lookups) ? table.lookups.find((entry) => entry && entry.column === row.column) : null;
-      if (!lookup) { out.push(fail(`${label}: the lookup metadata evidence has no such lookup`)); continue; }
-      if (lookup.readProperty !== row.readProperty) out.push(fail(`${label}: the evidence reads it as ${lookup.readProperty}, the plan as ${row.readProperty}`));
-      const read = Array.isArray(lookup.targets) ? [...lookup.targets].sort() : [];
-      if (!same(read, [...row.targets].sort())) out.push(fail(`${label}: the plan's targets (${row.targets.join(', ')}) are not the complete set read (${read.join(', ')})`));
-      for (const entry of page.lookups.paths.values()) {
-        if (entry.table !== row.table || entry.column !== row.column) continue;
-        const measured = (Array.isArray(lookup.paths) ? lookup.paths : []).find((candidate) => candidate && candidate.target === entry.target);
-        if (!measured || measured.navigationProperty !== entry.navigation || measured.referencedKey !== entry.key) {
-          out.push(fail(`${label} → ${entry.target}: the path ${entry.navigation} / ${entry.key} is not a concrete path the evidence read`));
-        }
-      }
     }
   }
   return out;
