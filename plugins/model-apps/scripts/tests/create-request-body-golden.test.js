@@ -62,3 +62,46 @@ test('a host that hands no url parse or no throwaway opener is refused by name b
   }
   assert.deepStrictEqual(opened, []);
 });
+
+// Each port, and the one method of the url port the capture calls, is read once when the readers are made: a port object
+// backed by getters, or one that changes between reads, cannot pass the check and then hand the run something else after a
+// throwaway SDK was opened or a draft pushed.
+test('each port and the url parse are read once, when the readers are made, and never again while a body is worked out', async () => {
+  const { createRequestBodies } = require('../../engine/managed/create-request-body.js');
+  const { parse } = require('../host/node/url.js');
+  const reads = { url: 0, parse: 0, throwawaySdk: 0 };
+  const stale = () => { throw new Error('a port was read again'); };
+  const urlPort = { get parse() { reads.parse += 1; return reads.parse === 1 ? parse : stale; } };
+  const ports = {
+    get url() { reads.url += 1; return reads.url === 1 ? urlPort : null; },
+    get throwawaySdk() { reads.throwawaySdk += 1; return reads.throwawaySdk === 1 ? throwawaySdk : stale; },
+  };
+  let withThrowawaySdk = null;
+  function throwawaySdk() { return { withThrowawaySdk }; }
+  const bodies = createRequestBodies(ports);
+  assert.deepStrictEqual(reads, { url: 1, parse: 1, throwawaySdk: 1 });
+  const once = await withStandIn(async (expectedWith) => {
+    const answers = await V.createBodyAnswers({
+      expectedWith: (w) => { expectedWith(w); withThrowawaySdk = w; return bodies.expectedCreateBody; },
+      captureCreateBody: bodies.captureCreateBody,
+      expectedCreateBody: bodies.expectedCreateBody,
+    });
+    return answers;
+  });
+  assert.deepStrictEqual(reads, { url: 1, parse: 1, throwawaySdk: 1 });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(once)), GOLDEN.answers);
+});
+
+test('a null port, or one whose getter throws, is refused by name as a missing one', () => {
+  const { createRequestBodies } = require('../../engine/managed/create-request-body.js');
+  const throws = () => { throw new Error('unreadable'); };
+  const cases = [
+    [null, ['url.parse', 'throwawaySdk']],
+    [{ url: null, throwawaySdk: null }, ['url.parse', 'throwawaySdk']],
+    [{ get url() { return throws(); }, throwawaySdk() {} }, ['url.parse']],
+    [{ url: { get parse() { return throws(); } }, throwawaySdk() {} }, ['url.parse']],
+  ];
+  for (const [ports, missing] of cases) {
+    assert.throws(() => createRequestBodies(ports), (e) => e instanceof TypeError && e.code === 'PORT_MISSING' && assert.deepStrictEqual([...e.ports], missing) === undefined);
+  }
+});
