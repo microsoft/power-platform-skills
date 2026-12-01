@@ -365,3 +365,14 @@ test('a newly authored plan must carry every part; an older one is not asked to'
   assert.deepEqual(semantics.writtenSemanticsProblems(written({ assumptions: 'No assumptions.', decisions: 'None.', lookups: 'None.' }), { require: true }), []);
   assert.deepEqual(semantics.writtenSemanticsProblems(written(), { require: true }), []);
 });
+
+// A page file is keyed by its path.posix-normalized spelling (`./a.tsx` is `a.tsx`). The engine's logical-path arithmetic must
+// answer what Node's path.posix.normalize answers for every spelling a plan's page file can take, so the keys do not change when the
+// module leaves Node.
+test('page-file keys: the engine\'s normalizePath answers path.posix.normalize for every spelling a page file can take', () => {
+  const path = require('node:path');
+  const { normalizePath } = require('../../engine/support/logical-path.js');
+  const corpus = ['a.tsx', './a.tsx', '/a.tsx', 'a/', 'a//b.tsx', '.', '..', '../a.tsx', 'a/./b/../c.tsx', '/..', '//a', 'a\\b.tsx', 'pages/ x .tsx',
+    'é/ü.tsx', 'a/b/../../..', './', '/', 'a/..', '~/a.tsx', 'C:/a.tsx', 'a/b/.', '...', '.a', 'a/.../b', 'src/pages/Orders.tsx', './src//pages/./Orders.tsx'];
+  for (const spelling of corpus) assert.equal(normalizePath(spelling), path.posix.normalize(spelling), JSON.stringify(spelling));
+});
