@@ -186,14 +186,16 @@ function measureConstants(op, executed) {
   return [...found].sort();
 }
 
-// Read through the moves recorded during the fold (fold-switch.js), so a moved module is the same entry under its new path.
-const readBaseline = (op) => fold.renameDeep(JSON.parse(fs.readFileSync(baselinePath(op), 'utf8')));
+// While relaxed, read through the moves recorded during the fold (fold-switch.js), so a moved module is the same entry under its
+// new path; the strict run reads the baseline as committed (--integrate wrote the moves into it).
+const readBaseline = (op) => fold.baselineOf(JSON.parse(fs.readFileSync(baselinePath(op), 'utf8')));
 
 // null when the measurement equals the baseline; else what grew (fix the code) and what shrank (lower the baseline).
 // `allowBetter` (the fold switch): a module that no longer runs passes; one that newly runs still fails. `folding`: a Node
-// adapter the shared factory hands a split module's binding may newly run (fold-switch.js isFoldNodePort).
-function comparison(op, list, measured, recorded, { allowBetter = false, folding = fold.FOLD_IN_PROGRESS } = {}) {
-  const grew = measured.filter((m) => !recorded.includes(m) && !fold.isFoldNodePort(m, folding));
+// adapter the shared factory hands a split module's binding may newly run (fold-switch.js isFoldNodePort), never under the strict
+// variable, whatever `folding` says.
+function comparison(op, list, measured, recorded, { allowBetter = false, folding = fold.relaxed() } = {}) {
+  const grew = measured.filter((m) => !recorded.includes(m) && !(folding && fold.isFoldNodePort(m)));
   const shrank = recorded.filter((m) => !measured.includes(m));
   const lines = [];
   if (grew.length) {

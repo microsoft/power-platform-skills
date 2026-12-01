@@ -151,7 +151,8 @@ test('the warnings of a run — what the SDK could not clean up — and the reas
   assert.strictEqual(warned.status, 0, warned.stderr);
   const warning = JSON.parse(warned.lines[0]).warnings;
   assert.strictEqual(warning.length, 1);
-  assert.match(warning[0], /could not be deleted: HTTP 500 .*could not delete, <token>/);
+  // The newer SDK's warning carries the status, not the platform's text, so the token the answer quoted is not in it to be cleaned.
+  assert.match(warning[0], /could not be deleted \(CONNECTION_ERROR, HTTP 500: The request failed\)/);
   assertNoToken(warned, 'the warning of a staged copy that could not be deleted');
 
   const log = `<importexportxml succeeded="failure" status="Import failed"><result result="failure" errorcode="0x80048d19" errortext="rejected ${TOKEN} for new_t" /></importexportxml>`;

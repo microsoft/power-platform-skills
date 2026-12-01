@@ -467,14 +467,15 @@ test('a refused step its work never awaited is no unhandled rejection: the creat
   } finally { process.off('unhandledRejection', note); await r.close(); }
 });
 
-test('the SDK\'s retry of the one push stays in its create\'s scope and pin: a deadlock victim then the create\'s answer, two POSTs of the declared body, one create; its pins are released once it ends', async () => {
+test('the SDK\'s retry of the one push stays in its create\'s scope and pin: a service protection refusal then the create\'s answer, two POSTs of the declared body, one create; its pins are released once it ends', async () => {
   let refusedOnce = false;
-  // A deadlock victim (final SQL number 1205) was rolled back, so the create did not run and is re-sent. A 503 is not
-  // a retry vehicle for a create: it may sit in front of a create that ran.
+  // The one answer a write is sent again after: a service protection 429 (0x80072322, too many requests) that asks for a wait, which
+  // the service gives before it runs the request. A deadlock victim's 500 and a 503 are handed back after one send: neither is a
+  // retry vehicle for a create.
   const r = await secureBuildRoot({ answer: (request) => {
     if (request.method !== 'POST' || !/savedqueries/.test(request.path) || refusedOnce) return null;
     refusedOnce = true;
-    return { status: 500, body: { error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } } };
+    return { status: 429, headers: { 'retry-after': '1' }, body: { error: { code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } } };
   } });
   try {
     r.built.latchBindingGroups({ store: STORE });

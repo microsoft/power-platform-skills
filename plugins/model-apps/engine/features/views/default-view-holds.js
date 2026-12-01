@@ -54,7 +54,11 @@ function createDefaultViewHolds(ports) {
 
   /** The held tables of `workspaceDir` for `environment`: { [logical]: [viewId, ...] }. */
   function readDefaultViewHolds(workspaceDir, environment) {
-    const held = readAll(workspaceRoot(workspaceDir)).holds[environmentFingerprint(environment)];
+    const { holds } = readAll(workspaceRoot(workspaceDir));
+    // No hold kept at all is no hold for any environment, so the environment's key is not asked for: every typed build reads this
+    // before its first phase, and the engine route's tests run against a loopback origin no workspace record can be keyed by.
+    if (!Object.keys(holds).length) return {};
+    const held = holds[environmentFingerprint(environment)];
     return held && typeof held === 'object' ? { ...held } : {};
   }
 

@@ -1,0 +1,905 @@
+{
+  "etag": "W/\"5349\"",
+  "languageCode": 1033,
+  "projectionVersion": 9,
+  "fetchedAt": "2026-11-30T17:28:13.270Z",
+  "snapshot": {
+    "id": "0a96a08b-9897-4850-a983-2f836ae7d887",
+    "name": "Kitchen Overview",
+    "description": "Project health.",
+    "dashboardType": "Standard",
+    "entityLogicalName": null,
+    "enabledForMobile": false,
+    "layoutType": 0,
+    "components": [
+      {
+        "id": "{e4019c9e-b3c6-480b-8b94-ac1f8e4ef657}",
+        "type": "chart",
+        "name": "Projects by Priority",
+        "classId": "{E7A81278-8635-4D9E-8D4D-59480B391C5B}",
+        "position": {
+          "tabIndex": 0,
+          "columnIndex": 0,
+          "sectionIndex": 0,
+          "rowIndex": 0,
+          "cellIndex": 0
+        },
+        "colspan": 1,
+        "rowspan": 12,
+        "parameters": {
+          "TargetEntityType": "contoso_project",
+          "ViewId": "de995371-08e8-4d38-88b5-219b94cb7985",
+          "VisualizationId": "a3f282cf-49e8-475a-b4b0-e6d0adeae645",
+          "ChartGridMode": "Chart"
+        },
+        "bag": {
+          "a": [
+            [
+              "id",
+              "{35f1414a-c1ee-4aa3-aa91-a3bf51df52d7}"
+            ],
+            [
+              "colspan",
+              "1"
+            ],
+            [
+              "rowspan",
+              "12"
+            ],
+            [
+              "showlabel",
+              "true"
+            ]
+          ],
+          "c": [
+            {
+              "i": 0,
+              "node": {
+                "n": "labels",
+                "a": [],
+                "c": [
+                  {
+                    "n": "label",
+                    "a": [
+                      [
+                        "description",
+                        "Projects by Priority"
+                      ],
+                      [
+                        "languagecode",
+                        "1033"
+                      ]
+                    ],
+                    "c": []
+                  }
+                ]
+              }
+            },
+            {
+              "i": 1,
+              "node": {
+                "n": "control",
+                "a": [
+                  [
+                    "id",
+                    "{e4019c9e-b3c6-480b-8b94-ac1f8e4ef657}"
+                  ],
+                  [
+                    "classid",
+                    "{E7A81278-8635-4D9E-8D4D-59480B391C5B}"
+                  ]
+                ],
+                "c": [
+                  {
+                    "n": "parameters",
+                    "a": [],
+                    "c": [
+                      {
+                        "n": "TargetEntityType",
+                        "a": [],
+                        "c": [
+                          {
+                            "n": "#text",
+                            "a": [
+                              [
+                                "#text",
+                                "contoso_project"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        ]
+                      },
+                      {
+                        "n": "ViewId",
+                        "a": [],
+                        "c": [
+                          {
+                            "n": "#text",
+                            "a": [
+                              [
+                                "#text",
+                                "de995371-08e8-4d38-88b5-219b94cb7985"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        ]
+                      },
+                      {
+                        "n": "VisualizationId",
+                        "a": [],
+                        "c": [
+                          {
+                            "n": "#text",
+                            "a": [
+                              [
+                                "#text",
+                                "a3f282cf-49e8-475a-b4b0-e6d0adeae645"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        ]
+                      },
+                      {
+                        "n": "ChartGridMode",
+                        "a": [],
+                        "c": [
+                          {
+                            "n": "#text",
+                            "a": [
+                              [
+                                "#text",
+                                "Chart"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "{c6c6e124-60eb-47c3-bcec-f707f2583dfb}",
+        "type": "list",
+        "name": "Open",
+        "classId": "{E7A81278-8635-4D9E-8D4D-59480B391C5B}",
+        "position": {
+          "tabIndex": 0,
+          "columnIndex": 0,
+          "sectionIndex": 0,
+          "rowIndex": 0,
+          "cellIndex": 1
+        },
+        "colspan": 1,
+        "rowspan": 12,
+        "parameters": {
+          "TargetEntityType": "contoso_project",
+          "ViewId": "de995371-08e8-4d38-88b5-219b94cb7985",
+          "IsUserView": "false",
+          "ChartGridMode": "Grid",
+          "RecordsPerPage": "10"
+        },
+        "bag": {
+          "a": [
+            [
+              "id",
+              "{8895ffe8-5f21-4f17-b833-2976cc6b0fd6}"
+            ],
+            [
+              "colspan",
+              "1"
+            ],
+            [
+              "rowspan",
+              "12"
+            ],
+            [
+              "showlabel",
+              "true"
+            ]
+          ],
+          "c": [
+            {
+              "i": 0,
+              "node": {
+                "n": "labels",
+                "a": [],
+                "c": [
+                  {
+                    "n": "label",
+                    "a": [
+                      [
+                        "description",
+                        "Open"
+                      ],
+                      [
+                        "languagecode",
+                        "1033"
+                      ]
+                    ],
+                    "c": []
+                  }
+                ]
+              }
+            },
+            {
+              "i": 1,
+              "node": {
+                "n": "control",
+                "a": [
+                  [
+                    "id",
+                    "{c6c6e124-60eb-47c3-bcec-f707f2583dfb}"
+                  ],
+                  [
+                    "classid",
+                    "{E7A81278-8635-4D9E-8D4D-59480B391C5B}"
+                  ]
+                ],
+                "c": [
+                  {
+                    "n": "parameters",
+                    "a": [],
+                    "c": [
+                      {
+                        "n": "TargetEntityType",
+                        "a": [],
+                        "c": [
+                          {
+                            "n": "#text",
+                            "a": [
+                              [
+                                "#text",
+                                "contoso_project"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        ]
+                      },
+                      {
+                        "n": "ViewId",
+                        "a": [],
+                        "c": [
+                          {
+                            "n": "#text",
+                            "a": [
+                              [
+                                "#text",
+                                "de995371-08e8-4d38-88b5-219b94cb7985"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        ]
+                      },
+                      {
+                        "n": "IsUserView",
+                        "a": [],
+                        "c": [
+                          {
+                            "n": "#text",
+                            "a": [
+                              [
+                                "#text",
+                                "false"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        ]
+                      },
+                      {
+                        "n": "ChartGridMode",
+                        "a": [],
+                        "c": [
+                          {
+                            "n": "#text",
+                            "a": [
+                              [
+                                "#text",
+                                "Grid"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        ]
+                      },
+                      {
+                        "n": "RecordsPerPage",
+                        "a": [],
+                        "c": [
+                          {
+                            "n": "#text",
+                            "a": [
+                              [
+                                "#text",
+                                "10"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "{a0c969b2-cd79-4821-97eb-19bd62c46872}",
+        "type": "iframe",
+        "name": "Status",
+        "classId": "{FD2A7985-3187-444E-908D-6624B21F69C0}",
+        "position": {
+          "tabIndex": 0,
+          "columnIndex": 0,
+          "sectionIndex": 0,
+          "rowIndex": 1,
+          "cellIndex": 0
+        },
+        "colspan": 2,
+        "rowspan": 8,
+        "parameters": {
+          "Url": "https://contoso.example/status"
+        },
+        "bag": {
+          "a": [
+            [
+              "id",
+              "{b57b1b10-905d-4b56-9c27-a8e5145ad199}"
+            ],
+            [
+              "colspan",
+              "2"
+            ],
+            [
+              "rowspan",
+              "8"
+            ],
+            [
+              "showlabel",
+              "true"
+            ]
+          ],
+          "c": [
+            {
+              "i": 0,
+              "node": {
+                "n": "labels",
+                "a": [],
+                "c": [
+                  {
+                    "n": "label",
+                    "a": [
+                      [
+                        "description",
+                        "Status"
+                      ],
+                      [
+                        "languagecode",
+                        "1033"
+                      ]
+                    ],
+                    "c": []
+                  }
+                ]
+              }
+            },
+            {
+              "i": 1,
+              "node": {
+                "n": "control",
+                "a": [
+                  [
+                    "id",
+                    "{a0c969b2-cd79-4821-97eb-19bd62c46872}"
+                  ],
+                  [
+                    "classid",
+                    "{FD2A7985-3187-444E-908D-6624B21F69C0}"
+                  ]
+                ],
+                "c": [
+                  {
+                    "n": "parameters",
+                    "a": [],
+                    "c": [
+                      {
+                        "n": "Url",
+                        "a": [],
+                        "c": [
+                          {
+                            "n": "#text",
+                            "a": [
+                              [
+                                "#text",
+                                "https://contoso.example/status"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "bag": {
+      "a": [],
+      "c": [
+        {
+          "i": 0,
+          "node": {
+            "n": "tabs",
+            "a": [],
+            "c": [
+              {
+                "n": "tab",
+                "a": [
+                  [
+                    "id",
+                    "{f0affc15-a0e5-4109-8dca-660d98ab70fc}"
+                  ],
+                  [
+                    "name",
+                    "General"
+                  ],
+                  [
+                    "showlabel",
+                    "true"
+                  ],
+                  [
+                    "expanded",
+                    "true"
+                  ],
+                  [
+                    "verticallayout",
+                    "true"
+                  ]
+                ],
+                "c": [
+                  {
+                    "n": "columns",
+                    "a": [],
+                    "c": [
+                      {
+                        "n": "column",
+                        "a": [
+                          [
+                            "width",
+                            "100%"
+                          ]
+                        ],
+                        "c": [
+                          {
+                            "n": "sections",
+                            "a": [],
+                            "c": [
+                              {
+                                "n": "section",
+                                "a": [
+                                  [
+                                    "id",
+                                    "{ed07bfbc-7788-4e43-9987-7b491c71b796}"
+                                  ],
+                                  [
+                                    "name",
+                                    "Section 1"
+                                  ],
+                                  [
+                                    "showlabel",
+                                    "false"
+                                  ],
+                                  [
+                                    "columns",
+                                    "2"
+                                  ]
+                                ],
+                                "c": [
+                                  {
+                                    "n": "rows",
+                                    "a": [],
+                                    "c": [
+                                      {
+                                        "n": "row",
+                                        "a": [],
+                                        "c": [
+                                          {
+                                            "n": "cell",
+                                            "a": [
+                                              [
+                                                "id",
+                                                "{35f1414a-c1ee-4aa3-aa91-a3bf51df52d7}"
+                                              ],
+                                              [
+                                                "colspan",
+                                                "1"
+                                              ],
+                                              [
+                                                "rowspan",
+                                                "12"
+                                              ],
+                                              [
+                                                "showlabel",
+                                                "true"
+                                              ]
+                                            ],
+                                            "c": [
+                                              {
+                                                "n": "labels",
+                                                "a": [],
+                                                "c": [
+                                                  {
+                                                    "n": "label",
+                                                    "a": [
+                                                      [
+                                                        "description",
+                                                        "Projects by Priority"
+                                                      ],
+                                                      [
+                                                        "languagecode",
+                                                        "1033"
+                                                      ]
+                                                    ],
+                                                    "c": []
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "n": "control",
+                                                "a": [
+                                                  [
+                                                    "id",
+                                                    "{e4019c9e-b3c6-480b-8b94-ac1f8e4ef657}"
+                                                  ],
+                                                  [
+                                                    "classid",
+                                                    "{E7A81278-8635-4D9E-8D4D-59480B391C5B}"
+                                                  ]
+                                                ],
+                                                "c": [
+                                                  {
+                                                    "n": "parameters",
+                                                    "a": [],
+                                                    "c": [
+                                                      {
+                                                        "n": "TargetEntityType",
+                                                        "a": [],
+                                                        "c": [
+                                                          {
+                                                            "n": "#text",
+                                                            "a": [
+                                                              [
+                                                                "#text",
+                                                                "contoso_project"
+                                                              ]
+                                                            ],
+                                                            "c": []
+                                                          }
+                                                        ]
+                                                      },
+                                                      {
+                                                        "n": "ViewId",
+                                                        "a": [],
+                                                        "c": [
+                                                          {
+                                                            "n": "#text",
+                                                            "a": [
+                                                              [
+                                                                "#text",
+                                                                "de995371-08e8-4d38-88b5-219b94cb7985"
+                                                              ]
+                                                            ],
+                                                            "c": []
+                                                          }
+                                                        ]
+                                                      },
+                                                      {
+                                                        "n": "VisualizationId",
+                                                        "a": [],
+                                                        "c": [
+                                                          {
+                                                            "n": "#text",
+                                                            "a": [
+                                                              [
+                                                                "#text",
+                                                                "a3f282cf-49e8-475a-b4b0-e6d0adeae645"
+                                                              ]
+                                                            ],
+                                                            "c": []
+                                                          }
+                                                        ]
+                                                      },
+                                                      {
+                                                        "n": "ChartGridMode",
+                                                        "a": [],
+                                                        "c": [
+                                                          {
+                                                            "n": "#text",
+                                                            "a": [
+                                                              [
+                                                                "#text",
+                                                                "Chart"
+                                                              ]
+                                                            ],
+                                                            "c": []
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "n": "cell",
+                                            "a": [
+                                              [
+                                                "id",
+                                                "{8895ffe8-5f21-4f17-b833-2976cc6b0fd6}"
+                                              ],
+                                              [
+                                                "colspan",
+                                                "1"
+                                              ],
+                                              [
+                                                "rowspan",
+                                                "12"
+                                              ],
+                                              [
+                                                "showlabel",
+                                                "true"
+                                              ]
+                                            ],
+                                            "c": [
+                                              {
+                                                "n": "labels",
+                                                "a": [],
+                                                "c": [
+                                                  {
+                                                    "n": "label",
+                                                    "a": [
+                                                      [
+                                                        "description",
+                                                        "Open"
+                                                      ],
+                                                      [
+                                                        "languagecode",
+                                                        "1033"
+                                                      ]
+                                                    ],
+                                                    "c": []
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "n": "control",
+                                                "a": [
+                                                  [
+                                                    "id",
+                                                    "{c6c6e124-60eb-47c3-bcec-f707f2583dfb}"
+                                                  ],
+                                                  [
+                                                    "classid",
+                                                    "{E7A81278-8635-4D9E-8D4D-59480B391C5B}"
+                                                  ]
+                                                ],
+                                                "c": [
+                                                  {
+                                                    "n": "parameters",
+                                                    "a": [],
+                                                    "c": [
+                                                      {
+                                                        "n": "TargetEntityType",
+                                                        "a": [],
+                                                        "c": [
+                                                          {
+                                                            "n": "#text",
+                                                            "a": [
+                                                              [
+                                                                "#text",
+                                                                "contoso_project"
+                                                              ]
+                                                            ],
+                                                            "c": []
+                                                          }
+                                                        ]
+                                                      },
+                                                      {
+                                                        "n": "ViewId",
+                                                        "a": [],
+                                                        "c": [
+                                                          {
+                                                            "n": "#text",
+                                                            "a": [
+                                                              [
+                                                                "#text",
+                                                                "de995371-08e8-4d38-88b5-219b94cb7985"
+                                                              ]
+                                                            ],
+                                                            "c": []
+                                                          }
+                                                        ]
+                                                      },
+                                                      {
+                                                        "n": "IsUserView",
+                                                        "a": [],
+                                                        "c": [
+                                                          {
+                                                            "n": "#text",
+                                                            "a": [
+                                                              [
+                                                                "#text",
+                                                                "false"
+                                                              ]
+                                                            ],
+                                                            "c": []
+                                                          }
+                                                        ]
+                                                      },
+                                                      {
+                                                        "n": "ChartGridMode",
+                                                        "a": [],
+                                                        "c": [
+                                                          {
+                                                            "n": "#text",
+                                                            "a": [
+                                                              [
+                                                                "#text",
+                                                                "Grid"
+                                                              ]
+                                                            ],
+                                                            "c": []
+                                                          }
+                                                        ]
+                                                      },
+                                                      {
+                                                        "n": "RecordsPerPage",
+                                                        "a": [],
+                                                        "c": [
+                                                          {
+                                                            "n": "#text",
+                                                            "a": [
+                                                              [
+                                                                "#text",
+                                                                "10"
+                                                              ]
+                                                            ],
+                                                            "c": []
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "n": "row",
+                                        "a": [],
+                                        "c": [
+                                          {
+                                            "n": "cell",
+                                            "a": [
+                                              [
+                                                "id",
+                                                "{b57b1b10-905d-4b56-9c27-a8e5145ad199}"
+                                              ],
+                                              [
+                                                "colspan",
+                                                "2"
+                                              ],
+                                              [
+                                                "rowspan",
+                                                "8"
+                                              ],
+                                              [
+                                                "showlabel",
+                                                "true"
+                                              ]
+                                            ],
+                                            "c": [
+                                              {
+                                                "n": "labels",
+                                                "a": [],
+                                                "c": [
+                                                  {
+                                                    "n": "label",
+                                                    "a": [
+                                                      [
+                                                        "description",
+                                                        "Status"
+                                                      ],
+                                                      [
+                                                        "languagecode",
+                                                        "1033"
+                                                      ]
+                                                    ],
+                                                    "c": []
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "n": "control",
+                                                "a": [
+                                                  [
+                                                    "id",
+                                                    "{a0c969b2-cd79-4821-97eb-19bd62c46872}"
+                                                  ],
+                                                  [
+                                                    "classid",
+                                                    "{FD2A7985-3187-444E-908D-6624B21F69C0}"
+                                                  ]
+                                                ],
+                                                "c": [
+                                                  {
+                                                    "n": "parameters",
+                                                    "a": [],
+                                                    "c": [
+                                                      {
+                                                        "n": "Url",
+                                                        "a": [],
+                                                        "c": [
+                                                          {
+                                                            "n": "#text",
+                                                            "a": [
+                                                              [
+                                                                "#text",
+                                                                "https://contoso.example/status"
+                                                              ]
+                                                            ],
+                                                            "c": []
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "refreshGeneration": 1,
+  "observedGeneration": 1,
+  "refreshReason": "revalidated"
+}

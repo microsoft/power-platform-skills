@@ -1945,36 +1945,10 @@ function oracleLines(header, run, { ordinals = null, markPreimages = null } = {}
   return `${JSON.stringify(head)}\n${lines.map((l) => JSON.stringify(l)).join('\n')}\n`;
 }
 
-// The fold's compare mode (scripts/tests/helpers/fold-switch.js). While the writer folds into the engine, a module moves from
-// scripts/lib or scripts/host into engine/ (or is split), and every stack-derived frame that names it changes with it: the
-// `by` and `from` lists of plugin frames ([file, function], nearest first), `createdBy`, and an `at` that names a file.
-// Nothing the plugin sends or writes changes. A recorded move is applied when the recording is read (fold-switch.js
-// foldRecording); a split has no one new path, so, with the switch on, a check also compares both sides with each module path in a
-// frame replaced by '<module>' (and the repeats that leaves next to each other collapsed, as the recorder collapses a repeated
-// frame); everything else, the function names in a frame included, stays exact. A recorded line reads e.g.
-//   {"ev":"reach","n":1,"at":"sdk.createWebResource","within":null,"by":[["engine/gates/build-ports.js","<anonymous>"],
-//    ["scripts/lib/sdk-build.js","writeOwnedWebResource"], ...]}
-// An entry script's frame (scripts/<name>.js) is kept: entry scripts do not move.
-const FOLDING_MODULE = /^(?:scripts\/(?:lib|host)|engine)\//;
-function foldProvenance(text) {
-  const frames = (list) => {
-    if (!Array.isArray(list)) return list;
-    const out = [];
-    for (const f of list) {
-      const g = Array.isArray(f) && typeof f[0] === 'string' && FOLDING_MODULE.test(f[0]) ? ['<module>', ...f.slice(1)] : f;
-      const last = out[out.length - 1];
-      if (!(last && Array.isArray(g) && Array.isArray(last) && last[0] === g[0] && last[1] === g[1])) out.push(g);
-    }
-    return out;
-  };
-  return text.split('\n').map((line) => {
-    if (!line.startsWith('{') || !/"(?:by|from|createdBy|at)":/.test(line)) return line;
-    let value;
-    try { value = JSON.parse(line); } catch { return line; }
-    for (const key of ['by', 'from', 'createdBy']) if (key in value) value[key] = frames(value[key]);
-    if (typeof value.at === 'string' && FOLDING_MODULE.test(value.at)) value.at = '<module>';
-    return JSON.stringify(value);
-  }).join('\n');
+// The fold's compare mode: only the module path of a recording's provenance is folded, and only for a module the fold moved or
+// split (scripts/tests/helpers/fold-switch.js foldProvenance says how, and what stays exact).
+function foldProvenance(text, options) {
+  return require('./fold-switch.js').foldProvenance(text, options);
 }
 
 // A readable line diff (longest common subsequence), `-` expected and `+` actual, with a line of context around each change.

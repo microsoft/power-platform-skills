@@ -185,9 +185,11 @@ test('unbound and frozen: the base SDK itself sends nothing (no ticket of the ru
     const created = await b.solution.createArtifact('environmentVariable', VARIABLE);
     const direct = await failure(b.solution.pushArtifact('environmentVariable', created.id));
     // The SDK words the gate's refusal of its create as a lost answer ("whether it was applied is unknown"), though nothing left:
-    // a refusal the root makes before the socket reaches a push caller as an unknown outcome, not as a refusal.
-    assert.equal(direct.code, 'CONNECTION_ERROR');
-    assert.match(direct.message, /got no answer .*whether it was applied is unknown/);
+    // a refusal the root makes before the socket reaches a push caller as an unknown outcome, not as a refusal. A typed SDK's push
+    // answers it as PUSH_OUTCOME_UNKNOWN (engine/compat/push-result.js outcomeUnknown), the lost answer as its cause.
+    assert.equal(direct.code, 'PUSH_OUTCOME_UNKNOWN');
+    assert.equal(direct.cause.code, 'CONNECTION_ERROR');
+    assert.match(direct.cause.message, /got no answer .*whether it was applied is unknown/);
     const rawDirect = await failure(b.solution.dataverse.post('/contoso_things', { name: 'a' }));
     assert.equal(rawDirect.cause.code, 'gate-scope-refused');
     assert.match(rawDirect.cause.message, /it carries no ticket of this run/);
@@ -219,7 +221,8 @@ test('a child view kept after its scope settled is refused before any getter of 
     assert.match(out.cause.message, /its scope is closed/);
     assert.equal(reads, 0, 'the caller\'s options were never read');
     const push = await failure(leaked.solution.pushArtifact('environmentVariable', (await top.solution.createArtifact('environmentVariable', VARIABLE)).id));
-    assert.equal(push.code, 'CONNECTION_ERROR', 'a leaked view\'s push is refused (worded by the SDK as a lost answer)');
+    assert.equal(push.code, 'PUSH_OUTCOME_UNKNOWN', 'a leaked view\'s push is refused (worded by the SDK as a lost answer)');
+    assert.equal(push.cause.code, 'CONNECTION_ERROR');
     assert.equal(server.seen.length, 0);
     assert.equal((await root.end()).status, 'ok');
   } finally {

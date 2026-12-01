@@ -36,6 +36,18 @@ const HEADER = (what) => [
   '// from plugins/model-apps.',
 ];
 
+// What a hosted runtime may run is decided in a reviewed edit of this list, not by a catalogue file: every hosting cell that is not
+// 'off' must be named here with its value. A catalogue file of a parallel unit that turns an operation on for hosting (or a new
+// operation that arrives on) fails to load until this list says so. request-policy.test.js pins the 'off' half.
+const HOSTING_NOT_OFF = Object.freeze({
+  'spec.validate': 'on', 'spec.lint': 'on', 'spec.render': 'on', 'app.plan': 'on', 'app.plan.changedOnly': 'later',
+  'app.build': 'on', 'app.verify': 'on', 'data.plan': 'on', 'data.add': 'on',
+});
+// An id and a module name are written into generated JavaScript (a quoted string and a require path), so both are held to a plain
+// shape: an id of dotted lower-case words, a module a file name directly in engine/operations (no folder, no '..', no quote).
+const ID_SHAPE = /^[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*)*$/;
+const MODULE_SHAPE = /^[a-z0-9][a-z0-9-]*\.js$/;
+
 /** The declarations, in catalogue order. Throws on a malformed one: the generated files must never be written from it. */
 function readCatalog(root = PLUGIN_ROOT) {
   const dir = rel(root, 'operations', 'catalog');
@@ -44,10 +56,13 @@ function readCatalog(root = PLUGIN_ROOT) {
     if (`${entry.id}.json` !== f) throw new Error(`engine/operations/catalog/${f}: its id must be its file name (${entry.id})`);
     if (!Number.isFinite(entry.order)) throw new Error(`engine/operations/catalog/${f}: order must be a number`);
     if (entry.policyOnly !== (entry.module === null)) throw new Error(`engine/operations/catalog/${f}: policyOnly is true exactly when module is null`);
+    for (const id of [entry.id, ...(entry.variants || [])]) if (typeof id !== 'string' || !ID_SHAPE.test(id)) throw new Error(`engine/operations/catalog/${f}: ${JSON.stringify(id)} is not an operation id (dotted words)`);
+    if (entry.module !== null && (typeof entry.module !== 'string' || !MODULE_SHAPE.test(entry.module))) throw new Error(`engine/operations/catalog/${f}: module ${JSON.stringify(entry.module)} must be a file name directly in engine/operations`);
     if (entry.module !== null && !fs.existsSync(rel(root, 'operations', entry.module))) throw new Error(`engine/operations/catalog/${f}: module ${entry.module} is not in engine/operations`);
     for (const profile of PROFILES) {
       for (const id of [entry.id, ...(entry.variants || [])]) {
         if (typeof (entry[profile] || {})[id] !== 'string') throw new Error(`engine/operations/catalog/${f}: ${profile}.${id} has no cell`);
+        if (profile === 'hosting' && entry.hosting[id] !== 'off' && HOSTING_NOT_OFF[id] !== entry.hosting[id]) throw new Error(`engine/operations/catalog/${f}: hosting.${id} is '${entry.hosting[id]}'; only HOSTING_NOT_OFF in scripts/tests/helpers/operations-catalog.js turns an operation on for hosting`);
       }
     }
     return entry;

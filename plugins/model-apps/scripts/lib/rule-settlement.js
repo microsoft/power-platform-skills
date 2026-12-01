@@ -526,7 +526,7 @@ async function settleDeclaredRule(input, runFeature = null) {
 
   // ----- reads and writes (lib/workflow-drive.js): the version is read before the body, every write is sent once inside
   // its persisted effect, and an unproved write is proved by reading, never sent again.
-  const { readVersion, attemptOf, effectOf, sendOnce, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = createWorkflowDriver({
+  const { readVersion, versionUnmoved, attemptOf, effectOf, sendOnce, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = createWorkflowDriver({
     store, sdk, httpClient, instanceUrl, family: FAMILY, key, label, noun: 'rule', driftCode: 'rule-drift',
     conditionalEdits: switchOn, editRefusedRemedy: EDIT_REFUSED_REMEDY, effect: workflowEffect, claimed: Boolean(runFeature),
   });
@@ -583,7 +583,7 @@ async function settleDeclaredRule(input, runFeature = null) {
     if (!prep.projection) throw coded('rule-shape-unsupported', `${label}: the SDK gave no projection of the prepared rule`);
     const sent = projectRule(clone(prep.projection));
     if (sent.unsupported) throw coded('rule-shape-unsupported', `${label}: ${sent.unsupported}`);
-    return { prep, desiredSha256: body && requestBodySha256(body), sent, desiredStatus, version: prep.version || null };
+    return { prep, desiredSha256: body && requestBodySha256(body), sent, desiredStatus };
   }
 
   function expectedOf({ id, sent, desiredStatus, slots, live }) {
@@ -685,9 +685,9 @@ async function settleDeclaredRule(input, runFeature = null) {
     if (savedShaOf(staged.sent.projection, staged.desiredStatus) !== planned.expected.sentProjectionSha256) {
       throw coded('rule-drift', `${label}: the rule read back differently from the proof it was planned on; nothing more is sent`);
     }
-    if (staged.version !== live.version) throw coded('rule-drift', `${label}: the rule's version moved between two reads; nothing more is sent`);
+    if (!(await versionUnmoved(id, live.version))) throw coded('rule-drift', `${label}: the rule's version moved between two reads; nothing more is sent`);
     const failure = await sendOnce(token, null, {
-      rowId: id, effect: 'body', request: { method: 'POST', shape: 'rule-update' }, desiredSha256: staged.desiredSha256, desiredState: null, expectedVersion: staged.version,
+      rowId: id, effect: 'body', request: { method: 'POST', shape: 'rule-update' }, desiredSha256: staged.desiredSha256, desiredState: null, expectedVersion: live.version,
     }, (w) => (w ? w.provision : sdk).pushPrepared(staged.prep));
     const body = effectOf(token, (e) => e.effect === 'body');
     if (body.state === 'definitely-unsent') throw coded('rule-drift', `${label}: the rule changed on the server after it was read, so the edit was refused; it is not retried`, { cause: failure });

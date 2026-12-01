@@ -16,7 +16,8 @@ const { writeFileAtomic } = require('../lib/apply-snapshot-store.js');
 const { noteToken } = require('../lib/output-redaction.js');
 const ai = require('../../engine/features/forms/artifact-intent.js');
 const { createHarness, seedForm, NOTES_CLASS_ID } = require('./helpers/form-store-harness.js');
-const { scriptsMatching, productionScripts, scriptLabel, withoutComments } = require('./helpers/production-scripts.js');
+const { scriptsMatching, productionScripts, scriptLabel, withoutComments, SCRIPTS_DIR } = require('./helpers/production-scripts.js');
+const PLUGIN_ROOT = path.join(SCRIPTS_DIR, '..');
 const { AZ_TOKEN_READ, OBTAINS_NONE, tokenSources, obtainingExports, tokenReach } = require('./helpers/token-reach.js');
 const { TOKEN, PARTS, SECRETS, FOLDED } = require('./helpers/synthetic-token.js');
 const { leaksIn } = require('./helpers/token-leaks.js');
@@ -68,7 +69,10 @@ test('lib/apply-snapshot-store.js writes the snapshot, the baseline and the reco
   // While the fold moves record families into engine/state (their writes go through the file port), each unit drops writers from
   // this list: relaxed, no NEW writer may appear except a Node adapter of the shared ports; the integrator's strict run holds the
   // exact list and updates it once per merge.
-  if (fold.relaxed()) assert.deepStrictEqual(writers.filter((f) => !WRITERS.includes(f) && !fold.isFoldNodePort(`scripts/${f}`)), [], 'the baseline and the records are written by it, and by nothing new');
+  // The list follows the fold's recorded moves (a writer moved into engine/ is the same writer under its new label); the factory's
+  // own adapters (fold-switch.js isFoldNodePort) may write while relaxed, never under the strict variable.
+  const movedWriters = WRITERS.map((w) => { const to = fold.readMoves().get(`scripts/${w}`); return to ? scriptLabel(path.join(PLUGIN_ROOT, to)) : w; });
+  if (fold.relaxed()) assert.deepStrictEqual(writers.filter((f) => !movedWriters.includes(f) && !fold.isFoldNodePort(path.relative(PLUGIN_ROOT, path.join(SCRIPTS_DIR, f)).split(path.sep).join('/'))), [], 'the baseline and the records are written by it, and by nothing new');
   else assert.deepStrictEqual(writers, WRITERS, 'the baseline and the records are written by it, and by nothing else');
   const { openUnconfirmedWebResources, unconfirmedRecordPath } = require('../lib/web-resource-records.js');
   const environment = 'https://contoso.crm.dynamics.com';

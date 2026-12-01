@@ -10,8 +10,8 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~16,100 |
-| Library | `scripts/lib/**` | 223 | ~86,100 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 309 | ~70,300 |
+| Library | `scripts/lib/**` | 221 | ~83,300 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 325 | ~73,200 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
 
@@ -25,15 +25,15 @@ orchestration still lives in entry scripts rather than in the library.
 | App Spec contract: validate, lint, shape, input checks | 12 | ~680 |
 | Intent compile and pure layout rules | 17 | ~970 |
 | Build orchestration and data model | 22 | ~21,800 |
-| Declared and managed reconcile, stable creates | 42 | ~26,700 |
+| Declared and managed reconcile, stable creates | 42 | ~26,800 |
 | Verify, download, teardown and read-only operations | 8 | ~7,700 |
 | Transport: HTTP, retry, throttling, auth, compiler | 12 | ~2,600 |
-| Local state: workspace records, leases, file safety | 25 | ~7,200 |
+| Local state: workspace records, leases, file safety | 24 | ~4,800 |
 | Generative page backend and page analysis | 8 | ~4,700 |
 | Previews and document rendering | 0 | ~0 |
 | CLI, process and host plumbing | 8 | ~2,200 |
 | Telemetry (scripts/lib/telemetry/, a copy of the repository's shared library plus routing) | 19 | ~2,300 |
-| Not yet classified | 50 | ~9,100 |
+| Not yet classified | 49 | ~8,700 |
 
 Buckets are assigned by module name in the generator; a module that matches none is listed as not yet
 classified.
@@ -55,20 +55,21 @@ classified.
 | `engine/features/dashboards/` | 5 | 2 | ~120 |
 | `engine/features/forms/` | 5 | 10 | ~2,100 |
 | `engine/features/managed/` | 5 | 2 | ~110 |
-| `engine/features/pages/` | 5 | 13 | ~9,200 |
+| `engine/features/pages/` | 5 | 15 | ~9,600 |
 | `engine/features/process-flows/` | 5 | 1 | ~200 |
 | `engine/features/security/` | 5 | 3 | ~250 |
 | `engine/features/solution/` | 5 | 3 | ~330 |
 | `engine/features/tables/` | 5 | 8 | ~1,500 |
-| `engine/features/views/` | 5 | 7 | ~1,700 |
+| `engine/features/views/` | 5 | 8 | ~1,900 |
 | `engine/gates/` | 3 | 36 | ~8,200 |
+| `engine/state/` | 3 | 13 | ~2,300 |
 | `engine/transport/` | 2 | 22 | ~5,200 |
 | `engine/context/` | 1 | 7 | ~1,300 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
 | `engine/contract/` | 0 | 62 | ~13,400 |
 | `engine/ports/` | 0 | 21 | ~4,100 |
 | `engine/support/` | 0 | 30 | ~3,100 |
-| `engine/compat/` | side | 3 | ~1,300 |
+| `engine/compat/` | side | 3 | ~1,400 |
 | `engine/pages/` | side | 2 | ~70 |
 | `engine/profiles/` | side | 1 | ~20 |
 
@@ -87,12 +88,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/lib/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 57 of 641
+- Modules whose require closure reaches the SDK: 57 of 657
 
 ## Coupling at a glance
 
-- Require cycles: 3 strongly connected group(s), 10 modules, 14 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 413 of 641.
+- Require cycles: 4 strongly connected group(s), 15 modules, 20 requires inside them.
+- Modules whose require closure reaches no hard I/O built-in: 426 of 657.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 
@@ -101,9 +102,9 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 | Location | What it holds | Owner |
 |---|---|---|
 | `<app folder>/.maker-workspace/` | the SDK workspace of one app (its `manifest.json` proves it is one) | `scripts/lib/workspace-paths.js` |
-| `.maker-workspace/last-applied.json` | the spec last applied or downloaded, stamped with its environment and app | `scripts/lib/deployed-baseline.js` |
+| `.maker-workspace/last-applied.json` | the spec last applied or downloaded, stamped with its environment and app | `scripts/lib/deployed-baseline.js` (MISSING: the module no longer mentions it) |
 | `.maker-workspace/apply-snapshot.json` | the identity-bound snapshot a `--changed-only` apply is gated on, written under `apply-snapshot.lock` | `scripts/lib/apply-snapshot-store.js` |
-| `<dir>/build-status.json` | a best-effort snapshot of the running build, overwritten each step | `scripts/lib/build-journal.js` |
-| `<workspace>/default-view-holds.json` | per environment, the default views that may hold a write the workspace did not record (newer SDK bundle only); their table is neither enriched nor published, and a teardown stops, until the maker fetches each view with overwrite, reviews it, and removes its entry by hand | `scripts/lib/default-view-holds.js` |
+| `<dir>/build-status.json` | a best-effort snapshot of the running build, overwritten each step | `scripts/lib/build-journal.js` (MISSING: the module no longer mentions it) |
+| `<workspace>/default-view-holds.json` | per environment, the default views that may hold a write the workspace did not record (newer SDK bundle only); their table is neither enriched nor published, and a teardown stops, until the maker fetches each view with overwrite, reviews it, and removes its entry by hand | `scripts/lib/default-view-holds.js` (MISSING: the module no longer mentions it) |
 | lease files in the workspace folder | keep two builds of one app from writing at the same time | `scripts/lib/app-operation-lease.js` |
 | `~/.power-platform-skills/` | per-user telemetry choice, region cache and local diagnostic mirror | `scripts/lib/telemetry/region/region-cache.js` |

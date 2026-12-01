@@ -5,9 +5,22 @@
 // `batch: { apiBase, solution }` (runWithManagedCreateSet). With it, the gate asks this module to read the request, and
 // admits it only when it is EXACTLY the change set the SDK writes for a Custom API push that edits the bound API and adds
 // new children (cds-maker-sdk `renderChangeSet` over the Custom API operations, root PATCH -> new request parameters ->
-// new response properties). Anything else — another table, a GET or DELETE, a child PATCH, a create of a root, another
-// framing, a header or field the SDK does not write — is refused unsent. This module only parses and judges; the gate
-// classifies every constituent through the driver, seals them in ONE store write and reads the answer per constituent.
+// new response properties), or that edits labels on an environment with several languages (below). Anything else —
+// another table, a GET or DELETE, a child PATCH that is not a label edit, a create of a root, another framing, a header
+// or field the SDK does not write — is refused unsent. This module only parses and judges; the gate classifies every
+// constituent through the driver, seals them in ONE store write and reads the answer per constituent.
+//
+// A label edit on an environment with several languages (cds-maker-sdk labelWrites): a plain PATCH of a label column there
+// writes the caller's UI language only, so the SDK moves each edited label column out of its row's PATCH (kept, even as
+// `{}`, so the held version still guards the edit) into one SetLocLabels call after every other write, e.g.:
+//   PATCH <api base>/customapirequestparameters(<bound child id>)?$select=customapirequestparameterid   If-Match: W/"<held>", Prefer   {}
+//   POST <api base>/SetLocLabels   (Content-Type and solution header only)   answered `HTTP/1.1 204 No Content`, empty
+//   {"EntityMoniker":{"@odata.id":"customapirequestparameters(<bound child id>)"},"AttributeName":"displayname","Labels":[{"Label":"Alpha","LanguageCode":1033}]}
+// The released plugin saved that edit on a one-language environment as one PATCH, so the call is admitted only as that same
+// change: its row is one this change set PATCHes (same table and id), its attribute a label column, its body one label and
+// nothing else. The label is folded back into its row's PATCH before the driver classifies it, so it is judged against
+// the plan and sealed as the row's own change. An existing child is PATCHed only for its labels, on its own.
+// See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/setloclabels
 //
 // The request, as the SDK writes it (CRLF; LF is read the same way when it is used throughout):
 //   --batch_<uuid>
@@ -82,12 +95,21 @@ const CONTROLS = /[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f]/;
 const MAX_HEADERS = 64;
 
 const BIND = 'CustomAPIId@odata.bind';
-/** The three constituents a Custom API change set may carry: the bound root's PATCH and the two kinds of new child. */
+// The constituents a Custom API change set may carry: the bound root's PATCH, the two kinds of new child, a bound child's
+// label PATCH, and a label call (which writes no row of its own: it is folded into the PATCH of the row it names).
 const ROLES = Object.freeze({
   root: Object.freeze({ kind: 'customApi', table: 'customapis', key: 'customapiid', method: 'PATCH', status: 200, rank: 0 }),
   requestParameter: Object.freeze({ kind: 'customApiRequestParameter', table: 'customapirequestparameters', key: 'customapirequestparameterid', method: 'POST', status: 201, rank: 1 }),
   responseProperty: Object.freeze({ kind: 'customApiResponseProperty', table: 'customapiresponseproperties', key: 'customapiresponsepropertyid', method: 'POST', status: 201, rank: 2 }),
+  requestParameterEdit: Object.freeze({ kind: 'customApiRequestParameter', table: 'customapirequestparameters', key: 'customapirequestparameterid', method: 'PATCH', status: 200, rank: 3 }),
+  responsePropertyEdit: Object.freeze({ kind: 'customApiResponseProperty', table: 'customapiresponseproperties', key: 'customapiresponsepropertyid', method: 'PATCH', status: 200, rank: 3 }),
+  labels: Object.freeze({ kind: null, table: null, key: null, method: 'POST', status: 204, rank: 4 }),
 });
+const EDIT_OF = { customapirequestparameters: 'requestParameterEdit', customapiresponseproperties: 'responsePropertyEdit' };
+const isEdit = (role) => role === 'requestParameterEdit' || role === 'responsePropertyEdit';
+// The label columns of every Custom API row (cds-maker-sdk CUSTOM_API_LABEL_COLUMNS), and what a child's PATCH may carry.
+const LABEL_COLUMNS = ['displayname', 'description'];
+const CHILD_EDIT_FIELDS = new Set(['name', ...LABEL_COLUMNS]);
 // The root fields the SDK may PATCH (cds-maker-sdk's Custom API diff: everything else of a root is immutable or a label
 // the SDK refuses to write).
 const ROOT_FIELDS = new Set(['name', 'displayname', 'description', 'isprivate', 'executeprivilegename']);
@@ -267,8 +289,25 @@ function flatJson(text) {
 
 const stringOrNull = (v) => v === null || typeof v === 'string';
 
+// One label call's body as labelWrites builds it (header comment) -> { table, id, attribute, text } or null. It must re-stringify to
+// the very text (no duplicate key, other order, white space or spelling) and each member be its one JSON type ([id] reads as id).
+function labelCall(lines) {
+  let v = null;
+  try { v = lines.length === 1 ? JSON.parse(lines[0]) : null; } catch { return null; }
+  if (!isPlain(v) || JSON.stringify(v) !== lines[0] || Object.keys(v).join() !== 'EntityMoniker,AttributeName,Labels') return null;
+  const m = v.EntityMoniker;
+  const at = isPlain(m) && Object.keys(m).join() === '@odata.id' && typeof m['@odata.id'] === 'string' ? /^(customapis|customapirequestparameters|customapiresponseproperties)\(([^()]*)\)$/.exec(m['@odata.id']) : null;
+  if (!at || !GUID.test(at[2]) || typeof v.AttributeName !== 'string' || !LABEL_COLUMNS.includes(v.AttributeName)) return null;
+  const [one] = Array.isArray(v.Labels) && v.Labels.length === 1 ? v.Labels : [];
+  if (!isPlain(one) || Object.keys(one).join() !== 'Label,LanguageCode' || typeof one.Label !== 'string' || one.Label === '') return null;
+  if (!Number.isSafeInteger(one.LanguageCode) || one.LanguageCode <= 0) return null;
+  return { table: at[1], id: normalizeGuid(at[2]), attribute: v.AttributeName, text: one.Label };
+}
+
 // The body of one constituent, judged against the fields the SDK writes for its role. Answers a reason, or null.
 function bodyFault(role, json, boundId) {
+  if (isEdit(role) && (!Object.keys(json).length || !Object.keys(json).every((k) => CHILD_EDIT_FIELDS.has(k)))) return 'patches nothing, or a field of a child the SDK never edits';
+  if (isEdit(role)) return Object.values(json).every(stringOrNull) ? null : 'carries a label that is not text';
   if (role === 'root') {
     const keys = Object.keys(json);
     if (keys.length === 0 || !keys.every((k) => ROOT_FIELDS.has(k))) return 'patches nothing, or a field of the API the SDK never edits';
@@ -293,11 +332,11 @@ function bodyFault(role, json, boundId) {
  * Read one `$batch` request { url, body, headers } (what the gate is asked with) as the Custom API change set the SDK
  * writes, against `config` (batchConfig) and `limit` (the most parts the set can account for). Throws
  * managed-create-request-mismatch for anything else. Answers {
- *   boundId,                    the one API every constituent targets (the root PATCH's id, every child's bind);
- *   constituents: [{ contentId, role: 'root' | 'requestParameter' | 'responseProperty', method, url, headers, body,
- *                    json, id, ifMatch? }]
+ *   boundId,                    the one API every constituent targets (the root PATCH's id, every child's bind); null for a child's label edit;
+ *   constituents: [{ contentId, role, mode: 'update' | 'create', method, url, headers, body, json, id, ifMatch? }],
+ *   labels: [{ contentId, role: 'labels', id }]
  * } in request order: `headers` the constituent's HTTP headers as written, `body` its JSON text, `json` that object,
- * `id` the row it writes (the root's URL id, a child's caller id) and `ifMatch` the root PATCH's version token.
+ * `id` the row it writes (a PATCH's URL id, a new child's caller id), `ifMatch` a PATCH's version token; a PATCH carries its label calls' labels.
  */
 function parseCustomApiChangeset({ url, body, headers } = {}, config, { limit = MAX_BATCH_PARTS } = {}) {
   const fail = (why) => { throw mismatch(`a $batch was not sent: ${why}`); };
@@ -308,59 +347,83 @@ function parseCustomApiChangeset({ url, body, headers } = {}, config, { limit = 
   const outerBoundary = multipartBoundary(outer[0][1]);
   let framed;
   try {
-    framed = walk(body, { outer: 'batch', inner: 'changeset', limit: Math.min(limit, MAX_BATCH_PARTS), ordered: true });
+    // Each prepared row may bring a label call per label column, which writes no row of its own; rows are counted below.
+    framed = walk(body, { outer: 'batch', inner: 'changeset', limit: Math.min(limit * (1 + LABEL_COLUMNS.length), MAX_BATCH_PARTS), ordered: true });
   } catch (e) {
     if (e instanceof Malformed) fail(`its framing is not one change set as the SDK writes it (${e.message})`);
     throw e;
   }
   if (outerBoundary !== framed.boundary) fail('its Content-Type names another boundary than its body');
-  let boundId = null;
-  let rank = -1;
-  const constituents = framed.parts.map((p) => {
+  let boundId = null, rank = -1;
+  const labels = [];
+  const parts = framed.parts.map((p) => {
     const what = `its part ${p.contentId}`;
-    const line = /^([A-Z]+) (\S+) HTTP\/1\.1$/.exec(p.start);
-    if (!line) fail(`${what} is not one HTTP/1.1 request`);
-    const [, method, partUrl] = line;
-    const prefix = `${config.apiBase}/`;
-    const rest = partUrl.startsWith(prefix) ? partUrl.slice(prefix.length) : null;
-    let role = null;
-    let id = null;
+    const [, method, partUrl] = /^([A-Z]+) (\S+) HTTP\/1\.1$/.exec(p.start) || fail(`${what} is not one HTTP/1.1 request`);
+    const prefix = `${config.apiBase}/`, rest = partUrl.startsWith(prefix) ? partUrl.slice(prefix.length) : null;
+    let role = null, id = null;
     const root = rest === null ? null : /^customapis\(([^()]*)\)\?\$select=customapiid$/.exec(rest);
+    const edit = rest === null ? null : /^(customapirequestparameters|customapiresponseproperties)\(([^()]*)\)\?\$select=([a-z]+)$/.exec(rest);
     if (method === 'PATCH' && root && GUID.test(root[1])) {
       role = 'root';
       id = normalizeGuid(root[1]);
+    } else if (method === 'PATCH' && edit && GUID.test(edit[2]) && edit[3] === ROLES[EDIT_OF[edit[1]]].key) {
+      role = EDIT_OF[edit[1]];
+      id = normalizeGuid(edit[2]);
+    } else if (method === 'POST' && rest === 'SetLocLabels') {
+      role = 'labels';
     } else if (method === 'POST' && rest === 'customapirequestparameters?$select=customapirequestparameterid') {
       role = 'requestParameter';
     } else if (method === 'POST' && rest === 'customapiresponseproperties?$select=customapiresponsepropertyid') {
       role = 'responseProperty';
     }
-    if (!role) fail(`${what} is not the bound API's PATCH or a new request parameter or response property under the configured API base`);
-    if (ROLES[role].rank < rank || (role === 'root' && p.contentId !== 1)) fail(`${what} is out of the SDK's order (the API, then request parameters, then response properties)`);
+    if (!role) fail(`${what} is not the bound API's PATCH, a new request parameter or response property, a child's label edit or a label call under the configured API base`);
+    if (ROLES[role].rank < rank || (role === 'root' && p.contentId !== 1)) fail(`${what} is out of the SDK's order (the API, then new request parameters, new response properties, child edits and label calls)`);
     rank = ROLES[role].rank;
+    const patch = ROLES[role].method === 'PATCH';
     const h = p.headers.map;
-    const allowed = ['content-type', 'prefer', ...(config.solution !== null ? ['mscrm.solutionuniquename'] : []), ...(role === 'root' ? ['if-match'] : [])];
+    const allowed = ['content-type', ...(role === 'labels' ? [] : ['prefer']), ...(config.solution !== null ? ['mscrm.solutionuniquename'] : []), ...(patch ? ['if-match'] : [])];
     if (h.size !== allowed.length || !allowed.every((k) => h.has(k))) fail(`${what} does not carry exactly the headers the SDK writes for it`);
-    if (h.get('content-type') !== 'application/json;type=entry' || h.get('prefer') !== 'return=representation') fail(`${what} does not ask for a JSON entry and its representation`);
+    if (h.get('content-type') !== 'application/json;type=entry' || (role !== 'labels' && h.get('prefer') !== 'return=representation')) fail(`${what} does not ask for a JSON entry and its representation`);
     if (config.solution !== null && h.get('mscrm.solutionuniquename') !== config.solution) fail(`${what} names another solution than the set's`);
-    const ifMatch = role === 'root' ? h.get('if-match') : undefined;
-    if (role === 'root' && !HELD_ETAG.test(ifMatch)) fail(`${what} is not conditional on a held version of the API`);
+    if (role === 'labels') {
+      const call = labelCall(p.bodyLines);
+      if (!call) fail(`${what} is not one label of one Custom API row, and nothing else, as the SDK writes it`);
+      labels.push({ contentId: p.contentId, role, ...call });
+      return null;
+    }
+    const ifMatch = patch ? h.get('if-match') : undefined;
+    if (patch && !HELD_ETAG.test(ifMatch)) fail(`${what} is not conditional on a held version of the ${role === 'root' ? 'API' : 'row it edits'}`);
     const json = p.bodyLines.length === 1 ? flatJson(p.bodyLines[0]) : null;
     if (!json) fail(`${what} is not one flat JSON object with unique keys`);
-    if (role !== 'root') id = normalizeGuid(json[ROLES[role].key]);
+    if (!patch) id = normalizeGuid(json[ROLES[role].key]);
     const target = role === 'root' ? id : (/^\/customapis\(([^()]*)\)$/.exec(typeof json[BIND] === 'string' ? json[BIND] : '') || [])[1];
     if (boundId === null && target && GUID.test(target)) boundId = normalizeGuid(target);
-    const fault = bodyFault(role, json, boundId);
+    const fault = patch ? null : bodyFault(role, json, boundId); // a PATCH is judged once its labels are folded in (below)
     if (fault) fail(`${what} ${fault}`);
     return {
-      contentId: p.contentId, role, method, url: partUrl, headers: Object.fromEntries(p.headers.list.map((x) => [x.name, x.value])),
-      body: p.bodyLines[0], json, id, ...(role === 'root' ? { ifMatch } : {}),
+      contentId: p.contentId, role, mode: patch ? 'update' : 'create', method, url: partUrl, headers: Object.fromEntries(p.headers.list.map((x) => [x.name, x.value])),
+      body: p.bodyLines[0], json, id, ...(patch ? { ifMatch } : {}),
     };
   });
-  const children = constituents.filter((k) => k.role !== 'root').length;
-  if (children === 0 || (children === constituents.length && children < 2)) {
+  const constituents = parts.filter(Boolean);
+  if (constituents.length > limit) fail('it holds more rows than the set prepared');
+  for (const l of labels) {
+    const k = constituents.find((x) => x.mode === 'update' && ROLES[x.role].table === l.table && x.id === l.id);
+    if (!k) fail(`its part ${l.contentId} labels a row the change set does not edit`);
+    if (own(k.json, l.attribute)) fail(`its part ${l.contentId} writes a label its row's PATCH or another call already writes`);
+    k.json[l.attribute] = l.text;
+    Object.assign(k, { body: JSON.stringify(k.json), labelled: true });
+  }
+  const faulty = constituents.find((k) => k.mode === 'update' && bodyFault(k.role, k.json, boundId));
+  if (faulty) fail(`its part ${faulty.contentId} ${bodyFault(faulty.role, faulty.json, boundId)}`);
+  const edits = constituents.filter((k) => isEdit(k.role));
+  const children = constituents.filter((k) => k.mode === 'create').length;
+  if (edits.length) {
+    if (constituents.length !== 1 || !edits[0].labelled) fail('it edits an existing child other than for its labels on their own (its PATCH and its label calls)');
+  } else if (!labels.length && (children === 0 || (children === constituents.length && children < 2))) {
     fail('it is not an edit of the API with new children, nor two or more new children (one change goes on its own)');
   }
-  return { boundId, constituents };
+  return { boundId, constituents, labels: labels.map(({ contentId, role, id }) => ({ contentId, role, id })) };
 }
 
 /**
@@ -373,6 +436,7 @@ function parseCustomApiChangeset({ url, body, headers } = {}, config, { limit = 
  */
 function constituentFault(c, k, boundId) {
   const role = ROLES[k.role];
+  if (!role || !role.kind) return 'is not a row the change set writes';
   if (!isPlain(c) || c.type !== 'rows') return 'is not a change the set prepared';
   if (!Array.isArray(c.rows) || c.rows.length !== 1 || c.expectId !== undefined || c.expectTable !== role.table || c.expectKey !== role.key) {
     return `is not described as one row of ${role.table}`;
@@ -380,9 +444,10 @@ function constituentFault(c, k, boundId) {
   const r = c.rows[0];
   if (!isPlain(r) || r.kind !== role.kind || r.answer !== undefined || normalizeGuid(r.id) !== k.id) return 'is described as another row than the one it writes';
   const parent = r.parentId === null || r.parentId === undefined ? null : normalizeGuid(r.parentId);
-  if (parent !== (k.role === 'root' ? null : boundId)) return 'is described under another parent than the API it is bound to';
+  // A child's label edit on its own names no API: the gate then requires the driver's parent to be the attempt's API.
+  if (k.role === 'root' ? parent !== null : (parent === null || (boundId !== null && parent !== boundId))) return 'is described under another parent than the API it is bound to';
   if (!isPlain(c.prepared) || canonicalJson(c.prepared) !== canonicalJson(k.json)) return 'does not carry exactly the change prepared for it';
-  if (k.role === 'root' ? !(typeof c.ifMatch === 'string' && HELD_ETAG.test(c.ifMatch) && c.ifMatch === k.ifMatch) : c.ifMatch !== undefined) {
+  if (k.ifMatch !== undefined ? !(typeof c.ifMatch === 'string' && HELD_ETAG.test(c.ifMatch) && c.ifMatch === k.ifMatch) : c.ifMatch !== undefined) {
     return 'is not conditional on the version the set holds';
   }
   if (!Array.isArray(r.sentFields) || !r.sentFields.every((f) => typeof f === 'string' && own(k.json, f))) return 'seals a field it does not carry';
@@ -421,6 +486,10 @@ function contextOf(value, apiBase) {
  */
 function judgePart(part, k, admitted, answerOf) {
   const role = ROLES[k.role];
+  if (k.role === 'labels') {
+    // A label call answers 204 with nothing to echo (labelWrites, measured): its status is all it can say.
+    return { outcome: part.status === 204 && part.bodyLines.join('') === '' && part.bodyLines.length < 2 ? 'acknowledged' : 'unknown', status: part.status };
+  }
   const headers = Object.fromEntries(part.headers.list.map((x) => [x.name, x.value]));
   const body = part.bodyLines.join('\n');
   const ident = answerOf({ statusCode: part.status, headers, body }, { id: k.id, table: role.table, key: role.key });
@@ -442,7 +511,7 @@ function judgePart(part, k, admitted, answerOf) {
     else if (ctx.select !== role.key) unknown = true;
     const etag = json['@odata.etag'];
     if (typeof etag !== 'string' || !HELD_ETAG.test(etag)) unknown = true;
-    if (k.role === 'root') {
+    if (role.method === 'PATCH') {
       const header = oneHeader(headers, 'etag');
       if (header !== undefined && header !== etag) unknown = true;
     } else {

@@ -44,6 +44,12 @@ const API = `${INSTANCE}/api/data/v9.0`;
 const GUID = '([0-9a-fA-F-]{36})';
 
 const json = (status, body, headers = {}) => ({ status, headers, body });
+// What a refusal the fault hooks inject says. Dataverse's 429 is its service protection limit, whose error code is what the newer SDK reads to
+// know the write was refused before it STARTED (and so may be sent again after its Retry-After); any other refused write it sends once and
+// reports unknown. A test that wants another 429 passes its own body.
+// See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/api-limits#how-service-protection-api-limits-are-enforced
+const SERVICE_PROTECTION = { error: { code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } };
+const injectedBody = (status) => (status === 429 ? SERVICE_PROTECTION : { error: { message: 'injected' } });
 // A request header by name, whatever its case: HTTP header names are case-insensitive (RFC 9110 §5.1), and Node hands a server every
 // name lower-cased, while the SDK writes `If-Match` and a change-set part carries whatever its writer typed.
 // See: https://www.rfc-editor.org/rfc/rfc9110#section-5.1
@@ -286,7 +292,7 @@ class FakeGenPageServer {
     const request = { method, path, headers: { ...((options && options.headers) || {}) }, body, batched };
     this.requests.push(request);
     const injected = this.failOn ? this.failOn(method, path, batched, request.headers) : undefined;
-    const response = injected !== undefined ? json(injected, { error: { message: 'injected' } }) : this.execute(this.state, request, transport);
+    const response = injected !== undefined ? json(injected, injectedBody(injected)) : this.execute(this.state, request, transport);
     if (this.afterRequest) this.afterRequest(request);
     return Promise.resolve(response);
   }
@@ -306,7 +312,7 @@ class FakeGenPageServer {
     this.requests.push({ method: 'POST', path: '/$batch', headers: {}, body, batched: false });
     if (this.beforeBatch) this.beforeBatch(body);
     const refused = this.failBatch ? this.failBatch(this.batches.length) : undefined;
-    if (refused !== undefined) return Promise.resolve(typeof refused === 'object' ? json(refused.status, refused.body || { error: { message: 'injected' } }, refused.headers || {}) : json(refused, { error: { message: 'injected' } }));
+    if (refused !== undefined) return Promise.resolve(typeof refused === 'object' ? json(refused.status, refused.body || injectedBody(refused.status), refused.headers || {}) : json(refused, injectedBody(refused)));
     if (this.strandBatch && this.strandBatch(this.batches.length)) {
       this.stranded.push(body);
       return Promise.reject(new Error('Request failed: connect ETIMEDOUT'));
@@ -356,7 +362,7 @@ class FakeGenPageServer {
         // A status, or `{ status, headers }` for a refused part that carries headers of its own (a throttle's `Retry-After`).
         const failed = injected === undefined ? undefined : typeof injected === 'object' ? injected : { status: injected };
         const before = new Map(this.publishedPages);
-        const response = failed ? json(failed.status) : this.execute(staged, request, {});
+        const response = failed ? json(failed.status, failed.body || (failed.status === 429 ? SERVICE_PROTECTION : undefined)) : this.execute(staged, request, {});
         for (const id of new Set([...before.keys(), ...this.publishedPages.keys()])) {
           if (before.get(id) !== this.publishedPages.get(id) && !undo.has(id)) undo.set(id, before.get(id));
         }

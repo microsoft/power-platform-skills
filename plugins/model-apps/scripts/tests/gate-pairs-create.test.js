@@ -365,10 +365,10 @@ const B = require('./helpers/managed-batch.js');
 // `edits`: one bound edit for each side, made before the pair runs — boundEdit commits the API's create through the
 // ambient create context, which is the fixture's doing, not the explicit side's.
 const edits = async () => [await B.boundEdit(newDir()), await B.boundEdit(newDir())];
-async function inBatch(mode, ops, made, { answer = () => B.answer(200, [B.rootPart(1), B.reqPart(2), B.respPart(3)]) } = {}) {
+async function inBatch(mode, ops, made, { answer = () => B.answer(200, [B.rootPart(1), B.reqPart(2), B.respPart(3)]), drive: opts } = {}) {
   const { store, attempts, token } = made.shift();
   const classified = [];
-  const drive = B.driver(token);
+  const drive = B.driver(token, opts);
   const set = { store, entries: attempts.map(({ token: t, epoch }) => ({ token: t, epoch })), classify: (req) => { classified.push(`${req.method} ${G.short(req.url)}`); return drive(req); }, batch: { apiBase: B.API9, solution: R.SOL } };
   const atSend = [];
   const dispatched = () => store.snapshot().envelope.attempts.filter((a) => a.family === 'customApi' && a.token === token).flatMap((a) => a.rowProtocol.rows.filter((r) => r.dispatched).map((r) => r.id)).sort();
@@ -387,6 +387,15 @@ test('create set pairs: the opted-in $batch — each part classified on its own,
   assert.equal(p.explicit.classified.length, 3, 'one classification per part');
   assert.deepEqual(p.explicit.atSend, [[R.API, B.NEW_REQ, B.NEW_RESP].sort()], 'every part sealed when the request was handed off');
   assert.deepEqual(p.explicit.facts, [[1, R.API, 'acknowledged', 200], [2, B.NEW_REQ, 'acknowledged', 201], [3, B.NEW_RESP, 'acknowledged', 201]]);
+});
+test('create set pairs: a label edit on an environment with several languages — the bound child\'s PATCH and its SetLocLabels call — is sealed as one row and acknowledged by both parts — parity', async () => {
+  const made = await edits();
+  const p = await pair((m) => inBatch(m, [B.editOp(), B.labelOp()], made, { answer: () => B.answer(200, [B.editPart(1), B.labelPart(2)]), drive: { edit: { displayname: 'Alpha' } } }));
+  assertParity(p);
+  assert.equal(p.explicit.localError, null);
+  assert.equal(p.explicit.classified.length, 1, 'the label call is folded into its row\'s PATCH, which alone is classified');
+  assert.deepEqual(p.explicit.atSend, [[R.REQ]]);
+  assert.deepEqual(p.explicit.facts, [[1, R.REQ, 'acknowledged', 200]]);
 });
 test('create set pairs: a $batch whose last part the set did not prepare is refused whole: every part asked, none sealed, nothing sent — parity', async () => {
   const made = await edits();

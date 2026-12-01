@@ -202,7 +202,9 @@ const LOCK = {
     sha256: '9ac94c1a6a05ea443ee94f470dc6a845f07f5883bd1b4bc4fae6475754f4cf3c',
     sends: 1,
     calls: [{ args: ['environmentVariable', '<id>'], receiver: true, inScope: true, frames: FRAMES_3 }],
-    outcome: outcome({ unknown: [{ kind: 'environmentVariable', key: 'contoso_Plain', id: '<id>', code: 'create-outcome-unknown', cause: 'CONNECTION_ERROR' }] }),
+    // The SDK answers a push whose create lost its answer as a typed unknown outcome (engine/compat/push-result.js outcomeUnknown),
+    // the lost answer beneath it.
+    outcome: outcome({ unknown: [{ kind: 'environmentVariable', key: 'contoso_Plain', id: '<id>', code: 'create-outcome-unknown', cause: 'PUSH_OUTCOME_UNKNOWN' }] }),
     reads: READS['create lost'],
   },
 };

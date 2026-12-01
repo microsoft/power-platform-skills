@@ -430,6 +430,9 @@ function formOrg() {
     if (isPublish(request) && /<entity>contoso_item<\/entity>/.test(JSON.parse(request.body).ParameterXml)) live = made;
     const row = request.method === 'GET' && /\/systemforms\([0-9a-f-]{36}\)(\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\))?/.exec(request.path);
     if (!row) return null;
+    // The SDK reads a form's id before and after each fetch and save (`systemforms(<id>)?$select=formid`), and the platform answers that
+    // read for a form that was never published too (live-verified; helpers/fake-lifecycle-org.js): the row exists from its create on.
+    if (!row[1] && made && /\?\$select=formid$/.test(request.path)) return { status: 200, body: { formid: made.formid } };
     const layer = row[1] ? made : live;
     return layer ? { status: 200, body: { ...layer, objecttypecode: 'contoso_item', type: 2 } } : { status: 404, body: { error: { code: '0x80040217', message: 'Does Not Exist' } } };
   };
