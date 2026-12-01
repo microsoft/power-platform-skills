@@ -13,6 +13,8 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `app.verify` | Verify a deployed app against its App Spec: report what is present, missing or could not be checked. | no | `environment`; `files` |
 | `app.read` | Read a deployed model-driven app back into an App Spec, and publish it with its page tree into the output folder. | files in the output folder | the host's ports, given with each call |
 | `app.teardown.plan` | Preview a teardown: list what removing an App Spec's app would delete, reading the environment and changing nothing. | no | the host's ports, given with each call |
+| `solution.provision` | Create a Dataverse solution under a named publisher, or the environment's default publisher. | yes | `environment` |
+| `app.list` | List the model-driven apps of the environment, drafts included, with whether each is published and has unpublished changes. | no | `environment` |
 
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
 
@@ -106,6 +108,26 @@ Every App Spec feature the spec uses must be allowed (see the feature list below
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `spec` | any | yes | the App Spec as read from app-spec.json (a legacy spec is migrated first) |
+
+## `solution.provision`
+
+Create a Dataverse solution under a named publisher, or the environment's default publisher.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `uniqueName` | string | yes | the solution's unique name: a letter, then letters, digits or underscores |
+| `friendlyName` | string | yes | its display name |
+| `description` | string | no | its description (default: "<friendlyName> (created by Power Platform model-apps)") |
+| `version` | string | no | its version (default 1.0.0.0) |
+| `publisherUniqueName` | string | no | the publisher to make it under (default: the environment's default publisher) |
+
+## `app.list`
+
+List the model-driven apps of the environment, drafts included, with whether each is published and has unpublished changes.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `search` | string | no | keep only the apps whose name or unique name holds this text, in any letter case |
 
 ## App Spec features allowed
 

@@ -334,8 +334,8 @@
       "untestedFlags": []
     },
     "apps.js": {
-      "servedBy": ["script:apps.js"],
-      "profile": [],
+      "servedBy": ["op:app.list", "script:apps.js"],
+      "profile": ["operations.app.list"],
       "commands": {
         "create": ["env", "name", "solution", "page-id", "unique-name", "description", "publish"],
         "list": ["env", "search"]
@@ -1042,8 +1042,8 @@
       "untestedFlags": []
     },
     "provision-solution.js": {
-      "servedBy": ["script:provision-solution.js"],
-      "profile": [],
+      "servedBy": ["op:solution.provision", "script:provision-solution.js"],
+      "profile": ["operations.solution.provision"],
       "flags": ["description", "version", "publisher"],
       "tests": ["scripts/tests/provision-solution.test.js", "scripts/tests/golden/cli-provision-solution.json"],
       "passedBy": {
@@ -1344,8 +1344,8 @@
     },
     "genpage/SKILL.md › Phase 3: App Creation/Selection": {
       "kind": "journey",
-      "servedBy": ["script:apps.js"],
-      "profile": [],
+      "servedBy": ["op:app.list", "script:apps.js"],
+      "profile": ["operations.app.list"],
       "tests": ["scripts/tests/apps.test.js"]
     },
     "genpage/SKILL.md › Phase 4: Generate RuntimeTypes (Conditional)": {

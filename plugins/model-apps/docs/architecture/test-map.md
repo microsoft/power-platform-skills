@@ -11,15 +11,15 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-416 stamped files; 488 older files carry no stamp yet.
+420 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 28 | 1 | 0 | 32 |
 | build | 76 | 4 | 9 | 10 | 15 | 114 |
-| cli | 2 | 7 | 1 | 0 | 0 | 10 |
+| cli | 2 | 8 | 1 | 0 | 0 | 11 |
 | download | 18 | 7 | 0 | 0 | 3 | 28 |
-| engine-core | 32 | 8 | 3 | 1 | 7 | 51 |
+| engine-core | 35 | 8 | 3 | 1 | 7 | 54 |
 | features | 26 | 0 | 0 | 6 | 2 | 34 |
 | gates | 14 | 0 | 1 | 1 | 9 | 25 |
 | genpage | 4 | 0 | 0 | 0 | 0 | 4 |
@@ -207,6 +207,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/cli-goldens-env-writes-pages.test.js`
     - `scripts/tests/cli-goldens-page-files.test.js`
     - `scripts/tests/engine-cli-parity.test.js`
+    - `scripts/tests/write-scripts-pinned.test.js`
 - recorded
   - golden
     - `scripts/tests/engine-facade-goldens.test.js`
@@ -255,6 +256,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - unit
   - behaviour
     - `engine/tests/admission.test.js`
+    - `engine/tests/app-list.test.js`
     - `engine/tests/app-read-op.test.js`
     - `engine/tests/engine-services.test.js`
     - `engine/tests/plan-options.test.js`
@@ -262,7 +264,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/redaction-scope.test.js`
     - `engine/tests/result-schema.test.js`
     - `engine/tests/safe-errors.test.js`
+    - `engine/tests/solution-provision.test.js`
     - `engine/tests/staging-publish.test.js`
+    - `engine/tests/write-ops-bare-v8.test.js`
     - `scripts/tests/engine-pages-primitives.test.js`
     - `scripts/tests/engine-profile-agreement.test.js`
     - `scripts/tests/engine-profiles.test.js`
