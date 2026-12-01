@@ -23,7 +23,7 @@
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/addappcomponents
 
 const { collectionRows, currentAppLayer, tableRefs, applyAppMainForms, pinDeclaredArtifacts } = require('../../engine/managed/app-components.js');
-const { entityTablesOfSiteMap } = require('./genpage-sdk.js');
+const { entityTablesOfSiteMap } = require('../../engine/features/app/genpage-sdk.js');
 const { odataLit } = require('../../engine/contract/odata.js');
 const { neverResend } = require('../../engine/support/push-facts.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
