@@ -161,3 +161,76 @@ test('page.sharedCheck: a failed scan is OPERATION_FAILED carrying the thrown er
   assert.equal(answer.error.code, 'OPERATION_FAILED');
   assert.equal(answer.error.cause, thrown);
 });
+// page.baseCheck: the local file and its marker through the files port (an in-memory tree here), the deployed page through the
+// environment port. Local only: hosting has it off.
+function memoryFiles(tree) {
+  const calls = [];
+  const plain = { isFile: () => true, isSymbolicLink: () => false, nlink: 1 };
+  const record = (name, fn) => (...args) => { calls.push([name, ...args]); return fn(...args); };
+  const files = {
+    resolve: record('resolve', (p) => (p.startsWith('/') ? p : `/work/${p}`)),
+    join: record('join', (...parts) => parts.join('/')),
+    dirname: record('dirname', (p) => p.slice(0, p.lastIndexOf('/')) || '.'),
+    basename: record('basename', (p) => p.slice(p.lastIndexOf('/') + 1)),
+    lstat: record('lstat', (p) => { if (!(p in tree)) throw Object.assign(new Error(`ENOENT: no such file, lstat '${p}'`), { code: 'ENOENT' }); return plain; }),
+    readText: record('readText', (p) => tree[p]),
+    // Never handed to the operation: a read operation cannot reach a write.
+    writeSafe: () => { throw new Error('a read operation wrote'); },
+  };
+  return { files, calls };
+}
+const baseEngine = (profile, ports) => E.createEngine(ports, { profile, capabilities: Object.keys(ports), diagnostics: profile === 'local' ? 'full' : 'safe' });
+const BASE_INPUT = { pageId: PAGE, appId: APP, file: '/work/page.tsx' };
+const { pageHash } = require('../state/genpage-base.js');
+const markerOf = (deployed, local) => JSON.stringify({ version: 1, pageId: PAGE, appId: APP, deployedSha256: pageHash(deployed), localSha256: pageHash(local), source: 'download' });
+
+test('page.baseCheck is on locally and off for hosting; without its files or environment port it is refused naming the port before any read', async () => {
+  const { files, calls } = memoryFiles({});
+  const reads = [];
+  const environment = { pageRead: async (id) => { reads.push(id); return { source: '' }; } };
+  const hosted = await baseEngine('hosting', { files, environment }).run({ op: 'page.baseCheck', input: BASE_INPUT });
+  assert.equal(hosted.ok, false);
+  assert.notEqual(hosted.error.code, 'CAPABILITY_UNAVAILABLE', 'refused by the profile, whatever the host binds');
+  for (const [ports, missing] of [[{ environment }, 'files'], [{ files }, 'environment']]) {
+    const answer = await baseEngine('local', ports).run({ op: 'page.baseCheck', input: BASE_INPUT });
+    assert.equal(answer.error.code, 'CAPABILITY_UNAVAILABLE', missing);
+    assert.equal(answer.error.details.capability, missing);
+  }
+  const noRead = await baseEngine('local', { files: { ...files, readText: undefined }, environment }).run({ op: 'page.baseCheck', input: BASE_INPUT });
+  assert.equal(noRead.error.code, 'CAPABILITY_UNAVAILABLE');
+  assert.deepEqual([calls, reads], [[], []]);
+});
+
+test('page.baseCheck compares the local file, the deployed page and the marker, and hands back the copy to write only when they differ', async () => {
+  const local = 'export default 1;\n';
+  for (const [deployed, marker, expected] of [
+    [local, null, { comparison: { marker: 'absent', deployed: 'unknown', local: 'no-base' }, contentSame: true, lines: { added: 0, removed: 0 } }],
+    ['\uFEFFexport default 2;\r\n', markerOf('export default 2;', local), { comparison: { marker: 'present', deployed: 'unchanged', local: 'unchanged' }, contentSame: false, lines: { added: 1, removed: 1 } }],
+  ]) {
+    const tree = { '/work/page.tsx': local, ...(marker ? { '/work/.page.tsx.genpage-base.json': marker } : {}) };
+    const { files } = memoryFiles(tree);
+    const reads = [];
+    const answer = await baseEngine('local', { files, environment: { pageRead: async (id) => { reads.push(id); return { source: deployed }; } } }).run({ op: 'page.baseCheck', input: BASE_INPUT });
+    assert.equal(answer.ok, true, JSON.stringify(answer.error));
+    assert.deepEqual(reads, [PAGE]);
+    assert.deepEqual(answer.result.comparison, expected.comparison);
+    assert.equal(answer.result.contentSame, expected.contentSame);
+    assert.deepEqual(answer.result.lines, expected.lines);
+    assert.equal(answer.result.localSha256, pageHash(local));
+    assert.deepEqual([answer.result.deployedText, answer.result.deployedCopyPath], expected.contentSame ? [undefined, undefined] : [deployed, '/work/page.tsx.deployed.tsx']);
+  }
+});
+
+test('page.baseCheck: an unreadable local file is INVALID_INPUT naming file before the page is read; an unreadable page is reported, not thrown', async () => {
+  const { files } = memoryFiles({});
+  const reads = [];
+  const environment = { pageRead: async (id) => { reads.push(id); throw new Error('the page could not be read'); } };
+  const missing = await baseEngine('local', { files, environment }).run({ op: 'page.baseCheck', input: BASE_INPUT });
+  assert.equal(missing.error.code, 'INVALID_INPUT');
+  assert.equal(missing.error.details.field, 'file');
+  assert.match(missing.error.message, /^could not read \/work\/page\.tsx: ENOENT/);
+  assert.deepEqual(reads, []);
+  const present = await baseEngine('local', { files: memoryFiles({ '/work/page.tsx': 'x' }).files, environment }).run({ op: 'page.baseCheck', input: BASE_INPUT });
+  assert.equal(present.ok, true, JSON.stringify(present.error));
+  assert.deepEqual(present.result, { comparison: { marker: 'absent', deployed: 'unknown', local: 'no-base' }, deployedSha256: null, localSha256: pageHash('x'), contentSame: false, downloadError: 'the page could not be read' });
+});

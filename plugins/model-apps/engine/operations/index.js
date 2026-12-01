@@ -15,6 +15,7 @@ const OPERATIONS = Object.freeze([
   require('./app-list.js'),
   require('./ai-preflight.js'),
   require('./page-shared-check.js'),
+  require('./page-base-check.js'),
   require('./solution-add-page.js'),
   require('./dataverse-request.js'),
 ]);

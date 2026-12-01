@@ -20,6 +20,7 @@
     "app.list": "on",
     "ai.preflight": "on",
     "page.sharedCheck": "on",
+    "page.baseCheck": "on",
     "solution.addPage": "on",
     "dataverse.request": "on"
   },

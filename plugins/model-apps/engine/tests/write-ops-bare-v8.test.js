@@ -290,3 +290,51 @@ test('page.sharedCheck in a bare V8 host makes the port calls and answers what i
   await realms.realm.drain();
   assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
 });
+// page.baseCheck: local only (the maker's working tree), so the proof runs the local profile in the bare realm — the engine the
+// command line runs, with no Node under it — over an in-memory tree and page read, and sets its calls and answer beside Node's.
+function composeBase(engineApi, outer) {
+  const calls = [];
+  const plain = { isFile: () => true, isSymbolicLink: () => false, nlink: 1 };
+  const tree = JSON.parse(outer.tree);
+  const files = {
+    resolve: (p) => { calls.push(['resolve', p]); return p; },
+    join: (...parts) => { calls.push(['join', ...parts]); return parts.join('/'); },
+    dirname: (p) => { calls.push(['dirname', p]); return p.slice(0, p.lastIndexOf('/')); },
+    basename: (p) => { calls.push(['basename', p]); return p.slice(p.lastIndexOf('/') + 1); },
+    lstat: (p) => { calls.push(['lstat', p]); if (!(p in tree)) throw new Error(`ENOENT: ${p}`); return plain; },
+    readText: (p) => { calls.push(['readText', p]); return tree[p]; },
+  };
+  const environment = { pageRead: (pageId) => { calls.push(['pageRead', pageId]); return outer.page(pageId).then((text) => JSON.parse(text)); } };
+  const engine = engineApi.createEngine({ files, environment }, { profile: 'local', capabilities: ['files', 'environment'], diagnostics: 'full' });
+  return {
+    run: (inputText) => engine.run({ op: 'page.baseCheck', input: JSON.parse(inputText) }).then((answer) => JSON.stringify(answer)),
+    calls: () => JSON.stringify(calls.splice(0)),
+  };
+}
+
+test('page.baseCheck in a bare V8 host reads what it reads on Node and answers the same for the same input', async () => {
+  const realms = engineRealm({ root: engineDir });
+  const { engine: E } = registeredEngine();
+  const { pageHash } = require('../state/genpage-base.js');
+  const local = 'export default 1;\n';
+  const marker = JSON.stringify({ version: 1, pageId: SHARED_PAGE, appId: SHARED_FROM, deployedSha256: pageHash('export default 2;'), localSha256: pageHash(local), source: 'download' });
+  for (const [tree, deployed] of [
+    [{ '/w/page.tsx': local, '/w/.page.tsx.genpage-base.json': marker }, '\uFEFFexport default 2;\r\n'],
+    [{ '/w/page.tsx': local }, local],
+    [{}, local],
+  ]) {
+    const page = () => Promise.resolve(JSON.stringify({ source: deployed }));
+    const driver = realms.realm.evaluate(`(${composeBase.toString()})`, { filename: 'base-check-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ tree: JSON.stringify(tree), page }));
+    const input = { pageId: SHARED_PAGE, appId: SHARED_FROM, file: '/w/page.tsx' };
+    const inRealm = JSON.parse(await driver.run(JSON.stringify(input)));
+    const realmCalls = JSON.parse(driver.calls());
+    // The same host on Node: the same functions, compiled here.
+    const nodeDriver = composeBase(E, { tree: JSON.stringify(tree), page });
+    const onNode = JSON.parse(await nodeDriver.run(JSON.stringify(input)));
+    assert.deepEqual(inRealm, onNode, JSON.stringify(tree));
+    assert.deepEqual(realmCalls, JSON.parse(nodeDriver.calls()), JSON.stringify(tree));
+    assert.ok(realmCalls.length > 0);
+  }
+  await realms.realm.drain();
+  assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
+});
