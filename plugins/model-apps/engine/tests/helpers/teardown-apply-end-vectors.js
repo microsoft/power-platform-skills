@@ -7,8 +7,10 @@
 //
 //   await applyEndVectors(applyEnd)
 
-const said = (e) => (e !== null && typeof e === 'object' ? e.message : String(e));
-const data = (v) => (v === undefined ? '<undefined>' : JSON.parse(JSON.stringify(v, (k, x) => (x instanceof Error ? { error: x.message } : x))));
+// Both read a value a scripted collaborator may have made unreadable on purpose (a Proxy whose traps throw): the record says so
+// rather than ending the vectors.
+const said = (e) => { try { return e !== null && typeof e === 'object' ? e.message : String(e); } catch { return '<unreadable>'; } };
+const data = (v) => { try { return v === undefined ? '<undefined>' : JSON.parse(JSON.stringify(v, (k, x) => (x instanceof Error ? { error: x.message } : x))); } catch { return '<unreadable>'; } };
 
 function keptSnapshotVectors(keptSnapshot) {
   const out = [];

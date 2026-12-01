@@ -5103,6 +5103,323 @@
     ]
    ],
    "returned": "emitted"
+  },
+  {
+   "case": "the apply cannot be opened",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ]
+   ],
+   "writes": [],
+   "returned": {
+    "threw": "the lock folder is not writable"
+   }
+  },
+  {
+   "case": "own rejects",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "error": "the lease could not be taken"
+     }
+    ]
+   ],
+   "writes": [],
+   "returned": "emitted"
+  },
+  {
+   "case": "own fails, its cleanup names the same error",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "error": "run failed"
+     }
+    ]
+   ],
+   "writes": [],
+   "returned": "emitted"
+  },
+  {
+   "case": "fenced, unclean, retry unreadable",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "settle",
+     "<none>"
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "ok": false,
+      "errors": [
+       "the teardown's requests did not all end cleanly (close failed; revoke failed) — re-run the teardown"
+      ]
+     }
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\n✗ the teardown's requests did not all end cleanly (close failed; revoke failed) — re-run the teardown\n"
+    ]
+   ],
+   "returned": "emitted"
+  },
+  {
+   "case": "fenced, unclean, result not spreadable",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "settle",
+     "<none>"
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "ok": false,
+      "errors": [
+       "the teardown's requests did not all end cleanly (close failed; revoke failed) — re-run the teardown"
+      ]
+     }
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\n✗ the teardown's requests did not all end cleanly (close failed; revoke failed) — re-run the teardown\n"
+    ]
+   ],
+   "returned": "emitted"
+  },
+  {
+   "case": "run throws an unreadable value",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     "<unreadable>"
+    ]
+   ],
+   "writes": [],
+   "returned": "emitted"
+  },
+  {
+   "case": "unclean end, the same reason twice",
+   "trail": [
+    [
+     "openTeardownApply",
+     [
+      "env",
+      "host",
+      "managed"
+     ]
+    ],
+    [
+     "own"
+    ],
+    [
+     "sdkOver",
+     "client"
+    ],
+    [
+     "initWorkspace"
+    ],
+    [
+     "runTeardownApp",
+     "S",
+     [
+      "log",
+      "sdk",
+      "underLease"
+     ]
+    ],
+    [
+     "workspace.cleanup",
+     {}
+    ],
+    [
+     "makeWritesBlocking"
+    ],
+    [
+     "emitResult",
+     false,
+     {
+      "ok": false,
+      "retry": "never",
+      "errors": [
+       "refused",
+       "the teardown's requests did not all end cleanly (close failed)"
+      ]
+     }
+    ]
+   ],
+   "writes": [
+    [
+     "stderr",
+     "\n✗ the teardown's requests did not all end cleanly (close failed)\n"
+    ]
+   ],
+   "returned": "emitted"
   }
  ]
 }

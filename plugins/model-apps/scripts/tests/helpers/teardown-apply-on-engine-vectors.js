@@ -22,17 +22,18 @@ async function applyOnce(applyOnEngine, script) {
   const root = {
     own: async (fn) => {
       trail.push(['own']);
+      if (script.ownRejects) throw new Error('the lease could not be taken');
       try {
         const value = await fn({ client: 'client', settle });
         const outcome = script.ownOutcome || (settles ? settleOutcome : { status: 'ok', cleanup: [] });
         return { failed: false, value, outcome };
       } catch (error) {
-        return { failed: true, error, outcome: script.ownOutcome || { status: 'failed', cleanup: script.cleanup || [] } };
+        return { failed: true, error, outcome: script.ownOutcome || { status: 'failed', cleanup: script.sameErrorCleanup ? [{ step: 'drain', error }] : script.cleanup || [] } };
       }
     },
   };
   const parts = {
-    openTeardownApply: (o) => { trail.push(['openTeardownApply', Object.keys(o).sort()]); return root; },
+    openTeardownApply: (o) => { trail.push(['openTeardownApply', Object.keys(o).sort()]); if (script.openThrows) throw new Error('the lock folder is not writable'); return root; },
     sdkOver: (client, keep) => {
       trail.push(['sdkOver', client]);
       if (!script.noWorkspace) keep({ cleanup: (o) => { trail.push(['workspace.cleanup', o]); if (script.cleanupThrows) throw new Error('folder is locked'); } });
@@ -99,6 +100,14 @@ async function applyOnEngineVectors(applyOnEngine) {
     'sdk does not start, no folder': { initThrows: true, noWorkspace: true, run: async () => ({ ok: true }) },
     'folder cannot be removed': { cleanupThrows: true, run: async () => ({ ok: true, deleted: 3 }) },
     'own fails with an unclean end': { cleanup: [{ step: 'drain', error: new Error('drain failed') }, { step: 'close', error: 'close failed' }], run: async () => { throw new Error('run failed'); } },
+    // Edges recorded after the first golden, from the same unchanged module.
+    'the apply cannot be opened': { openThrows: true, run: async () => ({ ok: true }) },
+    'own rejects': { ownRejects: true, run: async () => ({ ok: true }) },
+    'own fails, its cleanup names the same error': { sameErrorCleanup: true, run: async () => { throw new Error('run failed'); } },
+    'fenced, unclean, retry unreadable': { settle: unclean, run: async (d, ending) => ending.fenced(Promise.resolve(Object.defineProperty({ ok: false }, 'retry', { enumerable: true, get() { throw new Error('retry unreadable'); } })), false) },
+    'fenced, unclean, result not spreadable': { settle: unclean, run: async (d, ending) => ending.fenced(Promise.resolve(new Proxy({ ok: false }, { ownKeys() { throw new Error('keys unreadable'); } })), false) },
+    'run throws an unreadable value': { cleanup: [], run: async () => { throw new Proxy({}, { get() { throw new Error('trap'); }, getPrototypeOf() { throw new Error('trap'); }, has() { throw new Error('trap'); } }); } },
+    'unclean end, the same reason twice': { ownOutcome: { status: 'failed', error: null, cleanup: [{ step: 'close', error: new Error('close failed') }, { step: 'close', error: new Error('close failed') }] }, run: async () => ({ ok: false, retry: 'never', errors: ['refused'] }) },
   };
   const out = [];
   for (const [name, script] of Object.entries(scripts)) out.push({ case: name, ...(await applyOnce(applyOnEngine, script)) });
