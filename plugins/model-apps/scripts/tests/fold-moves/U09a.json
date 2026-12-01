@@ -1,0 +1,107 @@
+{
+  "moves": [
+    [
+      "scripts/lib/contract/output-redaction.js",
+      "engine/contract/output-redaction.js"
+    ],
+    [
+      "scripts/lib/contract/token-spellings.js",
+      "engine/contract/token-spellings.js"
+    ],
+    [
+      "scripts/lib/contract/token-bytes.js",
+      "engine/contract/token-bytes.js"
+    ],
+    [
+      "scripts/lib/contract/interaction-mode.js",
+      "engine/contract/interaction-mode.js"
+    ],
+    [
+      "scripts/lib/contract/feature-flags.js",
+      "engine/contract/feature-flags.js"
+    ],
+    [
+      "scripts/lib/transport/retry-policy.js",
+      "engine/transport/retry-policy.js"
+    ],
+    [
+      "scripts/lib/transport/workspace-configuration-memory.js",
+      "engine/transport/workspace-configuration-memory.js"
+    ],
+    [
+      "scripts/lib/transport/power-apps-service-client.js",
+      "engine/transport/power-apps-service-client.js"
+    ],
+    [
+      "scripts/lib/transport/throwaway-sdk.js",
+      "engine/transport/throwaway-sdk.js"
+    ],
+    [
+      "scripts/lib/transport/sdk-first.js",
+      "engine/transport/sdk-first.js"
+    ],
+    [
+      "scripts/lib/utf8-stream.js",
+      "engine/contract/utf8-stream.js"
+    ]
+  ],
+  "pcf": [
+    [
+      "scripts/lib/contract/output-redaction.js",
+      "engine/contract/output-redaction.js"
+    ],
+    [
+      "scripts/lib/contract/token-spellings.js",
+      "engine/contract/token-spellings.js"
+    ],
+    [
+      "scripts/lib/contract/token-bytes.js",
+      "engine/contract/token-bytes.js"
+    ],
+    [
+      "scripts/lib/contract/interaction-mode.js",
+      "engine/contract/interaction-mode.js"
+    ],
+    [
+      "scripts/lib/utf8-stream.js",
+      "engine/contract/utf8-stream.js"
+    ]
+  ],
+  "splits": {
+    "scripts/lib/feature-flags.js": [
+      "engine/contract/feature-flags.js",
+      "scripts/lib/feature-flags.js"
+    ],
+    "scripts/lib/interaction-mode.js": [
+      "engine/contract/interaction-mode.js",
+      "scripts/lib/interaction-mode.js"
+    ],
+    "scripts/lib/output-redaction.js": [
+      "engine/contract/output-redaction.js",
+      "engine/contract/token-bytes.js",
+      "engine/contract/token-spellings.js",
+      "scripts/lib/output-redaction.js"
+    ],
+    "scripts/lib/power-apps-service-client.js": [
+      "engine/transport/power-apps-service-client.js",
+      "scripts/lib/power-apps-service-client.js"
+    ],
+    "scripts/lib/retry-policy.js": [
+      "engine/transport/retry-policy.js",
+      "scripts/lib/retry-policy.js"
+    ],
+    "scripts/lib/sdk-first.js": [
+      "engine/transport/sdk-first.js",
+      "scripts/lib/sdk-first.js"
+    ],
+    "scripts/lib/throwaway-sdk.js": [
+      "engine/transport/throwaway-sdk.js",
+      "scripts/host/node/scratch.js",
+      "scripts/lib/throwaway-sdk.js"
+    ],
+    "scripts/lib/workspace-configuration-memory.js": [
+      "engine/transport/workspace-configuration-memory.js",
+      "scripts/lib/workspace-configuration-memory.js"
+    ]
+  }
+}

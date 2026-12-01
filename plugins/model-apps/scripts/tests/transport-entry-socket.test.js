@@ -239,7 +239,7 @@ test('socketForBody keeps the built-in socket for exactly the methods the port r
 const HEADER_NAMED_KEYS = Object.freeze({
   'engine/transport/http-client.js': ['Authorization'], // the policy: `Bearer ${token}`
   'scripts/lib/dataverse-auth.js': ['Authorization'], // dataverseRequest: `Bearer ${token}`
-  'scripts/lib/power-apps-service-client.js': ['Authorization'], // the Power Apps API, its own host, on the built-in socket (listed)
+  'engine/transport/power-apps-service-client.js': ['Authorization'], // the Power Apps API, its own host, on the built-in socket (listed; its Node binding, lib/power-apps-service-client.js, sends it)
   'scripts/lib/telemetry/lib/emit-dispatcher.js': ['Content-Length'], // the telemetry collector's own request
   'engine/contract/form-timeline.js': ['host'], // the rest: keys of objects that are not request headers
   'engine/features/commands/reconcile.js': ['expect'],
