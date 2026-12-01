@@ -9,7 +9,7 @@ const { applyWorkspaceOf } = require('../app-operation-lease.js');
 const { PHASES } = require('../stages.js');
 const { createAttemptState } = require('../attempt-state.js');
 const { bindingReads } = require('../page-binding-targets.js');
-const { isDeclaredFormOn, isMainForm, declaredMainForms, listedMainForms, ordersByHand, plannedMainFormSequence } = require('../form-order.js');
+const { isMainForm, declaredMainForms, listedMainForms, ordersByHand, plannedMainFormSequence } = require('../form-order.js');
 const { makeRunner, runBestEffort, requireSuccessfulPush, reportPartialPush, checkLocalizedLabelLanguages } = require('../entity-provision.js');
 const { repairLookupCellLabels } = require('../../../engine/features/forms/lookup-cell-labels.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
@@ -80,14 +80,6 @@ const { serviceAnswerText } = require('../command-state-contract.js');
 // retry policy, the --authorize keys) so this file calls three methods and keeps no configuration state of its own.
 const { usesConfiguration } = require('../../../engine/contract/configuration-artifacts.js');
 const { createConfigurationRuntime, sweepPendingConfiguration } = require('../configuration-build.js');
-// Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
-// (lib/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
-// takes the build's own path and every spec sends the requests it always sent.
-const { declaredFeatureOn } = require('../declared-features.js');
-// isDeclaredFormOn, and the forms the build's default-form promotion and Main Form Set order may write (formOrderForms and
-// formOrderSpecOf: the spec without its declared forms), come from lib/form-order.js: verify reads the same rule.
-const { formLayoutKey } = require('../form-layout-reconcile.js');
-const { boundRunner } = require('../dashboard-recovery-workspace.js');
 const { dashboardKey: declaredDashboardKey } = require('../dashboard-reconcile.js');
 const { readSystemFormRootPresence } = require('../../../engine/features/forms/systemform-published.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
@@ -108,12 +100,13 @@ const {
 } = require('./page-checks.js');
 const { pushAppHeader } = require('./app-header.js');
 const { authorizedFormRemovalEntry } = require('./sitemap-fence.js');
-const { createTablePublication, reconciledPublishHalt } = require('./publication.js');
+const { reconciledPublishHalt } = require('./publication.js');
 const { commandStateModeOf, commandStateTransportFor, planCommandStatesForDryRun } = require('./command-states.js');
 const { annotateLivePlan, planFor, previewItemsForPlan } = require('./plan.js');
 const { BUILD_STEPS, driveBuildSteps } = require('./steps.js');
 const { createCallInputs } = require('./call-inputs.js');
 const { setupFeatureState } = require('./run-feature-state.js');
+const { setupFormRetirement } = require('./run-form-retirement.js');
 
 // One workflow row read by its EXACT id, through the plugin's client (the one every state change of a declared workflow goes through):
 //   GET <envUrl>/api/data/v9.2/workflows(<id>)?$select=workflowid
@@ -149,6 +142,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
   const run = { spec, opts, owed, ops, bound };
   const callInputs = createCallInputs(spec, opts, bound, owed.barrier);
   const { sdk, apply, sampleData, publish, emit, provision, phases, has, concurrency } = callInputs;
+  run.concurrency = concurrency;
   run.provision = provision;
   const plan = planFor(spec, { sampleData, publish, phases });
 
@@ -259,7 +253,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
   if (checkLabelLanguagesEarly) await checkLocalizedLabelLanguages(spec, opts.provisionedLanguages);
   runner.stopIfRefused('preflight');
   setupFeatureState(run);
-  const { createdFormsThisRun, result, featureIncomplete, settledPublishes, managedArtifacts, createPort, featureCtx, resetUnsettledCopy, refuseUnsentCopy, warnUnadopted, settleFeatureResult, sol, bindingGroups, managedStop, unconfirmedRetirements } = run;
+  const { createdFormsThisRun, result, featureIncomplete, settledPublishes, managedArtifacts, featureCtx, resetUnsettledCopy, refuseUnsentCopy, warnUnadopted, settleFeatureResult, sol, bindingGroups, managedStop, unconfirmedRetirements } = run;
   if (bindingGroups && bindingGroups.store) {
     const store = bindingGroups.store;
     const declaredOn = new Set((spec.dashboards || []).filter(isDeclaredDashboardOn).map(declaredDashboardKey));
@@ -351,137 +345,8 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
       owed.barrier.quarantine([pub.scope], [pub.scope.id], `managed dashboard "${unit.key}" (its last change is saved and its publish is owed, and ${why}; declare it with reconcile: "declared" and run the dashboards phase to publish it through its proof, or, if it was deleted, remove its declaration: a build that reads it gone from both layers retires it)`);
     }
   }
-  // Stable create identities (createIdentity: "stable-v1"; lib/creates-stable-build.js), for declared views and charts only: their
-  // two call sites below are handed `stableCtx` — the composite create port, a binding lookup by id, and a settlement that records
-  // each settled view or chart in the store. A spec without the field loads none of it, and every other create keeps the build's
-  // own port. The composite port's answer is not passed through `createPort`'s reading of the checked push: it already is one
-  // (creates-port.js interpretCompositePush), and that reading would turn its 'matched' into 'unknown'. The engine route's creates are made only on its lease's creation port (`bound.creationPort`); a carrier without one hands none, so a create is refused at plan.
-  // `keptDraft` (the kept draft of a proved refused view create, stable-view-refusal.js) rides beside `creates`, which the engine's
-  // lease replaces per apply.
-  let stable = null;
-  if (spec.createIdentity !== undefined) {
-    const { createStableCreates } = require('../creates-stable-build.js');
-    try {
-      stable = createStableCreates({ spec, sdk: provision, store: bindingGroups ? bindingGroups.store : null, barrier: owed.barrier, basePort: createPort, fallback: managedArtifacts }, ...(bound ? [boundRunner(bound, 'provision'), bound.creationPort && bound.creationPort()] : []));
-    } catch (err) {
-      const code = typeof (err && err.code) === 'string' && /^create-identity-[a-z-]+$/.test(err.code) ? err.code : 'create-identity-invalid';
-      throw refusal(`createIdentity: ${String((err && err.message) || err)}; the build stopped before writing anything`, { code });
-    }
-  }
-  const stableCtx = stable ? { ...featureCtx, managed: stable.managed, creates: stable.port, keptDraft: stable.port.kept, ...(bound ? { managedPort: stable.managedPort } : {}) } : featureCtx;
-  // A declared form the spec no longer declares, whose form a maker then deleted. Its committed group stays in the store,
-  // so without this every run ends on it: an owed publish of its table reads the layers of every form on the table first,
-  // a deleted one cannot be read, and the publish of the table (a sibling form's included) stops each time; and verify
-  // checks the bound form by its id each time and fails. Declaring it again cannot help (its bound form is gone).
-  // So, before the store's tables are routed, each such group whose form a FRESH read by its id shows gone from BOTH
-  // layers (readSystemFormRootPresence: the missing-row 404, 0x80040217, in the saved and the published read) is retired
-  // (managed-bindings.js retireAbsentGroup, at its committed generation and root), with a notice naming it. Only that
-  // answer retires: a form present in either layer, a 403, a timeout or any other answer keeps the group, and the run
-  // goes on as it would have. A group still declared (its bound form missing is form-layout-bound-row-missing, repaired
-  // explicitly), one with a pending attempt, or one whose publish may have been sent (dispatching, unconfirmed, or owed
-  // under a dispatch token) is never read here: such a publish could still land, so it is settled or accepted as a risk
-  // (publication-risk:<scopeKey>/<dispatch>), never retired. Nothing is read when the store holds no such group, so every other
-  // build sends what it always sent. With the forms flag off nothing is declared and nothing runs here: a kill switch
-  // must not retire a group the spec still declares.
-  //
-  // The order is fixed: observe the group in the store (managed-bindings.js observeRetirement, which rereads the file and
-  // fingerprints the group, its attempt and its effects as they are now), THEN read the service fresh, THEN retire
-  // against that observation, so a managed write that lands on the group between the observation and the retirement
-  // (another run's commit, a new attempt, a publish settled against a live layer) makes the store refuse the retirement
-  // instead of retiring on a proof about an older state. An observation taken after the read proves nothing (the form
-  // may have come back between the read and it), so a refusal is never retried here with a new one: the next build
-  // observes and reads again. The observation and the store call live only in `observeRemovedForm` and
-  // `retireObservedForm`. A pending attempt is never retired here (whatever its effect journal or send window shows):
-  // the filter leaves out every group that has one.
-  //
-  // A retirement this run cannot confirm (the store could not be observed, the observed group is no longer one this
-  // sweep may retire, or the store refused or failed the retirement) ends this invocation before its first service
-  // write, whatever the group owed before: another run may have moved the group after this one read the store (a new
-  // owed generation, a pending attempt, a carried publish marked dispatching, a create under another form), and a store
-  // error after the file was replaced leaves the durable result unknown. This run's cached store shows none of that (a
-  // refusal updates nothing), so no later step (the plain-form path, the routed table publisher, the app writer) can be
-  // trusted to hold the form. Its table is quarantined, the key is noted in `unconfirmedRetirements`, and the build
-  // stops right after this sweep (haltOnUnconfirmedRetirements); the next invocation rereads the store file.
-  const retirableForm = (u, declared) => {
-    if (u.family !== 'form' || u.invalid || u.attempt || !u.group || declared.has(u.key)) return false;
-    const p = u.group.publication;
-    return !p || p.state === 'not-needed' || p.state === 'confirmed' || (p.state === 'owed' && p.dispatchToken === null);
-  };
-  // The table a form group publishes in: its publication's scope, else the table its key names (`<table>/<type>/<name>`,
-  // formLayoutKey).
-  const formScopeOf = (u) => {
-    const p = u && u.group && u.group.publication;
-    return p && p.scope && p.scope.type === 'table' ? p.scope : { type: 'table', table: String(u.key).split('/')[0] };
-  };
-  const unconfirmedForm = (u, why) => {
-    const scope = formScopeOf(u);
-    const rootId = u.group && u.group.root && u.group.root.id;
-    owed.barrier.quarantine([scope], rootId ? [rootId] : [], `managed form "${u.key}" (its retirement could not be confirmed: ${why}; this invocation stops before any write, and the next invocation rereads the durable result)`);
-    unconfirmedRetirements.push({ family: 'form', key: u.key, why });
-    if (typeof opts.warn === 'function') opts.warn(`declared form "${u.key}": its retirement could not be confirmed (${why}); this build stops before writing anything, and the next build reads it again.`);
-  };
-  // Step 1, taken just before the group's fresh read: the store's observation, and the generation and root it saw (from
-  // the store as reread by observeRetirement). `{ unconfirmed }` when there is no longer a retirable group to observe.
-  const observeRemovedForm = (key, declared) => {
-    let observation;
-    try {
-      ({ observation } = bindingGroups.store.observeRetirement({ family: 'form', key }));
-    } catch (err) {
-      return { unconfirmed: `the binding store could not be observed (${(err && err.code) || 'error'}: ${String((err && err.message) || err)})` };
-    }
-    const u = bindingGroups.store.snapshot().units().find((x) => x.family === 'form' && x.key === key);
-    return u && retirableForm(u, declared) ? { key, observation, generation: u.group.generation, rootId: u.group.root.id } : { unconfirmed: 'the binding store changed before its form was read' };
-  };
-  // Step 3: retire the observed group on its two-layer absence proof. The store rereads under its lease and refuses when
-  // the group changed since the observation, is no longer at the observed generation and root, or now has an attempt or
-  // a publish that could land.
-  const retireObservedForm = (observed) => bindingGroups.store.retireAbsentGroup({
-    family: 'form',
-    key: observed.key,
-    generation: observed.generation,
-    rootId: observed.rootId,
-    observation: observed.observation,
-    evidence: { kind: 'root-absent', rootId: observed.rootId, saved: 'not-found', published: 'not-found' },
-  });
-  const retireAbsentRemovedForms = async () => {
-    if (!declaredFeatureOn('forms') || !provision.dataverse) return;
-    const declared = new Set((spec.forms || []).filter(isDeclaredFormOn).map((f) => formLayoutKey(f)));
-    const units = bindingGroups.store.snapshot().units().filter((u) => retirableForm(u, declared));
-    for (const selected of units) {
-      const { key } = selected;
-      const observed = observeRemovedForm(key, declared);
-      if (observed.unconfirmed) {
-        unconfirmedForm(selected, observed.unconfirmed);
-        continue;
-      }
-      const { rootId } = observed;
-      let presence;
-      try {
-        presence = await readSystemFormRootPresence(provision.dataverse, rootId);
-      } catch {
-        continue; // not proved absent: kept, as before
-      }
-      if (presence !== 'absent') continue;
-      try {
-        retireObservedForm(observed);
-      } catch (err) {
-        // The store changed since the observation (another run's commit, a new attempt, a settled publish), refused the
-        // write, or failed it after the replace: whether the group is retired is not confirmed in this run.
-        unconfirmedForm(selected, `its form ${rootId} is gone, but the binding store did not confirm the retirement (${(err && err.code) || 'error'}: ${String((err && err.message) || err)})`);
-        continue;
-      }
-      if (typeof opts.warn === 'function') opts.warn(`declared form "${key}": managed-root-retired — the spec no longer declares it and its form ${rootId} is gone (not found in the saved or the published layer), so its managed group was retired: it no longer holds or publishes its table, and verify no longer checks it. Nothing was written to the environment.`);
-    }
-  };
-  // The publishes of every table a committed managed group publishes in (lib/managed-scope-publisher.js): the store's tables
-  // are routed now, a declared view's or chart's when it commits, and each is paid through the managed coverage protocol at
-  // the points below where the build would have published it. With no store file nothing is routed, and every request is the
-  // one the build always sent.
-  const managedTables = bindingGroups && bindingGroups.store && provision.dataverse
-    ? require('../managed-scope-publisher.js').createManagedTablePublisher({ store: bindingGroups.store, barrier: owed.barrier, client: provision.dataverse, halt: managedStop, settle: opts.publicationSettle }, ...(ops === undefined ? [] : [{ publication: ops.publication, workspaces: bound && bound.workspaces, provision, barrier: opts.publicationBarrier }]))
-    : null;
-  // Every table publication of the build below goes through this (createTablePublication), so the commandStates observer hears of each.
-  const tablePublication = createTablePublication({ observer: owed.commandStateObserver, provision, runner, concurrency, managedTables, warn: opts.warn });
+  setupFormRetirement(run);
+  const { stableCtx, retireAbsentRemovedForms, managedTables, tablePublication } = run;
   if (managedTables) await retireAbsentRemovedForms();
   // haltOnUnconfirmedRetirements: a dashboard or form retirement the sweeps above could not confirm ends this invocation
   // here. Both sweeps run before the first service write of the attempt (everything above only reads), so this attempt
@@ -509,8 +374,8 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
   }
   const storedUncertain = managedTables ? managedTables.routeStored() : null, pubRecovery = storedUncertain && PHASES.slice(PHASES.indexOf('views')).some(has) ? await require('../view-publication-recovery.js').visit({ store: bindingGroups.store, barrier: owed.barrier, client: provision.dataverse, units: storedUncertain, publisher: managedTables }) : null;
   const isRouted = (logical) => !!managedTables && managedTables.routed(logical);
-  const settleStableResult = stable
-    ? createFeatureSettlement({ barrier: owed.barrier, markIncomplete: featureIncomplete, settled: settledPublishes, recordBinding: stable.recordBinding })
+  const settleStableResult = run.stable
+    ? createFeatureSettlement({ barrier: owed.barrier, markIncomplete: featureIncomplete, settled: settledPublishes, recordBinding: run.stable.recordBinding })
     : settleFeatureResult;
   // A stable lookup stops (create-completion-required, create-identity-*) before any read when the workspace copy at the id holds an
   // edit the server has not seen, or an earlier attempt must be completed first (lib/creates-local.js assertCleanContinuation). That
@@ -521,7 +386,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
     } catch (err) {
       // Only a stop certified as made before anything was written or sent (creates-port.js markPreSend) is the item's refusal;
       // anything else propagates. Never inferred from the code: a code says what went wrong, not when.
-      const code = stable && err && err.preSend === true ? (typeof err.code === 'string' && err.code ? err.code : 'creation-refused') : null;
+      const code = run.stable && err && err.preSend === true ? (typeof err.code === 'string' && err.code ? err.code : 'creation-refused') : null;
       if (!code) throw err;
       return { key, intent: null, viewId: null, chartId: null, action: null, changed: [], operations: [], refused: [featureRefusal(key, code, String(err.message || code))], unknown: [] };
     }
@@ -3189,10 +3054,10 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
         const planArgs = { view: meta.specView, sdk: provision, resolveValue: meta.resolveValue, primaryName: meta.primaryName };
         const stableKey = declaredViewKey(meta.specView);
         const planView = () => planStable(stableKey, () => planFresh(def.entityLogicalName, () => planViewReconcile(planArgs, stableCtx)));
-        if (stable && stable.settle && stable.protects('view', stableKey)) {
+        if (run.stable && run.stable.settle && run.stable.protects('view', stableKey)) {
           // With a store: settled as one managed group (lib/creates-stable-build.js settle), whose membership is made before
           // the commit, and whose table publish is paid through the managed coverage protocol.
-          const out = await stable.settle({
+          const out = await run.stable.settle({
             kind: 'view', key: stableKey, phase: 'views', label: `view ${stableKey}`, halt: managedStop, client: provision.dataverse,
             sendObserver: opts.sendObserver || null, authorizedAdoption: featureCtx.authorizedAdoption, pinned: !!(meta.specView && meta.specView.viewId),
             planOnce: async () => {
@@ -3485,7 +3350,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
   // appWasExisting, createAppWithPages, appPublishedByPublishPhase). They are private allocations that send nothing and read nothing
   // the old positions did not, but a build that stops early has made them all, where it used to have made only those before its stop.
   const attemptState = createAttemptState({
-    publication: ops ? ops.publication : undefined, workflow: ops ? ops.workflow : undefined, sol, managedArtifacts, owed, runner, bindingReadsOfAttempt, checkLabelLanguagesEarly, result, featureCtx, resetUnsettledCopy, refuseUnsentCopy, warnUnadopted, settleFeatureResult, bindingGroups, managedStop, stable, stableCtx, managedTables, tablePublication, isRouted, settleStableResult, planStable, configurationRun, commandStateRun, unconfirmedWebResources, sayViewLabel, preflightResolved, solutionMembers, ensureInSolution, declaredWorkflowStop, settleManagedResult, publishInPhase8, publishReconciled, commitSettledPublishes, publishTablesBeforeApp, appWriters, appPublication, markIncomplete, ensureThemeApplied, savedOnTable, noteSaved, noteDescribed, viewAsksForTable, readFresh, planFresh, throwFreshLag, fieldSecurityIds, hasQuickView, wireFormEvents, fetchFormForWiring, reportLayoutSkip, firstFieldSectionRowsPointer, promoteDefaultForm, applyMainFormOrder, buildArtifact, deferDefaultViewPublish, recordOwed, chartsToPublish, holdRemovedWorkflowAttempts, resolvedMainForms, pendingAiReconfirm,
+    publication: ops ? ops.publication : undefined, workflow: ops ? ops.workflow : undefined, sol, managedArtifacts, owed, runner, bindingReadsOfAttempt, checkLabelLanguagesEarly, result, featureCtx, resetUnsettledCopy, refuseUnsentCopy, warnUnadopted, settleFeatureResult, bindingGroups, managedStop, stable: run.stable, stableCtx, managedTables, tablePublication, isRouted, settleStableResult, planStable, configurationRun, commandStateRun, unconfirmedWebResources, sayViewLabel, preflightResolved, solutionMembers, ensureInSolution, declaredWorkflowStop, settleManagedResult, publishInPhase8, publishReconciled, commitSettledPublishes, publishTablesBeforeApp, appWriters, appPublication, markIncomplete, ensureThemeApplied, savedOnTable, noteSaved, noteDescribed, viewAsksForTable, readFresh, planFresh, throwFreshLag, fieldSecurityIds, hasQuickView, wireFormEvents, fetchFormForWiring, reportLayoutSkip, firstFieldSectionRowsPointer, promoteDefaultForm, applyMainFormOrder, buildArtifact, deferDefaultViewPublish, recordOwed, chartsToPublish, holdRemovedWorkflowAttempts, resolvedMainForms, pendingAiReconfirm,
     // 2. Data model — idempotent. Discover existing tables/columns/relationships via the SDK
     //    (find*/fetch*), then create only what's missing. Captures entitySetName for every
     //    entity (fresh -> createTable result, existing -> findTables hit).
