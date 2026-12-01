@@ -1049,6 +1049,28 @@
       },
       {
         "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
         "headers": {
@@ -1148,6 +1170,28 @@
         "via": "client",
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
@@ -1353,6 +1397,28 @@
       },
       {
         "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
         "headers": {
@@ -1486,6 +1552,28 @@
         "via": "client",
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
