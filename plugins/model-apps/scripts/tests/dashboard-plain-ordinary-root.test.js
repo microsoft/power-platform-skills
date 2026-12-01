@@ -357,7 +357,7 @@ test('a record whose id a declared or settled dashboard binding holds under anot
     ['declared now', (id) => ({ family: 'dashboard', key: 'other', group: { root: { id }, originalDeclaration: { name: 'Other board' }, publication: { state: 'confirmed' } } }), [{ name: 'Other board', key: 'other', reconcile: 'declared', tiles }]],
     ['settled, no longer declared', (id) => ({ family: 'dashboard', key: 'retired', group: { root: { id }, originalDeclaration: { name: 'Retired board' }, publication: { state: 'confirmed' } } }), []],
   ];
-  const { DECLARED_FEATURES } = require('../lib/declared-features.js');
+  const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
   for (const [name, unit, declared] of kinds) {
     const state = { made: new Map(), shown: new Set() };
     const restore = unmarkable();

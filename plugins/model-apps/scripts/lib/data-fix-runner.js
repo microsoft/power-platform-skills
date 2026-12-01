@@ -5,7 +5,7 @@
 // This module adds only what a maker's repair needs around it, and never re-implements a row write:
 //
 //   1. Planning is GET-only twice over: the SDK reads through a GET-only reader, and the SDK this module plans with sits
-//      on a transport that refuses every other method before it is sent (lib/readonly-operations.js).
+//      on a transport that refuses every other method before it is sent (engine/support/readonly-operations.js).
 //   2. A plan is bound to WHERE and WHO: the environment's origin and organization id, and the signed-in user id, both
 //      read from WhoAmI. The digest covers the plan and that binding, and an apply needs the same digest back, from the
 //      same organization and user — approving one review never authorizes a different plan, org or person.
@@ -37,8 +37,8 @@ const path = require('node:path');
 const { createPrivateFile } = require('./private-folder.js');
 const { withAppBuildLease, applyWorkspaceOf } = require('./app-operation-lease.js');
 const { acquireLease, releaseLease } = require('./apply-snapshot-store.js');
-const { sha256 } = require('./hash.js');
-const { GUID_RE, readOnlyHttpClient, isNonEmptyString, findingOf } = require('./readonly-operations.js');
+const { sha256 } = require('../../engine/support/hash.js');
+const { GUID_RE, readOnlyHttpClient, isNonEmptyString, findingOf } = require('../../engine/support/readonly-operations.js');
 
 const MAX_ROWS = 50000;
 const OPERATIONS_DIR = '.data-fix';
@@ -59,7 +59,7 @@ class DataFixRunnerError extends Error {
     this.name = 'DataFixRunnerError';
     this.code = code;
     // Every message here is this module's own words (codes, counts, the maker's own folder) — never a service's text
-    // or a row value — so it may be printed (lib/readonly-operations.js findingOf).
+    // or a row value — so it may be printed (engine/support/readonly-operations.js findingOf).
     this.publicMessage = message;
     if (details !== undefined) this.details = details;
   }

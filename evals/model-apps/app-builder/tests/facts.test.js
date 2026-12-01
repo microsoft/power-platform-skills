@@ -739,7 +739,7 @@ test('artifact names are per-table and page quote warnings remain visible', asyn
   const shown = spawnSync(process.execPath, [runner, '--eval', '10'], { encoding: 'utf8' });
   assert.strictEqual(shown.status, 0, shown.stdout + shown.stderr);
   assert.match(shown.stdout, /# lint warning:.*ASCII double quote/, 'the warning is visible in green TAP output');
-  const lintPath = path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', 'lib', 'spec-lint.js');
+  const lintPath = path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'engine', 'contract', 'spec-lint.js');
   const lost = spawnSync(process.execPath, ['-e', `
     const lint = require(${JSON.stringify(lintPath)});
     const realLint = lint.lintAppSpec;
@@ -1147,7 +1147,7 @@ test('stable-identity expectations pass on their fixture, a download prompt must
 
   // The fixture spec also passes the plugin's own validation and lint with no createIdentity finding.
   const { validateAppSpec } = require('../../../../plugins/model-apps/scripts/lib/app-spec.js');
-  const { lintAppSpec } = require('../../../../plugins/model-apps/scripts/lib/spec-lint.js');
+  const { lintAppSpec } = require('../../../../plugins/model-apps/engine/contract/spec-lint.js');
   assert.deepStrictEqual(validateAppSpec(fixture.spec).errors || [], []);
   const lint = lintAppSpec(fixture.spec);
   const findings = [...(lint.errors || []), ...(lint.warnings || [])].map((w) => (typeof w === 'string' ? w : JSON.stringify(w)));

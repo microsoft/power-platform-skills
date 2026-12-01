@@ -35,7 +35,7 @@ const COPY_SETS = [
       ['engine/features/pages/source-literals.js', 'scripts/lib/source-literals.js'],
       ['scripts/lib/interaction-mode.js', 'scripts/lib/interaction-mode.js'],
       ['engine/contract/interaction-mode.js', 'engine/contract/interaction-mode.js'],
-      ['engine/contract/nearest-name.js', 'scripts/lib/nearest-name.js'],
+      ['engine/contract/nearest-name.js', 'engine/contract/nearest-name.js'],
       ['engine/contract/utf8-stream.js', 'engine/contract/utf8-stream.js'],
       ['scripts/lib/cli-failure.js', 'scripts/lib/cli-failure.js'],
       ['engine/contract/cli-failure.js', 'engine/contract/cli-failure.js'],

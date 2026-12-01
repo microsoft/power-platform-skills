@@ -368,7 +368,7 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
     if (id === '../engine/contract/app-unique-name.js') {
       return { appUniqueName: () => 'new_supportdesk' };
     }
-    if (id === './lib/odata.js') {
+    if (id === '../engine/contract/odata.js') {
       return { odataLit: (value) => String(value).replace(/'/g, "''") };
     }
     if (id === './lib/genpage-sdk.js') {

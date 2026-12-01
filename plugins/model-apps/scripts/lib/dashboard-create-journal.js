@@ -29,7 +29,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { sha256 } = require('./hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const { writeFileAtomic } = require('./apply-snapshot-store.js');
 const { environmentFingerprint, workspaceRoot } = require('./page-ownership-records.js');
 const { dashboardNameKey } = require('../../engine/contract/app-spec.js');

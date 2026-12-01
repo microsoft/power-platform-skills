@@ -33,7 +33,7 @@ const {
   validateFlags,
   emitResult,
 } = require('./lib/dataverse-auth');
-const { odataLit } = require('./lib/odata');
+const { odataLit } = require('../engine/contract/odata');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { nodeTransport } = require('./host/node-transport.js');
 
@@ -49,7 +49,7 @@ const BINDING_TYPE = { 0: 'Global', 1: 'Entity', 2: 'EntityCollection' };
 // and has no other source, so record them exactly — an Integer mis-recorded as Decimal (or a Guid as
 // String) changes how the value is serialized on the wire.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/customapirequestparameter
-const { PARAMETER_KIND_BY_TYPE } = require('./lib/custom-api-kinds.js');
+const { PARAMETER_KIND_BY_TYPE } = require('../engine/contract/custom-api-kinds.js');
 
 function bindingTypeLabel(bindingtype) {
   return BINDING_TYPE[bindingtype] || 'Global';

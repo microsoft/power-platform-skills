@@ -474,7 +474,7 @@ Edit Phase 5, after the plan was approved, because the flag may have been turned
 builder listed the operations:
 
 ```powershell
-node "${PLUGIN_ROOT}/scripts/lib/feature-flags.js" dataverse-operations
+node "${PLUGIN_ROOT}/scripts/feature-flags.js" dataverse-operations
 ```
 
 **If it prints `disabled`:** halt before Edit Phase 5 edits the source. Write no replacement

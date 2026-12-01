@@ -1,5 +1,5 @@
 'use strict';
-// AB#6736948 — the build sets each table's Main Form Set order (lib/form-order.js).
+// AB#6736948 — the build sets each table's Main Form Set order (engine/contract/form-order.js).
 //
 // What a table opens with is decided by the ORDER of its Main forms (each form's formxml
 // `<DisplayConditions Order="n">`), not by `systemform.isdefault`: measured live, moving `isdefault` did

@@ -16,7 +16,9 @@
 //
 // PURE: no I/O, no network. The CLI wrapper (scripts/write-page-plan.js) owns writing the file.
 
-const path = require('node:path');
+// path.posix.normalize, as the engine's plain-JavaScript logical-name arithmetic answers it (the same answer for every name), so
+// this module needs nothing of Node's own.
+const { normalizePath } = require('../../engine/support/logical-path.js');
 const { pageFileProblems } = require('./page-file-targets.js');
 
 // Per-page fields required by references/plan-schema.md -> `## Per-Page Specifications`.
@@ -104,7 +106,7 @@ function pageFile(p) {
 // spec gate accepts — become `pages/home.tsx` and `pages/report.tsx`, so the plan still passes the
 // schema validator that polices this same rule.
 function normalizePageFile(f) {
-  return path.posix.normalize(String(f).trim().replace(/\\/g, '/'));
+  return normalizePath(String(f).trim().replace(/\\/g, '/'));
 }
 function planFile(p) {
   const implemented = p.source && p.source.kind === 'tsx' && p.source.codeFile;

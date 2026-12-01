@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
 const { prepareCompilerRefresh, readCompilerRefreshReceipt, COMPILER_REFRESH_MARKER } = require('../lib/compiler-refresh.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
-const { sha256 } = require('../lib/hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 
 const PAGE = 'c0000000-0000-4000-8000-0000000000c1';

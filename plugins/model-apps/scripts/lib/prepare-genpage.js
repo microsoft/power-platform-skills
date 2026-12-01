@@ -22,14 +22,14 @@ const { genpageError, contentFieldsOf, contentFingerprint, isPlainJson } = requi
 const { pageStructure } = require('./page-structure.js');
 const { PAGE_NESTING_TOO_DEEP, PAGE_NESTING_MESSAGE, isStackOverflow } = require('../../engine/support/page-nesting.js');
 const { resolveTypescriptProvider } = require('../../engine/features/pages/typescript-provider.js');
-const { stableStringify } = require('./phase-diff.js');
+const { stableStringify } = require('../../engine/contract/phase-diff.js');
 
 // The version of the preparation's answer: a later definition of any hash below changes it, so a stored answer is never compared with one made differently.
 const PREPARE_VERSION = 'genpage-prepare/1';
 const CONFIG_KEYS = ['dataSources', 'model'];
 const BINDING_KEYS = ['connectorBindings', 'actionBindings'];
 const INPUT_KEYS = new Set(['source', 'name', 'config', 'bindings', 'navigation', 'runtimeTypes']);
-// The engine's SHA-256 (engine/support/sha256.js, byte for byte the function lib/hash.js is with Node's crypto), required only where a caller hands in no `hash` (THE PORTS, at prepareGenpage).
+// The engine's SHA-256 (engine/support/sha256.js, byte for byte the function engine/support/hash.js was with Node's crypto), required only where a caller hands in no `hash` (THE PORTS, at prepareGenpage).
 const defaultSha256 = (text) => require('../../engine/support/sha256.js').sha256Hex(text);
 
 function deepFreeze(value) {

@@ -56,7 +56,7 @@ test('a rule whose stored activation was never sent sends that activation once, 
 
 test('the engine route takes a declared rule or flow in: the build is not refused at its entry and goes on to the lease\'s SDK', async (t) => {
   const { BUILD_ENTRY_CODES } = require('../lib/sdk-build-entry.js');
-  const { DECLARED_FEATURES } = require('../lib/declared-features.js');
+  const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
   const { createEngineEntry } = require('../lib/sdk-build.js');
   const { configuration, configurationView, leaseCreates } = require('./helpers/plain-configuration-lease.js');
   const was = { rules: DECLARED_FEATURES.rules, bpf: DECLARED_FEATURES.bpf };

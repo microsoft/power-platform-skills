@@ -36,7 +36,7 @@
 //   web resource dependency limits (dynamic and relative references are not tracked):
 //     https://learn.microsoft.com/power-apps/developer/model-driven-apps/web-resources
 
-const { sha256 } = require('./hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const { odataLit } = require('../../engine/contract/odata.js');
 const { collectionRows } = require('../../engine/features/app/app-components.js');
 const { runManagedCreate } = require('../../engine/features/managed/create.js');

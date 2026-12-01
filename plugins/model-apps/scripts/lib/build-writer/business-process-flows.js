@@ -11,7 +11,7 @@ const { mayHaveWritten } = require('../../../engine/support/push-facts.js');
 const { ensureSolutionComponent } = require('../../../engine/features/solution/membership.js');
 const { RETRY, refusal } = require('../retry-policy.js');
 // Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
-// (lib/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
+// (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
 const { declaredFeatureOn } = require('../../../engine/contract/declared-features.js');
 const { boundRunner } = require('../dashboard-recovery-workspace.js');
