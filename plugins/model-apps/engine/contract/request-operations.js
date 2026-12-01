@@ -4,6 +4,6 @@
 // Do not edit by hand: change the operation's catalogue file and run `node scripts/tests/helpers/operations-catalog.js --write`
 // from plugins/model-apps.
 // What they mean: contract/request-policy.js, which re-exports both.
-const REQUEST_OPERATIONS = Object.freeze(['spec.validate', 'spec.lint', 'spec.render', 'app.plan', 'app.build', 'app.verify', 'app.read', 'app.teardown.plan', 'app.teardown', 'data.plan', 'data.add', 'solution.provision', 'app.list', 'solution.addPage', 'dataverse.request']);
+const REQUEST_OPERATIONS = Object.freeze(['spec.validate', 'spec.lint', 'spec.render', 'app.plan', 'app.build', 'app.verify', 'app.read', 'app.teardown.plan', 'app.teardown', 'data.plan', 'data.add', 'solution.provision', 'app.list', 'customApi.list', 'solution.addPage', 'dataverse.request']);
 const POLICY_ONLY_OPERATIONS = Object.freeze(['app.build', 'app.teardown', 'data.plan', 'data.add']);
 module.exports = { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS };

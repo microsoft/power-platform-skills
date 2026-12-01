@@ -1,0 +1,78 @@
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
+// The read scripts' operations run through the engine's one pipeline on Node, over in-memory ports:
+//   - both profiles list each one (on for a host that binds its ports);
+//   - a host with no environment port, or one missing a method the operation calls, is refused CAPABILITY_UNAVAILABLE naming the
+//     port, before any call;
+//   - a failed read is OPERATION_FAILED carrying the thrown error whole under full diagnostics (the command line prints its words),
+//     and nothing after it is read.
+// What each answers is pinned through its command line (scripts/tests/reads-pinned.test.js); the same calls leaving a bare-V8 host
+// are proven by engine/tests/read-scripts-bare-v8.test.js.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { registeredEngine } = require('./helpers/registered-engine.js');
+const { SERVICES } = require('./helpers/node-url-facts.js');
+
+const { engine: E } = registeredEngine();
+const engineOver = (profile, port) => E.createEngine(port ? { environment: port } : {}, {
+  profile, capabilities: port ? ['environment'] : [], diagnostics: profile === 'local' ? 'full' : 'safe', services: SERVICES,
+});
+
+/** A port with `methods`, each recording its call and answering `answer(method, args)`; compareNames is code-unit order. */
+function memoryPort(methods, answer) {
+  const calls = [];
+  const port = { compareNames: (a, b) => (a < b ? -1 : a > b ? 1 : 0) };
+  for (const name of methods) port[name] = async (...args) => { calls.push([name, ...args]); return answer(name, args); };
+  return { port, calls };
+}
+
+// [operation, input, the methods its port is called with (compareNames aside)]
+const READ_OPS = [
+  ['customApi.list', { entities: ['account'] }, ['customApiQuery', 'origin']],
+];
+
+test('each read script operation is registered, and both profiles list it on', () => {
+  for (const profile of ['local', 'hosting']) {
+    const listed = engineOver(profile, memoryPort([], () => null).port).describe().operations.map((o) => o.id);
+    for (const [op] of READ_OPS) assert.ok(listed.includes(op), `${op} ${profile}`);
+  }
+});
+
+test('a missing environment port, or one without a method the operation calls, is refused naming the port before any call', async () => {
+  for (const [op, input, methods] of READ_OPS) {
+    for (const profile of ['local', 'hosting']) {
+      const none = await engineOver(profile, null).run({ op, input });
+      assert.equal(none.error.code, 'CAPABILITY_UNAVAILABLE', `${op} ${profile}`);
+      assert.match(JSON.stringify(none.error), /environment/, `${op} ${profile}`);
+      for (const missing of [...methods, 'compareNames']) {
+        const { port, calls } = memoryPort(methods.filter((m) => m !== missing), () => { throw new Error('no call expected'); });
+        if (missing === 'compareNames') delete port.compareNames;
+        const answer = await engineOver(profile, port).run({ op, input });
+        assert.equal(answer.error.code, 'CAPABILITY_UNAVAILABLE', `${op} ${profile} without ${missing}`);
+        assert.match(JSON.stringify(answer.error), /environment/, `${op} ${profile} without ${missing}`);
+        assert.deepEqual(calls, [], `${op} ${profile} without ${missing}`);
+      }
+    }
+  }
+});
+
+test('customApi.list: a failed read is OPERATION_FAILED carrying the thrown error, and nothing after it is asked', async () => {
+  const thrown = Object.assign(new Error('List custom APIs failed: HTTP 404'), { code: 'NOT_FOUND' });
+  const { port, calls } = memoryPort(['customApiQuery', 'origin'], () => { throw thrown; });
+  const answer = await engineOver('local', port).run({ op: 'customApi.list', input: {} });
+  assert.equal(answer.error.code, 'OPERATION_FAILED');
+  assert.equal(answer.error.cause, thrown);
+  assert.deepEqual(calls.map((c) => c[0]), ['customApiQuery']);
+  // No tables: Global APIs only.
+  assert.match(decodeURIComponent(calls[0][1]), /\$filter=isprivate eq false and \(bindingtype eq 0\)&/);
+});
+
+test('customApi.list: metadata the listing cannot trust is refused in the command line\'s words; a safe answer only counts', async () => {
+  const unread = memoryPort(['customApiQuery', 'origin'], () => ({ value: [{ uniquename: 'x', isprivate: 'no' }] }));
+  const refused = await engineOver('local', unread.port).run({ op: 'customApi.list', input: {} });
+  assert.equal(refused.error.cause.message, 'Custom API privacy metadata is unreadable.');
+  const listed = memoryPort(['customApiQuery', 'origin'], () => ({ value: [{ uniquename: 'contoso_A', isprivate: false, bindingtype: 0, CustomAPIRequestParameters: [], CustomAPIResponseProperties: [] }] }));
+  const safe = await engineOver('hosting', listed.port).run({ op: 'customApi.list', input: { entities: ['account'] } });
+  assert.deepEqual(safe.result, { customApis: 1 });
+  // `origin` is asked only when an API carries a relationship link; this one carries none.
+  assert.deepEqual(listed.calls.map((c) => c[0]), ['customApiQuery']);
+});
