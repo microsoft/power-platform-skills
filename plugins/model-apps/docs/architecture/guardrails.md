@@ -316,13 +316,13 @@ and `url`. They are the outermost ring. Only the code that composes a host choos
 caller. The same test file checks this rule on the plugin and on a fixture that breaks it in each place.
 While the fold is in progress (see "Folding the writer into the engine" below) one require is allowed outside the ring:
 a `scripts/lib/` module whose logic moved to `engine/` may stay at its path as a thin binding that requires
-`scripts/host/node/ports.js`, the one shared factory of Node ports, and nothing else from the ring
+`scripts/host/node/ports.js`, the shared factory of Node ports, or one of its key modules
+`scripts/host/node/ports/<key>.js` (one file directly in that folder), and nothing else from the ring
 (`mayBindNodePorts`), and only when a unit recorded it as a split (its source, its moved place or one of its products;
-see below): any other library file requiring the factory is reported, folding or not. Hooks, the engine and other adapters are still reported. Code outside the ring that requires
+see below): any other library file requiring the factory or a key module is reported, folding or not. Hooks, the engine and other adapters are still reported. Code outside the ring that requires
 such a binding directly is not, because the binding exists so its callers keep the API they had; a route that reaches
 the factory through a binding from inside the ring (an engine test requiring a test helper that requires the binding)
-is still followed and reported. The strict run (`MODEL_APPS_FOLD_STRICT=1`) allows no binding at all. Each port is one
-property of the factory's answer; a unit that needs a new one adds a property there rather than a second factory.
+is still followed and reported. The strict run (`MODEL_APPS_FOLD_STRICT=1`) allows no binding at all.
 The command line's own host, `scripts/host/engine-node-core.js` (and `scripts/host/engine-node-host.js`, which adds the
 one-process dispatcher's default ports), is such a composition: it gives the engine `url` once, as an engine service
 (`createEngine(ports, { services: { url, facts } })`), which the App Spec contract's URL rules use. Where conformant
@@ -441,6 +441,32 @@ the Power Apps API client (`lib/power-apps-service-client.js`, a different host)
 agent, so they share its connections. `check-auth.js`, which PCF also ships byte for byte, stays whole on the
 older helper.
 
+#### Adding a Node port key
+
+This is the one description of how a port key is added; `scripts/host/node/ports.js` and `AGENTS.md` point here.
+Each key of the Node ports is one module, `scripts/host/node/ports/<key>.js`, and `ports.js` only composes them. The
+split is structural, not just lazy: the import-graph measure counts a `require` inside a function too, so an adapter
+named in `ports.js` itself would be charged to every importer of the factory. A binding that needs one port requires
+that key's module alone; a caller that wants the whole set calls `nodePorts()`, which makes each key the first time
+it is read and keeps it for that set. To add a key:
+
+1. Write `scripts/host/node/ports/<key>.js` exporting exactly one function, `<key>Port(options)`, that answers a
+   frozen port object. It takes its options under the names `nodePorts` takes them, and its header says which reads
+   it makes when called rather than when made.
+2. If every importer of `ports.js` may reach what the key reaches, add one line to `KEYS` in `ports.js`:
+   `<key>: (options) => require('./ports/<key>.js').<key>Port(options)`. A key present only when the caller hands in
+   what it needs goes in `GIVEN` instead (made in the `nodePorts` call, so an unusable option is refused there). A key
+   whose adapter would grow the factory's closure (`scratch` reaches `child_process`) is not composed: its bindings
+   require the key module.
+3. Record the key module as a split product in the unit's `scripts/tests/fold-moves/<unit>.json`, under `"splits"`:
+   of `scripts/host/node/ports.js` when it is composed, of the binding that requires it otherwise. A product shares
+   its source's budget in the relaxed sets (`measureFoldSets`); an unrecorded file that brings a built-in is reported.
+
+Nothing else of `scripts/host/node/` goes into `ports.js`: `architecture-engine-layers.test.js` fails when the factory
+requires anything but `./ports/<key>.js`, when a composed key has no module, or when a key module has another shape.
+A merge that brings a key in the old shape (an adapter called in `ports.js` itself) fails there; convert it with the
+three steps above.
+
 ## Folding the writer into the engine
 
 While the writer's library modules move into `engine/`, several units of work change the tree at once, each in a
@@ -510,7 +536,8 @@ removes the folder it empties. `--verify-move` replays with the tool version it 
 version of the tool shows what the versions do differently as hand edits; that is intended: the integrator reads them,
 and accepts them with `--allow` (one path per line) only after reading. The moves record and `fold-moves/baseline/`
 may differ from the replay only as the tool writes them; `--allow` never accepts a path there. While the fold is on, a module split into port-taking logic may stay at
-its library path as a binding over `scripts/host/node/ports.js` (see "Who may use the Node host adapters").
+its library path as a binding over `scripts/host/node/ports.js` or one of its key modules (see "Who may use the Node
+host adapters" and, for a new key, "Adding a Node port key").
 
 ## Proving a module runs without Node
 
