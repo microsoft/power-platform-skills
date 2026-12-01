@@ -776,18 +776,21 @@ async function latePin(mode) {
   return { hook: await hook, other: await pushView(c.root.raw, V1, 'Other'), refused: c.refusals() };
 }
 const PIN_ANYWAY = { file: 'gates/create-run.js', after: '    const before = authority(view);\n', insert: '    if (before.scope) authority = () => before;\n' };
-test('create run pairs: strengthened — a pin set after its create ended: ambient installs it (nobody releases it, the row stays held), explicit refuses the draft and holds nothing (control: pin anyway)', async () => {
+// The ambient create ended its pins with its scope too (a per-run state ends with the operation that made it, on either
+// carrier): it used to install this late pin, which nobody released and which held the row for the rest of the run.
+test('create run pairs: a pin set after its create ended is refused on both carriers, and holds nothing — parity (control: pin anyway on the explicit carrier)', async () => {
   const p = await pair(latePin);
   assert.deepEqual(p.lookups, []);
-  assert.equal(p.ambient.hook, 'ok');
-  assert.equal(p.ambient.other, 'status 409', 'the ambient pin outlives its create');
-  assert.match(p.explicit.hook, /^create-local-draft-changed: .*its create ended before its draft was pinned\), so it was not sent/);
-  assert.equal(p.explicit.other, 'ok');
+  assert.deepEqual(p.explicit.trace, p.ambient.trace);
+  for (const mode of ['ambient', 'explicit']) {
+    assert.match(p[mode].hook, /^create-local-draft-changed: .*its create ended before its draft was pinned\), so it was not sent/);
+    assert.equal(p[mode].other, 'ok');
+  }
   assert.deepEqual(p.explicit.refused, [`view ${V1}`]);
   const c = await pair(latePin, { changes: [PIN_ANYWAY] });
-  assert.deepEqual(c.explicit.trace, c.ambient.trace);
-  assert.equal(c.explicit.hook, c.ambient.hook);
-  assert.equal(c.explicit.other, c.ambient.other);
+  assert.equal(c.explicit.hook, 'ok');
+  assert.equal(c.explicit.other, 'status 409', 'control: a late pin outlives its create');
+  assert.notEqual(c.explicit.other, c.ambient.other);
 });
 
 // A draft materialised twice in its create (its push serialised twice), pushed with its body; the create ends; then the
