@@ -12,7 +12,7 @@ const { commandStateSpecHalt, createCommandStatePublicationObserver } = require(
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
 const { commandStateModeOf } = require('./command-states.js');
-const { settleHaltDebts } = require('./halt-debts.js');
+const { settleHaltDebts } = require('../../../engine/build/writer/halt-debts.js');
 const { runSdkBuildPhases } = require('./run.js');
 
 // The entry every caller enters by. An APPLY holds the app's build lease for the whole of it (lib/app-operation-lease.js): one taken here when the

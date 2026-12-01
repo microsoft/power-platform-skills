@@ -21,7 +21,7 @@ const { serviceAnswerText } = require('../command-state-contract.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
-const { BuildHalt } = require('./common.js');
+const { BuildHalt } = require('../../../engine/build/writer/common.js');
 const { pushAppHeader } = require('./app-header.js');
 const { reconciledPublishHalt } = require('./publication.js');
 

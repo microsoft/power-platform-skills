@@ -17,7 +17,7 @@ const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { BuildHalt } = require('./common.js');
+const { BuildHalt } = require('../../../engine/build/writer/common.js');
 const { ensureAppIcon, ensureSitemapInSolution } = require('./app-artifacts.js');
 const { appHasPageSubareas, existingAppSitemapIsWritten, pagesFirstRule } = require('./page-checks.js');
 const { appDef, applyAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('./app-header.js');

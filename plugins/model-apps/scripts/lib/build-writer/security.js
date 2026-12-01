@@ -16,7 +16,7 @@ const { RETRY, retryPolicyFor, refusal } = require('../../../engine/transport/re
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
 const { personaRoleSpecFor } = require('../../../engine/features/app/persona-role-spec.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../../engine/features/security/role-lookup.js');
-const { BuildHalt } = require('./common.js');
+const { BuildHalt } = require('../../../engine/build/writer/common.js');
 const { assignFieldSecurityProfiles } = require('./field-security-steps.js');
 
 // True when an error from an app<->role `$ref` associate/dissociate means the desired end state already

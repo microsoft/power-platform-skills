@@ -26,7 +26,7 @@ const {
 const { griffelStyleProblems, describeGriffelRefusal, describeGriffelWarning } = require('../../../engine/features/pages/griffel-styles.js');
 const { recordedContentSha } = require('../content-hash.js');
 const { RETRY } = require('../../../engine/transport/retry-policy.js');
-const { BuildHalt } = require('./common.js');
+const { BuildHalt } = require('../../../engine/build/writer/common.js');
 const { isUnconfirmedWrite } = require('./web-resource-writes.js');
 const { persistPageManifest } = require('./app-artifacts.js');
 const { bindingCheckScope } = require('./page-checks.js');

@@ -11,7 +11,7 @@ const { captionSharingNoteOf, attachFormCaptionSharing } = require('../form-capt
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { BuildHalt, isDeclaredBpfOn, isDeclaredRuleOn } = require('./common.js');
+const { BuildHalt, isDeclaredBpfOn, isDeclaredRuleOn } = require('../../../engine/build/writer/common.js');
 const { openBuildBindingGroups } = require('./binding-groups.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,

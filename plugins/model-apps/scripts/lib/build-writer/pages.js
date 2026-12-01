@@ -28,7 +28,7 @@ const { RETRY, judgeFailure, retryFrom } = require('../../../engine/transport/re
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { BuildHalt } = require('./common.js');
+const { BuildHalt } = require('../../../engine/build/writer/common.js');
 const { assertUnconfirmedWebResourceIdentity, checkRecordedWebResourceName } = require('./web-resource-writes.js');
 const { readPageManifest } = require('./app-artifacts.js');
 const {
@@ -41,7 +41,7 @@ const {
 } = require('./page-checks.js');
 const { appDef, applyAppHeader } = require('./app-header.js');
 const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('./sitemap-fence.js');
-const { genpageCommand, detachAdvice } = require('./page-commands.js');
+const { genpageCommand, detachAdvice } = require('../../../engine/build/writer/page-commands.js');
 const { setupPageIdentity } = require('./pages-identity.js');
 const { setupSharedPageScan } = require('./pages-shared-scan.js');
 const { setupPageCreation } = require('./pages-create.js');

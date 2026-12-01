@@ -17,7 +17,7 @@ const { boundRunner } = require('../dashboard-recovery-workspace.js');
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
 const { businessRuleFilter } = require('../../../engine/features/process-flows/business-rule-filter.js');
-const { BuildHalt, isDeclaredRuleOn, storeIncarnations } = require('./common.js');
+const { BuildHalt, isDeclaredRuleOn, storeIncarnations } = require('../../../engine/build/writer/common.js');
 
 // The ONLY supported way to author a business rule: the bound member the modern business-rule
 // designer itself uses. Named here for the warning text so the operator can search for it, and so a

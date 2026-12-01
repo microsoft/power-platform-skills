@@ -4,7 +4,7 @@
 const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('../../../engine/features/app/sitemap-merge.js');
 const { RETRY } = require('../../../engine/transport/retry-policy.js');
 const { normalizeFormId } = require('../../../engine/features/forms/form-lookup.js');
-const { BuildHalt } = require('./common.js');
+const { BuildHalt } = require('../../../engine/build/writer/common.js');
 
 // --- orchestrator ----------------------------------------------------------------------
 function authorizedFormRemovalEntry(map, formId, createdThisRun) {

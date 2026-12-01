@@ -16,7 +16,7 @@ const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = requ
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { isDeclaredDashboardOn, storeIncarnations } = require('./common.js');
+const { isDeclaredDashboardOn, storeIncarnations } = require('../../../engine/build/writer/common.js');
 // Dashboard tile control class ids (DashboardAdapter TILE_CLASS_ID). chart and list share the grid
 // control id; ChartGridMode (Chart vs Grid) disambiguates them.
 const TILE_CLASS_ID = {

@@ -35,7 +35,7 @@ const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
-const { BuildHalt, FORM_EVENTS, SDK_COLUMN_TYPE, WEB_RESOURCE_KINDS } = require('./build-writer/common.js');
+const { BuildHalt, FORM_EVENTS, SDK_COLUMN_TYPE, WEB_RESOURCE_KINDS } = require('../../engine/build/writer/common.js');
 const { artifactIdentityQuery, chartDef, subgridLabel } = require('./build-writer/view-defs.js');
 const { existingAppSitemapIsWritten, pagesFirstRule } = require('./build-writer/page-checks.js');
 const { appDef, applyAppAiDescription, applyAppHeader, applyAppHeaderText, haltOnUnpublishedAppHeader, pushAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('./build-writer/app-header.js');

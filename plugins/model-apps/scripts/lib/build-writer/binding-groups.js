@@ -7,7 +7,7 @@ const { openManagedContext, isStoreEnvironment, discoverManagedStore, ROW_FAMILI
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { BuildHalt } = require('./common.js');
+const { BuildHalt } = require('../../../engine/build/writer/common.js');
 
 // The managed binding store of one apply (lib/managed-bindings.js), through its one opener, openManagedContext. The CLI calls this once
 // per invocation and hands the handle to every attempt as `opts.bindingGroups`; a direct runSdkBuild that was handed none calls it

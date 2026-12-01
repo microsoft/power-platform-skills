@@ -31,7 +31,7 @@ const { readSystemFormRootPresence } = require('../../../engine/managed/systemfo
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { BuildHalt, isDeclaredDashboardOn } = require('./common.js');
+const { BuildHalt, isDeclaredDashboardOn } = require('../../../engine/build/writer/common.js');
 const { preflightViewLabels } = require('./view-defs.js');
 const {
   checkEmbedsPhaseInPlan,
@@ -49,9 +49,9 @@ const { setupFormRetirement } = require('./run-form-retirement.js');
 const { setupPublishAndApp } = require('./run-publish-app.js');
 const { setupNotes } = require('./run-notes.js');
 const { setupFormGrids } = require('./run-form-grids.js');
-const { setupFormFields } = require('./run-form-fields.js');
-const { setupFormTopology } = require('./run-form-topology.js');
-const { setupFormCells } = require('./run-form-cells.js');
+const { setupFormFields } = require('../../../engine/build/writer/run-form-fields.js');
+const { setupFormTopology } = require('../../../engine/build/writer/run-form-topology.js');
+const { setupFormCells } = require('../../../engine/build/writer/run-form-cells.js');
 const { setupFormReconcile } = require('./run-form-reconcile.js');
 const { setupArtifacts } = require('./run-artifacts.js');
 

@@ -19,7 +19,7 @@ const { boundRunner } = require('../dashboard-recovery-workspace.js');
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
 const { bpfDef, bpfFilter } = require('../../../engine/features/process-flows/bpf-def.js');
-const { BuildHalt, isDeclaredBpfOn, storeIncarnations } = require('./common.js');
+const { BuildHalt, isDeclaredBpfOn, storeIncarnations } = require('../../../engine/build/writer/common.js');
 
 // --- Stage edits to a flow a rebuild reuses ---------------------------------------------------------
 // engine/features/process-flows/stages.js decides WHICH edits a rebuild applies and which it refuses, and why (it is pure,

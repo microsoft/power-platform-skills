@@ -17,7 +17,7 @@ const { hasConfigurationDefinitions } = require('../../../engine/contract/config
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { BuildHalt } = require('./common.js');
+const { BuildHalt } = require('../../../engine/build/writer/common.js');
 const { readPageManifest } = require('./app-artifacts.js');
 
 // True when any sitemap subarea targets a generative page — the app must then be created first

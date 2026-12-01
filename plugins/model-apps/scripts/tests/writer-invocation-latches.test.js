@@ -16,7 +16,7 @@ const { acknowledgeQuarantines } = require('../lib/configuration-create-guard.js
 const sdkBuild = require('../lib/sdk-build.js');
 const { entriesOver } = require('../lib/sdk-build-entry.js');
 const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
-const { settleHaltDebts } = require('../lib/build-writer/halt-debts.js');
+const { settleHaltDebts } = require('../../engine/build/writer/halt-debts.js');
 const { WRITER_PORTS } = require('../../engine/ports/writer.js');
 
 const spec = Object.freeze({

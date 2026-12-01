@@ -23,7 +23,7 @@ const { boundRunner } = require('../dashboard-recovery-workspace.js');
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
 const { resolveExistingFormId } = require('../../../engine/features/forms/form-lookup.js');
-const { FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, storeIncarnations } = require('./common.js');
+const { FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, storeIncarnations } = require('../../../engine/build/writer/common.js');
 const { subgridLabel, subgridViewId } = require('./view-defs.js');
 
 // The forms phase.
