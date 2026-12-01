@@ -173,7 +173,7 @@
     },
     "scripts/provision-solution.js": {
       "mode": "W",
-      "site": "await sdk.createSolution({",
+      "site": "sdk.createSolution(request)",
       "reachesWriteRoot": false
     },
     "scripts/solution-settings.js": {

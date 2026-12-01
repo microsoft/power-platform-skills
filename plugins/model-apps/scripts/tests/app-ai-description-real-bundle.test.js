@@ -109,7 +109,8 @@ async function freshSdk({ ai, componentstate = 0, headerStatus = 204, sitemapSta
     },
     post: async (url, body) => {
       writes.push({ verb: 'post', url: String(url), body });
-      return { status: 204, headers: { 'odata-entityid': `https://x/y(${APP_ID})` }, body: {} };
+      // The SDK mints the app's appmoduleid and refuses an answer naming another one: the create is answered with the id it sent.
+      return { status: 204, headers: { 'odata-entityid': `https://x/y(${(body && body.appmoduleid) || APP_ID})` }, body: {} };
     },
     patch: async (url, body, options) => {
       const ifMatch = (options && options.headers && options.headers['If-Match']) || null;

@@ -24,6 +24,7 @@ const { main: downloadMain } = require('../download-model-app.js');
 const { makeDownloadSdk } = require('./helpers/handed-sdk-download.js');
 const { olderCase } = require('./helpers/older-read-golden.js');
 const OLDER = require('./golden/older-read/download-theme-route.json');
+const lineage = require('./helpers/golden-lineage.js');
 
 const TOKEN = 'download-theme-route-token-0123456789';
 const READ_INCOMPLETE = 'APP_THEME_READ_INCOMPLETE';
@@ -258,13 +259,13 @@ function cliTransport(history) {
   };
   return { sent, transport: { request, getToken: () => TOKEN, sleep: async () => {} } };
 }
-function filesOf(dir) {
+function filesOf(dir, hash = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex'), name = (rel) => rel) {
   if (!fs.existsSync(dir)) return {};
   const out = {};
   for (const entry of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const full = path.join(entry.parentPath || entry.path, entry.name);
-    out[path.relative(dir, full).replace(/\\/g, '/')] = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+    out[name(path.relative(dir, full).replace(/\\/g, '/'))] = hash(fs.readFileSync(full));
   }
   return out;
 }
@@ -293,7 +294,9 @@ async function cli(history, allowLossy, made = cliTransport(history)) {
   }
   const mask = (text) => text.split(JSON.stringify(outDir).slice(1, -1)).join('<out>').split(outDir).join('<out>');
   const spec = fs.existsSync(path.join(outDir, 'app-spec.json')) ? JSON.parse(fs.readFileSync(path.join(outDir, 'app-spec.json'), 'utf8')) : null;
-  return { exitCode, emitted: mask(JSON.stringify(emitted)), stderr: mask(stderr.join('')), sent, files: filesOf(outDir), spec };
+  // The files again, with the older read's page id put back in their bytes and paths: see earlierFiles below.
+  const olderIdFiles = filesOf(outDir, lineage.olderIdHash, (rel) => rel.split(lineage.OLDER_PAGE[1]).join(lineage.OLDER_PAGE[0]));
+  return { exitCode, emitted: mask(JSON.stringify(emitted)), stderr: mask(stderr.join('')), sent, files: filesOf(outDir), olderIdFiles, spec };
 }
 const HISTORIES = {
   logo: { setup: () => pointThemeAtLogo(lc.org), captured: true },
@@ -308,6 +311,11 @@ const HISTORIES = {
 // helpers/older-read-golden.js).
 const older = (key) => olderCase(OLDER, key);
 const outcome = (run) => ({ exitCode: run.exitCode, emitted: run.emitted, stderr: run.stderr, files: run.files });
+// The older read's golden was recorded with an earlier page id; moving onto the newer SDK bundle moved it (helpers/golden-lineage.js,
+// OLDER READ), and with it the hashes of the files that carry it. Those hash pairs are not taken on trust: each file this run writes,
+// with the earlier page id put back in its bytes and path, must hash to the golden's hash as it was before the move.
+const earlierFiles = (files) => Object.fromEntries(Object.entries(files)
+  .map(([rel, hash]) => [rel.split(lineage.OLDER_PAGE[1]).join(lineage.OLDER_PAGE[0]), lineage.earlierHashOf(hash)]));
 
 // Its sends are its own (the engine's read plan). A reset read is sent again as the older client sent it: the run is handed the
 // reading of the command line's socket (host/app-read-download.js), whose words diagnose the reset (answer-evidence.js mayResend), so
@@ -328,6 +336,7 @@ for (const [history, { setup, captured, code, logoLookups }] of Object.entries(H
         if (history === 'logo') assert.ok(engine.sent.some((r) => r.url.endsWith(LOGO_CONTINUATION)), 'the interrupted continuation was asked for');
         if (history === 'logoReset') assert.equal(engine.sent.filter((r) => isLogoLookup(r.url)).length, logoLookups, 'the logo lookups');
         assert.deepEqual(outcome(engine), was.explicit);
+        assert.deepEqual(engine.olderIdFiles, earlierFiles(was.explicit.files), 'the files, with the earlier page id, are the earlier ones');
         // main reports the download's outcome through its result printer (which exits 1 on a failure), not through `exit`.
         assert.equal(engine.exitCode, null, engine.stderr);
         if (captured) {
@@ -365,6 +374,7 @@ for (const allowLossy of [false, true]) {
     assert.equal(engine.sent.filter((r) => r.url.endsWith(CROSS_CONTINUATION)).length, 0, 'the other collection is never sent for');
     assert.ok(engine.sent.every((r) => r.method === 'GET'), 'a download only reads');
     assert.deepEqual(outcome(engine), was.explicit);
+    assert.deepEqual(engine.olderIdFiles, earlierFiles(was.explicit.files), 'the files, with the earlier page id, are the earlier ones');
     if (allowLossy) {
       assert.match(engine.emitted, /^\{"ok":true/, engine.stderr);
       assert.equal('theme' in engine.spec.app, false, 'the theme is left out');

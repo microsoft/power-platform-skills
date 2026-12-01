@@ -20,7 +20,7 @@
 //   [["spec.lint", "--spec", "@app-spec.json"], ["app.plan", "--env", "https://contoso.crm.dynamics.com", "--spec", "@app-spec.json", "--no-live-plan"]]
 //
 // Why a batch: each CLI is a process of its own, and a process that signs in pays for it again (measured at about 3.6 s per process).
-// The engine this script makes holds one token cache for the whole batch (engine/tokens.js, lib/engine-node-tokens.js): each token is
+// The engine this script makes holds one token cache for the whole batch (engine/tokens.js, host/node/engine-node-tokens.js): each token is
 // read once per signed-in identity and environment, read again when it is about to expire or the service refuses it, and the signed-in
 // account is looked at again at the start of every operation — as a process per operation would. The operations that reach the
 // environment through it are spec.render --view doc --env, app.verify and app.plan's live plan.

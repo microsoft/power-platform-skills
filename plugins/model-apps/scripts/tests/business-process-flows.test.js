@@ -534,8 +534,13 @@ test('REAL BUNDLE + REAL TRANSPORT: an activation that commits after the client 
   await sdk.initWorkspace();
   const art = await sdk.createArtifact('bpf', bpfDef({ ...FLOW, status: 'Active' }));
   await assert.rejects(() => sdk.pushArtifact('bpf', art.id), (e) => {
-    assert.doesNotMatch(String(e.message), /Original failure: Version conflict/, 'a committed activation must not be reported as somebody else\'s edit');
-    assert.match(String(e.message), /Request timed out/, 'the real cause — an unanswered write — is what must be reported');
+    // The typed push outcome names the unanswered write as unknown; the SDK's own account of it, with the transport failure it
+    // stopped on, is its cause.
+    assert.strictEqual(e.code, 'PUSH_OUTCOME_UNKNOWN');
+    assert.match(String(e.message), /a write was sent and its answer was lost or ambiguous/);
+    const cause = String(e.cause && e.cause.message);
+    for (const said of [String(e.message), cause]) assert.doesNotMatch(said, /Original failure: Version conflict/, 'a committed activation must not be reported as somebody else\'s edit');
+    assert.match(cause, /Request timed out/, 'the real cause — an unanswered write — is what must be reported');
     return true;
   });
   assert.strictEqual(activations.length, 1, `the activation must be sent exactly once; got ${activations.length}`);

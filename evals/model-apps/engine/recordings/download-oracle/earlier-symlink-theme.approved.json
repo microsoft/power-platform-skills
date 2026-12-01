@@ -3,5 +3,5 @@
   "difference": "PRIOR_SPEC_UNSAFE_NOT_PRESERVED",
   "twin": "bare-theme",
   "insertedLine": "WARNING: the app-spec.json in <work>/out was not read (it is not a regular file with one name), so its languageCode and minimumPluginVersion were not preserved.",
-  "recordSha256": "b482dc31582db4ced79c9284b6fbae3d655ccc9c03dcaa9f2afa76c9ca0f8c5e"
+  "recordSha256": "bf1d10ea9b57f0e089e6267b86dee43b97c08c1380ffc256a85fe3ff771859cd"
 }

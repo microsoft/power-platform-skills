@@ -6,7 +6,8 @@
 // It keeps two layers for each systemform row (a form or a dashboard), as the platform does:
 //   GET  systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?...   the saved layer
 //   GET  systemforms(<id>)?...                                                 the published layer; 404 0x80040217 when never published,
-//        except a never-published type-0 dashboard's identity projection, which finds the draft. A type-0 dashboard the wire's
+//        except a never-published type-0 dashboard's identity projection, and any held row's `$select=formid` alone (the newer SDK's id
+//        read; see below), which find the draft. A type-0 dashboard the wire's
 //        POST creates is never in that state: its create publishes it (live-verified), see below.
 //   POST systemforms {"formid":…}   creates the saved layer under the caller's id; an id that exists answers 412 0x80040237. A type-0
 //        dashboard's create also publishes its identity and token: both reads answer one version at once (live-verified). Its
@@ -184,6 +185,10 @@ function createManagedWire({ platform = {} } = {}) {
       if (isStandardDashboard(draft) && select?.every((field) => DASHBOARD_IDENTITY.has(field))) {
         return json(200, Object.fromEntries(select.map((field) => [field, draft[field]])));
       }
+      // The newer SDK reads a form's id alone before and after each fetch and save (`systemforms(<id>)?$select=formid`). The platform
+      // answers it from a form's create on (live-verified; helpers/fake-lifecycle-org.js), so a row this wire holds only as saved (one
+      // a test put, or the older model's never-published create) finds its id too; any other plain read of it stays a 404.
+      if (draft && select && select.length === 1 && select[0] === 'formid') return json(200, { formid: id });
       return notFound();
     }
     if (m && method === 'PATCH') {

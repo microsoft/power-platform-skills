@@ -1,0 +1,1231 @@
+{
+  "contract/create-bad-page-id": {
+    "argv": [
+      "create",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--name",
+      "A",
+      "--solution",
+      "S",
+      "--page-id",
+      "not-a-guid"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"PAGE_ID_INVALID\",\"error\":\"--page-id 'not-a-guid' is not a page id: expected a GUID such as 0f8fad5b-d9cb-469f-a165-70867728950e.\",\"written\":false}\n",
+    "stderr": "--page-id 'not-a-guid' is not a page id: expected a GUID such as 0f8fad5b-d9cb-469f-a165-70867728950e.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/create-publish-with-value": {
+    "argv": [
+      "create",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--name",
+      "A",
+      "--solution",
+      "S",
+      "--page-id",
+      "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "--publish",
+      "yes"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --publish takes no value (got 'yes')\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/create-without-name": {
+    "argv": [
+      "create",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore",
+      "--page-id",
+      "0f8fad5b-d9cb-469f-a165-70867728950e"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --name is required\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/create-without-solution": {
+    "argv": [
+      "create",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--name",
+      "A",
+      "--page-id",
+      "0f8fad5b-d9cb-469f-a165-70867728950e"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --solution is required\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ a command is required: list or create\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/list-bad-env": {
+    "argv": [
+      "list",
+      "--env",
+      "not a url"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ 'not a url' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/list-env-without-value": {
+    "argv": [
+      "list",
+      "--env"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env requires a value\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/list-http-env": {
+    "argv": [
+      "list",
+      "--env",
+      "http://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ 'http://contoso.crm.dynamics.com' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/list-no-az": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\"}\n",
+    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/list-unknown-flag": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/list-without-env": {
+    "argv": [
+      "list"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env is required\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ a command is required: list or create\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unknown-command": {
+    "argv": [
+      "remove",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown command 'remove': list or create\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/create": {
+    "argv": [
+      "create",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--name",
+      "Account Metrics",
+      "--solution",
+      "ContosoCore",
+      "--page-id",
+      "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "--page-id",
+      "1f8fad5b-d9cb-469f-a165-70867728950e",
+      "--publish"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"name\":\"Account Metrics\",\"published\":true,\"unpublishedChanges\":false,\"solution\":\"ContosoCore\",\"addedToSolution\":true,\"inSolution\":[\"app\",\"sitemap\",\"pages\"],\"sitemapId\":\"<new id>\",\"languageCode\":1033,\"navigation\":{\"area\":\"Main\",\"group\":\"Pages\",\"pages\":[{\"pageId\":\"0f8fad5b-d9cb-469f-a165-70867728950e\",\"title\":\"Overview\"},{\"pageId\":\"1f8fad5b-d9cb-469f-a165-70867728950e\",\"title\":\"Details\"}]},\"dataSources\":[],\"pinnedViews\":[]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid,name,componentstate&$filter=uxagentprojectid eq <guid-1> or uxagentprojectid eq <guid-2>",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cappmoduleidunique&$filter=uniquename%20eq%20'account_metrics_<suffix>'&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapnameunique&$filter=sitemapnameunique eq 'account_metrics_<suffix>'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-1>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "mscrm.includeunpublished": "true",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-1>",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "mscrm.includeunpublished": "true",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-3>)/filecontent/$value",
+        "headers": {
+          "accept": "*/*",
+          "authorization": "Bearer test-token",
+          "mscrm.includeunpublished": "true",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-4>)/filecontent/$value",
+        "headers": {
+          "accept": "*/*",
+          "authorization": "Bearer test-token",
+          "mscrm.includeunpublished": "true",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "accept": "*/*",
+          "authorization": "Bearer test-token",
+          "mscrm.includeunpublished": "true",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-6>)/filecontent/$value",
+        "headers": {
+          "accept": "*/*",
+          "authorization": "Bearer test-token",
+          "mscrm.includeunpublished": "true",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-1>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "mscrm.includeunpublished": "true",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-2>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "mscrm.includeunpublished": "true",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-2>",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "mscrm.includeunpublished": "true",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-7>)/filecontent/$value",
+        "headers": {
+          "accept": "*/*",
+          "authorization": "Bearer test-token",
+          "mscrm.includeunpublished": "true",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-8>)/filecontent/$value",
+        "headers": {
+          "accept": "*/*",
+          "authorization": "Bearer test-token",
+          "mscrm.includeunpublished": "true",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-9>)/filecontent/$value",
+        "headers": {
+          "accept": "*/*",
+          "authorization": "Bearer test-token",
+          "mscrm.includeunpublished": "true",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-10>)/filecontent/$value",
+        "headers": {
+          "accept": "*/*",
+          "authorization": "Bearer test-token",
+          "mscrm.includeunpublished": "true",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-2>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "mscrm.includeunpublished": "true",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%20<guid-1>%20or%20uxagentprojectid%20eq%20<guid-2>",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"name\":\"Account Metrics\",\"uniquename\":\"account_metrics_<suffix>\",\"clienttype\":4,\"formfactor\":1,\"navigationtype\":0,\"webresourceid\":\"<guid-11>\",\"appmoduleid\":\"<guid-12>\"}"
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps?$select=sitemapid",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0",
+          "prefer": "return=representation"
+        },
+        "body": "{\"sitemapid\":\"<guid-13>\",\"sitemapnameunique\":\"account_metrics_<suffix>\",\"sitemapxml\":\"<SiteMap IntroducedVersion=\\\"7.0.0.0\\\"><Area Id=\\\"area_0\\\" ShowGroups=\\\"true\\\" ResourceId=\\\"SitemapDesigner.NewTitle\\\" DescriptionResourceId=\\\"SitemapDesigner.NewTitle\\\" IntroducedVersion=\\\"7.0.0.0\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"Main\\\" /></Titles><Group Id=\\\"group_0_0\\\" ResourceId=\\\"SitemapDesigner.NewGroup\\\" DescriptionResourceId=\\\"SitemapDesigner.NewGroup\\\" ToolTipResourseId=\\\"SitemapDesigner.Unknown\\\" IntroducedVersion=\\\"7.0.0.0\\\" IsProfile=\\\"false\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"Pages\\\" /></Titles><SubArea Id=\\\"sub_0_0_0\\\" GenPageId=\\\"<guid-1>\\\" ResourceId=\\\"SitemapDesigner.NewSubArea\\\" Client=\\\"All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web\\\" Sku=\\\"All,OnPremise,Live,SPLA\\\" AvailableOffline=\\\"true\\\" PassParams=\\\"false\\\" VectorIcon=\\\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"Overview\\\" /></Titles></SubArea><SubArea Id=\\\"sub_0_0_1\\\" GenPageId=\\\"<guid-2>\\\" ResourceId=\\\"SitemapDesigner.NewSubArea\\\" Client=\\\"All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web\\\" Sku=\\\"All,OnPremise,Live,SPLA\\\" AvailableOffline=\\\"true\\\" PassParams=\\\"false\\\" VectorIcon=\\\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"Details\\\" /></Titles></SubArea></Group></Area></SiteMap>\",\"sitemapname\":\"Account Metrics\"}"
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"AppId\":\"<guid-12>\",\"Components\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.sitemap\",\"sitemapid\":\"<guid-13>\"}]}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/roles?$select=roleid%2C_parentrootroleid_value&$filter=_roletemplateid_value%20eq%20<guid-14>",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<guid-12>)/appmoduleroles_association/$ref",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"@odata.id\":\"https://contoso.crm.dynamics.com/api/data/v9.0/roles(<guid-15>)\"}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/settingdefinitions?$select=settingdefinitionid%2Cuniquename%2Cdisplayname&$filter=uniquename%20eq%20'HeaderAndNavigationRefresh'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid%2Cvalue&$filter=_parentappmoduleid_value%20eq%20<guid-12>%20and%20_settingdefinitionid_value%20eq%20<guid-16>",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appsettings",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"parentappmoduleid@odata.bind\":\"/appmodules(<guid-12>)\",\"settingdefinitionid@odata.bind\":\"/settingdefinitions(<guid-16>)\",\"value\":\"2\"}"
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"ComponentId\":\"<guid-12>\",\"ComponentType\":80,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":false}"
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"ComponentId\":\"<guid-13>\",\"ComponentType\":62,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":false}"
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"ComponentId\":\"<guid-1>\",\"ComponentType\":10372,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"ComponentId\":\"<guid-2>\",\"ComponentType\":10372,\"SolutionUniqueName\":\"ContosoCore\",\"AddRequiredComponents\":true}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<guid-12>)?$select=appmoduleid",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%20<guid-12>&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-12>",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-17>%20and%20componenttype%20eq%2062",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(<guid-13>)?$select=sitemapid",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<guid-13>&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-12>",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-17>%20and%20componenttype%20eq%2062",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule><guid-12></appmodule></appmodules></importexportxml>\"}"
+      }
+    ]
+  },
+  "fake/create-missing-page": {
+    "argv": [
+      "create",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--name",
+      "A",
+      "--solution",
+      "ContosoCore",
+      "--page-id",
+      "3f8fad5b-d9cb-469f-a165-70867728950e",
+      "--publish"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"PAGE_NOT_FOUND\",\"error\":\"Not a generative page in this environment: 3f8fad5b-d9cb-469f-a165-70867728950e. --page-id takes the id of a page that exists (the page's id, not the app's).\",\"written\":false}\n",
+    "stderr": "Not a generative page in this environment: 3f8fad5b-d9cb-469f-a165-70867728950e. --page-id takes the id of a page that exists (the page's id, not the app's).\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid,name,componentstate&$filter=uxagentprojectid eq <guid-1>",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/create-no-pages": {
+    "argv": [
+      "create",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--name",
+      "A",
+      "--solution",
+      "ContosoCore",
+      "--publish"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"PAGE_ID_REQUIRED\",\"error\":\"An app needs a page in its navigation, so create needs at least one --page-id: Dataverse refuses an app whose navigation group is empty (\\\"SiteMap needs to have a non-empty Area with a non-empty Group\\\"). Create the first page without an app, then create the app with its id.\",\"written\":false}\n",
+    "stderr": "An app needs a page in its navigation, so create needs at least one --page-id: Dataverse refuses an app whose navigation group is empty (\"SiteMap needs to have a non-empty Area with a non-empty Group\"). Create the first page without an app, then create the app with its id.\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/list": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"count\":2,\"apps\":[{\"id\":\"00000000-0000-4000-8000-000000000002\",\"name\":\"Caf\\u00e9\",\"uniqueName\":\"cafe\",\"description\":\"A draft\",\"published\":false,\"unpublishedChanges\":true},{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"PCF Showcase \\u2013 Org Explorer\",\"uniqueName\":\"pcfdemo_showcase\",\"description\":\"\",\"published\":true,\"unpublishedChanges\":false}]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/list-empty": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"count\":0,\"apps\":[]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/list-refused-401": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"the model-driven apps: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: The user is not a member of the organization.\"}\n",
+    "stderr": "the model-driven apps: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: The user is not a member of the organization.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/list-refused-404": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"the model-driven apps: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Resource not found.\"}\n",
+    "stderr": "the model-driven apps: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Resource not found.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/list-refused-429": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"the model-driven apps: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Number of requests exceeded the limit.\"}\n",
+    "stderr": "the model-driven apps: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Number of requests exceeded the limit.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/list-refused-500": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"the model-driven apps: HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Internal error.\"}\n",
+    "stderr": "the model-driven apps: HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Internal error.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/list-search": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--search",
+      "caf"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"search\":\"caf\",\"count\":1,\"apps\":[{\"id\":\"00000000-0000-4000-8000-000000000002\",\"name\":\"Caf\\u00e9\",\"uniqueName\":\"cafe\",\"description\":\"A draft\",\"published\":false,\"unpublishedChanges\":true}]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  }
+}

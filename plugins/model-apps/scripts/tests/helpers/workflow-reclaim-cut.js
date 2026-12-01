@@ -120,7 +120,7 @@ function repoint(dir, env) {
   if (fs.existsSync(manifest)) fs.writeFileSync(manifest, fs.readFileSync(manifest, 'utf8').replace(/http:\/\/127\.0\.0\.1:\d+|https:\/\/contoso\.crm\.dynamics\.com/g, env));
 }
 // The engine entry over a build lease, the root's own workflow port behind `portOf` (which answers the ops' members), the
-// options' extra members (`caller`) beside them. `at(point)` is called at the points a hard cut can kill the run at (see `CUTS`). Every member read on the lease's SDK is noted, and so is each child member sent through.
+// options' extra members (`caller`) beside them. `at(point)` is called at the points a hard cut can kill the run at (see `CUTS`). Every member called on the lease's SDK is noted, and so is each child member sent through.
 // `spec` is what the build declares (the kind's declaration by default), `seed` writes the store before the run, `latch: false`
 // leaves the owner's store unlatched, and `bound` answers what the seal carries from the root's own carrier (its runners). `kind` is
 // the lease's, `rootOf` is handed the build's root (its `cancel`), and `after` runs in the lease once the build has returned.
@@ -151,8 +151,10 @@ async function engineBuild(as, { portOf = (port) => ({ workflow: port }), caller
       const noting = (sdk) => new Proxy(sdk, { get: (t, key) => {
         const v = Reflect.get(t, key);
         if (typeof v !== 'function') return v;
-        read.push(String(key));
-        return key === 'createArtifact' ? async (...a) => { const made = await v.apply(t, a); at('createArtifact'); return made; } : v.bind(t);
+        // Noted when it is CALLED, not when it is looked up: on a typed bundle the build's final-outcome veto (lib/final-outcome-veto.js)
+        // looks up each push member to wrap it, which sends nothing.
+        if (key === 'createArtifact') return async (...a) => { read.push(String(key)); const made = await v.apply(t, a); at('createArtifact'); return made; };
+        return (...a) => { read.push(String(key)); return v.apply(t, a); };
       } });
       const pair = createEngineEntry();
       // On the lease's runner an apply sends through the keyed facet it is handed (its effect is the lease's workflow entrance), so the

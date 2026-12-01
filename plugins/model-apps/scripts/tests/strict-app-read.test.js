@@ -111,9 +111,11 @@ test('planted: two of the command line\'s requests swapped in the order are refu
 // The first is the owned copy; the second is refused by the facade's copy, which admits only this realm's prototypes and compares
 // them by identity: nothing of the foreign object is read (not even its prototype's `constructor`, which the bridge would record),
 // so the engine realm records nothing here. engine/tests/read-only-session.test.js makes the same refusal with no bridge at all.
+// The bridge here does not answer the SDK realm's plain prototypes as the engine's (marshalsPlainData false): that mapping stands for
+// a host that marshals, and this control is the port that does not.
 test('planted: a live object of the SDK\'s realm handed straight to the read-only facade is refused; the same data of the engine\'s realm is copied', async () => {
   const { realm: outer } = sdkRealm();
-  const side = engineRealm({ more: { readOnly: 'transport/read-only-session.js' } });
+  const side = engineRealm({ more: { readOnly: 'transport/read-only-session.js' }, marshalsPlainData: false });
   const foreign = vm.runInContext('({ logicalName: "account", rows: [1, 2] })', outer.context);
   const mark = side.realm.events.length;
   const drive = side.realm.evaluate(`(function (readOnly, foreign) {

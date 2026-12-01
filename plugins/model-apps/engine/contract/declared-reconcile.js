@@ -232,8 +232,9 @@ async function createThroughPort(ctx, request, execute) {
   // The composite port's native match (creates-port.js interpretCompositePush, evidence 'native-match'): the row is at the reserved
   // id, but this push is not proof that this run made it (an earlier run whose answer was lost, or the SDK adopting an exact
   // existing row). The caller records it as adopted. Any other 'matched' answer stays unknown here, as it always was:
-  // managed-create.js validates the SDK's own exact-match envelope itself. A command bar's id is its table's logical name, never a GUID.
-  const matchedAt = request && request.kind === 'command' ? /^[a-z][a-z0-9_]*$/i.test(String(out && out.id)) : !!normalizeGuid(out && out.id);
+  // managed-create.js validates the SDK's own exact-match envelope itself. A command bar's id is its table's logical name, never a GUID;
+  // only a string is a name (String() would turn a missing id into "undefined", which the name pattern accepts).
+  const matchedAt = request && request.kind === 'command' ? !!out && typeof out.id === 'string' && /^[a-z][a-z0-9_]*$/i.test(out.id) : !!normalizeGuid(out && out.id);
   if (out && out.outcome === 'matched' && out.evidence === 'native-match' && matchedAt) return { status: 'matched', ...base, code: '' };
   if (out && out.outcome === 'refused') return { status: 'refused', ...base, code: (pushed && pushed.code) || 'PUSH_NOT_SAVED', rules: pushed && pushed.rules };
   // Still unknown whatever came back (the receipt and the hold stay), but the push's own failure is kept, unlisted, for the stop's words,

@@ -20,7 +20,7 @@ const fs = require('node:fs');
 const crypto = require('node:crypto');
 const { makeTempWorkspace } = require('./temp-workspace.js');
 const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
-const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
+const { canonicalJson, withWriteReceipt } = require('../../engine/contract/declared-reconcile.js');
 // Loaded lazily, by the one accessor below: only a declared dashboard's retained create copy is read through it, and a
 // default build must not load the stable-identity modules creates-local.js depends on (creates-port.test.js).
 const createsLocal = () => require('./creates-local.js');
@@ -98,15 +98,24 @@ function requestRetainedDigest(s, attempt, rec) {
 const requireRetainedPresent = (s, id) => { if (retained.has(s.workspaceScope)) throw absentAt(s.key, guid(id)); };
 
 /** dashboard-reconcile.js applyDashboard's message for a write whose outcome the SDK did not report; `failure` is the push's own (pushChecked), whose 429 is worded by what it and the store prove (dashboard-create-reopen.js rateLimitedWords). */
-function unknownWriteMessage({ key, store }, { id, create }, failure) {
-  if (!create) return `The build could not confirm the edit of dashboard '${key}' at ${id}. It may have been applied. Keep the workspace copy and compare it with the saved dashboard at that ID before rebuilding.`;
+const unknownWriteMessage = (s, r, failure) => unknownWrite(s, r, failure).words;
+// The stop for a dashboard push whose outcome is unknown, built with the reconciler's own `stop`. A create the store proves never started
+// stops without the push's write receipt: that receipt's 'not known: dashboard <id>' would contradict the proof.
+const unknownWriteStop = (s, r, pushed, stop) => {
+  const said = unknownWrite(s, r, pushed.failure);
+  return said.refused ? stop('dashboard-write-unknown', said.words) : withWriteReceipt(stop('dashboard-write-unknown', said.words), pushed);
+};
+// The same, with whether the store proved the create never started (`refused`): a stop that says so carries no write receipt, whose
+// "not known: dashboard <id>" would contradict "No attempt created the row".
+function unknownWrite({ key, store }, { id, create }, failure) {
+  if (!create) return { words: `The build could not confirm the edit of dashboard '${key}' at ${id}. It may have been applied. Keep the workspace copy and compare it with the saved dashboard at that ID before rebuilding.` };
   let pending = null, effects;
   try { ({ pending = null, effects } = store.readGroup(KIND, key)); } catch { /* an unreadable store holds no usable receipt */ }
-  const limited = require('./dashboard-create-reopen.js').rateLimitedWords(failure, key, id, pending, effects); if (limited && limited.refused) return limited.words;
+  const limited = require('./dashboard-create-reopen.js').rateLimitedWords(failure, key, id, pending, effects); if (limited && limited.refused) return { words: limited.words, refused: true };
   const named = !!pending && !!pending.root && guid(pending.root.id) === guid(id);
-  if (named && require('./managed-bindings.js').dashboardCreateAcknowledged(pending)) return `Dataverse acknowledged the create of dashboard '${key}' at ${id}, but the build did not finish this step. Keep the workspace copy and run the build again to check that ID.`;
+  if (named && require('./managed-bindings.js').dashboardCreateAcknowledged(pending)) return { words: `Dataverse acknowledged the create of dashboard '${key}' at ${id}, but the build did not finish this step. Keep the workspace copy and run the build again to check that ID.` };
   const unconfirmed = limited ? `${limited.words} Check that ID.` : `The build could not confirm the create of dashboard '${key}'. It may exist at ${id}. The build stopped rather than sending another create to find out. Keep the workspace copy and check that ID.`;
-  return named && retainedDraft().unacknowledgedCreateReceipt(pending) ? `${unconfirmed} If it is the dashboard you want to adopt, run the build again with ${adoptFlag(key)}.` : unconfirmed;
+  return { words: named && retainedDraft().unacknowledgedCreateReceipt(pending) ? `${unconfirmed} If it is the dashboard you want to adopt, run the build again with ${adoptFlag(key)}.` : unconfirmed };
 }
 
 /**
@@ -358,4 +367,4 @@ function createWiring(scope, receipt, barrier) {
 }
 
 module.exports = { withDashboardWorkspaceScope, readRetainedCopy: localCopy, runnerOf, boundRunner, boundCoordinator, permitFacet, declaredScope, publisherOf, createWiring,
-  retainedAdoption, unsentCopyMessage, requestRetainedDigest, requireRetainedPresent, unknownWriteMessage };
+  retainedAdoption, unsentCopyMessage, requestRetainedDigest, requireRetainedPresent, unknownWriteMessage, unknownWrite, unknownWriteStop };

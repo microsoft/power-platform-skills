@@ -45,7 +45,7 @@ if (process.env.PCF_DISABLE_HOOKS === '1' || process.env.PCF_DISABLE_HOOKS === '
   process.exit(0);
 }
 
-const { readUtf8Stream } = require('../scripts/lib/utf8-stream.js');
+const { readUtf8Stream } = require('../engine/contract/utf8-stream.js');
 const { makeWritesBlocking } = require('../scripts/lib/output-redaction.js');
 
 function debug(msg) {

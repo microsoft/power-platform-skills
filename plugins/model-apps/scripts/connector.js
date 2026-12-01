@@ -208,7 +208,7 @@ async function main() {
   // The answer is handed the process's end, which stops a token preflight in flight and starts no pac (lib/sdk-first.js powerAppsPreflight).
   let outcome, failure;
   try {
-    outcome = await answer(request, { onProcessEnd: require('./lib/exit-cleanup.js').onProcessEnd });
+    outcome = await answer(request, { onProcessEnd: require('./host/node/exit-cleanup.js').onProcessEnd });
   } catch (err) {
     failure = err;
   }

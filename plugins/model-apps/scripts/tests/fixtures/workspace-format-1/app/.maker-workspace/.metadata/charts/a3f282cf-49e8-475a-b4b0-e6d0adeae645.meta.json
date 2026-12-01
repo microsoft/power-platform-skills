@@ -1,0 +1,29 @@
+{
+  "etag": "W/\"5332\"",
+  "languageCode": 1033,
+  "projectionVersion": 9,
+  "fetchedAt": "2026-11-30T17:28:03.330Z",
+  "snapshot": {
+    "id": "a3f282cf-49e8-475a-b4b0-e6d0adeae645",
+    "name": "Projects by Priority",
+    "description": "Workload by priority.",
+    "entityLogicalName": "contoso_project",
+    "chartType": "Pie",
+    "isDefault": false,
+    "series": [
+      {
+        "attribute": "contoso_projectid",
+        "aggregate": "count"
+      }
+    ],
+    "categories": [
+      {
+        "attribute": "contoso_priority"
+      }
+    ],
+    "presentation": {
+      "showLegend": true,
+      "title": "Projects by Priority"
+    }
+  }
+}

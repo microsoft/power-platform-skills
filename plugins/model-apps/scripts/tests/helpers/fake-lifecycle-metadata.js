@@ -76,7 +76,7 @@ const classOf = (attribute) => String(attribute['@odata.type'] || '').replace(/^
 const TABLE_PROPS = ['MetadataId', 'LogicalName', 'SchemaName', 'EntitySetName', 'LogicalCollectionName', 'CollectionSchemaName', 'ObjectTypeCode',
   'IsCustomEntity', 'IsManaged', 'IsActivity', 'IsIntersect', 'TableType', 'OwnershipType', 'HasNotes', 'HasActivities', 'DisplayName',
   'DisplayCollectionName', 'Description', 'PrimaryIdAttribute', 'PrimaryNameAttribute', 'PrimaryImageAttribute', 'IconVectorName',
-  'IconSmallName', 'IconMediumName', 'IconLargeName', 'ChangeTrackingEnabled', 'IsQuickCreateEnabled', 'Privileges',
+  'IconSmallName', 'IconMediumName', 'IconLargeName', 'ChangeTrackingEnabled', 'IsQuickCreateEnabled', 'Privileges', 'IsBPFEntity',
   'IsDuplicateDetectionEnabled', 'SyncToExternalSearchIndex', 'CanEnableSyncToExternalSearchIndex'];
 // The table flags the download's --include-capabilities reads (engine/features/tables/schema-feature-contract.js readTableFlags) and a
 // definition here does not store: answered, only when a `$select` names them, as the platform answers a new custom table, e.g.
@@ -455,6 +455,9 @@ function createMetadataStore({ baseLanguage = 1033, userLanguage = baseLanguage,
       IconLargeName: sent.IconLargeName || null,
       ChangeTrackingEnabled: false,
       IsQuickCreateEnabled: !!sent.IsQuickCreateEnabled,
+      // The SDK reads a process flow's table as `$select=LogicalName,IsBPFEntity,Privileges` to list who may run the flow; a table
+      // made here is never a flow's, and a flow's table this fake does not hold answers 404, which the SDK reports as roles not read.
+      IsBPFEntity: false,
       Attributes: new Map(),
       Keys: new Map(),
     };

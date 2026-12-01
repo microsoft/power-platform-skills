@@ -36,7 +36,7 @@ async function sdkWith({ post, get, del } = {}) {
     instanceUrl: 'https://contoso.crm.dynamics.com',
     httpClient: {
       get: async (url) => { calls.push({ verb: 'GET', url }); return (get && get(url)) || { status: 200, headers: {}, body: { value: [] } }; },
-      post: async (url, body) => { calls.push({ verb: 'POST', url, body }); return (post && post(url, body)) || ok204; },
+      post: async (url, body) => { calls.push({ verb: 'POST', url, body }); return (post && post(url, body)) || (body && body.appmoduleid ? { ...ok204, headers: { 'odata-entityid': `https://x/appmodules(${body.appmoduleid})` } } : ok204); }, // an app create is answered with the id the SDK minted, or it is refused as unconfirmed
       patch: async (url, body) => { calls.push({ verb: 'PATCH', url, body }); return { status: 204, headers: {}, body: {} }; },
       put: async (url, body) => { calls.push({ verb: 'PUT', url, body }); return { status: 204, headers: {}, body: {} }; },
       delete: async (url) => { calls.push({ verb: 'DELETE', url }); return (del && del(url)) || { status: 204, headers: {}, body: {} }; },

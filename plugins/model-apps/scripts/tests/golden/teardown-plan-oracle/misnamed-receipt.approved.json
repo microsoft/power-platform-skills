@@ -2,7 +2,8 @@
   "case": "misnamed-receipt",
   "differences": [
     "scratch",
-    "record-name"
+    "record-name",
+    "manifest-last"
   ],
-  "recordSha256": "4afe4dc1a4e6cb6fc746923be08907cdd3a13bb263ebae121b1f7b52124146be"
+  "recordSha256": "62fc996afd9fcf7f348883bf7f16c6dd8652802a8c1a09fa2904bc2363bf83ce"
 }

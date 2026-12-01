@@ -130,7 +130,7 @@ function commandLinePort(envUrl, tokens, overrides, evidence) {
 
 /**
  * The http port the download's engine run (host/app-read-download.js) sends through: the command line's own (commandLinePort),
- * signed by the run with `tokens` (lib/engine-node-tokens.js) rather than by the policy.
+ * signed by the run with `tokens` (host/node/engine-node-tokens.js) rather than by the policy.
  * @param {string} envUrl
  * @param {object} tokens the engine's tokens port
  * @param {{ agents?: object, clock?: object, lookup?: Function, maxInFlightBytes?: number }} [overrides] tests only
