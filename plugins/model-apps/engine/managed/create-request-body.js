@@ -15,10 +15,15 @@ const { requirePorts } = require('../support/required-ports.js');
 /**
  * The create body readers over `ports`, checked before anything is made: { url: { parse }, throwawaySdk: () => ({ withThrowawaySdk }) }.
  * The functions are made here, not wrapped, so a send under them carries the frames it carried before the split.
+ * Each port, and the url port's `parse`, is read exactly once, here, into locals that are then checked: a getter-backed or
+ * changing port object cannot pass the check and hand a run something else after a throwaway SDK was opened or a draft pushed.
+ * A port that is absent, null, or whose read throws is refused by name (PORT_MISSING) before anything else.
  */
 function createRequestBodies(ports) {
-  requirePorts('createRequestBodies', ports, { url: ['parse'], throwawaySdk: null });
-  const { url: urlPort, throwawaySdk } = ports;
+  const urlPort = readOnce(ports, 'url');
+  const throwawaySdk = readOnce(ports, 'throwawaySdk');
+  const parse = readOnce(urlPort, 'parse');
+  requirePorts('createRequestBodies', { url: { parse }, throwawaySdk }, { url: ['parse'], throwawaySdk: null });
 
   /**
    * The JSON body the SDK's push sends to create `artifact` at `id`: the same SDK, made over a throwaway workspace
@@ -133,7 +138,7 @@ function createRequestBodies(ports) {
         at = rooted && (first.url === target || (first.url.startsWith(`${target}?`) && !first.url.includes('#')));
       } else {
         let path = '';
-        try { const parsed = urlPort.parse(first.url, origin()); if (parsed) path = parsed.pathname; } catch { /* checked below */ }
+        try { const parsed = parse.call(urlPort, first.url, origin()); if (parsed) path = parsed.pathname; } catch { /* checked below */ }
         at = path.toLowerCase().endsWith(`/${String(collection).toLowerCase()}`);
       }
       let body = first.body;
@@ -158,7 +163,7 @@ function createRequestBodies(ports) {
   // An origin with nothing but scheme and host: `https://contoso.crm.dynamics.com` as the URL parser itself writes it, so no
   // userinfo, port, path, upper-case host or trailing dot can ride along.
   function plainOrigin(text) {
-    try { const u = urlPort.parse(text); return u !== null && u.protocol === 'https:' && u.origin === text; } catch { return false; }
+    try { const u = parse.call(urlPort, text); return u !== null && u.protocol === 'https:' && u.origin === text; } catch { return false; }
   }
 
   return { expectedCreateBody, captureCreateBody };
@@ -232,6 +237,17 @@ async function loadWholeDraft(dry, kind, id, artifact) {
   }
   const loaded = await dry.getArtifact(kind, id);
   if (canonicalJson(loaded) !== canonicalJson(draft)) throw new Error(`the workspace copy of ${id} is not the draft it was given`);
+}
+
+// One read of key from a port object: an absent object, or a read that throws (a getter, a revoked Proxy), is undefined and
+// is refused by requirePorts as missing; the value read is the one the readers then use, never read again.
+function readOnce(from, key) {
+  if (from === null || from === undefined) return undefined;
+  try {
+    return from[key];
+  } catch {
+    return undefined;
+  }
 }
 
 module.exports = { createRequestBodies };
