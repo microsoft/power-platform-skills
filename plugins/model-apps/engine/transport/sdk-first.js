@@ -11,7 +11,7 @@
 // The SDK is made on a throwaway workspace (`createMakerSdk` requires a storage, though none of these reads touch it): created before
 // the SDK, removed whichever way the read ends. tests/sdk-async-surface.test.js holds every file that makes a workspace to that shape.
 //
-// This is the rule alone, bound for engine/transport/sdk-first.js: it needs no Node. What it reads the world through is handed to
+// This is the rule alone: it needs no Node. What it reads the world through is handed to
 // createSdkFirst(ports), which returns the API the scripts call:
 //   url                 the engine's url port (engine/ports/url.js): `parse(text)` gives the URL Standard's facts, or null
 //   auth                { getAuthTokenAsync, getPowerAppsTokenAsync, powerAppsTokenFailureMessage }, each read when it is called

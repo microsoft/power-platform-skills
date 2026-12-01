@@ -1,6 +1,6 @@
 'use strict';
 // The SDK workspace never holds sensitive configuration at rest (#846, #847): engine/transport/workspace-configuration-memory.js
-// (bound for engine/transport/) holds the rules and the two listings of a file-backed storage's folders; this is its Node binding.
+// holds the rules and the two listings of a file-backed storage's folders; this is its Node binding.
 // The listings read folder names through a `files` port, and Node's is the call they made before the split, `fs.readdirSync(dir,
 // { withFileTypes: true })` with `fs` read at call time (so a test's mock of it still applies) — the same call as the shared factory's
 // `files.readdirEntries` (scripts/host/node/state-files.js). It is made here rather than taken from scripts/host/node/ports.js because

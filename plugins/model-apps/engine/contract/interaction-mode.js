@@ -2,7 +2,7 @@
 
 // Whether a human is reachable on the other end of this run — the decision itself, with nothing read from the process: the
 // flags and the environment are what the caller hands in. scripts/lib/interaction-mode.js is its Node binding (the process's own
-// environment when a caller names none), bound for engine/contract/interaction-mode.js.
+// environment when a caller names none).
 //
 // WHY this is shared rather than decided per skill: `/app-builder` and `/genpage` both have
 // gates that must behave differently when nobody can answer, and a second, subtly different

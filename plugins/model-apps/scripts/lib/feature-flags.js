@@ -37,7 +37,7 @@ const path = require('node:path');
 // The committed flag file lives at the plugin root; from scripts/lib that's two up.
 const FLAGS_PATH = path.resolve(__dirname, '..', '..', 'feature-flags.json');
 
-// The catalog, the precedence and the checks are engine/contract/feature-flags.js (bound for engine/contract/), which needs no
+// The catalog, the precedence and the checks are engine/contract/feature-flags.js, which needs no
 // Node; this module is its Node binding — the environment is process.env and the committed file is read here — and the command line.
 const rules = require('../../engine/contract/feature-flags.js');
 const { FLAGS, KNOWN_FLAGS, envVarName, parseBool, validateFlags, dataverseOperationsDisabledMessage } = rules;

@@ -1,6 +1,6 @@
 'use strict';
 // The contracts of the two ports the transport modules' pure halves were given when they were split from their Node bindings
-// (scripts/lib/transport/*.js, bound for engine/transport/). Each case is run on the Node implementation and on the in-memory one
+// (engine/transport/*.js). Each case is run on the Node implementation and on the in-memory one
 // (helpers/memory-transport-ports.js) by tests/transport-ports-contract.test.js, so a pure half tested over memory is tested over
 // what Node does.
 //

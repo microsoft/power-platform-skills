@@ -26,7 +26,7 @@
 // back as the answer, which the SDK reads as a failure — or let the token out in a message or an answer: a transport error's text and every
 // string of what the service answers (an error body that repeats the token it rejected, say) have it taken out before the SDK sees them.
 //
-// This is the client's logic, bound for engine/transport/power-apps-service-client.js: it needs no Node. What it reads the world through
+// This is the client's logic: it needs no Node. What it reads the world through
 // is handed in — the token, its failure message and the transport as `deps`, and URL parsing as the engine's `url` port (engine/ports/url.js:
 // `parse` gives the URL Standard's facts, or null where parsing fails). scripts/lib/power-apps-service-client.js binds it to the Azure CLI
 // token, makeRequest and Node's URL parser, so its callers keep the one-argument factory they had.

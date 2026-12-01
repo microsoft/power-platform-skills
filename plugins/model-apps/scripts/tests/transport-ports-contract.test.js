@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=unit kind=behaviour
-// The ports the transport modules' pure halves take (scripts/lib/transport/*.js, bound for engine/transport/), held to one contract
+// The ports the transport modules' pure halves take (engine/transport/*.js), held to one contract
 // (helpers/transport-ports-contract.js) on the Node implementation the shared factory hands out (scripts/host/node/ports.js) and on
 // the in-memory one (helpers/memory-transport-ports.js); then each pure half run over the memory ports and its Node binding run over
 // the disk, for the same answer.

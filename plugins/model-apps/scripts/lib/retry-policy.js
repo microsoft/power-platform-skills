@@ -1,5 +1,5 @@
 'use strict';
-// The build's retry policy, bound to Node: engine/transport/retry-policy.js (bound for engine/transport/retry-policy.js) holds every
+// The build's retry policy, bound to Node: engine/transport/retry-policy.js holds every
 // rule and says why; it reads nothing of the process. The one thing it is handed is a URL parser, for the reader of a publish the
 // customization lock refused (publishLockRefusalOf). Node's is contract-host.js parseUrlFacts, the parser this module used before the
 // split, so every caller keeps the one-argument function and the same answers. (The shared factory's `url` port is the same parse,

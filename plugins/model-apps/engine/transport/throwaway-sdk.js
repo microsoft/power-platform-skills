@@ -19,7 +19,7 @@
 // to the same rule by tests/sdk-async-surface.test.js, which reads their syntax tree; this module's own tests (tests/throwaway-sdk.test.js)
 // make each of those things fail and look for the folder.
 //
-// This is the lifecycle alone, bound for engine/transport/throwaway-sdk.js: it needs no Node. What it touches is handed in as ports —
+// This is the lifecycle alone: it needs no Node. What it touches is handed in as ports —
 // `scratch` (make(prefix) a fresh folder, remove(dir) it and all it holds, a folder already gone included), `loadMakerSdk()` (the module that
 // makes the SDK, loaded only inside the guarded block) and `createAzHttpClient` (the az-token client for an origin). scripts/lib/throwaway-sdk.js
 // binds them to lib/temp-workspace.js, fs.rmSync, lib/maker-sdk.js and lib/sdk-http-client.js, so its callers keep the two-argument call they had.

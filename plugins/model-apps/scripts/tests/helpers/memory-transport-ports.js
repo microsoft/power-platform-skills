@@ -1,6 +1,6 @@
 'use strict';
 // In-memory implementations of the transport ports (contracts: helpers/transport-ports-contract.js), for testing the pure halves
-// (scripts/lib/transport/*.js) with no disk. Paths are '/'-joined strings; nothing here reads the process or the file system.
+// (engine/transport/*.js) with no disk. Paths are '/'-joined strings; nothing here reads the process or the file system.
 
 const enoent = (dir) => Object.assign(new Error(`ENOENT: no such file or directory, scandir '${dir}'`), { code: 'ENOENT' });
 

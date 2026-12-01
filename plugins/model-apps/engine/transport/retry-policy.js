@@ -1,7 +1,7 @@
 'use strict';
 // The build's retry policy: when a failure is worth running the whole build again for.
 //
-// This is the policy with nothing of Node in it, bound for engine/transport/retry-policy.js: the one reader that parses a URL (publishLockRefusalOf) takes the engine's `url` port
+// This is the policy with nothing of Node in it: the one reader that parses a URL (publishLockRefusalOf) takes the engine's `url` port
 // (engine/ports/url.js) as its second argument. scripts/lib/retry-policy.js is its Node binding and hands it Node's parser, so every caller keeps the one-argument function it had.
 //
 // buildModelApp (build-model-app.js) runs every phase again — up to three more times, after a back-off — when a halt looks transient. The build is idempotent, so that is

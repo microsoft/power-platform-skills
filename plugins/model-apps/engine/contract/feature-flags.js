@@ -1,5 +1,5 @@
 'use strict';
-// The feature flags' rules, bound for engine/contract/feature-flags.js: the catalog, the precedence (an environment override, then the
+// The feature flags' rules: the catalog, the precedence (an environment override, then the
 // committed file, then OFF) and the checks of the file. They need no Node: the environment and the committed file are handed in as
 // ports by scripts/lib/feature-flags.js — its header says what the flags are and how they are set — which binds them to process.env and
 // the plugin root's feature-flags.json, and keeps the command line the skills run (`node scripts/lib/feature-flags.js <flag>`).
