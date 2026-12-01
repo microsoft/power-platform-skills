@@ -235,7 +235,7 @@ test('a build whose operations hand no publication publishes each dashboard as b
 // for each dashboard's workspace scope, over the provision base and naming the row its create makes, and hands it to the scope,
 // which registers its own source before the settle asks for anything and closes the coordinator only after the dashboard's
 // publish. The coordinator's runner stands in for the lease's by running the real contract, handing the apply a receipt that
-// pushes on a facet over the SDK, as the lifecycle's does (scripts/host/build-managed-lifecycle.js).
+// pushes on a facet over the SDK, as the lifecycle's does (engine/build/managed-lifecycle.js).
 test('an engine-route build hands each dashboard workspace scope a coordinator of the lease, registered by the scope before its publish and closed after it', async () => {
   const opened = [];
   const prepared = [];

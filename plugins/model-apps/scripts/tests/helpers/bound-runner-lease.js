@@ -7,7 +7,7 @@
 // what is pinned is which runner, selection and keys a settle hands the attempt, not what it writes. `drive.beforePreflight`
 // runs inside the attempt's preflight, before the family's own.
 const assert = require('node:assert/strict');
-const { createManagedLifecycle } = require('../../host/build-managed-lifecycle.js');
+const { createManagedLifecycle } = require('../../../engine/build/managed-lifecycle.js');
 const { createLeasePublication } = require('../../host/build-lease-ports.js');
 const { createWriteRoot } = require('../../../engine/gates/write-root.js');
 const { createMemoryHost } = require('../../../engine/tests/helpers/memory-host.js');
