@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { runCommandStateTransportCases, runCommandStateVocabularyCases } = require('./helpers/command-state-transport-cases.js');
+const { runCommandStateTransportCases, runCommandStateVocabularyCases, PARSED_TEXTS } = require('./helpers/command-state-transport-cases.js');
 const { createHostedRealm } = require('./helpers/hosted-realm.js');
 
 const recorded = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'command-state-transport.json'), 'utf8'));
@@ -41,4 +41,36 @@ test('on the hosting worker\'s bare V8 the engine contract says the recorded voc
   const hosted = createHostedRealm({ entries: { contract: 'contract/command-state-contract.js' }, helpers: { cases: 'command-state-transport-cases.js' } });
   assert.deepEqual(JSON.parse(hosted.helpers.cases.runCommandStateVocabularyCases(hosted.engine.contract)), recorded.vocabulary);
   assert.deepEqual(hosted.trespass(), [], 'the vocabulary reads nothing the hosting worker lacks');
+});
+// The url port the engine is handed below answers from a table made here, with Node's parser, of every text the cases hand it: an
+// in-memory url port, so the bare realm needs no parser of its own and the engine's answers are decided by the facts alone.
+const urlTableText = () => {
+  const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
+  return JSON.stringify(Object.fromEntries(PARSED_TEXTS.map((text) => [text, nodeUrlFacts(text)])));
+};
+
+test('engine/features/commands/command-state-transport.js over a url port gives every case the recorded answer; the library binds it', async () => {
+  const engine = require('../features/commands/command-state-transport.js');
+  assert.deepEqual(JSON.parse(await runCommandStateTransportCases(engine, urlTableText())), recorded.transport);
+  const lib = require('../../scripts/lib/command-state-transport.js');
+  assert.equal(lib.READ_PATHS, engine.READ_PATHS);
+  assert.equal(lib.commandStateSendOnce, engine.commandStateSendOnce);
+});
+
+test('on the hosting worker\'s bare V8 the engine transport gives every case the recorded answer and reaches for nothing', async () => {
+  const hosted = createHostedRealm({ entries: { transport: 'features/commands/command-state-transport.js' }, helpers: { cases: 'command-state-transport-cases.js' } });
+  assert.deepEqual(JSON.parse(await hosted.helpers.cases.runCommandStateTransportCases(hosted.engine.transport, urlTableText())), recorded.transport);
+  assert.deepEqual(hosted.trespass(), [], 'the transport reads nothing the hosting worker lacks');
+});
+
+test('a host that hands the engine transport no url port is refused by name, before the client or the API root is asked anything', () => {
+  const { createCommandStateTransport } = require('../features/commands/command-state-transport.js');
+  const asked = [];
+  const client = { get get() { asked.push('client.get'); return async () => ({}); } };
+  const apiUrl = (path) => { asked.push('apiUrl'); return `https://contoso.crm.dynamics.com/api/data/v9.0${path}`; };
+  for (const ports of [undefined, null, {}, { url: null }, { url: {} }, { url: { parse: 'x' } }, { get url() { throw new Error('no'); } }]) {
+    assert.throws(() => createCommandStateTransport({ client, apiUrl }, ports), { name: 'TypeError', code: 'PORT_MISSING', ports: ['url.parse'],
+      message: 'createCommandStateTransport: the host must supply url.parse' });
+  }
+  assert.deepEqual(asked, []);
 });
