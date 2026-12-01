@@ -2,12 +2,12 @@
 // Reads of the modern command buttons (`appaction` rows) of an app's tables, and the one strict reading of a row that says whether its
 // `hidden` / `isdisabled` state is something a row-state edit may touch. Read-only: nothing here writes.
 //
-// Every read goes through a reader with `get(path)`, `getAbsolute(url)` and `apiUrl(path)` — lib/command-state-transport.js — so the same
+// Every read goes through a reader with `get(path)`, `getAbsolute(url)` and `apiUrl(path)` — engine/features/commands/command-state-transport.js — so the same
 // collection reader the build uses for an app's components (`collectionRows`, engine/features/app/app-components.js) reads every page, follows every
 // continuation on the same origin and refuses an answer that is no list. A read that fails is an error, never a shorter list: a button that a
 // failed page left out cannot be told from a button that is not there.
 //
-// The rows are the platform's, read with the columns of ROW_SELECT (lib/command-state-contract.js). A row is answered as, e.g.
+// The rows are the platform's, read with the columns of ROW_SELECT (engine/contract/command-state-contract.js). A row is answered as, e.g.
 //   { "@odata.etag": "W/\"4893215\"", "appactionid": "1d6b4b1e-...", "name": "contoso_Escalate!1a2b", "uniquename": "contoso_Escalate!1a2b",
 //     "buttonlabeltext": "Escalate", "context": 1, "contextvalue": "contoso_project", "_contextentity_value": "8f2c...", "_appmoduleid_value": null,
 //     "location": 0, "type": 0, "origin": 0, "statecode": 0, "statuscode": 1, "ismanaged": false,
@@ -20,11 +20,11 @@
 // https://learn.microsoft.com/power-apps/maker/model-driven-apps/commanding-scopes
 
 const { collectionRows, currentAppLayer, appComponentRows, tableRefs, TABLE_NAME } = require('../../engine/features/app/app-components.js');
-const { odataLit } = require('./odata.js');
-const { compareText } = require('./compare-text.js');
+const { odataLit } = require('../../engine/contract/odata.js');
+const { compareText } = require('../../engine/contract/compare-text.js');
 const {
   BAR_BY_LOCATION, UNSUPPORTED_BAR, ROW_VERSION, ROW_SELECT, REASONS, CommandStateError, guidOf, normalizeCommandStates, SPEC_FLAG, serviceAnswerText,
-} = require('./command-state-contract.js');
+} = require('../../engine/contract/command-state-contract.js');
 
 const CONTEXT_UNVERIFIED = 'command-state-context-unverified';
 const ROW_UNREADABLE = 'command-state-row-unreadable';
