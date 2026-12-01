@@ -38,7 +38,7 @@ module.exports = {
       package: { type: 'string', description: 'the solution package (.zip) to promote, as the files port names it' },
       app: { type: 'string', description: 'the unique name of the app the package carries' },
       mode: { type: 'string', description: 'managed or unmanaged' },
-      settings: { type: 'string', description: 'a deployment settings JSON file (the shape `pac solution create-settings` writes)' },
+      settings: { type: 'string', description: 'a deployment settings JSON file (the solution\'s settings template, its values filled in)' },
       requirements: { type: 'string', description: 'a JSON file holding the requirements list' },
       acknowledgeNonAtomicImport: { type: 'boolean', description: 'the maker accepts that the native import is not atomic' },
       overwriteUnmanagedCustomizations: { type: 'boolean', description: 'plan the import to overwrite unmanaged customizations' },

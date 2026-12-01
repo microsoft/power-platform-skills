@@ -602,7 +602,7 @@
           },
           "settings": {
             "type": "string",
-            "description": "a deployment settings JSON file (the shape `pac solution create-settings` writes)"
+            "description": "a deployment settings JSON file (the solution's settings template, its values filled in)"
           },
           "requirements": {
             "type": "string",

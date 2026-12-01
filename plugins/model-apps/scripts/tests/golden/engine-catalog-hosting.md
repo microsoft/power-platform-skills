@@ -219,7 +219,7 @@ Plan promoting an app's solution package from a source environment to a target o
 | `package` | string | no | the solution package (.zip) to promote, as the files port names it |
 | `app` | string | no | the unique name of the app the package carries |
 | `mode` | string | no | managed or unmanaged |
-| `settings` | string | no | a deployment settings JSON file (the shape `pac solution create-settings` writes) |
+| `settings` | string | no | a deployment settings JSON file (the solution's settings template, its values filled in) |
 | `requirements` | string | no | a JSON file holding the requirements list |
 | `acknowledgeNonAtomicImport` | boolean | no | the maker accepts that the native import is not atomic |
 | `overwriteUnmanagedCustomizations` | boolean | no | plan the import to overwrite unmanaged customizations |
