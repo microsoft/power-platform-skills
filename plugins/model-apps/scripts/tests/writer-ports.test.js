@@ -70,6 +70,22 @@ test('in a bare V8 context too, the writer\'s ports and latches are taken once',
   assertTakenOnce(exports.writer.takeWriterPorts, exports.writer.takeWriterInvocation, createMemoryWriterPorts().ports);
 });
 
+// The binding-group openers (scripts/lib/build-writer/binding-groups.js) ask the lease port for the workspace when the caller names
+// none. A workspace the port cannot resolve (an app folder that is not a path) is read as before: the opener stops on an unreadable
+// store, and the protected-configuration question answers yes (fail closed). Only a caller that names no workspace and hands no lease
+// port is refused, as a missing port, before anything is read.
+test('the binding-group openers keep their refusals: a workspace the lease port cannot resolve is an unreadable store', () => {
+  const { openBuildBindingGroups, protectedConfigurationInPlay } = require('../lib/sdk-build.js');
+  const spec = { app: { name: 'Probe' }, solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' } };
+  const leaseOnly = Object.freeze({ leases: Object.freeze({ workspaceOf: lease.applyWorkspaceOf }) });
+  const given = { apply: true, env: 'https://contoso.crm.dynamics.com', appDir: 42, ports: leaseOnly };
+  assert.throws(() => openBuildBindingGroups(spec, given), (e) => e.code === 'managed-binding-store-unreadable');
+  assert.equal(protectedConfigurationInPlay(spec, given), true);
+  const { ports: _, ...portless } = given;
+  assert.throws(() => openBuildBindingGroups(spec, portless), (e) => e.code === 'PORT_MISSING');
+  assert.throws(() => protectedConfigurationInPlay(spec, portless), (e) => e.code === 'PORT_MISSING');
+});
+
 test('the Node leases and stores are the library bindings\' own, one instance per process whatever composition hands them out', () => {
   const a = nodeWriterPorts();
   const b = nodeWriterPorts();
