@@ -78,7 +78,7 @@ const { buildModelApp, runBuildCommand } = require('./build-host-for-test.js');
 const { verifySpec } = require('../../lib/verify-spec.js');
 const { readerFor, verifyDeployment } = require('../../verify-model-app.js');
 const { appUniqueName } = require('../../lib/sdk-build.js');
-const { PHASES } = require('../../lib/stages.js');
+const { PHASES } = require('../../../engine/support/stages.js');
 const { createNodeEngine } = require('../../host/engine-node-core.js');
 
 const coverage = process.env.OP_CLOSURE_COVERAGE === '1' ? require('./op-closure-coverage.js').start(hook) : null;

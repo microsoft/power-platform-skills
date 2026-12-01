@@ -26,9 +26,9 @@
 // and no modeled read.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/appmodule
 //      https://learn.microsoft.com/en-us/power-apps/maker/model-driven-apps/share-model-driven-app
-const { odataLit } = require('../../engine/contract/odata.js');
-const { compareText } = require('../../engine/contract/compare-text.js');
-const { collectionRows } = require('../../engine/managed/app-components.js');
+const { odataLit } = require('../../contract/odata.js');
+const { compareText } = require('../../contract/compare-text.js');
+const { collectionRows } = require('../../managed/app-components.js');
 
 // A failure as the one line a caller shows: the message, cut at 200 characters (an error text can carry a whole response body).
 const reasonOf = (err) => ((err && err.message) ? String(err.message).slice(0, 200) : 'read failed');

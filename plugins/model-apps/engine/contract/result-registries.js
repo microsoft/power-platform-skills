@@ -27,7 +27,7 @@ const VERIFY_CHECK_KINDS = Object.freeze([
 // does not name, and a managed binding's group (named by the bound record's key). Their names are withheld under safe diagnostics.
 const ENVIRONMENT_NAMED_CHECK_KINDS = Object.freeze(['page-extra', ...MANAGED_FAMILIES.map((family) => `managed-${family}`)]);
 
-// The build's phases, in order (scripts/lib/stages.js PHASES): what a dry run's plan item names as its phase.
+// The build's phases, in order (engine/support/stages.js PHASES): what a dry run's plan item names as its phase.
 const PLAN_PHASES = Object.freeze([
   'solution', 'data-model', 'sample-data', 'web-resources', 'views', 'charts', 'forms', 'business-rules', 'business-process-flows',
   'commands', 'dashboards', 'app-shell', 'pages', 'ai-features', 'security', 'publish',
@@ -54,7 +54,7 @@ const CONFIGURATION_CREATE_CODES = Object.freeze([
   'configuration-create-quarantined', 'configuration-create-reconciled', 'configuration-create-row-missing', 'configuration-create-shape-refused',
   'configuration-create-state-busy', 'configuration-create-state-invalid', 'configuration-create-workspace-in-use',
 ]);
-// The states of the read of an app's roles that the design document is labelled with (scripts/lib/app-roles.js appRolesOf).
+// The states of the read of an app's roles that the design document is labelled with (engine/features/app/app-roles.js appRolesOf).
 const APP_ACCESS_STATES = Object.freeze(['absent', 'unreadable', 'read']);
 // The fixed words every push preview carries (scripts/lib/push-preview.js runPushPreview, which takes them from here): engine-owned
 // text, so a hosted plan keeps them. Its registry is the one sentence.

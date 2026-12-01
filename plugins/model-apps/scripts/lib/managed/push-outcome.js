@@ -10,7 +10,7 @@
 
 const { RETRY, retryPolicyFor } = require('../../../engine/transport/retry-policy.js');
 const { unansweredCreateOf } = require('../../../engine/transport/unanswered-create.js');
-const { BuildHalt } = require('../build-halt.js');
+const { BuildHalt } = require('../../../engine/transport/halt.js');
 const pushFacts = require('../../../engine/support/push-facts.js');
 const { rateLimitedCreate } = require('../../../engine/transport/answer-evidence.js');
 const { requirePorts } = require('../../../engine/support/required-ports.js');

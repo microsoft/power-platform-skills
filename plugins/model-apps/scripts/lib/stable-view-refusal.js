@@ -204,7 +204,7 @@ function refusedStop({ store, barrier = null, scope = null, kind, key, label, id
     // proved unsent, so the hold is placed again in the same turn as the pending change it is: no publish can pass between the two.
     if (barrier && scope) {
       barrier.release(token);
-      barrier.hold(token, require('./publication-withheld-text.js').withPendingOwner([scope], { family: kind, key }), [normalizeGuid(id)], label);
+      barrier.hold(token, require('../../engine/support/publication-withheld-text.js').withPendingOwner([scope], { family: kind, key }), [normalizeGuid(id)], label);
     }
     return { key: label, code: 'view-create-rate-limited', definite: true, message: `${said} Wait before running the build again.` };
   }

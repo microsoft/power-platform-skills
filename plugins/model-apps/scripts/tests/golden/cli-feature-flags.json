@@ -1,0 +1,72 @@
+{
+  "contract/disabled-flag": {
+    "argv": [
+      "dataverse-operations"
+    ],
+    "exit": 1,
+    "stdout": "disabled\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/enabled-flag": {
+    "argv": [
+      "custom-telemetry"
+    ],
+    "exit": 0,
+    "stdout": "enabled\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/env-disables": {
+    "argv": [
+      "custom-telemetry"
+    ],
+    "exit": 1,
+    "stdout": "disabled\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/env-enables": {
+    "argv": [
+      "dataverse-operations"
+    ],
+    "exit": 0,
+    "stdout": "enabled\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/list": {
+    "argv": [
+      "--list"
+    ],
+    "exit": 0,
+    "stdout": "custom-telemetry: enabled (status: in-progress, source: file)\n  Custom page telemetry — a generated page reporting its own events, metrics, traces and exceptions to the customer's Application Insights resource via an optional props.appInsights surface, emitted only when the maker explicitly asks to measure or track something.\n  enable: GENPAGE_ENABLE_CUSTOM_TELEMETRY=1 (or set \"custom-telemetry\": true in feature-flags.json)\ndataverse-operations: disabled (status: experimental, source: file)\n  Built-in Dataverse operation authoring — offers exactly WhoAmI and RetrieveVersion, two reviewed unbound Functions with no inputs, as explicitly selected, user-triggered page bindings called with dataApi.executeFunction. The offer comes from a fixed catalogue: it does not check the environment, the player runtime or the signed-in user privileges.\n  enable: GENPAGE_ENABLE_DATAVERSE_OPERATIONS=1 (or set \"dataverse-operations\": true in feature-flags.json)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/list-with-env": {
+    "argv": [
+      "--list"
+    ],
+    "exit": 0,
+    "stdout": "custom-telemetry: enabled (status: in-progress, source: file)\n  Custom page telemetry — a generated page reporting its own events, metrics, traces and exceptions to the customer's Application Insights resource via an optional props.appInsights surface, emitted only when the maker explicitly asks to measure or track something.\n  enable: GENPAGE_ENABLE_CUSTOM_TELEMETRY=1 (or set \"custom-telemetry\": true in feature-flags.json)\ndataverse-operations: enabled (status: experimental, source: env)\n  Built-in Dataverse operation authoring — offers exactly WhoAmI and RetrieveVersion, two reviewed unbound Functions with no inputs, as explicitly selected, user-triggered page bindings called with dataApi.executeFunction. The offer comes from a fixed catalogue: it does not check the environment, the player runtime or the signed-in user privileges.\n  enable: GENPAGE_ENABLE_DATAVERSE_OPERATIONS=1 (or set \"dataverse-operations\": true in feature-flags.json)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 2,
+    "stdout": "",
+    "stderr": "Usage: node feature-flags.js <flag> | --list\n",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "no-such-flag"
+    ],
+    "exit": 1,
+    "stdout": "disabled\n",
+    "stderr": "",
+    "files": {}
+  }
+}

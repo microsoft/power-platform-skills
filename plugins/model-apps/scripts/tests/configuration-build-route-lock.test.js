@@ -10,7 +10,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const H = require('./helpers/protected-config-harness.js');
 const { createConfigurationRuntime, sweepPendingConfiguration } = require('../lib/configuration-build.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
-const { STAGES } = require('../lib/stages.js');
+const { STAGES } = require('../../engine/support/stages.js');
 
 // Every read of `target` as `<label>.<key>` in `log`; a function member is logged again when it is called.
 function watched(target, label, log) {

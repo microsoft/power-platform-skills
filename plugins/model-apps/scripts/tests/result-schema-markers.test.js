@@ -261,6 +261,46 @@ function cases() {
       },
       planted: () => true,
     },
+    {
+      // dataverse.request answers the data and the headers the caller asked for (the `requested` text class): they are its answer, not
+      // a diagnostic, so a safe answer hands them back. What must not reach it is the token the run obtained, which the environment
+      // repeats here in both: under 'safe' the run is given a token source, so the engine knows the token and takes it out; under
+      // 'full' (a command line, which has no token source) the port answers the same text and nothing knows it is a token.
+      op: 'dataverse.request',
+      label: 'the token the run obtained, repeated in the data and the headers',
+      sources: ['data', 'headers'],
+      run: (diagnostics) => {
+        const token = mark('token-obtained-by-the-run');
+        const ports = {
+          environment: {
+            origin: () => ENV,
+            request: async (request, { tokens } = {}) => {
+              const sent = tokens ? tokens.get(ENV) : token;
+              return { status: 200, data: { echoed: sent }, headers: { 'x-echo': sent } };
+            },
+          },
+        };
+        if (diagnostics !== 'full') ports.tokens = { read: () => ({ token, expiresOn: null }), now: () => 0, identity: () => 'maker' };
+        return createEngine(ports, { profile: 'local', capabilities: [...CAPABILITIES], ...(diagnostics ? { diagnostics } : {}), services })
+          .run({ op: 'dataverse.request', input: { env: ENV, method: 'GET', path: 'WhoAmI', includeHeaders: true } });
+      },
+      planted: () => true,
+    },
+    {
+      // solution.addPage answers the components it added. Each id is a GUID the operation refuses otherwise (a reference's id read from
+      // the environment too), so no run can carry a marker in one: the id is planted in a fixture of the answer's shape and projected by
+      // the engine's own safe projector, as app.teardown.plan's fixture is. The kinds are the operation's and a logical name the caller's.
+      op: 'solution.addPage',
+      label: "an answer of the operation's shape, each id planted",
+      sources: ['added[].id'],
+      run: async (diagnostics) => {
+        const raw = { added: [{ type: 'appmodule', id: mark('app id') }, { type: 'connectionreference', logicalName: 'cto_sharepoint', id: mark('reference id') }] };
+        if (diagnostics === 'full') return { ok: true, op: 'solution.addPage', result: raw };
+        const projector = createSafeProjector({ profile: 'local', capabilities: [...CAPABILITIES], services, operations: OPERATIONS });
+        return { ok: true, op: 'solution.addPage', result: projector.result('solution.addPage', raw) };
+      },
+      planted: () => true,
+    },
   ];
   return { list, captured };
 }

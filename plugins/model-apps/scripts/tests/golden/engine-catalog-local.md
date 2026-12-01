@@ -15,6 +15,8 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `app.teardown.plan` | Preview a teardown: list what removing an App Spec's app would delete, reading the environment and changing nothing. | no | the host's ports, given with each call |
 | `solution.provision` | Create a Dataverse solution under a named publisher, or the environment's default publisher. | yes | `environment` |
 | `app.list` | List the model-driven apps of the environment, drafts included, with whether each is published and has unpublished changes. | no | `environment` |
+| `solution.addPage` | Add an app, its generative pages and their connection references to an unmanaged solution. | yes | `environment` |
+| `dataverse.request` | Send one Dataverse Web API request to a path under the Web API root, and answer its status and data. | yes | `environment` |
 
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
 
@@ -128,6 +130,31 @@ List the model-driven apps of the environment, drafts included, with whether eac
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `search` | string | no | keep only the apps whose name or unique name holds this text, in any letter case |
+
+## `solution.addPage`
+
+Add an app, its generative pages and their connection references to an unmanaged solution.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `solutionUniqueName` | string | yes | the unmanaged solution to add to |
+| `appId` | string | no | the app module to add first (with its required components); none adds only the pages and references |
+| `pageIds` | array | yes | the generative pages (uxagentproject ids) to add |
+| `connectionRefs` | array | yes | the connection references (logical names) the pages are bound through |
+
+## `dataverse.request`
+
+Send one Dataverse Web API request to a path under the Web API root, and answer its status and data.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `env` | string | yes | the Dataverse environment origin (https://<org>.crm.dynamics.com): the one the host is bound to |
+| `method` | string | yes | the HTTP method (GET, POST, PATCH, PUT, DELETE), read in upper case |
+| `path` | string | yes | the path under /api/data/v9.2/, with its query |
+| `body` | any | no | the JSON body, or null for none |
+| `includeHeaders` | boolean | no | answer the response headers too |
+| `timeout` | number | no | the request timeout in milliseconds (the port's default when absent) |
+| `confirm` | boolean | no | true to send a DELETE: one is refused without it |
 
 ## App Spec features allowed
 

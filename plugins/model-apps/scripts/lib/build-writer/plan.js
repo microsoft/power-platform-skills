@@ -35,7 +35,7 @@ const {
   lookupsWithDefaultLabel,
   relationshipsInCreateOrder,
 } = require('../entity-provision.js');
-const { hasLabelUses, checkViewFilterLabelsBeforeBuild, describeProblem } = require('../../../engine/features/views/filter-labels.js');
+const { hasLabelUses, checkViewFilterLabelsBeforeBuild, describeProblem } = require('../../../engine/features/tables/filter-labels.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { compileFormIntent } = require('../../../engine/features/forms/artifact-intent.js');
 const { hasFormPageEmbeds } = require('../../../engine/contract/form-page-embeds.js');
@@ -393,7 +393,7 @@ async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
 
   // ADO 6691114: a view the build would CREATE writes its filter labels as option values, so say now when
   // one cannot be resolved — the apply would halt on it. A dry run writes nothing, so it is asked exactly what the
-  // build's pre-flight is asked (engine/features/views/filter-labels.js `checkViewFilterLabelsBeforeBuild`): only a DEFINITE
+  // build's pre-flight is asked (engine/features/tables/filter-labels.js `checkViewFilterLabelsBeforeBuild`): only a DEFINITE
   // answer is reported, and a label that depends on something the build is about to create (a status reason it
   // inserts, a table it makes) is not. It only HALTS for a view that is `create`: an existing view's filters are
   // never reapplied, so for one the apply only says (see below). One reader, one read per table. The reader writes

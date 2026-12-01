@@ -20,7 +20,7 @@ const { configurationSendOnce } = require('../../lib/configuration-transport.js'
 const { usesConfiguration } = require('../../lib/configuration-artifacts.js');
 const { connectionRowFromSdk } = require('../../list-connections.js');
 const { makeGenpageSdk } = require('../../lib/genpage-sdk.js');
-const { PHASES } = require('../../lib/stages.js');
+const { PHASES } = require('../../../engine/support/stages.js');
 const download = require('../../download-model-app.js');
 const { teardownModelApp } = require('../../teardown-model-app.js');
 

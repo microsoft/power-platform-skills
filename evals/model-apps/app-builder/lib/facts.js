@@ -13,17 +13,17 @@ function pluginLib2(name) { return require(path.join(__dirname, '..', '..', '..'
 function pluginEngine(rel) { return require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'engine', ...rel.split('/'))); }
 
 const { migrateAppSpec, validateAppSpec, lookupColumnsFor, normalizePageSource, SDK_ROLE_MARKER, FORM_TYPE_CODE, formLayoutNames, subgridRelationshipName, choiceValueMap } = pluginLib('app-spec.js');
-const { lintAppSpec } = pluginLib('spec-lint.js');
+const { lintAppSpec } = pluginEngine('contract/spec-lint.js');
 const { isDeclaredView, compileViewIntent } = pluginEngine('managed/view-reconcile.js');
 const { planFor, PHASES, appDef, viewDef, chartDef, compileFormIntent, formFieldLogicals, defaultViewColumns, enrichesDefaultViews, subgridLabel, personaRoleSpecFor, businessRuleDef, bpfDef, dashboardTileOpts, dashboardComponent } = pluginLib('sdk-build.js');
 const { compileRuleIntent, isDeclaredRule } = pluginLib('rule-settlement.js');
 const { subgridSectionIntent, isNonFieldControl } = pluginEngine('features/forms/artifact-intent.js');
-const { SUBGRID_CLASS_ID, splitSubgrids, columnItems } = pluginLib('form-subgrid-placement.js');
-const { TIMELINE_CLASS_ID, wantsTimeline } = pluginLib('form-timeline.js');
+const { SUBGRID_CLASS_ID, splitSubgrids, columnItems } = pluginEngine('contract/form-subgrid-placement.js');
+const { TIMELINE_CLASS_ID, wantsTimeline } = pluginEngine('contract/form-timeline.js');
 const { decodeXmlEntities } = pluginEngine('features/app/sitemap-pages.js');
 const { schemaFacts } = pluginEngine('features/tables/schema-facts.js');
 const { verifySpec } = pluginLib('verify-spec.js');
-const { formOrderSpecOf, isMainForm, plannedMainFormSequence } = pluginLib('form-order.js');
+const { formOrderSpecOf, isMainForm, plannedMainFormSequence } = pluginEngine('contract/form-order.js');
 // Round-trip (edit/download) + teardown oracles: both plugin primitives are PURE — planTeardown does
 // no I/O, and hydrateSpec takes an injected `read`, so we can grade the compared hydration subset
 // and the reverse-of-build teardown plan offline. This does not execute a rebuild. See EVAL_GUIDE.md.

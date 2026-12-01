@@ -702,7 +702,7 @@ each('theme reads: a read in flight when its scope ends sends no later page and 
     assert.deepEqual([log, run.scope.reads], [sent, reads]);
   }
 
-  // M1: themeReadView asked again on a run's own view borrows that view's scope; it has no lifetime of its own to outlive it.
+  // themeReadView asked again on a run's own view borrows that view's scope; it has no lifetime of its own to outlive it.
   const made = T.themeReadView(sdk, { appId: APP });
   const nested = T.themeReadView(made.sdk, { appId: APP });
   assert.equal(nested.scope, made.scope);

@@ -175,7 +175,7 @@ test('commands[] that would create a new bar on a table whose row commandStates 
 });
 
 test('only a full build with --publish applies command states: anything else is refused before it writes, and exactly --stage data leaves them alone', async () => {
-  const { STAGES } = require('../lib/stages.js');
+  const { STAGES } = require('../../engine/support/stages.js');
   for (const [what, opts, code] of [
     ['no --publish', { apply: true, publish: false }, 'command-state-publish-required'],
     ['a partial apply', { apply: true, publish: true, phases: ['commands'] }, 'command-state-phase-unsupported'],

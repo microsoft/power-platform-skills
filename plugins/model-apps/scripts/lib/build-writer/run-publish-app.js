@@ -5,7 +5,7 @@
 const { entityTablesOfSiteMap } = require('../genpage-sdk.js');
 const { tableRefs, publishAppComponents, declaredAppPins } = require('../app-components.js');
 const { reconcileUnconfirmedPin } = require('../app-pin-recovery.js');
-const { createAppPublication } = require('../app-publication-policy.js');
+const { createAppPublication } = require('../../../engine/features/app/app-publication-policy.js');
 const {
   appWriteTables,
   appPushTables,

@@ -1,5 +1,5 @@
 'use strict';
-// The pure App Spec contract half of engine/features/views/filter-labels.js, which re-exports these names.
+// The pure App Spec contract half of engine/features/tables/filter-labels.js, which re-exports these names.
 const { choiceValueMap, labelText, lookupColumnsFor } = require('./app-spec.js');
 const { isChoiceOptionObject } = require('./schema-feature-contract.js');
 const { isDeclaredView } = require('./view-reconcile.js');

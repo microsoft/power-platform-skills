@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const { persistAppliedBaseline } = require('../build-model-app.js');
-const { PHASES } = require('../lib/stages.js');
+const { PHASES } = require('../../engine/support/stages.js');
 
 const spec = { app: { name: 'A', uniqueName: 'new_a' } };
 const ctx = (opts) => ({ spec, opts, workspaceDir: '/ws', appDirAbs: '/app', baselineIdentity: { environment: 'https://contoso.crm.dynamics.com', appUniqueName: 'new_a' } });

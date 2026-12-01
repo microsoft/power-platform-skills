@@ -95,7 +95,7 @@ const { tableKey, dashboardKey, withheldAnswer, refusedAnswer, permitOwn, permit
 const { createChangeTally, addLabelled, addScopes, createCutRecord } = require('../../engine/gates/barrier-changes.js');
 const { isReadMethod, isBatchPath, pinPathOf, headerValue, screenPinnedWrite, screenPinnedBatch, answerTo, pathnameOf, bodyText } = require('./publication-pin-screen.js');
 const { screenWithheldAll } = require('./withhold-all-batch.js');
-const { describeWithheld, describeWithheldApp } = require('./publication-withheld-text.js');
+const { describeWithheld, describeWithheldApp } = require('../../engine/support/publication-withheld-text.js');
 // Named by its registered key (withPendingOwner sets it) so a build takes no data from the words module, only its functions.
 const PENDING_OWNER = Symbol.for('model-apps.publication.pending-owner');
 

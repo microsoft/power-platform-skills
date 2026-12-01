@@ -5,7 +5,7 @@
 // lease's exclusive create-and-reclaim and reclaimed only from a build that is provably gone; and the build lease an apply holds outside it
 // (lib/app-operation-lease.js).
 const { applyWorkspaceOf } = require('../app-operation-lease.js');
-const { PHASES } = require('../stages.js');
+const { PHASES } = require('../../../engine/support/stages.js');
 const { typedOutcomesOf } = require('../../../engine/compat/push-result.js');
 
 // One call of runSdkBuild is one attempt: a caller that retries a halted build (build-model-app.js buildModelApp) calls it again

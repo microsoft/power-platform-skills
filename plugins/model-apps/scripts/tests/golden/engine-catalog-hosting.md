@@ -13,6 +13,7 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `app.verify` | Verify a deployed app against its App Spec: report what is present, missing or could not be checked. | no | `environment`; `files` |
 | `solution.provision` | Create a Dataverse solution under a named publisher, or the environment's default publisher. | yes | `environment` |
 | `app.list` | List the model-driven apps of the environment, drafts included, with whether each is published and has unpublished changes. | no | `environment` |
+| `solution.addPage` | Add an app, its generative pages and their connection references to an unmanaged solution. | yes | `environment` |
 
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
 
@@ -107,6 +108,17 @@ List the model-driven apps of the environment, drafts included, with whether eac
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `search` | string | no | keep only the apps whose name or unique name holds this text, in any letter case |
+
+## `solution.addPage`
+
+Add an app, its generative pages and their connection references to an unmanaged solution.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `solutionUniqueName` | string | yes | the unmanaged solution to add to |
+| `appId` | string | no | the app module to add first (with its required components); none adds only the pages and references |
+| `pageIds` | array | yes | the generative pages (uxagentproject ids) to add |
+| `connectionRefs` | array | yes | the connection references (logical names) the pages are bound through |
 
 ## App Spec features allowed
 
