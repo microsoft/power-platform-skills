@@ -3,7 +3,8 @@
 // refusal), which reads, continuations and row writes it sends or refuses and what it sends, and which sends the raw client makes exactly
 // once — and so must the vocabulary it speaks (bars, row versions, reasons and their codes, row ids, its error). Every case of
 // helpers/command-state-transport-cases.js gives the answer recorded in fixtures/command-state-transport.json, which was captured from
-// scripts/lib/command-state-transport.js and scripts/lib/command-state-contract.js before anything moved.
+// scripts/lib/command-state-transport.js and scripts/lib/command-state-contract.js before anything moved; its `edges` were recorded later
+// the same way, from that library before its split (commit 0b7fbc20b).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

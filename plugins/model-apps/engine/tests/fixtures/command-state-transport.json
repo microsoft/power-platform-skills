@@ -642,7 +642,133 @@
      }
     }
    ]
-  ]
+  ],
+  "edges": {
+   "links": [
+    {
+     "error": {
+      "name": "CommandStateError",
+      "code": "command-state-transport-unavailable",
+      "message": "command-state transport: the next-page link pointed outside the expected API and was not followed",
+      "ports": null
+     }
+    },
+    {
+     "value": {
+      "status": 200,
+      "headers": {},
+      "body": {
+       "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appactions?$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E"
+      }
+     }
+    },
+    {
+     "error": {
+      "name": "CommandStateError",
+      "code": "command-state-transport-unavailable",
+      "message": "command-state transport: the next-page link pointed outside the expected API and was not followed",
+      "ports": null
+     }
+    },
+    {
+     "error": {
+      "name": "CommandStateError",
+      "code": "command-state-transport-unavailable",
+      "message": "command-state transport: the next-page link pointed outside the expected API and was not followed",
+      "ports": null
+     }
+    },
+    {
+     "error": {
+      "name": "CommandStateError",
+      "code": "command-state-transport-unavailable",
+      "message": "command-state transport: the next-page link pointed outside the expected API and was not followed",
+      "ports": null
+     }
+    }
+   ],
+   "writes": [
+    {
+     "value": {
+      "status": 204,
+      "headers": {},
+      "body": null
+     }
+    },
+    {
+     "error": {
+      "name": "CommandStateError",
+      "code": "command-state-transport-unavailable",
+      "message": "command-state transport: a row write carries no row version",
+      "ports": null
+     }
+    },
+    {
+     "error": {
+      "name": "CommandStateError",
+      "code": "command-state-transport-unavailable",
+      "message": "command-state transport: a row write carries no row version",
+      "ports": null
+     }
+    },
+    {
+     "error": {
+      "name": "CommandStateError",
+      "code": "command-state-transport-unavailable",
+      "message": "command-state transport: a row write carries no row version",
+      "ports": null
+     }
+    }
+   ],
+   "sends": [
+    false,
+    true
+   ],
+   "rejections": [
+    {
+     "error": {
+      "name": "Error",
+      "code": "client-refused",
+      "message": "the client refused",
+      "ports": null
+     }
+    },
+    {
+     "error": {
+      "name": "Error",
+      "code": "client-refused",
+      "message": "the client refused",
+      "ports": null
+     }
+    },
+    {
+     "error": {
+      "name": "Error",
+      "code": "client-refused",
+      "message": "the client refused",
+      "ports": null
+     }
+    }
+   ],
+   "sent": [
+    [
+     "GET",
+     "https://contoso.crm.dynamics.com/api/data/v9.0/appactions?$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E"
+    ],
+    [
+     "PATCH",
+     "https://contoso.crm.dynamics.com/api/data/v9.0/appactions(11111111-1111-4111-8111-111111111111)",
+     {
+      "isdisabled": true
+     },
+     {
+      "headers": {
+       "If-Match": "W/\"1\""
+      }
+     }
+    ]
+   ]
+  }
  },
  "vocabulary": {
   "BAR_BY_LOCATION": {

@@ -40,6 +40,16 @@ const SENDS = [
   ['PATCH', `${API}/appactions(${ROW.toUpperCase()})`], ['GET', `${API}/appactions(${ROW})`], ['POST', `${API}/appactions`],
   ['PATCH', `${API}/appmodules(${ROW})`], [undefined, undefined],
 ];
+// Edges at the rim of each list above: continuations whose origin is spelled in capitals, percent-encoded, slash-ended or without a query;
+// a write of `isdisabled` alone and versions with trailing blanks or a header smuggled after them; sends to a braced id or over http.
+const EDGE_LINKS = [
+  'HTTPS://CONTOSO.CRM.DYNAMICS.COM/api/data/v9.0/appactions?$skiptoken=1', `${API}/appactions?$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E`,
+  `${API}/appactions/?$skiptoken=1`, `${API}/appactions`, `${API}/appactions%3F$skiptoken=1`,
+];
+const EDGE_WRITES = [
+  [ROW, 'W/"1"', { isdisabled: true }], [ROW, 'W/"1" ', { hidden: true }], [ROW, 'W/"1"\r\nX: 1', { hidden: true }], [ROW, ' W/"1"', { hidden: true }],
+];
+const EDGE_SENDS = [['PATCH', `${API}/appactions({${ROW}})`], ['PATCH', `http://contoso.crm.dynamics.com/api/data/v9.0/appactions(${ROW})`]];
 
 function errorOf(error) {
   return error && typeof error === 'object' ? { name: error.name, code: error.code, message: error.message, ports: error.ports || null } : { thrown: String(error) };
@@ -93,6 +103,21 @@ async function runCommandStateTransportCases(transport, urlTableText) {
   out.sent = sent;
   out.readOnly = made({ client: recordingClient(false).client, apiUrl: () => `${API}/` });
   for (const [method, url] of SENDS) out.sends.push(transport.commandStateSendOnce(method, url));
+  const edges = { links: [], writes: [], sends: [], rejections: [] };
+  const edge = recordingClient(true);
+  const edgeSurface = create({ client: edge.client, apiUrl: (path) => `${API}${path}` });
+  for (const link of EDGE_LINKS) edges.links.push(await settle(() => edgeSurface.getAbsolute(link)));
+  for (const [rowId, ifMatch, body] of EDGE_WRITES) edges.writes.push(await settle(() => edgeSurface.patchRow(rowId, ifMatch, body)));
+  edges.sent = edge.sent;
+  for (const [method, url] of EDGE_SENDS) edges.sends.push(transport.commandStateSendOnce(method, url));
+  // A client that rejects: its rejection reaches the caller as it was thrown, on a read, a continuation and a row write.
+  const rejecting = { get: async () => { throw Object.assign(new Error('the client refused'), { code: 'client-refused' }); } };
+  rejecting.patch = rejecting.get;
+  const rejectingSurface = create({ client: rejecting, apiUrl: (path) => `${API}${path}` });
+  edges.rejections.push(await settle(() => rejectingSurface.get('/appactions?$filter=z')),
+    await settle(() => rejectingSurface.getAbsolute(`${API}/appactions?$skiptoken=1`)),
+    await settle(() => rejectingSurface.patchRow(ROW, 'W/"1"', { hidden: true })));
+  out.edges = edges;
   return JSON.stringify(out);
 }
 
