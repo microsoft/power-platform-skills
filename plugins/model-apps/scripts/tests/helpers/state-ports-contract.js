@@ -8,8 +8,22 @@
 // at most once from it), an atomic write replaces the whole text, and a record's lock has one holder at a time. Error messages, the
 // errors' other fields and path spellings are each host's own and are not compared.
 //
-// `make()` answers `{ files, locks, root }`: fresh ports and a folder of their own that exists and is empty.
+// `make()` answers `{ files, locks, root, ports, interruptNextWrite }`: fresh ports, a folder of their own that exists and is empty, the
+// whole set of ports a state module takes over those two (`ports`: files, locks, clock, entropy, url, scrub), and a hook that makes the
+// NEXT atomic replace fail at its last step — the moment a killed process or a full disk would stop it — so the contract can prove a
+// reader never sees part of a new text.
 const assert = require('node:assert/strict');
+const { createWebResourceRecords, MAX_BYTES } = require('../../lib/state/web-resource-records.js');
+const { createDefaultViewHolds } = require('../../lib/state/default-view-holds.js');
+
+const errorOf = (fn) => {
+  try {
+    fn();
+  } catch (e) {
+    return e;
+  }
+  return null;
+};
 
 const codeOf = (fn) => {
   try {
@@ -89,6 +103,127 @@ function stateFilesContract(test, label, make) {
     assert.equal(files.basename(file, '.json'), 'name');
     assert.equal(files.dirname(file), files.join(root, 'sub'));
     assert.equal(files.resolve(file), file, 'a joined path under the root is already resolved');
+    assert.equal(files.resolve(root, 'sub', '..', 'name.json'), files.join(root, 'name.json'), 'resolve takes a parent step away');
+  });
+
+  test(`${label}: an interrupted atomic replace leaves the previous text whole: no part of the new one is ever read`, () => {
+    const { files, root, interruptNextWrite } = make();
+    const file = files.join(root, 'record.json');
+    files.writeAtomic(file, '{"old":true}');
+    interruptNextWrite();
+    assert.ok(errorOf(() => files.writeAtomic(file, `{"new":true,"padding":"${'x'.repeat(4096)}"}`)), 'the interrupted replace fails');
+    assert.equal(files.readText(file), '{"old":true}', 'the previous target stays, whole');
+    assert.deepEqual(files.readdir(root), ['record.json'], 'no staged part is left beside it');
+    files.writeAtomic(file, '{"new":true}');
+    assert.equal(files.readText(file), '{"new":true}', 'the next replace goes through');
+  });
+
+  test(`${label}: lstat().size is the record's length in UTF-8 bytes, which a 1 MiB guard reads`, () => {
+    const { files, root } = make();
+    const file = files.join(root, 'sized.json');
+    files.writeAtomic(file, 'aé€😀');
+    assert.equal(files.lstat(file).size, 1 + 2 + 3 + 4);
+    assert.equal(files.lstat(file).isSymbolicLink(), false);
+    assert.equal(files.lstat(file).nlink, 1);
+  });
+
+  test(`${label}: safeDir without create refuses a folder that is not there and a file, and answers one that is`, () => {
+    const { files, root } = make();
+    const missing = errorOf(() => files.safeDir(files.join(root, 'absent')));
+    assert.equal(missing && missing.code, 'UNSAFE_OUTPUT');
+    assert.equal(missing.reason, 'uninspectable');
+    assert.equal(codeOf(() => files.safeDir(files.join(root, 'absent'), { create: false })), 'UNSAFE_OUTPUT');
+    assert.equal(codeOf(() => files.readdir(files.join(root, 'absent'))), 'ENOENT', 'and does not make it');
+    const file = files.join(root, 'plain.txt');
+    files.writeAtomic(file, 'x');
+    assert.equal(codeOf(() => files.safeDir(file)), 'UNSAFE_OUTPUT');
+    files.safeDir(files.join(root, 'made'), { create: true });
+    assert.ok(files.lstat(files.join(root, 'made')).isDirectory(), 'with create it makes the folder');
+    files.safeDir(root);
+  });
+
+  test(`${label}: appSource answers a confined file of the app folder, and refuses the rest with code APP_SOURCE_PATH`, () => {
+    const { files, root } = make();
+    files.mkdirp(files.join(root, 'src'));
+    files.writeAtomic(files.join(root, 'src', 'page.tsx'), 'export {};');
+    assert.equal(files.readText(files.appSource(root, 'src/page.tsx')), 'export {};');
+    for (const [rel, reason] of [['../outside.tsx', 'invalid-path'], ['/rooted.tsx', 'invalid-path'], ['src/missing.tsx', 'not-file'], ['src', 'not-file']]) {
+      const error = errorOf(() => files.appSource(root, rel));
+      assert.equal(error && error.code, 'APP_SOURCE_PATH', rel);
+      assert.equal(error.reason, reason, rel);
+    }
+  });
+
+  test(`${label}: an exclusive write over a taken name fails with code IO_ERROR, and into a missing folder with UNSAFE_OUTPUT`, () => {
+    const { files, root } = make();
+    const file = files.join(root, 'once.json');
+    files.writeSafe(file, '1', { exclusive: true });
+    const taken = errorOf(() => files.writeSafe(file, '2', { exclusive: true }));
+    assert.equal(taken && taken.code, 'IO_ERROR');
+    assert.equal(taken.reason, 'exists');
+    assert.equal(codeOf(() => files.writeSafe(files.join(root, 'no-folder', 'f.json'), '3')), 'UNSAFE_OUTPUT');
+  });
+
+  test(`${label}: a compare-and-set writes only over the version it read: a write between the read and the write is a conflict`, () => {
+    const { files, root } = make();
+    const file = files.join(root, 'holds.json');
+    assert.equal(files.readVersioned(file), null, 'absent: null');
+    assert.equal(files.writeIfVersion(file, 'one', { ifVersion: 'never-was' }).kind, 'conflict', 'absent is not any version');
+    const created = files.writeIfVersion(file, 'one', { ifVersion: null });
+    assert.equal(created.kind, 'done');
+    const read = files.readVersioned(file);
+    assert.equal(read.text, 'one');
+    assert.equal(typeof read.version, 'string');
+    assert.equal(files.writeIfVersion(file, 'stale', { ifVersion: null }).kind, 'conflict', 'present is not absent');
+    files.writeAtomic(file, 'two');
+    assert.equal(files.writeIfVersion(file, 'lost', { ifVersion: read.version }).kind, 'conflict', 'a write since the read');
+    assert.equal(files.readText(file), 'two');
+    const now = files.readVersioned(file);
+    assert.equal(files.writeIfVersion(file, 'three', { ifVersion: now.version }).kind, 'done');
+    assert.equal(files.readText(file), 'three');
+    assert.deepEqual(files.readdir(root), ['holds.json'], 'its lock is not left behind');
+  });
+}
+
+// State modules end to end over each implementation, so the contract is proven to be what the modules use, not only what it says.
+function stateModulesContract(test, label, make) {
+  const env = 'https://contoso.crm.dynamics.com';
+
+  test(`${label}: web-resource records: written, read back, and a record over the 1 MiB guard is refused`, () => {
+    const { ports, files, root } = make();
+    const records = createWebResourceRecords(ports);
+    const name = 'new_/scripts/a.js';
+    records.writeUnconfirmedWebResources(root, env, new Map([[name, { name, id: '00000000-0000-0000-0000-000000000001' }]]));
+    assert.deepEqual([...records.readUnconfirmedWebResources(root, env).values()].map((r) => [r.name, r.id]), [[name, '00000000-0000-0000-0000-000000000001']]);
+    const file = records.unconfirmedRecordPath(root, env);
+    const text = files.readText(file);
+    files.writeAtomic(file, `${text.trimEnd()}${' '.repeat(MAX_BYTES + 1 - new TextEncoder().encode(text.trimEnd()).length)}`);
+    assert.equal(files.lstat(file).size, MAX_BYTES + 1, 'still valid JSON, one byte over the guard');
+    assert.match(String(errorOf(() => records.readUnconfirmedWebResources(root, env))), /not a plain file of a web-resource record/);
+  });
+
+  test(`${label}: default-view holds: a hold another build records between this one's read and its write is kept`, () => {
+    const { ports, root } = make();
+    const record = (filesPort, logical, id) => createDefaultViewHolds({ ...ports, files: filesPort })
+      .defaultViewHolds({ workspaceDir: root, environment: env, apply: true }).record(logical, [id]);
+    // Build A's files port runs build B's whole record the first time A writes — after A read the holds, before A's write lands: the
+    // interleaving that lost B's hold when the merge was a plain read and replace.
+    let interleaved = false;
+    const afterB = (write) => (...args) => {
+      if (!interleaved) {
+        interleaved = true;
+        record(ports.files, 'b_entity', '22222222-2222-2222-2222-222222222222');
+      }
+      return write(...args);
+    };
+    const filesA = { ...ports.files };
+    for (const member of ['writeAtomic', 'writeIfVersion', 'writeSafe']) if (typeof filesA[member] === 'function') filesA[member] = afterB(filesA[member]);
+    record(filesA, 'a_entity', '11111111-1111-1111-1111-111111111111');
+    assert.equal(interleaved, true, 'B ran between A\'s read and its write');
+    assert.deepEqual(createDefaultViewHolds(ports).readDefaultViewHolds(root, env), {
+      a_entity: ['11111111-1111-1111-1111-111111111111'],
+      b_entity: ['22222222-2222-2222-2222-222222222222'],
+    });
   });
 }
 
@@ -109,10 +244,26 @@ function stateLocksContract(test, label, make) {
     locks.release(another);
   });
 
+  test(`${label}: a release frees only the holder it names: a stale handle's second release does not free the next holder`, () => {
+    const { locks, root } = make();
+    const owner = { purpose: 'contract' };
+    const a = locks.takeRecordLock(root, 'record.json.lock', owner);
+    assert.equal(a.ok, true);
+    locks.release(a);
+    const b = locks.takeRecordLock(root, 'record.json.lock', owner);
+    assert.equal(b.ok, true, 'B holds it');
+    locks.release(a);
+    assert.equal(locks.takeRecordLock(root, 'record.json.lock', owner).ok, false, "A's late release left B holding it");
+    locks.release(b);
+    const c = locks.takeRecordLock(root, 'record.json.lock', owner);
+    assert.equal(c.ok, true, "B's own release frees it");
+    locks.release(c);
+  });
+
   test(`${label}: a synchronous pause returns`, () => {
     const { locks } = make();
     assert.equal(locks.pauseSync(1), undefined);
   });
 }
 
-module.exports = { stateFilesContract, stateLocksContract };
+module.exports = { stateFilesContract, stateLocksContract, stateModulesContract };
