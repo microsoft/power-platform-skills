@@ -990,3 +990,37 @@ for (const realm of Object.keys(SDK_REALMS)) {
     ]);
   });
 }
+
+// The view a managed publish sends through (lib/run-scope-gates.js scopedView, handed by publishManagedScope): over a
+// guarded SDK it is that SDK's child over a scoped transport, and it keeps the theme read guard's mark (it sends through
+// the same guarded client), so a theme operation handed it still accepts it — the view never bypasses the guard. Every SDK
+// derived from the view (its `withTransport` child, its solution-free client) keeps the view's facets, over a solution-bound SDK too.
+test('scopedView: a view of a guarded, solution-bound SDK keeps the theme read guard, and every SDK derived from it keeps its facets', async () => {
+  const { scopedView } = require('../lib/run-scope-gates.js');
+  const themeReads = require('../lib/app-theme-reads.js');
+  const { scopeOf, scopedClient } = require(RS);
+  const seen = [];
+  const raw = Object.fromEntries(['get', 'delete', 'post', 'patch', 'put', 'postRaw', 'patchRaw'].map((m) => [m, async (url, ...rest) => {
+    const options = rest[m === 'get' || m === 'delete' ? 0 : 1] || {};
+    seen.push([m, url.slice(API.length), plain(scopeOf(options)), (options.headers || {})['MSCRM.SolutionUniqueName'] || null]);
+    return { status: 204, headers: {}, body: undefined };
+  }]));
+  const guarded = themeReads.guardAppThemeReads(raw);
+  const make = (httpClient, extra = {}) => require('../lib/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, ...extra });
+  const sdk = themeReads.markThemeReadGuarded(make(guarded, { solutionUniqueName: 'Contoso' }), guarded);
+  const A = { permit: 'A' };
+  const view = scopedView(sdk, A);
+  assert.equal(themeReads.isThemeReadGuarded(view), true, 'the view keeps the guard');
+  assert.equal(themeReads.isThemeReadGuarded(scopedView(themeReads.markThemeReadGuarded(make(guarded), guarded), A)), true, 'unbound too');
+  assert.equal(themeReads.isThemeReadGuarded(scopedView(make(raw), A)), false, 'and grants none');
+  await view.dataverse.post('/PublishXml', {});
+  await view.withTransport((t) => scopedClient(t, { receipt: 'B' })).dataverse.post('/PublishXml', {});
+  await view.dataverse.withoutSolution().post('/PublishXml', {});
+  await scopedView(sdk.dataverse, A).post('/PublishXml', {});
+  assert.deepEqual(seen, [
+    ['post', '/PublishXml', A, 'Contoso'],
+    ['post', '/PublishXml', { permit: 'A', receipt: 'B' }, 'Contoso'],
+    ['post', '/PublishXml', A, null],
+    ['post', '/PublishXml', A, 'Contoso'],
+  ]);
+});

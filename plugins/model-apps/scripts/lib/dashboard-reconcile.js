@@ -1855,8 +1855,8 @@ async function publishDeclaredDashboard({ store, barrier, sdk, key, id, newToken
     const out = await publishManagedScope({
       store, barrier: gate, scope, groups: [{ family: KIND, key }], path: `declared dashboard "${key}"`, newToken, settle,
       client: sdk.dataverse, publication,
-      publish: async (facet) => {
-        const via = publication ? permitFacet(facet) : sdk;
+      publish: async (facet, view) => {
+        const via = publication ? permitFacet(facet) : view ? view(sdk) : sdk;
         await via.fetchArtifact(KIND, scope.id);
         return publishOutcome(await via.publishArtifact(KIND, scope.id), scope.id);
       },

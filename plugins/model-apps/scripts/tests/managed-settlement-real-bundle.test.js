@@ -779,7 +779,7 @@ test('discovery, then recovery of a pending attempt, then commit, then exactly o
   const out = await publishManagedScope({
     store: ctx.store, barrier, scope: ACCOUNT, groups: [{ family: 'form', key: 'account/main' }],
     client: sdk.dataverse,
-    publish: async () => { await sdk.fetchArtifact('form', MAIN); await sdk.publishArtifact('form', MAIN); },
+    publish: async (_facet, view) => { await view(sdk).fetchArtifact('form', MAIN); await view(sdk).publishArtifact('form', MAIN); },
   });
   assert.equal(out.sent, true);
   assert.equal(wire.publishes('account').length, 1);

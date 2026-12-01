@@ -1051,8 +1051,22 @@ async function wireRun(w, ctx, spec, id, { afterPush } = {}) {
   }
   return { result, sdk };
 }
-async function publishTable(ctx, sdk) {
-  try { return await flr.publishDeclaredFormTable({ store: ctx.store, barrier: ctx.barrier, sdk, table: 'new_ticket' }); } catch (err) { return { code: err.code, hold: err.hold, error: err }; }
+async function publishTable(ctx, sdk, publishDeclaredFormTable = flr.publishDeclaredFormTable) {
+  try { return await publishDeclaredFormTable({ store: ctx.store, barrier: ctx.barrier, sdk, table: 'new_ticket' }); } catch (err) { return { code: err.code, hold: err.hold, error: err }; }
+}
+
+// publishDeclaredFormTable from form-layout-reconcile.js loaded once more, over a publishManagedScope that pushes to `sink`
+// what each `publish` callback hands back to it. The callback sends under a permit the barrier hands as request facets
+// (sendPermitFacets), not around it, so its answer is seen only where the shared publication receives it. The cached
+// modules are put back after the load (this test only: production code has no switch for it).
+function formTableReturning(sink) {
+  const contract = require('../lib/managed-feature-contract.js');
+  const flrPath = require.resolve('../lib/form-layout-reconcile.js');
+  const real = contract.publishManagedScope;
+  const cached = require.cache[flrPath];
+  delete require.cache[flrPath];
+  contract.publishManagedScope = (args) => real({ ...args, publish: async (...a) => { const r = await args.publish(...a); sink.push(r); return r; } });
+  try { return require(flrPath).publishDeclaredFormTable; } finally { contract.publishManagedScope = real; require.cache[flrPath] = cached; }
 }
 
 test('the publication a settled form owes is paid once per table by one plain PublishXml, also by a later run that changes nothing', async () => {
@@ -1096,10 +1110,9 @@ test('the publish of a declared form table answers the client\'s answer unchange
     const ctx = ports({ authorizedAdoption: true });
     const first = await wireRun(w, ctx, spec, A);
     assert.deepEqual([codes(first.result), first.result.action], [[], 'update'], JSON.stringify(first.result));
-    // What the callback hands back to the shared publication, as the permit runs it.
+    // What the callback hands back to the shared publication.
     const returned = [];
-    const permit = ctx.barrier.withSendPermit.bind(ctx.barrier);
-    ctx.barrier.withSendPermit = (o, fn) => permit(o, async (...a) => { const r = await fn(...a); returned.push(r); return r; });
+    const publish = formTableReturning(returned);
     const answers = [];
     const dv = first.sdk.dataverse;
     const post = dv.post.bind(dv);
@@ -1109,7 +1122,7 @@ test('the publish of a declared form table answers the client\'s answer unchange
       answers.push(given);
       return given;
     };
-    return { wire, ctx, spec, sdk: first.sdk, returned, answers };
+    return { wire, ctx, spec, sdk: first.sdk, returned, answers, publish };
   };
 
 
@@ -1117,7 +1130,7 @@ test('the publish of a declared form table answers the client\'s answer unchange
   // own error as the cause and claiming no definite no-start, so the debt is unconfirmed and the scope held.
   const sdkError = { code: 'CONNECTION_ERROR', message: 'the connection was reset' };
   const failed = await owed(() => ({ type: 'table', id: 'new_ticket', shipped: false, publish: { kind: 'failed', error: sdkError } }));
-  const held = await publishTable(failed.ctx, failed.sdk);
+  const held = await publishTable(failed.ctx, failed.sdk, failed.publish);
   assert.deepEqual([held.code, held.hold], ['managed-publication-unconfirmed', true], JSON.stringify(held));
   const thrown = held.error.cause;
   assert.ok(thrown instanceof Error, 'the callback threw');
@@ -1136,7 +1149,7 @@ test('the publish of a declared form table answers the client\'s answer unchange
   // The transport throws after the request went out (an answer that never came): the same, with that error as the cause.
   const lost = new Error('socket hang up');
   const dropped = await owed(() => { throw lost; });
-  const unknown = await publishTable(dropped.ctx, dropped.sdk);
+  const unknown = await publishTable(dropped.ctx, dropped.sdk, dropped.publish);
   assert.deepEqual([unknown.code, unknown.hold], ['managed-publication-unconfirmed', true], JSON.stringify(unknown));
   assert.equal(unknown.error.cause.cause, lost);
   assert.equal(unknown.error.cause.definiteNoStart, undefined);
@@ -1144,7 +1157,7 @@ test('the publish of a declared form table answers the client\'s answer unchange
 
   // A success: the client's answer is returned as it came, the same object, for the shared publication to judge.
   const ok = await owed((real) => real);
-  const paid = await publishTable(ok.ctx, ok.sdk);
+  const paid = await publishTable(ok.ctx, ok.sdk, ok.publish);
   assert.equal(paid.sent, true, JSON.stringify(paid));
   assert.equal(ok.returned.length, 1);
   assert.equal(ok.returned[0], ok.answers.at(-1), 'the answer is returned unchanged');

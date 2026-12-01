@@ -106,7 +106,7 @@ function createManagedTablePublisher({ store, barrier, client, halt, settle } = 
             scope: { type: 'table', table },
             groups: owedOn(table),
             carry: true,
-            publish: sendOf(async function publish(client = parent) {
+            publish: sendOf(async function publish(given = parent, view, client = view ? view(given) : given) { // `view`: publishManagedScope's permit view, when it hands one
               // A refused PublishXml is RETURNED (the client answers { status }, publishTablesXml { ok: false }), so it is
               // thrown here: returning normally would let the read-back "confirm" a carried group live before the send.
               // Never `definiteNoStart`: an answer, or the lack of one, is not proof the publish never started.

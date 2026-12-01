@@ -17,6 +17,7 @@ const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { openManagedContext } = require('../lib/managed-bindings.js');
 const { createManagedTablePublisher } = require('../lib/managed-scope-publisher.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { transferRequestScope } = require('../../engine/context/request-scope.js');
 
 const PROVISION = Object.freeze({ name: 'provision' });
 const halt = (phase, label, code, extra) => Object.assign(new Error(`${phase} ${label} ${code}`), { code, extra });
@@ -59,7 +60,8 @@ function publisherOf(log, { wiring, barrier = createPublicationBarrier() } = {})
   const send = barrier.gateRequest(async () => ({ statusCode: 204, headers: {}, body: '' }));
   const client = {
     get: async () => { throw new Error('no layer is read'); },
-    post: async (p, body) => { log.push(`parent POST ${p}`); const res = await send({ method: 'POST', url: `${ORIGIN}/api/data/v9.2${p}`, headers: {}, body: JSON.stringify(body) }); return { status: res.statusCode, body: null }; },
+    // Like the plugin's HTTP client, a request sent through a scoped view of this client carries its scope to the gate.
+    post: async (p, body, options) => { log.push(`parent POST ${p}`); const res = await send(transferRequestScope(options, { method: 'POST', url: `${ORIGIN}/api/data/v9.2${p}`, headers: {}, body: JSON.stringify(body) })); return { status: res.statusCode, body: null }; },
   };
   return { barrier, publisher: createManagedTablePublisher({ store, barrier, client, halt }, ...(wiring === undefined ? [] : [wiring(barrier)])) };
 }

@@ -15,7 +15,7 @@
 // instance made, is refused before it is sent: a view kept past its operation, or handed to another gate, turns into
 // neither authority nor an unguarded send.
 
-const { scopeOf } = require('../../engine/context/request-scope.js');
+const { scopeOf, scopedClient } = require('../../engine/context/request-scope.js');
 
 // The stamping idiom of engine/context/request-scope.js: the mark is a private field on the facet (or view) object itself,
 // so this module keeps no table (the engine's no-module-state rule) and reflection or a spread cannot copy it: a copy of a
@@ -118,4 +118,18 @@ function liveAfterMark(mark, value, what) {
  */
 const liveAtLeave = (value, what) => () => refuseUnusable(value, () => true, what);
 
-module.exports = { Lifetime, ViewMark, gateFacet, requestFacet, refuseUnusable, unusable, runScoped, coded, missingScope, liveAfterMark, liveAtLeave };
+/**
+ * A run's view of `target` that sends every request with `facets`: a client is wrapped (scopedClient), an SDK becomes its
+ * child over that wrapped transport (`sdk.withTransport`). The child keeps the theme read guard's mark: it sends through the
+ * same guarded client, and a theme operation handed the view must still accept it (lib/app-theme-reads.js SDK_GUARD, a
+ * registered symbol, so this module need not load that one).
+ */
+const THEME_GUARD = Symbol.for('model-apps.app-theme-read-guarded-sdk');
+function scopedView(target, facets) {
+  if (!target || typeof target.withTransport !== 'function') return scopedClient(target, facets);
+  const view = target.withTransport((t) => scopedClient(t, facets));
+  if (target[THEME_GUARD]) Object.defineProperty(view, THEME_GUARD, { value: target[THEME_GUARD], configurable: false, enumerable: false, writable: false });
+  return view;
+}
+
+module.exports = { Lifetime, ViewMark, gateFacet, requestFacet, refuseUnusable, unusable, runScoped, coded, missingScope, liveAfterMark, liveAtLeave, scopedView };

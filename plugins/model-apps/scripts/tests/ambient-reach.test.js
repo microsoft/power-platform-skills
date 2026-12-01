@@ -77,9 +77,9 @@ const READ_DRIVER_REACH = {
 // The command lines this file drives over the strict lifecycle org.
 const COMMAND_LINE_REACH = {
   // A gated build of stable creates (views and charts declared, createIdentity "stable-v1"): the create run is entered
-  // by the declared reconcile and read by the view and chart reconcilers; the publication permit is entered and screens
-  // the publish sends at the barrier.
-  'app.build gated, stable creates': row({ R: 'EA', P: 'EAeX' }),
+  // by the declared reconcile and read by the view and chart reconcilers; the publication permit rides on each publish
+  // request (publishManagedScope hands its publish a scoped view), so the barrier only reads its store, empty, at each send.
+  'app.build gated, stable creates': row({ R: 'EA', P: 'e' }),
   'app.download --include-managed': row(),
   // The plan is the engine's registered operation over the fake org (its socket stood in for), reading the workspace's receipts only.
   'app.teardown.plan (command line)': row(),

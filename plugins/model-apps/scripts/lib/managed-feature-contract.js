@@ -33,7 +33,7 @@
 const { runWithWorkflowEffect } = require('./workflow-effect-context.js');
 const { sendWindowOf, commitThenEnd, sendPermitOf, dispatchMark } = require('./managed-send-ports.js');
 const { ambient } = require('../host/ambient-context.js');
-const { Lifetime, requestFacet, unusable } = require('./run-scope-gates.js');
+const { Lifetime, requestFacet, unusable, scopedView } = require('./run-scope-gates.js');
 const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, dashboardCreateResumable, checkDeclaration, checkCompletionBytes, rootCreateAcknowledged, publicationRiskApproval, publicationRemedy, blockedPublication } = require('./managed-bindings.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { LAYER_READERS } = require('../../engine/features/managed/layer-readers.js');
@@ -1288,26 +1288,33 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
   // the write may not have started (the publication is still owed) or may have landed before it threw (the dispatch is
   // recorded, uncertain, under its token) — so it is propagated as it is, never read as "not sent" and never undone.
   let markError = null;
+  let permitted = null;
   // True only once the send's whole settlement is durably written: every debt confirmed, or the send recorded as
   // definitely not started. Until then a dispatched send leaves the scope blocked (see `finally`).
   let settled = false;
   gate.hold(token, [scope], cover.groups.map((o) => o.group.root.id), `${label} (its publish is being sent)`);
   try {
     try {
-      const answer = await (producerGate || gate).withSendPermit({
+      const permit = {
         token,
         scope,
         // Durable at the send, after the last check: a failure to record it means the publish is not sent (dispatchMark).
         onDispatch: dispatchMark(journal, Boolean(publication), (e) => { markError = e; }, () => { dispatched = true; }),
         onWithheld: () => { withheld = true; },
         onRefused: () => { refused = true; },
-      }, publish);
+      };
+      // The barrier's permit rides on the publish request itself: `publish(undefined, view)` sends through `view(client or sdk)`,
+      // scoped with the permit's facets (sendPermitFacets, run-scope-gates.js scopedView), and the permit ends with this publish (`finally`, so ending it
+      // schedules nothing the send did not). A gate that offers no request permit (a producer's, a test's) runs it as before.
+      const answer = await (producerGate || typeof gate.sendPermitFacets !== 'function' ? (producerGate || gate).withSendPermit(permit, publish) : (permitted = gate.sendPermitFacets(permit), publish(undefined, (target) => scopedView(target, permitted.facets))));
       // `publish()` must throw on any failure, but a callback that only awaits the SDK's publishArtifact gets its
       // answer RETURNED, so it is judged here by `publish.kind`, never by `shipped` (see publishAnswerFailure).
       const refusal = publishAnswerFailure(answer, dispatched, want);
       if (refusal) failure = refusal;
     } catch (e) {
       failure = e;
+    } finally {
+      if (permitted) permitted.end();
     }
     if (!dispatched) {
       if (withheld) return { sent: false, withheld: true, confirmed: confirmedSoFar() };

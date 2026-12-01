@@ -123,8 +123,11 @@ test('the scope publish of a declared dashboard: the layers read, one permit, th
   const store = traced(w.store, trace, ['markPublishDispatch', 'notePublishOutcome', 'confirmPublished', 'blockScope']);
   const barrier = traced(w.barrier, trace, ['blockScope'], {
     withSendPermit: (o, fn) => { trace.push('permit'); permits.push(Object.keys(o)); return w.barrier.withSendPermit(o, fn); },
+    sendPermitFacets: (o) => { trace.push('permit'); permits.push(Object.keys(o)); return w.barrier.sendPermitFacets(o); },
   });
-  const sdk = traced(w.sdk, trace, ['fetchArtifact', 'publishArtifact']);
+  // The publish sends through the permit's view of the SDK (its child over the scoped transport), so that child is traced too.
+  const sdkCalls = ['fetchArtifact', 'publishArtifact'];
+  const sdk = traced(w.sdk, trace, sdkCalls, { withTransport: (wrap) => traced(w.sdk.withTransport(wrap), trace, sdkCalls) });
   const p = await publishDeclaredDashboard({ store, barrier, sdk, key: 'ops', id: out.id });
   assert.deepEqual(p, { sent: true, withheld: false, confirmed: [{ family: 'dashboard', key: 'ops' }], held: false });
   assert.deepEqual(trace, [
@@ -229,6 +232,12 @@ test('the publish of a plain dashboard this build created: held under its own to
       if (!plain(o && o.token)) return b.withSendPermit(o, fn);
       trace.push(`permit ${Object.keys(o)}`);
       return b.withSendPermit({ ...o, onDispatch: () => { trace.push('onDispatch'); return o.onDispatch(); } }, fn);
+    },
+    // The plain publish asks for its permit as request facets; recorded the same way.
+    sendPermitFacets: (o) => {
+      if (!plain(o && o.token)) return b.sendPermitFacets(o);
+      trace.push(`permit ${Object.keys(o)}`);
+      return b.sendPermitFacets({ ...o, onDispatch: () => { trace.push('onDispatch'); return o.onDispatch(); } });
     },
   });
   try {
