@@ -78,8 +78,8 @@ function createNodeStateFiles({ fs: customFs } = {}) {
     readVersioned,
     writeIfVersion: own ? refuse('writeIfVersion') : (file, text, { ifVersion = null } = {}) => {
       const { acquireLease, releaseLease, writeFileAtomic } = require('../../lib/apply-snapshot-store.js');
-      const { ownerStamp, ownerState } = require('../../lib/process-owner.js');
-      const lease = acquireLease(path.dirname(file), { file: `${path.basename(file)}.lock`, stamp: ownerStamp({}), isStale: (held) => ownerState(held, {}).state === 'gone' });
+      const { ownerStamp } = require('../../lib/process-owner.js');
+      const lease = acquireLease(path.dirname(file), { file: `${path.basename(file)}.lock`, stamp: ownerStamp({}), create: publishLockWhole, isStale: lockAbandoned });
       if (!lease.ok) {
         if (lease.error) throw lease.error;
         return { kind: 'busy' };
@@ -94,6 +94,38 @@ function createNodeStateFiles({ fs: customFs } = {}) {
       }
     },
   });
+}
+
+// The record lock of writeIfVersion is published WHOLE: its owner stamp is written to a sibling nobody else knows and then given the
+// lock's name in one step that refuses a name already taken (lib/safe-fs.js writeFileSafe, exclusive — a hard link). A writer that dies
+// while taking it leaves either no lock or a lock that names it, which is taken over once that owner is proven gone. The 'wx' write it
+// replaces made the name first and wrote the stamp second, so a writer killed between the two left an empty lock that named nobody —
+// and no rule that waits for an owner proven gone could ever take it over: every later hold was refused for good.
+function publishLockWhole(file, token) {
+  const { writeFileSafe } = require('../../lib/safe-fs.js');
+  try {
+    writeFileSafe(file, token, { exclusive: true });
+  } catch (e) {
+    if (e && e.reason === 'exists') throw Object.assign(new Error(`${file} exists`), { code: 'EEXIST', cause: e });
+    // A file system without hard links cannot publish a file whole; the plain exclusive create is what the lock was before, and its
+    // one crash window (an empty lock) is closed by the age rule of lockAbandoned.
+    if (e && e.reason === 'no-hard-links') { nodeFs.writeFileSync(file, token, { flag: 'wx' }); return; }
+    throw e;
+  }
+}
+
+// How long a lock that names no owner (empty, or not JSON) must be left alone before it is taken over. Such a lock is never a live
+// holder's mid-create (the stamp is published whole, above): it is one left by a crash inside the 'wx' fallback or a takeover's rewrite.
+// The bound is short because a holder keeps the lock for one read and one write, and long enough that a slow disk's takeover — which
+// rewrites the lock, and so refreshes the time it is judged by — is not judged by it mid-write.
+const UNNAMED_LOCK_ABANDONED_MS = 10 * 1000;
+
+// A lock that names its owner is abandoned only once that owner is PROVEN gone (lib/process-owner.js), however old — as record-lease.js
+// judges its locks; a live holder paused mid-write is never taken over. One that names nobody is abandoned once it is old enough.
+function lockAbandoned(held, heldRaw, age) {
+  const { ownerState } = require('../../lib/process-owner.js');
+  if (held && typeof held === 'object' && typeof held.pid === 'number') return ownerState(held, {}).state === 'gone';
+  return age > UNNAMED_LOCK_ABANDONED_MS;
 }
 
 module.exports = { createNodeStateFiles };

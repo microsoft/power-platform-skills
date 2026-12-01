@@ -139,9 +139,13 @@ function createExclusive(file, text) {
 //            be proven gone later (the token always gets a `rnd` of its own besides)
 //   rnd      that `rnd`, instead of a draw of Math.random: for a holder that cannot share the lock with another holder of
 //            its own process, and must not move the random stream (lib/app-operation-lease.js, the workspace lease at a build's start)
-//   isStale  (held, heldRaw) => boolean, the caller's own rule for "abandoned", instead of the one above. `held` is what the
-//            lock holds as JSON (null when it is not), `heldRaw` its text. A rule that answers true only for a holder it can
-//            PROVE is gone also stops the age rule above: a lock with no readable token is never old enough.
+//   isStale  (held, heldRaw, age) => boolean, the caller's own rule for "abandoned", instead of the one above. `held` is what the
+//            lock holds as JSON (null when it is not), `heldRaw` its text, `age` how old it is in ms (by its token's `at`, or, for a
+//            lock with no such token, by the file's own time). A rule that answers true only for a holder it can PROVE is gone also
+//            stops the age rule above: a lock with no readable token is never old enough.
+//   create   (file, token) => void, how a fresh lock is made, instead of the 'wx' write: it must make the file only if it is not
+//            there, and throw an error with code 'EEXIST' when it is. A caller that publishes the lock whole with its token in it
+//            (lib/safe-fs.js writeFileSafe's exclusive form) never leaves a lock that is empty because its writer died mid-create.
 // A result that is not ok because the create failed for another reason than the lock being there carries that `error`;
 // one that is not ok after the lock was judged stale — the reclaim lost a race or failed — says `stale: true`; a reclaim
 // that succeeded carries the lock it replaced as `previous` (what `held` was).
@@ -156,7 +160,11 @@ function acquireLease(workspaceDir, deps = {}) {
   const tryCreate = () => {
     // Not createExclusive: a write that fails after the create leaves a tokenless lock, which ages into a
     // reclaimable one (below) — removing it instead could delete a lock another writer has since reclaimed.
-    try { fs.writeFileSync(lp, token, { flag: 'wx' }); return { ok: true, path: lp, token }; }
+    try {
+      if (typeof deps.create === 'function') deps.create(lp, token);
+      else fs.writeFileSync(lp, token, { flag: 'wx' });
+      return { ok: true, path: lp, token };
+    }
     catch (e) { return { ok: false, code: e && e.code, error: e }; }
   };
   let r = tryCreate();
@@ -198,7 +206,7 @@ function acquireLease(workspaceDir, deps = {}) {
   //
   // A caller with a rule of its own (`deps.isStale`) replaces all of that, the age rule too: the pages lock is
   // reclaimed only from a holder proven gone, and a token that cannot be read proves nothing however old it is.
-  const stale = typeof deps.isStale === 'function' ? !!deps.isStale(held, heldRaw) : (heldToken !== null ? !isAlive(heldToken.pid) : age > staleMs);
+  const stale = typeof deps.isStale === 'function' ? !!deps.isStale(held, heldRaw, age) : (heldToken !== null ? !isAlive(heldToken.pid) : age > staleMs);
   if (!stale) {
     const old = age > staleMs ? ` — held for ${Math.round(age / 60000)} min; if no build or teardown of this workspace is running, delete ${lp} and re-run` : '';
     return { ok: false, reason: `lease held by pid ${held && held.pid} (age ${age}ms)${old}`, heldBy: held };
