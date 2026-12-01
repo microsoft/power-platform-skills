@@ -56,7 +56,7 @@ function serviceError(status, code, message) {
 // One fake environment: its tables (logical → { schemaName, metadataId, entitySetName, primary, columns: logical → { id, maxLength } }),
 // the solutions and publishers it holds, and `fail`, the answers a scenario scripts (method → function(args, count) → an error to throw, or
 // undefined). Every call is logged with its arguments, as plain data.
-function environment({ tables = {}, solutions = [], publishers = [], fail = {}, raw = true, gets = {} } = {}) {
+function environment({ tables = {}, solutions = [], publishers = [], fail = {}, raw = true, gets = {}, post } = {}) {
   const log = [];
   const counts = {};
   const state = { tables: JSON.parse(JSON.stringify(tables)), solutions: solutions.slice(), publishers: publishers.slice() };
@@ -161,7 +161,8 @@ function environment({ tables = {}, solutions = [], publishers = [], fail = {}, 
     fetchEntityMetadata: async (l) => { call('fetchEntityMetadata', [l]); const t = tableOf(l); return { logicalName: l, entitySetName: t ? t.entitySetName : `${l}s`, relationships: [] }; },
     createPublisher: async (o) => { call('createPublisher', [o]); state.publishers.push(o.prefix); return { id: GUID(8) }; },
     createSolution: async (o) => { call('createSolution', [o]); state.solutions.push(o.uniqueName); return { id: GUID(7) }; },
-    ...(raw ? { dataverse: { get } } : {}),
+    // A raw client that can post (a publish) only where the scenario answers one: post is function(url, body).
+    ...(raw ? { dataverse: { get, ...(post ? { post: async (url, body) => { call('raw.post', [url, body]); return post(url, body); } } : {}) } } : {}),
   };
   return { sdk, provision, log, state };
 }
@@ -453,11 +454,15 @@ async function branchVectors(ep, seams) {
   out.flagsDatesSecured = await run(environment({ tables: featuredTable, gets: flagsAndDates }), featured, { dateBehaviorPreflight: true, authorizedDestructive: true });
   out.flagsDatesSecuredNew = await run(environment({ gets: flagsAndDates }), featured, { dateBehaviorPreflight: true });
   const relabelled = twoTables();
-  relabelled.relationships[0].lookup.displayName = 'Account holder';
+  delete relabelled.relationships[0].lookup.displayName;
   relabelled.entities[0].displayName = 'Client';
-  const labels = { DisplayName: () => ({ status: 200, body: { value: [{ LogicalName: 'contoso_customerid', SchemaName: 'contoso_CustomerId', DisplayName: { LocalizedLabels: [{ Label: 'Customer', LanguageCode: 1033 }], UserLocalizedLabel: { Label: 'Customer', LanguageCode: 1033 } } }], DisplayName: { LocalizedLabels: [{ Label: 'Customer', LanguageCode: 1033 }] } } }) };
+  const labels = { DisplayName: () => ({ status: 200, body: { value: [{ LogicalName: 'contoso_customerid', SchemaName: 'contoso_CustomerId', DisplayName: { LocalizedLabels: [{ Label: 'contoso_customer', LanguageCode: 1033 }], UserLocalizedLabel: { Label: 'contoso_customer', LanguageCode: 1033 } } }], DisplayName: { LocalizedLabels: [{ Label: 'Customer', LanguageCode: 1033 }] } } }),
+    // The lookup's relationship exists, so the build does not create it: its label, the old default, is the one the pass repairs.
+    OneToManyRelationships: () => ({ status: 200, body: { value: [{ SchemaName: 'contoso_customer_contoso_ticket', ReferencingEntity: 'contoso_ticket', ReferencingAttribute: 'contoso_customerid' }] } }) };
   const twoExisting = { ...existing('contoso_customer', 'contoso_customer', ['contoso_tier'], 7), ...existing('contoso_ticket', 'contoso_ticket', ['contoso_title', 'contoso_customerid'], 8) };
-  out.lookupRelabel = await run(environment({ tables: twoExisting, gets: labels }), relabelled, { reconcileLookupLabels: true, inlineColumns: false });
+  out.lookupRelabel = await run(environment({ tables: twoExisting, gets: labels, post: () => ({ status: 204, body: '' }) }), relabelled, { reconcileLookupLabels: true, inlineColumns: false });
+  out.lookupRelabelPublishRefused = await run(environment({ tables: twoExisting, gets: labels, post: () => ({ status: 400, body: { error: { code: '0x80040216', message: 'An unexpected error occurred.' } } }) }), relabelled, { reconcileLookupLabels: true, inlineColumns: false });
+  out.lookupRelabelNoPublisher = await run(environment({ tables: twoExisting, gets: labels }), relabelled, { reconcileLookupLabels: true, inlineColumns: false });
   out.sampleSelfAndSeeded = {};
   const selfSpec = ticketSpec({
     entities: [project([])],

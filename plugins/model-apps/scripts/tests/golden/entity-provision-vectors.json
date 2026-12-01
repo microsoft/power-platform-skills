@@ -5927,17 +5927,10 @@
     "globalChoiceIds": {},
     "lookupLabels": {
      "contoso_ticket|contoso_customerid": {
-      "label": "Account holder"
+      "label": "Client"
      }
     },
-    "relationships": [
-     {
-      "kind": "1n",
-      "lookupLogicalName": "contoso_customerid",
-      "metadataId": "00000000-0000-4000-8000-000000000102",
-      "schemaName": "contoso_customer_contoso_ticket"
-     }
-    ],
+    "relationships": [],
     "statusReasonValues": {}
    },
    "owed": {
@@ -5965,19 +5958,23 @@
      "/EntityDefinitions(LogicalName='contoso_customer')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute"
     ],
     [
-     "fetchEntityMetadata",
-     "contoso_customer"
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName,DisplayName&$filter=LogicalName eq 'contoso_customerid'"
     ],
     [
-     "createRelationship",
+     "updateColumn",
+     "contoso_ticket",
+     "contoso_customerid",
      {
-      "languageCode": 1033,
-      "lookupDisplayName": "Account holder",
-      "lookupSchemaName": "contoso_CustomerId",
-      "referencedEntity": "contoso_customer",
-      "referencingEntity": "contoso_ticket",
-      "schemaName": "contoso_customer_contoso_ticket",
-      "type": "OneToMany"
+      "displayName": "Client",
+      "languageCode": 1033
+     }
+    ],
+    [
+     "raw.post",
+     "/PublishXml",
+     {
+      "ParameterXml": "<importexportxml><entities><entity>contoso_ticket</entity></entities></importexportxml>"
      }
     ]
    ],
@@ -6018,21 +6015,283 @@
      "total": 99
     },
     {
-     "label": "relationship 1:N contoso_customer->contoso_ticket",
+     "label": "relationship contoso_customer_contoso_ticket (exists)",
      "n": 6,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "lookup label contoso_ticket.contoso_CustomerId: \"contoso_customer\" -> \"Client\"",
+     "n": 7,
      "phase": "data-model",
      "status": "start",
      "total": 99
     },
     {
-     "label": "relationship 1:N contoso_customer->contoso_ticket",
-     "n": 6,
+     "label": "lookup label contoso_ticket.contoso_CustomerId: \"contoso_customer\" -> \"Client\"",
+     "n": 7,
      "phase": "data-model",
      "status": "ok",
      "total": 99
     }
    ],
    "warnings": [],
+   "waits": [],
+   "stderr": []
+  },
+  "lookupRelabelPublishRefused": {
+   "result": {
+    "columns": {},
+    "entities": {
+     "contoso_customer": {
+      "entitySetName": "contoso_customers",
+      "logicalName": "contoso_customer"
+     },
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {
+     "contoso_ticket|contoso_customerid": {
+      "label": "Client"
+     }
+    },
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')/Attributes?$select=LogicalName,RequiredLevel"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName,RequiredLevel"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName,DisplayName&$filter=LogicalName eq 'contoso_customerid'"
+    ],
+    [
+     "updateColumn",
+     "contoso_ticket",
+     "contoso_customerid",
+     {
+      "displayName": "Client",
+      "languageCode": 1033
+     }
+    ],
+    [
+     "raw.post",
+     "/PublishXml",
+     {
+      "ParameterXml": "<importexportxml><entities><entity>contoso_ticket</entity></entities></importexportxml>"
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_customer (exists — reuse)",
+     "n": 1,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "column contoso_customer.contoso_tier (exists)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket (exists — reuse)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_ticket.contoso_name (table exists — kept)",
+     "n": 4,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (exists)",
+     "n": 5,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "relationship contoso_customer_contoso_ticket (exists)",
+     "n": 6,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "lookup label contoso_ticket.contoso_CustomerId: \"contoso_customer\" -> \"Client\"",
+     "n": 7,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "lookup label contoso_ticket.contoso_CustomerId: \"contoso_customer\" -> \"Client\"",
+     "n": 7,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "the new lookup label(s) on table contoso_ticket are saved but not published (PublishXml answered HTTP 400: An unexpected error occurred.), so the app still shows the old ones: publish that table in Power Apps"
+   ],
+   "waits": [],
+   "stderr": []
+  },
+  "lookupRelabelNoPublisher": {
+   "result": {
+    "columns": {},
+    "entities": {
+     "contoso_customer": {
+      "entitySetName": "contoso_customers",
+      "logicalName": "contoso_customer"
+     },
+     "contoso_ticket": {
+      "entitySetName": "contoso_tickets",
+      "logicalName": "contoso_ticket"
+     }
+    },
+    "globalChoiceIds": {},
+    "lookupLabels": {
+     "contoso_ticket|contoso_customerid": {
+      "label": "Client"
+     }
+    },
+    "relationships": [],
+    "statusReasonValues": {}
+   },
+   "owed": {
+    "<map>": []
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')/Attributes?$select=LogicalName,RequiredLevel"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName,RequiredLevel"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName,DisplayName&$filter=LogicalName eq 'contoso_customerid'"
+    ],
+    [
+     "updateColumn",
+     "contoso_ticket",
+     "contoso_customerid",
+     {
+      "displayName": "Client",
+      "languageCode": 1033
+     }
+    ]
+   ],
+   "events": [
+    {
+     "label": "table contoso_customer (exists — reuse)",
+     "n": 1,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "column contoso_customer.contoso_tier (exists)",
+     "n": 2,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "table contoso_ticket (exists — reuse)",
+     "n": 3,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "primary column length contoso_ticket.contoso_name (table exists — kept)",
+     "n": 4,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "column contoso_ticket.contoso_title (exists)",
+     "n": 5,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "relationship contoso_customer_contoso_ticket (exists)",
+     "n": 6,
+     "phase": "data-model",
+     "status": "skip",
+     "total": 99
+    },
+    {
+     "label": "lookup label contoso_ticket.contoso_CustomerId: \"contoso_customer\" -> \"Client\"",
+     "n": 7,
+     "phase": "data-model",
+     "status": "start",
+     "total": 99
+    },
+    {
+     "label": "lookup label contoso_ticket.contoso_CustomerId: \"contoso_customer\" -> \"Client\"",
+     "n": 7,
+     "phase": "data-model",
+     "status": "ok",
+     "total": 99
+    }
+   ],
+   "warnings": [
+    "the new lookup label(s) on table contoso_ticket are saved but not published (no client to publish with), so the app still shows the old ones: publish that table in Power Apps"
+   ],
    "waits": [],
    "stderr": []
   },
