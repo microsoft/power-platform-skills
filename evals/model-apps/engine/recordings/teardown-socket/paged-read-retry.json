@@ -1,9 +1,9 @@
 {
  "scenario": "paged-read-retry",
  "source": {
-  "sha": "ed92da63816f6c1dcc77ea8ffdf98301dc6fa893",
+  "sha": "334495654e784db6556f45fc1705c2b2632a8e0d",
   "route": "engine",
-  "note": "the engine route's run while the older apply route ran beside it and the two runs had to be the same; each settled call's asRecorded digest (a link-test aid) dropped, the platform's parts set aside as teardown-socket-scenarios.test.js says"
+  "note": "the engine route's run on the newer SDK bundle, whose guarded deletes plan the page manifest after the last step (engine/teardown/run-guard.js); earlier runs were the engine route beside the older apply route; each settled call's asRecorded digest dropped, the platform's parts set aside as teardown-socket-scenarios.test.js says"
  },
  "run": {
   "requests": [
@@ -641,30 +641,6 @@
    },
    {
     "method": "GET",
-    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset?$select=webresourceid%2Cname&$filter=name%20eq%20%27contoso_oracleprojects_pagemanifest%27&$top=1",
-    "rawHeaders": [
-     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-     "Accept: application/json",
-     "OData-MaxVersion: 4.0",
-     "OData-Version: 4.0",
-     "Host: contoso.crm.dynamics.com",
-     "Connection: close"
-    ]
-   },
-   {
-    "method": "DELETE",
-    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset(0a7c1e00-0000-4000-8000-000000000006)",
-    "rawHeaders": [
-     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-     "Accept: application/json",
-     "OData-MaxVersion: 4.0",
-     "OData-Version: 4.0",
-     "Host: contoso.crm.dynamics.com",
-     "Connection: close"
-    ]
-   },
-   {
-    "method": "GET",
     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
     "rawHeaders": [
      "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
@@ -691,6 +667,30 @@
    {
     "method": "DELETE",
     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions(0a7c1e00-0000-4000-8000-000000000004)",
+    "rawHeaders": [
+     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "Accept: application/json",
+     "OData-MaxVersion: 4.0",
+     "OData-Version: 4.0",
+     "Host: contoso.crm.dynamics.com",
+     "Connection: close"
+    ]
+   },
+   {
+    "method": "GET",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset?$select=webresourceid%2Cname&$filter=name%20eq%20%27contoso_oracleprojects_pagemanifest%27&$top=1",
+    "rawHeaders": [
+     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "Accept: application/json",
+     "OData-MaxVersion: 4.0",
+     "OData-Version: 4.0",
+     "Host: contoso.crm.dynamics.com",
+     "Connection: close"
+    ]
+   },
+   {
+    "method": "DELETE",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset(0a7c1e00-0000-4000-8000-000000000006)",
     "rawHeaders": [
      "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
      "Accept: application/json",
@@ -1588,38 +1588,6 @@
     "ev": "offer",
     "o": 50,
     "call": "get",
-    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset?$select=webresourceid%2Cname&$filter=name%20eq%20'contoso_oracleprojects_pagemanifest'&$top=1",
-    "headers": [],
-    "body": null
-   },
-   {
-    "ev": "settle",
-    "o": 50,
-    "value": {
-     "sha256": "07695711d6ea85326171aa57149ccc935c7a57d1291a8a8cf62c38cdd67e5ae2",
-     "status": 200
-    }
-   },
-   {
-    "ev": "offer",
-    "o": 51,
-    "call": "delete",
-    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset(0a7c1e00-0000-4000-8000-000000000006)",
-    "headers": [],
-    "body": null
-   },
-   {
-    "ev": "settle",
-    "o": 51,
-    "value": {
-     "sha256": "2741807a9375cf42f12ddd651e59a063edef19ce31db0fb9a3ffe47d0dc6151d",
-     "status": 204
-    }
-   },
-   {
-    "ev": "offer",
-    "o": 52,
-    "call": "get",
     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
     "headers": [
      [
@@ -1632,7 +1600,7 @@
    },
    {
     "ev": "settle",
-    "o": 52,
+    "o": 50,
     "value": {
      "sha256": "972bd927c827f2de9459e9ccd3365c523a43b4c87ca337f462fe816b70071fc2",
      "status": 200
@@ -1640,7 +1608,7 @@
    },
    {
     "ev": "offer",
-    "o": 53,
+    "o": 51,
     "call": "get",
     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename&$filter=uniquename%20eq%20'ContosoOracle'&$top=1",
     "headers": [],
@@ -1648,7 +1616,7 @@
    },
    {
     "ev": "settle",
-    "o": 53,
+    "o": 51,
     "value": {
      "sha256": "6aa4df928b76b69c76dd235b6e8a0ed09760437044df70e7da6829b389986d65",
      "status": 200
@@ -1656,9 +1624,41 @@
    },
    {
     "ev": "offer",
-    "o": 54,
+    "o": 52,
     "call": "delete",
     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions(0a7c1e00-0000-4000-8000-000000000004)",
+    "headers": [],
+    "body": null
+   },
+   {
+    "ev": "settle",
+    "o": 52,
+    "value": {
+     "sha256": "2741807a9375cf42f12ddd651e59a063edef19ce31db0fb9a3ffe47d0dc6151d",
+     "status": 204
+    }
+   },
+   {
+    "ev": "offer",
+    "o": 53,
+    "call": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset?$select=webresourceid%2Cname&$filter=name%20eq%20'contoso_oracleprojects_pagemanifest'&$top=1",
+    "headers": [],
+    "body": null
+   },
+   {
+    "ev": "settle",
+    "o": 53,
+    "value": {
+     "sha256": "07695711d6ea85326171aa57149ccc935c7a57d1291a8a8cf62c38cdd67e5ae2",
+     "status": 200
+    }
+   },
+   {
+    "ev": "offer",
+    "o": 54,
+    "call": "delete",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset(0a7c1e00-0000-4000-8000-000000000006)",
     "headers": [],
     "body": null
    },
@@ -1672,7 +1672,7 @@
    }
   ],
   "stdout": "{\"ok\":true,\"dryRun\":false,\"deleted\":{\"app\":[\"0a7c1e00-0000-4000-8000-000000000001\"],\"resetDefaultViews\":[\"contoso_task\",\"contoso_milestone\"],\"relationship\":[\"contoso_project_contoso_task\",\"contoso_project_contoso_milestone\"],\"table\":[\"contoso_milestone\",\"contoso_task\",\"contoso_project\"],\"webResource\":[\"0a7c1e00-0000-4000-8000-000000000005\",\"0a7c1e00-0000-4000-8000-000000000006\"],\"solution\":[\"0a7c1e00-0000-4000-8000-000000000004\"]},\"skipped\":[\"generative pages proven for this app\"],\"errors\":[]}\n",
-  "stderr": "\n▶ app\n  [1/12] ✓ app module \"Oracle Projects\" (1 deleted)\n\n▶ pages\n  [2/12] ⊘ generative pages proven for this app (not found)\n\n▶ views\n  [3/12] ✓ reset default views for contoso_task (drop parent lookups) (1 deleted)\n  [4/12] ✓ reset default views for contoso_milestone (drop parent lookups) (1 deleted)\n\n▶ relationships\n  [5/12] ✓ relationship contoso_project_contoso_task (1 deleted)\n  [6/12] ✓ relationship contoso_project_contoso_milestone (1 deleted)\n\n▶ tables\n  [7/12] ✓ table contoso_milestone (1 deleted)\n  [8/12] ✓ table contoso_task (1 deleted)\n  [9/12] ✓ table contoso_project (1 deleted)\n\n▶ web-resources\n  [10/12] ✓ web resource contoso_oracleprojects_icon (generated app icon) (1 deleted)\n  [11/12] ✓ web resource contoso_oracleprojects_pagemanifest (page manifest) (1 deleted)\n\n▶ solution\n  [12/12] ✓ solution ContosoOracle (1 deleted)\n\n✓ teardown complete — 11 deleted, 1 not found, 0 failed (12 steps)\n▸ the publisher with prefix 'contoso' is kept: teardown never deletes a publisher, which other solutions may share — delete it in Power Apps (Solutions → Publishers) once nothing uses it\n",
+  "stderr": "\n▶ app\n  [1/12] ✓ app module \"Oracle Projects\" (1 deleted)\n\n▶ pages\n  [2/12] ⊘ generative pages proven for this app (not found)\n\n▶ views\n  [3/12] ✓ reset default views for contoso_task (drop parent lookups) (1 deleted)\n  [4/12] ✓ reset default views for contoso_milestone (drop parent lookups) (1 deleted)\n\n▶ relationships\n  [5/12] ✓ relationship contoso_project_contoso_task (1 deleted)\n  [6/12] ✓ relationship contoso_project_contoso_milestone (1 deleted)\n\n▶ tables\n  [7/12] ✓ table contoso_milestone (1 deleted)\n  [8/12] ✓ table contoso_task (1 deleted)\n  [9/12] ✓ table contoso_project (1 deleted)\n\n▶ web-resources\n  [10/12] ✓ web resource contoso_oracleprojects_icon (generated app icon) (1 deleted)\n\n▶ solution\n  [11/12] ✓ solution ContosoOracle (1 deleted)\n\n▶ web-resources\n  [12/12] ✓ web resource contoso_oracleprojects_pagemanifest (page manifest) (1 deleted)\n\n✓ teardown complete — 11 deleted, 1 not found, 0 failed (12 steps)\n▸ the publisher with prefix 'contoso' is kept: teardown never deletes a publisher, which other solutions may share — delete it in Power Apps (Solutions → Publishers) once nothing uses it\n",
   "status": 0,
   "signal": null,
   "workspace": null,

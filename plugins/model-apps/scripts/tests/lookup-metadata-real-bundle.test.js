@@ -98,7 +98,8 @@ for (const target of [null, true, false, ['contact']]) {
     const lookupTargets = TARGETS.map((entry) => (
       entry.LogicalName === 'customerid' ? { ...entry, Targets: ['account', target] } : entry));
     await assert.rejects(readLookups(ENV, { tables: ['opportunity'] }, transport({ lookupTargets })),
-      (err) => err.code === 'LOOKUP_METADATA_INCOMPLETE' && /customerid/.test(err.message));
+      // The SDK refuses the malformed target itself and names its place in the read (`attributes[0].targets[1]`), not the column.
+      (err) => err.code === 'LOOKUP_METADATA_INCOMPLETE' && /attributes\[\d+\]\.targets\[\d+\]/.test(err.message));
   });
 }
 
@@ -112,16 +113,18 @@ for (const name of [true, ['customerid']]) {
   });
 }
 
-test('REAL BUNDLE: a lookup attribute whose name is not a string fails discovery; a non-lookup one is ignored as before', async () => {
+test('REAL BUNDLE: an attribute whose name is not a string fails discovery, a lookup or not: the SDK refuses the read that holds it', async () => {
   const withExtra = (extra) => (body) => ({ ...body, Attributes: [...ATTRIBUTES, { ...ATTRIBUTES[1], ...extra }] });
   await assert.rejects(readLookups(ENV, { tables: ['opportunity'] }, transport({ main: withExtra({ LogicalName: true, AttributeType: 'Lookup', AttributeTypeName: { Value: 'LookupType' } }) })),
     (err) => err.code === 'LOOKUP_METADATA_INCOMPLETE');
-  const answer = await readLookups(ENV, { tables: ['opportunity'] }, transport({ main: withExtra({ LogicalName: true }) }));
-  assert.deepEqual(answer.tables[0].lookups.map((lookup) => lookup.column), ['customerid', 'ownerid']);
+  // The older SDK passed a non-lookup attribute with a non-string name through and discovery ignored it; the newer SDK checks every
+  // attribute of the read and refuses it whole, so no answer is built from a read it called malformed.
+  await assert.rejects(readLookups(ENV, { tables: ['opportunity'] }, transport({ main: withExtra({ LogicalName: true }) })),
+    (err) => err.code === 'LOOKUP_METADATA_INCOMPLETE' && /attributes\[\d+\]\.logicalName/.test(err.message));
 });
 
 for (const [field, value] of [['PrimaryIdAttribute', ['opportunityid']], ['LogicalName', ['opportunity']], ['LogicalName', true]]) {
-  test(`REAL BUNDLE: the SDK passes a non-string ${field} ${JSON.stringify(value)} through and discovery rejects it`, async () => {
+  test(`REAL BUNDLE: a non-string ${field} ${JSON.stringify(value)} fails discovery`, async () => {
     const main = (body) => ({ ...body, [field]: value });
     await assert.rejects(readLookups(ENV, { tables: ['opportunity'] }, transport({ main })), (err) => err.code === 'LOOKUP_METADATA_INCOMPLETE');
   });

@@ -524,7 +524,9 @@ test('theme pairs, real SDK: getAppTheme in a scope — every judged read placed
   const p = await pair(sdkTheme, { sdk: 'real' });
   assertParity(p);
   const [, cold, warm, state, def] = p.explicit.out;
-  assert.deepEqual([cold, warm], ['ok', 'ok']);
+  // The cold create meets the world's first-send 503 and is sent once: the newer SDK re-sends no write a 5xx answered (only a
+  // service-protection 429 that asks to wait), so it settles as that status; the warm one, a second send of POST accounts, is ok.
+  assert.deepEqual([cold, warm], ['status 503', 'ok']);
   // Six judged reads: the app, both definition pages, two app-setting reads, and RetrieveSetting (re-sent after its 503,
   // judged once). The create's EntityDefinitions metadata reads are not theme reads.
   assert.deepEqual(state, { appId: APP, writes: 2, reads: 6, incomplete: null });

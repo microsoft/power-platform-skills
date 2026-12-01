@@ -149,7 +149,7 @@ function acceptReference({ key, proof, ctx }) {
 //   GET /RetrieveProvisionedLanguages()  ->  { "RetrieveProvisionedLanguages": [1033, 1036] }
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveprovisionedlanguages
 // A Custom API's labels are localized: its row answers them in one language only, and the other languages' labels need message calls
-// the build does not make (it refuses a label edit on such an environment, CUSTOM_API_LABELS_UNSUPPORTED). They are never written by a
+// a download does not make (a build writes a label edit there in its own language only, CUSTOM_API_LABELS_UNSUPPORTED for a cleared one). They are never written by a
 // download and are named as withheld. A read that fails, or answers a list this cannot read, counts as several: unknown is not one.
 async function severalLanguages(ctx) {
   if (ctx.severalLanguages === undefined) {

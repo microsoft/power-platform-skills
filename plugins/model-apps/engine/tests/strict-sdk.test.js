@@ -207,7 +207,7 @@ test('the bridge keeps receivers, re-entry, iteration, callbacks and error ident
     throwBrand: true, throwMessage: 'sync', rejectBrand: true,
     promiseIsPromise: false, promiseAwaits: 7, // a thenable, not the engine realm's Promise: `await` works, `instanceof` does not
     errorIsError: false, // an SDK Error is not the engine realm's Error
-    arrayIsArray: true, arrayInstanceof: false, // the brand Array.isArray reads crosses; the prototype does not
+    arrayIsArray: true, arrayInstanceof: true, // the brand Array.isArray reads crosses, and a plain array's prototype maps to the engine's
     u16IsView: false, // only a Uint8Array is copied; any other typed array crosses as a plain proxy
     u8Native: true, u8Same: false, // a Uint8Array crosses as a fresh copy native to the engine realm, each time it is read
   });
@@ -324,7 +324,9 @@ test('planted: an array from the SDK realm has no own constructor in the engine 
     const theirs = a.map((x) => x * 3);
     return JSON.stringify([Object.getOwnPropertyDescriptor(a, 'constructor') === undefined, Object.hasOwn(a, 'constructor'), a.constructor === Array, mine instanceof Array, mine.join(), theirs instanceof Array, theirs.join()]);
   })`, { filename: 'bridge-array-probe.js', owner: 'engine' });
-  assert.deepStrictEqual(JSON.parse(probe(bridge.toInner(outer.evaluate('[1, 2]', { filename: 'sdk-array.js', owner: 'sdk' })))), [true, false, true, true, '2,4', false, '3,6']);
+  // `theirs` is still the SDK realm's array (a proxy); `instanceof Array` holds because a plain array's prototype is answered
+  // as the engine realm's Array.prototype (realm-bridge.js SUPPORTED SURFACE).
+  assert.deepStrictEqual(JSON.parse(probe(bridge.toInner(outer.evaluate('[1, 2]', { filename: 'sdk-array.js', owner: 'sdk' })))), [true, false, true, true, '2,4', true, '3,6']);
   assert.deepStrictEqual(realm.leaks(), []);
 });
 

@@ -70,9 +70,10 @@ function failFirstSend(sdk) {
   };
 }
 
-async function settle(wire, dir, rule, { observed = false, failLocally = false, ...extra } = {}) {
+async function settle(wire, dir, rule, { observed = false, failLocally = false, around = null, ...extra } = {}) {
   const p = await processOver(wire, dir, { observed });
   if (failLocally) failFirstSend(p.sdk);
+  if (around) around(p.sdk);
   const from = wire.log.length;
   try {
     const result = await settleDeclaredRule({ rule, ...p, catalog: catalogOf(rule), halt: managedStop, instanceUrl: ORIGIN, ...extra });
@@ -390,6 +391,8 @@ test('with the switch, an Active rule is edited as Draft, body, Active: three wr
     'GET workflows(<id>)?$select',
     'GET workflows(<id>)/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson',
     'GET EntityDefinitions(LogicalName=\'account\')/Attributes?$select',
+    // The build's own second read of the version: the SDK's prepared version is opaque, so the body is bracketed by two reads.
+    'GET workflows?$select',
     'GET workflows(<id>)?$select',
     'POST workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.UpdateProcessWithWfomJson',
     'GET workflows?$select',
@@ -413,6 +416,28 @@ test('with the switch, an Active rule is edited as Draft, body, Active: three wr
   assert.match(wire.row(id).wfom, /"C"/);
   const next = await settle(wire, dir, withCondition(RULE, 'C'), { opts: SWITCH });
   assert.equal(next.result.noop, true);
+});
+
+// The SDK's PushPreparation.version is opaque for every kind but a command bar: a held, possibly composite precondition that
+// two pushes sending the same If-Match can report differently. This SDK reports such a value while sending what it always sends.
+function opaqueVersions(sdk) {
+  const real = new WeakMap();
+  const prepare = sdk.preparePush.bind(sdk);
+  const push = sdk.pushPrepared.bind(sdk);
+  sdk.preparePush = async (...args) => {
+    const prep = await prepare(...args);
+    const shown = Object.freeze({ ...prep, version: prep.version ? `${prep.version};held=composite` : prep.version });
+    real.set(shown, prep);
+    return shown;
+  };
+  sdk.pushPrepared = async (prep, ...rest) => push(real.get(prep) || prep, ...rest);
+}
+
+test('with the switch, an edit never compares the SDK\'s opaque prepared version: its body carries the version the build read', async () => {
+  const { wire, dir } = await created();
+  const out = await settle(wire, dir, withCondition(RULE, 'C'), { opts: SWITCH, around: opaqueVersions });
+  assert.ifError(out.error);
+  assert.deepEqual(writesSince(wire, out.from).map(ifMatchOf), ['W/"2"', 'W/"3"', 'W/"4"']);
 });
 
 test('with the switch, a version that moves between the version read and the body read is rule-drift; nothing is sent', async () => {
@@ -715,7 +740,9 @@ test('an edit interrupted before its commit leaves the committed group as it was
 });
 
 const causeCategory = (err) => { for (let e = err; e; e = e.cause) if (e.category) return e.category; return null; };
-const ruleCopy = (dir, id) => [path.join(dir, 'sdk', 'business-rules', `${id}.json`), path.join(dir, 'sdk', '.metadata', 'business-rules', `${id}.meta.json`)];
+// The copy's own files: the row, its meta file and — kept by the newer SDK in a file of its own — the snapshot the server last returned.
+const ruleCopy = (dir, id) => [path.join(dir, 'sdk', 'business-rules', `${id}.json`), path.join(dir, 'sdk', '.metadata', 'business-rules', `${id}.meta.json`),
+  path.join(dir, 'sdk', '.metadata', 'business-rules', `${id}.baseline.json`)];
 
 test('a local copy with an edit no run sent stops every path before any request and is kept byte for byte', async () => {
   const fs = require('node:fs');
@@ -732,8 +759,11 @@ test('a local copy with an edit no run sent stops every path before any request 
     assert.deepEqual(wire.log.slice(out.from), [], 'no request at all');
     assert.deepEqual(fs.readFileSync(file), bytes, 'the local copy is kept');
   }
-  // The remedy the message names: delete only the copy's own two files; the binding store is untouched.
-  for (const f of ruleCopy(dir, id)) fs.rmSync(f, { force: true });
+  // The remedy the message names: delete only the copy's own three files; the binding store is untouched.
+  for (const f of ruleCopy(dir, id)) {
+    assert.ok(fs.existsSync(f), `the copy has ${path.basename(f)}`);
+    fs.rmSync(f);
+  }
   const next = await settle(wire, dir, RULE);
   assert.ifError(next.error);
   assert.equal(next.result.noop, true);

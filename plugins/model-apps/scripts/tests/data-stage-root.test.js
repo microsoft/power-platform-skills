@@ -304,11 +304,12 @@ test('data stage, cold, with protected configuration: the configuration scope an
   });
   assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH, ENV_VAR_CREATE, CUSTOM_API_CREATE,
     MEMBER(env, PARAMETER_ID, 'customapirequestparameter'), MEMBER(env, PROPERTY_ID, 'customapiresponseproperty'), SAMPLE_CREATE]);
-  assert.equal(run.reads, 70);
+  // 70 over the SDK before, +1: the custom API's create asks the environment's languages (`RetrieveProvisionedLanguages()`) for its labels.
+  assert.equal(run.reads, 71);
   assertToken(run);
   // Reach: the version write and the two items' writes and comparisons entered the configuration scope 5 times, the two creates
   // and the membership the managed-create gate 3 times.
-  assertStores(run, { configuration: [5, 9, 67], managedCreate: [3, 8, 144] });
+  assertStores(run, { configuration: [5, 9, 68], managedCreate: [3, 8, 146] });
   assert.deepEqual(inventory(env), { ...CONFIGURED(env), contacts: { [CONTACT_ID(1)]: SAMPLE_ROW } });
   assert.deepEqual(bindings(env), COMMITTED);
   assert.deepEqual(env.org.unexpected, []);
@@ -336,10 +337,11 @@ test('data stage, warm: a rerun in the same app folder sends only the sample row
   });
   // The sample row has no idempotency key, so today a rerun sends it again and the environment holds it twice.
   assert.deepEqual(writesWithoutToken(run), [SAMPLE_CREATE]);
-  assert.equal(run.reads, 52);
+  // 52 over the SDK before, +1: the custom API's comparison asks the environment's languages, as the cold run's create does.
+  assert.equal(run.reads, 53);
   assertToken(run);
   // Reach: each item is compared inside the configuration scope; with nothing to create the managed-create gate is read, never entered.
-  assertStores(run, { configuration: [4, 10, 43], managedCreate: [0, 0, 106] });
+  assertStores(run, { configuration: [4, 10, 44], managedCreate: [0, 0, 108] });
   assert.deepEqual(inventory(env), { ...CONFIGURED(env), contacts: { [CONTACT_ID(1)]: SAMPLE_ROW, [CONTACT_ID(2)]: SAMPLE_ROW } });
   // The binding store is left byte for byte as the cold run wrote it.
   assert.equal(bindingFile(env), store);

@@ -305,7 +305,10 @@ const PRIVATE_GETS = Object.freeze({
     prepareDraft: ["GET EntityDefinitions(LogicalName='new_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CDisplayName%2CIsCustomAttribute&$filter=LogicalName%20eq%20%27new_status%27%20or%20LogicalName%20eq%20%27new_notes%27"],
   },
   bpf: {
-    readBody: ['GET workflows(<id>)?$select=workflowid%2Cname%2Cuniquename%2Cdescription%2Cprimaryentity%2Cstatecode%2Cstatuscode%2Ccategory%2Ctype%2Cbusinessprocesstype%2Cprocessorder%2Cxaml%2Cclientdata'],
+    // A BPF's fetch also reads its process table's definition: whether it is a BPF table, and its privileges, from which the SDK
+    // answers the roles granted the flow.
+    readBody: ['GET workflows(<id>)?$select=workflowid%2Cname%2Cuniquename%2Cdescription%2Cprimaryentity%2Cstatecode%2Cstatuscode%2Ccategory%2Ctype%2Cbusinessprocesstype%2Cprocessorder%2Cxaml%2Cclientdata',
+      "GET EntityDefinitions(LogicalName='new_ticketprocess')?$select=LogicalName,IsBPFEntity,Privileges"],
     prepareDraft: ['GET organizations?$select=languagecode'],
   },
 });

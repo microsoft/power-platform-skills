@@ -289,20 +289,29 @@ test('the record is written before the create is sent, and a build killed before
   assert.equal(recorded(env), null);
 });
 
-test('a create whose answer was lost after it committed: the saved layer proves it, and that same run publishes and adds it', async () => {
+// The newer SDK answers a create whose answer was lost as final (lib/final-outcome-veto.js): it is sent once, and no publish of the
+// invocation ships the dashboard while the write is unreviewed. The saved layer still proves the create, so the record is kept as
+// created and the next run publishes and adds it, creating nothing.
+test('a create whose answer was lost after it committed: sent once, the saved layer proves it, its publish is withheld in that run, and the next run publishes and adds it', async () => {
   const env = environment();
   const fault = env.add('POST', isDashboardCreate, async (req) => { await env.org.request(req); return resetConnection(); });
   let atSettlement;
   const peek = env.add('GET', once(isSettlementRead), (req) => { atSettlement = recorded(env); return env.org.request(req); });
-  const first = okRun(await env.build(), 'the build');
+  const first = await env.build();
   fault.lift();
   peek.lift();
   const [id] = dashboardId(env.org);
   assert.equal(dashboardId(env.org).length, 1, 'one dashboard');
   assert.equal(atSettlement.state, 'unknown', 'a create whose answer was lost is unknown until its saved layer is read');
-  assert.equal(physicalCreates(env, 0).length, 1, 'one physical create: the client\'s retry is refused before it leaves');
-  assert.deepEqual([dashboardPublishes(env.org, first.mark).length, memberships(env.org, first.mark).length], [1, 1]);
-  assert.ok(dashboardPublishes(env.org, first.mark).every((r) => r.body.ParameterXml.includes(id)));
+  assert.equal(physicalCreates(env, 0).length, 1, 'one physical create: a write whose answer was lost is never sent again');
+  assert.match(first.error && first.error.message, new RegExp(`dashboard "Ops Overview" \\(${id}\\): its publish was not sent in this run \\(the publication barrier withheld it\\); its record is kept`));
+  assert.deepEqual([dashboardPublishes(env.org, first.mark).length, memberships(env.org, first.mark).length], [0, 0], 'nothing of it is published or added in that run');
+  assert.deepEqual([recorded(env).id, recorded(env).state, recorded(env).pub, recorded(env).mem], [id, 'created', 'owed', 'owed'], 'proven created, its publish and membership owed');
+  const second = okRun(await env.build(), 'the next build');
+  assert.equal(physicalCreates(env, second.seen).length, 0, 'nothing created again');
+  assert.deepEqual([dashboardPublishes(env.org, second.mark).length, memberships(env.org, second.mark).length], [1, 1]);
+  assert.ok(dashboardPublishes(env.org, second.mark).every((r) => r.body.ParameterXml.includes(id)));
+  assert.equal(dashboardId(env.org).length, 1);
   assert.equal(recorded(env), null);
 });
 

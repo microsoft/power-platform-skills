@@ -42,9 +42,9 @@ const { appUniqueName } = require('../../../engine/contract/app-unique-name.js')
 
 // The first release of the model-apps plugin that reads format 2, named in the notice as the version an earlier one must be updated to.
 // It is NOT the running version: every later release reads format 2 too, so "before <running version>" would be wrong from the next
-// release on. Set by the change that vendors an SDK bundle writing format 2, to the release that ships it; until then the notice names
-// no version (workspace-upgrade-format.test.js fails once the vendored bundle writes format 2 while this is unset).
-const FIRST_FORMAT_2_PLUGIN_VERSION = null;
+// release on. 2.30.0 is the release that vendored the first SDK bundle writing format 2 (workspace-upgrade-format.test.js holds it no
+// later than the running version).
+const FIRST_FORMAT_2_PLUGIN_VERSION = '2.30.0';
 
 const MANIFEST = 'manifest.json';
 const WORKSPACE_UPGRADE_BLOCKED = 'WORKSPACE_UPGRADE_BLOCKED';

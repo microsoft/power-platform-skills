@@ -1,18 +1,18 @@
 'use strict'; // @test area=build layer=root kind=transition
 // The app folder's workspace in the format an earlier version of the plugin wrote (format 1), met by this version
-// (host/node/workspace-upgrade.js). The folder is always one an earlier SDK really wrote: the kitchen-sink app built by TODAY's vendored
-// bundle — which writes format 1 — through the lifecycle harness, copied for each test. What is pinned:
-//   - the commands that only read the folder leave it byte for byte as it was, on either bundle: a dry run and --preview-push (the plan
-//     host), verify-model-app.js, a teardown preview and a download into the app folder;
+// (host/node/workspace-upgrade.js). The folder is one an earlier release really wrote: the kitchen-sink app as plugin 2.28.0 built it
+// on the SDK bundle that wrote format 1, kept byte for byte in fixtures/workspace-format-1 (its provenance.json says how it was made),
+// with every write that build sent, replayed here into a fresh organisation so the commands that read the environment meet the app the
+// folder describes. A copy is made for each test. What is pinned:
+//   - the commands that only read the folder leave it byte for byte as it was: a dry run and --preview-push (the plan host),
+//     verify-model-app.js, a teardown preview and a download into the app folder;
 //   - a build with --apply (the engine host, host/build-root-bases.js) upgrades it once, says so once, and is otherwise the build it was;
-//     on a bundle that writes format 1 nothing is said and nothing changes;
-//   - an upgrade stopped part way is finished by the next build, and the earlier bundle then refuses the folder, writing nothing;
+//   - an upgrade stopped part way is finished by the next build, which says nothing more;
 //   - the build refuses to upgrade a folder that holds anything it cannot show to be this app's, and changes nothing;
 //   - a record the SDK will not upgrade, and a folder in a newer format, are halts that say so and change nothing;
 //   - a read-only command's store keeps the SDK's upgrade in memory.
-// The cases that need an SDK that upgrades run wherever the loaded bundle writes format 2 — the trial lane (helpers/trial-bundle-preload.js)
-// today — and say why they are skipped anywhere else. That is asked of the bundle, never of an environment variable, so once the vendored
-// bundle itself writes format 2 they run on every run, and fail at the fixture until it is a folder an earlier bundle wrote.
+// What 2.28.0 does with the upgraded folder is that release's own; this version's halt for a folder newer than it reads is pinned below,
+// with format 99.
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert');
@@ -23,10 +23,8 @@ const path = require('node:path');
 const { makeOrg, ENVIRONMENT } = require('./helpers/route-oracle-org.js');
 const { engineEntryOver } = require('./helpers/engine-entry-route.js');
 const capture = require('./helpers/build-command-capture.js');
-const { loadCli } = require('./helpers/cli-harness.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { pastTransientRefusal } = require('./helpers/transient-fs.js');
-const { today, skipWithoutTrial } = require('./helpers/push-result-bundles.js');
 const { kitchenSinkSpec, createLifecycleHarness, seedForeignWork, appUniqueName } = require('./helpers/lifecycle-harness.js');
 const loadedSdk = require('../lib/maker-sdk.js');
 const { buildLockName } = require('../lib/app-operation-lease.js');
@@ -34,7 +32,6 @@ const { pluginVersion } = require('../lib/app-spec.js');
 const { readOnlyWorkspaceStorage, WORKSPACE_PROBE_READ_ONLY } = require('../lib/workspace-binding.js');
 const { overlayStorage, announcingStorage, FIRST_FORMAT_2_PLUGIN_VERSION } = require('../host/node/workspace-upgrade.js');
 
-const scriptsDir = path.join(__dirname, '..');
 const OWN = appUniqueName(kitchenSinkSpec());
 
 function inertClient(requests = []) {
@@ -56,59 +53,54 @@ function treeOf(dir) {
 }
 const manifestOf = (app) => JSON.parse(fs.readFileSync(path.join(app.workspace, 'manifest.json'), 'utf8'));
 
-// The bundles a run can be made with: the one the process loads (the trial one in the lane) or today's, side by side.
-const BUNDLES = {
-  loaded: () => loadedSdk,
-  today: () => ({ ...loadedSdk, createMakerSdk: loadedSdk.withVendoredCompiler(today().createMakerSdk), createNodeWorkspaceStorage: today().node.createNodeWorkspaceStorage }),
-};
-
-// Which format `bundle` writes: the manifest it makes for a folder that holds no workspace yet. Neither SDK says so any other way.
-const formats = new Map();
-function formatWritten(bundle) {
-  if (!formats.has(bundle)) {
-    formats.set(bundle, (async () => {
-      const { createMakerSdk, createNodeWorkspaceStorage } = BUNDLES[bundle]();
-      const dir = makeTempDir('ws-format-');
-      const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: ENVIRONMENT, httpClient: inertClient() });
-      try {
-        await sdk.initWorkspace();
-      } finally {
-        if (typeof sdk.dispose === 'function') sdk.dispose();
-      }
-      return JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).schemaVersion;
-    })());
-  }
-  return formats.get(bundle);
-}
-// Whether this case can run: the loaded bundle upgrades a format-1 folder. Skipped, saying why, only where it writes format 1.
-async function upgrades(t) {
-  if (await formatWritten('loaded') >= 2) return true;
-  t.skip('the loaded bundle writes format 1, so nothing upgrades: this case runs where it writes format 2 (the trial lane)');
-  return false;
+// Which format the loaded bundle writes: the manifest it makes for a folder that holds no workspace yet. The SDK says so no other way.
+let formatLoaded;
+function formatWritten() {
+  formatLoaded ??= (async () => {
+    const dir = makeTempDir('ws-format-');
+    const sdk = loadedSdk.createMakerSdk({ workspaceStorage: loadedSdk.createNodeWorkspaceStorage(dir), instanceUrl: ENVIRONMENT, httpClient: inertClient() });
+    try {
+      await sdk.initWorkspace();
+    } finally {
+      if (typeof sdk.dispose === 'function') sdk.dispose();
+    }
+    return JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).schemaVersion;
+  })();
+  return formatLoaded;
 }
 
-// The kitchen-sink app built once by today's bundle, then a copy of its app folder per test, with the spec beside it as app-spec.json.
-// The organisation it was built in stays, for the commands that read it (verify, the teardown preview, the download).
+// The committed folder an earlier release wrote, its bytes checked against its provenance before anything reads it: a fixture
+// edited by hand, or rewritten by a checkout's line endings, would no longer be what that release wrote.
+const FIXTURE = path.join(__dirname, 'fixtures', 'workspace-format-1');
+const PROVENANCE = JSON.parse(fs.readFileSync(path.join(FIXTURE, 'provenance.json'), 'utf8'));
+const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+
+// The organisation the folder describes: the earlier build's writes, replayed in order, each answered as it was then. The ids the
+// organisation mints are numbered per process (helpers/route-oracle-org.js), so this must be the first organisation the process
+// makes — it is, the file's first test makes it — and a write answered otherwise than it was is a replay that went astray.
 let built;
 async function formatOneFolder() {
   if (!built) {
     built = (async () => {
       const org = makeOrg();
       await seedForeignWork(org);
-      const root = makeTempDir('ws-format1-');
-      const make = loadedSdk.withVendoredCompiler(today().createMakerSdk);
-      const harness = createLifecycleHarness(org, root, { createMakerSdk: (o) => make({ ...o, workspaceStorage: today().node.createNodeWorkspaceStorage(o.workspaceStorage.getRoot()) }) });
-      await harness.build(kitchenSinkSpec());
-      fs.writeFileSync(path.join(root, 'app', 'app-spec.json'), JSON.stringify(kitchenSinkSpec(), null, 2));
-      return { appDir: path.join(root, 'app'), org, harness };
+      const writes = JSON.parse(fs.readFileSync(path.join(FIXTURE, 'org-writes.json'), 'utf8'));
+      for (const [i, w] of writes.entries()) {
+        const body = w.body && typeof w.body === 'object' ? Buffer.from(w.body.base64, 'base64') : w.body;
+        const answer = await org.request({ method: w.method, url: w.url, headers: w.headers, body });
+        assert.strictEqual(answer && answer.statusCode, w.got, `write ${i} (${w.method} ${w.url}) was answered ${answer && answer.statusCode}, not ${w.got}: ${answer && answer.body}`);
+      }
+      assert.deepStrictEqual(org.unexpected, [], 'the organisation models every write the earlier build sent');
+      // The teardown preview and the download run on this plugin's own SDK, over the organisation the replay made.
+      const harness = createLifecycleHarness(org, makeTempDir('ws-format1-'));
+      return { appDir: path.join(FIXTURE, 'app'), org, harness };
     })();
   }
   const { appDir, org, harness } = await built;
   const dir = makeTempDir('ws-upgrade-');
   fs.cpSync(appDir, dir, { recursive: true });
   const app = { dir, org, harness, origin: org.origin, spec: path.join(dir, 'app-spec.json'), workspace: path.join(dir, '.maker-workspace') };
-  // Once today's bundle writes format 2 this folder is no longer format 1 and no case here would prove anything: each fails here instead.
-  assert.strictEqual(manifestOf(app).schemaVersion, 1, 'the fixture is not a format-1 folder: today\u2019s bundle writes format 2, so keep a folder an earlier bundle wrote beside this test and copy that');
+  assert.strictEqual(manifestOf(app).schemaVersion, 1, 'the fixture is a format-1 folder');
   return app;
 }
 
@@ -151,18 +143,28 @@ function openedTheFolder(run) {
   assert.match(run.output, /preflight safety check could not run/);
 }
 
-// host/build-root-bases.js makeBuildBases — the engine host's writer of the app folder — over `bundle`, opening `app`'s folder for `spec`.
-function basesOn(bundle) {
-  if (bundle === 'loaded') return require('../host/build-root-bases.js').makeBuildBases;
-  return loadCli(path.join(scriptsDir, 'host', 'build-root-bases.js'), { requires: { '../lib/maker-sdk.js': BUNDLES.today() } }).exports.makeBuildBases;
-}
-async function openWith(app, { bundle = 'loaded', spec = kitchenSinkSpec() } = {}) {
+// host/build-root-bases.js makeBuildBases — the engine host's writer of the app folder — opening `app`'s folder for `spec`.
+async function openWith(app, { spec = kitchenSinkSpec() } = {}) {
+  const { makeBuildBases } = require('../host/build-root-bases.js');
   return hearing(async () => {
-    (await basesOn(bundle)({ env: app.origin, spec, workspaceDir: app.workspace, persistent: true }, inertClient())).release();
+    (await makeBuildBases({ env: app.origin, spec, workspaceDir: app.workspace, persistent: true }, inertClient())).release();
   });
 }
 
-test('the fixture is a format-1 folder written by today\u2019s bundle', async () => {
+test('the fixture is the format-1 folder its provenance names, byte for byte, and the loaded bundle writes format 2', async () => {
+  const listed = {};
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else listed[path.relative(FIXTURE, full).split(path.sep).join('/')] = sha256(full);
+    }
+  };
+  walk(path.join(FIXTURE, 'app'));
+  listed['org-writes.json'] = sha256(path.join(FIXTURE, 'org-writes.json'));
+  assert.deepStrictEqual(listed, PROVENANCE.files);
+  assert.strictEqual(PROVENANCE.writer.workspaceFormat, 1);
+  assert.strictEqual(await formatWritten(), 2, 'the vendored bundle writes format 2, so a format-1 folder is one only an earlier release wrote');
   const app = await formatOneFolder();
   const manifest = manifestOf(app);
   assert.strictEqual(manifest.baselineMigration, undefined);
@@ -215,21 +217,7 @@ test('a download into the app folder leaves its format-1 workspace byte for byte
 
 // --- the writer -----------------------------------------------------------------------------------------
 
-test('the writer on today\u2019s bundle opens a format-1 folder as before: nothing is said, and it stays format 1', async (t) => {
-  const app = await formatOneFolder();
-  const opened = await openWith(app, { bundle: 'today' });
-  assert.ifError(opened.error);
-  assert.doesNotMatch(opened.said, NOTICE);
-  assert.strictEqual(manifestOf(app).schemaVersion, 1);
-  // Where the loaded bundle is today's, the same through the command line.
-  if (await formatWritten('loaded') >= 2) return;
-  const run = await runBuild(t, await formatOneFolder(), ['--apply']);
-  openedTheFolder(run);
-  assert.doesNotMatch(run.output, NOTICE);
-});
-
-test('a build with --apply upgrades a format-1 folder once and says so once; today\u2019s bundle then refuses it and writes nothing', async (t) => {
-  if (!(await upgrades(t))) return;
+test('a build with --apply upgrades a format-1 folder once and says so once', async (t) => {
   const app = await formatOneFolder();
   const first = await runBuild(t, app, ['--apply']);
   openedTheFolder(first);
@@ -242,17 +230,9 @@ test('a build with --apply upgrades a format-1 folder once and says so once; tod
   const again = await runBuild(t, app, ['--apply']);
   openedTheFolder(again);
   assert.doesNotMatch(again.output, NOTICE, 'an upgraded folder is not announced again');
-
-  const before = treeOf(app.workspace);
-  const old = await openWith(app, { bundle: 'today' });
-  assert.strictEqual(old.error && old.error.code, 'INCOMPATIBLE_WORKSPACE', old.error && old.error.stack);
-  assert.match(old.error.message, /newer version of the model-apps plugin has upgraded/);
-  assert.match(old.error.message, /Nothing in the folder was changed/);
-  assert.deepStrictEqual(treeOf(app.workspace), before, 'the earlier bundle writes nothing');
 });
 
 test('an upgrade stopped part way is finished by the next build, which says nothing more', async (t) => {
-  if (!(await upgrades(t))) return;
   const app = await formatOneFolder();
   const raw = loadedSdk.createNodeWorkspaceStorage(app.workspace);
   const killing = Object.create(raw);
@@ -288,8 +268,7 @@ const busyBuilds = {
 };
 for (const [what, plant] of Object.entries(busyBuilds)) {
   test(`a build with --apply refuses to upgrade a folder that holds ${what}, and changes nothing`, async (t) => {
-    if (!(await upgrades(t))) return;
-    const app = await formatOneFolder();
+      const app = await formatOneFolder();
     plant(app.workspace);
     const before = treeOf(app.workspace);
     const run = await runBuild(t, app, ['--apply']);
@@ -316,8 +295,7 @@ const busyFolders = {
 };
 for (const [what, { plant, spec }] of Object.entries(busyFolders)) {
   test(`the writer refuses to upgrade a folder that holds ${what}, and changes nothing`, async (t) => {
-    if (!(await upgrades(t))) return;
-    const app = await formatOneFolder();
+      const app = await formatOneFolder();
     plant(app.workspace);
     const before = treeOf(app.workspace);
     const opened = await openWith(app, spec ? { spec } : {});
@@ -328,7 +306,6 @@ for (const [what, { plant, spec }] of Object.entries(busyFolders)) {
 }
 
 test('this app\u2019s own lock, page create, dashboard journal and earlier dashboard record, and another app\u2019s settled ones, do not stop the upgrade', async (t) => {
-  if (!(await upgrades(t))) return;
   const app = await formatOneFolder();
   put(app.workspace, `page-ownership.pending.${HEX('b')}.json`, pageCreate(OWN.toLowerCase()));
   put(app.workspace, `dashboard-publication.${HEX('4')}.json`, journal(OWN, CREATED));
@@ -342,7 +319,6 @@ test('this app\u2019s own lock, page create, dashboard journal and earlier dashb
 });
 
 test('a record the SDK will not upgrade is a halt that says so and changes nothing', async (t) => {
-  if (!(await upgrades(t))) return;
   const corrupt = async () => {
     const app = await formatOneFolder();
     const metaDir = path.join(app.workspace, '.metadata', 'views');
@@ -365,23 +341,19 @@ test('a record the SDK will not upgrade is a halt that says so and changes nothi
   assert.match(opened.error.message, /missing or corrupt/, 'the writer\u2019s halt, not the SDK\u2019s own words');
 });
 
-for (const bundle of ['loaded', 'today']) {
-  test(`a folder in a newer format is a halt on the ${bundle} bundle that changes nothing`, async (t) => {
-    const app = await formatOneFolder();
-    fs.writeFileSync(path.join(app.workspace, 'manifest.json'), JSON.stringify({ ...manifestOf(app), schemaVersion: 99 }, null, 2));
-    const before = treeOf(app.workspace);
-    const opened = await openWith(app, { bundle });
-    assert.strictEqual(opened.error && opened.error.code, 'INCOMPATIBLE_WORKSPACE', opened.error && opened.error.stack);
-    assert.match(opened.error.message, /format 99/);
-    assert.match(opened.error.message, /Update the model-apps plugin/, 'the writer\u2019s halt, not the SDK\u2019s own words');
-    if (bundle === 'loaded') {
-      const run = await runBuild(t, app, ['--apply']);
-      assert.strictEqual(run.error && run.error.code, 'INCOMPATIBLE_WORKSPACE', run.output);
-      assert.match(run.error.message, /format 99/);
-    }
-    assert.deepStrictEqual(treeOf(app.workspace), before);
-  });
-}
+test('a folder in a newer format is a halt that changes nothing', async (t) => {
+  const app = await formatOneFolder();
+  fs.writeFileSync(path.join(app.workspace, 'manifest.json'), JSON.stringify({ ...manifestOf(app), schemaVersion: 99 }, null, 2));
+  const before = treeOf(app.workspace);
+  const opened = await openWith(app);
+  assert.strictEqual(opened.error && opened.error.code, 'INCOMPATIBLE_WORKSPACE', opened.error && opened.error.stack);
+  assert.match(opened.error.message, /format 99/);
+  assert.match(opened.error.message, /Update the model-apps plugin/, 'the writer\u2019s halt, not the SDK\u2019s own words');
+  const run = await runBuild(t, app, ['--apply']);
+  assert.strictEqual(run.error && run.error.code, 'INCOMPATIBLE_WORKSPACE', run.output);
+  assert.match(run.error.message, /format 99/);
+  assert.deepStrictEqual(treeOf(app.workspace), before);
+});
 
 // --- the writer's store, on its own -----------------------------------------------------------------------
 
@@ -402,7 +374,7 @@ test('a refused upgrade stays refused: the writer\u2019s store asks again on the
   assert.deepStrictEqual([writes, said], [[], []]);
 });
 
-test('the notice names the first plugin version that reads format 2, and no version at all until that version is set', async () => {
+test('the notice names the first plugin version that reads format 2', async () => {
   const ws = makeTempDir('ws-healthy-');
   const { writes, store } = diskStore();
   const said = [];
@@ -411,19 +383,13 @@ test('the notice names the first plugin version that reads format 2, and no vers
   await writer.writeTextAtomic(['manifest.json'], PENDING);
   assert.strictEqual(said.length, 1, 'said once');
   assert.strictEqual(writes.length, 2);
-  if (FIRST_FORMAT_2_PLUGIN_VERSION) {
-    assert.ok(said[0].includes(`before ${FIRST_FORMAT_2_PLUGIN_VERSION} cannot open`), said[0]);
-  } else {
-    assert.doesNotMatch(said[0], /before \d/, 'the running version is not the first one that reads format 2');
-    assert.match(said[0], /an earlier version of the model-apps plugin, which reads only the older format, cannot open the folder/);
-  }
+  assert.ok(said[0].includes(`before ${FIRST_FORMAT_2_PLUGIN_VERSION} cannot open`), said[0]);
 });
 
 // The first plugin version that reads format 2 is set by the change that vendors a bundle writing it. This fails from that change on
 // until it is set, and whenever it names a version later than the plugin's own (the notice would then send the maker to a release that
 // does not exist yet).
-test('once the vendored bundle writes format 2, the notice\u2019s first version is set and is no later than this plugin\u2019s', async () => {
-  if (await formatWritten('today') < 2) return;
+test('the notice\u2019s first version is set and is no later than this plugin\u2019s', async () => {
   assert.match(String(FIRST_FORMAT_2_PLUGIN_VERSION), /^\d+\.\d+\.\d+$/, 'set FIRST_FORMAT_2_PLUGIN_VERSION (host/node/workspace-upgrade.js) to the release that ships this bundle');
   const parts = (v) => v.split('.').map(Number);
   const [first, own] = [parts(FIRST_FORMAT_2_PLUGIN_VERSION), parts(pluginVersion())];
@@ -436,7 +402,6 @@ test('once the vendored bundle writes format 2, the notice\u2019s first version 
 const refuseLikeTheProbe = (calls) => (member, key) => { calls.push(`${member} ${[].concat(key).join('/')}`); return Promise.reject(Object.assign(new Error('read only'), { code: WORKSPACE_PROBE_READ_ONLY })); };
 
 test('a read-only store keeps the SDK\u2019s upgrade in memory: the folder reads as upgraded, the disk is unchanged', async (t) => {
-  if (!(await upgrades(t))) return;
   const app = await formatOneFolder();
   const before = treeOf(app.workspace);
   const make = (store) => loadedSdk.createMakerSdk({ workspaceStorage: store, instanceUrl: app.origin, httpClient: inertClient() });
@@ -515,10 +480,4 @@ test('the read-only store finishes an upgrade the disk holds as begun, in memory
   assert.strictEqual(await overlay.readText(['.metadata', 'views', 'a.baseline.json']), 'base');
   assert.deepStrictEqual(calls, []);
   assert.strictEqual(overlay.exists, undefined, 'a member the store does not have is not made up');
-});
-
-// The lane is where the upgrade cases run today: one whose preload did not take would skip every one of them, saying only why.
-test('the trial lane loads a bundle that writes format 2', { skip: skipWithoutTrial() }, async () => {
-  assert.strictEqual(await formatWritten('loaded'), 2);
-  assert.strictEqual(await formatWritten('today'), 1, 'today\u2019s bundle still writes format 1 beside it');
 });

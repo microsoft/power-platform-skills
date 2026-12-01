@@ -1,0 +1,3 @@
+# A workspace an earlier plugin wrote, and the writes its build sent: their bytes are the fixture (see provenance.json), so Git
+# must not rewrite their line endings on Windows checkouts.
+* -text
