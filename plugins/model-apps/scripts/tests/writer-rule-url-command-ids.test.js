@@ -184,3 +184,57 @@ test('command control ids are drawn one per control, depth first, as the release
   assert.throws(() => commands.commandDef('new_t', MISSING, {}), (err) => err instanceof Error && err.message === MISSING_WORDS);
   assert.strictEqual(counter.draws, 2);
 });
+
+// Through the writer's entropy port the ids are the port's, drawn in the same order and number, and node:crypto is not drawn at all.
+function counterPorts() {
+  const port = { draws: 0 };
+  port.ports = { entropy: { uuid: () => id(++port.draws), bytes: () => new Uint8Array(0) } };
+  return port;
+}
+
+test('through the entropy port, command ids are the port\'s, drawn as the released code drew them', () => {
+  const { counter, commands } = loadCommandsWithCounter();
+  const sequence = counterPorts();
+  assert.deepStrictEqual(commands.commandDef('new_t', COMMANDS, { 'x.js': 'wr-1' }, sequence.ports), COMMANDS_DEF);
+  assert.strictEqual(sequence.draws, 10);
+  sequence.draws = 0;
+  assert.throws(() => commands.commandDef('new_t', MISSING, {}, sequence.ports), (err) => err instanceof Error && err.message === MISSING_WORDS);
+  assert.strictEqual(sequence.draws, 2);
+  assert.strictEqual(counter.draws, 0, 'node:crypto is not drawn when the port is given');
+});
+
+// A port set without a callable entropy.uuid is the host's mistake: refused by name before any id is drawn, from either source.
+test('a port set without entropy.uuid is refused with PORT_MISSING before any id is drawn', () => {
+  const { counter, commands } = loadCommandsWithCounter();
+  const drawn = { n: 0 };
+  for (const [what, ports] of [['null', null], ['no entropy', {}], ['entropy without uuid', { entropy: { bytes: () => { drawn.n += 1; } } }], ['uuid not a function', { entropy: { uuid: 'x' } }]]) {
+    assert.throws(() => commands.commandDef('new_t', COMMANDS, { 'x.js': 'wr-1' }, ports), (err) => err instanceof TypeError && err.code === 'PORT_MISSING' && err.ports.join() === 'entropy.uuid', what);
+  }
+  assert.strictEqual(counter.draws, 0);
+  assert.strictEqual(drawn.n, 0);
+});
+
+// The phase hands the writer's captured ports to the definition: a new command bar gets its ids from callInputs.ports.entropy.
+test('the commands phase draws a new command bar\'s ids from the writer\'s entropy port', async () => {
+  const { counter, commands } = loadCommandsWithCounter();
+  const sequence = counterPorts();
+  const created = [];
+  const callInputs = {
+    spec: { commands: [{ entity: 'new_t', label: 'Go' }, { entity: 'new_t', label: 'Menu', type: 'FlyoutAnchor', children: [{ label: 'One' }] }] },
+    opts: { warn: () => {} },
+    provision: {
+      resolveArtifact: async () => [],
+      createArtifact: async (kind, def) => { created.push([kind, def]); return { id: 'art-1' }; },
+      pushArtifact: async () => ({ id: 'cmd-1', type: 'command', saved: true }),
+    },
+    ports: Object.freeze(sequence.ports),
+  };
+  const result = { created: { webResources: {}, commands: {} } };
+  const runner = { run: async (_phase, _label, fn) => fn(), skip: () => assert.fail('nothing is skipped') };
+  await commands.commandsPhase(callInputs, { runner, result, featureCtx: {}, settleFeatureResult: () => ({ ok: true }), commandStateRun: null });
+  assert.deepStrictEqual(created.map(([kind, def]) => [kind, def.commandBars[0].groups[0].controls.map((c) => [c.label, c.id, (c.children || []).map((ch) => [ch.label, ch.id])])]),
+    [['command', [['Go', id(1), []], ['Menu', id(2), [['One', id(3)]]]]]]);
+  assert.strictEqual(sequence.draws, 3);
+  assert.strictEqual(counter.draws, 0);
+  assert.strictEqual(result.created.commands.new_t, 'cmd-1');
+});
