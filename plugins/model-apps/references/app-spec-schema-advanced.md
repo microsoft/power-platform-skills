@@ -1558,7 +1558,10 @@ the field builds exactly as before.
   The refusal reads: "This protected Custom API change is not a supported single request or create-only
   changeset. No service changes were sent by this build. Separate supported non-removing single-request
   edits across builds, or make the change outside the plugin. Removals require maintenance outside the
-  plugin." Every write names the row's exact id and its current version (`If-Match`). A change of
+  plugin." On an environment with more than one language, a label edit (a display name or description)
+  is written as the row's update plus one `SetLocLabels` call per label, in one change set, and is made
+  as on a one-language environment; a label cleared to nothing there stops with
+  `CUSTOM_API_LABELS_UNSUPPORTED` before anything is sent. Every write names the row's exact id and its current version (`If-Match`). A change of
   `isPrivate` still needs `--authorize`. An implementation registered outside the plugin (the API's
   plug-in type) is kept: no write sends it, and an edit is complete only while the row still holds the
   implementation it was planned over. One replaced or removed while the edit is written leaves the edit
