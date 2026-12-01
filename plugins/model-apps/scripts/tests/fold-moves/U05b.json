@@ -4,5 +4,11 @@
       "scripts/lib/managed/managed-restore-report.js",
       "engine/managed/managed-restore-report.js"
     ]
-  ]
+  ],
+  "splits": {
+    "scripts/lib/managed-restore-report.js": [
+      "engine/managed/managed-restore-report.js",
+      "scripts/lib/managed-restore-report.js"
+    ]
+  }
 }
