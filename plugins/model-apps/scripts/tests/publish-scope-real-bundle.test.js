@@ -22,6 +22,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
+const { writerSource } = require('./helpers/fresh-writer.js');
 const { buildModelApp } = require('../build-model-app.js');
 const { validateAppSpec } = require('../lib/app-spec.js');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
@@ -1168,8 +1169,9 @@ for (const [what, damaged] of [
 // edit that calls the SDK for the app directly — a new path, say — cannot skip it. This reads the engine's source, because that is where a new path would be written.
 // (The request is made once for what it names, so a run in which the app step has made it cannot show that a LATER writer forgot to ask: this is what shows it.)
 test('sdk-build.js reaches the SDK for the app only through appWriters, and each writer sends the request before its first write of the app', () => {
-  // A checkout may give the file CRLF line endings; every pattern below is written for LF.
-  const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'sdk-build.js'), 'utf8').replace(/\r\n/g, '\n');
+  // The engine is the build writer: the facade and every part it was cut into (lib/build-writer/), with LF line endings (a checkout may
+  // give CRLF; every pattern below is written for LF). "Anywhere else in the engine" is then any part, a new one included.
+  const source = writerSource().text;
   // Code only: a comment may name what it explains.
   const code = source.split('\n').map((line) => line.replace(/^\s*\/\/.*$/, '').replace(/\s\/\/\s.*$/, '')).join('\n');
   const begin = code.indexOf('const appWriters = {');
@@ -1224,7 +1226,7 @@ test('sdk-build.js reaches the SDK for the app only through appWriters, and each
 // The two places where a build used to send the same managed table publish twice with nothing saved between, and now sends it once. Each is safe only because nothing can run
 // between the ask that is dropped (or handed on) and the request that makes it: no write, no callback, no other request. That is a property of the code's shape, which no loopback
 // run can break (there is no hook between the two), so these read the source and fail the moment anything is scheduled into either gap.
-const engineCode = () => fs.readFileSync(path.join(__dirname, '..', 'lib', 'sdk-build.js'), 'utf8').replace(/\r\n/g, '\n')
+const engineCode = () => writerSource().text
   .split('\n').map((line) => line.replace(/^\s*\/\/.*$/, '').replace(/\s\/\/\s.*$/, '')).join('\n');
 // The end of the block whose '{' is at 'open': braces balance in this code (strings and templates included).
 const blockEnd = (code, open) => {
@@ -1289,7 +1291,9 @@ test('a new app the app step creates is published ahead of by one request, its c
   const writer = code.slice(code.indexOf('{', writerAt), blockEnd(code, code.indexOf('{', writerAt)));
   const created = writer.indexOf('provision.createArtifact(');
   assert.ok(created > 0 && /^\{\s*await publishTablesBeforeApp\(undefined, \{[^;]*, carriesStepAsk \}\);/.test(writer), 'the writer starts with the request, and hands it the step\u2019s ask');
-  assert.deepEqual([...new Set(callsIn(writer.slice(0, created)))].sort(), ['appWriteTables', 'publishTablesBeforeApp', 'resolvedMainForms'], 'and nothing but the request (and the tables it asks the app\u2019s write for) runs before the app\u2019s create');
+  // resolvedMainForms and chartsToPublish (below) were the build function's own variables; the split moved them onto its one `run` object, so
+  // the same callee is spelled `run.<name>`.
+  assert.deepEqual([...new Set(callsIn(writer.slice(0, created)))].sort(), ['appWriteTables', 'publishTablesBeforeApp', 'run.resolvedMainForms'], 'and nothing but the request (and the tables it asks the app\u2019s write for) runs before the app\u2019s create');
 });
 
 test('the publish phase\u2019s managed table publish, with an app to publish, is sent once, inside the request before the app and after its saves: nothing runs between the ask and that request, and a hold it makes still withholds the app', () => {
@@ -1326,7 +1330,7 @@ test('the publish phase\u2019s managed table publish, with an app to publish, is
   const fallbackBody = fn.slice(fallbackOpen, blockEnd(fn, fallbackOpen));
   assert.ok(/return undefined;\s*\}$/.test(fallbackBody), 'which returns');
   const requestGap = withoutDefinitions(fn.slice(checked + 'await checkApp();'.length, ifAt) + fn.slice(fallbackOpen + fallbackBody.length, rawFlush));
-  const PURE_REQUEST = new Set(['readHoldings', 'owed.barrier.allowTables', 'appAdded.add', 'preAppTables', 'chartsToPublish.keys', 'commandStateObserver.declaredTables', 'Set', '\u2026.sort']);
+  const PURE_REQUEST = new Set(['readHoldings', 'owed.barrier.allowTables', 'appAdded.add', 'preAppTables', 'run.chartsToPublish.keys', 'commandStateObserver.declaredTables', 'Set', '\u2026.sort']);
   assert.deepEqual(callsIn(requestGap).filter((callee) => !PURE_REQUEST.has(callee)), [], 'nothing but the holdings read, the barrier\u2019s list and pure code runs between the app check and the flush');
   assert.deepEqual(requestGap.match(/\bawait\s+[\w$.]+/g), ['await readHoldings'], 'and the holdings read is the only thing awaited there');
   // The ask's sender marks it taken, keeps its answer, and a table it withholds checks the app again: a hold the first check could not see.

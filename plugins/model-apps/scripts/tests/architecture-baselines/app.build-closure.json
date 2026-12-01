@@ -64,6 +64,7 @@
     "scripts/verify-model-app.js"
   ],
   "constants": [
+    "scripts/host/ambient-context.js",
     "scripts/host/engine-build-deps.js",
     "scripts/lib/changed-only-flow.js",
     "scripts/lib/command-state-read.js",

@@ -130,7 +130,8 @@ test('the build never asks for a draft placement: only the page CLI (scripts/gen
   }
   assert.deepStrictEqual(drafting.sort(), ['genpage-upload.js', 'genpage.js'].sort(), 'add-to-app --draft and upload --draft are the placements that ask for a draft');
 
-  const build = withoutComments(fs.readFileSync(path.join(SCRIPTS_DIR, 'lib', 'sdk-build.js'), 'utf8'));
+  // The build is the writer: the facade lib/sdk-build.js and the parts it was cut into (lib/build-writer/), read whole.
+  const build = withoutComments(require('./helpers/fresh-writer.js').writerSource().text);
   const placements = callsIn(build, 'placeInApp');
   assert.strictEqual(placements.length, 1, 'the build places through one call (appWriters.placeViews)');
   assert.match(placements[0], /\bbeforeAppWrite\s*:/, 'the build always hands over beforeAppWrite');

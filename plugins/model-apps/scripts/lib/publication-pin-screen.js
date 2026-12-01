@@ -169,4 +169,19 @@ function screenPinnedBatch(pin, text, contentType) {
 const isReadMethod = (method) => READ_METHODS.has(method);
 const isBatchPath = (path) => BATCH_ENDPOINT.test(path);
 
-module.exports = { isReadMethod, isBatchPath, pinPathOf, headerValue, screenPinnedWrite, screenPinnedBatch, answerTo };
+// A request's path and its body as text, as the barrier reads them (lib/publication-barrier.js screenPublish, isPublish).
+function pathnameOf(url) {
+  try {
+    return new URL(String(url)).pathname;
+  } catch {
+    return String(url || '');
+  }
+}
+
+function bodyText(body) {
+  if (typeof body === 'string') return body;
+  if (Buffer.isBuffer(body)) return body.toString('utf8');
+  return body == null ? '' : null;
+}
+
+module.exports = { isReadMethod, isBatchPath, pinPathOf, headerValue, screenPinnedWrite, screenPinnedBatch, answerTo, pathnameOf, bodyText };

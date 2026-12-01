@@ -14,7 +14,11 @@ function callClock(trace) {
   return (event) => trace.push([event, turn]);
 }
 
+// The writer (lib/sdk-build.js and the modules it was cut into) binds its dependencies at load in every part, so a fresh writer is the whole
+// writer loaded again (helpers/fresh-writer.js): a fresh facade alone would hand back the parts as first loaded.
 function fresh(file, during = (exports) => exports) {
+  const writer = require('./fresh-writer.js');
+  if (writer.writerFiles().includes(file)) return writer.loadWriterFresh(file, { during });
   const previous = require.cache[file];
   delete require.cache[file];
   try { return during(require(file)); } finally {
@@ -73,14 +77,27 @@ function reachId(id) {
 // `https://contoso.crm.dynamics.com/api/data/v9.0/duplicaterules`.
 const routeOf = (s) => `${s.method} ${String(s.url).replace(/^https?:\/\/[^/]+\/api\/data\/v9\.\d+/, '')}`;
 const frameOf = ([file, fn]) => `${file}#${fn}`;
+const fileOf = (frame) => frame.split('#')[0];
+// A recorded file is the one a marker names, or — only while the fold is relaxed (helpers/fold-switch.js) — the file a FOLD_SPLITS part was
+// cut out of: a recording made before lib/sdk-build.js was cut into lib/build-writer/ names the facade for a frame a marker now names by its
+// part. Read through the fold (record-route-oracle.js readFixture), that facade path arrives as '<split:scripts/lib/sdk-build.js>' (the
+// split recorded in fold-moves/U03.json), so both spellings of the origin are the same file. The function must still be the same. The
+// integrator's strict run (MODEL_APPS_FOLD_STRICT=1) compares exactly, against recordings made after the cut.
+const fold = require('./fold-switch.js');
+const sameFile = (recorded, wanted) => {
+  if (recorded === wanted) return true;
+  const origin = fold.relaxed() ? fold.foldSplitOrigin(wanted, true) : null;
+  return origin !== null && (recorded === origin || recorded === `<split:${origin}>`);
+};
+const sameFrame = (recorded, wanted) => recorded === wanted
+  || (recorded.slice(recorded.indexOf('#')) === wanted.slice(wanted.indexOf('#')) && sameFile(fileOf(recorded), fileOf(wanted)));
 // `want` (frame strings, innermost first) appears in `frames` in that order, not necessarily adjacent: e.g.
 // ['scripts/lib/configuration-create-writer.js#sendCompiledRow', 'scripts/lib/configuration-create-writer.js#publishNewRuleOnce'].
 function framesInclude(frames, want) {
   let i = 0;
-  for (const f of (frames || []).map(frameOf)) if (i < want.length && f === want[i]) i += 1;
+  for (const f of (frames || []).map(frameOf)) if (i < want.length && sameFrame(f, want[i])) i += 1;
   return i === want.length;
 }
-const fileOf = (frame) => frame.split('#')[0];
 
 /**
  * The one causal exchange a route-oracle recording shows for a reach marker, or a thrown Error naming what is missing.
@@ -123,13 +140,13 @@ function exchangeOf(lines, marker, { source } = {}) {
   const scopeMatches = (r, w) => {
     if (!r.at.endsWith(w.at) || (w.by && !framesInclude(r.by, w.by))) return false;
     const caller = reaches.get(r.within)?.createdBy?.[0];
-    return !marker.within || (caller && frameOf(caller) === marker.within);
+    return !marker.within || (caller && sameFrame(frameOf(caller), marker.within));
   };
   if (w.halt) {
     const scopes = [...reaches.values()].filter((r) => scopeMatches(r, w.scope));
     if (scopes.length !== 1) fail(`${scopes.length} scopes at ${w.scope.at}`);
     const [scope] = scopes;
-    if (!scope.at.startsWith(producerFile) && fileOf(frameOf(scope.by[0])) !== producerFile) fail(`the halting scope ${scope.at} is not ${producerFile}`);
+    if (!scope.at.startsWith(producerFile) && !sameFile(fileOf(frameOf(scope.by[0])), producerFile)) fail(`the halting scope ${scope.at} is not ${producerFile}`);
     const end = ends.get(scope.n);
     if (!end || end.outcome !== 'threw' || end.code !== w.halt) fail(`scope ${scope.at} did not throw ${w.halt}`);
     const from = lines.indexOf(scope);
