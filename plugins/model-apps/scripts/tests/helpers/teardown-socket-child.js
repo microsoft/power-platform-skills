@@ -114,7 +114,7 @@ for (const [name, mod] of [['net', require('node:net')], ['tls', require('node:t
   }
 }
 // Each token the run asks the Azure CLI for (`az account get-access-token …`, lib/dataverse-auth.js and
-// lib/engine-node-tokens.js), written down where it happens among the requests: the liveness facts read re-authentication
+// host/node/engine-node-tokens.js), written down where it happens among the requests: the liveness facts read re-authentication
 // between two sends from it. Patched before any plugin module is loaded, as those modules destructure child_process at load.
 const childProcess = require('node:child_process');
 for (const fn of ['spawn', 'spawnSync', 'execFile', 'execFileSync']) {
@@ -137,7 +137,7 @@ let arrived = 0;
 function cancel() {
   const listeners = process.listenerCount('SIGINT');
   note({ ev: 'cancel', signal: 'SIGINT', handled: listeners > 0 });
-  // As a terminal delivers it: to the process's SIGINT listeners when it has any (lib/exit-cleanup.js then ends it as the platform
+  // As a terminal delivers it: to the process's SIGINT listeners when it has any (host/node/exit-cleanup.js then ends it as the platform
   // would), otherwise the platform's default ends the process at once (on Windows, where Node delivers a signal to itself by
   // terminating, exit status 1).
   if (listeners > 0) process.emit('SIGINT', 'SIGINT');

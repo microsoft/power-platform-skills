@@ -80,10 +80,15 @@ const frameOf = ([file, fn]) => `${file}#${fn}`;
 const fileOf = (frame) => frame.split('#')[0];
 // A recorded file is the one a marker names, or — only while the fold is relaxed (helpers/fold-switch.js) — the file a FOLD_SPLITS part was
 // cut out of: a recording made before lib/sdk-build.js was cut into lib/build-writer/ names the facade for a frame a marker now names by its
-// part. The function must still be the same. The integrator's strict run (MODEL_APPS_FOLD_STRICT=1) compares exactly, against recordings
-// made after the cut.
+// part. Read through the fold (record-route-oracle.js readFixture), that facade path arrives as '<split:scripts/lib/sdk-build.js>' (the
+// split recorded in fold-moves/U03.json), so both spellings of the origin are the same file. The function must still be the same. The
+// integrator's strict run (MODEL_APPS_FOLD_STRICT=1) compares exactly, against recordings made after the cut.
 const fold = require('./fold-switch.js');
-const sameFile = (recorded, wanted) => recorded === wanted || (fold.relaxed() && recorded === fold.foldSplitOrigin(wanted, true));
+const sameFile = (recorded, wanted) => {
+  if (recorded === wanted) return true;
+  const origin = fold.relaxed() ? fold.foldSplitOrigin(wanted, true) : null;
+  return origin !== null && (recorded === origin || recorded === `<split:${origin}>`);
+};
 const sameFrame = (recorded, wanted) => recorded === wanted
   || (recorded.slice(recorded.indexOf('#')) === wanted.slice(wanted.indexOf('#')) && sameFile(fileOf(recorded), fileOf(wanted)));
 // `want` (frame strings, innermost first) appears in `frames` in that order, not necessarily adjacent: e.g.

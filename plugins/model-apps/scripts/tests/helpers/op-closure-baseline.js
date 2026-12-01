@@ -186,17 +186,19 @@ function measureConstants(op, executed) {
   return [...found].sort();
 }
 
-// Read through the moves recorded during the fold (fold-switch.js), so a moved module is the same entry under its new path.
-const readBaseline = (op) => fold.renameDeep(JSON.parse(fs.readFileSync(baselinePath(op), 'utf8')));
+// While relaxed, read through the moves recorded during the fold (fold-switch.js), so a moved module is the same entry under its
+// new path; the strict run reads the baseline as committed (--integrate wrote the moves into it).
+const readBaseline = (op) => fold.baselineOf(JSON.parse(fs.readFileSync(baselinePath(op), 'utf8')));
 
 // null when the measurement equals the baseline; else what grew (fix the code) and what shrank (lower the baseline).
 // `allowBetter` (the fold switch): a module that no longer runs passes; one that newly runs still fails. `folding`: a Node
-// adapter the shared factory hands a split module's binding may newly run (fold-switch.js isFoldNodePort). `executed` (the operation's
-// recorded run closure): with `allowBetter`, a part of a module cut into a folder of its own (fold-switch.js foldSplitOrigin) is carried by
-// the split when that closure holds the file it was cut from — in either list, since data the old file kept to itself now crosses a module.
-function comparison(op, list, measured, recorded, { allowBetter = false, folding = fold.FOLD_IN_PROGRESS, executed = recorded } = {}) {
+// adapter the shared factory hands a split module's binding may newly run (fold-switch.js isFoldNodePort), never under the strict
+// variable, whatever `folding` says. `executed` (the operation's recorded run closure): with `allowBetter`, a part of a module cut into
+// a folder of its own (fold-switch.js foldSplitOrigin) is carried by the split when that closure holds the file it was cut from — in
+// either list, since data the old file kept to itself now crosses a module.
+function comparison(op, list, measured, recorded, { allowBetter = false, folding = fold.relaxed(), executed = recorded } = {}) {
   const carried = (m) => allowBetter && executed.includes(fold.foldSplitOrigin(m, folding));
-  const grew = measured.filter((m) => !recorded.includes(m) && !fold.isFoldNodePort(m, folding) && !carried(m));
+  const grew = measured.filter((m) => !recorded.includes(m) && !(folding && fold.isFoldNodePort(m)) && !carried(m));
   const shrank = recorded.filter((m) => !measured.includes(m));
   const lines = [];
   if (grew.length) {

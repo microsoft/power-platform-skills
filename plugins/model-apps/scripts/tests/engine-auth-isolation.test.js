@@ -1,6 +1,6 @@
 'use strict'; // @test area=hosts layer=root kind=behaviour
 // The engine's tokens and redaction belong to the engine INSTANCE and to the run, not to the process (engine/tokens.js,
-// engine/redaction.js, lib/engine-node-tokens.js). These runs go through the Node host and the REAL legacy HTTP client
+// engine/redaction.js, host/node/engine-node-tokens.js). These runs go through the Node host and the REAL legacy HTTP client
 // (lib/sdk-http-client.js createAzHttpClient) with a fake transport, so the Authorization header each environment receives is what
 // is asserted; the Azure CLI is a fake `exec`, its profile file a fake `readFile`, and the clock a number the test moves.
 //
@@ -10,7 +10,7 @@ const assert = require('node:assert');
 const path = require('node:path');
 
 const { createNodeEngine } = require('../host/engine-node-host.js');
-const { createAzTokenSource, legacyTokenGetter } = require('../lib/engine-node-tokens.js');
+const { createAzTokenSource, legacyTokenGetter } = require('../host/node/engine-node-tokens.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const auth = require('../lib/dataverse-auth.js');
 const { DEFAULT_REFRESH_BEFORE_MS } = require('../../engine/tokens.js');

@@ -18,7 +18,7 @@ const { acquireAppPagesLease } = require('./app-operation-lease.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { FORM_TYPE_CODE } = require('../../engine/contract/app-spec.js');
 const { PHASES, resolvePhases } = require('./stages.js');
-const { createAttemptState } = require('./attempt-state.js');
+const { createAttemptState } = require('../../engine/state/attempt-state.js');
 const { settleOwedLengths } = require('./entity-provision.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { compileFormIntent, formFieldLogicals } = require('../../engine/features/forms/artifact-intent.js');

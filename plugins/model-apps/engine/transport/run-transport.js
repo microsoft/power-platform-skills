@@ -154,7 +154,7 @@ function authorizationOf(headers) {
 // (legacy-request.js: the words the socket gave a failure, the header view and merge, the singleton reading, the answer limits,
 // the text and the bytes), the client's date reader for a Retry-After, `sleep(ms)`, the backoff wait of a caller's
 // own transport, and `describeTokenFailure(origin, kind)`, the words that client said for a token it could not get, from the kind
-// of failure the run's token source named (a slow Azure CLI, a missing one: lib/engine-node-tokens.js tokenFailureText), or null
+// of failure the run's token source named (a slow Azure CLI, a missing one: host/node/engine-node-tokens.js tokenFailureText), or null
 // for the client's own words. Every member is optional and read once, as own data; an unknown one is refused, so nothing is handed in unread.
 // How a throttle is waited out is not the reading's: it is each session's gated setting (openSession below), chosen per operation
 // and profile by the read policy (read-policy.js SESSION_SETTINGS), so one mechanism decides it.

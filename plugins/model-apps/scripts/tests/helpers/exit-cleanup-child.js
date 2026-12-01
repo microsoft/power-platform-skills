@@ -16,12 +16,12 @@
 //              is `self-removing` or `prepend-self-removing` takes itself off the list as soon as it is called.
 //     plain    registers no cleanup at all: the control, the process as it is when nothing of ours listens
 //     releaseFrom  `removeListener` | `newListener`: the program watches that notification of the process and releases the cleanup from it — the notification the cleanup causes when it is taken off the list and put back in
-//              front of a handler the program prepends (lib/exit-cleanup.js `keepFirst`) — and has it released by the time that prepend returns. The ready message says how many SIGINT listeners the process has then (`sigint`):
+//              front of a handler the program prepends (host/node/exit-cleanup.js `keepFirst`) — and has it released by the time that prepend returns. The ready message says how many SIGINT listeners the process has then (`sigint`):
 //              a released cleanup leaves none of its own
 //     ready    where the child says it is ready: a file, written whole by a rename. A child that has no IPC channel — one started in a console of its own — has no other way; with none given the
 //              message goes over the channel.
 const fs = require('node:fs');
-const { onProcessEnd } = require('../../lib/exit-cleanup.js');
+const { onProcessEnd } = require('../../host/node/exit-cleanup.js');
 
 const { marker, ending, owner, ready, plain, releaseFrom } = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 

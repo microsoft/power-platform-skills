@@ -6,7 +6,7 @@
 // lease's exclusive create-and-reclaim and reclaimed only from a build that is provably gone; and the build lease an apply holds outside it
 // (lib/app-operation-lease.js).
 const { applyWorkspaceOf } = require('../app-operation-lease.js');
-const { createAttemptState } = require('../attempt-state.js');
+const { createAttemptState } = require('../../../engine/state/attempt-state.js');
 const { requireSuccessfulPush } = require('../entity-provision.js');
 const { resolveMainForms } = require('../app-components.js');
 const { ensureSolutionComponent } = require('../../../engine/features/solution/membership.js');
