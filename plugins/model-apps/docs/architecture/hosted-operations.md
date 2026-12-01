@@ -15,9 +15,9 @@ can be enabled.
 | `app.verify` | yes | on | on | the engine |
 | `app.read` | yes | on | off | the engine, over the host's per-call ports |
 | `app.teardown.plan` | yes | on | off | the engine, over the host's per-call ports |
+| `app.teardown` | yes | on | off | the engine, over the host's environment and journal ports (the command line's `scripts/teardown-model-app.js --apply`) |
 | `app.build` | **no — policy only** | on | on | the command line's `scripts/build-model-app.js` |
 | `data.plan`, `data.add` | **no — policy only** | on | on | the command line's build (`--stage data`) |
-| `app.teardown` | **no — policy only** | on | off | the command line's `scripts/teardown-model-app.js --apply` |
 
 The callable names are the operations in `engine/operations/registry.js`. The policy-only names are
 `POLICY_ONLY_OPERATIONS` in `engine/contract/request-policy.js`. The engine refuses to load if a request

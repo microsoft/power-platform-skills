@@ -1692,7 +1692,16 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   FAILED PREVIEW (`dryRun: true`, `ok: false`, exit 1); there is no other plan to fall back to. The spawned command-line
   scenarios (`scripts/tests/teardown-plan-command-pairs.test.js`, and `scripts/tests/teardown-plan-command-records.test.js`
   where the page-ownership records are read) and the recorded cases hold it; the differences from the plan it replaced
-  are listed in `docs/architecture/guardrails.md`. `--apply` keeps the command line's own code.
+  are listed in `docs/architecture/guardrails.md`. **`--apply` is the engine's `app.teardown`**
+  (`engine/operations/app-teardown.js`, mutating; its hosting cell is off until a hosted apply is live-verified): the entry reads
+  its arguments through `engine/teardown/arguments.js` (typed refusals; the printing and exit tail stays `lib/teardown-arguments.js`)
+  and runs the operation through the Node host (`scripts/host/teardown-app-run.js`, `teardownHostOver` over the modules the entry
+  requires) on the same pipeline as the other operations. The operation's I/O is two ports read once: `environment` (the steps on the
+  host's SDK — `runTeardown`, now `engine/teardown/run.js` bound by `lib/sdk-teardown.js` —, the fence re-read, the printer, the
+  host's end under the lease) and `journal` (the build lease, the tombstone, its heartbeat and release, the configuration create
+  evidence, the folder a lease made), so a host can own the lease, the holds and the unresolved writes. Its output, requests and
+  files are the command line's, byte for byte (`scripts/tests/teardown-entry-golden.test.js`); a bare-V8 realm runs it with
+  in-memory ports to the same answer (`scripts/tests/teardown-op-hosted.test.js`).
   Best-effort continue (a failed step is recorded, teardown proceeds). A not-found (already-gone)
   error is never a failure, the table delete's **not-found-on-success** is tolerated (`tolerateNotFound`),
   and system/managed artifacts that cannot be deleted are recorded as `skipped` rather than failing.
