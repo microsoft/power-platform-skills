@@ -2,7 +2,7 @@
 // `--require`d into a child that runs the build command line, to see which build host the product's own selection chose and whether the
 // process read any build-route environment variable. It is passive: it chooses nothing and hands every answer back unchanged.
 //
-// THE SELECTION. host/build-host-select.js buildHostOf is wrapped as the module loads, before build-model-app.js destructures it; the
+// THE SELECTION. engine/build/host-select.js buildHostOf is wrapped as the module loads, before build-model-app.js destructures it; the
 // wrapper notes whether a host was named and what the real selection chose (or the code it threw). What it chose is read off the host it
 // returned: the selection is handed host factories that note what each made, and the route is the one whose host came back ('other' when
 // none did) — never assumed, so a selection that picked the plan host for an apply is seen as one.

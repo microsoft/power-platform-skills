@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=entry kind=behaviour
-// The build host is chosen once per invocation, at the entrance of runBuildCommand (host/build-host-select.js buildHostOf): an omitted host
+// The build host is chosen once per invocation, at the entrance of runBuildCommand (engine/build/host-select.js buildHostOf): an omitted host
 // is the engine host for an apply without a push preview and the plan host for a plan or a preview, a given one must be the engine host by
 // identity, and the engine host is told what EngineInput says and nothing an earlier host was handed (a captured transport, a runner, an
 // HTTP client factory). The engine identity a test drives in place of the production one is a test-loader fixture

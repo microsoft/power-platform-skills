@@ -3,7 +3,7 @@
 //
 // lib/configuration-protected.js reads a binding only through `instanceof Map` (clearsValue, childVerdict, valueOwed): anything
 // else reads as "no binding". The command reads deployment settings into Maps (configuration-artifacts.js readDeploymentBindings)
-// and hands those to the preflight itself; the engine route carries them to the root as frozen entry lists (build-host-select.js
+// and hands those to the preflight itself; the engine route carries them to the root as frozen entry lists (engine/build/host-select.js
 // engineInput), and the root's hookup cell rebuilds each list into a Map (build-protected-hookup.js lookupsOf) for the port a lease
 // selects. build-root-protected-hookup.test.js pins that the cell hands Maps; these tests hand what the cell made to a real port
 // over the fake config org, so bindings the port could not read would be seen as a value the build silently stopped sending.

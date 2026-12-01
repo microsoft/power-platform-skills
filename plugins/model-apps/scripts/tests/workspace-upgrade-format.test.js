@@ -118,7 +118,7 @@ async function hearing(fn) {
   }
 }
 
-// build-model-app.js from its real entry, main(), on the route the product selects for the invocation (host/build-host-select.js): an
+// build-model-app.js from its real entry, main(), on the route the product selects for the invocation (engine/build/host-select.js): an
 // --apply on the engine host, which opens the app folder's workspace through host/build-root-bases.js; a dry run or --preview-push on
 // the plan host. The environment answers every request 503, so a build the folder lets through stops at its first read of it.
 // Resolves with what the run ended with (`error`: the halt it threw, or { exitCode }) and every line it wrote to stderr.

@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=entry kind=pin
-// The build route a run takes is decided once, at the entrance of runBuildCommand (build-model-app.js, host/build-host-select.js), from
+// The build route a run takes is decided once, at the entrance of runBuildCommand (build-model-app.js, engine/build/host-select.js), from
 // the invocation alone: an apply without a push preview takes the engine route, a plan and a preview (no --apply) the plan host
 // (host/build-plan-host.js), and an apply asking for a push preview is refused before anything runs.
 // These tests drive the real entry over the build-command harness with the selection left to the product, as a maker's run has it. This

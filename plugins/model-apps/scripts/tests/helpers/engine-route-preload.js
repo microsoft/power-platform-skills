@@ -6,7 +6,7 @@
 // The route is the product's own selection, exactly as a maker's run has it: this preload never names a host or changes the
 // selection's input. Nothing else of the run is touched: no answer, socket, module or option is replaced.
 //
-// THE SELECTION. host/build-host-select.js buildHostOf is wrapped as the module loads, before build-model-app.js destructures it:
+// THE SELECTION. engine/build/host-select.js buildHostOf is wrapped as the module loads, before build-model-app.js destructures it:
 // the wrapper notes whether a host was named, then calls the real selection and
 // notes what it chose (or the code it threw), handing back its answer unchanged.
 //

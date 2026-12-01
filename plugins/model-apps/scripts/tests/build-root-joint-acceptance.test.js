@@ -40,7 +40,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const KV = '/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/rg/providers/Microsoft.KeyVault/vaults/vault-sample/secrets/key-sample';
 const VAR_SPEC = configSpec({ customApis: [], environmentVariables: [{ schemaName: 'contoso_Key', type: 'secret' }] });
 const deployment = (spec) => readDeploymentBindings((spec.environmentVariables || []).length ? { EnvironmentVariables: [{ SchemaName: 'contoso_Key', Value: KV }] } : {}, spec);
-// The carrier exactly as the command's engine input makes it from the maker's deployment settings (build-host-select.js engineInput):
+// The carrier exactly as the command's engine input makes it from the maker's deployment settings (engine/build/host-select.js engineInput):
 // each binding lookup handed over as frozen entries, never the Maps the command holds.
 const carrier = (spec) => engineInput({
   env: ORG, spec, workspaceDir: makeTempDir('root-joint-carrier-'), authoringLanguageCode: 1033, throttle: null, seal: () => {}, bootstrap: {},
