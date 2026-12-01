@@ -18,9 +18,16 @@ const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.j
 const FIXTURE = path.join(__dirname, 'fixtures', 'configuration-registry-goldens.json');
 
 async function nodeAnswers() {
+  const { childSdk } = require('../../engine/features/configuration/configuration-child-sdk.js');
+  const { exactEditOf } = require('../../engine/features/configuration/configuration-exact-edit.js');
   return {
     bodyCreates: await V.bodyCreatesVectors(require('../lib/configuration-body-creates.js')),
     bridge: V.bridgeVectors(require('../lib/configuration-create-bridge.js')),
+    // The edge groups were recorded later, from the same modules as they were before their logic moved (the two registries before
+    // their split, the child SDK and the exact edit before their move), and appended to the fixture.
+    bodyCreatesEdges: await V.bodyCreatesEdgeVectors(require('../lib/configuration-body-creates.js')),
+    bridgeEdges: V.bridgeEdgeVectors(require('../lib/configuration-create-bridge.js')),
+    childAndEdit: await V.childAndEditVectors(childSdk, exactEditOf),
   };
 }
 
@@ -40,8 +47,8 @@ if (process.argv.includes('--write')) {
   });
 
   // The engine halves, bundled and run in the strict realm a hosting worker's V8 is: each makes its own table there and answers the
-  // goldens, reaching for nothing the realm does not offer. The other two configuration modules moved beside them load in the same
-  // bundle (they have no table, so loading is what is proven of them here; their behaviour is their own tests').
+  // goldens, reaching for nothing the realm does not offer. The other two configuration modules moved beside them hold no table; they
+  // are called there too, over their own vectors.
   test('hosted V8: the engine halves answer the goldens with a table of their own', async () => {
     const { realm, engine, trespass } = createHostedRealm({
       entries: {
@@ -55,9 +62,10 @@ if (process.argv.includes('--write')) {
     const bind = (source) => realm.evaluate(`(${source})`, { filename: 'configuration-registry-binding.js', owner: 'harness' });
     const bodyCreates = bind('function (E) { var t = E.createBodyCreates(); return { familyAnswer: E.familyAnswer, bindBodyCreates: t.bindBodyCreates, bodyCreatesOf: t.bodyCreatesOf }; }')(engine.bodyCreates);
     same('bodyCreates', await run(V.bodyCreatesVectors, bodyCreates));
+    same('bodyCreatesEdges', await run(V.bodyCreatesEdgeVectors, bind('function (E) { var t = E.createBodyCreates(); return { familyAnswer: E.familyAnswer, bindBodyCreates: t.bindBodyCreates, bodyCreatesOf: t.bodyCreatesOf }; }')(engine.bodyCreates)));
     same('bridge', run(V.bridgeVectors, bind('function (E) { return E.createConfigurationCreateBridges(); }')(engine.bridge)));
-    const loaded = bind('function (c, e) { return JSON.stringify([typeof c.childSdk, typeof e.exactEditOf]); }')(engine.childSdk, engine.exactEdit);
-    assert.strictEqual(loaded, '["function","function"]');
+    same('bridgeEdges', run(V.bridgeEdgeVectors, bind('function (E) { return E.createConfigurationCreateBridges(); }')(engine.bridge)));
+    same('childAndEdit', await run(V.childAndEditVectors, engine.childSdk.childSdk, engine.exactEdit.exactEditOf));
     assert.deepStrictEqual(trespass(), [], 'what the realm recorded besides the globals it offers');
   });
 
