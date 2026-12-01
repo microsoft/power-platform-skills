@@ -211,6 +211,15 @@ function renameProvenance(text, moves, splits = new Map()) {
   }).join('\n');
 }
 
+/**
+ * One module path as foldProvenance reads it in a recording: renamed through the recorded moves, a split's path as
+ * '<split:source>'. Lets a table that names a module where it lives now (a route oracle reach marker) be compared with a
+ * folded recording. Off the fold, or under the strict variable, the path as it is.
+ */
+function foldPath(rel, { env = process.env, moves = readMoves(), splits = readSplits() } = {}) {
+  return relaxed(env) ? foldModule(rel, moves, splits) : rel;
+}
+
 /** A recording as read while the fold is on: its provenance folded (foldProvenance), every other byte as recorded. */
 function foldRecording(text, env = process.env) {
   return foldProvenance(text, { env });
@@ -235,4 +244,4 @@ function baselineOf(value, env = process.env) {
   return relaxed(env) ? renameDeep(value) : value;
 }
 
-module.exports = { FOLD_IN_PROGRESS, STRICT_ENV, MOVES_DIR, PORTS, relaxed, strictEnv, foldNodePorts, isFoldNodePort, foldSplitOrigin, driftSkip, readMoves, readSplits, renameString, renameDeep, baselineOf, foldProvenance, renameProvenance, foldRecording };
+module.exports = { FOLD_IN_PROGRESS, STRICT_ENV, MOVES_DIR, PORTS, relaxed, strictEnv, foldNodePorts, isFoldNodePort, foldSplitOrigin, driftSkip, readMoves, readSplits, renameString, renameDeep, baselineOf, foldProvenance, foldPath, renameProvenance, foldRecording };
