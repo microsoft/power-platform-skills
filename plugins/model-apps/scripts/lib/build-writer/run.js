@@ -11,15 +11,12 @@ const { createAttemptState } = require('../attempt-state.js');
 const { bindingReads } = require('../page-binding-targets.js');
 const { isMainForm, declaredMainForms, listedMainForms, ordersByHand, plannedMainFormSequence } = require('../form-order.js');
 const { makeRunner, runBestEffort, requireSuccessfulPush, reportPartialPush, checkLocalizedLabelLanguages } = require('../entity-provision.js');
-const { repairLookupCellLabels } = require('../../../engine/features/forms/lookup-cell-labels.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const {
   formFieldLogicals,
   firstSectionRowsPointer,
   findFieldCellPointer,
   findFieldCellLocation,
-  findFieldCellLocations,
-  findFieldOuterCells,
   findSectionLocation,
   findSectionById,
   declaredSectionByField,
@@ -37,7 +34,7 @@ const {
   claimedByAuthoredName,
   planOrderMoves,
 } = require('../form-container-match.js');
-const { rowOccupancy, fitsGrid, strandedRows } = require('../form-occupancy.js');
+const { rowOccupancy, fitsGrid } = require('../form-occupancy.js');
 const { TIMELINE_CONTROL_ID, FULL_BUILD, timelineInSection, controlIdTaken, timelineRepairPlan, timelineRefusal } = require('../form-timeline.js');
 const {
   AI_APP_SETTING,
@@ -94,6 +91,7 @@ const { setupFormRetirement } = require('./run-form-retirement.js');
 const { setupPublishAndApp } = require('./run-publish-app.js');
 const { setupNotes } = require('./run-notes.js');
 const { setupFormGrids } = require('./run-form-grids.js');
+const { setupFormFields } = require('./run-form-fields.js');
 
 // One workflow row read by its EXACT id, through the plugin's client (the one every state change of a declared workflow goes through):
 //   GET <envUrl>/api/data/v9.2/workflows(<id>)?$select=workflowid
@@ -422,330 +420,8 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
   const { incomplete, markIncomplete, declaresTheme, themeRunOf, ensureThemeApplied, savedOnTable, noteSaved, noteDescribed, noteUnchangedManagedView, viewAsksForTable, readFresh, planFresh, throwFreshLag, fieldSecurityIds } = run;
   setupFormGrids(run);
   const { createFormShell, addSubgrids, hasQuickView, wireFormEvents, fetchFormForWiring } = run;
-
-  // Reconcile an EXISTING form to the spec: fetch it, ADD any spec field/sub-grid not already placed
-  // (semantic identity = bound fieldName / relationship, so a rebuild never duplicates), PRUNE fields
-  // an explicit layout dropped, then push (halt on a 412 conflict), publish, and ensure it's a
-  // solution component. This is what makes editing a deployed form actually land.
-
-  // Re-assert `readOnly` / `hidden` on fields already placed on a deployed form.
-  //
-  // Only the ENABLED state is ever written (`isReadOnly: true`, `visible: false`) — never the
-  // negation. A spec that omits the flag means "I am not expressing an opinion", not "make it
-  // editable/visible", so blanking here would silently undo a lock or a hide a maker applied in the
-  // designer on a field the spec merely happens to list.
-  //
-  // Consequence, documented rather than worked around: turning a flag back OFF through the spec is
-  // not supported — remove the field and let the next build re-add it, or clear it in the designer.
-  //
-  // EVERY cell of the field is asserted, each on its own. A spec places a field once (the layout gate refuses a
-  // second placement), but a deployed form is not bound by that gate: a maker can place the same field in a second
-  // section, and a field the spec makes read-only or hidden is so wherever the form shows it. Patching only the
-  // first cell left the second one editable or visible. The lookup-label repair walks a field's cells the same way
-  // (lookup-cell-labels.js).
-  //
-  // "Wherever the form shows it" includes the form's HEADER and FOOTER and a tab's own `tabheader` and `tabfooter`, which the SDK does not
-  // model: it keeps their XML in the bag of the form (or the tab) and writes it back as it read it (findFieldOuterCells). Those cells are
-  // flagged by an edit of the one attribute — the control's `disabled`, the cell's `visible` — and nothing else of the node is touched.
-  const applyFieldControlOptions = async (formId, def, want, wantCellByLogical) => {
-    for (const logical of want) {
-      const wantCell = wantCellByLogical[logical];
-      if (!wantCell) continue;
-      const wantReadOnly = !!(wantCell.control && wantCell.control.isReadOnly);
-      const wantHidden = wantCell.visible === false;
-      if (!wantReadOnly && !wantHidden) continue; // nothing asserted for this field
-      let form = (await provision.getArtifact('form', formId)) || {};
-      const cells = findFieldCellLocations(form, logical).length;
-      for (let i = 0; i < cells; i++) {
-        // Re-read before every cell after the first: each updateElement rewrites the artifact, and a stale pointer
-        // would patch whatever now sits at that index. A patch of a cell's own control or visibility moves no cell,
-        // so the i-th cell of the field is still the i-th after the earlier writes.
-        if (i > 0) form = (await provision.getArtifact('form', formId)) || {};
-        const loc = findFieldCellLocations(form, logical)[i];
-        if (!loc) break;
-        if (wantReadOnly) await provision.updateElement('form', formId, `${loc.cellPointer}/control`, { isReadOnly: true });
-        if (wantHidden) await provision.updateElement('form', formId, loc.cellPointer, { visible: false });
-      }
-      // The header, the footer and each tab's own: found on the form as read (the body writes above leave the bags as they were), and
-      // located again before each write, as the body cells are.
-      const outerCells = findFieldOuterCells(form, logical).length;
-      for (let i = 0; i < outerCells; i++) {
-        form = (await provision.getArtifact('form', formId)) || {};
-        const at = findFieldOuterCells(form, logical)[i];
-        if (!at) break;
-        if (wantReadOnly) await setRawAttribute(formId, at.controlPointer, at.control, 'disabled', 'true', /^(true|1)$/i);
-        if (wantHidden) await setRawAttribute(formId, at.cellPointer, at.cell, 'visible', 'false', /^(false|0)$/i);
-      }
-    }
-  };
-
-  // Set one attribute of a RAW node of the form's bag — a header or footer cell or control, whose attributes are `a`, a list of
-  // [name, value] pairs in document order (findFieldOuterCells). One the node carries is replaced where it stands, so the others
-  // keep their order; one it does not is appended; one that already means the wanted state is not written at all (`already` is
-  // every spelling of it: the schema's xs:boolean takes "true"/"1" and "false"/"0").
-  // See: https://learn.microsoft.com/en-us/power-apps/developer/model-driven-apps/form-xml-schema
-  const setRawAttribute = async (formId, pointer, node, name, value, already) => {
-    const pairs = Array.isArray(node.a) ? node.a : null;
-    const at = pairs ? pairs.findIndex((pair) => Array.isArray(pair) && String(pair[0]).toLowerCase() === name) : -1;
-    if (at >= 0) {
-      if (already.test(String(pairs[at][1]).trim())) return;
-      await provision.updateElement('form', formId, `${pointer}/a/${at}`, [pairs[at][0], value]);
-    } else if (pairs) {
-      await provision.addElement('form', formId, `${pointer}/a`, [name, value]);
-    } else {
-      await provision.updateElement('form', formId, pointer, { a: [[name, value]] });
-    }
-  };
-
-  // ADO 6691205 — repair, on a deployed form, the label an older build gave a lookup cell: only the
-  // old default, and only when the spec sets no lookup.displayName (engine/features/forms/lookup-cell-labels.js applies the rule).
-  const repairLookupCellLabelsOn = (formId, def) => repairLookupCellLabels({
-    provision, formId, entityLogical: def.entityLogicalName, spec, lookupLabels: attemptState.dataModel.lookupLabels,
-  });
-
-  // Remove the rows a cell's departure left holding nothing: its own row, and the rows its row-span
-  // covered. An empty `<row/>` renders as a blank line, and one would accumulate per pruned or
-  // relocated field. `strandedRows` keeps a row that a row-spanning cell above still reserves (it is
-  // occupied, not empty) and never looks at a row this departure did not touch, so an empty row that
-  // was already on the form stays. Shared by the prune pass and both move paths.
-  const removeStrandedRows = async (formId, sectionPointer, rowIndex, span) => {
-    const form = await provision.getArtifact('form', formId) || {};
-    const section = sectionAt(form, sectionPointer);
-    if (!section) return;
-    // Bottom-up, so each removal leaves the earlier indexes valid without a re-read.
-    for (const i of strandedRows(section.rows || [], rowIndex, span)) {
-      await provision.removeElement('form', formId, `${sectionPointer}/rows/${i}`);
-    }
-  };
-  // The departing cell's rowspan, read BEFORE it leaves: once it is gone, the rows it covered can only
-  // be found from this number.
-  const departingSpan = (form, location) => Number((cellAt(form, location) || {}).rowspan) || 1;
-
-  const applyFieldPositions = async (formId, def, vacated, newCells) => {
-    const original = await provision.getArtifact('form', formId) || {};
-    let planned = JSON.parse(JSON.stringify(original));
-    const affected = new Set();
-    const departed = new Set();
-    const narrowed = [];
-    const newFields = new Set();
-    for (const queued of newCells) {
-      // The section the cell was queued for, found again as it is now (see queuedSectionPointer). Were it gone the field
-      // goes where a field with no section goes, rather than being lost — or halting the build on a pointer that
-      // addresses nothing.
-      let sectionPointer = queuedSectionPointer(planned, queued);
-      if (!sectionPointer) {
-        const rowsPointer = firstFieldSectionRowsPointer(planned);
-        if (!rowsPointer) {
-          reportLayoutSkip(`form ${def.name}: '${queued.logical}' was not added — the form has no section to put it in.`);
-          continue;
-        }
-        sectionPointer = rowsPointer.slice(0, -'/rows'.length);
-        reportLayoutSkip(`form ${def.name}: '${queued.logical}' was added to the first section of the form — the section the layout names for it was no longer there.`);
-      }
-      appendCellPacked(planned, sectionPointer, queued.cell);
-      affected.add(sectionPointer);
-      newFields.add(queued.logical);
-    }
-    const place = (logical, anchor, before = false) => {
-      const move = planFieldAdjacent(planned, logical, anchor, def.name, before);
-      if (move.warning) {
-        reportLayoutSkip(move.warning);
-        return false;
-      }
-      if (!move.affected) return true;
-      planned = move.form;
-      for (const pointer of move.affected) affected.add(pointer);
-      if (move.departed) departed.add(move.departed);
-      if (move.narrowed) narrowed.push({ logical, ...move.narrowed });
-      return true;
-    };
-    if (def.__explicitLayout) placeNewFieldsByList(def, newFields, place);
-
-    // An accepted adjacency can be broken when its anchor moves later: [area|code] [notes|name]
-    // plus a new extra must settle code-after-area BEFORE notes-after-code, regardless of key order.
-    const anchors = new Map(Object.entries(def.__fieldPositions || {}));
-    const dependents = new Map();
-    const pending = new Map();
-    for (const [logical, anchor] of anchors) {
-      pending.set(logical, anchors.has(anchor) ? 1 : 0);
-      if (!dependents.has(anchor)) dependents.set(anchor, []);
-      dependents.get(anchor).push(logical);
-    }
-    const order = [...anchors.keys()].filter((logical) => pending.get(logical) === 0);
-    for (let i = 0; i < order.length; i += 1) {
-      for (const child of dependents.get(order[i]) || []) {
-        pending.set(child, pending.get(child) - 1);
-        if (pending.get(child) === 0) order.push(child);
-      }
-    }
-    const skipped = new Set([...anchors.keys()].filter((logical) => pending.get(logical) > 0));
-    if (skipped.size) {
-      // Validation rejects cycles; direct library callers still get a bounded, non-fatal refusal.
-      reportLayoutSkip(`form ${def.name}: 'after' placements were skipped because their anchors contain a cycle: `
-        + [...skipped].map((logical) => `'${logical}' after '${anchors.get(logical)}'`).join(', ') + '.');
-    }
-    for (const logical of order) {
-      if (!place(logical, anchors.get(logical))) skipped.add(logical);
-    }
-    for (const [logical, anchor] of anchors) {
-      if (skipped.has(logical)) continue;
-      const from = findFieldCellLocation(planned, logical);
-      const to = findFieldCellLocation(planned, anchor);
-      if (!from || !to) continue;
-      if (from.sectionPointer !== to.sectionPointer || from.flatIndex !== to.flatIndex + 1) {
-        reportLayoutSkip(`form ${def.name}: placement of '${logical}' after '${anchor}' remains unsatisfied `
-          + '- the fields are not adjacent in section-flat order. Adjust the layout in the maker.');
-      }
-    }
-    if (!affected.size) return;
-
-    // moveElement followed by row copies/trimming persisted [area|code|name] [name] on a failed
-    // trim, with the SAME IDs twice. A single SDK mutation persists the complete plan or its prior
-    // state. Cross-section moves replace /tabs once so source removal and destination insertion
-    // cannot be interrupted separately. Existing cell/control IDs and opaque state are copied.
-    if (affected.size === 1) {
-      const [pointer] = affected;
-      const section = sectionAt(planned, pointer);
-      if (section) await provision.updateElement('form', formId, pointer + '/rows', section.rows);
-    } else {
-      await provision.updateElement('form', formId, '/tabs', planned.tabs);
-    }
-    for (const name of departed) vacated.add(name);
-    for (const note of narrowed) warnNarrowedField(def.name, note.logical, note.destination, note.landing);
-  };
-  // One placement path keeps new listed fields and targeted anchors from disagreeing about
-  // carried rowspan capacity.
-  // SECTION-FLAT adjacency, not row-local: [count|name] [code] becomes [count|code] [name].
-  // A splice into a full row must split its trailing cells immediately below, not append them at
-  // the section's end. Plan against a copy first: a rowspan can make that split, or even a whole-row
-  // move, unsafe. A declined layout nicety must leave no half-applied move or overflowing push.
-  const planFieldAdjacent = (form, logical, anchor, formName, before = false) => {
-    const from = findFieldCellLocation(form, logical);
-    const to = findFieldCellLocation(form, anchor);
-    // An absent anchor may simply be a column this layout does not place.
-    if (!from || !to) return {};
-    const alreadyPlaced = from.sectionPointer === to.sectionPointer && from.flatIndex === to.flatIndex + (before ? -1 : 1);
-    const source = sectionAt(form, from.sectionPointer);
-    const destination = sectionAt(form, to.sectionPointer);
-    const span = departingSpan(form, from);
-    const landing = landingSpans(cellAt(form, from), {}, undefined, destination);
-    // Earlier releases could persist an adjacent but overfull row. Repair its width once without
-    // moving the field; a valid adjacent layout remains a true no-op.
-    if (alreadyPlaced && rowOccupancy(destination.rows)[from.rowIndex].used <= landing.gridWidth) return {};
-    const skip = (reason) => ({ warning: `form ${formName}: placement of '${logical}' ${before ? 'before' : 'after'} '${anchor}' `
-      + `was skipped - ${reason}. Adjust the layout in the maker.` });
-    // A field is never placed into a section the engine owns — the Notes timeline's rows are spacers its cell
-    // spans, and a sub-grid host holds nothing else. The anchor can only be here because a maker put a field
-    // into the host; positioning another control beside it would put the engine's own section's layout in
-    // the spec's hands.
-    if (!alreadyPlaced && isEngineHostSection(destination)) {
-      return skip('the anchor sits in a section the build owns (the Notes timeline or a sub-grid), which no field is placed into');
-    }
-    const fits = (candidate) => [from.sectionPointer, to.sectionPointer].every((pointer) => {
-      const section = sectionAt(candidate, pointer);
-      return fitsGrid(section.rows || [], Number(section.columns) || 1);
-    });
-    const project = () => {
-      // getArtifact may return the stored tree itself; preflight must never mutate that live value.
-      const candidate = JSON.parse(JSON.stringify(form));
-      if (landing.narrowed) cellAt(candidate, from).colspan = landing.colspan;
-      return candidate;
-    };
-    let rowMove = false;
-    let index;
-    let candidate;
-    // A reserved source row must stay even after its cell leaves. Moving a row-spanning cell as a
-    // whole row would also leave its formerly covered empty rows behind, so it uses the cell route.
-    if (!alreadyPlaced && !before && from.rowCellCount === 1 && to.cellIndex === to.rowCellCount - 1 && span === 1
-      && rowReservationAt(source.rows, from.rowIndex) === 0) {
-      candidate = project();
-      const sourceRows = sectionAt(candidate, from.sectionPointer).rows;
-      const targetRows = sectionAt(candidate, to.sectionPointer).rows;
-      index = to.rowIndex + 1;
-      // The SDK removes first, then splices into the already-resolved target array.
-      if (from.rowsPointer === to.rowsPointer && from.rowIndex < index) index -= 1;
-      const [row] = sourceRows.splice(from.rowIndex, 1);
-      targetRows.splice(index, 0, row);
-      rowMove = fits(candidate);
-    }
-    if (!rowMove) {
-      candidate = project();
-      const sourceRows = sectionAt(candidate, from.sectionPointer).rows;
-      const targetRows = sectionAt(candidate, to.sectionPointer).rows;
-      if (!alreadyPlaced) {
-        const [cell] = sourceRows[from.rowIndex].cells.splice(from.cellIndex, 1);
-        index = to.cellIndex + (before ? 0 : 1);
-        if (from.cellsPointer === to.cellsPointer && from.cellIndex < index) index -= 1;
-        targetRows[to.rowIndex].cells.splice(index, 0, cell);
-        if (from.rowPointer !== to.rowPointer) {
-          for (const ri of strandedRows(sourceRows, from.rowIndex, span)) sourceRows.splice(ri, 1);
-        }
-      }
-      const target = findFieldCellLocation(candidate, alreadyPlaced ? logical : anchor);
-      const row = targetRows[target.rowIndex];
-      const occupancy = rowOccupancy(targetRows)[target.rowIndex];
-      if (occupancy.used > landing.gridWidth) {
-        // rowsFromCells packs WIDTH only. Splitting under a carried span, or moving a cell that
-        // follows a spanning one in this row, would lose the maker's reservation/spacer geometry.
-        if (occupancy.reserved || reflowBreaksReservation([row])) {
-          return skip('splitting the anchor row would disturb a row-spanning reservation');
-        }
-        const packed = rowsFromCells(row.cells, landing.gridWidth);
-        targetRows.splice(target.rowIndex, 1, { ...row, cells: packed[0].cells }, ...packed.slice(1));
-      }
-      if (!fits(candidate)) {
-        return skip('the resulting rows would overflow the section grid after counting colspans and row-spanning reservations');
-      }
-    }
-    // A declined move must keep both the maker's span and the vacated-section sweep unchanged.
-    return {
-      form: candidate,
-      affected: [from.sectionPointer, to.sectionPointer],
-      departed: from.sectionPointer !== to.sectionPointer && source.name ? String(source.name).toLowerCase() : null,
-      narrowed: landing.narrowed ? { destination: destination.name || to.sectionPointer, landing } : null,
-    };
-  };
-  // Only cells CREATED by this reconcile take the listed position. Existing fields keep their
-  // relative order. A leading run of new fields anchors before an established successor first;
-  // anchoring its first cell to another appended new cell would leave the whole run at the end.
-  const placeNewFieldsByList = (def, newFields, place) => {
-    for (const tab of def.tabs || []) for (const column of tab.columns || []) for (const section of column.sections || []) {
-      const fields = formFieldLogicals({ tabs: [{ columns: [{ sections: [section] }] }] });
-      for (let i = 0; i < fields.length; i += 1) {
-        const logical = fields[i];
-        if (!newFields.has(logical)) continue;
-        const previous = fields[i - 1];
-        const next = fields.slice(i + 1).find((field) => !newFields.has(field)) || fields[i + 1];
-        const anchor = previous || next;
-        if (anchor) place(logical, anchor, !previous);
-      }
-    }
-  };
-
-  // Identity of a deployed tab/section across rebuilds, in descending order of confidence:
-  //   1. NAME  — what the compiler emits, so a form this plugin created matches itself exactly.
-  //   2. LABEL — what the author sees and types; survives a name this plugin did not choose
-  //      (a form built in Maker, or by a much older version).
-  //   3. POSITION — last resort, and the one that makes an AUTO -> EXPLICIT migration converge.
-  //      The auto layout emits `tab_general`/`section_general`, while an explicit layout with no
-  //      authored names emits `tab_0`/`section_0_0` — so name matching alone would append a second
-  //      tab to every form this plugin had already built, on every single rebuild.
-  // A container is CREATED only when all three miss, which is what stops a rebuild duplicating one.
-  //
-  // `claimed` carries the indices an EARLIER want already took. Without it every want is matched
-  // independently, and because the compiler substitutes a DEFAULT label for an unlabeled container
-  // ('General' for a tab, 'Details' for a section), an author who labels nothing produces several
-  // wants with an identical label — the label pass then returns index 0 for all of them and the
-  // whole layout collapses into one container. Position has the same failure with repeated indices.
-  //
-  // `skip` hides containers the weaker passes must not claim. Only NAME may match them, because a
-  // name is positive evidence and a label/position is not.
-  // Send only the keys that actually differ, so a rebuild that changes nothing issues no writes.
-  const diffPatch = (live, want, keys) => {
-    const patch = {};
-    for (const k of keys) if (want[k] !== undefined && live[k] !== want[k]) patch[k] = want[k];
-    return patch;
-  };
+  setupFormFields(run);
+  const { applyFieldControlOptions, repairLookupCellLabelsOn, removeStrandedRows, departingSpan, applyFieldPositions, diffPatch } = run;
 
   // Converge an EXISTING form's CONTAINER topology (tabs, form-columns, sections) onto the spec's
   // explicit layout, before any field is placed.
@@ -1094,6 +770,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
     const pointer = resolveSectionPointer(form, { pointer: queued.sectionPointer, name: queued.sectionName });
     return pointer && sectionAt(form, pointer) ? pointer : null;
   };
+  run.queuedSectionPointer = queuedSectionPointer;
 
   // Reflow an ENTIRE section against a new grid width, using the create path's own packer so both
   // routes produce the same shape. Called when a section NARROWS: no cell changed, but rows that
@@ -1177,6 +854,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
     }
     return false;
   };
+  run.reflowBreaksReservation = reflowBreaksReservation;
   const rowWidth = (cells) => (cells || []).reduce((n, c) => n + (Number(c.colspan) || 1), 0);
   const maxRowspan = (rows) => Math.max(1, ...(rows || []).flatMap((r) => ((r && r.cells) || []).map((c) => Number(c.rowspan) || 1)));
   const rowReservationAt = (rows, rowIndex) => {
@@ -1185,6 +863,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
     const occupancy = rowOccupancy(padded)[rowIndex];
     return occupancy ? occupancy.reserved : 0;
   };
+  run.rowReservationAt = rowReservationAt;
   const fitsWithCellAtRow = (rows, rowIndex, cell, width) => {
     const row = ((rows || [])[rowIndex]) || { cells: [] };
     return cellFitsInRow(row, cell, width, rowReservationAt(rows, rowIndex));
@@ -1342,6 +1021,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
     const row = section && (section.rows || [])[location.rowIndex];
     return (row && (row.cells || [])[location.cellIndex]) || null;
   };
+  run.cellAt = cellAt;
 
   // Place one field in the section the layout declares, whether it is absent or merely misplaced.
   //
@@ -1369,6 +1049,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
     rows[rowIndex].cells.push(wantCell);
     section.rows = rows;
   };
+  run.appendCellPacked = appendCellPacked;
 
   // The rows a field with no resolved section falls back to: the form's first section that is not one the
   // engine owns. A field must never land in the Notes host or a sub-grid host — in the timeline's section it
@@ -1388,6 +1069,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
     }
     return firstSectionRowsPointer(form);
   };
+  run.firstFieldSectionRowsPointer = firstFieldSectionRowsPointer;
 
   const placeFieldInSection = async (formId, logical, wantCell, target, vacated, rawSpan, formName) => {
     let form = await provision.getArtifact('form', formId) || {};
@@ -1518,6 +1200,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
       narrowed: declaredColspan === undefined && colspan < liveColspan,
     };
   };
+  run.landingSpans = landingSpans;
 
   const warnNarrowedField = (formName, logical, destination, landing) => {
     if (typeof opts.warn === 'function') {
@@ -1525,6 +1208,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
         + `section '${destination}' the layout moves it to, so it now spans ${landing.colspan}. Declare its colspan to choose the width.`);
     }
   };
+  run.warnNarrowedField = warnNarrowedField;
   // A new Notes host carries the control id `notescontrol`, the one Dynamics renders a timeline under (see
   // lib/form-timeline.js). A form that already has a control by that id — a maker's own timeline, or a host an
   // older build wrote that was renamed since — must not get a second one: ids are names the platform's
