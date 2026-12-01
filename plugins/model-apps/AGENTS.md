@@ -7475,17 +7475,21 @@ touching `ikey.json`.
 ### Folding the writer into the engine
 
 While the writer's library modules move into `engine/`, the fold switch (`scripts/tests/helpers/fold-switch.js`)
-lets an improved ratchet pass without `--lower`, applies the recorded moves (`scripts/tests/fold-moves/<unit>.json`) to
+lets an improved ratchet pass without `--lower` ("improved" is a subset of the last integration's findings, not a
+smaller count), applies the recorded moves (`scripts/tests/fold-moves/<unit>.json`) to
 every baseline and recording, and skips the drift tests of the generated files. A unit of the fold therefore does
 **not** edit a ratchet baseline, `docs/architecture/current-structure.md`, `docs/architecture/test-map.md`,
 `engine/operations/index.js`, `engine/contract/request-operations.js`, the operation rows of `engine/profiles/*.json`,
-a recording, or another unit's moves record; it adds an operation as a file of its own under `engine/operations/`.
+a recording, `scripts/tests/fold-moves/baseline/`, or another unit's moves record; it adds an operation as a file of its
+own under `engine/operations/`, and records a module it splits in two as `"splits": { "<source>": ["<product>", …] }`
+in its own moves record. `MODEL_APPS_FOLD_STRICT=1` turns every relaxation off.
 It moves modules only with the move tool, from `plugins/model-apps`:
 
 ```bash
 node scripts/tests/helpers/move-module.js --check scripts/lib/x.js=engine/support/x.js  # rules at the planned place
 node scripts/tests/helpers/move-module.js --unit U05 [--pcf] [--dry-run] scripts/lib/x.js engine/support/x.js
 node scripts/tests/helpers/move-module.js --repoint     # after merging another unit's moves
+node scripts/tests/helpers/move-module.js --verify-move <commit>  # is the commit a pure move? (integrator, per unit)
 node scripts/tests/helpers/move-module.js --integrate   # integrator only; then MODEL_APPS_FOLD_STRICT=1 node scripts/run-tests.js
 ```
 

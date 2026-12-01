@@ -158,12 +158,16 @@ test('--repoint rewrites what still names another unit\'s moved module, and a pc
   assert.ok(!fs.existsSync(path.join(root, 'plugins', 'pcf', 'scripts', 'lib', 'c.js')));
 });
 
-test('the route oracle\'s fold compare mode reads a module path in a stack frame as <module>, and nothing else', () => {
-  const before = '{"h":1}\n{"ev":"reach","at":"sdk.x","by":[["scripts/lib/a.js","f"],["scripts/lib/b.js","f"],["scripts/build-model-app.js","main"]]}\n{"ev":"send","path":"scripts/lib/a.js"}';
-  const after = '{"h":1}\n{"ev":"reach","at":"sdk.x","by":[["engine/state/a.js","f"],["scripts/build-model-app.js","main"]]}\n{"ev":"send","path":"scripts/lib/a.js"}';
-  assert.equal(recorder.foldProvenance(before), recorder.foldProvenance(after), 'a move (and the repeat it collapses) is not a change');
-  assert.notEqual(recorder.foldProvenance(before.replace('"f"]', '"g"]')), recorder.foldProvenance(after), 'a function name is still compared');
-  assert.notEqual(recorder.foldProvenance(after.replace('"path":"scripts/lib/a.js"', '"path":"engine/state/a.js"')), recorder.foldProvenance(after), 'a path outside a frame is still compared');
+test('the route oracle\'s fold compare mode renames only a moved module\'s path in provenance, and keeps the symbol and every frame', () => {
+  const moves = new Map([['scripts/lib/a.js', 'engine/state/a.js']]);
+  const before = '{"h":1}\n{"ev":"reach","at":"scripts/lib/a.js#f","by":[["scripts/lib/a.js","f"],["scripts/lib/b.js","f"]]}\n{"ev":"send","path":"scripts/lib/a.js"}';
+  const after = '{"h":1}\n{"ev":"reach","at":"engine/state/a.js#f","by":[["engine/state/a.js","f"],["scripts/lib/b.js","f"]]}\n{"ev":"send","path":"scripts/lib/a.js"}';
+  const fold = (text) => recorder.foldProvenance(text, { env: {}, moves, splits: new Map() });
+  assert.equal(fold(before), after, 'the moved path is renamed in by and at, the path outside provenance is not');
+  assert.notEqual(fold(before.replace('a.js#f', 'a.js#g')), after, 'the symbol after # is still compared');
+  assert.notEqual(fold(before.replace(',["scripts/lib/b.js","f"]', '')), after, 'a frame is never collapsed away');
+  assert.notEqual(fold(before.replace(/scripts\/lib\/b\.js/, 'scripts/lib/z.js')), after, 'an unmoved module path is compared exactly');
+  assert.equal(recorder.foldProvenance(before, { env: { [require('./helpers/fold-switch.js').STRICT_ENV]: '1' }, moves, splits: new Map() }), before, 'strict compares the bytes');
 });
 
 test('the moves record: two units moving one module resolve to its last place, a move back is no move, and a rename runs once', () => {
@@ -187,4 +191,237 @@ test('under the fold switch a ratchet that improves passes unrecorded, and one t
   write(lines - 500);
   assert.match(arch.ratchetFailure('size-budget', { baselineDir: dir, relaxed: true }), /got worse/);
   assert.equal(fold.relaxed({ [fold.STRICT_ENV]: '1' }), false, 'the strict env turns the relaxation off');
+});
+
+// --- the tool rewrites a string only when it names a moved file --------------------------------------------
+
+test('a string that names no moved file is never touched: requireDowngrade, \'../\', bare arrays and prose in code', () => {
+  const holder = [
+    "const SCRIPTS = path.join(__dirname, '..');",
+    "const downgraded = requireDowngrade('lib/a.js');",
+    "const up = '../';",
+    "const parts = ['lib', 'a.js'];",
+    "const message = 'see lib/a.js for the rule';",
+    "const table = [{ file: 'lib/a.js' }];",
+    "const sibling = path.join(__dirname, 'local.js');",
+    '',
+  ].join('\n');
+  const { root, L } = tree({ ...FILES, 'plugins/model-apps/scripts/tests/held.test.js': holder, 'plugins/model-apps/scripts/tests/local.js': '' });
+  const r = mover.moveBatch(L, [['scripts/lib/a.js', 'engine/build/a.js']], { unit: 'U99', git: false });
+  assert.equal(r.ok, true, r.report.join('\n'));
+  const lines = read(root, 'plugins/model-apps/scripts/tests/held.test.js').split('\n');
+  assert.equal(lines[1], "const downgraded = requireDowngrade('lib/a.js');", 'a downgrade loads a file of an older release, which no move moves');
+  assert.equal(lines[2], "const up = '../';");
+  assert.equal(lines[3], "const parts = ['lib', 'a.js'];");
+  assert.equal(lines[4], "const message = 'see lib/a.js for the rule';");
+  assert.equal(lines[5], "const table = [{ file: '../engine/build/a.js' }];", 'a SCRIPTS-relative table (the halt-retry-policy form) is rewritten');
+  assert.equal(lines[6], "const sibling = path.join(__dirname, 'local.js');", 'a single-segment join to a file that did not move');
+  // The array and the prose may name a.js, but the tool cannot know: listed for a person to read (in a test, so the move goes on).
+  assert.deepEqual(r.residue.filter((x) => x.file === 'scripts/tests/held.test.js').map((x) => x.line), [4, 5], 'the downgrade is no reference left behind');
+});
+
+test('a reference the tool cannot resolve in product code refuses the move unless --force, and nothing changes', () => {
+  const files = { ...FILES, 'plugins/model-apps/scripts/lib/dyn.js': "const n = 'a';\nmodule.exports = () => require(`./${n}.js`) && require(`./a.js`);\n" };
+  const { root, L } = tree(files);
+  const before = snapshot(root);
+  const refused = mover.moveBatch(L, [['scripts/lib/a.js', 'engine/build/a.js']], { unit: 'U99', git: false });
+  assert.equal(refused.ok, false);
+  assert.match(refused.report.join('\n'), /product code keeps a reference the tool cannot rewrite: scripts\/lib\/dyn\.js:2/);
+  assert.deepEqual(snapshot(root), before, 'a refusal changes nothing');
+  const forced = mover.moveBatch(L, [['scripts/lib/a.js', 'engine/build/a.js']], { unit: 'U99', git: false, force: true });
+  assert.equal(forced.ok, true, forced.report.join('\n'));
+});
+
+test('a batch is atomic: two sources for one destination are refused, and a failure after any step undoes every step in both plugins', () => {
+  const { root, L } = tree({
+    ...FILES,
+    'scripts/validate-plugin-copies.js': "const COPY_SETS = [\n  {\n    name: 'pcf-from-model-apps',\n    verbatim: [\n      ['scripts/lib/c.js', 'scripts/lib/c.js'],\n    ].map(([source, copy]) => ({ source, copy })),\n  },\n];\n",
+    'plugins/pcf/scripts/lib/c.js': 'module.exports = 3;\n',
+  });
+  const before = snapshot(root);
+  const dup = mover.moveBatch(L, [['scripts/lib/a.js', 'engine/build/x.js'], ['scripts/lib/c.js', 'engine/build/x.js']], { unit: 'U99', git: false, pcf: true });
+  assert.equal(dup.ok, false);
+  assert.deepEqual(snapshot(root), before);
+  let steps = 0;
+  for (let failAt = 1; ; failAt += 1) {
+    let n = 0;
+    let threw = false;
+    try {
+      mover.moveBatch(L, [['scripts/lib/a.js', 'engine/build/a.js'], ['scripts/lib/c.js', 'engine/build/c.js']], { unit: 'U99', git: false, pcf: true, onStep: () => { n += 1; if (n === failAt) { threw = true; throw new Error('step'); } } });
+    } catch { /* the seam's own error */ }
+    if (!threw) { steps = failAt - 1; break; }
+    assert.deepEqual(snapshot(root), before, `a failure after step ${failAt} is undone`);
+  }
+  assert.ok(steps > 4, 'the batch has steps in both plugins');
+});
+
+test('a pcf copy whose relative require would not resolve inside pcf is refused, not copied', () => {
+  const { root, L } = tree({
+    ...FILES,
+    'scripts/validate-plugin-copies.js': "const COPY_SETS = [\n  {\n    name: 'pcf-from-model-apps',\n    verbatim: [\n      ['scripts/lib/a.js', 'scripts/lib/a.js'],\n    ].map(([source, copy]) => ({ source, copy })),\n  },\n];\n",
+    'plugins/pcf/scripts/lib/a.js': FILES['plugins/model-apps/scripts/lib/a.js'],
+  });
+  const before = snapshot(root);
+  // a.js requires engine/support/s.js, which pcf does not have.
+  const r = mover.moveBatch(L, [['scripts/lib/a.js', 'engine/build/a.js']], { unit: 'U99', git: false, pcf: true });
+  assert.equal(r.ok, false, r.report.join('\n'));
+  assert.match(r.report.join('\n'), /pcf/);
+  assert.deepEqual(snapshot(root), before);
+});
+
+test('the COPY_SETS subset entry (dataverse-auth.js) moves with its source, and is not copied as bytes', () => {
+  const { root, L } = tree({
+    ...FILES,
+    'plugins/model-apps/scripts/lib/dataverse-auth.js': 'module.exports = { full: 1, part: 2 };\n',
+    'plugins/pcf/scripts/lib/dataverse-auth.js': 'module.exports = { part: 2 };\n',
+    // The shape of the real entry: repository-relative paths, one per line.
+    'scripts/validate-plugin-copies.js': "const COPY_SETS = [\n  {\n    name: 'pcf-from-model-apps',\n    verbatim: [\n    ].map(([source, copy]) => ({ source, copy })),\n    subset: {\n      source: 'plugins/model-apps/scripts/lib/dataverse-auth.js',\n      copy: 'plugins/pcf/scripts/lib/dataverse-auth.js',\n      exceptExport: 'emitResult',\n    },\n  },\n];\n",
+  });
+  const refused = mover.moveBatch(L, [['scripts/lib/dataverse-auth.js', 'engine/data/dataverse-auth.js']], { unit: 'U99', git: false });
+  assert.equal(refused.ok, false, 'a subset source is a pcf-copied file too');
+  const r = mover.moveBatch(L, [['scripts/lib/dataverse-auth.js', 'engine/data/dataverse-auth.js']], { unit: 'U99', git: false, pcf: true });
+  assert.equal(r.ok, true, r.report.join('\n'));
+  assert.match(read(root, 'scripts/validate-plugin-copies.js'), /source: 'plugins\/model-apps\/engine\/data\/dataverse-auth\.js',\n      copy: 'plugins\/pcf\/scripts\/lib\/dataverse-auth\.js'/);
+  assert.equal(read(root, 'plugins/pcf/scripts/lib/dataverse-auth.js'), 'module.exports = { part: 2 };\n', 'the hand-kept part stays where it is, with its own bytes');
+});
+
+test('the engine checks refuse a folder with no tier rule, a move into engine/tests is not held to the engine rules, and a cycle is found', () => {
+  const { root, L } = tree({
+    ...FILES,
+    'plugins/model-apps/scripts/lib/p.js': "module.exports = require('./q.js');\n",
+    'plugins/model-apps/scripts/lib/q.js': "module.exports = require('./p.js');\n",
+  });
+  const findings = (file, dest, batch) => mover.checkPlaced(L, [{ file, dest }], mover.plannedPlaces(L, batch))[0].findings.map((x) => x.message).join('\n');
+  assert.match(findings('scripts/lib/c.js', 'engine/nowhere/c.js'), /no (tier )?rule/);
+  assert.match(findings('scripts/lib/impure.js', 'engine/tests/impure.js'), /engine\/tests\/ has no rule/, '--check: engine/tests is no engine folder to check against');
+  const abs = (rel) => path.resolve(L.pluginRoot, rel);
+  const batch = new Map([[abs('scripts/lib/p.js'), abs('engine/support/p.js')], [abs('scripts/lib/q.js'), abs('engine/support/q.js')]]);
+  assert.match(findings('scripts/lib/p.js', 'engine/support/p.js', batch), /cycle/);
+  const tests = mover.moveBatch(L, [['scripts/lib/impure.js', 'engine/tests/impure.js']], { unit: 'U99', git: false });
+  assert.equal(tests.ok, true, `engine/tests is test code, held to no engine rule: ${tests.report.join('\n')}`);
+  assert.ok(fs.existsSync(path.join(root, 'plugins', 'model-apps', 'engine', 'tests', 'impure.js')));
+});
+
+// --- a move that empties a folder, and proving a commit is a pure move ---------------------------------------------------
+
+const { execFileSync } = require('node:child_process');
+function gitTree(files) {
+  const t = tree(files);
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=fold', '-c', 'user.email=fold@example.com', '-c', 'core.autocrlf=false', '-c', 'commit.gpgsign=false', ...args], { cwd: t.root, encoding: 'utf8' });
+  git('init', '-q');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'base');
+  return { ...t, git };
+}
+
+const STATE = {
+  ...FILES,
+  'plugins/model-apps/scripts/lib/state/x.js': 'module.exports = 1;\n',
+  'plugins/model-apps/scripts/lib/state/y.js': "module.exports = require('./x.js') + 1;\n",
+  'plugins/model-apps/scripts/lib/uses-state.js': "module.exports = [require('./state/x.js'), require('./state/y')];\n",
+};
+
+test('--repoint after a move that emptied a folder rewrites nothing and exits 0, and leaves no folder behind', () => {
+  const { root, L } = tree(STATE);
+  const r = mover.moveBatch(L, [['scripts/lib/state/x.js', 'engine/state/x.js'], ['scripts/lib/state/y.js', 'engine/state/y.js']], { unit: 'U99', git: false });
+  assert.equal(r.ok, true, r.report.join('\n'));
+  assert.ok(!fs.existsSync(path.join(L.pluginRoot, 'scripts', 'lib', 'state')), 'the move removed the emptied folder');
+  const lines = [];
+  assert.equal(mover.main(['--repoint'], { pluginRoot: L.pluginRoot, out: (s) => lines.push(s) }), 0, lines.join('\n'));
+  assert.match(lines.join('\n'), /repointed 0 file\(s\) over 2 recorded move/);
+  assert.ok(!fs.existsSync(path.join(L.pluginRoot, 'scripts', 'lib', 'state')), 'the shims\' folder is gone again');
+  assert.match(read(root, 'plugins/model-apps/scripts/lib/uses-state.js'), /require\('\.\.\/\.\.\/engine\/state\/y'\)/);
+});
+
+test('--verify-move passes the tool\'s own move commit (one that empties a folder) and fails one with any other edit', () => {
+  const { L, git } = gitTree(STATE);
+  const r = mover.moveBatch(L, [['scripts/lib/state/x.js', 'engine/state/x.js'], ['scripts/lib/state/y.js', 'engine/state/y.js'], ['scripts/lib/a.js', 'engine/support/a.js']], { unit: 'U99' });
+  assert.equal(r.ok, true, r.report.join('\n'));
+  git('add', '-A');
+  git('commit', '-q', '-m', 'move');
+  const pure = mover.verifyMove(L, 'HEAD');
+  assert.equal(pure.ok, true, pure.report.join('\n'));
+  const lines = [];
+  assert.equal(mover.main(['--verify-move', 'HEAD'], { pluginRoot: L.pluginRoot, out: (s) => lines.push(s) }), 0, lines.join('\n'));
+
+  // A hand edit riding in a move commit: a changed value next to a rewritten path, and a line the tool would never add.
+  git('reset', '-q', '--soft', 'HEAD~1');
+  const b = path.join(L.pluginRoot, 'scripts', 'lib', 'b.js');
+  fs.writeFileSync(b, fs.readFileSync(b, 'utf8').replace('b: a', 'b: a + 1'));
+  git('add', '-A');
+  git('commit', '-q', '-m', 'move and edit');
+  const edited = mover.verifyMove(L, 'HEAD');
+  assert.equal(edited.ok, false);
+  assert.match(edited.report.join('\n'), /scripts\/lib\/b\.js:3: not a path rewrite/);
+
+  // A rename that no record lists.
+  git('mv', 'plugins/model-apps/scripts/lib/c.js', 'plugins/model-apps/scripts/lib/c2.js');
+  git('commit', '-q', '-m', 'stray rename');
+  assert.match(mover.verifyMove(L, 'HEAD').report.join('\n'), /D plugins\/model-apps\/scripts\/lib\/c\.js: a deletion no fold-moves record/);
+});
+
+// --- the fold switch: strict reaches every check, relaxed is measured on sets, pins and budgets follow only recorded moves -----
+
+test('the strict variable reaches the route oracle runner the kit spawns, and nothing else of the parent\'s environment does', () => {
+  const kit = require('./helpers/route-oracle-kit.js');
+  const work = makeTempDir('fold-kit-');
+  const probe = path.join(work, 'probe.js');
+  fs.writeFileSync(probe, `process.stdout.write(String(process.env.${fold.STRICT_ENV}));\n`);
+  const was = process.env[fold.STRICT_ENV];
+  try {
+    process.env[fold.STRICT_ENV] = '1';
+    assert.equal(kit.runner([], { work, runnerPath: probe }).out, '1');
+    delete process.env[fold.STRICT_ENV];
+    assert.equal(kit.runner([], { work, runnerPath: probe }).out, 'undefined');
+  } finally {
+    if (was === undefined) delete process.env[fold.STRICT_ENV]; else process.env[fold.STRICT_ENV] = was;
+  }
+});
+
+test('nothing bypasses a strict run: the Node-port exemption names only the factory and its own files, and a baseline is read as committed', () => {
+  const strict = { [fold.STRICT_ENV]: '1' };
+  assert.equal(fold.isFoldNodePort(fold.PORTS, {}), true);
+  assert.equal(fold.isFoldNodePort(fold.PORTS, strict), false);
+  assert.equal(fold.isFoldNodePort('scripts/host/node/anything-else.js', {}), false, 'not a whole folder');
+  const ports = fold.foldNodePorts();
+  assert.ok(ports.size > 1 && [...ports].every((p) => p.startsWith('scripts/host/node/')), [...ports].join(', '));
+  const baseline = { groups: { x: { 'scripts/lib/a.js': 1 } } };
+  assert.equal(fold.baselineOf(baseline, strict), baseline, 'strict reads the committed bytes, moves or not');
+});
+
+test('relaxed is "no worse" on sets: a swap of one built-in for another, and a new library file with child_process, both fail', () => {
+  const recorded = { builtins: { 'scripts/lib/a.js': ['node:fs'], 'scripts/lib/s.js': ['node:fs', 'node:path'] }, hardIo: {}, ambient: {}, cycleEdges: ['scripts/lib/p.js -> scripts/lib/q.js'] };
+  const none = new Map();
+  const same = { builtins: { 'scripts/lib/a.js': ['node:fs'] }, hardIo: {}, ambient: {}, cycleEdges: [] };
+  assert.deepEqual(arch.foldSetFindings(same, recorded, { splits: none }), [], 'fewer is fine');
+  const swap = { ...same, builtins: { 'scripts/lib/a.js': ['node:path'] } };
+  assert.match(arch.foldSetFindings(swap, recorded, { splits: none }).join('\n'), /scripts\/lib\/a\.js requires Node built-in node:path/, 'one removed never pays for another added');
+  const fresh = { ...same, builtins: { ...same.builtins, 'scripts/lib/new.js': ['node:child_process'] } };
+  assert.match(arch.foldSetFindings(fresh, recorded, { splits: none }).join('\n'), /scripts\/lib\/new\.js requires Node built-in node:child_process/);
+  const cycle = { ...same, cycleEdges: ['scripts/lib/q.js -> scripts/lib/p.js'] };
+  assert.match(arch.foldSetFindings(cycle, recorded, { splits: none }).join('\n'), /cycles › scripts\/lib\/q\.js -> scripts\/lib\/p\.js/);
+  // A split: its recorded products share the source's budget; an unrelated file does not.
+  const splits = new Map([['scripts/lib/s.js', 'scripts/lib/s.js'], ['engine/state/s.js', 'scripts/lib/s.js'], ['scripts/lib/s-binding.js', 'scripts/lib/s.js']]);
+  const split = { ...same, builtins: { 'scripts/lib/s-binding.js': ['node:fs'], 'scripts/lib/other.js': ['node:path'] } };
+  assert.deepEqual(arch.foldSetFindings(split, recorded, { splits }), [arch.foldSetFindings(split, recorded, { splits })[0]]);
+  assert.match(arch.foldSetFindings(split, recorded, { splits }).join('\n'), /^builtins › scripts\/lib\/other\.js requires Node built-in node:path/);
+});
+
+test('a route into the Node factory through a library binding is found, relaxed or strict; strict also reports the binding', () => {
+  const { L } = tree({
+    'plugins/model-apps/scripts/host/node/ports.js': "const fs = require('node:fs');\nmodule.exports = { files: () => fs };\n",
+    'plugins/model-apps/scripts/lib/binding.js': "module.exports = require('../host/node/ports.js').files();\n",
+    // A test helper may require Node adapters itself (it is in the ring), so the check follows it: the route below is how an
+    // engine test (outside the ring) reached ports.js while the binding's own edge was skipped.
+    'plugins/model-apps/scripts/tests/helpers/h.js': "module.exports = require('../../lib/binding.js');\n",
+    'plugins/model-apps/engine/tests/t.test.js': "require('../../scripts/tests/helpers/h.js');\n",
+  });
+  const found = (folding) => arch.checkHostNodeImports(L.pluginRoot, { folding }).map((v) => `${v.file}: ${v.message}`).join('\n');
+  const route = /engine\/tests\/t\.test\.js: .*scripts\/lib\/binding\.js -> scripts\/host\/node\/ports\.js/;
+  const relaxed = found(true);
+  assert.doesNotMatch(relaxed, /scripts\/lib\/binding\.js:/, 'relaxed: the binding itself may take its ports from the factory');
+  assert.match(relaxed, route, 'but a route through it is followed');
+  const strict = found(false);
+  assert.match(strict, /scripts\/lib\/binding\.js: requires '\.\.\/host\/node\/ports\.js'/);
+  assert.match(strict, route);
 });

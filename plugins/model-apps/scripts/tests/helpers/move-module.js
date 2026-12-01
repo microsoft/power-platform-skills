@@ -19,24 +19,37 @@
 //                      naming the old path of any recorded move (after a merge brings in another unit's moves)
 //   node scripts/tests/helpers/move-module.js --integrate                              the integrator's step after a merge:
 //                      repoint, regenerate the generated files, fold the moves into the ratchet baselines (--lower)
+//   node scripts/tests/helpers/move-module.js --verify-move <rev>                      prove commit <rev> is a pure move:
+//                      renames listed in its fold-moves record, and changed lines that differ only in paths naming the same
+//                      file before and after. Anything else is printed and the exit code is 1 (the integrator runs it on
+//                      each unit's move commit).
 //
-// Every move is recorded in scripts/tests/fold-moves/<unit>.json ({ "moves": [[from, to], …] }), one file per unit, so the
-// records of two units never conflict. The ratchets read their baselines through those records (fold-switch.js), which is
-// why a unit never edits a baseline. A module moved back where it came from drops its record.
+// Every move is recorded in scripts/tests/fold-moves/<unit>.json ({ "moves": [[from, to], …], "pcf": [[from, to], …] }), one
+// file per unit, so the records of two units never conflict. The ratchets read their baselines through those records
+// (fold-switch.js), which is why a unit never edits a baseline. A module moved back where it came from drops its record.
 //
-// What is rewritten, in the plugin (scripts, engine, hooks, skills, agents, review-agents, references, docs, its root files)
-// and in evals/model-apps:
-//   - a relative path in a string ('./x.js', '../lib/x', require.resolve, path.join(__dirname, '../lib/x.js')) that loads a
-//     moved file, or any relative path in a moved file, recomputed from the new places (an omitted '.js' stays omitted);
-//   - a run of joined segments: path.join(__dirname, '..', 'lib', 'x.js'), or ('scripts', 'lib', 'x.js') from the root;
-//   - a plugin-relative path anywhere in the text (comments, Markdown, JSON): scripts/lib/x.js, ../scripts/lib/x.js,
-//     plugins/model-apps/scripts/lib/x.js, with / or \ separators;
-//   - the short form prose uses, 'lib/x.js' for scripts/lib/x.js and 'support/x.js' for engine/support/x.js, into the new
-//     short form (or the full path where the new place has none), so a move and its move back leave the text as it was.
+// The rule: a string is changed only when it is a reference to a moved file, resolved from the file that holds it.
+// In code (.js), read token by token (comments and template literals are not code strings):
+//   - a relative string ('./x.js', '../lib/x', in require, require.resolve, path.join(__dirname, …)) that names a moved
+//     file, or, in a moved file, a relative require or a relative path with an extension, recomputed from the new places
+//     (an omitted '.js' stays omitted). A string that is not a path ('../', '..', prose) is never touched;
+//   - a run of joined segments from __dirname, of any length including one: path.join(__dirname, 'x.js'),
+//     path.join(__dirname, '..', 'lib', 'x.js');
+//   - a join on a base the file declares (const SCRIPTS = path.join(__dirname, '..')) or imports by name from a relative
+//     helper (const { SCRIPTS_DIR } = require('./helpers/production-scripts.js')), and a string of a table the file joins
+//     with that base ({ file: 'lib/x.js' }) when it names exactly one moved file from that base;
+//   - a plugin-relative path in a join or resolve call (path.join(ROOT, 'scripts/lib/x.js')).
+// Never in code: a string passed to requireDowngrade / downgradeScripts (it names a file of an OLD release), a path with
+// backslashes, a template literal, a dynamic require. Those are listed.
+// Anywhere (Markdown, JSON, YAML, comments and strings of code): a plugin-relative path (scripts/lib/x.js,
+// ../scripts/lib/x.js, plugins/model-apps/scripts/lib/x.js, / or \). In Markdown only, also the short form prose uses
+// ('lib/x.js' for scripts/lib/x.js), so a move and its move back leave the text as it was.
 // Never touched: the ratchet baselines, the generated documents, the recordings, the vendored bundles, fold-moves/ (each is
-// regenerated or re-recorded at integration). A form the tool cannot rewrite (a dynamic require, a path built from a
-// variable and a segment) is listed in the report with its file and line; in product code it stops the move (--force goes
-// on), in tests, docs and evaluations it does not.
+// regenerated or re-recorded at integration).
+// What the tool cannot rewrite is listed in the report with its file and line. A listed reference in CODE of product files
+// (not tests, docs or evaluations) stops the move unless --force; a listed one in a comment never stops it (a comment cannot
+// break the plugin, and it is fixed by hand or by the next unit). A batch is atomic, its pcf step included: any refusal
+// changes nothing, and an error part-way undoes every step already written, in both plugins.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -135,55 +148,154 @@ function relativeSpec(fromDir, target, strip) {
 // The new place of a file: where the batch moves it, or where it is.
 const placeOf = (moves, abs) => moves.get(path.resolve(abs)) || path.resolve(abs);
 
-// Relative specs and joined runs, from the tokens of a JavaScript file. Returns [start, end, replacement] edits.
-function codeEdits(text, oldAbs, newAbs, moves, rooted = new Map()) {
+const isDir = (abs) => { try { return fs.statSync(abs).isDirectory(); } catch { return false; } };
+const unstripped = (abs, strip) => (strip && abs.endsWith(strip) ? abs.slice(0, -strip.length) : abs);
+const tokensOf = (text) => { try { return arch.tokenize(text); } catch { return null; } };
+
+// Calls whose argument names a file in ANOTHER tree: requireDowngrade('lib/managed-bindings.js') loads the released version's
+// scripts/lib/managed-bindings.js (helpers/downgrade-release.js), which no move here moves. Their strings are never rewritten,
+// and their lines are not residue.
+const FOREIGN_CALLS = new Set(['requireDowngrade', 'downgradeScripts']);
+const FOREIGN_LINE = /\b(?:requireDowngrade|downgradeScripts)\s*\(/;
+
+// The callee of the call whose '(' is tokens[k]: 'require', 'require.resolve', 'path.join', 'posix.join', …
+function calleeAt(tokens, k) {
+  const name = tokens[k - 1];
+  if (!name || name.type !== 'name') return null;
+  if (tokens[k - 2] && tokens[k - 2].value === '.' && tokens[k - 3] && tokens[k - 3].type === 'name') return `${tokens[k - 3].value}.${name.value}`;
+  return name.value;
+}
+const isJoin = (callee) => Boolean(callee) && callee !== 'require.resolve' && /(?:^|\.)(?:join|resolve)$/.test(callee);
+
+// The directories a file names through a constant, built by path.join / path.resolve from __dirname or from another such
+// constant (const SCRIPTS = path.join(__dirname, '..'); const LIB = path.join(SCRIPTS, 'lib')), and the same constants
+// imported from a helper by destructuring (const { SCRIPTS_DIR } = require('./helpers/production-scripts.js')), read one
+// level deep. A string the file joins to one of them, or keeps in a table it joins to one later ({ file: 'lib/sdk-build.js' }
+// read as path.join(SCRIPTS, rel)), is resolved from that directory. Only UPPER_CASE names are followed into a helper: a
+// destructured function is not a directory, and reading every helper of every test would make a plan slow.
+const BASES = new Map();
+function declaredBases(text, abs, tokens = tokensOf(text), depth = 0) {
+  const bases = new Map([['__dirname', path.dirname(abs)]]);
+  if (!tokens) return bases;
+  for (let k = 0; k + 3 < tokens.length; k += 1) {
+    if (tokens[k].type !== 'name' || !/^(?:const|let|var)$/.test(tokens[k].value)) continue;
+    if (tokens[k + 1].value === '{') {
+      if (depth) continue;
+      const names = [];
+      let j = k + 2;
+      while (tokens[j] && tokens[j].value !== '}') {
+        if (tokens[j].type === 'name') {
+          if (tokens[j + 1] && tokens[j + 1].value === ':' && tokens[j + 2] && tokens[j + 2].type === 'name') { names.push([tokens[j].value, tokens[j + 2].value]); j += 3; continue; }
+          names.push([tokens[j].value, tokens[j].value]);
+        }
+        j += 1;
+      }
+      const [eq, req, open, spec, close] = tokens.slice(j + 1, j + 6);
+      if (!names.some(([n]) => /^[A-Z][A-Z0-9_]*$/.test(n))) continue;
+      if (!eq || eq.value !== '=' || !req || req.value !== 'require' || !open || open.value !== '(' || !spec || spec.type !== 'string' || !close || close.value !== ')' || !spec.value.startsWith('.')) continue;
+      const hit = resolveSpec(path.dirname(abs), spec.value);
+      if (!hit || !/\.c?js$/.test(hit.target)) continue;
+      const key = `${hit.target}|${fs.statSync(hit.target).mtimeMs}`;
+      if (!BASES.has(key)) BASES.set(key, declaredBases(fs.readFileSync(hit.target, 'utf8'), hit.target, undefined, depth + 1));
+      const theirs = BASES.get(key);
+      for (const [exported, local] of names) if (exported !== '__dirname' && theirs.has(exported)) bases.set(local, theirs.get(exported));
+      continue;
+    }
+    const name = tokens[k + 1];
+    if (name.type !== 'name' || tokens[k + 2].value !== '=') continue;
+    let j = k + 3;
+    while (tokens[j] && tokens[j + 1] && tokens[j].type === 'name' && tokens[j + 1].value === '.') j += 2; // path. / path.posix.
+    if (!tokens[j] || !/^(?:join|resolve)$/.test(tokens[j].value) || !tokens[j + 1] || tokens[j + 1].value !== '(') continue;
+    const from = tokens[j + 2];
+    if (!from || from.type !== 'name' || !bases.has(from.value)) continue;
+    const segs = [];
+    j += 3;
+    while (tokens[j] && tokens[j].value === ',' && tokens[j + 1] && tokens[j + 1].type === 'string' && !tokens[j + 1].value.includes('\\')) { segs.push(tokens[j + 1].value); j += 2; }
+    if (tokens[j] && tokens[j].value === ')') bases.set(name.value, path.resolve(bases.get(from.value), ...segs));
+  }
+  return bases;
+}
+
+/**
+ * The edits of a JavaScript file. A string is rewritten only when, resolved from the file that holds it, it names a moved file:
+ *   - a run joined to __dirname (path.join(__dirname, '..', 'lib', 'x.js'), path.resolve(__dirname, 'x.js')); in a moved file
+ *     such a run is recomputed from the new place whatever it names, a folder included, since it is a path by construction;
+ *   - a run joined to a constant the file declares (declaredBases), or, when the constant is not one it can read, a run that
+ *     names a moved module whole from the plugin root (path.join(PLUGIN_ROOT, 'scripts', 'lib', 'x.js'));
+ *   - a relative string ('./x.js', '../lib/x'): one that names a moved file anywhere; in a moved file also a require of any
+ *     file, or a relative string with an extension. A '../' with no name after it, or a string with white space, is not a path;
+ *   - a bare string that names a moved file from a constant the file declares ('lib/sdk-build.js' beside SCRIPTS).
+ * Never: an argument of a call into another tree (FOREIGN_CALLS), a string with a backslash, a template literal. Those are left
+ * to the residue scan, which lists them. Returns [start, end, replacement] edits.
+ */
+function codeEdits(text, oldAbs, newAbs, moves, { rooted = new Map(), tokens = tokensOf(text), bases = declaredBases(text, oldAbs, tokens) } = {}) {
   const edits = [];
-  let tokens;
-  try { tokens = arch.tokenize(text); } catch { return edits; }
+  if (!tokens) return edits;
   const oldDir = path.dirname(oldAbs);
   const newDir = path.dirname(newAbs);
   const fileMoved = oldAbs !== newAbs;
+  const named = [...bases].filter(([n]) => n !== '__dirname');
+  // The new path in the form the old one was written: one string ('../lib/x.js'), or a run of segments ('..', 'lib', 'x.js')
+  // with the original separator, so a move and its move back give the same bytes.
+  const emit = (run, spec) => {
+    const q = run[0].quote;
+    const s = spec || '.';
+    if (run.length === 1 && (run[0].value.includes('/') || !s.includes('/'))) return `${q}${s}${q}`;
+    const sep = run.length > 1 ? text.slice(run[0].end, run[1].start) : ', ';
+    return s.split('/').map((seg) => `${q}${seg}${q}`).join(sep);
+  };
   for (let k = 0; k < tokens.length; k += 1) {
     const t = tokens[k];
     if (t.type !== 'string' || t.start === undefined) continue;
-    // A run of string segments joined by commas, as path.join(…) takes them.
-    let m = k;
-    while (tokens[m + 1] && tokens[m + 1].value === ',' && tokens[m + 2] && tokens[m + 2].type === 'string' && tokens[m + 2].start !== undefined) m += 2;
+    const at = k;
+    while (tokens[k + 1] && tokens[k + 1].value === ',' && tokens[k + 2] && tokens[k + 2].type === 'string' && tokens[k + 2].start !== undefined) k += 2;
     const run = [];
-    for (let x = k; x <= m; x += 2) run.push(tokens[x]);
+    for (let x = at; x <= k; x += 2) run.push(tokens[x]);
     const segs = run.map((r) => r.value);
-    const prev = tokens[k - 1];
-    const afterDirname = prev && prev.value === ',' && tokens[k - 2] && tokens[k - 2].type === 'name' && tokens[k - 2].value === '__dirname';
-    if (run.length > 1 && !(prev && prev.value === ',' && tokens[k - 2] && tokens[k - 2].type === 'string')) {
-      if (afterDirname && segs.every((s) => !/[\\]/.test(s))) {
-        const hit = resolveSpec(oldDir, segs.join('/'));
-        if (hit && (fileMoved || moves.has(hit.target))) {
-          const spec = relativeSpec(newDir, placeOf(moves, hit.target), hit.strip).replace(/^\.\//, '');
-          const q = t.quote;
-          const next = spec.split('/').map((s) => `${q}${s}${q}`).join(', ');
-          const now = text.slice(t.start, run[run.length - 1].end);
-          if (next !== now) edits.push([t.start, run[run.length - 1].end, next]);
-        }
-        k = m;
-        continue;
-      }
-      // A run from the plugin root, e.g. path.join(PLUGIN_ROOT, 'scripts', 'lib', 'x.js'): rewritten when it names a moved
-      // module whole. A run that names only part of one ('lib', 'x.js') is not guessed at; the residue scan lists it.
-      const whole = rooted.get(segs.join('/'));
-      if (whole && segs.every((s) => !/[\\/]/.test(s))) {
-        const q = t.quote;
-        edits.push([t.start, run[run.length - 1].end, whole.split('/').map((s) => `${q}${s}${q}`).join(', ')]);
-      }
-      k = m;
+    if (segs.some((s) => s.includes('\\'))) continue;
+    const prev = tokens[at - 1];
+    const callee = prev && prev.value === '(' ? calleeAt(tokens, at - 1) : null;
+    if (callee && FOREIGN_CALLS.has(callee)) continue;
+    const baseName = prev && prev.value === ',' && tokens[at - 2] && tokens[at - 2].type === 'name' && tokens[at - 3] && tokens[at - 3].value === '(' && isJoin(calleeAt(tokens, at - 3)) ? tokens[at - 2].value : null;
+    const end = run[run.length - 1].end;
+    const now = text.slice(t.start, end);
+    const push = (spec) => { const next = emit(run, spec); if (next !== now) edits.push([t.start, end, next]); };
+    if (baseName === '__dirname') {
+      const hit = resolveSpec(oldDir, segs.join('/'));
+      const dir = path.resolve(oldDir, ...segs);
+      if (hit && (fileMoved || moves.has(hit.target))) push(posix(path.relative(newDir, unstripped(placeOf(moves, hit.target), hit.strip))));
+      else if (!hit && fileMoved && isDir(dir)) push(posix(path.relative(newDir, dir)));
       continue;
     }
-    if (run.length === 1 && /^\.\.?\//.test(t.value) && !/\\/.test(t.value)) {
-      const hit = resolveSpec(oldDir, t.value);
-      if (hit && (fileMoved || moves.has(hit.target))) {
-        const spec = relativeSpec(newDir, placeOf(moves, hit.target), hit.strip);
-        if (spec !== t.value) edits.push([t.start, t.end, `${t.quote}${spec}${t.quote}`]);
+    if (baseName) {
+      const base = bases.get(baseName);
+      if (base) {
+        const hit = resolveSpec(base, segs.join('/'));
+        if (hit && moves.has(hit.target)) push(posix(path.relative(base, unstripped(placeOf(moves, hit.target), hit.strip))));
+      } else {
+        const whole = rooted.get(segs.join('/'));
+        if (whole && (run.length > 1 || segs[0].includes('/'))) push(whole);
       }
+      continue;
     }
+    if (run.length !== 1) continue;
+    const v = t.value;
+    if (/^\.\.?\//.test(v)) {
+      if (!/^(?:\.\.?\/)+\S*[^\s./]\S*$/.test(v)) continue;
+      const hit = resolveSpec(oldDir, v);
+      if (!hit) continue;
+      const loads = callee === 'require' || callee === 'require.resolve' || callee === 'import' || (prev && prev.type === 'name' && prev.value === 'from');
+      if (moves.has(hit.target) || (fileMoved && (loads || /\.[A-Za-z0-9]+$/.test(v)))) push(relativeSpec(newDir, placeOf(moves, hit.target), hit.strip));
+      continue;
+    }
+    if (!named.length || !/^[A-Za-z0-9_@-]\S*\/\S*[^\s/]$/.test(v)) continue;
+    const hits = new Map();
+    for (const [, base] of named) {
+      const hit = resolveSpec(base, v);
+      if (hit && moves.has(hit.target)) hits.set(hit.target, posix(path.relative(base, unstripped(placeOf(moves, hit.target), hit.strip))));
+    }
+    // Two constants that read the string as two different moved files: which one the file means is not the tool's guess.
+    if (hits.size === 1) push([...hits.values()][0]);
   }
   return edits;
 }
@@ -230,13 +342,48 @@ function applyEdits(text, edits) {
   return out + text.slice(pos);
 }
 
+// The code of a JavaScript file with its comments blanked (line breaks kept), so the residue scan can tell a reference the
+// code still makes from one a comment makes. A comment cannot break the plugin, so only the first stops a move of product
+// code. Strings and templates are skipped whole; a regular expression literal is read as code, which can only make a comment
+// look like code, never the other way round.
+function withoutComments(text) {
+  let out = '';
+  let i = 0;
+  const n = text.length;
+  while (i < n) {
+    const c = text[i];
+    if (c === '/' && text[i + 1] === '/') { while (i < n && text[i] !== '\n') i += 1; continue; }
+    if (c === '/' && text[i + 1] === '*') {
+      const end = text.indexOf('*/', i + 2);
+      const stop = end === -1 ? n : end + 2;
+      out += text.slice(i, stop).replace(/[^\n]/g, ' ');
+      i = stop;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') {
+      let j = i + 1;
+      while (j < n && text[j] !== c && !(c !== '`' && text[j] === '\n')) j += text[j] === '\\' ? 2 : 1;
+      out += text.slice(i, j + 1);
+      i = j + 1;
+      continue;
+    }
+    out += c;
+    i += 1;
+  }
+  return out;
+}
+
 // What the tool cannot rewrite: the old folder and the module's name side by side in a form left after the rewrite, e.g.
-// lib('lib', 'x.js'), path.join(LIB, 'x.js') next to a 'lib', `${root}/lib/x.js`, or a require of a computed path.
-function residue(text, rel, pairs, moved = new Map(), plugin = 'model-apps') {
+// lib('lib', 'x.js'), path.join(LIB, 'x.js') next to a 'lib', `${root}/lib/x.js`, 'scripts\\lib\\x.js', a short prose path
+// in code, or a require of a computed path (a template literal included). `code` says the reference is in code, not in a
+// comment (JavaScript files only); in product code such a reference stops the move.
+function residue(text, rel, pairs, moved = new Map(), plugin = 'model-apps', { js = /\.(?:c?js|mjs|ts)$/.test(rel) } = {}) {
   const found = [];
   // A path into another plugin (a CI filter naming plugins/pcf/scripts/lib/x.js) is that plugin's reference, not this one's.
   const foreign = new RegExp(`plugins/(?!${plugin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/)[A-Za-z0-9_-]+/[^\\s'"\`]*`, 'g');
   const lines = text.split('\n').map((line) => line.replace(foreign, ''));
+  const codeLines = js ? withoutComments(text).split('\n').map((line) => line.replace(foreign, '')) : [];
+  const dynamic = /\brequire(?:\.resolve)?\s*\(\s*[^'"\s)]/;
   for (const [from] of pairs) {
     const parts = from.split('/');
     const base = parts[parts.length - 1].replace(/\.(?:c?js|json)$/, '');
@@ -254,15 +401,21 @@ function residue(text, rel, pairs, moved = new Map(), plugin = 'model-apps') {
     const named = new RegExp(`(?:^|[^A-Za-z0-9_-])${esc(base)}(?:${ext})?(?![A-Za-z0-9_.-])`);
     // A computed require that already names the new folder next to the module (path.join(__dirname, …, 'support',
     // 'stages.js'), rewritten above) is not residue.
-    const dest = (moved.get(from) || '').split('/');
-    const there = dest.length > 1 ? new RegExp(`(?:^|[^A-Za-z0-9_-])${esc(dest[dest.length - 2])}(?:['"]\\s*,\\s*['"]|[/\\\\]{1,2})${esc(base)}`) : null;
+    const there = destParts.length > 1 ? new RegExp(`(?:^|[^A-Za-z0-9_-])${esc(destParts[destParts.length - 2])}(?:['"]\\s*,\\s*['"]|[/\\\\]{1,2})${esc(base)}`) : null;
     lines.forEach((line, i) => {
-      if (adjacent.test(line)) found.push({ file: rel, line: i + 1, module: from, text: line.trim().slice(0, 160) });
-      else if (/\brequire\s*\(\s*[^'"`\s)]/.test(line) && named.test(line) && !(there && there.test(line))) found.push({ file: rel, line: i + 1, module: from, text: line.trim().slice(0, 160), dynamic: true });
+      if (FOREIGN_LINE.test(line)) return;
+      const code = js ? codeLines[i] || '' : '';
+      const item = { file: rel, line: i + 1, module: from, text: line.trim().slice(0, 160) };
+      if (adjacent.test(line)) found.push({ ...item, code: js && adjacent.test(code) });
+      else if (dynamic.test(line) && named.test(line) && !(there && there.test(line))) found.push({ ...item, dynamic: true, code: js && dynamic.test(code) });
     });
   }
   return found;
 }
+
+// A residue line that stops the move: a reference in the code of a product file (not in a comment, a test, a doc or an
+// evaluation), which would break the plugin.
+const blocks = (r) => r.product && r.code;
 
 /**
  * The rewrites a batch of moves makes, without writing anything.
@@ -272,26 +425,23 @@ function residue(text, rel, pairs, moved = new Map(), plugin = 'model-apps') {
 function planRewrites(L, moves) {
   const files = [];
   const left = [];
-  const pairs = [];
-  for (const [a, b] of moves) {
-    pairs.push([relOf(L, a), relOf(L, b)]);
-    // A file outside the plugin (none today) has no plugin-relative path to rewrite.
-  }
-  const textPairs = pairs.filter(([a]) => !a.startsWith('..'));
-  const rooted = new Map(textPairs);
-  // Comments and docs name modules in a short form: 'lib/stages.js' for scripts/lib/stages.js, 'support/refusal.js' for
-  // engine/support/refusal.js. A short form becomes the new place's short form, so a move back restores the text exactly. The
-  // short match is strict, never after a '/' (scripts/lib/…, plugins/pcf/scripts/lib/…, ../support/… are a longer path, which
-  // the full pair or the relative-spec pass handles, or which is not this plugin's).
-  const shortPairs = textPairs.filter(([a]) => shortOf(a)).map(([a, b]) => [shortOf(a), shortOf(b) || b]);
+  // A file outside the plugin (none today) has no plugin-relative path to rewrite.
+  const pairs = [...moves].map(([a, b]) => [relOf(L, a), relOf(L, b)]).filter(([a]) => !a.startsWith('..'));
+  const rooted = new Map(pairs);
+  // Markdown names modules in a short form too: 'lib/stages.js' for scripts/lib/stages.js, 'support/refusal.js' for
+  // engine/support/refusal.js. In prose a short form becomes the new place's short form, so a move back restores the text
+  // exactly. Never in code: there a short path is a path from some directory, which codeEdits resolves or the residue lists.
+  // The short match never follows a '/' (scripts/lib/…, plugins/pcf/scripts/lib/…, ../support/… are a longer path).
+  const shortPairs = pairs.filter(([a]) => shortOf(a)).map(([a, b]) => [shortOf(a), shortOf(b) || b]);
   for (const abs of scanFiles(L)) {
     const before = fs.readFileSync(abs, 'utf8');
     const to = placeOf(moves, abs);
-    const edits = /\.(?:c?js|mjs|ts)$/.test(abs) ? codeEdits(before, path.resolve(abs), to, moves, rooted) : [];
-    const textEdits = [...pathEdits(before, textPairs, { plugin: L.plugin }), ...pathEdits(before, shortPairs, { short: true, plugin: L.plugin })];
+    const js = /\.(?:c?js|mjs|ts)$/.test(abs);
+    const edits = js ? codeEdits(before, path.resolve(abs), to, moves, { rooted }) : [];
+    const textEdits = [...pathEdits(before, pairs, { plugin: L.plugin }), ...(/\.md$/i.test(abs) ? pathEdits(before, shortPairs, { short: true, plugin: L.plugin }) : [])];
     const after = edits.length || textEdits.length ? applyEdits(before, [...edits, ...textEdits]) : before;
     const rel = abs.startsWith(L.pluginRoot + path.sep) ? relOf(L, abs) : posix(path.relative(L.repoRoot, abs));
-    const stale = textPairs.length ? residue(after, rel, textPairs, new Map(textPairs), L.plugin) : [];
+    const stale = pairs.length ? residue(after, rel, pairs, rooted, L.plugin, { js }) : [];
     left.push(...stale.map((r) => ({ ...r, product: PRODUCT.test(rel) })));
     if (after !== before || to !== path.resolve(abs)) files.push({ abs, to, before, after });
   }
@@ -344,11 +494,14 @@ function checkPlaced(L, items, planned) {
       file: destKey,
       layer,
       resolveTarget,
-      inEngine: (t) => { const r = path.relative(engineRoot, where(t)); return !r.startsWith('..') && !path.isAbsolute(r); },
+      inEngine: (t) => { const r = path.relative(engineRoot, where(t)); return !r.startsWith('..') && !path.isAbsolute(r) && !r.startsWith(`tests${path.sep}`); },
       sdk,
     }).map((f) => ({ line: f.line, rule: f.rule, message: f.message })));
     // The tier rule, both ways: what the module requires, and what requires it, at their planned places.
     const unit = arch.engineUnitOf(destKey);
+    // A folder with no rule would pass every tier check below (nothing to compare with); the engine graph check refuses it,
+    // so the pre-check does too.
+    if (unit === 'tests' || !arch.ENGINE_GRAPH_RULES[unit]) findings.push({ line: 0, rule: 'unruled', message: `engine/${unit}${unit.endsWith('.js') ? '' : '/'} has no rule in ENGINE_GRAPH_RULES (scripts/tests/helpers/architecture.js): choose a ruled folder, or add its rule first` });
     const allow = (fromKey, toKey) => arch.engineUnitAllows(arch.engineUnitOf(fromKey), arch.engineUnitOf(toKey), arch.ENGINE_SAME_TIER_ALLOWED, { from: fromKey, to: toKey });
     const node = graph.get(file);
     for (const e of node ? node.edges : []) {
@@ -370,6 +523,31 @@ function checkPlaced(L, items, planned) {
     for (const f of findings) if (f.rule === 'outside-engine') f.message += '; that module is not planned into engine/ yet: move it first, or in the same batch';
     results.push({ file, dest: destKey, findings });
   }
+  // A cycle through a checked module, among the engine modules at their planned places (the batch's own included): the tier
+  // rule allows a require inside one folder, so two modules moved into one folder may close a cycle no tier check sees.
+  const batchPlace = new Map(items.map(({ file, dest }) => [path.resolve(absOf(L, file)), dest ? path.resolve(absOf(L, dest)) : place(absOf(L, file))]));
+  const at = (key) => relOf(L, batchPlace.get(path.resolve(absOf(L, key))) || place(absOf(L, key)));
+  const isEngine = (key) => key.startsWith('engine/') && !key.startsWith('engine/tests/');
+  const edges = new Map();
+  for (const node of graph.values()) {
+    const from = at(node.key);
+    if (!isEngine(from)) continue;
+    edges.set(from, [...node.edges].map((e) => at(typeof e === 'string' ? e : e.to)).filter(isEngine));
+  }
+  for (const r of results) {
+    if (!isEngine(r.dest)) continue;
+    const prev = new Map([[r.dest, null]]);
+    const queue = [r.dest];
+    let chain = null;
+    while (queue.length && !chain) {
+      const v = queue.shift();
+      for (const w of edges.get(v) || []) {
+        if (w === r.dest) { chain = [w]; for (let x = v; x !== null; x = prev.get(x)) chain.unshift(x); break; }
+        if (!prev.has(w)) { prev.set(w, v); queue.push(w); }
+      }
+    }
+    if (chain) r.findings.push({ line: 0, rule: 'cycle', message: `${chain.join(' -> ')}: a require cycle at the planned places` });
+  }
   return results;
 }
 
@@ -383,6 +561,16 @@ function inGit(L) {
   }
 }
 
+// git mv refuses a file git does not track; asked before anything moves, so the refusal leaves the tree as it was.
+function tracked(L, abs) {
+  try {
+    execFileSync('git', ['ls-files', '--error-unmatch', '--', abs], { cwd: L.pluginRoot, stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function moveFile(L, from, to, git) {
   fs.mkdirSync(path.dirname(to), { recursive: true });
   // git mv keeps the history with the file; a fixture tree outside a repository is renamed directly.
@@ -390,12 +578,44 @@ function moveFile(L, from, to, git) {
   else fs.renameSync(from, to);
 }
 
+// Removes the folders a move or a write left empty, up to `root`.
+function pruneDirs(root, dir) {
+  let d = dir;
+  while (d.startsWith(root + path.sep) && fs.existsSync(d) && fs.readdirSync(d).length === 0) { fs.rmdirSync(d); d = path.dirname(d); }
+}
+
+// The writes of one batch, undone in reverse order when a later one fails: a batch either lands whole, in both plugins, or
+// leaves both as they were. `onStep` is a test seam that may throw after any step, to prove the undo.
+function journal({ git, onStep = () => {} }) {
+  const steps = [];
+  return {
+    // The folder a move empties goes with it (git keeps no empty folder either), so the tree after a move is the tree git
+    // checks out; the undo's move back recreates it.
+    move(Lx, a, b) { moveFile(Lx, a, b, git); steps.push({ move: [a, b], L: Lx }); pruneDirs(Lx.pluginRoot, path.dirname(a)); onStep('move', b); },
+    write(abs, text) {
+      // The highest folder this write creates, so the undo removes exactly the folders it made (fold-moves/, the first time).
+      let made = null;
+      for (let d = path.dirname(abs); !fs.existsSync(d); d = path.dirname(d)) made = d;
+      steps.push({ write: abs, before: fs.existsSync(abs) ? fs.readFileSync(abs) : null, made });
+      if (text === null) { if (fs.existsSync(abs)) fs.rmSync(abs); } else { fs.mkdirSync(path.dirname(abs), { recursive: true }); fs.writeFileSync(abs, text); }
+      onStep('write', abs);
+    },
+    undo() {
+      for (const step of steps.reverse()) {
+        try {
+          if (step.move) { const [a, b] = step.move; moveFile(step.L, b, a, git); pruneDirs(step.L.pluginRoot, path.dirname(b)); } else if (step.before === null) { if (fs.existsSync(step.write)) fs.rmSync(step.write); if (step.made) pruneDirs(path.dirname(step.made), path.dirname(step.write)); } else fs.writeFileSync(step.write, step.before);
+        } catch { /* undo the rest even when one step cannot be: the report says the batch failed */ }
+      }
+    },
+  };
+}
+
 // The unit's record: a move of a path this unit already moved replaces that record (Z->X then X->Y is Z->Y), and a move
 // back where it started drops it, so a round trip leaves the file as it was. `key` is 'moves' (model-apps paths) or 'pcf'
-// (the pcf copies that moved with them, pcf-relative), so --repoint can follow both plugins.
-function recordMoves(L, unit, pairs, key = 'moves') {
+// (the pcf copies that moved with them, pcf-relative), so --repoint can follow both plugins. Returns [file, text or null].
+function recordText(L, unit, pairs, key = 'moves', current) {
   const file = path.join(L.movesDir, `${unit}.json`);
-  const record = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  const record = current !== undefined ? (current ? JSON.parse(current) : {}) : fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
   const moves = record[key] || [];
   for (const [from, to] of pairs) {
     const prior = moves.findIndex(([, b]) => b === from);
@@ -404,29 +624,45 @@ function recordMoves(L, unit, pairs, key = 'moves') {
     else moves[prior] = [moves[prior][0], to];
   }
   if (moves.length) record[key] = moves; else delete record[key];
-  if (!Object.keys(record).some((k) => record[k].length)) { if (fs.existsSync(file)) fs.rmSync(file); return null; }
+  if (!Object.keys(record).some((k) => record[k].length)) return [file, null];
+  const ordered = { moves: record.moves || [], ...Object.fromEntries(Object.entries(record).filter(([k]) => k !== 'moves')) };
+  return [file, `${JSON.stringify(ordered, null, 2)}\n`];
+}
+
+function recordMoves(L, unit, pairs, key = 'moves') {
+  const [file, text] = recordText(L, unit, pairs, key);
+  if (text === null) { if (fs.existsSync(file)) fs.rmSync(file); return null; }
   fs.mkdirSync(L.movesDir, { recursive: true });
-  fs.writeFileSync(file, `${JSON.stringify({ moves: record.moves || [], ...(record.pcf ? { pcf: record.pcf } : {}) }, null, 2)}\n`);
+  fs.writeFileSync(file, text);
   return file;
 }
 
-// The pcf copy pairs ([model-apps source, pcf copy], repository-relative inside each plugin) from COPY_SETS.
-function copyPairs(L) {
-  if (!fs.existsSync(L.copiesFile)) return [];
+// The pcf copies of model-apps files, from the 'pcf-from-model-apps' set of COPY_SETS in the repository's
+// scripts/validate-plugin-copies.js: its verbatim rows ([model-apps source, pcf copy], each relative to its plugin), and its
+// subset entry (a hand-kept part of a source, checked by exports rather than bytes, today dataverse-auth.js), whose paths are
+// repository-relative. The subset copy is never overwritten: a move of its source changes only the source path it names.
+function copySets(L) {
+  if (!fs.existsSync(L.copiesFile)) return { verbatim: [], subset: null };
   const text = fs.readFileSync(L.copiesFile, 'utf8');
   const start = text.indexOf("name: 'pcf-from-model-apps'");
-  if (start === -1) return [];
-  const end = text.indexOf('].map(', start);
-  const block = text.slice(start, end === -1 ? undefined : end);
+  if (start === -1) return { verbatim: [], subset: null };
+  const next = text.indexOf("name: '", start + 1);
+  const set = text.slice(start, next === -1 ? undefined : next);
+  const end = set.indexOf('].map(');
   // Each row reads: ['scripts/lib/output-redaction.js', 'scripts/lib/output-redaction.js'],
-  return [...block.matchAll(/\[\s*'([^']+)'\s*,\s*'([^']+)'\s*\]/g)].map((m) => [m[1], m[2]]);
+  const verbatim = [...set.slice(0, end === -1 ? undefined : end).matchAll(/\[\s*'([^']+)'\s*,\s*'([^']+)'\s*\]/g)].map((m) => [m[1], m[2]]);
+  // subset: { source: 'plugins/model-apps/scripts/lib/dataverse-auth.js', copy: 'plugins/pcf/scripts/lib/dataverse-auth.js', …
+  const sub = /subset:\s*\{\s*source:\s*'plugins\/[^/']+\/([^']+)'\s*,\s*copy:\s*'([^']+)'/.exec(set);
+  return { verbatim, subset: sub ? { source: sub[1], copy: sub[2] } : null };
 }
+const copyPairs = (L) => copySets(L).verbatim;
 
 function pcfPlan(L, pairs) {
-  const copies = copyPairs(L);
+  const { verbatim, subset } = copySets(L);
   const plan = [];
   for (const [from, to] of pairs) {
-    const row = copies.find(([source]) => source === from);
+    if (subset && subset.source === from) { plan.push({ from, to, subset: true }); continue; }
+    const row = verbatim.find(([source]) => source === from);
     if (!row) continue;
     // A copy kept at the source's own path moves with it; a copy kept elsewhere stays, and only its source column changes.
     plan.push({ from, to, copy: row[1], copyTo: row[1] === from ? to : row[1] });
@@ -434,47 +670,88 @@ function pcfPlan(L, pairs) {
   return plan;
 }
 
-// The pcf side of a batch, in the same change: the copies kept at their source's path move with it, pcf's own references to
-// them are rewritten as the model-apps ones were (pcf's plugin and evals/pcf), COPY_SETS names the new paths, and every copy
-// whose source the batch moved or rewrote takes the source's new bytes (the copies are verbatim: validate-plugin-copies.js).
-// Returns the pcf references the tool could not rewrite.
-function applyPcf(L, plan, touched, git, pcfMoved = []) {
-  let text = fs.readFileSync(L.copiesFile, 'utf8');
+/**
+ * The pcf side of a batch, planned before anything is written: the copies kept at their source's path move with it, pcf's
+ * own references to them are rewritten as the model-apps ones were (pcf's plugin and evals/pcf), COPY_SETS names the new
+ * paths, and every verbatim copy whose source the batch moved or rewrote takes the source's new bytes. A copy whose relative
+ * requires would not resolve inside pcf is refused rather than copied, and so is a pcf product reference the tool cannot
+ * rewrite.
+ * @returns {{ problems: string[], residue: object[], moves: Map<string,string>, files: object[], copies: [string, string][], copiesText: string }}
+ */
+function planPcf(L, plan, touched, modelFiles) {
   const P = layout(L.pcfRoot);
-  const pcfMoves = new Map();
+  const problems = [];
+  let copiesText = fs.readFileSync(L.copiesFile, 'utf8');
+  const moves = new Map();
   for (const p of plan) {
-    text = text.replace(`['${p.from}', '${p.copy}']`, `['${p.to}', '${p.copyTo}']`);
+    if (p.subset) {
+      copiesText = copiesText.replace(`source: 'plugins/${L.plugin}/${p.from}'`, `source: 'plugins/${L.plugin}/${p.to}'`);
+      continue;
+    }
+    copiesText = copiesText.replace(`['${p.from}', '${p.copy}']`, `['${p.to}', '${p.copyTo}']`);
     const copyAbs = path.resolve(absOf(P, p.copy));
     const copyToAbs = path.resolve(absOf(P, p.copyTo));
-    if (copyAbs !== copyToAbs && fs.existsSync(copyAbs)) pcfMoves.set(copyAbs, copyToAbs);
+    if (copyAbs === copyToAbs) continue;
+    if (!fs.existsSync(copyAbs)) problems.push(`plugins/pcf/${p.copy} (the copy of ${p.from}) does not exist`);
+    else if (fs.existsSync(copyToAbs)) problems.push(`plugins/pcf/${p.copyTo} exists already`);
+    else moves.set(copyAbs, copyToAbs);
   }
-  const { files, residue: left } = pcfMoves.size ? planRewrites(P, pcfMoves) : { files: [], residue: [] };
-  for (const [a, b] of pcfMoves) moveFile(P, a, b, git);
-  pcfMoved.push(...[...pcfMoves].map(([a, b]) => [relOf(P, a), relOf(P, b)]));
-  for (const f of files) if (f.after !== f.before) fs.writeFileSync(f.to, f.after);
-  fs.writeFileSync(L.copiesFile, text);
-  const rows = copyPairs(L);
+  const { files, residue: left } = moves.size ? planRewrites(P, moves) : { files: [], residue: [] };
+  const residue = left.map((r) => ({ ...r, file: `plugins/pcf/${r.file}` }));
+  for (const r of residue.filter(blocks)) problems.push(`pcf product code keeps a reference the tool cannot rewrite: ${r.file}:${r.line} (${r.module}): ${r.text}`);
+  // The rows after the batch: every verbatim copy whose source moved or was rewritten takes the source's new bytes.
+  const { verbatim } = copySets(L);
+  const after = new Map(verbatim.map(([s, c]) => {
+    const p = plan.find((x) => !x.subset && x.from === s);
+    return p ? [p.to, p.copyTo] : [s, c];
+  }));
+  const planned = new Map(modelFiles.map((f) => [path.resolve(f.to), f.after]));
+  const copies = [];
   for (const source of touched) {
-    for (const [s, copy] of rows) if (s === source) fs.copyFileSync(absOf(L, s), absOf(P, copy));
+    const copy = after.get(source);
+    if (!copy) continue;
+    const bytes = planned.has(path.resolve(absOf(L, source))) ? planned.get(path.resolve(absOf(L, source))) : null;
+    copies.push([path.resolve(absOf(P, copy)), bytes, source]);
   }
-  return left.map((r) => ({ ...r, file: `plugins/pcf/${r.file}` }));
+  // What pcf will hold once the batch lands, to resolve each copy's relative requires in.
+  const gone = new Set(moves.keys());
+  const arriving = new Set([...moves.values(), ...copies.map(([abs]) => abs)]);
+  const exists = (abs) => (isFile(abs) && !gone.has(abs)) || arriving.has(abs);
+  for (const [abs, bytes, source] of copies) {
+    const text = bytes !== null ? bytes : fs.readFileSync(absOf(L, source), 'utf8');
+    for (const { spec, line } of arch.scanSource(text).requires) {
+      if (!spec.startsWith('.')) continue;
+      const base = path.resolve(path.dirname(abs), spec);
+      if (![base, `${base}.js`, `${base}.cjs`, `${base}.json`, path.join(base, 'index.js')].some(exists)) {
+        problems.push(`the pcf copy ${posix(path.relative(L.repoRoot, abs))} would require '${spec}' (line ${line}), which pcf does not have: copy that module into pcf (a COPY_SETS row) first, or leave ${source} where it is`);
+      }
+    }
+  }
+  return { problems, residue, moves, files, copies, copiesText, P };
 }
 
 /**
- * Moves a batch. `pairs` are plugin-relative [from, to].
+ * Moves a batch. `pairs` are plugin-relative [from, to]. Everything is checked and planned first, in both plugins; then the
+ * writes land through one journal, and a failure in any of them undoes the others, so a refused or failed batch changes
+ * nothing anywhere.
  * @returns {{ ok: boolean, report: string[], residue: object[], rewritten: string[] }}
  */
-function moveBatch(L, pairs, { unit, dryRun = false, pcf = false, force = false, git = inGit(L), record = true } = {}) {
+function moveBatch(L, pairs, { unit, dryRun = false, pcf = false, force = false, git = inGit(L), record = true, onStep } = {}) {
   const report = [];
   const problems = [];
   const moves = new Map();
+  const destinations = new Map();
   for (const [from, to] of pairs) {
     const a = path.resolve(absOf(L, from));
     const b = path.resolve(absOf(L, to));
+    if (moves.has(a)) problems.push(`${from} is moved twice in this batch`);
+    if (destinations.has(b)) problems.push(`${to} is the destination of both ${destinations.get(b)} and ${from}`);
+    destinations.set(b, from);
     if (!isFile(a)) problems.push(`${from} does not exist`);
     else if (fs.existsSync(b)) problems.push(`${to} exists already`);
     else if (path.relative(L.pluginRoot, b).startsWith('..')) problems.push(`${to} is outside the plugin`);
     else if (/^scripts\/vendor\//.test(from) || /^scripts\/vendor\//.test(to)) problems.push(`${from}: the vendored bundles do not move`);
+    else if (git && !tracked(L, a)) problems.push(`${from} is not tracked by git, so git mv cannot move it: add it first`);
     moves.set(a, b);
   }
   const unstamped = path.join(L.pluginRoot, 'scripts', 'tests', 'architecture-baselines', 'unstamped-tests.json');
@@ -491,37 +768,51 @@ function moveBatch(L, pairs, { unit, dryRun = false, pcf = false, force = false,
     const checked = checkPlaced(L, engineBound.map(([file, dest]) => ({ file, dest })), plannedPlaces(L, moves));
     for (const r of checked) for (const f of r.findings) (force ? report : problems).push(`${r.file} -> ${r.dest}:${f.line || ''} ${f.rule}: ${f.message}`);
   }
-  if (problems.length && !dryRun) return { ok: false, report: [...problems.map((p) => `refused: ${p}`), ...report], residue: [], rewritten: [] };
   const { files, residue: left } = planRewrites(L, moves);
   // A COPY_SETS source the batch moves or rewrites (a module it requires moved) has a pcf copy that must follow in this change.
   const touchedCopies = files.filter((f) => copySources.has(relOf(L, f.abs)) && (f.after !== f.before || f.to !== path.resolve(f.abs))).map((f) => relOf(L, f.to));
   const unmoved = touchedCopies.filter((s) => !copied.some((c) => c.to === s));
-  if (unmoved.length && !pcf) {
-    const why = `${unmoved.join(', ')}: copied into plugins/pcf and rewritten by this move: move with --pcf, so the copy follows in the same change`;
-    if (!dryRun) return { ok: false, report: [`refused: ${why}`], residue: left, rewritten: [] };
-    problems.push(why);
-  }
-  const productLeft = left.filter((r) => r.product);
-  if (productLeft.length && !force && !dryRun) {
-    return { ok: false, report: [...productLeft.map((r) => `refused: product code keeps a reference the tool cannot rewrite: ${r.file}:${r.line} (${r.module}): ${r.text}`)], residue: left, rewritten: [] };
-  }
+  if (unmoved.length && !pcf) problems.push(`${unmoved.join(', ')}: copied into plugins/pcf and rewritten by this move: move with --pcf, so the copy follows in the same change`);
+  for (const r of left.filter(blocks)) (force ? report : problems).push(`product code keeps a reference the tool cannot rewrite: ${r.file}:${r.line} (${r.module}): ${r.text}`);
+  const pcfSide = pcf && (copied.length || touchedCopies.length) ? planPcf(L, copied, touchedCopies, files) : null;
+  if (pcfSide) problems.push(...pcfSide.problems);
   const rewritten = files.filter((f) => f.after !== f.before).map((f) => posix(path.relative(L.repoRoot, f.to)));
+  const listing = [...left, ...(pcfSide ? pcfSide.residue : [])].map((r) => `not rewritten${r.product ? r.code ? ' (product code)' : ' (product comment)' : ''}: ${r.file}:${r.line} (${r.module}${r.dynamic ? ', dynamic require' : ''}): ${r.text}`);
+  if (problems.length && !dryRun) return { ok: false, report: [...problems.map((p) => `refused: ${p}`), 'nothing was changed', ...report, ...listing], residue: left, rewritten: [] };
   report.push(...problems.map((p) => `would refuse: ${p}`));
   for (const [from, to] of pairs) report.push(`${dryRun ? 'would move' : 'moved'} ${from} -> ${to}`);
   report.push(`${dryRun ? 'would rewrite' : 'rewrote'} ${rewritten.length} file(s)`);
-  for (const r of left) report.push(`not rewritten${r.product ? ' (product)' : ''}: ${r.file}:${r.line} (${r.module}${r.dynamic ? ', dynamic require' : ''}): ${r.text}`);
-  if (dryRun) return { ok: !problems.length && (force || !productLeft.length), report, residue: left, rewritten };
-  for (const [a, b] of moves) moveFile(L, a, b, git);
-  for (const f of files) if (f.after !== f.before) fs.writeFileSync(f.to, f.after);
-  let file = record && unit ? recordMoves(L, unit, pairs) : null;
-  if (touchedCopies.length) {
-    const pcfMoved = [];
-    const pcfLeft = applyPcf(L, copied, touchedCopies, git, pcfMoved);
-    if (record && unit && pcfMoved.length) file = recordMoves(L, unit, pcfMoved, 'pcf');
-    report.push(`pcf: ${copied.length} copy(ies) moved with COPY_SETS, ${touchedCopies.length} refreshed from their source`);
-    for (const r of pcfLeft) report.push(`not rewritten (pcf): ${r.file}:${r.line} (${r.module}): ${r.text}`);
+  report.push(...listing);
+  if (dryRun) return { ok: !problems.length, report, residue: left, rewritten };
+
+  const j = journal({ git, onStep });
+  let recorded = null;
+  try {
+    for (const [a, b] of moves) j.move(L, a, b);
+    for (const f of files) if (f.after !== f.before) j.write(f.to, f.after);
+    let recordBody;
+    if (record && unit) {
+      [recorded, recordBody] = recordText(L, unit, pairs);
+      j.write(recorded, recordBody);
+    }
+    if (pcfSide) {
+      const P = pcfSide.P;
+      for (const [a, b] of pcfSide.moves) j.move(P, a, b);
+      for (const f of pcfSide.files) if (f.after !== f.before) j.write(f.to, f.after);
+      j.write(L.copiesFile, pcfSide.copiesText);
+      for (const [abs, , source] of pcfSide.copies) j.write(abs, fs.readFileSync(absOf(L, source)));
+      if (record && unit && pcfSide.moves.size) {
+        const pcfMoved = [...pcfSide.moves].map(([a, b]) => [relOf(P, a), relOf(P, b)]);
+        [recorded, recordBody] = recordText(L, unit, pcfMoved, 'pcf', recordBody);
+        j.write(recorded, recordBody);
+      }
+      report.push(`pcf: ${copied.length} COPY_SETS entr(ies) moved, ${pcfSide.moves.size} copy(ies) moved, ${pcfSide.copies.length} refreshed from their source`);
+    }
+    if (record && unit) report.push(recordBody !== null ? `recorded in ${posix(path.relative(L.pluginRoot, recorded))}` : `the round trip left no record for ${unit}`);
+  } catch (err) {
+    j.undo();
+    return { ok: false, report: [`failed: ${err.message}; every change of this batch was undone, in both plugins`], residue: left, rewritten: [] };
   }
-  if (record && unit) report.push(file ? `recorded in ${posix(path.relative(L.pluginRoot, file))}` : `the round trip left no record for ${unit}`);
   return { ok: true, report, residue: left, rewritten };
 }
 
@@ -534,14 +825,10 @@ function repoint(L, { dryRun = false } = {}) {
   return { ok: true, report: [...own.report, ...pcf.report], residue: [...own.residue, ...pcf.residue], rewritten: [...own.rewritten, ...pcf.rewritten] };
 }
 
-// The pcf copies every unit moved (the 'pcf' key of each record), in record order.
+// The pcf copies every unit moved (the 'pcf' key of each record), resolved as the model-apps moves are: a copy moved twice, by
+// two units, is at its last place, and one moved back is no move.
 function pcfMoves(L) {
-  if (!fs.existsSync(L.movesDir)) return [];
-  const out = [];
-  for (const name of fs.readdirSync(L.movesDir).filter((n) => n.endsWith('.json')).sort()) {
-    out.push(...(JSON.parse(fs.readFileSync(path.join(L.movesDir, name), 'utf8')).pcf || []));
-  }
-  return out;
+  return fold.readMoves(L.movesDir, 'pcf');
 }
 
 function repointIn(L, recorded, dryRun, label = '') {
@@ -551,17 +838,29 @@ function repointIn(L, recorded, dryRun, label = '') {
   if (!moves.size) return { ok: true, report: [`nothing to repoint${tag}`], residue: [], rewritten: [] };
   // A relative require of the OLD path no longer resolves (the file is gone), so the relative pass works from a view in
   // which the old path still answers: resolveSpec sees the moved file at its old name through this shim.
+  // Several moves may share an old folder that the moves emptied (two modules out of scripts/lib/state/): the shims recreate it
+  // once, and the cleanup removes exactly the folders the shims created, each once, deepest first, whatever order the moves
+  // come in. A folder that was there before (empty or not) is never removed.
   const shim = [];
-  for (const [a, b] of moves) { fs.mkdirSync(path.dirname(a), { recursive: true }); fs.copyFileSync(b, a); shim.push(a); }
+  const made = new Set();
+  for (const [a, b] of moves) {
+    for (let d = path.dirname(a); !fs.existsSync(d); d = path.dirname(d)) made.add(d);
+    fs.mkdirSync(path.dirname(a), { recursive: true });
+    fs.copyFileSync(b, a);
+    shim.push(a);
+  }
   let plan;
   try {
-    // The moved files themselves are already rewritten at their new place: hold them still.
     plan = planRewrites(L, moves);
   } finally {
-    for (const a of shim) fs.rmSync(a);
-    for (const a of shim) { let d = path.dirname(a); while (d.startsWith(L.pluginRoot) && d !== L.pluginRoot && fs.readdirSync(d).length === 0) { fs.rmdirSync(d); d = path.dirname(d); } }
+    for (const a of shim) if (fs.existsSync(a)) fs.rmSync(a);
+    for (const d of [...made].sort((x, y) => y.length - x.length)) if (fs.existsSync(d) && fs.readdirSync(d).length === 0) fs.rmdirSync(d);
   }
+  // The shims are copies of the moved files, which are already rewritten at their new place: neither their rewrites nor their
+  // residue is a reference left behind.
+  const shimRel = new Set(shim.map((a) => relOf(L, a)));
   const files = plan.files.filter((f) => !shim.includes(path.resolve(f.abs)));
+  const residue = plan.residue.filter((r) => !shimRel.has(r.file));
   const report = [];
   const rewritten = [];
   for (const f of files) {
@@ -571,8 +870,8 @@ function repointIn(L, recorded, dryRun, label = '') {
     rewritten.push(posix(path.relative(L.repoRoot, f.abs)));
   }
   report.push(`${dryRun ? 'would repoint' : 'repointed'} ${rewritten.length} file(s) over ${moves.size} recorded move(s)${tag}`);
-  for (const r of plan.residue) report.push(`not rewritten${tag}${r.product ? ' (product)' : ''}: ${r.file}:${r.line} (${r.module}): ${r.text}`);
-  return { ok: true, report, residue: plan.residue, rewritten };
+  for (const r of residue) report.push(`not rewritten${tag}${r.product ? r.code ? ' (product code)' : ' (product comment)' : ''}: ${r.file}:${r.line} (${r.module}): ${r.text}`);
+  return { ok: true, report, residue, rewritten };
 }
 
 // The integrator's step after a merge. Each command is the generator or ratchet the plugin already has; run from the plugin.
@@ -585,8 +884,8 @@ const INTEGRATE = [
   ['scripts/tests/helpers/read-closure-baseline.js', '--lower'],
 ];
 
-// The route oracle's recordings name modules in their reach witness and their stack frames. A recorded move is the same rename a
-// fresh recording would make, so integration writes it into the recordings; nothing else in them changes, the source sha included.
+// The route oracle's recordings name modules in their stack-derived provenance. A recorded move is the same rename a fresh
+// recording would make there, so integration writes it into the provenance; nothing else in them changes, the source sha included.
 function renameRecordings(L) {
   const moves = fold.readMoves(L.movesDir);
   const root = path.join(L.evalsRoot, 'engine', 'recordings', 'route-oracle');
@@ -598,7 +897,9 @@ function renameRecordings(L) {
       if (e.isDirectory()) { walk(abs); continue; }
       if (!e.name.endsWith('.jsonl')) continue;
       const text = fs.readFileSync(abs, 'utf8');
-      const next = fold.renameString(text, moves);
+      // Only the module paths of the provenance (fold-switch.js renameProvenance): a moved path in stdout or a written file is
+      // data the plugin produced, and a change there must show.
+      const next = fold.renameProvenance(text, moves);
       if (next !== text) { fs.writeFileSync(abs, next); n += 1; }
     }
   };
@@ -616,6 +917,98 @@ function integrate(L, { run = (args) => execFileSync(process.execPath, args, { c
   }
   report.push(`now run the whole suite with ${fold.STRICT_ENV}=1; a module split in two still names its old path in a recorded frame: re-record those scenarios (node scripts/tests/record-route-oracle.js --only <name>)`);
   return { ok: true, report };
+}
+
+// --- proving a commit is a pure move -------------------------------------------------------------------------------------
+
+// A line split into words that may be paths and the text between them; a run of quoted segments joined by commas, as
+// path.join takes them ('..', 'lib', 'x.js'), is read as one path first, so a run and a single string compare as one path.
+const PATHISH = /([A-Za-z0-9_.@\-/\\]+)/;
+function pathWords(line) {
+  const joined = line.replace(/(['"])([^'"\n]*)\1(?:\s*,\s*(['"])[^'"\n]*\3)+/g, (run) => {
+    const segs = [...run.matchAll(/(['"])([^'"\n]*)\1/g)].map((m) => m[2]);
+    return `'${segs.join('/')}'`;
+  });
+  return joined.split(PATHISH);
+}
+
+/**
+ * Whether commit `rev` is a pure move: its changes are renames, the fold-moves records, and changed lines that differ from the
+ * old ones only in words that are paths naming the same file before and after (a moved file at its old and its new place, or
+ * a file that stayed, seen from a holder that moved). Every other change is printed, and the result is not ok. The integrator
+ * runs it on each unit's move commit, so a hand edit cannot ride in a commit the tool is said to have made.
+ */
+function verifyMove(L, rev, { git = (args) => execFileSync('git', args, { cwd: L.repoRoot, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 }) } = {}) {
+  const parent = `${rev}^`;
+  const findings = [];
+  const renames = new Map();
+  const changed = [];
+  const records = [];
+  const movesDir = `${posix(path.relative(L.repoRoot, L.movesDir))}/`;
+  // Renames are taken from the records, not from git's similarity guess: a small module whose own requires were rewritten can
+  // fall under git's rename threshold and show as a delete and an add, and git may pair two similar files the other way round.
+  // So the diff is read without rename detection, and a deleted file and an added file are one move exactly when a fold-moves
+  // record of this commit lists the pair. An emptied folder is no entry at all (git tracks files only).
+  const deleted = new Set();
+  const added = new Set();
+  for (const row of git(['diff', '--name-status', '--no-renames', parent, rev]).split('\n').filter(Boolean)) {
+    const [status, a] = row.split('\t');
+    if (a.startsWith(movesDir)) { if (status !== 'D') records.push(a); continue; }
+    if (status === 'M') changed.push([a, a]);
+    else if (status === 'D') deleted.add(a);
+    else if (status === 'A') added.add(a);
+    else findings.push(`${status} ${a}: a pure move changes only file contents and places`);
+  }
+  // model-apps paths under 'moves', the pcf copies under 'pcf'.
+  for (const rec of records) {
+    const body = JSON.parse(git(['show', `${rev}:${rec}`]));
+    const pairs = [...(body.moves || []).map(([a, b]) => [`plugins/${L.plugin}/${a}`, `plugins/${L.plugin}/${b}`]), ...(body.pcf || []).map(([a, b]) => [`plugins/pcf/${a}`, `plugins/pcf/${b}`])];
+    for (const [a, b] of pairs) if (deleted.has(a) && added.has(b)) { renames.set(a, b); changed.push([a, b]); deleted.delete(a); added.delete(b); }
+  }
+  for (const a of deleted) findings.push(`D ${a}: a deletion no fold-moves record of this commit pairs with an added file`);
+  for (const a of added) findings.push(`A ${a}: an addition no fold-moves record of this commit pairs with a deleted file`);
+  const treeOf = (r) => new Set(git(['ls-tree', '-r', '--name-only', r]).split('\n').filter(Boolean));
+  const before = treeOf(parent);
+  const after = treeOf(rev);
+  const olds = [...renames.keys()];
+  const news = [...renames.values()];
+  // The files a word in a line of `holder` may name, in `tree`: relative to the holder, from the repository root, from the
+  // holder's plugin or either plugin of the copy pair, or, for a short or base-relative word ('lib/x.js'), a moved file that
+  // ends with it.
+  const named = (tree, holder, word, moved) => {
+    const w = word.replace(/\\+/g, '/');
+    const dir = path.posix.dirname(holder);
+    const plugin = /^plugins\/([^/]+)\//.exec(holder);
+    const roots = [...new Set([w.startsWith('.') ? path.posix.join(dir, w) : null, w, path.posix.join(dir, w), plugin ? `plugins/${plugin[1]}/${w}` : null, `plugins/${L.plugin}/${w}`, `plugins/pcf/${w}`].filter(Boolean))];
+    const out = new Set();
+    for (const r of roots) for (const c of [r, `${r}.js`, `${r}.cjs`, `${r}.json`, `${r}/index.js`]) if (tree.has(path.posix.normalize(c))) out.add(path.posix.normalize(c));
+    if (!out.size && w.includes('/') && !w.startsWith('.')) for (const m of moved) if (m.endsWith(`/${w}`) || m.endsWith(`/${w}.js`)) out.add(m);
+    return out;
+  };
+  const sameFile = (oldHolder, newHolder, a, b) => {
+    const was = named(before, oldHolder, a, olds);
+    const is = named(after, newHolder, b, news);
+    for (const o of was) if (is.has(renames.get(o) || o) && (renames.has(o) || oldHolder !== newHolder)) return true;
+    return false;
+  };
+  for (const [a, b] of changed) {
+    const oldText = git(['show', `${parent}:${a}`]);
+    const newText = git(['show', `${rev}:${b}`]);
+    if (oldText === newText) continue;
+    const oldLines = oldText.split('\n');
+    const newLines = newText.split('\n');
+    if (oldLines.length !== newLines.length) { findings.push(`${b}: ${oldLines.length} lines became ${newLines.length}; a move rewrites paths inside lines, never adds or removes one`); continue; }
+    oldLines.forEach((line, i) => {
+      if (line === newLines[i]) return;
+      const x = pathWords(line);
+      const y = pathWords(newLines[i]);
+      const pure = x.length === y.length && x.every((word, k) => word === y[k] || (k % 2 === 1 && sameFile(a, b, word, y[k])));
+      if (!pure) findings.push(`${b}:${i + 1}: not a path rewrite:\n  - ${line.trim().slice(0, 200)}\n  + ${newLines[i].trim().slice(0, 200)}`);
+    });
+  }
+  const report = [`${rev}: ${renames.size} rename(s), ${changed.length - renames.size} file(s) rewritten, ${records.length} record(s)`, ...findings];
+  report.push(findings.length ? `NOT a pure move: ${findings.length} finding(s)` : 'a pure move');
+  return { ok: !findings.length, report };
 }
 
 // --- the command line --------------------------------------------------------------------------------------------------
@@ -656,9 +1049,13 @@ function main(argv, { pluginRoot = arch.PLUGIN_ROOT, out = (s) => process.stdout
   const L = layout(pluginRoot);
   const flags = new Set(argv.filter((a) => /^--(?:dry-run|pcf|force|repoint|integrate|check)$/.test(a)));
   const valueOf = (name) => { const i = argv.indexOf(name); return i === -1 ? null : argv[i + 1]; };
-  const positional = argv.filter((a, i) => !a.startsWith('--') && !['--unit', '--csv'].includes(argv[i - 1]));
+  const positional = argv.filter((a, i) => !a.startsWith('--') && !['--unit', '--csv', '--verify-move'].includes(argv[i - 1]));
   let result;
-  if (flags.has('--check')) {
+  if (argv.includes('--verify-move')) {
+    const rev = valueOf('--verify-move');
+    if (!rev) { out('--verify-move needs a commit (e.g. --verify-move HEAD)'); return 2; }
+    result = verifyMove(L, rev);
+  } else if (flags.has('--check')) {
     // file=dest (a note after the destination, as the inventory writes it, is dropped), a bare file (checked where it is),
     // or --csv <inventory> --unit <id> for a unit's whole batch.
     const items = positional.map((p) => { const [file, dest] = p.replace(/\\/g, '/').split('='); return { file, dest: dest && dest.trim().split(/\s+/)[0] }; });
@@ -691,4 +1088,4 @@ function main(argv, { pluginRoot = arch.PLUGIN_ROOT, out = (s) => process.stdout
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { main, moveBatch, repoint, integrate, checkPlaced, plannedPlaces, planRewrites, recordMoves, pairsFromCsv, layout, pathEdits, codeEdits, INTEGRATE };
+module.exports = { main, moveBatch, repoint, integrate, checkPlaced, plannedPlaces, planRewrites, recordMoves, pairsFromCsv, layout, pathEdits, codeEdits, declaredBases, verifyMove, INTEGRATE };

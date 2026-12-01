@@ -234,12 +234,13 @@ test('while the fold is in progress a scripts/lib binding may require scripts/ho
     'scripts/lib/caller.js': "require('./binding.js');",
     'hooks/h.js': "require('../scripts/host/node/ports.js');",
     'engine/state/s.js': "require('../../scripts/host/node/ports.js');",
-    // A test helper of the ring that loads a binding: the route stops at the binding's sanctioned step.
+    // A test helper of the ring that loads a binding: the binding's own step is allowed, but a route through it is not, so an
+    // engine test (outside the ring) cannot reach Node through a helper and a binding.
     'scripts/tests/helpers/h.js': "require('../../lib/binding.js');",
     'engine/tests/t.test.js': "require('../../scripts/tests/helpers/h.js');",
   });
   const found = (folding) => checkHostNodeImports(root, { folding }).map((v) => `${v.file}:${v.line}`);
-  assert.deepEqual(found(true), ['engine/state/s.js:1', 'hooks/h.js:1', 'scripts/lib/other.js:1']);
+  assert.deepEqual(found(true), ['engine/state/s.js:1', 'engine/tests/t.test.js:1', 'hooks/h.js:1', 'scripts/lib/other.js:1']);
   assert.deepEqual(found(false), ['engine/state/s.js:1', 'engine/tests/t.test.js:1', 'hooks/h.js:1', 'scripts/lib/binding.js:1', 'scripts/lib/other.js:1']);
 });
 

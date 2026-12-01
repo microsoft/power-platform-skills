@@ -122,8 +122,8 @@ async function todays() {
 // dda4089c15049f11 since a page turn binds the SDK core that compiles it: lib/genpage-compiler-identity.js joined the loaded set; the rest is unchanged.
 // Modules d2aa9f961bab290a since the sample rows' bulk insert is judged by lib/sample-insert-outcome.js (sent once, an unknown
 // outcome a stop), which joined the loaded set; reads, turns and requests are unchanged.
-// Modules 901cc3881ce8a0aa since the shared Node ports (host/node/ports.js) hand out the workspace file and lock ports:
-// host/node/state-files.js and host/node/state-locks.js joined the loaded set; reads, turns and requests are unchanged.
+// Modules 901cc3881ce8a0aa since the per-operation catalogue: engine/operations/index.js and engine/contract/request-operations.js
+// joined the loaded set; reads, turns and requests are unchanged.
 const TODAY = Object.freeze({ reads: '63717bb5c550b40c', turns: 639, wire: 'b78bea3ecc0d30bc', modules: '901cc3881ce8a0aa' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {

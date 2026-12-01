@@ -1,0 +1,1382 @@
+{
+  "builtins": {
+    "scripts/lib/app-component-scope.js": [
+      "buffer",
+      "crypto"
+    ],
+    "scripts/lib/app-operation-lease.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/app-source-path.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/app-spec.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/app-theme-reads.js": [
+      "async_hooks"
+    ],
+    "scripts/lib/apply-snapshot-store.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/apply-snapshot.js": [
+      "crypto"
+    ],
+    "scripts/lib/build-journal.js": [
+      "path"
+    ],
+    "scripts/lib/configuration-create-bindings.js": [
+      "crypto"
+    ],
+    "scripts/lib/configuration-create-guard.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/configuration-create-plan.js": [
+      "crypto"
+    ],
+    "scripts/lib/configuration-create-recovery.js": [
+      "path"
+    ],
+    "scripts/lib/configuration-create-state.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/lib/configuration-protected.js": [
+      "crypto"
+    ],
+    "scripts/lib/configuration-transport.js": [
+      "async_hooks"
+    ],
+    "scripts/lib/creates-identity.js": [
+      "crypto"
+    ],
+    "scripts/lib/creates-passthrough.js": [
+      "crypto"
+    ],
+    "scripts/lib/creates-stable-build.js": [
+      "async_hooks"
+    ],
+    "scripts/lib/dashboard-create-journal.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/lib/dashboard-create-reopen.js": [
+      "crypto"
+    ],
+    "scripts/lib/dashboard-creation-records.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/dashboard-reconcile.js": [
+      "crypto"
+    ],
+    "scripts/lib/dashboard-recovery-workspace.js": [
+      "crypto",
+      "fs"
+    ],
+    "scripts/lib/data-fix-runner.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/dataverse-auth.js": [
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/declared-form-io.js": [
+      "path"
+    ],
+    "scripts/lib/default-view-holds.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/deployed-baseline.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/detect-browser.js": [
+      "child_process",
+      "fs",
+      "os",
+      "path"
+    ],
+    "scripts/lib/engine-node-tokens.js": [
+      "crypto",
+      "fs",
+      "os",
+      "path"
+    ],
+    "scripts/lib/feature-flags.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/genpage-base.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/genpage-plan-semantics.js": [
+      "path"
+    ],
+    "scripts/lib/genpage-sdk.js": [
+      "crypto",
+      "fs",
+      "path",
+      "util"
+    ],
+    "scripts/lib/hash.js": [
+      "crypto",
+      "util"
+    ],
+    "scripts/lib/managed-bindings.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/lib/managed-create-context.js": [
+      "crypto"
+    ],
+    "scripts/lib/managed-create-transport.js": [
+      "async_hooks",
+      "crypto"
+    ],
+    "scripts/lib/managed-epoch-hold.js": [
+      "path"
+    ],
+    "scripts/lib/managed-feature-contract.js": [
+      "async_hooks",
+      "crypto"
+    ],
+    "scripts/lib/managed-fragments.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/lib/managed-restore-report.js": [
+      "crypto",
+      "fs"
+    ],
+    "scripts/lib/managed-standalone-fence.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/modelapps-hook-utils.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/ordinary-view-continuation.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/lib/output-redaction.js": [
+      "util"
+    ],
+    "scripts/lib/page-file-targets.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/page-ownership-records.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/page-plan.js": [
+      "path"
+    ],
+    "scripts/lib/page-publish-records.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/page-turn-store.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/private-folder.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/process-owner.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/process-runner.js": [
+      "child_process",
+      "fs",
+      "path"
+    ],
+    "scripts/lib/promotion-plan.js": [
+      "crypto",
+      "zlib"
+    ],
+    "scripts/lib/publication-barrier.js": [
+      "async_hooks"
+    ],
+    "scripts/lib/push-preview.js": [
+      "fs"
+    ],
+    "scripts/lib/record-lease.js": [
+      "path"
+    ],
+    "scripts/lib/safe-fs.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/lib/sdk-build.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/lib/sdk-first.js": [
+      "fs"
+    ],
+    "scripts/lib/stable-view-refusal.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/telemetry/lib/agent-info.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/telemetry/lib/emit-dispatcher.js": [
+      "fs",
+      "https",
+      "os",
+      "path"
+    ],
+    "scripts/lib/telemetry/lib/emit-from-prompt.js": [
+      "crypto",
+      "fs",
+      "os",
+      "path"
+    ],
+    "scripts/lib/telemetry/lib/emit-spawn.js": [
+      "child_process",
+      "path"
+    ],
+    "scripts/lib/telemetry/lib/local-log.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/telemetry/lib/native-exec.js": [
+      "child_process",
+      "fs",
+      "path"
+    ],
+    "scripts/lib/telemetry/lib/resolver-loader.js": [
+      "path"
+    ],
+    "scripts/lib/telemetry/lib/session.js": [
+      "crypto"
+    ],
+    "scripts/lib/telemetry/lib/telemetry-config.js": [
+      "fs",
+      "os",
+      "path"
+    ],
+    "scripts/lib/telemetry/lib/user-config.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/telemetry/region/artemis-service.js": [
+      "https"
+    ],
+    "scripts/lib/telemetry/region/region-cache.js": [
+      "fs",
+      "os",
+      "path"
+    ],
+    "scripts/lib/telemetry/skill-completed.js": [
+      "crypto",
+      "fs",
+      "os",
+      "path"
+    ],
+    "scripts/lib/temp-workspace.js": [
+      "crypto",
+      "fs",
+      "os",
+      "path"
+    ],
+    "scripts/lib/throwaway-sdk.js": [
+      "fs"
+    ],
+    "scripts/lib/typescript-compiler.js": [
+      "crypto",
+      "fs",
+      "path",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/web-resource-content.js": [
+      "fs"
+    ],
+    "scripts/lib/web-resource-records.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/lib/windows-folder-acl.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/lib/workflow-effect-context.js": [
+      "async_hooks",
+      "crypto"
+    ],
+    "scripts/lib/workspace-binding.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/workspace-configuration-memory.js": [
+      "fs"
+    ],
+    "scripts/lib/workspace-paths.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/zip-read.js": [
+      "zlib"
+    ]
+  },
+  "hardIo": {
+    "scripts/lib/app-component-scope.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/app-operation-lease.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/app-pin-recovery.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/app-sitemap-dangling.js": [
+      "fs"
+    ],
+    "scripts/lib/app-source-path.js": [
+      "fs"
+    ],
+    "scripts/lib/app-spec.js": [
+      "fs"
+    ],
+    "scripts/lib/app-theme-reads.js": [
+      "async_hooks"
+    ],
+    "scripts/lib/apply-snapshot-store.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/bpf-settlement.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/build-journal.js": [
+      "fs"
+    ],
+    "scripts/lib/changed-only-flow.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/command-state-contract.js": [
+      "fs"
+    ],
+    "scripts/lib/command-state-read.js": [
+      "fs"
+    ],
+    "scripts/lib/command-state-run.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/command-state-transport.js": [
+      "fs"
+    ],
+    "scripts/lib/compiler-refresh.js": [
+      "fs",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/configuration-artifacts.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/configuration-build.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/configuration-create-bindings.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/configuration-create-guard.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/configuration-create-plan.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/configuration-create-recovery.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/configuration-create-state.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/configuration-create-writer.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/configuration-protected.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/configuration-transport.js": [
+      "async_hooks"
+    ],
+    "scripts/lib/configuration-value-entrance.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/content-hash.js": [
+      "fs"
+    ],
+    "scripts/lib/create-request-body.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/creates-capabilities.js": [
+      "fs"
+    ],
+    "scripts/lib/creates-catalog.js": [
+      "fs"
+    ],
+    "scripts/lib/creates-identity.js": [
+      "fs"
+    ],
+    "scripts/lib/creates-local.js": [
+      "fs"
+    ],
+    "scripts/lib/creates-port.js": [
+      "fs"
+    ],
+    "scripts/lib/creates-stable-build.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/dashboard-create-journal.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/dashboard-create-reopen.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/dashboard-creation-records.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/dashboard-decision-command.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/dashboard-plain-publication.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/dashboard-reconcile.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/dashboard-recovery-workspace.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/data-fix-runner.js": [
+      "child_process",
+      "fs",
+      "os"
+    ],
+    "scripts/lib/dataverse-auth.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/declared-bpf-io.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/declared-chart-io.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/declared-configuration-io.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/declared-dashboard-io.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/declared-form-io.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/declared-rule-io.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/declared-view-io.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/default-view-holds.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/deferred-workflow-gate.js": [
+      "async_hooks"
+    ],
+    "scripts/lib/deployed-baseline.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/detect-browser.js": [
+      "child_process",
+      "fs",
+      "os"
+    ],
+    "scripts/lib/engine-node-tokens.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/entity-provision.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/feature-flags.js": [
+      "fs"
+    ],
+    "scripts/lib/form-layout-reconcile.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/form-page-embeds.js": [
+      "fs"
+    ],
+    "scripts/lib/genpage-base.js": [
+      "fs"
+    ],
+    "scripts/lib/genpage-sdk.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/language-code.js": [
+      "fs"
+    ],
+    "scripts/lib/lookup-metadata.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/maker-sdk.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/managed-bindings.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/managed-create-batch.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/managed-create-context.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/managed-create-transport.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/managed-epoch-hold.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/managed-feature-contract.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/managed-fragments.js": [
+      "fs"
+    ],
+    "scripts/lib/managed-restore-report.js": [
+      "fs"
+    ],
+    "scripts/lib/managed-scope-publisher.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/managed-send-ports.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/managed-standalone-fence.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/modelapps-hook-utils.js": [
+      "fs"
+    ],
+    "scripts/lib/op-diff.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/ordinary-view-continuation.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/ordinary-view-proof.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/pac-fallback.js": [
+      "child_process",
+      "fs"
+    ],
+    "scripts/lib/page-binding-targets.js": [
+      "fs"
+    ],
+    "scripts/lib/page-file-targets.js": [
+      "fs"
+    ],
+    "scripts/lib/page-ownership-records.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/page-plan.js": [
+      "fs"
+    ],
+    "scripts/lib/page-publish-records.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/page-scroll.js": [
+      "fs",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/page-structure.js": [
+      "fs",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/page-turn-store.js": [
+      "fs"
+    ],
+    "scripts/lib/pageref-resolver.js": [
+      "fs",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/persona-restore.js": [
+      "fs"
+    ],
+    "scripts/lib/persona-role-spec.js": [
+      "fs"
+    ],
+    "scripts/lib/power-apps-service-client.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/prepare-genpage.js": [
+      "fs",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/private-folder.js": [
+      "child_process",
+      "fs"
+    ],
+    "scripts/lib/process-owner.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/process-runner.js": [
+      "child_process",
+      "fs"
+    ],
+    "scripts/lib/promotion-plan.js": [
+      "zlib"
+    ],
+    "scripts/lib/publication-barrier.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/push-preview.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/record-lease.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/rule-settlement.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/safe-fs.js": [
+      "fs"
+    ],
+    "scripts/lib/sdk-build.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/sdk-bundle.js": [
+      "fs"
+    ],
+    "scripts/lib/sdk-first.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/sdk-http-client.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/sdk-teardown.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/stable-view-refusal.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/standalone-page-lease.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/status-reasons-keys.js": [
+      "fs"
+    ],
+    "scripts/lib/table-publish.js": [
+      "fs"
+    ],
+    "scripts/lib/telemetry/lib/agent-info.js": [
+      "child_process",
+      "fs"
+    ],
+    "scripts/lib/telemetry/lib/emit-dispatcher.js": [
+      "fs",
+      "https",
+      "os"
+    ],
+    "scripts/lib/telemetry/lib/emit-from-prompt.js": [
+      "child_process",
+      "fs",
+      "os"
+    ],
+    "scripts/lib/telemetry/lib/emit-spawn.js": [
+      "child_process",
+      "fs"
+    ],
+    "scripts/lib/telemetry/lib/local-log.js": [
+      "fs"
+    ],
+    "scripts/lib/telemetry/lib/native-exec.js": [
+      "child_process",
+      "fs"
+    ],
+    "scripts/lib/telemetry/lib/pac-auth.js": [
+      "child_process",
+      "fs"
+    ],
+    "scripts/lib/telemetry/lib/telemetry-config.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/telemetry/lib/user-config.js": [
+      "fs"
+    ],
+    "scripts/lib/telemetry/region/artemis-service.js": [
+      "https"
+    ],
+    "scripts/lib/telemetry/region/region-cache.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/telemetry/region/region-resolver.js": [
+      "fs",
+      "https",
+      "os"
+    ],
+    "scripts/lib/telemetry/resolver.js": [
+      "fs",
+      "https",
+      "os"
+    ],
+    "scripts/lib/telemetry/skill-completed.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/temp-workspace.js": [
+      "child_process",
+      "fs",
+      "os"
+    ],
+    "scripts/lib/throwaway-sdk.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/translation-labels.js": [
+      "zlib"
+    ],
+    "scripts/lib/typescript-compiler.js": [
+      "fs",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/typescript-views.js": [
+      "fs",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/verify-spec.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/lib/view-def.js": [
+      "fs"
+    ],
+    "scripts/lib/view-publication-recovery.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/web-resource-content.js": [
+      "fs"
+    ],
+    "scripts/lib/web-resource-records.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/lib/windows-folder-acl.js": [
+      "child_process",
+      "fs"
+    ],
+    "scripts/lib/workflow-drive.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/lib/workflow-effect-context.js": [
+      "async_hooks"
+    ],
+    "scripts/lib/workspace-binding.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/lib/workspace-configuration-memory.js": [
+      "fs"
+    ],
+    "scripts/lib/workspace-paths.js": [
+      "fs"
+    ],
+    "scripts/lib/zip-read.js": [
+      "zlib"
+    ]
+  },
+  "cycleEdges": [
+    "engine/contract/app-spec.js -> engine/contract/command-state-contract.js",
+    "engine/contract/app-spec.js -> engine/contract/configuration-artifacts.js",
+    "engine/contract/app-spec.js -> engine/contract/form-page-embeds.js",
+    "engine/contract/app-spec.js -> engine/contract/rule-settlement.js",
+    "engine/contract/command-state-contract.js -> engine/contract/app-spec.js",
+    "engine/contract/configuration-artifacts.js -> engine/contract/app-spec.js",
+    "engine/contract/form-page-embeds.js -> engine/contract/app-spec.js",
+    "engine/contract/rule-settlement.js -> engine/contract/app-spec.js",
+    "scripts/lib/configuration-artifacts.js -> scripts/lib/configuration-create-plan.js",
+    "scripts/lib/configuration-create-bindings.js -> scripts/lib/configuration-artifacts.js",
+    "scripts/lib/configuration-create-plan.js -> scripts/lib/configuration-artifacts.js",
+    "scripts/lib/configuration-create-plan.js -> scripts/lib/configuration-create-bindings.js",
+    "scripts/lib/managed-create-batch.js -> scripts/lib/managed-create-transport.js",
+    "scripts/lib/managed-create-transport.js -> scripts/lib/managed-create-batch.js"
+  ],
+  "ambient": {
+    "scripts/lib/app-components.js": [
+      "process.true"
+    ],
+    "scripts/lib/app-operation-lease.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/app-source-path.js": [
+      "node:fs"
+    ],
+    "scripts/lib/app-spec.js": [
+      "node:fs"
+    ],
+    "scripts/lib/app-theme-reads.js": [
+      "node:async_hooks"
+    ],
+    "scripts/lib/apply-snapshot-store.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/build-journal.js": [
+      "process.true"
+    ],
+    "scripts/lib/cli-failure.js": [
+      "process.true"
+    ],
+    "scripts/lib/configuration-create-guard.js": [
+      "node:fs"
+    ],
+    "scripts/lib/configuration-create-state.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/configuration-transport.js": [
+      "node:async_hooks"
+    ],
+    "scripts/lib/creates-stable-build.js": [
+      "node:async_hooks"
+    ],
+    "scripts/lib/dashboard-create-journal.js": [
+      "node:fs"
+    ],
+    "scripts/lib/dashboard-creation-records.js": [
+      "node:fs"
+    ],
+    "scripts/lib/dashboard-recovery-workspace.js": [
+      "node:fs"
+    ],
+    "scripts/lib/data-fix-runner.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/dataverse-auth.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/default-view-holds.js": [
+      "node:fs"
+    ],
+    "scripts/lib/deployed-baseline.js": [
+      "node:fs"
+    ],
+    "scripts/lib/detect-browser.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/engine-node-tokens.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/entity-provision.js": [
+      "process.true"
+    ],
+    "scripts/lib/feature-flags.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/genpage-base.js": [
+      "node:fs"
+    ],
+    "scripts/lib/genpage-sdk.js": [
+      "node:fs"
+    ],
+    "scripts/lib/interaction-mode.js": [
+      "process.true"
+    ],
+    "scripts/lib/maker-sdk.js": [
+      "process.true"
+    ],
+    "scripts/lib/managed-bindings.js": [
+      "node:fs"
+    ],
+    "scripts/lib/managed-create-transport.js": [
+      "node:async_hooks"
+    ],
+    "scripts/lib/managed-feature-contract.js": [
+      "node:async_hooks"
+    ],
+    "scripts/lib/managed-fragments.js": [
+      "node:fs"
+    ],
+    "scripts/lib/managed-restore-report.js": [
+      "node:fs"
+    ],
+    "scripts/lib/managed-standalone-fence.js": [
+      "node:fs"
+    ],
+    "scripts/lib/modelapps-hook-utils.js": [
+      "node:fs"
+    ],
+    "scripts/lib/ordinary-view-continuation.js": [
+      "node:fs"
+    ],
+    "scripts/lib/output-redaction.js": [
+      "process.true"
+    ],
+    "scripts/lib/page-file-targets.js": [
+      "node:fs"
+    ],
+    "scripts/lib/page-ownership-records.js": [
+      "node:fs"
+    ],
+    "scripts/lib/page-publish-records.js": [
+      "node:fs"
+    ],
+    "scripts/lib/page-turn-store.js": [
+      "node:fs"
+    ],
+    "scripts/lib/private-folder.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/process-owner.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/process-runner.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/publication-barrier.js": [
+      "node:async_hooks"
+    ],
+    "scripts/lib/push-preview.js": [
+      "node:fs"
+    ],
+    "scripts/lib/rename-retry.js": [
+      "process.true"
+    ],
+    "scripts/lib/safe-fs.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/sdk-build.js": [
+      "node:fs"
+    ],
+    "scripts/lib/sdk-first.js": [
+      "node:fs"
+    ],
+    "scripts/lib/stable-view-refusal.js": [
+      "node:fs"
+    ],
+    "scripts/lib/telemetry/lib/agent-info.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/telemetry/lib/emit-dispatcher.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/telemetry/lib/emit-from-prompt.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/telemetry/lib/emit-spawn.js": [
+      "process.true"
+    ],
+    "scripts/lib/telemetry/lib/local-log.js": [
+      "node:fs"
+    ],
+    "scripts/lib/telemetry/lib/native-exec.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/telemetry/lib/telemetry-config.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/telemetry/lib/user-config.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/telemetry/region/region-cache.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/telemetry/skill-completed.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/temp-workspace.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/throwaway-sdk.js": [
+      "node:fs"
+    ],
+    "scripts/lib/typescript-compiler.js": [
+      "node:fs"
+    ],
+    "scripts/lib/typescript-views.js": [
+      "process.true"
+    ],
+    "scripts/lib/web-resource-content.js": [
+      "node:fs"
+    ],
+    "scripts/lib/web-resource-records.js": [
+      "node:fs"
+    ],
+    "scripts/lib/windows-folder-acl.js": [
+      "node:fs",
+      "process.true"
+    ],
+    "scripts/lib/workflow-effect-context.js": [
+      "node:async_hooks"
+    ],
+    "scripts/lib/workspace-binding.js": [
+      "node:fs"
+    ],
+    "scripts/lib/workspace-configuration-memory.js": [
+      "node:fs"
+    ],
+    "scripts/lib/workspace-paths.js": [
+      "node:fs"
+    ]
+  }
+}

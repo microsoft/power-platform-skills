@@ -10,20 +10,25 @@
 //   - the drift tests of the generated documents (docs/architecture/current-structure.md, docs/architecture/test-map.md) and of the
 //     generated operation lists (engine/operations/index.js, engine/contract/request-operations.js, the operation rows of
 //     engine/profiles/*.json) are skipped. Those files are regenerated once per merge by `move-module.js --integrate`;
-//   - a route oracle recording names modules in its reach witness and its stack-derived frames (`by`, `from`, `createdBy`, a
-//     file-naming `at`). It is read with the recorded moves applied (foldRecording, used by record-route-oracle.js readFixture
-//     and the chain check of helpers/route-oracle-org.js), and its check also reads each module path in a frame as '<module>'
-//     (route-oracle-recorder.js foldProvenance), for a module split in two. Every other byte is compared exactly. Integration
-//     writes the moves into the recordings; a split module's scenarios are re-recorded.
+//   - a route oracle recording names modules in its stack-derived provenance only: the frames of `by`, `from`, `createdBy`
+//     ([file, function]) and a file-naming `at` ('scripts/lib/x.js#fn'). Only the module PATH of those fields is folded
+//     (foldProvenance): a recorded move renames it, and a path of a recorded split (its source or one of its products) reads as
+//     '<split:source>', so a function that went from the source to a product compares equal. The function name after '#', the
+//     frame's function, the number and order of frames, a path of a module neither moved nor split, and every other byte (stdout,
+//     files, requests) are compared exactly. Integration writes the moves into the recordings; a split's scenarios are re-recorded.
 //   - a library module split into port-taking logic may stay at its path as a binding that takes its Node ports from the one
-//     shared factory, scripts/host/node/ports.js. That require is allowed (architecture.js mayBindNodePorts), the import-graph
-//     measure does not follow it, and the Node adapters the factory hands out (scripts/host/node/*) may newly appear in an
-//     operation's run closure (isFoldNodePort): they do the I/O the module did itself before the split. These three follow
-//     FOLD_IN_PROGRESS, not the strict variable, because a binding is a legitimate state between units, not a number to lower.
-//   - a split moves a measured use to a new key: the one-route ratchet (helpers/one-route.js compareOneRoute) passes a new key when
-//     keys of the same name dropped by at least as much (listed as carried by a split), and creates-port.test.js holds today's
-//     route to "loads no stable-identity module" instead of its exact module count and hash. Both follow relaxed(): the strict
-//     integration run keeps the exact pins, and the integrator updates them once per merge.
+//     shared factory, scripts/host/node/ports.js. That require is allowed (architecture.js mayBindNodePorts), and the factory and
+//     the adapters it requires directly (FOLD_NODE_PORTS, read from ports.js) may newly appear in an operation's run closure
+//     (isFoldNodePort): they do the I/O the module did itself before the split. While relaxed the import-graph measure does not
+//     follow a binding's edge to the factory (the binding's own built-ins are still compared as a set); the strict run follows it.
+//   - a ratchet compares SETS, not counts, after the moves are applied: the findings of today must be a subset of the baseline's
+//     (each Node built-in of each file, each cycle, each ambient read, each construction site, each writer), so one finding removed
+//     never pays for a different one added, and a file not in the baseline may bring none. A split, recorded with its products
+//     ({ "splits": { "<source>": ["<product>", …] } } in its unit's fold-moves record), carries its source's findings to those
+//     products only.
+//
+// Every relaxation above follows relaxed(): MODEL_APPS_FOLD_STRICT=1 turns ALL of them off (no move applied to a baseline, no
+// provenance folded, no Node port allowed), so the strict run is the check of a state the fold may ship.
 //
 // A unit therefore never edits a baseline or a generated file. The integrator merges, runs `node scripts/tests/helpers/move-module.js
 // --integrate` (regenerates, folds the moves into the baselines, runs the three --lower commands) and then the whole suite with
@@ -33,18 +38,35 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+// The ship gate (fold-ship-gate.test.js) holds this true only while scripts/tests/fold-moves/ exists: the last unit deletes both.
 const FOLD_IN_PROGRESS = true;
 const STRICT_ENV = 'MODEL_APPS_FOLD_STRICT';
 const MOVES_DIR = path.resolve(__dirname, '..', 'fold-moves');
 
-/** While folding: a module under scripts/host/node/, the Node adapters the shared factory hands a split module's binding. */
-function isFoldNodePort(rel, folding = FOLD_IN_PROGRESS) {
-  return folding && /^scripts\/host\/node\//.test(rel);
-}
-
 /** True when an improvement may pass without its baseline being lowered, and the generated-file drift tests are skipped. */
 function relaxed(env = process.env) {
   return FOLD_IN_PROGRESS && env[STRICT_ENV] !== '1';
+}
+
+// The shared Node factory and the adapters it requires itself, e.g. require('./state-files.js') -> scripts/host/node/state-files.js.
+// Read from the file so the set is exactly what the factory hands out; any other adapter is a new I/O module and is reported.
+const PORTS = 'scripts/host/node/ports.js';
+let nodePorts;
+function foldNodePorts(pluginRoot = path.resolve(__dirname, '..', '..', '..')) {
+  if (nodePorts) return nodePorts;
+  const text = fs.existsSync(path.join(pluginRoot, PORTS)) ? fs.readFileSync(path.join(pluginRoot, PORTS), 'utf8') : '';
+  nodePorts = new Set([PORTS, ...[...text.matchAll(/require\(\s*'\.\/([A-Za-z0-9_-]+\.js)'\s*\)/g)].map((m) => `scripts/host/node/${m[1]}`)]);
+  return nodePorts;
+}
+
+/** While relaxed: the shared factory or an adapter it requires directly. Never under the strict variable. */
+function isFoldNodePort(rel, env = process.env) {
+  return relaxed(env) && foldNodePorts().has(rel);
+}
+
+/** The strict variable as a child process must inherit it: a test that spawns a check with an env of its own adds this. */
+function strictEnv(env = process.env) {
+  return env[STRICT_ENV] === undefined ? {} : { [STRICT_ENV]: env[STRICT_ENV] };
 }
 
 /** The `skip` option of a drift test: false, or the reason it is skipped. */
@@ -60,18 +82,19 @@ function driftSkip(env = process.env) {
 // One map per state of the folder (its files' names, sizes and times), so the many readers of one test process share it, and
 // share the rename pattern built from it, while the move tool, which writes a record and reads again, sees its own write.
 const MOVES_CACHE = new Map();
-function readMoves(dir = MOVES_DIR) {
+// `field` is 'moves' (model-apps paths) or 'pcf' (the moves of the pcf byte copies, paths in plugins/pcf).
+function readMoves(dir = MOVES_DIR, field = 'moves') {
   if (!fs.existsSync(dir)) return new Map();
   const names = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
-  const key = `${path.resolve(dir)}|${names.map((n) => { const s = fs.statSync(path.join(dir, n)); return `${n}:${s.size}:${s.mtimeMs}`; }).join('|')}`;
-  if (!MOVES_CACHE.has(key)) MOVES_CACHE.set(key, resolveMoves(dir, names));
+  const key = `${field}|${path.resolve(dir)}|${names.map((n) => { const s = fs.statSync(path.join(dir, n)); return `${n}:${s.size}:${s.mtimeMs}`; }).join('|')}`;
+  if (!MOVES_CACHE.has(key)) MOVES_CACHE.set(key, resolveMoves(dir, names, field));
   return MOVES_CACHE.get(key);
 }
 
-function resolveMoves(dir, names) {
+function resolveMoves(dir, names, field) {
   const raw = new Map();
   for (const name of names) {
-    for (const [from, to] of JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')).moves || []) raw.set(from, to);
+    for (const [from, to] of JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'))[field] || []) raw.set(from, to);
   }
   const moves = new Map();
   for (const [from, first] of raw) {
@@ -104,11 +127,60 @@ function renameString(text, moves) {
 }
 
 /**
- * A recording read while the fold is on: every recorded move applied to its text, so the module paths a recording names (its
- * reach witness, the frames of its provenance) are today's. Off the fold, or with no move recorded, the text as it is.
+ * Every recorded split: a path of the split (its source, renamed through the moves, or one of its products) -> its source.
+ * From `{ "splits": { "<source>": ["<product>", …] } }` in the fold-moves records.
+ * @returns {Map<string, string>}
  */
+function readSplits(dir = MOVES_DIR) {
+  const out = new Map();
+  if (!fs.existsSync(dir)) return out;
+  const moves = readMoves(dir);
+  for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+    for (const [source, products] of Object.entries(JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')).splits || {})) {
+      for (const p of [source, moves.get(source) || source, ...products]) out.set(moves.get(p) || p, source);
+    }
+  }
+  return out;
+}
+
+// The provenance of a recording line: frames of `by` / `from` / `createdBy` ([file, function, …]) and an `at` naming a file
+// ('scripts/lib/x.js#fn'; an `at` like 'sdk.createWebResource' names no file and has no '/'). A recorded line reads e.g.
+//   {"ev":"reach","n":1,"at":"scripts/lib/a.js#settle","within":null,"by":[["scripts/lib/a.js","settle"],["scripts/build.js","main"]]}
+const FRAME_KEYS = ['by', 'from', 'createdBy'];
+function foldModule(file, moves, splits) {
+  const now = moves.get(file) || file;
+  return splits.has(now) ? `<split:${splits.get(now)}>` : now;
+}
+
+/**
+ * A recording's text with only the module paths of its provenance folded (see the header): renamed through the recorded moves,
+ * and a split's paths read as '<split:source>'. Function names, frame counts and order, and every other field stay as they are.
+ * Off the fold, or under the strict variable, the text as it is.
+ */
+function foldProvenance(text, { env = process.env, moves = readMoves(), splits = readSplits() } = {}) {
+  return relaxed(env) ? renameProvenance(text, moves, splits) : text;
+}
+
+/** The fold of foldProvenance, whatever the switch says: integration writes the recorded moves into the recordings with it. */
+function renameProvenance(text, moves, splits = new Map()) {
+  if (!moves.size && !splits.size) return text;
+  const frames = (list) => (Array.isArray(list) ? list.map((f) => (Array.isArray(f) && typeof f[0] === 'string' ? [foldModule(f[0], moves, splits), ...f.slice(1)] : f)) : list);
+  return text.split('\n').map((line) => {
+    if (!line.startsWith('{') || !/"(?:by|from|createdBy|at)":/.test(line)) return line;
+    let value;
+    try { value = JSON.parse(line); } catch { return line; }
+    const before = JSON.stringify(value);
+    for (const key of FRAME_KEYS) if (key in value) value[key] = frames(value[key]);
+    if (typeof value.at === 'string' && value.at.includes('/')) value.at = value.at.replace(/^[^#]+/, (file) => foldModule(file, moves, splits));
+    const after = JSON.stringify(value);
+    // A line whose provenance did not change keeps its exact bytes (its key order and spacing included).
+    return after === before ? line : after;
+  }).join('\n');
+}
+
+/** A recording as read while the fold is on: its provenance folded (foldProvenance), every other byte as recorded. */
 function foldRecording(text, env = process.env) {
-  return relaxed(env) ? renameString(text, readMoves()) : text;
+  return foldProvenance(text, { env });
 }
 
 /** A copy of a baseline with every recorded move applied to its keys and string values. */
@@ -124,4 +196,10 @@ function renameDeep(value, moves = readMoves()) {
   return value;
 }
 
-module.exports = { FOLD_IN_PROGRESS, STRICT_ENV, MOVES_DIR, relaxed, isFoldNodePort, driftSkip, readMoves, renameString, renameDeep, foldRecording };
+// A baseline as compared: with the recorded moves applied while relaxed, exactly as committed under the strict variable (the
+// integrator's run, which must see the baselines --integrate wrote).
+function baselineOf(value, env = process.env) {
+  return relaxed(env) ? renameDeep(value) : value;
+}
+
+module.exports = { FOLD_IN_PROGRESS, STRICT_ENV, MOVES_DIR, PORTS, relaxed, strictEnv, foldNodePorts, isFoldNodePort, driftSkip, readMoves, readSplits, renameString, renameDeep, baselineOf, foldProvenance, renameProvenance, foldRecording };
