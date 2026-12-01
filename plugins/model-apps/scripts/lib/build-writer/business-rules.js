@@ -594,4 +594,4 @@ async function businessRulesPhase(callInputs, attemptState) {
   }
 }
 
-module.exports = { businessRuleDef, businessRulesPhase };
+module.exports = { businessRuleDef, businessRulesPhase, isBusinessRuleMemberUrl };

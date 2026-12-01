@@ -1,0 +1,164 @@
+'use strict'; // @test area=build layer=unit kind=behaviour
+// Two Node reads in the writer's business-rules and commands parts are pinned here from the released code, so a port that replaces
+// them can be held to the very answers the local build gave:
+//   - whether an error's request URL is a call of the business-rule member decides whether a 400 reads as "rules are switched off
+//     here" (a skipped step) or halts the build; the released code asked the host's WHATWG URL parser for the path, so an odd,
+//     relative or unparsable URL must get the same yes / no from whatever parser answers for it;
+//   - a command's control ids are fresh v4 ids, one drawn per control, depth first, before the control's web resource is checked:
+//     the order and number of draws decide which id each control gets when the ids come from a fixed sequence (a replay, a recorder).
+const test = require('node:test');
+const assert = require('node:assert');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const { isBusinessRuleMemberUrl } = require('../lib/build-writer/business-rules.js');
+
+const MEMBER = 'Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';
+const ENV = 'https://contoso.crm.dynamics.com';
+
+// Recorded from the released code (`new URL(String(url), 'https://placeholder.invalid').pathname.endsWith('/' + member)`), on inputs
+// whose answer the URL Standard fixes on every Node the plugin supports: the member as the path's last segment, the member only in a
+// query or fragment, relative forms (resolved against the placeholder base), percent-encoded separators and dots (not decoded in a
+// path), backslashes (a path separator for special schemes), stripped surrounding spaces and controls, removed tab / newline,
+// dot segments, non-special and opaque schemes, an invalid port or host (the parse fails: not the member).
+const MEMBER_URL_VECTORS = [
+  [`${ENV}/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/${MEMBER}`, true],
+  [`${ENV}/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/${MEMBER}?x=1#h`, true],
+  [`${ENV}/api/data/v9.0/workflows?$filter=name eq '${MEMBER}'`, false],
+  [`${ENV}/api/data/v9.0/workflows#/${MEMBER}`, false],
+  [`/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/${MEMBER}`, true],
+  [`workflows(1)/${MEMBER}`, true],
+  [MEMBER, true],
+  [`/${MEMBER}`, true],
+  [`./${MEMBER}`, true],
+  [`../../${MEMBER}`, true],
+  [`${ENV}/api/data/v9.0/workflows(1)/${MEMBER}/`, false],
+  [`${ENV}/api/data/v9.0/workflows(1)/${MEMBER}/..`, false],
+  [`${ENV}/api/data/v9.0/workflows(1)/x/../${MEMBER}`, true],
+  [`${ENV}/api/data/v9.0/workflows(1)/${MEMBER}/.`, false],
+  [`${ENV}/api/data/v9.0/workflows(1)%2F${MEMBER}`, false],
+  [`${ENV}/api/data/v9.0/workflows(1)/${MEMBER.replace(/\./g, '%2E')}`, false],
+  [`${ENV}/api/data/v9.0/workflows(1)/${MEMBER.replace('Create', '%43reate')}`, false],
+  [`${ENV}/api/data/v9.0/workflows(1)/${MEMBER.toLowerCase()}`, false],
+  [`${ENV}\\api\\data\\v9.0\\workflows(1)\\${MEMBER}`, true],
+  [`HTTPS://CONTOSO.CRM.DYNAMICS.COM/api/data/v9.0/workflows(1)/${MEMBER}`, true],
+  [`  ${ENV}/api/data/v9.0/workflows(1)/${MEMBER}  `, true],
+  [`${ENV}/api/data/v9.0/work\tflows(1)/${MEMBER}\n`, true],
+  [`${ENV}/api/${MEMBER}\u0000`, true],
+  [`${ENV}:99999/api/data/v9.0/workflows(1)/${MEMBER}`, false],
+  ['https://[::1/api/' + MEMBER, false],
+  [`https://exa mple.org/${MEMBER}`, false],
+  [`https://example.org:443/${MEMBER}`, true],
+  [`http://user:pass@example.org/${MEMBER}`, true],
+  [`file:///${MEMBER}`, true],
+  [`file://server/share/${MEMBER}`, true],
+  [`mailto:someone/${MEMBER}`, true],
+  [`javascript:void(0)/${MEMBER}`, true],
+  [`data:text/plain,/${MEMBER}`, true],
+  [`urn:${MEMBER}`, false],
+  [`blob:${ENV}/${MEMBER}`, true],
+  [`//example.org/${MEMBER}`, true],
+  [`///${MEMBER}`, false],
+  [`?/${MEMBER}`, false],
+  [`#/${MEMBER}`, false],
+  [`${ENV}/api/caf\u00e9/${MEMBER}`, true],
+  [`${ENV}/api/\u{1F600}/${MEMBER}`, true],
+  [`${ENV}/api/x%zz/${MEMBER}`, true],
+  [`${ENV}/api/x%/${MEMBER}`, true],
+  ['', false],
+  [' ', false],
+  ['not a url', false],
+  ['http://', false],
+  ['https://', false],
+  ['%%%', false],
+  ['\\\\', false],
+];
+
+// What is not a string is made one first (String(url), inside the parse's own failure handling), so an array or an object with a
+// toString of its own answers by its text, and one whose toString throws is not the member — the released code never threw here.
+const MEMBER_URL_ODD = [
+  ['undefined', undefined, false],
+  ['null', null, false],
+  ['a number', 42, false],
+  ['an array of two', [`${ENV}/x`, MEMBER], false],
+  ['an array of one', [`${ENV}/x/${MEMBER}`], true],
+  ['an object with a toString', { toString: () => `${ENV}/x/${MEMBER}` }, true],
+  ['an object whose toString throws', { toString() { throw new Error('boom'); } }, false],
+  ['a symbol', Symbol('s'), false],
+  ['a plain object', {}, false],
+];
+
+// Inputs whose answer depends on the host's IDNA tables (an empty punycode label, an empty label): not pinned to a value, only to
+// the released expression on the Node running the test.
+const HOST_DEPENDENT = [`https://xn--/${MEMBER}`, `https://contoso..crm.dynamics.com/${MEMBER}`];
+const released = (url) => { try { return new URL(String(url), 'https://placeholder.invalid').pathname.endsWith(`/${MEMBER}`); } catch { return false; } };
+
+test('the business-rule member is told from a request URL as the released code told it', () => {
+  for (const [url, expected] of MEMBER_URL_VECTORS) assert.strictEqual(isBusinessRuleMemberUrl(url), expected, JSON.stringify(url));
+  for (const [what, url, expected] of MEMBER_URL_ODD) assert.strictEqual(isBusinessRuleMemberUrl(url), expected, what);
+  for (const url of HOST_DEPENDENT) assert.strictEqual(isBusinessRuleMemberUrl(url), released(url), url);
+});
+
+// Recorded from the released code with node:crypto's randomUUID answering a counter: ten controls, ids drawn depth first (an
+// anchor before its children), one bar per location in first-seen order.
+const COMMANDS = [
+  { entity: 'new_t', label: 'Go', library: 'x.js', function: 'Ns.go' },
+  { entity: 'new_t', label: 'Menu', type: 'FlyoutAnchor', icon: 'i', children: [
+    { label: 'One', library: 'x.js', function: 'Ns.one' },
+    { label: 'Sub', type: 'SplitButton', children: [{ label: 'Deep', hidden: true }, { label: 'Deeper', disabled: true, library: 'x.js', function: 'Ns.d', parameters: '' }] },
+  ] },
+  { entity: 'new_t', label: 'Bulk', location: 'HomeTab', library: 'x.js', function: 'Ns.bulk' },
+  { entity: 'new_t', label: 'Sub', location: 'ContextualTab', library: 'x.js', function: 'Ns.sub', parameters: '[{"type":99,"value":1}]' },
+  { entity: 'new_t', label: 'Odd', location: 'Elsewhere', library: 'x.js', function: 'Ns.odd' },
+  { entity: 'new_t', label: 'Plain' },
+];
+const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const js = (fn, parameters) => ({ type: 'javascript', webResourceId: 'wr-1', functionName: fn, parameters });
+const FORM = '[{"type":5,"value":null}]';
+const COMMANDS_DEF = {
+  entityLogicalName: 'new_t',
+  commandBars: [
+    { location: 'MainTab', groups: [{ id: '', title: '', controls: [
+      { id: id(1), type: 'Button', label: 'Go', command: id(1), action: js('Ns.go', FORM) },
+      { id: id(2), type: 'FlyoutAnchor', label: 'Menu', command: id(2), icon: 'i', children: [
+        { id: id(3), type: 'Button', label: 'One', command: id(3), action: js('Ns.one', FORM) },
+        { id: id(4), type: 'SplitButton', label: 'Sub', command: id(4), children: [
+          { id: id(5), type: 'Button', label: 'Deep', command: id(5), hidden: true },
+          { id: id(6), type: 'Button', label: 'Deeper', command: id(6), action: js('Ns.d', ''), disabled: true },
+        ] },
+      ] },
+      { id: id(10), type: 'Button', label: 'Plain', command: id(10) },
+    ] }] },
+    { location: 'HomeTab', groups: [{ id: '', title: '', controls: [{ id: id(7), type: 'Button', label: 'Bulk', command: id(7), action: js('Ns.bulk', '[{"type":12,"value":null},{"type":24,"value":null}]') }] }] },
+    { location: 'ContextualTab', groups: [{ id: '', title: '', controls: [{ id: id(8), type: 'Button', label: 'Sub', command: id(8), action: js('Ns.sub', '[{"type":99,"value":1}]') }] }] },
+    { location: 'Elsewhere', groups: [{ id: '', title: '', controls: [{ id: id(9), type: 'Button', label: 'Odd', command: id(9), action: js('Ns.odd', FORM) }] }] },
+  ],
+};
+// The id of a control is drawn before its web resource is looked up, so a refusal comes after the draw: the second control's id is
+// spent when it is refused.
+const MISSING = [{ label: 'A' }, { label: 'B', library: 'missing.js', function: 'f' }, { label: 'C' }];
+const MISSING_WORDS = "command \"B\" references web resource 'missing.js' which wasn't created — declare it in webResources[] and don't skip the web-resources phase";
+
+// The part takes `randomUUID` out of node:crypto when it loads, so the counter is swapped in for a fresh load of it alone.
+function loadCommandsWithCounter() {
+  const file = path.join(__dirname, '..', 'lib', 'build-writer', 'commands.js');
+  const counter = { draws: 0 };
+  const real = crypto.randomUUID;
+  crypto.randomUUID = () => id(++counter.draws);
+  delete require.cache[file];
+  try {
+    return { counter, commands: require(file) };
+  } finally {
+    crypto.randomUUID = real;
+    delete require.cache[file];
+  }
+}
+
+test('command control ids are drawn one per control, depth first, as the released code drew them', () => {
+  const { counter, commands } = loadCommandsWithCounter();
+  assert.deepStrictEqual(commands.commandDef('new_t', COMMANDS, { 'x.js': 'wr-1' }), COMMANDS_DEF);
+  assert.strictEqual(counter.draws, 10);
+  counter.draws = 0;
+  assert.throws(() => commands.commandDef('new_t', MISSING, {}), (err) => err instanceof Error && err.message === MISSING_WORDS);
+  assert.strictEqual(counter.draws, 2);
+});
