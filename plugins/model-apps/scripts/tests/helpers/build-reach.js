@@ -98,13 +98,21 @@ const sameFile = (recorded, wanted) => {
 // A scope's `at` naming a file ('scripts/lib/x.js#fn'), with that file folded as the recording's is; an `at` naming no file
 // ('sdk.createWebResource') as it is.
 const foldedAt = (at) => (at.includes('/') && at.includes('#') ? at.replace(/^[^#]+/, (file) => fold.foldPath(file)) : at);
-const sameFrame = (recorded, wanted) => recorded === wanted
-  || (recorded.slice(recorded.indexOf('#')) === wanted.slice(wanted.indexOf('#')) && sameFile(fileOf(recorded), fileOf(wanted)));
+// A frame matched only through the fold names a file other than the recorded one, so the function name alone would let the wrong part
+// pass (any writer part that happens to hold a function of that name). With the marker's `source` reader, the file the marker names must
+// itself declare the function, as `function fn(` / `async function fn(` or `const|let|var fn =`.
+const declares = (source, file, fn) => {
+  const name = fn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`\\b(?:function\\s+${name}\\s*\\(|(?:const|let|var)\\s+${name}\\s*=)`).test(source(file));
+};
+const sameFrame = (recorded, wanted, source) => recorded === wanted
+  || (recorded.slice(recorded.indexOf('#')) === wanted.slice(wanted.indexOf('#')) && sameFile(fileOf(recorded), fileOf(wanted))
+    && (!source || declares(source, fileOf(wanted), wanted.slice(wanted.indexOf('#') + 1))));
 // `want` (frame strings, innermost first) appears in `frames` in that order, not necessarily adjacent: e.g.
 // ['scripts/lib/configuration-create-writer.js#sendCompiledRow', 'scripts/lib/configuration-create-writer.js#publishNewRuleOnce'].
-function framesInclude(frames, want) {
+function framesInclude(frames, want, source) {
   let i = 0;
-  for (const f of (frames || []).map(frameOf)) if (i < want.length && sameFrame(f, want[i])) i += 1;
+  for (const f of (frames || []).map(frameOf)) if (i < want.length && sameFrame(f, want[i], source)) i += 1;
   return i === want.length;
 }
 
@@ -147,9 +155,9 @@ function exchangeOf(lines, marker, { source } = {}) {
   const reaches = new Map(lines.filter((l) => l.ev === 'reach').map((l) => [l.n, l]));
   const ends = new Map(lines.filter((l) => l.ev === 'reach-end').map((l) => [l.n, l]));
   const scopeMatches = (r, w) => {
-    if (!(r.at.endsWith(w.at) || r.at.endsWith(foldedAt(w.at))) || (w.by && !framesInclude(r.by, w.by))) return false;
+    if (!(r.at.endsWith(w.at) || r.at.endsWith(foldedAt(w.at))) || (w.by && !framesInclude(r.by, w.by, source))) return false;
     const caller = reaches.get(r.within)?.createdBy?.[0];
-    return !marker.within || (caller && sameFrame(frameOf(caller), marker.within));
+    return !marker.within || (caller && sameFrame(frameOf(caller), marker.within, source));
   };
   if (w.halt) {
     const scopes = [...reaches.values()].filter((r) => scopeMatches(r, w.scope));
@@ -213,7 +221,7 @@ function exchangeOf(lines, marker, { source } = {}) {
     }
     witnessFile = w.scope.at.includes('#') ? fileOf(w.scope.at) : w.scope.by && fileOf(w.scope.by[0]);
   } else if (w.frames) {
-    witnessed = candidates.filter((s) => framesInclude(s.from, w.frames));
+    witnessed = candidates.filter((s) => framesInclude(s.from, w.frames, source));
     witnessFile = fileOf(w.frames[0]);
   } else fail('names no witness');
   if (witnessFile !== producerFile) fail(`the witness is in ${witnessFile}, not the producer ${producerFile}`);

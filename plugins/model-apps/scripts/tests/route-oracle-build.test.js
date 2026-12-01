@@ -444,7 +444,7 @@ const REACH = [
   // re-sends the read that failed; an unproved workflow effect whose declaration is gone stops the build with nothing read or
   // written for the rule, and a legacy (unreconciled) rule over that effect is skipped by the phase before any request.
   { id: 'build.attempt.transient-retry', producer: 'scripts/build-model-app.js:1002', code: /retrying \(attempt \$\{retriesUsed\}\/\$\{maxRetries\}\)/, scenario: 'build/whole-build-retry', witness: { printed: { words: ' — retrying (attempt ', text: /^\n⟳ transient error in views — retrying \(attempt 1\/3\) after \d+ms/, cause: VIEW_LOOKUP, causeOutcome: 503 } }, send: VIEW_LOOKUP, outcome: 200 },
-  { id: 'workflow.undeclared.pending-stop', producer: 'scripts/lib/build-writer/run-artifacts.js:404', code: /is still waiting to be proved, and the spec no longer declares it/, scenario: 'build/workflow-rule-undeclared-pending', witness: { printed: { words: 'is still waiting to be proved, and the spec no longer declares it, so this run did not finish it', text: /declared business rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
+  { id: 'workflow.undeclared.pending-stop', producer: 'scripts/lib/build-writer/run-artifacts.js:400', code: /is still waiting to be proved, and the spec no longer declares it/, scenario: 'build/workflow-rule-undeclared-pending', witness: { printed: { words: 'is still waiting to be proved, and the spec no longer declares it, so this run did not finish it', text: /declared business rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
   { id: 'workflow.legacy.fenced-skip', producer: 'scripts/lib/build-writer/business-rules.js:408', code: /runner\.skip\('business-rules'/, scenario: 'build/workflow-rule-legacy-fenced', witness: { printed: { words: '(not read, created or changed: declared rule "', text: /business rule "Hide notes when closed" on contoso_project \(not read, created or changed: declared rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
 ];
 const PLUGIN = path.join(__dirname, '..', '..');
@@ -498,6 +498,9 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   const pageCreate = marker('page.backend.create');
   assert.throws(() => proveMarker({ ...pageCreate, witness: { scope: { ...pageCreate.witness.scope, at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.update' } } }), /0 witnessed sends/);
   assert.throws(() => proveMarker({ ...pageCreate, producer: 'engine/features/app/genpage-sdk.js:974', witness: { scope: { ...pageCreate.witness.scope, at: 'engine/features/app/genpage-sdk.js#makeGenpageSdk.create' } } }), /is not/);
+  // While folding, a recorded frame of the facade the writer was cut out of matches a part's frame by the function's name: the part the
+  // marker names must declare that function itself, so a frame naming the wrong part fails.
+  assert.throws(() => proveMarker({ ...pageCreate, witness: { scope: { ...pageCreate.witness.scope, by: ['scripts/lib/build-writer/views.js#createPage', 'scripts/lib/build-writer/dashboards.js#pagesPhase'] } } }), /0 witnessed sends/);
   assert.throws(() => proveMarker({ ...marker('page.verify.implicit-existence'), witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.enumerateEnv', by: ['scripts/verify-model-app.js#existenceIds', 'scripts/lib/build-writer/pages.js#pagesPhase'] } } }), /0 witnessed sends/);
   // A printed witness is the producer's own words: the retry line is not the per-request retry of the HTTP client, the retry is
   // caused by the view read's last 503 (not a write's), the undeclared stop is not the legacy phase's skip, and the legacy skip
