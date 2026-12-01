@@ -9,7 +9,7 @@ const crypto = require('node:crypto');
 const { createCreatesPort, createCreatesPortForSpec, primaryDispatchEvidence } = require('../lib/creates-port.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { intentFor, capabilityFor, allocates, kindAliasOf, DESCRIPTORS } = require('../lib/creates-capabilities.js');
-const { stableCreateIdV1 } = require('../lib/creates-identity.js');
+const { stableCreateIdV1 } = require('../../engine/contract/creates-identity.js');
 const { checkBuildRouteEdges, BUILD_ROUTE_SELECTION } = require('./helpers/architecture.js');
 const fold = require('./helpers/fold-switch.js');
 
@@ -272,7 +272,6 @@ const importerName = (file) => {
   const rel = path.relative(SCRIPTS, file).split(path.sep).join('/');
   return rel.startsWith('lib/build-writer/') ? rel : path.basename(file);
 };
-const NEW_MODULES = ['creates-identity.js', 'creates-capabilities.js', 'creates-port.js', 'creates-catalog.js'].map((f) => path.join(SCRIPTS, 'lib', f));
 // The build command reaches the engine route only through its one lazy edge (BUILD_ROUTE_SELECTION, checked site by site); a
 // walk of today's route cuts that edge alone, and the feature-gated edges above stay as they are.
 const PLUGIN = path.join(SCRIPTS, '..');
@@ -321,9 +320,12 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // Listed by their library paths and followed through the fold's recorded moves (helpers/fold-switch.js), so a module that moves into
 // engine/ stays in the list under its new path and the relaxed check below never runs on an empty list.
 const STABLE_IDENTITY_AT_FOLD = ['creates-capabilities.js', 'creates-catalog.js', 'creates-identity.js', 'creates-local.js', 'creates-port.js', 'creates-stable-build.js'].map((n) => `scripts/lib/${n}`);
-// A creates module added to the library after the fold began joins the list by hand: this fails until it does.
-assert.deepEqual(fs.readdirSync(path.join(__dirname, '..', 'lib')).filter((n) => /^creates-.*\.js$/.test(n) && n !== 'creates-passthrough.js').map((n) => `scripts/lib/${n}`).filter((f) => !STABLE_IDENTITY_AT_FOLD.includes(f)), []);
 const stableIdentity = (moves = fold.readMoves()) => STABLE_IDENTITY_AT_FOLD.map((f) => moves.get(f) || f);
+// A creates module added after the fold began — to the library or to the engine, where the fold moves them — joins the list by hand:
+// this fails until it does. Every creates-*.js but the plain pass-through (its engine half and its Node binding) is a stable-identity one.
+const createsModulesIn = (dir) => fs.readdirSync(path.join(PLUGIN, dir), { recursive: true }).map((n) => String(n).split(path.sep).join('/'))
+  .filter((n) => /(^|\/)creates-[^/]*\.js$/.test(n) && !/(^|\/)tests\//.test(n) && path.posix.basename(n) !== 'creates-passthrough.js').map((n) => `${dir}/${n}`);
+assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engine')].filter((f) => !stableIdentity().includes(f)), []);
 const TODAYS_ROUTE = { modules: 531, sha256: '7e5749d2a15ad083b0ee71e59bb7ec4d38ed4a352e53f4f610b23e9c35bf42e1' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
@@ -369,15 +371,15 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   assert.equal(fs.readFileSync(path.join(SCRIPTS, 'lib', 'declared-bpf-io.js'), 'utf8').match(/require\('\.\/bpf-settlement\.js'\)/g).length, 1);
   // The dashboard helper likewise, through one lazy accessor that only a declared dashboard's create calls.
   const dashboardHelper = fs.readFileSync(path.join(SCRIPTS, 'lib', 'dashboard-reconcile.js'), 'utf8');
-  assert.match(dashboardHelper, /^const identity = \(\) => require\('\.\/creates-identity\.js'\);$/m);
-  assert.equal(dashboardHelper.match(/require\('\.\/creates-identity\.js'\)/g).length, 1);
+  assert.match(dashboardHelper, /^const identity = \(\) => require\('\.\.\/\.\.\/engine\/contract\/creates-identity\.js'\);$/m);
+  assert.equal(dashboardHelper.match(/require\('\.\.\/\.\.\/engine\/contract\/creates-identity\.js'\)/g).length, 1);
   const dashboardScope = fs.readFileSync(path.join(SCRIPTS, 'lib', 'dashboard-recovery-workspace.js'), 'utf8');
-  assert.match(dashboardScope, /^const createsLocal = \(\) => require\('\.\/creates-local\.js'\);$/m);
-  assert.equal(dashboardScope.match(/require\('\.\/creates-local\.js'\)/g).length, 1);
+  assert.match(dashboardScope, /^const createsLocal = \(\) => require\('\.\.\/\.\.\/engine\/managed\/creates-local\.js'\);$/m);
+  assert.equal(dashboardScope.match(/require\('\.\.\/\.\.\/engine\/managed\/creates-local\.js'\)/g).length, 1);
   // A refused create's continuation reads the copy the same way, only inside the decision that reopens it.
   const reopen = fs.readFileSync(path.join(SCRIPTS, 'lib', 'dashboard-create-reopen.js'), 'utf8');
-  assert.match(reopen, /^ {4}local = await require\('\.\/creates-local\.js'\)\.readLocalCreateState\(/m);
-  assert.equal(reopen.match(/require\('\.\/creates-local\.js'\)/g).length, 1);
+  assert.match(reopen, /^ {4}local = await require\('\.\.\/\.\.\/engine\/managed\/creates-local\.js'\)\.readLocalCreateState\(/m);
+  assert.equal(reopen.match(/require\('\.\.\/\.\.\/engine\/managed\/creates-local\.js'\)/g).length, 1);
   // Verify loads the protected configuration only behind the opt-in.
   const verifier = fs.readFileSync(path.join(SCRIPTS, 'verify-model-app.js'), 'utf8');
   assert.match(verifier, /spec\.configurationIdentity === 'stable-v1'\r?\n\s*\? require\('\.\/lib\/configuration-protected\.js'\)/);
@@ -433,11 +435,16 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   assert.match(guard, /function assertConfigurationCreatesClear\([^\r\n]*\r?\n {2}const ws = path\.resolve\(workspaceDir\);\r?\n {2}if \(holdsNoEvidence\(ws\)\) return CLEAR;/);
   assert.match(guard, /function assertTeardownClear\(dir\) \{\r?\n {2}if \(holdsNoEvidence\(path\.resolve\(dir\)\)\) return;/);
   assert.ok(graph.has(path.join(SCRIPTS, 'lib', 'creates-passthrough.js')));
-  for (const m of NEW_MODULES) assert.ok(!graph.has(m), `${path.basename(m)} is not reachable from a default build`);
+  // Every stable-identity module, where the fold's moves put it (STABLE_IDENTITY_AT_FOLD): a listed path that names no file fails here.
+  for (const m of stableIdentity().map((f) => path.join(PLUGIN, f))) {
+    assert.ok(fs.existsSync(m), `${m} is a stable-identity module but is not a file: follow its move`);
+    assert.ok(!graph.has(m), `${path.basename(m)} is not reachable from a default build`);
+  }
   const build = fs.readFileSync(path.join(SCRIPTS, 'build-model-app.js'), 'utf8');
   assert.match(build, /const creates = deps\.creates \|\| createPassthroughCreates\(\);/);
   // Control: the walk would see a new module if something required it.
-  assert.ok(requireGraph(path.join(SCRIPTS, 'lib', 'creates-port.js')).has(path.join(SCRIPTS, 'lib', 'creates-identity.js')));
+  const home = (name) => path.join(PLUGIN, stableIdentity().find((f) => path.posix.basename(f) === name));
+  assert.ok(requireGraph(home('creates-port.js')).has(home('creates-identity.js')));
 });
 
 // The refused create's continuation edges above, run: a declared dashboard's build that meets no refusal, on either route, each an

@@ -8,7 +8,7 @@ const path = require('node:path');
 const {
   currentAppLayer, currentLayerRow, savedPageRows, tableRefs, tableComponentIds, pinAppTables, resolveMainForms,
   readMainFormMembership, appEntityComponentsFor, collectionRows, readAppComponentInventory,
-} = require('../../engine/features/app/app-components.js');
+} = require('../../engine/managed/app-components.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { createFakeAppsOrg } = require('./helpers/fake-apps-org.js');

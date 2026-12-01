@@ -3,7 +3,6 @@
   "lower": "node scripts/tests/helpers/op-closure-baseline.js --lower",
   "executed": [
     "scripts/build-model-app.js",
-    "scripts/host/build-host-select.js",
     "scripts/host/build-plan-host.js",
     "scripts/host/build-root-bases.js",
     "scripts/host/engine-build-deps.js",

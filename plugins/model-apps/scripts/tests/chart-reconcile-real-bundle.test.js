@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createRowTableServer } = require('./helpers/row-table-server.js');
 const { fakeManaged, fakePublication, fakeCreates, passThroughCreates, buildPublicationQueues, unknownPushSdk } = require('./helpers/feature-ports.js');
-const { compileChartIntent, planChartReconcile, applyChartReconcile } = require('../../engine/features/charts/reconcile.js');
+const { compileChartIntent, planChartReconcile, applyChartReconcile } = require('../../engine/managed/chart-reconcile.js');
 const { settledPublications } = require('../../engine/contract/declared-reconcile.js');
 
 const CID = '44444444-0000-4000-8000-000000000001';

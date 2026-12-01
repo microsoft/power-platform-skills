@@ -139,7 +139,7 @@
       "fs",
       "path"
     ],
-    "scripts/host/node/ports.js": [
+    "scripts/host/node/ports/entropy.js": [
       "crypto"
     ],
     "scripts/host/node/promotion-codec.js": [
@@ -248,12 +248,6 @@
       "path"
     ],
     "scripts/lib/configuration-protected.js": [
-      "crypto"
-    ],
-    "scripts/lib/creates-identity.js": [
-      "crypto"
-    ],
-    "scripts/lib/creates-passthrough.js": [
       "crypto"
     ],
     "scripts/lib/dashboard-create-answers.js": [
@@ -369,9 +363,6 @@
       "fs",
       "path"
     ],
-    "scripts/lib/sdk-first.js": [
-      "fs"
-    ],
     "scripts/lib/stable-view-refusal.js": [
       "fs",
       "path"
@@ -439,9 +430,6 @@
       "fs",
       "os",
       "path"
-    ],
-    "scripts/lib/throwaway-sdk.js": [
-      "fs"
     ],
     "scripts/lib/typescript-compiler.js": [
       "crypto",
@@ -752,14 +740,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/host/build-host-select.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
     "scripts/host/build-lease-ports.js": [
       "async_hooks"
     ],
@@ -874,6 +854,19 @@
       "fs"
     ],
     "scripts/host/node/ports.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/node/ports/files.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/node/ports/locks.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/node/ports/scratch.js": [
+      "child_process",
       "fs",
       "os"
     ],
@@ -1403,21 +1396,6 @@
       "os",
       "vm",
       "zlib"
-    ],
-    "scripts/lib/creates-capabilities.js": [
-      "fs"
-    ],
-    "scripts/lib/creates-catalog.js": [
-      "fs"
-    ],
-    "scripts/lib/creates-identity.js": [
-      "fs"
-    ],
-    "scripts/lib/creates-local.js": [
-      "fs"
-    ],
-    "scripts/lib/creates-port.js": [
-      "fs"
     ],
     "scripts/lib/creates-stable-build.js": [
       "async_hooks",
@@ -2261,9 +2239,6 @@
       "node:fs",
       "process.true"
     ],
-    "scripts/lib/sdk-first.js": [
-      "node:fs"
-    ],
     "scripts/lib/stable-view-refusal.js": [
       "node:fs"
     ],
@@ -2308,9 +2283,6 @@
     "scripts/lib/temp-workspace.js": [
       "node:fs",
       "process.true"
-    ],
-    "scripts/lib/throwaway-sdk.js": [
-      "node:fs"
     ],
     "scripts/lib/typescript-compiler.js": [
       "node:fs"

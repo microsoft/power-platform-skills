@@ -34,7 +34,7 @@ async function runEntry(script, { argv, request, requires = {}, env = {}, auth: 
   const auth = loadCli(path.join(SCRIPTS, 'lib', 'dataverse-auth.js'));
   // The build runs on the host its invocation chooses, and the hosts' own sends reach `request` too (engineRouteOver), unless the
   // caller names a host module of its own.
-  const ownHost = ['./host/build-host-select.js', './host/engine-build-host.js', './host/build-plan-host.js'].some((name) => Object.hasOwn(requires, name));
+  const ownHost = ['../engine/build/host-select.js', './host/engine-build-host.js', './host/build-plan-host.js'].some((name) => Object.hasOwn(requires, name));
   const route = script === 'build-model-app.js' && !ownHost ? engineRouteOver(request) : null;
   const cli = loadCli(path.join(SCRIPTS, script), {
     argv,

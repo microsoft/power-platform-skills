@@ -2,9 +2,9 @@
 // The charts phase. Moved from lib/sdk-build.js unchanged.
 
 const { requireSuccessfulPush } = require('../entity-provision.js');
-const { ensureSolutionComponent } = require('../../../engine/features/solution/membership.js');
+const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 const { approvalKey } = require('../../../engine/contract/declared-reconcile.js');
-const { isDeclaredChart, declaredChartKey, planChartReconcile, applyChartReconcile } = require('../../../engine/features/charts/reconcile.js');
+const { isDeclaredChart, declaredChartKey, planChartReconcile, applyChartReconcile } = require('../../../engine/managed/chart-reconcile.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');

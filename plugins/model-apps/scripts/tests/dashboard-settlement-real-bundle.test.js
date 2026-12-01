@@ -22,7 +22,7 @@ const { writeFileAtomic } = require('../lib/apply-snapshot-store.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { publishDeclaredDashboard, projectDashboard, preservationMatches, committedProjectionInput, committedDeclaration, canonicalDeclaration, validateDeclaredDashboard } = require('../lib/dashboard-reconcile.js');
 const { createAttemptSendObserver, publishManagedScope } = require('../lib/managed-feature-contract.js');
-const { LAYER_READERS } = require('../../engine/features/managed/layer-readers.js');
+const { LAYER_READERS } = require('../../engine/managed/layer-readers.js');
 const { ENV, APP, SOL, OPEN, ALL, catalogFor, declared, settle, makerRun, treeBytes, scopedSettle } = require('./helpers/dashboard-maker-run.js');
 // The $select of the publication read of a systemform's saved layer (systemform-published.js), with and without its
 // root fields; the SDK's own fetch selects more, so a probe that injects between the two reads can tell them apart.

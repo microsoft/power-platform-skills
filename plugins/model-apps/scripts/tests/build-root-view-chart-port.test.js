@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=behaviour
-// The build root's view and chart creation port (host/build-create-port.js), the one caller of the lease's create pin, at the
+// The build root's view and chart creation port (engine/build/create-port.js), the one caller of the lease's create pin, at the
 // assembled root over a counted socket: the real SDK makes the draft in the lease's provision workspace, the readers part's draft
 // check and dry create work out its body, the write root's one publication barrier pins it, and the real push sends it through the
 // create child's own provision SDK. Pinned here: the order of a create (the local draft, then its body, then the pin, then the one
@@ -7,9 +7,9 @@
 // changed draft before its body is worked out), that a sibling create's lost pin leaves another's pin in force, and that with no
 // latched store nothing of the caller's is read and nothing is called, worked out or sent, whatever the build's eligibility.
 require('./helpers/own-temp-folder.js');
-// Each lease's dry opener (host/build-dry-opener.js), the create pins it makes and the run hooks those arm counted per opener. Wrapped
+// Each lease's dry opener (engine/build/dry-opener.js), the create pins it makes and the run hooks those arm counted per opener. Wrapped
 // before the root's leases module is loaded: that module takes the opener once, as it loads.
-const dryOpener = require('../host/build-dry-opener.js');
+const dryOpener = require('../../engine/build/dry-opener.js');
 const openers = [];
 const realOpener = dryOpener.createDryOpener;
 dryOpener.createDryOpener = (...made) => {
@@ -216,12 +216,12 @@ test('with no latched store a create is refused protected-store-missing before i
   }
 });
 
-// The real reconcilers' call (engine/features/views/reconcile.js and charts/reconcile.js createOnPort) on the port the production
+// The real reconcilers' call (engine/managed/view-reconcile.js and engine/managed/chart-reconcile.js createOnPort) on the port the production
 // managed maker made: the context's `managedPort` holds that port's `creates` alone, and its `creates` is a pass-through port that
 // hands each create its reserved row and reads the push's outcome as the outer stable composite would (that composite, which
 // interprets the outcome, is the build's own: this port only runs the pin and the push).
-const { applyViewReconcile } = require('../../engine/features/views/reconcile.js');
-const { applyChartReconcile } = require('../../engine/features/charts/reconcile.js');
+const { applyViewReconcile } = require('../../engine/managed/view-reconcile.js');
+const { applyChartReconcile } = require('../../engine/managed/chart-reconcile.js');
 const withoutId = ({ id, ...rest }) => rest;
 const PLANS = Object.freeze({
   view: { action: 'create', refused: [], unknown: [], key: 'items', intent: { entity: 'contoso_item', name: DEFS.view.name }, createArtifact: withoutId(DEFS.view) },

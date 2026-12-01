@@ -11,19 +11,19 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-447 stamped files; 488 older files carry no stamp yet.
+457 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
-| architecture | 3 | 0 | 28 | 1 | 0 | 32 |
-| build | 77 | 6 | 7 | 8 | 15 | 113 |
-| cli | 3 | 9 | 1 | 0 | 0 | 13 |
+| architecture | 3 | 0 | 29 | 1 | 0 | 33 |
+| build | 79 | 9 | 7 | 8 | 15 | 118 |
+| cli | 3 | 10 | 1 | 0 | 0 | 14 |
 | download | 18 | 7 | 0 | 0 | 3 | 28 |
-| engine-core | 40 | 9 | 3 | 1 | 7 | 60 |
+| engine-core | 42 | 9 | 3 | 1 | 7 | 62 |
 | features | 26 | 2 | 0 | 6 | 2 | 36 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 9 | 1 | 0 | 0 | 0 | 10 |
-| hosts | 49 | 2 | 5 | 3 | 12 | 71 |
+| hosts | 50 | 2 | 5 | 3 | 12 | 72 |
 | support | 19 | 4 | 2 | 0 | 2 | 27 |
 | teardown | 16 | 5 | 4 | 2 | 4 | 31 |
 
@@ -48,6 +48,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/architecture-engine-layers.test.js`
     - `scripts/tests/architecture-leaf-aliases.test.js`
     - `scripts/tests/architecture-transport-cycle.test.js`
+    - `scripts/tests/fold-moved-hosted.test.js`
     - `scripts/tests/fold-ship-gate.test.js`
     - `scripts/tests/operations-catalog.test.js`
     - `scripts/tests/test-stamps.test.js`
@@ -77,6 +78,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 
 - unit
   - behaviour
+    - `engine/tests/keep-primary.test.js`
     - `scripts/tests/app-spec-contract-purity.test.js`
     - `scripts/tests/build-create-drivers-sets.test.js`
     - `scripts/tests/build-create-drivers.test.js`
@@ -114,6 +116,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-step-decisions.test.js`
 - root
   - behaviour
+    - `engine/tests/build-host-scenarios.test.js`
     - `scripts/tests/build-root-availability.test.js`
     - `scripts/tests/build-root-barrier.test.js`
     - `scripts/tests/build-root-bootstrap.test.js`
@@ -185,6 +188,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - recorded
   - golden
     - `scripts/tests/app-spec-contract-golden.test.js`
+    - `scripts/tests/create-decisions-golden.test.js`
+    - `scripts/tests/create-gaps-golden.test.js`
+    - `scripts/tests/push-outcome-golden.test.js`
     - `scripts/tests/route-oracle-build.test.js`
     - `scripts/tests/route-oracle-plan.test.js`
   - guard
@@ -208,6 +214,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/cli-goldens-page-files.test.js`
     - `scripts/tests/engine-cli-parity.test.js`
     - `scripts/tests/page-write-scripts-pinned.test.js`
+    - `scripts/tests/read-scripts-pinned.test.js`
     - `scripts/tests/write-scripts-pinned.test.js`
 - recorded
   - golden
@@ -265,6 +272,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/page-write-ops-bare-v8.test.js`
     - `engine/tests/plan-options.test.js`
     - `engine/tests/push-facts.test.js`
+    - `engine/tests/read-ops.test.js`
     - `engine/tests/redaction-scope.test.js`
     - `engine/tests/result-schema.test.js`
     - `engine/tests/safe-errors.test.js`
@@ -282,6 +290,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/result-schema-answers.test.js`
     - `scripts/tests/result-schema-markers.test.js`
     - `scripts/tests/sdk-code-enumeration.test.js`
+    - `scripts/tests/support-sha1.test.js`
   - golden
     - `scripts/tests/empty-elements-linear.test.js`
     - `scripts/tests/leaf-goldens.test.js`
@@ -426,6 +435,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-write-parts.test.js`
     - `scripts/tests/environment-port-conformance.test.js`
     - `scripts/tests/host-node-conformance.test.js`
+    - `scripts/tests/host-node-ports-factory.test.js`
     - `scripts/tests/host-node-records-reader.test.js`
     - `scripts/tests/host-node-records.test.js`
     - `scripts/tests/host-node-sources.test.js`

@@ -23,7 +23,7 @@ const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
 const { canonicalJson, withWriteReceipt } = require('../../engine/contract/declared-reconcile.js');
 // Loaded lazily, by the one accessor below: only a declared dashboard's retained create copy is read through it, and a
 // default build must not load the stable-identity modules creates-local.js depends on (creates-port.test.js).
-const createsLocal = () => require('./creates-local.js');
+const createsLocal = () => require('../../engine/managed/creates-local.js');
 
 const KIND = 'dashboard';
 // The bound runner of each scope opened over a coordinator (runnerOf below).
@@ -310,7 +310,7 @@ const refusingCoordinator = (err) => Object.freeze({ register() {}, close() {}, 
 
 /**
  * The facet a declared dashboard's publish works through on the engine route: the one argument the lease's permit hands its
- * work (the selected workspace forked over the permit's child, scripts/host/build-dashboard-facet.js). A permit that hands none
+ * work (the selected workspace forked over the permit's child, engine/build/dashboard-facet.js). A permit that hands none
  * is an incomplete composition, refused coded before anything is fetched or sent, never answered by the SDK the publish was given.
  * @param {*} facet
  * @returns {{fetchArtifact: Function, publishArtifact: Function}}

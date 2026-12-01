@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=root kind=behaviour
 // A declared view's and chart's stable create (createIdentity: "stable-v1") built through the engine entry on the assembled root:
 // the build body (lib/sdk-build.js) is sealed by the root's own sealer, so what it is handed beside the operations is what the
-// root carries for that lease. Its creation port is the lease's (the managed port's `creates`, host/build-create-port.js), so each
+// root carries for that lease. Its creation port is the lease's (the managed port's `creates`, engine/build/create-port.js), so each
 // create is made once through that lease's `runCreate`, pinned on the write root's barrier and pushed through the create's own
 // child, never through the build's own SDK; a build the root hands no creation port is refused at plan (creation-port-incomplete).
 require('./helpers/own-temp-folder.js');
@@ -17,7 +17,7 @@ const { engineBuildParts } = require('../host/engine-build-parts.js');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
-const { savedQueryLayerSha256 } = require('../../engine/features/views/savedquery-published.js');
+const { savedQueryLayerSha256 } = require('../../engine/managed/savedquery-published.js');
 
 const SPEC = Object.freeze({
   solution: { uniqueName: 'ContosoStable', displayName: 'Contoso Stable', publisherPrefix: 'contoso' },
@@ -157,7 +157,7 @@ test('two tables\' views are each published by a singleton PublishXml of their o
   assert.deepEqual([...published].sort(), [SINGLETON, SINGLETON.replace('contoso_item', 'contoso_part')].sort());
 });
 // Two stable creates in flight at once, the same table included, at the body's default concurrency: the coordinator's lane
-// (lib/stable-create-lane.js) runs each create's worker whole, from its claim through its membership, commit and immediate
+// (engine/managed/stable-create-lane.js) runs each create's worker whole, from its claim through its membership, commit and immediate
 // publication, so each is created, joined and committed once. Each view's table is published by a singleton PublishXml after that
 // view's own save, so the second view on a table gets a publish of its own (the first's never covers a later save), and its
 // published layer reads back as saved. A chart adds no publish: its table's publication stays owed, not confirmed, with no publish phase.

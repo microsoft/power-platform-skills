@@ -13,7 +13,7 @@ const { createHarness, NOTES_CLASS_ID } = require('./helpers/form-store-harness.
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { createIntentCatalog } = require('../lib/creates-catalog.js');
-const { ensureSolutionComponent } = require('../../engine/features/solution/membership.js');
+const { ensureSolutionComponent } = require('../../engine/managed/membership.js');
 const { compileFormIntent } = require('../../engine/features/forms/artifact-intent.js');
 const flr = require('../lib/form-layout-reconcile.js');
 

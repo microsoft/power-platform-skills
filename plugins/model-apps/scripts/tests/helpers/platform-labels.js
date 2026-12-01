@@ -14,7 +14,7 @@ function withEmptyContainerCaptions(xml) {
 // An organization with a second language provisioned: the SAVED read (RetrieveUnpublished) carries a caption in it beside the
 // base-language one on SOME <labels> elements — those of a cell whose caption has text and carries none in that language yet,
 // never a tab's or a section's. Its text is the platform's own, not a copy of the one sent: live, a tile sent as "By Priority"
-// in 1033 read back with "Work Orders" in 3082 (engine/features/forms/formxml-layers.js), so the fake answers a fixed text of its own, e.g.
+// in 1033 read back with "Work Orders" in 3082 (engine/managed/formxml-layers.js), so the fake answers a fixed text of its own, e.g.
 //   sent   <cell …><labels><label description="Site Name" languagecode="1033" /></labels>
 //   saved  <cell …><labels><label description="Site Name" languagecode="1033" /><label description="Platform caption" languagecode="3082" /></labels>
 // A cell sent with a caption in that language already is read back as sent. The PUBLISHED read (a plain GET of the row) never

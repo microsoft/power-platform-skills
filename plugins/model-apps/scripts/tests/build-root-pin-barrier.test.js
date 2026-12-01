@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { evidencedBuildRoot, serve } = require('./helpers/write-root-probe.js');
 const { witness } = require('./helpers/build-root-witness.js');
-const { createDryOpener } = require('../host/build-dry-opener.js');
+const { createDryOpener } = require('../../engine/build/dry-opener.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const G = require('./helpers/gate-pairs.js');
@@ -131,7 +131,7 @@ test('the run binds the pins before it installs the publish screen: a barrier wh
   assert.deepEqual(good.asks, { pinScreen: 1, publishScreen: 2, pinCreate: 0 }, 'the first barrier installed nothing, so this one is bound');
 });
 
-// The root's pin of its own view and chart creates (build-dry-opener.js pinFor) over the write root's one bound barrier: the lease's
+// The root's pin of its own view and chart creates (engine/build/dry-opener.js pinFor) over the write root's one bound barrier: the lease's
 // dry opener with a counted capture, a create child's workspace answering the pending draft, and the readers part's own draft check.
 const STORE = Object.freeze({ snapshot: () => ({}) });
 const DRAFTS = Object.freeze({ view: Object.freeze({ id: VIEW, name: 'Declared' }), chart: Object.freeze({ id: CHART, name: 'Declared' }) });
@@ -223,7 +223,7 @@ test('the root refuses a create pin it cannot hold before its hook pins anything
   }
 });
 
-// The lease's view and chart creation port (build-create-port.js, the pin's one caller) at the assembled root: the real SDK makes
+// The lease's view and chart creation port (engine/build/create-port.js, the pin's one caller) at the assembled root: the real SDK makes
 // each draft in the lease's provision workspace, the readers part's draft check and dry create work out its body, the write root's
 // one barrier pins it, and the create child's own provision SDK pushes it, over a counted socket (helpers/secure-build-root.js).
 const { secureBuildRoot, DEFS, ORG, control } = require('./helpers/secure-build-root.js');

@@ -4,7 +4,7 @@
 // rebuilds it exactly, and every other is named. Nothing here writes, binds or publishes. It follows lib/declared-view-io.js; what
 // differs is what a chart declaration can say and how that is proved.
 //
-// What a chart declaration can say (engine/features/charts/reconcile.js compileChartIntent): a chart type, ONE group-by column of the chart's own
+// What a chart declaration can say (engine/managed/chart-reconcile.js compileChartIntent): a chart type, ONE group-by column of the chart's own
 // table, ONE count or countcolumn measure of the table's primary id, and a description and title. The typed chart the SDK reads
 // (liveFull) shows the category and series but not the rest of the query, so the projection hash alone cannot prove a chart has
 // nothing more: a filter, a join or an order sits in the datadescription the typed chart does not show. So the PUBLISHED row (the
@@ -20,9 +20,9 @@
 // axes, legends) is not the spec's: a rebuild that changes nothing keeps it byte for byte, which is not a claim that it is portable.
 const { normalizeGuid, projectionBaseline, canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { readManagedFormFile } = require('./declared-form-io.js');
-const { readSavedQueryLayerRows } = require('../../engine/features/views/savedquery-published.js');
+const { readSavedQueryLayerRows } = require('../../engine/managed/savedquery-published.js');
 const { omission, solutionMembershipCheck } = require('./managed-restore-report.js');
-const chartReconcile = require('../../engine/features/charts/reconcile.js');
+const chartReconcile = require('../../engine/managed/chart-reconcile.js');
 const { chartContentChecks } = require('../../engine/features/charts/verify.js');
 const { compareVersions, isPluginVersion, CREATE_IDENTITY_MIN_VERSION } = require('./app-spec.js');
 

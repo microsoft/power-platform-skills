@@ -7,6 +7,9 @@ const { annotateContentHashes, recordedContentSha } = require('./content-hash.js
 const pure = require('../../engine/state/deployed-baseline.js');
 
 const { deployedIdsFor } = pure;
+// The spread reads every key of the set, so this binding loads every composed adapter when it loads, as it did before the factory
+// made its keys lazily: accepted, because the set is handed to the baseline's logic whole and narrowing it to the keys that logic
+// reads is a change of its own, with its own proof.
 const ports = Object.freeze({ ...nodePorts(), contentHashes: Object.freeze({ annotateContentHashes, recordedContentSha }) });
 const baselinePath = (workspaceDir) => pure.baselinePath(workspaceDir, ports);
 const confinedReader = (appDir) => pure.confinedReader(appDir, ports);

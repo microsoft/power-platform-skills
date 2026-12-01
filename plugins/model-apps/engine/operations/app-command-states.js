@@ -13,7 +13,7 @@
 const { R } = require('../contract/result-schema.js');
 const { BARS, listCommands } = require('../features/commands/command-list.js');
 const { createCommandStateTransport } = require('../features/commands/command-state-transport.js');
-const { TABLE_NAME } = require('../features/app/app-components.js');
+const { TABLE_NAME } = require('../managed/app-components.js');
 
 module.exports = {
   id: 'app.commandStates',

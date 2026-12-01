@@ -170,6 +170,16 @@ test('the route oracle\'s fold compare mode renames only a moved module\'s path 
   assert.equal(recorder.foldProvenance(before, { env: { [require('./helpers/fold-switch.js').STRICT_ENV]: '1' }, moves, splits: new Map() }), before, 'strict compares the bytes');
 });
 
+test('the route oracle\'s fold compare mode renames a moved module in the header\'s reach witness, and nothing else there', () => {
+  const moves = new Map([['engine/features/solution/membership.js', 'engine/managed/membership.js']]);
+  const splits = new Map([['scripts/lib/s.js', 'scripts/lib/s.js']]);
+  const head = (a, b) => JSON.stringify({ schema: 1, summary: 'engine/features/solution/membership.js', inputs: { reach: { modules: [{ file: a, exports: ['ensureSolutionComponent'] }, { file: b, exports: ['f'] }] } } });
+  const fold = (text) => recorder.foldProvenance(text, { env: {}, moves, splits });
+  assert.equal(fold(head('engine/features/solution/membership.js', 'scripts/lib/s.js')), head('engine/managed/membership.js', 'scripts/lib/s.js'), 'the moved witness is renamed; a split keeps its path; the summary is not provenance');
+  assert.notEqual(fold(head('engine/features/solution/other.js', 'scripts/lib/s.js')), head('engine/managed/membership.js', 'scripts/lib/s.js'), 'an unmoved witness is compared exactly');
+  const strict = head('engine/features/solution/membership.js', 'scripts/lib/s.js');
+  assert.equal(recorder.foldProvenance(strict, { env: { [require('./helpers/fold-switch.js').STRICT_ENV]: '1' }, moves, splits }), strict, 'strict compares the bytes');
+});
 test('the moves record: two units moving one module resolve to its last place, a move back is no move, and a rename runs once', () => {
   const dir = makeTempDir('fold-moves-');
   fs.writeFileSync(path.join(dir, 'U01.json'), JSON.stringify({ moves: [['scripts/lib/a.js', 'engine/state/a.js'], ['scripts/lib/b.js', 'engine/data/b.js']] }));
@@ -182,7 +192,9 @@ test('the moves record: two units moving one module resolve to its last place, a
 
 test('under the fold switch a ratchet that improves passes unrecorded, and one that gets worse still fails', () => {
   const dir = makeTempDir('fold-baselines-');
-  const base = JSON.parse(fs.readFileSync(path.join(__dirname, 'architecture-baselines', 'size-budget.json'), 'utf8'));
+  // A baseline outside the committed folder is read as written (architecture.js readBaseline), so it is written here as the
+  // committed one reads under the fold: with every recorded move applied, or a moved file would read as a new one over budget.
+  const base = fold.baselineOf(JSON.parse(fs.readFileSync(path.join(__dirname, 'architecture-baselines', 'size-budget.json'), 'utf8')), {});
   const [file, lines] = Object.entries(base.groups.linesOverBudget)[0];
   const write = (n) => fs.writeFileSync(path.join(dir, 'size-budget.json'), JSON.stringify({ ...base, groups: { ...base.groups, linesOverBudget: { ...base.groups.linesOverBudget, [file]: n } } }));
   write(lines + 500);
@@ -582,6 +594,17 @@ test('the Node factory\'s own files are read per plugin root and with either quo
   assert.deepEqual([...fold.foldNodePorts(b.L.pluginRoot)].sort(), ['scripts/host/node/ports.js', 'scripts/host/node/records.js']);
 });
 
+test('the factory\'s key modules and the adapters each requires are its own files; a deeper file, or what an adapter requires, is not', () => {
+  const { L } = tree({
+    'plugins/model-apps/scripts/host/node/ports.js': "module.exports = { k: () => require('./ports/k.js') };\n",
+    'plugins/model-apps/scripts/host/node/ports/k.js': "module.exports = { kPort: () => require('../k-adapter.js') };\n",
+    'plugins/model-apps/scripts/host/node/ports/deep/x.js': "module.exports = require('../../x-adapter.js');\n",
+    'plugins/model-apps/scripts/host/node/k-adapter.js': "module.exports = require('./beyond.js');\n",
+  });
+  assert.deepEqual([...fold.foldNodePorts(L.pluginRoot)].sort(),
+    ['scripts/host/node/k-adapter.js', 'scripts/host/node/ports.js', 'scripts/host/node/ports/k.js']);
+});
+
 test('--pcf refuses a COPY_SETS row it cannot rewrite exactly, and an untracked pcf copy, before anything moves', () => {
   const sets = (row) => `const COPY_SETS = [\n  {\n    name: 'pcf-from-model-apps',\n    verbatim: [\n      ${row},\n    ].map(([source, copy]) => ({ source, copy })),\n  },\n];\n`;
   const { root, L } = tree({ ...FILES, 'scripts/validate-plugin-copies.js': sets("[ 'scripts/lib/c.js',\n        'scripts/lib/c.js' ]"), 'plugins/pcf/scripts/lib/c.js': 'module.exports = 3;\n' });
@@ -636,6 +659,9 @@ test('nothing bypasses a strict run: the Node-port exemption names only the fact
   assert.equal(fold.isFoldNodePort(fold.PORTS, {}), true);
   assert.equal(fold.isFoldNodePort(fold.PORTS, strict), false);
   assert.equal(fold.isFoldNodePort('scripts/host/node/anything-else.js', {}), false, 'not a whole folder');
+  assert.equal(fold.isFoldNodePort('scripts/host/node/ports/scratch.js', {}), true, 'a key module');
+  assert.equal(fold.isFoldNodePort('scripts/host/node/ports/scratch.js', strict), false);
+  assert.equal(fold.isFoldNodePort('scripts/host/node/ports/anything-else.js', {}), false, 'not a whole key folder');
   const ports = fold.foldNodePorts();
   assert.ok(ports.size > 1 && [...ports].every((p) => p.startsWith('scripts/host/node/')), [...ports].join(', '));
   const baseline = { groups: { x: { 'scripts/lib/a.js': 1 } } };

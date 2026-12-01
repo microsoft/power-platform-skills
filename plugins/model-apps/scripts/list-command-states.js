@@ -4,7 +4,8 @@
 // `hidden` / `isdisabled` state, and whether it is a candidate for a row-state edit — and, when it is not, every reason why, in a fixed
 // vocabulary (lib/command-state-contract.js, REASONS). Read-only: it sends GET requests and nothing else, and it accepts no write flag.
 //
-// What it reads (lib/command-state-read.js, through the read-only transport of lib/command-state-transport.js):
+// What it reads (the engine read operation app.commandStates: engine/features/commands/command-state-read.js, through the read-only
+// feature transport engine/features/commands/command-state-transport.js):
 //   the app by its unique name (every page; exactly one), its current saved layer, its complete list of table components, the named table (or
 //   every table of the app), whether the table of commands keeps row versions, and every command bound to each table by `contextvalue` — every
 //   page, every continuation on the same origin.
@@ -42,7 +43,7 @@ const { nodeTransport } = require('./host/node-transport.js');
 // on the engine's one pipeline and prints its answer.
 const { BARS } = require('../engine/features/commands/command-list.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
-const { TABLE_NAME } = require('../engine/features/app/app-components.js');
+const { TABLE_NAME } = require('../engine/managed/app-components.js');
 
 const USAGE = 'Usage: node scripts/list-command-states.js --env <envUrl> --app <uniqueName> [--entity <logical>] [--location MainTab|HomeTab|ContextualTab]';
 // Flags of the build that change an environment. They are named apart from any other unknown flag so the message says why they are refused.

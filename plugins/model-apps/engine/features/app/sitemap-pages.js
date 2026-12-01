@@ -12,7 +12,7 @@
 // document that is not exactly one well-formed XML document, so no page is proven, or recorded as the app's, by part of a document that does not read.
 
 const { odataLit } = require('../../contract/odata.js');
-const { appComponentRows, currentAppLayer, collectionRows, currentLayerRows } = require('./app-components.js');
+const { appComponentRows, currentAppLayer, collectionRows, currentLayerRows } = require('../../managed/app-components.js');
 const { subAreaTargetKey } = require('./sitemap-merge.js');
 const { readXmlElements, XML_PREDEFINED } = require('../../codec/strict-xml.js');
 const { withCause } = require('../../support/with-cause.js');

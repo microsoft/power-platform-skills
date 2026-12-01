@@ -1,5 +1,5 @@
 'use strict';
-// The pure App Spec contract half of engine/features/charts/reconcile.js, which re-exports these names.
+// The pure App Spec contract half of engine/managed/chart-reconcile.js, which re-exports these names.
 
 const CHART_TYPES = ['Column', 'Bar', 'Pie', 'Line'];
 // The series aggregates the table's primary id (chartDef). On a GUID only counting is meaningful:

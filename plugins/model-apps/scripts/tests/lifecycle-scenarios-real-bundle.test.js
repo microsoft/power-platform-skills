@@ -222,7 +222,7 @@ test('dashboard publication in verify: a base caption saved but not published is
 // period after it (live-verified; the doubles' default models that window at its worst, helpers/platform-labels.js): until its own publish
 // lands, its published read shows every caption blank, at the saved read's token.
 // A declared dashboard in an organization with two languages is written with captions in both, so that published read carries both and verify's
-// equal-token reading decides — on the organization's base language (engine/features/forms/formxml-layers.js).
+// equal-token reading decides — on the organization's base language (engine/managed/formxml-layers.js).
 test('dashboard publication in verify: a created dashboard whose publish never landed fails verify — equal tokens, blank published captions', async () => {
   const app = { ...representativeAppSpec(), minimumPluginVersion: '2.21.0', createIdentity: 'stable-v1' };
   app.dashboards = [{ ...app.dashboards[0], reconcile: 'declared', tiles: app.dashboards[0].tiles.map((t) => ({ key: 'status', ...t })) }];

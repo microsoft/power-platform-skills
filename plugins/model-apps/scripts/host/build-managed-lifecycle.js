@@ -288,7 +288,7 @@ function createManagedLifecycle({ publication, takeOwner, workspaces, ordinary, 
           : `${said} for another run, which claimed it after this one did. Wait for that run to finish, then rerun before any manual action`;
         return Object.assign(new Error(message), { ...err, code: err.code, cause: err });
       };
-      // The activation reclaim (lib/managed-activation-reclaim.js), handed to runManagedFeature as its second argument — never a
+      // The activation reclaim (engine/managed/managed-activation-reclaim.js), handed to runManagedFeature as its second argument — never a
       // field of the feature's, so no family can switch it on or stand in for it — and only for a workflow family on a base
       // selection whose feature reads its Draft (`activationPending`, a read that sends nothing). The store is fingerprinted
       // (digest and revision) BEFORE that read, from the reading the attempt is being recovered from: the claim compares both
@@ -296,7 +296,7 @@ function createManagedLifecycle({ publication, takeOwner, workspaces, ordinary, 
       // the send. Only an attempt whose own refused, unsent activation the pure check finds is read at all; any other answer
       // than a Draft at the held version leaves the recovery to `prove`, which sends nothing.
       const reclaim = where.base && isWorkflow(family) && typeof activationPending === 'function' ? async ({ token }) => {
-        const { fingerprint, reclaimableActivation } = require('../lib/managed-activation-reclaim.js');
+        const { fingerprint, reclaimableActivation } = require('../../engine/managed/managed-activation-reclaim.js');
         const { envelope } = latched.snapshot();
         const observation = fingerprint(envelope, family, group);
         const a = envelope.attempts.find((x) => x.token === token && x.family === family && x.key === group);
@@ -392,7 +392,7 @@ function createManagedLifecycle({ publication, takeOwner, workspaces, ordinary, 
             throw refused('a receipt is prepared once, with exactly its own reserved root and its draft\'s and body\'s hashes');
           }
           cell.prepared = true;
-          // The descriptor claims its root as its own frozen field: the selected receipt pushes that row only (build-dashboard-facet.js).
+          // The descriptor claims its root as its own frozen field: the selected receipt pushes that row only (engine/build/dashboard-facet.js).
           Object.freeze(Object.defineProperty(own.desk.descriptor, 'rootId', { value: reserved, enumerable: true }));
           latched.noteDashboardCreateDraft(own.token, { sendEpoch: own.epoch, rootId: reserved, draftSha256, bodySha256 }, key);
           const mine = (t, o) => { check(); if (t !== own.token || !isObject(o) || o.sendEpoch !== own.epoch || o.bodySha256 !== bodySha256) throw refused('a receipt notes only its own create'); return o; };
@@ -429,7 +429,7 @@ function createManagedLifecycle({ publication, takeOwner, workspaces, ordinary, 
             unwindowed = null;
             const { envelope } = latched.snapshot();
             const a = isObject(o) ? envelope.attempts.find((x) => x.token === o.token && x.family === family && x.key === group) : null;
-            const observation = a && !a.sendWindow ? require('../lib/managed-activation-reclaim.js').fingerprint(envelope, family, group) : null;
+            const observation = a && !a.sendWindow ? require('../../engine/managed/managed-activation-reclaim.js').fingerprint(envelope, family, group) : null;
             const seen = await featureArgs.resumeCreate(o);
             if (observation && isObject(seen) && seen.root === 'absent') unwindowed = { token: a.token, observation };
             return seen;
