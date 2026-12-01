@@ -8,8 +8,8 @@ const { entityByLogical } = require('../../../engine/contract/_graph.js');
 const { RESET_WORKSPACE, localizedLabelLcidsInSpec } = require('../entity-provision.js');
 const { hasLabelUses, viewsForLabels, makeChoiceReader, makeGlobalChoiceReader, resolveViewFilterLabels, checkViewFilterLabelsBeforeBuild, describeProblems } = require('../../../engine/features/tables/filter-labels.js');
 const { odataLit } = require('../../../engine/contract/odata.js');
-const { RETRY, isTransientStatus, refusal, withCause, unsentDefaultView } = require('../retry-policy.js');
-const { BuildHalt } = require('./common.js');
+const { RETRY, isTransientStatus, refusal, withCause, unsentDefaultView } = require('../../../engine/transport/retry-policy.js');
+const { BuildHalt } = require('../../../engine/build/writer/common.js');
 
 // --- phase builders (pure: spec -> SDK payloads) ---------------------------------------
 // Build a saved-query def. `v.filters[]` adds rich conditions ({ attr, op, value?/values? });

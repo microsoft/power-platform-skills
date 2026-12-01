@@ -56,7 +56,7 @@ const { resolveExistingFormId } = require('../../../engine/features/forms/form-l
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { NOTES_CLASS_ID, SDK_COLUMN_TYPE } = require('./common.js');
+const { NOTES_CLASS_ID, SDK_COLUMN_TYPE } = require('../../../engine/build/writer/common.js');
 const { SEED_SECURITY_STEP, deferredAssignmentsLabel, fieldSecurityAssignmentsLabel, fieldSecurityProfileLabel, profilesWithAssignments, seededSecuredTables } = require('./field-security-steps.js');
 const { artifactIdentityQuery, chartDef, existingViewLabelNote, viewLabelReaders, viewReconcileEdits } = require('./view-defs.js');
 const { appHasCrossPageNav } = require('./page-checks.js');

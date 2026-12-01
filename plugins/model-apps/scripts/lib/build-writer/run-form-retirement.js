@@ -3,7 +3,7 @@
 // Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
 const { isDeclaredFormOn } = require('../../../engine/contract/form-order.js');
-const { refusal } = require('../retry-policy.js');
+const { refusal } = require('../../../engine/transport/retry-policy.js');
 // Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
 // (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.

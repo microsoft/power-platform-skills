@@ -1,13 +1,13 @@
 'use strict';
 // The AI features phase. Moved from lib/sdk-build.js unchanged.
 
-const { selectSummaryTables } = require('../../../engine/contract/ai-candidates.js');
-const { resolveAiFlags, encodeAiFlags, rebucketNonEnablingSkips, rebucketPendingPublish } = require('../../../engine/contract/ai-app-settings.js');
-const { buildPromptSpec } = require('../../../engine/features/ai/prompt.js');
-const { odataLit } = require('../../../engine/contract/odata.js');
+const { selectSummaryTables } = require('../../contract/ai-candidates.js');
+const { resolveAiFlags, encodeAiFlags, rebucketNonEnablingSkips, rebucketPendingPublish } = require('../../contract/ai-app-settings.js');
+const { buildPromptSpec } = require('../../features/ai/prompt.js');
+const { odataLit } = require('../../contract/odata.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
-const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
 
 // The ai-features phase.
 async function aiFeaturesPhase(callInputs, attemptState) {

@@ -6,7 +6,6 @@
 const fs = require('node:fs');
 const { sha256 } = require('../../../engine/support/hash.js');
 const { resolveAppSource } = require('../app-source-path.js');
-const { recordPageCreation, recordPagePending, recordPageVerdict, completePendingCreations } = require('../page-ownership-records.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { normalizePageSource } = require('../../../engine/contract/app-spec.js');
 const { pagesMadeUnchecked } = require('../../../engine/features/pages/page-binding-targets.js');
@@ -26,8 +25,8 @@ const {
 } = require('../pageref-resolver.js');
 const { griffelStyleProblems, describeGriffelRefusal, describeGriffelWarning } = require('../../../engine/features/pages/griffel-styles.js');
 const { recordedContentSha } = require('../content-hash.js');
-const { RETRY } = require('../retry-policy.js');
-const { BuildHalt } = require('./common.js');
+const { RETRY } = require('../../../engine/transport/retry-policy.js');
+const { BuildHalt } = require('../../../engine/build/writer/common.js');
 const { isUnconfirmedWrite } = require('./web-resource-writes.js');
 const { persistPageManifest } = require('./app-artifacts.js');
 const { bindingCheckScope } = require('./page-checks.js');
@@ -36,6 +35,8 @@ const { bindingCheckScope } = require('./page-checks.js');
 // is put back on it as soon as it is declared.
 function setupPageCreation(pagesRun) {
   const { spec, opts, provision, phases, sol, runner, unconfirmedWebResources, solutionMembers, genpage, appUnique, resumeIds, resumeSent, keyToId } = pagesRun;
+  // The page creation records come from the writer's ports (engine/ports/writer.js stores.pageOwnership).
+  const { pageOwnership } = pagesRun.callInputs.ports.stores;
 
       // A write the SDK could not confirm leaves the manifest's row under the error's id: kept, so that this run's next persist writes it again by that id,
       // and the record gives the next run the id to write it by where its published copy is not what that run wants (where it is, that run keeps it) —
@@ -56,7 +57,7 @@ function setupPageCreation(pagesRun) {
           if (typeof opts.warn === 'function') opts.warn(`page "${p.name}" created as ${id}, but no workspace was supplied; an off-sitemap retry will require explicit resolution.`);
           return;
         }
-        try { recordPageCreation(opts.workspaceDir, appUnique, p.key || p.name, id, p.name, opts.env); } catch (e) {
+        try { pageOwnership.recordPageCreation(opts.workspaceDir, appUnique, p.key || p.name, id, p.name, opts.env); } catch (e) {
           // `transient: false`: the page exists and nothing records it, so the build's own re-run of a halt it takes for transient (isTransientHalt, build-model-app.js — which reads this
           // message, and so the page's name: "SQL Timeouts" would match) would create a second one beside it.
           throw new BuildHalt(`page "${p.name}" was created as ${id}, but its local receipt could not be saved (${e.message}); stopping before manifest or sitemap changes`, { phase: 'pages', code: 'pages-creation-receipt-failed', recoverable: false, retry: RETRY.NEVER });
@@ -66,7 +67,7 @@ function setupPageCreation(pagesRun) {
         // The record is consumed even when an earlier send of this create is still in flight (the first of two that got no answer, with the resend acknowledged): the page exists, so a late send collides on its id
         // and makes nothing. What this does not cover is that send landing after the page was DELETED — it would make the page again, and nothing would name it. Accepted, for the reason AGENTS.md gives next
         // to the pending records: no client can cancel a request it gave up on or know when it can no longer arrive, so a record kept until then could never be consumed.
-        try { completePendingCreations(opts.workspaceDir, appUnique, [id], opts.env); } catch (e) {
+        try { pageOwnership.completePendingCreations(opts.workspaceDir, appUnique, [id], opts.env); } catch (e) {
           if (typeof opts.warn === 'function') opts.warn(`page "${p.name}": the record of its create (${id}) could not be removed after the page was recorded (${e.message}); a later build removes it`);
         }
       };
@@ -96,7 +97,7 @@ function setupPageCreation(pagesRun) {
             ...(resumeIds.has(key) ? { pageId: resumeIds.get(key), sentBefore: resumeSent.get(key) } : {}),
             beforeSend: async (id, sent) => {
               sentUnder = id; sentWhat = sent;
-              if (opts.workspaceDir) recordPagePending(opts.workspaceDir, appUnique, key, id, sent.name, opts.env, sent.sourceSha256);
+              if (opts.workspaceDir) pageOwnership.recordPagePending(opts.workspaceDir, appUnique, key, id, sent.name, opts.env, sent.sourceSha256);
             },
           });
         } catch (e) {
@@ -104,9 +105,9 @@ function setupPageCreation(pagesRun) {
           if (e && e.code === 'GENPAGE_CREATE_DIVERGED') throw new BuildHalt(e.message, { phase: 'pages', code: 'pages-identity-conflict', recoverable: false, cause: e, retry: RETRY.NEVER });
           // Only for a create this build started itself. A resumed one may share its id with a request an earlier build sent that has still not arrived, which a refusal of THIS send says nothing about.
           if (sentUnder && opts.workspaceDir && e && e.outcome === 'nothing' && !resumeIds.has(key)) {
-            try { completePendingCreations(opts.workspaceDir, appUnique, [sentUnder], opts.env); } catch { /* the record of a create that wrote nothing: the next build resumes it, or keeps it while the key is bound to another page — not a reason to halt */ }
+            try { pageOwnership.completePendingCreations(opts.workspaceDir, appUnique, [sentUnder], opts.env); } catch { /* the record of a create that wrote nothing: the next build resumes it, or keeps it while the key is bound to another page — not a reason to halt */ }
           }
-          if (sentUnder && opts.workspaceDir) { try { recordPageVerdict(opts.workspaceDir, appUnique, key, sentUnder, sentWhat, opts.env, e); } catch (w) { if (typeof opts.warn === 'function') opts.warn(`page "${key}": its create (${sentUnder}) must not be sent again, but its pending record could not say so (${w.message}); review page ${sentUnder} before building again`); } } throw e; // a final answer is kept in the record, so no later build sends it again (recordPageVerdict)
+          if (sentUnder && opts.workspaceDir) { try { pageOwnership.recordPageVerdict(opts.workspaceDir, appUnique, key, sentUnder, sentWhat, opts.env, e); } catch (w) { if (typeof opts.warn === 'function') opts.warn(`page "${key}": its create (${sentUnder}) must not be sent again, but its pending record could not say so (${w.message}); review page ${sentUnder} before building again`); } } throw e; // a final answer is kept in the record, so no later build sends it again (recordPageVerdict)
         }
       };
       pagesRun.createPage = createPage;

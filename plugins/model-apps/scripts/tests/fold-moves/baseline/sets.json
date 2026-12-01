@@ -1008,10 +1008,7 @@
       "https"
     ],
     "scripts/lib/build-writer/binding-groups.js": [
-      "child_process",
       "fs",
-      "http",
-      "https",
       "os"
     ],
     "scripts/lib/build-writer/business-process-flows.js": [
@@ -1034,10 +1031,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/build-writer/call-inputs.js": [
-      "fs",
-      "os"
-    ],
     "scripts/lib/build-writer/charts.js": [
       "child_process",
       "fs",
@@ -1051,12 +1044,6 @@
       "https"
     ],
     "scripts/lib/build-writer/commands.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
-    "scripts/lib/build-writer/common.js": [
       "child_process",
       "fs",
       "http",
@@ -1098,12 +1085,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/build-writer/page-checks.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
     "scripts/lib/build-writer/pages-create.js": [
       "async_hooks",
       "child_process",
@@ -1113,24 +1094,6 @@
       "os",
       "vm",
       "zlib"
-    ],
-    "scripts/lib/build-writer/pages-deployment.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
-    "scripts/lib/build-writer/pages-identity.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
-    "scripts/lib/build-writer/pages-shared-scan.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
     ],
     "scripts/lib/build-writer/pages.js": [
       "async_hooks",
@@ -1173,18 +1136,6 @@
       "http",
       "https",
       "os"
-    ],
-    "scripts/lib/build-writer/run-form-cells.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
-    "scripts/lib/build-writer/run-form-grids.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
     ],
     "scripts/lib/build-writer/run-form-reconcile.js": [
       "child_process",
@@ -1231,18 +1182,6 @@
       "http",
       "https"
     ],
-    "scripts/lib/build-writer/security.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
-    "scripts/lib/build-writer/sitemap-fence.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
     "scripts/lib/build-writer/steps.js": [
       "async_hooks",
       "child_process",
@@ -1263,8 +1202,7 @@
       "child_process",
       "fs",
       "http",
-      "https",
-      "os"
+      "https"
     ],
     "scripts/lib/build-writer/web-resources.js": [
       "fs"

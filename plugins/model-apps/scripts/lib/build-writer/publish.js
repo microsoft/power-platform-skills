@@ -4,7 +4,7 @@
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { formIdentityKey } = require('../../../engine/contract/app-spec.js');
 const { noteAppPublishLock } = require('../../../engine/features/app/app-publication-policy.js');
-const { lockRefusalText } = require('../retry-policy.js');
+const { lockRefusalText } = require('../../../engine/transport/retry-policy.js');
 
 // The publish phase.
 async function publishPhase(callInputs, attemptState) {

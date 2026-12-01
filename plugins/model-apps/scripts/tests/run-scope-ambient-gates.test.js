@@ -1300,6 +1300,64 @@ each('configuration write: a view kept past its operation, by value, by a settle
   assert.deepEqual([await settled(kept.post(`${API}/late`, {})), sent], ['RUN_SCOPE_ENDED', []]);
 });
 
+// The callback may answer a thenable that is not a native promise. Its lifetime is that of the thenable's settlement, read
+// with promise semantics: a `then` that throws (as a getter or when called) ends the view and reaches the caller as the
+// error, and a thenable that settles later keeps the view live until it does, then hands its value on.
+each('configuration write: a callback answering a foreign thenable ends the view when it settles or throws, never before', async (realm) => {
+  const R = REALMS[realm]('configuration-transport', [HTTP, SEND_HOOKS]);
+  const CT = R.lib;
+  const call = (f) => { try { return settled(f()); } catch (e) { return settled(Promise.reject(e)); } };
+  const boom = () => Object.assign(new Error('boom'), { code: 'BOOM' });
+  for (const shape of ['getter', 'method', 'rejects']) {
+    const { client, sent } = realmClient(R, [answer(503), answer(204)]);
+    let kept;
+    const thenable = {
+      getter: () => ({ get then() { throw boom(); } }),
+      method: () => ({ then() { throw boom(); } }),
+      rejects: () => ({ then(ok, fail) { Promise.resolve().then(() => fail(boom())); } }),
+    }[shape];
+    assert.equal(await call(() => CT.withConfigurationWriteView((v) => { kept = v(client); return thenable(); })), 'BOOM', shape);
+    // Before, a throwing `then` left the view live: the kept view's PATCH went out (204, one send).
+    assert.deepEqual([await settled(kept.patch(`${API}/accounts(1)`, {})), sent], ['RUN_SCOPE_ENDED', []], shape);
+  }
+  // A deferred thenable whose `then` returns nothing: the caller waits for its value, and the view stays live until then.
+  const { client, sent } = realmClient(R, [answer(204), answer(204)]);
+  let kept;
+  let settle;
+  const handed = CT.withConfigurationWriteView((v) => { kept = v(client); return { then(ok) { settle = () => ok(7); } }; });
+  let value = 'pending';
+  Promise.resolve(handed).then((v) => { value = v; });
+  for (let i = 0; i < 20; i += 1) await Promise.resolve();
+  // Before, the caller was handed `undefined` here, ahead of the thenable's settlement.
+  assert.equal(value, 'pending');
+  assert.equal(await settled(kept.post(`${API}/while-live`, {})), 'ok');
+  settle();
+  assert.equal(await handed, 7);
+  assert.deepEqual([await settled(kept.post(`${API}/late`, {})), sent], ['RUN_SCOPE_ENDED', ['POST /while-live']]);
+  // What a thenable's `then` returns is not its result (promise semantics never read it): one that returns a thenable that rejects
+  // still settles only through the functions it was handed. Before, the returned object was adopted: the caller's promise rejected
+  // with its error ahead of the settlement, and the view ended while the operation was still running.
+  {
+    const { client, sent } = realmClient(R, [answer(204), answer(204)]);
+    let kept;
+    let finish;
+    const handed = CT.withConfigurationWriteView((v) => {
+      kept = v(client);
+      return { then(ok) { finish = ok; return { then(_, no) { no(new Error('ignored return value')); } }; } };
+    });
+    let state = 'pending';
+    Promise.resolve(handed).then((v) => { state = v; }, (e) => { state = e.message; });
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    assert.equal(state, 'pending');
+    assert.equal(await settled(kept.patch(`${API}/accounts(1)`, {})), 'ok');
+    finish(7);
+    assert.equal(await handed, 7);
+    assert.deepEqual([await settled(kept.post(`${API}/late`, {})), sent], ['RUN_SCOPE_ENDED', ['PATCH /accounts(1)']]);
+  }
+  // An ordinary value is still answered synchronously.
+  assert.equal(CT.withConfigurationWriteView(() => 7), 7);
+});
+
 each('nested views compose: a theme read view re-entered through a configuration write view of it is the same operation, and counts on it', async (realm) => {
   const R = REALMS[realm]('app-theme-reads', [LIB('configuration-transport')]);
   const T = R.lib;
@@ -1336,6 +1394,28 @@ each('a child scope naming a facet with a value of another kind keeps the outer 
   wire.length = 0;
   await view(R, client, { configurationWrite: 'true' }).post(`${API}/root`, {}).catch(() => {});
   assert.notDeepEqual(plain(wire), [['POST', '/root', true]]);
+});
+
+each('a child scope naming an object of the same type that is no operation\'s facet keeps the live outer facet', async (realm) => {
+  const R = REALMS[realm]('app-theme-reads', [HTTP, SEND_HOOKS]);
+  const T = R.lib;
+  const { client, sent } = realmClient(R, [answer(200, '{"value":[]}'), answer(200, '{"value":[]}'), answer(200, '{"value":[]}')]);
+  const guard = T.guardAppThemeReads(client);
+  const sdk = T.markThemeReadGuarded(sdkOver(guard), guard);
+  const run = T.themeReadFacets(sdk, { appId: APP });
+  const parent = view(R, guard, run.facets);
+  assert.equal(await settled(parent.get(`${API}/parent`)), 'ok');
+  // Before, the plain `{}` (an object, like the facet) replaced the parent's live facet: RUN_SCOPE_FOREIGN, nothing sent.
+  assert.equal(await settled(view(R, parent, { appThemeReadScope: {} }).get(`${API}/child`)), 'ok');
+  assert.equal(await settled(parent.get(`${API}/a`, R.scope.withRequestScope({}, { appThemeReadScope: {} }))), 'ok');
+  assert.deepEqual(sent, ['GET /parent', 'GET /child', 'GET /a']);
+  // A facet another operation opened still replaces it, and is judged as its own: another guard's scope is refused unsent.
+  const stranger = T.guardAppThemeReads({ get: async () => ({}) });
+  const foreign = T.themeReadFacets(T.markThemeReadGuarded({}, stranger), { appId: APP });
+  assert.equal(await settled(view(R, parent, foreign.facets).get(`${API}/foreign`)), 'RUN_SCOPE_FOREIGN');
+  assert.deepEqual(sent, ['GET /parent', 'GET /child', 'GET /a']);
+  run.end();
+  foreign.end();
 });
 
 // P and D judge only some requests of their view (a publish; a dashboard create), at the transport's `request` wrapper, which
