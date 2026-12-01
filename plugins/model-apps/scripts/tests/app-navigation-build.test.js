@@ -1,5 +1,5 @@
 'use strict';
-// The navigation check in the build, the dry run and the writes (lib/app-navigation.js, sdk-build.js).
+// The navigation check in the build, the dry run and the writes (engine/contract/app-navigation.js, sdk-build.js).
 //
 // A new app is created with its navigation MINUS the pages, and Dataverse refuses to CREATE a sitemap with no non-empty
 // area holding a non-empty group (HTTP 400). It accepts the same navigation when the sitemap of an app that already

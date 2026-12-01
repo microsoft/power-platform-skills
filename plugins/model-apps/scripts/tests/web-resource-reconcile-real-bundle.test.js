@@ -12,7 +12,7 @@ const { stableCreates } = require('./helpers/stable-creates.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { webResourceOpts } = require('../lib/sdk-build.js');
 const { openUnconfirmedWebResources, readUnconfirmedWebResources } = require('../lib/web-resource-records.js');
-const { sha256 } = require('../lib/hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const {
   webResourceReads, readWebResourceDependents, planWebResourceUpdate, applyWebResourceUpdate, settleWebResourceReceipt,
 } = require('../lib/web-resource-reconcile.js');

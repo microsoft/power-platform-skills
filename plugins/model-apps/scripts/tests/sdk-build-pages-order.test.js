@@ -100,7 +100,7 @@ function twoPageApp() {
       { key: 'detail', name: 'Detail', source: { kind: 'tsx', codeFile: 'detail.tsx' } },
     ],
     // A new app is created with its navigation minus the pages, and Dataverse refuses a navigation with nothing left
-    // (lib/app-navigation.js), so the app has an entry that is not a page beside its pages.
+    // (engine/contract/app-navigation.js), so the app has an entry that is not a page beside its pages.
     appShell: { areas: [{ label: 'Main', groups: [{ label: 'Pages', subAreas: [{ page: 'overview', title: 'Overview' }, { page: 'detail', title: 'Detail' }, { entity: 'contoso_item', title: 'Items' }] }] }] },
   };
   return { appDir, spec };

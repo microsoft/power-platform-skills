@@ -5,7 +5,7 @@
 // this module requires nothing but the engine's UTF-8 decoder and SHA-256, and the SHA-256 only when no hash is handed in.
 //
 // No Node API is needed on the path a host with none takes (engine/pages: a bare V8 isolate): the bytes of a source are decoded by the engine's UTF-8 decoder, the
-// same function TextDecoder's fatal mode is, and the SHA-256 is the engine's (engine/support/sha256.js, byte for byte the function lib/hash.js is with Node's crypto),
+// same function TextDecoder's fatal mode is, and the SHA-256 is the engine's (engine/support/sha256.js, byte for byte the function engine/support/hash.js was with Node's crypto),
 // required only where a caller hands none to contentFingerprint (`hash`).
 const { decodeUtf8Fatal } = require('../../pages/utf8.js');
 

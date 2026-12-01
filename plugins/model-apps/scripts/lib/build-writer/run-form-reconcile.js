@@ -341,7 +341,7 @@ function setupFormReconcile(run) {
   };
   run.promoteDefaultForm = promoteDefaultForm;
 
-  // AB#6736948 — write one table's Main Form Set order (lib/form-order.js has the platform model and
+  // AB#6736948 — write one table's Main Form Set order (engine/contract/form-order.js has the platform model and
   // the measurements behind it).
   //
   // Only forms the spec declares are ever written. Where the spec orders the table — `mainFormOrder`,

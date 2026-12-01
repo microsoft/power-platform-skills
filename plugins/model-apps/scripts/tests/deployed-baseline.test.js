@@ -168,7 +168,7 @@ test('a baseline the migrator cannot read is no baseline, not a crash', () => {
 
 // A page's `__contentSha` is the source an apply SENT, and the build's Griffel check judges the next source against it (sdk-build.js griffelStanding). So it must describe what the apply
 // looked at — not the file as it is when the baseline is written, which a maker can have saved over while the build ran (the baseline is written when the build ends).
-const { sha256 } = require('../lib/hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const twoPages = () => ({ ...spec(), pages: [
   { key: 'home', name: 'Home', source: { kind: 'tsx', codeFile: 'pages/home.tsx' } },
   { key: 'about', name: 'About', source: { kind: 'tsx', codeFile: 'pages/about.tsx' } },

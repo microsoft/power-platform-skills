@@ -756,7 +756,7 @@ Only when the plan has a `## Dataverse Operations` section holding the built-in 
 — an add or replace of this run — re-probe its own gate:
 
 ```powershell
-node "${PLUGIN_ROOT}/scripts/lib/feature-flags.js" dataverse-operations
+node "${PLUGIN_ROOT}/scripts/feature-flags.js" dataverse-operations
 ```
 
 **If it prints `disabled`:** halt before page generation. Write no replacement `actions.json`,
@@ -789,7 +789,7 @@ gate was off).
 **Re-probe the feature gate here — do not rely on the plan content alone.**
 
 ```powershell
-node "${PLUGIN_ROOT}/scripts/lib/feature-flags.js" custom-telemetry
+node "${PLUGIN_ROOT}/scripts/feature-flags.js" custom-telemetry
 ```
 
 This phase has no bindings and no artifacts; it only decides whether page-builder is

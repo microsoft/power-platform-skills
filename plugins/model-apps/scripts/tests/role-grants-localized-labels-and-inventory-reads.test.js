@@ -9,7 +9,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { validateAppSpec, choiceValueMap, labelText, resolveSampleRecords } = require('../lib/app-spec.js');
 const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
-const { phaseInputs } = (() => { const m = require('../lib/phase-diff.js'); return { phaseInputs: m.PHASE_INPUTS || m.phaseInputs }; })();
+const { phaseInputs } = (() => { const m = require('../../engine/contract/phase-diff.js'); return { phaseInputs: m.PHASE_INPUTS || m.phaseInputs }; })();
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { runSdkBuild: runSdkBuildInPlace, subgridLabel, viewDef } = require('../lib/sdk-build.js');
@@ -36,7 +36,7 @@ test('a roleGrant-only change is VISIBLE to the changed-only phase diff', async 
   // diffed as "nothing changed": --changed-only reported "deployed app already matches the spec" and
   // never called AddPrivilegesRole. The table deployed and the role still had no access to it —
   // which IS the bug roleGrants[] exists to fix, reintroduced through the fast path.
-  const { diffPhases } = require('../lib/phase-diff.js');
+  const { diffPhases } = require('../../engine/contract/phase-diff.js');
   const before = base();
   const after = base();
   after.roleGrants = [{ role: 'Viewer', privileges: [{ entity: 'contoso_order', access: ['read'], scope: 'organization' }] }];

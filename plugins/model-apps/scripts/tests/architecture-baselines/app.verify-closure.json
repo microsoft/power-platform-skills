@@ -8,7 +8,6 @@
     "scripts/lib/app-roles.js",
     "scripts/lib/declared-form-io.js",
     "scripts/lib/deployed-baseline.js",
-    "scripts/lib/hash.js",
     "scripts/lib/managed-bindings.js",
     "scripts/lib/page-ownership-records.js",
     "scripts/lib/process-owner.js",

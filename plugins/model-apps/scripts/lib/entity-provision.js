@@ -33,7 +33,7 @@ const {
   PRIMARY_NAME_MAX_LENGTH,
 } = require('../../engine/contract/app-spec.js');
 const { readColumnLabels, makeTableLabelReader, lookupKey, labelsByLcid } = require('../../engine/features/tables/lookup-labels.js');
-const { topoOrderEntities, entityByLogical } = require('./_graph.js');
+const { topoOrderEntities, entityByLogical } = require('../../engine/contract/_graph.js');
 const { ownValue } = require('../../engine/support/own-keys.js');
 // OData string-literal escaping for spec-controlled values interpolated into $filter (a solution
 // uniquename / publisher prefix with a `'` would otherwise break the query or inject a clause).

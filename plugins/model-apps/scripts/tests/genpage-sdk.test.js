@@ -795,7 +795,7 @@ test('create: an id that is not a GUID, and a beforeSend that throws, both stop 
 // ── CREATE: a resumed create, and a page found under its id ───────────────────────────────────────────────────────────────────────────────
 // A create given an id is a RESUMED one: an earlier build sent a create under that id and never learned what became of it, so that request is open from the start — it can reach the service
 // after anything this call reads or is told — and nothing this call's own send answers settles it. And a page found under the id is recognised by what was sent under it, never assumed.
-const { sha256 } = require('../lib/hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const SENT = (name, source) => ({ name, sourceSha256: sha256(source) });
 
 test('create: beforeSend hears what is about to be sent under the id — the name, and the SHA-256 of the source — before anything is sent', async () => {

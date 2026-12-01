@@ -48,8 +48,8 @@
 // table through managed-feature-contract.js publishManagedScope — the only way this helper publishes —
 // once the table's forms have settled, a no-op included.
 
-const { slotGrid } = require('./form-occupancy.js');
-const { placementOf } = require('./form-subgrid-placement.js');
+const { slotGrid } = require('../../engine/contract/form-occupancy.js');
+const { placementOf } = require('../../engine/contract/form-subgrid-placement.js');
 const {
   fieldCellIntent,
   isNonFieldControl,
@@ -69,7 +69,7 @@ const {
   timelineProblem,
   timelineRefusal,
   controlIdTaken,
-} = require('./form-timeline.js');
+} = require('../../engine/contract/form-timeline.js');
 const { runManagedFeature, publishManagedScope } = require('./managed-feature-contract.js');
 const { rootCreateAcknowledged, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('./managed-bindings.js');
 const { readSystemFormPublication, readSystemFormRootPresence, systemFormLayerSha256 } = require('../../engine/features/forms/systemform-published.js');

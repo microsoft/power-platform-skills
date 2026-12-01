@@ -27,7 +27,7 @@ const snap = require('./apply-snapshot.js');
 const store = require('./apply-snapshot-store.js');
 const { indexArtifacts } = require('../../engine/build/changed-only/snapshot-index.js');
 const { ownValue } = require('../../engine/support/own-keys.js');
-const { odataLit } = require('./odata.js');
+const { odataLit } = require('../../engine/contract/odata.js');
 // The app's build lease (lib/app-operation-lease.js), and the one derivation of the app's unique name it is keyed by.
 const { withAppBuildLease, applyWorkspaceOf } = require('./app-operation-lease.js');
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');

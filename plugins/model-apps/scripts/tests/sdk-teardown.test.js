@@ -2340,7 +2340,7 @@ test('planTeardown omits ai-summaries steps when the spec has no `ai` block at a
 // over the identical set, which is the property that was violated, and a one-off existence check
 // would not catch the next divergence (`default: 'off'` plus a per-table opt-in, say).
 test('teardown plans a row-summary removal for a spec with ai.appFeatures and NO summaries block', () => {
-  const { selectSummaryTables } = require(path.join(__dirname, '..', 'lib', 'ai-candidates.js'));
+  const { selectSummaryTables } = require(path.join(__dirname, '..', '..', 'engine', 'contract', 'ai-candidates.js'));
   const spec = {
     solution: { uniqueName: 'AiTest', publisherPrefix: 'new' },
     app: { name: 'AiApp' },

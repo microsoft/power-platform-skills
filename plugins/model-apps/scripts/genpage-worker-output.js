@@ -23,7 +23,7 @@ const { typescriptProviderOptions } = require('../engine/features/pages/typescri
 // check with no stamp checks the content alone.
 const STAMP_SUFFIX = '.dispatch-stamp.json';
 const stampPathFor = (abs) => path.join(path.dirname(abs), `.${path.basename(abs)}${STAMP_SUFFIX}`);
-const { sha256 } = require('./lib/hash.js');
+const { sha256 } = require('../engine/support/hash.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 function stampPageTarget({ filePath }) {

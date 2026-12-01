@@ -28,5 +28,5 @@ if (dir) {
   const lib = path.join(__dirname, '..', '..', 'lib');
   wrap(require(path.join(lib, 'app-spec.js')), 'validateAppSpec', 'validate');
   wrap(require(path.join(lib, 'app-spec.js')), 'migrateAppSpec', 'migrate');
-  wrap(require(path.join(lib, 'spec-lint.js')), 'lintAppSpec', 'lint');
+  wrap(require(path.join(lib, '..', '..', 'engine', 'contract', 'spec-lint.js')), 'lintAppSpec', 'lint');
 }
