@@ -57,9 +57,23 @@ async function readLookups(env, { tables }, httpClient) {
       capabilities: ['environment'],
       environment: { lookupMetadata: (names) => readLookupMetadata(sdk, names) },
     });
-    const answer = await engine.run({ op: 'table.lookupMetadata', input: { tables } });
-    if (!answer.ok) throw 'cause' in answer.error ? answer.error.cause : Object.assign(new Error(answer.error.message), { code: answer.error.code });
-    return { ok: true, ...answer.result };
+    const read = async (names) => {
+      const answer = await engine.run({ op: 'table.lookupMetadata', input: { tables: names } });
+      if (!answer.ok) throw 'cause' in answer.error ? answer.error.cause : Object.assign(new Error(answer.error.message), { code: answer.error.code });
+      return { ok: true, ...answer.result };
+    };
+    // readLookups is exported, and before it was an operation it handed `tables` to the reader as given: the reader lower-cases each
+    // name (so ['Opportunity'] reads opportunity), reads the names one by one, and refuses — with its own error, code and words — a list
+    // that is empty or not a list (LOOKUP_TABLES_REQUIRED, nothing read) and the first name that is not a logical name
+    // (LOOKUP_TABLE_NAME_INVALID, after the names before it were read). The operation's input is stricter (lower-case logical names, every
+    // one checked before any read), so this keeps that contract for the callers of the export: the names lower-cased as the reader did,
+    // the ones before a bad name read through the operation, and the refusal made by the reader itself — it refuses before any request.
+    if (!Array.isArray(tables) || !tables.length) return readLookupMetadata(sdk, tables);
+    const names = tables.map((name) => String(name).toLowerCase());
+    const bad = names.findIndex((name) => !TABLE_LOGICAL_NAME.test(name));
+    if (bad === -1) return read(names);
+    if (bad > 0) await read(names.slice(0, bad));
+    return readLookupMetadata(sdk, [tables[bad]]);
   });
 }
 
