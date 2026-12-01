@@ -23,7 +23,7 @@ const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
 const { canonicalJson, withWriteReceipt } = require('../../engine/contract/declared-reconcile.js');
 // Loaded lazily, by the one accessor below: only a declared dashboard's retained create copy is read through it, and a
 // default build must not load the stable-identity modules creates-local.js depends on (creates-port.test.js).
-const createsLocal = () => require('./creates-local.js');
+const createsLocal = () => require('../../engine/managed/creates-local.js');
 
 const KIND = 'dashboard';
 // The bound runner of each scope opened over a coordinator (runnerOf below).

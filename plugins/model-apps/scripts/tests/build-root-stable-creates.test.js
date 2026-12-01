@@ -17,7 +17,7 @@ const { engineBuildParts } = require('../host/engine-build-parts.js');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
-const { savedQueryLayerSha256 } = require('../../engine/features/views/savedquery-published.js');
+const { savedQueryLayerSha256 } = require('../../engine/managed/savedquery-published.js');
 
 const SPEC = Object.freeze({
   solution: { uniqueName: 'ContosoStable', displayName: 'Contoso Stable', publisherPrefix: 'contoso' },
@@ -157,7 +157,7 @@ test('two tables\' views are each published by a singleton PublishXml of their o
   assert.deepEqual([...published].sort(), [SINGLETON, SINGLETON.replace('contoso_item', 'contoso_part')].sort());
 });
 // Two stable creates in flight at once, the same table included, at the body's default concurrency: the coordinator's lane
-// (lib/stable-create-lane.js) runs each create's worker whole, from its claim through its membership, commit and immediate
+// (engine/managed/stable-create-lane.js) runs each create's worker whole, from its claim through its membership, commit and immediate
 // publication, so each is created, joined and committed once. Each view's table is published by a singleton PublishXml after that
 // view's own save, so the second view on a table gets a publish of its own (the first's never covers a later save), and its
 // published layer reads back as saved. A chart adds no publish: its table's publication stays owed, not confirmed, with no publish phase.

@@ -216,7 +216,7 @@ test('configuration artifacts look up four write scopes at call time without giv
   const { createConfigOrg } = require('./helpers/fake-config-org.js');
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-  const membership = require('../../engine/features/solution/membership.js');
+  const membership = require('../../engine/managed/membership.js');
   const solution = 'ContosoSetup';
   const org = createConfigOrg({ solution: { uniqueName: solution, version: '1.0.0.0', prefix: 'contoso' } });
   const client = createAzHttpClient(org.origin, {

@@ -52,7 +52,7 @@ const TEARDOWN_PLAN_TARGETS = deepFreeze({
 const READ_QUERY_OPTIONS = Object.freeze(['$select', '$filter', '$orderby', '$expand', '$top', '$skiptoken']);
 // The headers a read of the preview sends besides the engine's Authorization, with their values: the HTTP client's Accept and OData
 // versions, the SDK's Consistency: Strong on its metadata reads, MSCRM.IncludeUnpublished where the SDK reads a saved layer that way,
-// and the form scan's page size (features/forms/systemform-inventory.js FORMS_PER_READ). Each a table in read-policy.js's
+// and the form scan's page size (managed/systemform-inventory.js FORMS_PER_READ). Each a table in read-policy.js's
 // READ_HEADERS shape (lower-case name -> the values admitted); a credential, a tunnelled method and a framing header are refused
 // there before this table is read.
 const TEARDOWN_PLAN_HEADERS = deepFreeze({

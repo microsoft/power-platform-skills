@@ -1,11 +1,11 @@
 'use strict';
-// Tests of engine/features/forms/formxml-layers.js: whether the SAVED FormXML of a systemform (a dashboard's, as verify reads it) is its PUBLISHED one when
+// Tests of engine/managed/formxml-layers.js: whether the SAVED FormXML of a systemform (a dashboard's, as verify reads it) is its PUBLISHED one when
 // the two reads carry the labels of different languages — by the text of the two reads, and, when the platform's own version token says
 // the saved layer is the published row, by the structure alone. What verify does with the answer — the dashboard's tiles, read only when
 // it is yes — is tested through the reader itself in verify-model-app.test.js.
 const test = require('node:test');
 const assert = require('node:assert');
-const { sameFormXmlAcrossLayers, needsBaseLanguage, comparableSavedFormXml } = require('../../engine/features/forms/formxml-layers.js');
+const { sameFormXmlAcrossLayers, needsBaseLanguage, comparableSavedFormXml } = require('../../engine/managed/formxml-layers.js');
 const reads = require('./helpers/dashboard-two-language-reads.js');
 
 // A dashboard's FormXML in the shape the platform answers it: a tab and a section with a caption each, and cells whose captions are

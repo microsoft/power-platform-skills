@@ -199,12 +199,17 @@ function renameProvenance(text, moves, splits = new Map()) {
   if (!moves.size && !splits.size) return text;
   const frames = (list) => (Array.isArray(list) ? list.map((f) => (Array.isArray(f) && typeof f[0] === 'string' ? [foldModule(f[0], moves, splits), ...f.slice(1)] : f)) : list);
   return text.split('\n').map((line) => {
-    if (!line.startsWith('{') || !/"(?:by|from|createdBy|at)":/.test(line)) return line;
+    if (!line.startsWith('{') || !/"(?:by|from|createdBy|at|reach)":/.test(line)) return line;
     let value;
     try { value = JSON.parse(line); } catch { return line; }
     const before = JSON.stringify(value);
     for (const key of FRAME_KEYS) if (key in value) value[key] = frames(value[key]);
     if (typeof value.at === 'string' && value.at.includes('/')) value.at = value.at.replace(/^[^#]+/, (file) => foldModule(file, moves, splits));
+    // The header's reach witness (inputs.reach.modules[].file) names the modules the recorder wraps to prove a producer ran: a
+    // moved module is that same module at its new path, so it is renamed through the moves. Never through a split: a split's
+    // binding keeps its path and its exports, so the witness still names a file that exists.
+    const reached = value.inputs && value.inputs.reach && value.inputs.reach.modules;
+    if (Array.isArray(reached)) for (const m of reached) if (m && typeof m.file === 'string') m.file = moves.get(m.file) || m.file;
     const after = JSON.stringify(value);
     // A line whose provenance did not change keeps its exact bytes (its key order and spacing included).
     return after === before ? line : after;

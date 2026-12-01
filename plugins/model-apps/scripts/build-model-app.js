@@ -81,9 +81,9 @@ const { createPassthroughCreates } = require('./lib/creates-passthrough.js');
 // against, read as list-connections.js reads it (the SDK first, pac when the SDK's route is refused).
 const { configurationAuthorizationKeys, readDeploymentBindings } = require('./lib/configuration-artifacts.js');
 const { readConnections } = require('./list-connections.js');
-const { isDeclaredView, compileViewIntent } = require('../engine/features/views/reconcile.js');
+const { isDeclaredView, compileViewIntent } = require('../engine/managed/view-reconcile.js');
 const { approvalKey } = require('../engine/contract/declared-reconcile.js');
-const { isDeclaredChart, compileChartIntent } = require('../engine/features/charts/reconcile.js');
+const { isDeclaredChart, compileChartIntent } = require('../engine/managed/chart-reconcile.js');
 const { isDeclaredForm, formLayoutKey } = require('./lib/form-layout-reconcile.js');
 const { captionSharingNoteOf } = require('./lib/form-caption-sharing.js');
 const { isDeclaredDashboard, dashboardKey } = require('./lib/dashboard-reconcile.js');
@@ -1370,7 +1370,7 @@ const readLanguageFlag = (flags) => readAliasedFlag(flags, 'language-code', 'lan
 //   tableFlags:<table>                  turning duplicate detection off, which unpublishes the table's duplicate rules
 // and to ONE approval a declared view, chart or Quick Find view asks for, named by the artifact's family and id:
 //   adopt:view:<table>/<name>           taking over an existing view of that name the spec (reconcile: "declared") has not managed
-//   adopt:chart:<table>/<name>          the same for a declared chart (engine/features/views/reconcile.js, engine/features/charts/reconcile.js)
+//   adopt:chart:<table>/<name>          the same for a declared chart (engine/managed/view-reconcile.js, engine/managed/chart-reconcile.js)
 //   overwrite:view:<table>/<name>       replacing the changes made on the server since the build last wrote it, or a local copy
 //   overwrite:chart:<table>/<name>      that differs from the server's (sdk-build.js, refuseUnsentCopy)
 //   overwrite:quickfind:<table>         replacing a local copy of a table's Quick Find view (entities[].quickFind) that differs

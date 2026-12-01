@@ -81,7 +81,7 @@ const { writeFileAtomic, invalidateSnapshot } = require('./apply-snapshot-store.
 const { withRecordLease } = require('./record-lease.js');
 const { environmentFingerprint, workspaceRoot } = require('./page-ownership-records.js');
 const { assertPlainFileTarget, unlinkWithRetry } = require('./safe-fs.js');
-const { GUID_RE } = require('./creates-identity.js');
+const { GUID_RE } = require('../../engine/contract/creates-identity.js');
 const { RETRY } = require('./retry-policy.js');
 
 const STATE_FILE = 'configuration-create-state.v1.json';

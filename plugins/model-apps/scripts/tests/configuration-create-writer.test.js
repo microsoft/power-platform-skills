@@ -672,7 +672,7 @@ test('deleted and recreated after a lost answer (the same row again, or a namesa
 });
 
 test('ids: every compiled id is the existing create identity, and a child added under an existing root at a random (legacy) id derives under that id', async () => {
-  const I = require('../lib/creates-identity.js');
+  const I = require('../../engine/contract/creates-identity.js');
   const scope = { kind: 'solution', solution: SOL };
   const rootId = (kind, key) => I.stableCreateIdV1({ scope, kind, keyParts: [key] });
   const childKind = { 'env-value': 'environmentVariableValue', 'api-request': 'customApiRequestParameter', 'api-response': 'customApiResponseProperty', 'rule-condition': 'duplicateRuleCondition' };

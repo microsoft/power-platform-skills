@@ -1308,7 +1308,7 @@ function createLifecycleOrg(options = {}) {
         // (`systemforms(<id>)?$select=formid`, for the token of its next write) and the platform answers it (fake-dataverse.js models the
         // same). A plain collection read normally reads the published layer; type-0 dashboard identity is visible in both.
         // Views and charts included, so this organisation answers a never-published view's or chart's plain read by id with its saved
-        // row, where helpers/fake-app-build-org.js and the layer reader (engine/features/views/savedquery-published.js) model a 404.
+        // row, where helpers/fake-app-build-org.js and the layer reader (engine/managed/savedquery-published.js) model a 404.
         // That read has not been measured here. The two models are kept apart on purpose: the recordings over this organisation rest on
         // this one, where a stable chart created in a run reads live as saved and commits `not-needed` (route-oracle
         // managed-create-resumed), and a test that needs the never-published answer gives that read a 404 itself

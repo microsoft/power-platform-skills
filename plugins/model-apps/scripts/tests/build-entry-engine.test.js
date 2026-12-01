@@ -365,7 +365,7 @@ test('from main(), a rerun whose reclaimed activation mark is refused because an
   wf.script((e) => e.method === 'PATCH' && /^workflows\(/i.test(e.path), { statusCode: 412, unapplied: true, body: { error: { code: '0x80060882', message: 'The version of the existing record does not match the RowVersion property provided.' } } });
   const first = await mainRun(t, spec, { folder, orgOf, answer: workflowsOn(wf) });
   assert.strictEqual(first.settled.thrown && first.settled.thrown.code, 'managed-settlement-pending', 'the first run\'s activation is refused');
-  const { fingerprint } = require('../lib/managed-activation-reclaim.js');
+  const { fingerprint } = require('../../engine/managed/managed-activation-reclaim.js');
   const file = path.join(folder.workspaceDir, fs.readdirSync(folder.workspaceDir).find((n) => /^managed-bindings\..+\.json$/.test(n)));
   let [rival, left] = [null, null];
   const pass = workflowsOn(wf);

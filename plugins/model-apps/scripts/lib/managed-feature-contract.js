@@ -36,13 +36,13 @@ const { ambient } = require('../host/ambient-context.js');
 const { Lifetime, requestFacet, unusable } = require('./run-scope-gates.js');
 const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, dashboardCreateResumable, checkDeclaration, checkCompletionBytes, rootCreateAcknowledged, publicationRiskApproval, publicationRemedy, blockedPublication } = require('./managed-bindings.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
-const { LAYER_READERS } = require('../../engine/features/managed/layer-readers.js');
+const { LAYER_READERS } = require('../../engine/managed/layer-readers.js');
 
 const PUBLICATION_UNVERIFIED = 'managed-publication-unverified';
 const PUBLICATION_UNCONFIRMED = 'managed-publication-unconfirmed';
 // A managed publish whose request named other publish targets than its one scope: refused unsent, debt still owed.
 const PUBLICATION_REFUSED = 'managed-publication-refused';
-// A group published in the scope whose family has no layer reader (engine/features/managed/layer-readers.js): the scope is fenced.
+// A group published in the scope whose family has no layer reader (engine/managed/layer-readers.js): the scope is fenced.
 const LAYER_READER_MISSING = 'managed-publication-reader-missing';
 const CREATION_RECORD_UNSETTLED = 'dashboard-creation-record-unsettled';
 // The workflow features' refusal of an edit of an existing workflow while their edit switch is off.
@@ -60,7 +60,7 @@ const UNCERTAIN_PUBLICATION = new Set(['dispatching', 'unconfirmed']), PASSED_ON
 //   saved      <cell id="…"><labels><label description="Inspections" languagecode="1033" /><label description="Inspections" languagecode="3082" /></labels><control … TargetEntityType "…issue" …
 //   published  <cell id="…"><labels><label description="Issues" languagecode="1033" /></labels><control … TargetEntityType "…issue" …
 // A rewrite of the saved layer with the published text did not change that read. A base-language caption is never set
-// aside (engine/features/forms/formxml-layers.js): it may be a maker's unpublished edit, and a saved read that misreports one caption
+// aside (engine/managed/formxml-layers.js): it may be a maker's unpublished edit, and a saved read that misreports one caption
 // cannot prove what is live either. So the maker is told to compare and, when it matches, to accept the risk; the debt is
 // then owed again, and a later publish of it can stop the same way.
 const LAYERS_READ_APART = 'its saved layer is still the one the publish shipped, yet the published layer reads differently: either the publish did not put it live, or the platform reads this artifact\'s saved and published layers apart (seen on an adopted form whose sub-grid caption in the base language reads one way saved and another published), and no read can tell which. In the maker, compare what is published with the spec: if it matches, accept the risk with the publication-risk approval this build prints; a later publish of it can stop the same way while its two layers read apart';
@@ -72,7 +72,7 @@ const LAYERS_READ_APART = 'its saved layer is still the one the publish shipped,
 // and never depend on it: a formatter that throws, is missing or answers anything but non-empty text adds nothing.
 function captionDifferencesNote(reads, names) {
   try {
-    const { formatCaptionDifferences } = require('../../engine/features/forms/caption-diagnostics.js');
+    const { formatCaptionDifferences } = require('../../engine/managed/caption-diagnostics.js');
     const parts = [];
     for (const r of reads) {
       if (r.captionDifferences === undefined) continue;
@@ -1070,7 +1070,7 @@ function publishAnswerFailure(answer, dispatched, scopeKey) {
  *     A corrupt or uncertain one blocks the scope for the run and stops (`managed-binding-group-invalid` /
  *     `managed-publication-unconfirmed`); a pending attempt on the scope withholds the publish, debt still owed;
  *   - `client` reads both layers of every covered group, each with its family's reader (`readers`, by default the
- *     shared LAYER_READERS of engine/features/managed/layer-readers.js), as { savedSha256, publishedSha256 } hashed the way the
+ *     shared LAYER_READERS of engine/managed/layer-readers.js), as { savedSha256, publishedSha256 } hashed the way the
  *     group's `publication.desiredSha256` was. A covered group whose family has no reader is never skipped: the scope is
  *     blocked for the run before anything is read or sent (`managed-publication-reader-missing`). A read that fails or
  *     lacks a hash, before anything is sent, is `managed-publication-unverified` and blocks the scope for the run: what
@@ -1139,7 +1139,7 @@ function publishAnswerFailure(answer, dispatched, scopeKey) {
  * closed as unknown.
  */
 async function publishManagedScope({ store, barrier, scope, groups, client, readers = LAYER_READERS, publish, path = 'managed publication', newToken, carry = false, settle, publication, ...rest } = {}) {
-  if ('readLayers' in rest) throw codedError(CODES.notSettled, 'publishManagedScope reads every covered group with its family\'s shared reader (client, engine/features/managed/layer-readers.js); a caller\'s readLayers is not accepted');
+  if ('readLayers' in rest) throw codedError(CODES.notSettled, 'publishManagedScope reads every covered group with its family\'s shared reader (client, engine/managed/layer-readers.js); a caller\'s readLayers is not accepted');
   if (!store || !client || typeof client.get !== 'function' || !readers || typeof readers !== 'object' || typeof publish !== 'function') throw codedError(CODES.notSettled, 'publishManagedScope needs the store, a Dataverse client to read the saved and published layers with, and the publish');
   const gate = barrier || store;
   for (const op of ['allowScope', 'blockScope', 'hold', 'release', 'withSendPermit']) {

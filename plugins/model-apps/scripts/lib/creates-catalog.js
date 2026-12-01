@@ -21,7 +21,7 @@
 
 const {
   createStop, identifierPart, stableKeyPart, stableCreateIdV1, stableChildIdV1, CHILD_KINDS, GUID_RE,
-} = require('./creates-identity.js');
+} = require('../../engine/contract/creates-identity.js');
 const { DESCRIPTORS } = require('./creates-capabilities.js');
 
 const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);

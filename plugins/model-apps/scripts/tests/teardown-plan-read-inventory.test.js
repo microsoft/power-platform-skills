@@ -75,9 +75,9 @@ const DYNAMIC = Object.freeze({});
 // `param`; any parameter of a `wrapper`, which only meters or budgets the reads of the client it wraps). A send of a parameter
 // anywhere else is unresolved: nothing says what it is handed. A forward the walk no longer meets fails, as a stale DYNAMIC site does.
 const FORWARDS = Object.freeze({
-  'features/app/app-components.js collectionRows': Object.freeze({ argument: 1, param: 'path' }),
-  'features/forms/systemform-inventory.js readSystemFormLayer': Object.freeze({ argument: 1, option: 'path', param: 'path' }),
-  'features/forms/systemform-inventory.js budgeted': Object.freeze({ wrapper: true }),
+  'managed/app-components.js collectionRows': Object.freeze({ argument: 1, param: 'path' }),
+  'managed/systemform-inventory.js readSystemFormLayer': Object.freeze({ argument: 1, option: 'path', param: 'path' }),
+  'managed/systemform-inventory.js budgeted': Object.freeze({ wrapper: true }),
 });
 const READ_METHODS = new Set(['get', 'getAbsolute']);
 const WRITE_METHODS = new Set(['post', 'patch', 'put', 'delete', 'postRaw', 'patchRaw']);
@@ -477,7 +477,7 @@ const listed = () => [...TEARDOWN_PLAN_TARGETS.entitySets, ...TEARDOWN_PLAN_TARG
 
 test('every target the walk recognises in the preview\'s code is on its list, and every listed target is one it recognises there', () => {
   const { found, dynamic, unresolved, forwarded, exempted, reachedModules } = inventory();
-  assert.ok(reachedModules.includes('features/forms/systemform-inventory.js') && reachedModules.includes('features/app/sitemap-pages.js'),
+  assert.ok(reachedModules.includes('managed/systemform-inventory.js') && reachedModules.includes('features/app/sitemap-pages.js'),
     `the walk reaches the planner's helpers: ${reachedModules.join(', ')}`);
   assert.deepEqual([...unresolved].map(([s, why]) => `${s}: ${why.join('; ')}`), [], 'every send the walk recognises in what the preview can reach resolves to a path it can read');
   assert.deepEqual(Object.keys(FORWARDS).filter((key) => !forwarded.has(key)), [], 'a FORWARDS reader the code no longer has (or no longer forwards through) is removed');
@@ -525,14 +525,14 @@ test('the walk sees a computed target and a member it cannot place (planted cont
   assert.equal(SDK_MEMBERS.queryRecords('solution'), null, 'a table without a known set is a site to list by hand');
   assert.equal(SDK_MEMBERS.resolveArtifact('environmentVariable'), null);
   // A read planted in a helper the preview reaches is found, and one in a function it does not reach is not.
-  const file = path.join(ENGINE, 'features', 'forms', 'systemform-inventory.js');
+  const file = path.join(ENGINE, 'managed', 'systemform-inventory.js');
   const text = fs.readFileSync(file, 'utf8');
   const anchor = /\nasync function readSystemFormLayer\([^)]*\) \{\r?\n/.exec(text);
   assert.ok(anchor, 'the helper the controls plant into');
   const plantIn = (body) => new Map([[file, text.slice(0, anchor.index + anchor[0].length) + body + text.slice(anchor.index + anchor[0].length)]]);
   const solutions = inventory(plantIn("  void client.get('/solutions?$select=uniquename');\n"));
-  assert.deepEqual([...solutions.found.get('solutions')], ['features/forms/systemform-inventory.js readSystemFormLayer']);
-  const site = 'features/forms/systemform-inventory.js readSystemFormLayer';
+  assert.deepEqual([...solutions.found.get('solutions')], ['managed/systemform-inventory.js readSystemFormLayer']);
+  const site = 'managed/systemform-inventory.js readSystemFormLayer';
   assert.ok(inventory(plantIn('  void client.get(`/${client.set}?$select=name`);\n')).dynamic.has(site), 'a computed set is a site to list by hand');
   assert.deepEqual([...inventory(plantIn("  void client.queryRecords('solution', { select: ['uniquename'] });\n")).unresolved.keys()], [site], 'a table with no known set fails');
   const unreached = inventory(new Map([[file, `${text}\nfunction unreachedRead(client) { return client.get('/solutions'); }\n`]]));
@@ -541,11 +541,11 @@ test('the walk sees a computed target and a member it cannot place (planted cont
 });
 
 test('no send is dropped: each one the walk meets is a listed target, a computed one to list by hand, or a failure (planted controls)', () => {
-  const file = path.join(ENGINE, 'features', 'forms', 'systemform-inventory.js');
+  const file = path.join(ENGINE, 'managed', 'systemform-inventory.js');
   const text = fs.readFileSync(file, 'utf8');
   const anchor = /\nasync function readSystemFormLayer\([^)]*\) \{\r?\n/.exec(text);
   assert.ok(anchor, 'the helper the controls plant into');
-  const site = 'features/forms/systemform-inventory.js readSystemFormLayer';
+  const site = 'managed/systemform-inventory.js readSystemFormLayer';
   const planted = (body) => inventory(new Map([[file, text.slice(0, anchor.index + anchor[0].length) + body + text.slice(anchor.index + anchor[0].length)]]));
   const sitesOf = (map, target) => [...(map.get(target) || [])];
   const unresolvedAt = (body) => (planted(body).unresolved.get(site) || []).join('; ');

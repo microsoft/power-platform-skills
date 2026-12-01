@@ -63,10 +63,10 @@ const {
   createThroughPort,
   pushChecked,
   withWriteReceipt,
-} = require('../../contract/declared-reconcile.js');
-const { isDeclaredView, declaredViewKey, lc, refNameOf, compileViewIntent } = require('../../contract/view-reconcile.js');
-const { rateLimitedCreate } = require('../../transport/answer-evidence.js');
-const { answerBeneath } = require('../../support/push-facts.js');
+} = require('../contract/declared-reconcile.js');
+const { isDeclaredView, declaredViewKey, lc, refNameOf, compileViewIntent } = require('../contract/view-reconcile.js');
+const { rateLimitedCreate } = require('../transport/answer-evidence.js');
+const { answerBeneath } = require('../support/push-facts.js');
 
 /** The ViewArtifact (without id) a NEW declared view is created from — viewDef plus joins. */
 function viewCreateArtifact(intent) {
@@ -299,7 +299,7 @@ async function readBaseline(sdk, id) {
 // `materialised` and `pushArtifact` functions. Anything else is refused, typed (`creation-port-incomplete`), with nothing
 // pinned or sent and never the build's own SDK instead — whatever the port made of the throw. A throw once the push has
 // started is the push's unknown outcome, never a refusal. The draft is made by the build's own SDK (createArtifact) and
-// pinned and pushed by the child, so the port must hand a child over that same workspace. charts/reconcile.js holds the
+// pinned and pushed by the child, so the port must hand a child over that same workspace. chart-reconcile.js holds the
 // same function.
 function createOnPort(port, request, artifact) {
   const own = (o, k) => { const d = o !== null && typeof o === 'object' ? Object.getOwnPropertyDescriptor(o, k) : undefined; return d && 'value' in d ? d.value : undefined; };

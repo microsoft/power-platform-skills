@@ -119,7 +119,7 @@ function queryRecordsNames({ engine, unitNamed }) {
       }
       continue;
     }
-    if (call.where === 'engine/features/app/app-components.js' && call.text === 'source.set') {
+    if (call.where === 'engine/managed/app-components.js' && call.text === 'source.set') {
       // The component sources table (componentType → set, collection, …).
       for (const name of tableValues(unitNamed(call.where), 'set')) names.push({ name, where: call.where });
       continue;
@@ -134,7 +134,7 @@ function computedOf(inv, candidate, names) {
   const { sdk, unitNamed } = inv;
   return (hole, before) => {
     const at = `${candidate.where}|${hole}`;
-    if (at === 'engine/features/app/app-components.js|source.collection') return tableValues(unitNamed(candidate.where), 'collection');
+    if (at === 'engine/managed/app-components.js|source.collection') return tableValues(unitNamed(candidate.where), 'collection');
     if (at === 'engine/features/tables/download-column-options.js|cast') return tableValues(unitNamed(candidate.where), 'cast');
     if (at === 'engine/read/table-columns.js|cast') return tableValues(unitNamed(candidate.where), 'cast');
     if (candidate.where !== 'sdk') return null;

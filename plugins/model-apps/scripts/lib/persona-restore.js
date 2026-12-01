@@ -31,7 +31,7 @@ const { odataLit } = require('../../engine/contract/odata.js');
 const { SDK_ROLE_MARKER, BPF_ROLE_ACCESS } = require('../../engine/contract/app-spec.js');
 const { depthFromMask, compileRolePrivileges, SCOPE_DEPTH, ACCESS_TYPE, DEPTH_RANK } = require('../../engine/features/security/role-privileges.js');
 const { appRoleIdsComplete } = require('../../engine/features/app/app-roles.js');
-const { readSolutionMembers } = require('../../engine/features/solution/membership.js');
+const { readSolutionMembers } = require('../../engine/managed/membership.js');
 const { hasMoreOf } = require('../../engine/support/query-completeness.js');
 
 // The persona's role spec the build creates, and the role business-unit scoping verify and teardown use.

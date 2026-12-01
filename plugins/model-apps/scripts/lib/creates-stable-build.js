@@ -64,13 +64,13 @@
 const { ambient } = require('../host/ambient-context.js');
 const { openPins, releasePins } = require('./create-pin-scope.js');
 const { createCompositePortForSpec, markPreSend } = require('./creates-port.js');
-const { createStop } = require('./creates-identity.js');
-const { assertCleanContinuation, readLocalCreateState } = require('./creates-local.js');
+const { createStop } = require('../../engine/contract/creates-identity.js');
+const { assertCleanContinuation, readLocalCreateState } = require('../../engine/managed/creates-local.js');
 const { expectedCreateBody } = require('./create-request-body.js');
 // The stable create's advice, resume reader and refused-view companion: loaded at their first use, never on a healthy create.
 const refusal = () => require('./stable-view-refusal.js');
-const viewReconcile = require('../../engine/features/views/reconcile.js');
-const chartReconcile = require('../../engine/features/charts/reconcile.js');
+const viewReconcile = require('../../engine/managed/view-reconcile.js');
+const chartReconcile = require('../../engine/managed/chart-reconcile.js');
 const { intentSha256, normalizeGuid, projectionBaseline, isApproved, canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 
 const SHIPPED_KINDS = Object.freeze(['view', 'chart']);
@@ -176,7 +176,7 @@ const committedRecord = (committed, kind, key) => (committed ? committed.records
  *   basePort  the build's own create port, which every request that is not a protected create goes to;
  *   fallback  the build's own managed-artifacts port, answered for a key that is not protected;
  * @param {Function|null} [runFeature] engine route only (today's caller passes nothing): the provision base's bound runner, which
- *   settle and recoverUndeclared run every attempt on; with a store it also gets `lane` (lib/stable-create-lane.js), loaded only then.
+ *   settle and recoverUndeclared run every attempt on; with a store it also gets `lane` (engine/managed/stable-create-lane.js), loaded only then.
  * @param {{run: Function}|null} [creationPort] engine route only: its creation port. A create is refused at plan without one (never pushed by the build's own SDK) and is made only on it (answered as `managedPort`, which the build hands the view and chart reconcilers as theirs).
  * @returns {null | { port, managed: { lookup, observe }, settle?, recoverUndeclared?, managedPort?, lane?, recordBinding, protects, identityFor }}
  *   null only when the spec declares no stable view or chart AND the store holds no pending view or chart attempt. Without a
@@ -394,7 +394,7 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
   // as saved: `not-needed` (a 404 never equals). Shared by `settle` and `recoverUndeclared`: both prove by the one recorded expectation.
   function proverFor({ kind, key, label, client, scope }) {
     const { CODES, rootCreateAcknowledged } = require('./managed-bindings.js');
-    const { readSavedQueryLayers } = require('../../engine/features/views/savedquery-published.js');
+    const { readSavedQueryLayers } = require('../../engine/managed/savedquery-published.js');
     const fam = FAMILY[kind];
     return async ({ expected, applied: sent }) => {
       const id = normalizeGuid(expected.rootId);
@@ -671,7 +671,7 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
     port,
     managed: { lookup, observe },
     ...(store ? { settle, recoverUndeclared } : {}),
-    ...(runFeature ? { managedPort: Object.freeze({ creates: creationPort }), ...(store ? { lane: require('./stable-create-lane.js').createStableCreateLane() } : {}) } : {}),
+    ...(runFeature ? { managedPort: Object.freeze({ creates: creationPort }), ...(store ? { lane: require('../../engine/managed/stable-create-lane.js').createStableCreateLane() } : {}) } : {}),
     recordBinding,
     protects,
     identityFor: (kind, key) => (protects(kind, key) ? composite.identityFor(kind, key) : null),
