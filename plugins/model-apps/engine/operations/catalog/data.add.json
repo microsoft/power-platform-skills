@@ -1,0 +1,21 @@
+{
+  "id": "data.add",
+  "order": 110,
+  "module": null,
+  "policyOnly": true,
+  "variants": [],
+  "local": {
+    "data.add": "on"
+  },
+  "hosting": {
+    "data.add": "on"
+  },
+  "reasons": {
+    "local": {
+      "data.add": "policy only: the command line's build runs it (--stage data), not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
+    },
+    "hosting": {
+      "data.add": "policy only: the engine registers no data-stage operation, so this cell decides a sample-data apply for a host's own writer, and a call to the engine is refused OPERATION_NOT_CALLABLE. A host enables it only once it supplies what docs/architecture/hosted-operations.md lists"
+    }
+  }
+}

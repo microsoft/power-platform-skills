@@ -263,11 +263,20 @@ of `engine/**` (not `engine/tests/`), where the file rule above looks at one fil
 live in `ENGINE_GRAPH_RULES` in the helper, each with the reason it exists.
 
 - **Tiers.** `operations` → the operation families (`build`, `verify`, `read`, `teardown`, `data`) →
-  `features` → `state` | `gates` → `transport` → `context` → `contract` | `codec` | `support` | `ports`.
+  `features` → `managed` → `state` | `gates` → `transport` → `context` → `contract` | `codec` | `support` | `ports`.
   A module requires its own folder or a lower tier. A require to a higher tier is `upward`. A require
   between two folders of one tier (two families, `state` and `gates`, two of the lowest folders) is
   `lateral`: it fails unless that exact require is listed in `ENGINE_SAME_TIER_ALLOWED` with a `why`
-  (an entry without one throws). The list is empty. In the lowest tier `support` is the leaf: `contract`,
+  (an entry without one throws). `managed` is the layer every artifact kind builds on (the create lane, the
+  managed bindings, the published-layer readers), so it sits below the kinds; `state` holds the record families
+  (a pure codec plus records-port calls), below `managed` and beside the gates.
+  Each artifact kind under `features/` is a unit of its own, ordered by `FEATURE_KINDS` (`charts`, `security`,
+  `solution`, `tables`, `views`, `ai`, `pages`, `forms`, `app`, `dashboards`, `commands`, `process-flows`,
+  `configuration`): a kind may require the kinds before it, never one after it, and a module directly in
+  `features/` requires no kind. The order was read off the requires the writer's modules make between kinds, so
+  moving them adds no lateral require. `features/managed` is last only until the managed layer moves to
+  `engine/managed/`; the two `ENGINE_SAME_TIER_ALLOWED` entries are published-layer readers that go with it.
+  In the lowest tier `support` is the leaf: `contract`,
   `codec` and `ports` may require it, and it requires only itself; any other require between two of the
   lowest folders is `lateral`. So `ports` (each port's contract and the checkers that judge what a host
   hands the engine) requires only its own modules and `support`: a port checker that reached a contract or
@@ -305,6 +314,12 @@ and `url`. They are the outermost ring. Only the code that composes a host choos
 `scripts/host/`, the entry scripts directly under `scripts/`, and tests under `scripts/tests/`. Nothing under
 `engine/` (its tests included), `scripts/lib/` or `hooks/` may require them; such code takes its ports from its
 caller. The same test file checks this rule on the plugin and on a fixture that breaks it in each place.
+While the fold is in progress (see "Folding the writer into the engine" below) one require is allowed outside the ring:
+a `scripts/lib/` module whose logic moved to `engine/` may stay at its path as a thin binding that requires
+`scripts/host/node/ports.js`, the one shared factory of Node ports, and nothing else from the ring
+(`mayBindNodePorts`). Hooks, the engine and other adapters are still reported; code that reaches the ring only
+through such a binding is not, because the binding exists so its callers keep the API they had. Each port is one
+property of the factory's answer; a unit that needs a new one adds a property there rather than a second factory.
 The command line's own host, `scripts/host/engine-node-core.js` (and `scripts/host/engine-node-host.js`, which adds the
 one-process dispatcher's default ports), is such a composition: it gives the engine `url` once, as an engine service
 (`createEngine(ports, { services: { url, facts } })`), which the App Spec contract's URL rules use. Where conformant
@@ -422,6 +437,48 @@ identity read (`lib/telemetry/skill-completed.js`, one read after the operation,
 the Power Apps API client (`lib/power-apps-service-client.js`, a different host). Both helpers use Node's global
 agent, so they share its connections. `check-auth.js`, which PCF also ships byte for byte, stays whole on the
 older helper.
+
+## Folding the writer into the engine
+
+While the writer's library modules move into `engine/`, several units of work change the tree at once, each in a
+branch of its own. Two things keep their merges free of conflicts.
+
+**The fold switch** (`scripts/tests/helpers/fold-switch.js`, `FOLD_IN_PROGRESS`). While it is on, a ratchet that got
+better than its baseline passes without `--lower`, and one that got worse still fails; a module moved by the move tool
+keeps its numbers, because the recorded moves (`scripts/tests/fold-moves/<unit>.json`) are applied to every baseline
+key; the drift tests of the generated files (`current-structure.md`, `test-map.md`, `engine/operations/index.js`,
+`engine/contract/request-operations.js`, the operation rows of `engine/profiles/*.json`) are skipped; and the route
+oracle's recordings are compared with the moves applied and the module path in each stack-derived frame read as
+`<module>`, every other byte exactly. The header of the file lists every relaxation and why. A unit therefore never
+edits a baseline, a generated file, a recording or another unit's moves record. `MODEL_APPS_FOLD_STRICT=1` turns the
+relaxation off for one run; the integrator runs the suite that way after each merge. The last unit of the fold turns
+the switch off and deletes it, its uses and `scripts/tests/fold-moves/`.
+
+**One file per operation.** Each operation is declared in its own file under `engine/operations/`; the operation
+index, the request operation lists and the profiles' operation rows are generated from those files at integration,
+so two units adding operations touch different files.
+
+**The move tool** (`scripts/tests/helpers/move-module.js`, run from `plugins/model-apps`; its header has every option):
+
+```bash
+# Would these modules satisfy the engine file rule and the tier rule at their planned places? (exit 1 on a finding)
+node scripts/tests/helpers/move-module.js --check scripts/lib/x.js=engine/support/x.js scripts/lib/y.js=engine/state/y.js
+# Move a batch, rewriting every reference; --dry-run prints the plan. A batch is refused whole when a module fails
+# the rules or product code keeps a reference the tool cannot rewrite.
+node scripts/tests/helpers/move-module.js --unit U05 scripts/lib/x.js engine/support/x.js [--dry-run]
+# A module pcf copies moves only with --pcf, which moves the copy, rewrites pcf's own requires and updates COPY_SETS.
+node scripts/tests/helpers/move-module.js --unit U05 --pcf scripts/lib/z.js engine/contract/z.js
+# After merging another unit's moves: rewrite what still names their old paths.
+node scripts/tests/helpers/move-module.js --repoint
+# The integrator only, after each merge: repoint, regenerate, fold the moves into the baselines; then the strict suite.
+node scripts/tests/helpers/move-module.js --integrate
+MODEL_APPS_FOLD_STRICT=1 node scripts/run-tests.js
+```
+
+The tool never rewrites a baseline, a generated document, a recording or a vendored bundle. What it cannot rewrite (a
+computed require, a path built from a variable) it lists with file and line: in product code that refuses the move
+(`--force` goes on), elsewhere it does not. While the fold is on, a module split into port-taking logic may stay at
+its library path as a binding over `scripts/host/node/ports.js` (see "Who may use the Node host adapters").
 
 ## Proving a module runs without Node
 

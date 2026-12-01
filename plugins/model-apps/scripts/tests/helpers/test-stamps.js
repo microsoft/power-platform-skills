@@ -57,6 +57,8 @@ function stampFindings({
   ceiling = UNSTAMPED_CEILING,
   origin = readUnstamped(UNSTAMPED_ORIGIN),
   originDigest = UNSTAMPED_ORIGIN_DIGEST,
+  // The fold switch (fold-switch.js): a list that got shorter than it may be passes until the integrator lowers it; a longer one fails.
+  allowBetter = false,
 } = {}) {
   const findings = [];
   const files = testFiles(root);
@@ -64,7 +66,7 @@ function stampFindings({
   const older = new Set(unstamped);
   if (unstamped.length > ceiling) {
     findings.push(`architecture-baselines/unstamped-tests.json lists ${unstamped.length} files, above its ceiling of ${ceiling}: nothing may be added to it; stamp the new file instead (${TEMPLATE})`);
-  } else if (unstamped.length < ceiling) {
+  } else if (unstamped.length < ceiling && !allowBetter) {
     findings.push(`architecture-baselines/unstamped-tests.json shrank to ${unstamped.length}: lower UNSTAMPED_CEILING in scripts/tests/helpers/test-stamps.js to ${unstamped.length}`);
   }
   if (listDigest(origin) !== originDigest) {
@@ -76,11 +78,11 @@ function stampFindings({
   }
   if (older.size !== unstamped.length) findings.push('architecture-baselines/unstamped-tests.json names a file twice');
   if (unstamped.join('\n') !== [...unstamped].sort().join('\n')) findings.push('architecture-baselines/unstamped-tests.json is not sorted');
-  for (const f of unstamped) if (!present.has(f)) findings.push(`${f} is gone: remove it from architecture-baselines/unstamped-tests.json and lower UNSTAMPED_CEILING`);
+  for (const f of unstamped) if (!present.has(f) && !allowBetter) findings.push(`${f} is gone: remove it from architecture-baselines/unstamped-tests.json and lower UNSTAMPED_CEILING`);
   for (const f of files) {
     const { stamp, problem } = readStamp(fs.readFileSync(path.join(root, f), 'utf8'));
     if (problem) findings.push(`${f}: ${problem}`);
-    else if (stamp && older.has(f)) findings.push(`${f} is stamped: remove it from architecture-baselines/unstamped-tests.json and lower UNSTAMPED_CEILING`);
+    else if (stamp && older.has(f) && !allowBetter) findings.push(`${f} is stamped: remove it from architecture-baselines/unstamped-tests.json and lower UNSTAMPED_CEILING`);
     else if (!stamp && !older.has(f)) findings.push(`${f} has no stamp: make line 1 ${TEMPLATE}`);
   }
   return findings;

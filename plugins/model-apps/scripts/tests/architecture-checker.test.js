@@ -359,7 +359,8 @@ test('a native operation\'s crossings are its declared views: an undeclared call
 test('every registered operation is written in the allowed forms, and destructures only views its context can hold', () => {
   const { OPERATIONS } = require('../../engine/operations/registry.js');
   const { operationContext } = require('../../engine/bindings.js');
-  const registry = fs.readFileSync(path.join(arch.PLUGIN_ROOT, 'engine', 'operations', 'registry.js'), 'utf8');
+  // The registry takes its list of operation files from the generated index (helpers/operations-catalog.js).
+  const registry = fs.readFileSync(path.join(arch.PLUGIN_ROOT, 'engine', 'operations', 'index.js'), 'utf8');
   const files = [...registry.matchAll(/require\('\.\/([\w-]+\.js)'\)/g)].map((m) => m[1]);
   assert.equal(files.length, OPERATIONS.length);
   files.forEach((file, i) => {

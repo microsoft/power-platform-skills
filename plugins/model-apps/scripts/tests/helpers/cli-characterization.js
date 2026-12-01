@@ -21,6 +21,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { envWithOnlyOnPath } = require('./fake-pac.js');
+const { track, waitForDetached } = require('./detached-children.js');
 
 const SCRIPTS = path.resolve(__dirname, '..', '..');
 const PLUGIN = path.resolve(SCRIPTS, '..');
@@ -244,7 +245,7 @@ function runChild(args, options, onClose, { label, runLimitMs = RUN_LIMIT_MS, cl
 
 // Spawns one CLI run. `runDir` is the run's own folder: its `tmp/` is the child's temp directory, so anything the run leaves in
 // the temp directory is seen, and its `out/` takes the files a CLI is asked to write.
-function runOnce({ script, argv, preload, env = {} }, runDir, roots) {
+function runOnce({ script, argv, preload, env = {} }, runDir, roots, configDir) {
   fs.mkdirSync(path.join(runDir, 'tmp'), { recursive: true });
   fs.mkdirSync(path.join(runDir, 'out'), { recursive: true });
   const emptyPath = path.join(runDir, 'no-tools');
@@ -258,11 +259,14 @@ function runOnce({ script, argv, preload, env = {} }, runDir, roots) {
   const tmp = path.join(runDir, 'tmp');
   const childEnv = envWithOnlyOnPath(base, emptyPath, {
     POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1',
+    POWER_PLATFORM_SKILLS_CONFIG_DIR: configDir,
     TMP: tmp, TEMP: tmp, TMPDIR: tmp,
     ...env,
   });
-  const args = [...(preload ? ['--require', preload] : []), path.join(SCRIPTS, script), ...argv];
-  return runChild(args, { cwd: runDir, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] }, (code, signal, stdout, stderr) => {
+  const pids = path.join(configDir, `detached-${path.basename(runDir)}.pids`);
+  const tracked = track(childEnv, pids);
+  const args = [...tracked.args, ...(preload ? ['--require', preload] : []), path.join(SCRIPTS, script), ...argv];
+  return afterDetached(pids, runChild(args, { cwd: runDir, env: tracked.env, stdio: ['ignore', 'pipe', 'pipe'] }, (code, signal, stdout, stderr) => {
     const files = {};
     for (const rel of listFiles(runDir)) {
       // Every run's own scaffolding; only what the CLI added counts.
@@ -276,7 +280,30 @@ function runOnce({ script, argv, preload, env = {} }, runDir, roots) {
       stderr: record(stderr, roots, [fsErrorPaths(runDir, roots)]),
       files,
     };
-  }, { label: `${script} ${argv.join(' ')}` });
+  }, { label: `${script} ${argv.join(' ')}` }));
+}
+
+// The config folder every child of one recording shares: inside the caller's work folder, so it is removed with it, and beside the
+// runs' own folders, so nothing in it is recorded. A script that reports its run (smoke-eval, build-model-app, genpage-upload) starts
+// a detached telemetry sender, which the opt-out keeps from sending but not from logging the event under its config folder. Without
+// this the log went to the real home's ~/.power-platform-skills on every recorded run (POWER_PLATFORM_SKILLS_* is stripped from the
+// inherited environment), and the sender's sweep of that ever-growing folder kept it alive, holding the run's folder as its working
+// folder, past the test's removal of it (EPERM on Windows). Each run also waits for that sender (afterDetached), which would otherwise
+// make this folder again after the caller removed it. A case's own env may still name another folder.
+function recordingConfigDir(workDir) {
+  const dir = path.join(workDir, 'config');
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+// A run's record (or its failure) once every process it left detached has ended too (helpers/detached-children.js): the caller then
+// removes a work folder nothing of the run still holds, or writes in.
+async function afterDetached(pids, run) {
+  try {
+    return await run;
+  } finally {
+    await waitForDetached(pids);
+  }
 }
 
 async function pool(items, limit, fn) {
@@ -312,10 +339,11 @@ async function characterize(workDir, { only = Object.keys(VARIANTS), concurrency
     (USAGE_CASES[variant] || []).forEach((argv, i) => jobs.push({ variant, id: `usage/${i}:${argv.join(' ')}`, def, argvOf: () => argv }));
   }
   const before = snapshotCorpus(specs);
+  const configDir = recordingConfigDir(workDir);
   const results = await pool(jobs, concurrency, async (job, i) => {
     const runDir = path.join(workDir, 'runs', String(i));
     const roots = [[runDir, '<RUN>'], [corpusDir, '<CORPUS>'], [REPO, '<REPO>']];
-    return runOnce({ ...job.def, argv: job.argvOf(runDir) }, runDir, roots);
+    return runOnce({ ...job.def, argv: job.argvOf(runDir) }, runDir, roots, configDir);
   });
   const after = snapshotCorpus(specs);
   const out = {};
@@ -388,8 +416,9 @@ function hashFile(file, roots, extra) {
   return sha256(Buffer.from(applyExtra(normalizePaths(raw, roots), extra), 'utf8'));
 }
 
-// `limits` ({ runLimitMs, closeLimitMs }) is for tests of runChild's bounds only; the recordings use the defaults.
-function runCase(def, runDir, limits = {}) {
+// `configDir` is the child's own config folder (recordingConfigDir). `limits` ({ runLimitMs, closeLimitMs }) is for tests of runChild's
+// bounds only; the recordings use the defaults.
+function runCase(def, runDir, configDir, limits = {}) {
   const { installFakePac } = require('./fake-pac.js');
   const ctx = {
     run: runDir,
@@ -420,6 +449,7 @@ function runCase(def, runDir, limits = {}) {
   const caseEnv = typeof def.env === 'function' ? def.env(ctx) : (def.env || {});
   const childEnv = envWithOnlyOnPath(base, toolDir, {
     POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1',
+    POWER_PLATFORM_SKILLS_CONFIG_DIR: configDir,
     TMP: ctx.tmp, TEMP: ctx.tmp, TMPDIR: ctx.tmp,
     ...toolEnv,
     ...caseEnv,
@@ -428,8 +458,10 @@ function runCase(def, runDir, limits = {}) {
   const roots = caseRoots(runDir);
   const cwd = def.cwd ? def.cwd(ctx) : runDir;
   const extra = [fsErrorPaths(cwd, roots), MKDTEMP_SUFFIX, JSON_PARSE_ERROR, ...(def.normalize || [])];
-  const args = [...(def.preload ? ['--require', def.preload] : []), path.join(SCRIPTS, def.script), ...argv];
-  return runChild(args, { cwd, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] }, (code, signal, stdout, stderr) => {
+  const pids = path.join(configDir, `detached-${path.basename(runDir)}.pids`);
+  const tracked = track(childEnv, pids);
+  const args = [...tracked.args, ...(def.preload ? ['--require', def.preload] : []), path.join(SCRIPTS, def.script), ...argv];
+  return afterDetached(pids, runChild(args, { cwd, env: tracked.env, stdio: ['ignore', 'pipe', 'pipe'] }, (code, signal, stdout, stderr) => {
     const files = {};
     const left = new Set(listFiles(runDir));
     for (const rel of left) {
@@ -447,7 +479,7 @@ function runCase(def, runDir, limits = {}) {
       stderr: record(stderr, roots, extra),
       files: Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
     };
-  }, { label: `${def.script} case ${def.id}`, ...limits });
+  }, { label: `${def.script} case ${def.id}`, ...limits }));
 }
 
 /**
@@ -467,7 +499,8 @@ async function runCases(workDir, cases, { concurrency = 1, limits } = {}) {
     if (seen.has(key)) throw new Error(`duplicate case id for ${c.script}: ${c.id}`);
     seen.add(key);
   }
-  const results = await pool(cases, concurrency, (c, i) => runCase(c, path.join(workDir, String(i)), limits));
+  const configDir = recordingConfigDir(workDir);
+  const results = await pool(cases, concurrency, (c, i) => runCase(c, path.join(workDir, String(i)), configDir, limits));
   const out = {};
   cases.forEach((c, i) => { (out[c.script] = out[c.script] || {})[c.id] = results[i]; });
   const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));

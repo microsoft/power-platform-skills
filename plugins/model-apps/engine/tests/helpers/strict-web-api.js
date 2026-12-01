@@ -44,6 +44,12 @@
 //                                       declared: `cause` one of the http port's causes that can follow a dispatch, `phase`
 //                                       'before-headers' (no status or headers) or 'during-body' (a status, headers optional);
 //   permission: true                    403 with Dataverse's missing-privilege error;
+//   answerAt: () => answer              the answer is decided when the request ARRIVES, not when it is declared: the function
+//                                       is called once, at the moment the fake has the request (after it matched), and answers
+//                                       one of `{ reply }`, `{ torn }`, `{ noAnswer: true }`, `{ notSent }`, `{ lost }`. It
+//                                       is how a stateful double (helpers/write-verbs.js) changes what the server holds when
+//                                       the request is sent, so a read sent before it does not see it. A function that throws
+//                                       or answers something else is recorded as a problem and the call rejects;
 //   delayMs: n                          (with reply/permission) the answer comes after n ms on the injected timer; until it
 //                                       is delivered it is in flight, and assertDone fails. Each dispatch is its own
 //                                       flight: two identical requests in flight are two undelivered answers.
@@ -169,7 +175,9 @@ function messageOf(error) {
   }
 }
 
-const EXPECTATION_KEYS = new Set(['origin', 'method', 'path', 'query', 'anyQuery', 'queryInAnyOrder', 'headers', 'body', 'anyBody', 'reply', 'torn', 'noAnswer', 'notSent', 'lost', 'permission', 'delayMs']);
+const EXPECTATION_KEYS = new Set(['origin', 'method', 'path', 'query', 'anyQuery', 'queryInAnyOrder', 'headers', 'body', 'anyBody', 'reply', 'torn', 'noAnswer', 'notSent', 'lost', 'permission', 'delayMs', 'answerAt']);
+// What an `answerAt` function may answer: one of the answers that need no timer of their own.
+const ANSWER_AT_KEYS = ['reply', 'torn', 'noAnswer', 'notSent', 'lost'];
 const LOST_CAUSES = HTTP_CAUSES.filter((cause) => !NOT_SENT_ONLY_CAUSES.includes(cause));
 const isStatus = (value) => Number.isInteger(value) && value >= 100 && value <= 599;
 
@@ -263,7 +271,7 @@ function createStrictWebApi({ origin = ORIGIN_DEFAULT, setTimeout: schedule = se
     // leave a different expectation than the one the test meant, silently.
     const unknown = Object.keys(expectation).filter((key) => !EXPECTATION_KEYS.has(key));
     if (unknown.length) throw new TypeError(`expect: unknown key(s) ${unknown.join(', ')}`);
-    const { method, path, query, headers, body, reply, torn, notSent, lost, delayMs } = expectation;
+    const { method, path, query, headers, body, reply, torn, notSent, lost, delayMs, answerAt } = expectation;
     let base = home;
     if (expectation.origin !== undefined) {
       let parsed = null;
@@ -279,9 +287,10 @@ function createStrictWebApi({ origin = ORIGIN_DEFAULT, setTimeout: schedule = se
       if (value !== undefined && typeof value !== 'boolean') throw new TypeError(`expect: ${name} is true or false`);
       return value === true;
     });
-    const answers = [reply !== undefined, torn !== undefined, noAnswer, notSent !== undefined, lost !== undefined, permission].filter(Boolean).length;
+    const answers = [reply !== undefined, torn !== undefined, noAnswer, notSent !== undefined, lost !== undefined, permission, answerAt !== undefined].filter(Boolean).length;
     if (typeof method !== 'string' || typeof path !== 'string' || !path.startsWith('/')) throw new TypeError('expect: method and an absolute path are required');
-    if (answers !== 1) throw new TypeError('expect: give exactly one of reply, torn, noAnswer, notSent, lost, permission');
+    if (answers !== 1) throw new TypeError('expect: give exactly one of reply, torn, noAnswer, notSent, lost, permission, answerAt');
+    if (answerAt !== undefined && typeof answerAt !== 'function') throw new TypeError('expect: answerAt is a function');
     if (delayMs !== undefined && !(reply !== undefined || permission)) throw new TypeError('expect: delayMs applies to a reply or a permission error');
     if (delayMs !== undefined && !(typeof delayMs === 'number' && Number.isFinite(delayMs) && delayMs >= 0)) throw new TypeError('expect: delayMs is a number of milliseconds, 0 or more');
     // '//host/…' and (for https) '/\host/…' are network-path references: they name a host instead of a path on this one.
@@ -305,7 +314,7 @@ function createStrictWebApi({ origin = ORIGIN_DEFAULT, setTimeout: schedule = se
     try {
       headerList = [...headerMap(headers, { allowAbsent: true })];
       expectedBody = anyBody ? undefined : bytesOf(body);
-      answer = prepare({ reply, torn, noAnswer, notSent, lost, permission });
+      answer = answerAt !== undefined ? { kind: 'deferred' } : prepare({ reply, torn, noAnswer, notSent, lost, permission });
     } catch (error) {
       throw new TypeError(`expect: ${messageOf(error)}`);
     }
@@ -316,6 +325,7 @@ function createStrictWebApi({ origin = ORIGIN_DEFAULT, setTimeout: schedule = se
       headers: headerList,
       body: expectedBody,
       answer: { ...answer, delayMs: delayMs || 0 },
+      answerAt,
       met: false,
     };
     if (!queues.has(entry.resource)) queues.set(entry.resource, []);
@@ -361,7 +371,26 @@ function createStrictWebApi({ origin = ORIGIN_DEFAULT, setTimeout: schedule = se
     }
     queue.shift();
     head.met = true;
+    if (head.answerAt !== undefined) head.answer = { ...arrived(head, request), delayMs: 0 };
     return head;
+  }
+
+  // An `answerAt` answer, decided now that the request has arrived. It is read once, as a declared answer is; anything that
+  // fails is a problem and the 'failed' answer, which every face rejects.
+  function arrived(head, request) {
+    try {
+      const given = head.answerAt();
+      if (given === null || typeof given !== 'object' || Array.isArray(given)) throw new TypeError('it answered no object');
+      const keys = Object.keys(given);
+      if (keys.length !== 1 || !ANSWER_AT_KEYS.includes(keys[0])) throw new TypeError(`it answers exactly one of ${ANSWER_AT_KEYS.join(', ')}`);
+      const { notSent } = given;
+      if (notSent !== undefined && (notSent === null || typeof notSent !== 'object' || typeof notSent.cause !== 'string' || (port && !HTTP_CAUSES.includes(notSent.cause)))) throw new TypeError('notSent is { cause }');
+      if (given.noAnswer !== undefined && given.noAnswer !== true) throw new TypeError('noAnswer is true');
+      return prepare(given);
+    } catch (error) {
+      problems.push(`an answer could not be built: ${request.method} ${request.url}: answerAt: ${messageOf(error)}`);
+      return { kind: 'failed' };
+    }
   }
 
   // Reserve the record FIRST — before a single argument is read — then fill it in. `read` returns the call's raw fields;
@@ -433,6 +462,7 @@ function createStrictWebApi({ origin = ORIGIN_DEFAULT, setTimeout: schedule = se
     const hit = take(request);
     if (!hit) return Promise.reject(failure('UNEXPECTED_IO', `strict web api: unexpected I/O: ${request.malformed || `${request.method} ${request.url}`}`));
     const prepared = hit.answer;
+    if (prepared.kind === 'failed') return Promise.reject(failure('ANSWER_FAILED', `strict web api: an answer could not be built for ${request.method} ${request.url}`));
     if (prepared.kind === 'torn') return Promise.reject(failure('ECONNRESET', 'strict web api: torn reply (the connection broke during the body)'));
     if (prepared.kind === 'noAnswer') return Promise.reject(failure('ETIMEDOUT', 'strict web api: no answer'));
     if (prepared.kind === 'notSent') return Promise.reject(failure('NOT_SENT', `strict web api: not sent (${prepared.cause})`, { cause: prepared.cause }));
@@ -472,6 +502,7 @@ function createStrictWebApi({ origin = ORIGIN_DEFAULT, setTimeout: schedule = se
     if (request.malformed) return Promise.reject(new TypeError(`strict web api: ${request.malformed}`));
     if (!hit) return Promise.resolve({ kind: 'not-sent', cause: 'refused-url' });
     const prepared = hit.answer;
+    if (prepared.kind === 'failed') return Promise.reject(failure('ANSWER_FAILED', `strict web api: an answer could not be built for ${request.method} ${request.url}`));
     if (prepared.kind === 'torn') return answer(request, () => Promise.resolve({ kind: 'no-answer', cause: 'reset', phase: 'during-body', status: prepared.status, headers: plainHeaders(prepared.headers) }));
     if (prepared.kind === 'noAnswer') return Promise.resolve({ kind: 'no-answer', cause: 'timeout', phase: 'before-headers' });
     if (prepared.kind === 'notSent') return Promise.resolve({ kind: 'not-sent', cause: prepared.cause });
@@ -508,6 +539,7 @@ function createStrictWebApi({ origin = ORIGIN_DEFAULT, setTimeout: schedule = se
     const hit = take(request);
     if (!hit) return Promise.resolve({ kind: 'not-sent', cause: 'refused-url' });
     const prepared = hit.answer;
+    if (prepared.kind === 'failed') return Promise.reject(failure('ANSWER_FAILED', `strict web api: an answer could not be built for ${request.method} ${request.url}`));
     // The moment the fake server has the request — logged by a host as the handoff, apart from whatever the outcome then is. An
     // expectation that answers notSent says the transport refused it first, so nothing was handed off.
     request.handedOff = prepared.kind !== 'notSent';
