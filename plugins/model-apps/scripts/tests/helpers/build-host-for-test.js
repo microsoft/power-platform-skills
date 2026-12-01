@@ -8,4 +8,8 @@ const { runSdkBuild } = require('../../lib/sdk-build.js');
 
 const withRunner = (deps) => ({ ...(deps || {}), runBuild: (deps && deps.runBuild) || runSdkBuild });
 
-module.exports = { ...product, buildModelApp: (spec, opts, deps) => product.buildModelApp(spec, opts, withRunner(deps)) };
+// The same over a module the test required itself: a test that requires the command by name (`require('../build-model-app.js')`) is
+// one the capability ledger sees driving that script (helpers/capability-ledger.js mentionsScript), which a require of this helper is not.
+const withDefaultRunner = (command) => ({ ...command, buildModelApp: (spec, opts, deps) => command.buildModelApp(spec, opts, withRunner(deps)) });
+
+module.exports = { ...withDefaultRunner(product), withDefaultRunner };
