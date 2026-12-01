@@ -10,7 +10,7 @@ const GOLDEN = require('./fixtures/create-decisions-golden.json');
 const V = require('../../engine/tests/helpers/create-decisions-vectors.js');
 const I = require('../../engine/contract/creates-identity.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
-const U = require('../lib/unanswered-create.js');
+const U = require('../../engine/transport/unanswered-create.js');
 
 const errOf = (fn) => {
   try {

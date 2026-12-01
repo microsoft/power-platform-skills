@@ -5,7 +5,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createStableCreateLane } = require('../lib/stable-create-lane.js');
+const { createStableCreateLane } = require('../../engine/managed/stable-create-lane.js');
 
 const gate = () => {
   let open;

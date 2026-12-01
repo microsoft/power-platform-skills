@@ -55,6 +55,18 @@
     [
       "scripts/lib/creates-local.js",
       "engine/managed/creates-local.js"
+    ],
+    [
+      "scripts/lib/unanswered-create.js",
+      "engine/transport/unanswered-create.js"
+    ],
+    [
+      "scripts/lib/stable-create-lane.js",
+      "engine/managed/stable-create-lane.js"
+    ],
+    [
+      "scripts/lib/managed-activation-reclaim.js",
+      "engine/managed/managed-activation-reclaim.js"
     ]
   ]
 }

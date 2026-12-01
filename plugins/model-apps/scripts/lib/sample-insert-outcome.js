@@ -1,7 +1,7 @@
 'use strict';
 
 const { refusal } = require('./retry-policy.js');
-const { unansweredCreateOf, createProvedUnsent } = require('./unanswered-create.js');
+const { unansweredCreateOf, createProvedUnsent } = require('../../engine/transport/unanswered-create.js');
 const { HTTP_SEND_HISTORY } = require('../../engine/transport/http-client.js');
 const { isServiceProtectionRefusal } = require('../../engine/transport/answer-evidence.js');
 

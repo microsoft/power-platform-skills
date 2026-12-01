@@ -671,7 +671,7 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
     port,
     managed: { lookup, observe },
     ...(store ? { settle, recoverUndeclared } : {}),
-    ...(runFeature ? { managedPort: Object.freeze({ creates: creationPort }), ...(store ? { lane: require('./stable-create-lane.js').createStableCreateLane() } : {}) } : {}),
+    ...(runFeature ? { managedPort: Object.freeze({ creates: creationPort }), ...(store ? { lane: require('../../engine/managed/stable-create-lane.js').createStableCreateLane() } : {}) } : {}),
     recordBinding,
     protects,
     identityFor: (kind, key) => (protects(kind, key) ? composite.identityFor(kind, key) : null),

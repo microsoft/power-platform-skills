@@ -595,7 +595,7 @@ test('a readBody kept past its lease reads nothing', async () => {
 // A resume carries a store fingerprint only as this invocation took it, before its own absence read: one a caller hands the
 // keyed store is refused there and never reaches the store, so no feature can open a window over a file it did not read.
 test('a fingerprint a caller hands the keyed store\'s resume never reaches the store', async () => {
-  const { fingerprint } = require('../lib/managed-activation-reclaim.js');
+  const { fingerprint } = require('../../engine/managed/managed-activation-reclaim.js');
   const reached = [];
   await lease(async ({ lp, takeOwner, feature, state, real }) => {
     const token = real.prepareAttempt({ family: 'rule', key: 'account/hide', baseGeneration: null, root: { kind: 'business-rule', key: 'account/hide', id: MAIN }, knownScopes: [], declarationSha256: H('e') });

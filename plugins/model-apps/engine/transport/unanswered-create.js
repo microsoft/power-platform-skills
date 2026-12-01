@@ -3,7 +3,7 @@
 // The answer of a create sent once, read from the SDK's ConnectionError: whether it says nothing of whether the create ran (unansweredCreateOf,
 // for the halt that makes it final, lib/push-outcome.js unansweredCreateHalt), and the positive proof that it never left (createProvedUnsent,
 // for lib/sample-insert-outcome.js). Kept apart from lib/retry-policy.js, whose readers of a failure these use, so that each stays one concern.
-const { isObject, isConnectionError, isTransportBlip, typedCode, answerOf } = require('../../engine/transport/retry-policy.js');
+const { isObject, isConnectionError, isTransportBlip, typedCode, answerOf } = require('./retry-policy.js');
 
 // What came back for a CREATE the caller knows was sent once and may have been applied, when that answer says nothing of whether it ran: `{ status }` for a 408 (the
 // responder had no complete request, which proves nothing of what it passed on), a 425 (an early-data refusal, RFC 8470 section 5.2), any 429 (a rate limit is not a
@@ -24,7 +24,7 @@ const UNANSWERED_STATUSES = Object.freeze(new Set([408, 425, 429, 502, 503, 504]
 const PRE_CONNECT_CODES = Object.freeze(new Set(['EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']));
 const PRE_CONNECT_WORDS = /\bEAI_AGAIN\b|before secure TLS connection was established|\bconnect E[A-Z]+\b/;
 const TIMEOUT_CODES = Object.freeze(new Set(['ETIMEDOUT', 'ESOCKETTIMEDOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT']));
-const { createNotDispatched, createAnswerBegun } = require('../../engine/transport/answer-evidence.js');
+const { createNotDispatched, createAnswerBegun } = require('./answer-evidence.js');
 function unansweredCreateOf(error) {
   if (!isObject(error) || !isConnectionError(error)) return null;
   if (UNANSWERED_STATUSES.has(error.statusCode)) return { status: error.statusCode };

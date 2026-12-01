@@ -633,7 +633,7 @@ async function reclaimLedger(t, as, { second = null, run = engineBuild, around =
   const seed = envelopes[from - 1];
   return { engine, seed, ledger: transitionsOf(envelopes.slice(from - 1), as).map((l) => l.replace(/"[0-9a-f]{64}"/g, '<sha>')) };
 }
-const { fingerprint } = require('../lib/managed-activation-reclaim.js');
+const { fingerprint } = require('../../engine/managed/managed-activation-reclaim.js');
 // Another owner of the same workspace: a handle of its own, opened fresh so it reads the store as the disk now holds it.
 const otherStore = (as, dir) => openBuildBindingGroups({ ...SPEC, ...as.extra }, { apply: true, env: ORIGIN, workspaceDir: dir, appDir: dir, barrier: createPublicationBarrier() }).store;
 const pendingOf = (store, as) => store.snapshot().envelope.attempts.find((a) => a.family === as.family && a.key === as.key);

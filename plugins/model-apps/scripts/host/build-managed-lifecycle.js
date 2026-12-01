@@ -296,7 +296,7 @@ function createManagedLifecycle({ publication, takeOwner, workspaces, ordinary, 
       // the send. Only an attempt whose own refused, unsent activation the pure check finds is read at all; any other answer
       // than a Draft at the held version leaves the recovery to `prove`, which sends nothing.
       const reclaim = where.base && isWorkflow(family) && typeof activationPending === 'function' ? async ({ token }) => {
-        const { fingerprint, reclaimableActivation } = require('../lib/managed-activation-reclaim.js');
+        const { fingerprint, reclaimableActivation } = require('../../engine/managed/managed-activation-reclaim.js');
         const { envelope } = latched.snapshot();
         const observation = fingerprint(envelope, family, group);
         const a = envelope.attempts.find((x) => x.token === token && x.family === family && x.key === group);
@@ -429,7 +429,7 @@ function createManagedLifecycle({ publication, takeOwner, workspaces, ordinary, 
             unwindowed = null;
             const { envelope } = latched.snapshot();
             const a = isObject(o) ? envelope.attempts.find((x) => x.token === o.token && x.family === family && x.key === group) : null;
-            const observation = a && !a.sendWindow ? require('../lib/managed-activation-reclaim.js').fingerprint(envelope, family, group) : null;
+            const observation = a && !a.sendWindow ? require('../../engine/managed/managed-activation-reclaim.js').fingerprint(envelope, family, group) : null;
             const seen = await featureArgs.resumeCreate(o);
             if (observation && isObject(seen) && seen.root === 'absent') unwindowed = { token: a.token, observation };
             return seen;
