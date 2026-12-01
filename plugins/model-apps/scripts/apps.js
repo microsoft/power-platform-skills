@@ -166,6 +166,8 @@ const { odataLit } = require('./lib/odata.js');
 const { genPageSubArea } = require('../engine/features/app/genpage-subarea.js');
 const { makeGenpageSdk, unescapePacName } = require('./lib/genpage-sdk.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
+const { GUID, lower, readSavedApps, readPublishedIds, describeApp, deletedBetweenReads } = require('../engine/features/app/app-list.js');
+const { createNodeEngine } = require('./host/engine-node-core.js');
 
 const USAGE = [
   'Usage:',
@@ -174,7 +176,6 @@ const USAGE = [
   '       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]',
 ].join('\n');
 
-const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // The limits of the appmodule columns (https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodule).
 const NAME_MAX = 100;
 const UNIQUE_NAME_MAX = 100;
@@ -247,103 +248,32 @@ const readRows = (sdk, firstPath, what) => collectionRows(sdk.dataverse, firstPa
 
 // --- list ------------------------------------------------------------------------------------------------------------------
 
-// The current layer of every app, a draft included: what an author sees. `componentstate` says which layer a row is (0 Published, 1 Unpublished:
-// https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodule). A row looks like
-//   { "appmoduleid": "11111111-…", "name": "Contoso Sales", "uniquename": "contoso_sales", "description": null, "componentstate": 0 }
-const APPS_PATH = '/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate';
-// The published layer: the apps users can open. An app never published has no row here, and an app with a saved edit that is not published yet still has its row.
-const PUBLISHED_APPS_PATH = '/appmodules?$select=appmoduleid';
-
-// Ids are compared without regard to letter case, whichever layer or caller they come from (a GUID is one id however it is spelled).
-const lower = (value) => (typeof value === 'string' ? value.toLowerCase() : '');
-const idOf = (row) => lower(row && row.appmoduleid);
-// A real number or nothing: `Number(null)` is 0, which would read a row with no state as a published one.
-const stateOf = (row) => (typeof row.componentstate === 'number' ? row.componentstate : null);
-const text = (value) => (typeof value === 'string' ? value : '');
-// Narrows a read of the apps to the one of that unique name (how a failed create looks for what it left); nothing without one.
-const byUniqueName = (uniqueName) => (uniqueName === undefined ? '' : `&$filter=uniquename eq '${odataLit(uniqueName)}'`);
-
-// The saved layer's rows, by app: id (lower-case) -> its rows. A row with no id fails the read: an app that cannot be told from another can neither be listed
-// nor be said to be, or not to be, the one a create made.
-async function readSavedApps(sdk, { uniqueName } = {}) {
-  const rows = await readRows(sdk, `${APPS_PATH}${byUniqueName(uniqueName)}`, 'the model-driven apps');
-  const byId = new Map();
-  for (const row of rows) {
-    const id = idOf(row);
-    if (!GUID.test(id)) throw new Error('the platform answered an app with no id, so the list cannot be trusted');
-    if (!byId.has(id)) byId.set(id, []);
-    byId.get(id).push(row);
-  }
-  return byId;
-}
-
-// The ids (lower-case) of the apps that have a row in the published layer.
-async function readPublishedIds(sdk, { uniqueName } = {}) {
-  const rows = await readRows(sdk, `${PUBLISHED_APPS_PATH}${byUniqueName(uniqueName)}`, 'the published model-driven apps');
-  if (rows.some((row) => !GUID.test(idOf(row)))) throw new Error('the platform answered a published app with no id, so the list cannot be trusted');
-  return new Set(rows.map(idOf));
-}
-
 /**
- * One app as `list` shows it, from its rows in the saved layer and the ids of the published one. Two facts are reported for it, apart, because neither is
- * the other's reverse:
- *   published           the app has a row in the published layer: users can open it
- *   unpublishedChanges  it has a saved row that is not published: componentstate 1 in RetrieveUnpublishedMultiple; null when its rows name no state
- * Measured on a real environment (RetrieveUnpublishedMultiple's rows, and whether a published row exists):
- *   a draft app                                  one row, componentstate 1; no published row      -> published false, unpublishedChanges true
- *   a published app with a saved edit            one row, componentstate 1; the published row stays -> published true,  unpublishedChanges true
- *   a published app                              one row, componentstate 0; a published row       -> published true,  unpublishedChanges false
- *   a managed app that a solution import brought in   one row, 0; a published row with no `publishedon`  -> published true,  unpublishedChanges false
- * A pending edit may also answer two rows, one per layer; the authored one (1) is the app, whichever comes first.
- */
-function describeApp(id, appRows, publishedIds) {
-  const row = currentLayerRow(appRows);
-  const states = appRows.map(stateOf);
-  return {
-    id,
-    name: text(row.name),
-    uniqueName: text(row.uniquename),
-    description: text(row.description),
-    published: publishedIds.has(id),
-    unpublishedChanges: states.includes(1) ? true : states.every((state) => state === 0) ? false : null,
-  };
-}
-
-// An app that is neither published nor holds a saved change does not exist: the saved layer says it is published (componentstate 0, which is a published row) and the
-// published layer has no row for it. It was deleted between the two reads, which are made one after the other.
-const deletedBetweenReads = (app) => !app.published && app.unpublishedChanges === false;
-
-/**
- * The apps of the environment, drafts included, sorted by name (any letter case) and then id.
- */
-async function readApps(sdk) {
-  const saved = await readSavedApps(sdk);
-  // The published layer is read second. An app published between the two reads then shows its saved row AND its published one — published, with changes,
-  // a combination real apps have (a published app with a saved edit) — where the other order could show it with neither (published false,
-  // unpublishedChanges false), which no app ever is.
-  const published = await readPublishedIds(sdk);
-  // The same order has one cost: an app DELETED between the reads is still in the first answer and no longer in the second, so it comes out as that pair. It
-  // is left out. The app no longer exists, so leaving it out is what a read made a moment later would say; a re-read would add a request to every list for an
-  // event that needs a delete inside the window between two requests, and a mark would give the boolean `published` a third state for an app that is gone.
-  // (A draft deleted in that window cannot be told from one still there, so it is listed, as it was a moment ago.)
-  return [...saved].map(([id, appRows]) => describeApp(id, appRows, published))
-    .filter((app) => !deletedBetweenReads(app))
-    .sort((a, b) => {
-      const [x, y] = [a.name.toLowerCase(), b.name.toLowerCase()];
-      return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-    });
-}
-
-/**
+ * `list`: runs the engine operation app.list (engine/operations/app-list.js; the reads are engine/features/app/app-list.js) through
+ * the engine's one pipeline — the command line's `local` profile, full diagnostics — with the throwaway SDK's Dataverse client as
+ * its environment port. Answers as this script always has: { ok: true, search?, count, apps }.
+ *
+ * Why what it prints cannot change: under 'full' a thrown read error is the envelope's `cause`, the very error the reads threw, and
+ * it is thrown again here, inside withThrowawaySdk, so the cleanup and main's `failure(err)` see it as before; this host gives the
+ * engine no token source, so no redaction scope rewrites the apps. A search that is not text is not handed on: it never filtered.
  * @param {string} env - a Dataverse https origin
  * @param {{ search?: string }} args
  * @param {object} [httpClient] - the SDK's HttpClient; the az-token one for `env` when omitted (a test seam)
  */
 async function listApps(env, args = {}, httpClient) {
-  const apps = await withThrowawaySdk({ env, httpClient, clientDeps: nodeTransport(env), prefix: 'apps-' }, (make) => readApps(make()));
-  const needle = typeof args.search === 'string' ? args.search.toLowerCase() : '';
-  const kept = needle ? apps.filter((app) => app.name.toLowerCase().includes(needle) || app.uniqueName.toLowerCase().includes(needle)) : apps;
-  return { ok: true, ...(needle ? { search: args.search } : {}), count: kept.length, apps: kept };
+  const listed = await withThrowawaySdk({ env, httpClient, clientDeps: nodeTransport(env), prefix: 'apps-' }, async (make) => {
+    const { dataverse } = make();
+    const engine = createNodeEngine({
+      env: process.env,
+      capabilities: ['environment'],
+      environment: { get: (p) => dataverse.get(p), getAbsolute: (url) => dataverse.getAbsolute(url), apiUrl: (p) => dataverse.apiUrl(p) },
+    });
+    const answer = await engine.run({ op: 'app.list', input: typeof args.search === 'string' ? { search: args.search } : {} });
+    if (answer.ok) return answer.result;
+    if ('cause' in answer.error) throw answer.error.cause;
+    throw Object.assign(new Error(answer.error.message), { code: answer.error.code });
+  });
+  return { ok: true, ...listed };
 }
 
 // --- create ----------------------------------------------------------------------------------------------------------------
@@ -550,8 +480,8 @@ async function readLeftovers(sdk, { uniqueName, sitemapId, appId, stage }) {
   let sitemapIds;
   let readBackError;
   try {
-    saved = await readSavedApps(sdk, { uniqueName });
-    published = await readPublishedIds(sdk, { uniqueName });
+    saved = await readSavedApps(sdk.dataverse, { uniqueName });
+    published = await readPublishedIds(sdk.dataverse, { uniqueName });
     const sitemaps = await sitemapsNamed(sdk, uniqueName);
     if (sitemaps.some((row) => !GUID.test(lower(row && row.sitemapid)))) throw new Error('the platform answered a site map with no id, so what is left cannot be told');
     sitemapIds = sitemaps.map((row) => lower(row.sitemapid));
