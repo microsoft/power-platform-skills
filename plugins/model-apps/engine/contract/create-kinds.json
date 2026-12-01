@@ -54,7 +54,7 @@
       "sites": [{ "file": "scripts/lib/configuration-artifacts.js", "call": "createArtifact", "count": 1 }] },
 
     { "kind": "fieldSecurityProfile", "path": "creation port, deep insert with its permissions", "idSource": "client-deterministic under stable-v1, else client-random", "uniqueKey": null, "unknownOutcomeToday": "pass-through: rethrown, halt; the next run finds by name", "recoveryClass": "journal",
-      "sites": [{ "file": "scripts/lib/field-security.js", "call": "createArtifact", "count": 1 }] },
+      "sites": [{ "file": "engine/features/tables/field-security.js", "call": "createArtifact", "count": 1 }] },
 
     { "kind": "genPage", "path": "generative page", "idSource": "client-random, recorded as a pending page-ownership record before the send", "uniqueKey": null, "unknownOutcomeToday": "the pending record's id is read before anything is sent again; a page present there is taken over only with recorded intent", "recoveryClass": "journal",
       "sites": [{ "file": "scripts/lib/genpage-sdk.js", "call": "createArtifact", "count": 1 }] },
@@ -91,7 +91,7 @@
     { "kind": "callerRequest", "path": "a request whose method, path and body the caller chose (dataverse.request, the general request tool)", "idSource": "chosen by the caller's request", "uniqueKey": null, "unknownOutcomeToday": "a POST whose answer was cut off is not sent again (it may have been applied); the caller reads the environment to learn whether it was", "recoveryClass": "hold-only",
       "sites": [{ "file": "engine/operations/dataverse-request.js", "call": "request", "count": 1 }] },
     { "kind": "recordAssociation", "path": "app role assignment and field-security profile assignees", "idSource": "server-minted (an intersect row)", "uniqueKey": "the two records and the relationship", "unknownOutcomeToday": "the next run associates again; the answer to a duplicate association is not recorded", "recoveryClass": "hold-only",
-      "sites": [{ "file": "scripts/lib/field-security.js", "call": "associateRecords", "count": 1 }, { "file": "scripts/lib/sdk-build.js", "call": "associateRecords", "count": 1 }] },
+      "sites": [{ "file": "engine/features/tables/field-security.js", "call": "associateRecords", "count": 1 }, { "file": "scripts/lib/sdk-build.js", "call": "associateRecords", "count": 1 }] },
     { "kind": "rolePrivileges", "path": "persona role and business process flow privileges", "idSource": "server-minted (role privilege rows)", "uniqueKey": "role and privilege", "unknownOutcomeToday": "the next run adds the privileges again; believed additive, not live-verified", "recoveryClass": "hold-only",
       "sites": [{ "file": "scripts/lib/sdk-build.js", "call": "addEntityPrivilegesToRole", "count": 2 }] },
     { "kind": "statusValue", "path": "status reasons of a provisioned table", "idSource": "client-deterministic when the value is pinned, else server-minted", "uniqueKey": "the option value within its column", "unknownOutcomeToday": "the next run reads the column's options; an unpinned value from a lost answer is not recognised as its own", "recoveryClass": "hold-only",

@@ -2044,7 +2044,7 @@ test('a lookup that already belongs to another relationship halts with the deplo
   assert.deepStrictEqual(sleeps, [], 'a known lookup owner is not a lag retry');
 });
 
-const { describeRelationship } = require(path.join(__dirname, '..', 'lib', 'relationship-metadata.js'));
+const { describeRelationship } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'tables', 'relationship-metadata.js'));
 
 test('the metadata projection of a self-reference is the OneToMany row, not the parent key', async () => {
   const declared = {

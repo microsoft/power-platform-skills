@@ -13,7 +13,7 @@ const {
   readAppFormChartTables,
   describePreAppRefusal,
   describeUnreadAppComponents,
-} = require('../table-publish.js');
+} = require('../../../engine/managed/table-publish.js');
 const { createSolutionMembership, ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 const { RETRY } = require('../retry-policy.js');
 const { describeWithheldApp } = require('../publication-barrier.js');

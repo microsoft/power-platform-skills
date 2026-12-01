@@ -1,0 +1,16 @@
+{
+  "moves": [
+    [
+      "scripts/lib/relationship-metadata.js",
+      "engine/features/tables/relationship-metadata.js"
+    ],
+    [
+      "scripts/lib/table-publish.js",
+      "engine/managed/table-publish.js"
+    ],
+    [
+      "scripts/lib/field-security.js",
+      "engine/features/tables/field-security.js"
+    ]
+  ]
+}

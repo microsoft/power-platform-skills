@@ -18,7 +18,7 @@
 // complete (no primary id column, or a relationship column it does not list or does not classify), a refused or malformed
 // relationship page — so a caller never receives a shorter candidate list as if it were complete.
 
-const { readRelationshipsOf } = require('./relationship-metadata.js');
+const { readRelationshipsOf } = require('../../engine/features/tables/relationship-metadata.js');
 const { missingTableOf } = require('./genpage-sdk.js');
 
 // The attribute types that are lookups (AttributeTypeCode names, as the SDK projects them).

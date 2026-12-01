@@ -39,9 +39,9 @@ const { ownValue } = require('../../engine/support/own-keys.js');
 // uniquename / publisher prefix with a `'` would otherwise break the query or inject a clause).
 const { odataLit } = require('../../engine/contract/odata.js');
 // The one PublishXml that publishes tables by name (also the pre-app publish of sdk-build.js).
-const { publishTablesXml } = require('./table-publish.js');
+const { publishTablesXml } = require('../../engine/managed/table-publish.js');
 const { unreadableAnswer } = require('../../engine/transport/collection-answers.js');
-const { readRelationshipsOf, findRelationshipHolder, compareRelationship, describeRelationship, describeIncomplete, intersectRemedy, pickProjectionRow, projectionHolder } = require('./relationship-metadata.js');
+const { readRelationshipsOf, findRelationshipHolder, compareRelationship, describeRelationship, describeIncomplete, intersectRemedy, pickProjectionRow, projectionHolder } = require('../../engine/features/tables/relationship-metadata.js');
 // Transport-level language reads. Needed here because `MakerSdkOptions.languageCode` is a
 // construction-time option, so the LCID must be known before the SDK that would normally read it.
 const { readOrgLanguageCode, readProvisionedLanguages } = require('./dataverse-auth.js');
@@ -63,7 +63,7 @@ const { readStatusOptions, alternateKeyMatches, alternateKeyOverColumns, sameKey
 // the SDK takes, and keeps the positional `100000000 + index` numbering for the forms that do not state a value.
 const { choiceOptionsForSdk, choiceOptionLabels, declaredTableFlags, readTableFlags, planTableFlags, applyTableFlags } = require('../../engine/features/tables/schema-feature-contract.js');
 const { readExistingDateBehaviors, planDateBehaviorRepairs, applyDateBehaviorRepairs, assertSchemaWriteReady } = require('../../engine/features/tables/date-behavior.js');
-const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require('./field-security.js');
+const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require('../../engine/features/tables/field-security.js');
 
 const { SDK_COLUMN_TYPE } = require('../../engine/contract/column-types.js');
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through

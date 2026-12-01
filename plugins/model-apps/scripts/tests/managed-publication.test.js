@@ -15,7 +15,7 @@ const { openManagedContext, openManagedBindings, CODES, COMPLETION_BASE_BYTES, p
 const { runManagedFeature, publishManagedScope, confirmUncertainPublication, createAttemptSendObserver, notStartedAnswer, existingRowDispatches, rowsCreatedByAttempt, withWorkflowEffect, editSwitchRequired, WORKFLOW_EFFECT_FULFILLED, PUBLICATION_UNCONFIRMED, PUBLICATION_UNVERIFIED, CREATION_RECORD_UNSETTLED, LAYER_READER_MISSING, PUBLICATION_SETTLE_DELAYS_MS } = require('../lib/managed-feature-contract.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { readSystemFormPublication, readSystemFormLayers, readSystemFormRootPresence, systemFormLayerSha256, systemFormRootLayerSha256 } = require('../../engine/managed/systemform-published.js');
-const { publishTablesXml } = require('../lib/table-publish.js');
+const { publishTablesXml } = require('../../engine/managed/table-publish.js');
 const { createWorkflowEffectGate, requestBodySha256 } = require('../lib/workflow-effect-context.js');
 const { postPublishXml } = require('../../engine/codec/publish-xml.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
