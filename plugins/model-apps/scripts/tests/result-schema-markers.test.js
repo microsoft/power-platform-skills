@@ -262,12 +262,28 @@ function cases() {
       planted: () => true,
     },
     {
-      // dataverse.request: the status, the data and the headers are all the environment's; data and headers are planted (the status is
-      // a number, answered as one).
+      // dataverse.request answers the data and the headers the caller asked for (the `requested` text class): they are its answer, not
+      // a diagnostic, so a safe answer hands them back. What must not reach it is the token the run obtained, which the environment
+      // repeats here in both: under 'safe' the run is given a token source, so the engine knows the token and takes it out; under
+      // 'full' (a command line, which has no token source) the port answers the same text and nothing knows it is a token.
       op: 'dataverse.request',
+      label: 'the token the run obtained, repeated in the data and the headers',
       sources: ['data', 'headers'],
-      request: { op: 'dataverse.request', input: { env: ENV, method: 'GET', path: 'WhoAmI', includeHeaders: true } },
-      ports: () => ({ environment: { request: async () => ({ status: 200, data: { UserId: mark('data') }, headers: { 'x-trace': mark('header') } }) } }),
+      run: (diagnostics) => {
+        const token = mark('token-obtained-by-the-run');
+        const ports = {
+          environment: {
+            origin: () => ENV,
+            request: async (request, { tokens } = {}) => {
+              const sent = tokens ? tokens.get(ENV) : token;
+              return { status: 200, data: { echoed: sent }, headers: { 'x-echo': sent } };
+            },
+          },
+        };
+        if (diagnostics !== 'full') ports.tokens = { read: () => ({ token, expiresOn: null }), now: () => 0, identity: () => 'maker' };
+        return createEngine(ports, { profile: 'local', capabilities: [...CAPABILITIES], ...(diagnostics ? { diagnostics } : {}), services })
+          .run({ op: 'dataverse.request', input: { env: ENV, method: 'GET', path: 'WhoAmI', includeHeaders: true } });
+      },
       planted: () => true,
     },
     {

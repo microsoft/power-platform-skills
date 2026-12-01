@@ -75,7 +75,8 @@ async function main() {
   }
 
   try {
-    const input = { env: envUrl, method, path: apiPath, body, includeHeaders, timeout };
+    // Typing DELETE on the command line is its confirmation: the operation sends one only when it is confirmed.
+    const input = { env: envUrl, method, path: apiPath, body, includeHeaders, timeout, confirm: method === 'DELETE' };
     const engine = createNodeEngine({ env: process.env, capabilities: ['environment'], environment: environmentOf(envUrl) });
     const answer = await engine.run({ op: 'dataverse.request', input });
     // A refusal is the operation's words; a failed request is the error the port threw, kept whole as the envelope's `cause` by the

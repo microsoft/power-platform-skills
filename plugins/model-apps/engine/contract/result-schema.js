@@ -11,6 +11,11 @@
 //   diagnostic  anything a service, the SDK, a reader, a port or an exception produced. Never handed out under safe diagnostics: it is
 //               replaced by what its `project` says — a fixed engine-owned `code`, a `count` read from an array's own length, a
 //               `presence` flag, or structured `findings` (the first MAX_FINDINGS, with the real total).
+//   requested   what the caller asked the environment for, and the reason the operation exists: the data of a general request tool's
+//               answer (dataverse.request). Handed out under safe diagnostics too, as a new copy of plain JSON read the same way —
+//               own data descriptors only, at most MAX_REQUESTED_DEPTH deep and MAX_REQUESTED_NODES values in all, a value past either
+//               bound a broken contract — and then scrubbed of every token the run obtained, as every safe answer is. Taking any other
+//               secret-shaped text out of it is the operation's (it is the operation that knows what its answer may carry).
 // Under `diagnostics: 'safe'` the answer is assembled from the schema alone: a field the schema does not declare is not emitted, and
 // every value is read from its own data descriptor (no getter or trap runs), at a declared position only. An array is read by its
 // own `length` and then only as many entries as the schema shows, so a diagnostic list of any length is counted and cut before
@@ -25,14 +30,20 @@
 //   { type: 'any', text: 'diagnostic', project: 'presence' }            true in place of a value that is there
 //   { type: 'list', text: 'diagnostic', project: 'count' }              the array's length in place of the array
 //   { type: 'list', text: 'diagnostic', project: 'findings', source }   { findings, count, truncated }; source 'SPEC' or 'VERIFY'
+//   { type: 'json', text: 'requested' }                                  a copy of the plain JSON value, bounded
 //   { type: 'list', items: <descriptor>, max? }                         each entry by `items`, at most `max` (default MAX_LIST)
 //   { type: 'object', fields: { name: <descriptor> } }
 // A leaf may also carry `withheld: { when: <sibling field>, in: [...], code }`: authored unless the sibling's value is in the list,
 // then the code (a verify check's name, when its kind is one whose name the environment supplied).
 
-const TEXT_CLASSES = Object.freeze(['authored', 'engine', 'diagnostic']);
+const TEXT_CLASSES = Object.freeze(['authored', 'engine', 'diagnostic', 'requested']);
 const PROJECTIONS = Object.freeze(['code', 'presence', 'count', 'findings']);
 const MAX_LIST = 10000;
+// The bounds of a requested value's copy: deeper than any Web API answer nests (an expanded record of expanded records is a handful of
+// levels), and more values than a page of records holds (5000 rows of a few fields each), so no real answer meets them, while a value
+// built to exhaust the copy's stack or the host's memory stops at them.
+const MAX_REQUESTED_DEPTH = 64;
+const MAX_REQUESTED_NODES = 200000;
 const CODE_RE = /^[A-Z][A-Z0-9_]{2,63}$/;
 
 // A schema that breaks its own rules is the engine's defect: said once, at load, rather than discovered by a run.
@@ -49,6 +60,10 @@ function checkSchema(schema, where = 'result') {
     return;
   }
   if (!TEXT_CLASSES.includes(schema.text)) fail(`text must be one of ${TEXT_CLASSES.join(', ')}`);
+  if (schema.text === 'requested') {
+    if (schema.type !== 'json') fail('a requested field is json');
+    return;
+  }
   if (schema.text === 'diagnostic') {
     if (!PROJECTIONS.includes(schema.project)) fail(`a diagnostic field says how it is projected (${PROJECTIONS.join(', ')})`);
     if (schema.project === 'code' && !CODE_RE.test(schema.code || '')) fail('a diagnostic field projected to a code names it');
@@ -113,6 +128,46 @@ function lengthOf(array, where) {
   return Number.isSafeInteger(value) && value >= 0 ? value : 0;
 }
 
+// A requested value as a new copy of plain JSON: strings, finite numbers, booleans and null kept, arrays and plain objects copied
+// from their own data descriptors (an own '__proto__' key defined, not assigned), anything else not plain data. Past either bound the
+// value is a broken contract, never cut short: a part of an answer would look whole.
+function requestedCopy(value, where) {
+  let nodes = 0;
+  const walk = (v, at, depth) => {
+    nodes += 1;
+    if (nodes > MAX_REQUESTED_NODES || depth > MAX_REQUESTED_DEPTH) throw violation(at);
+    if (v === null || typeof v === 'string' || typeof v === 'boolean') return v;
+    if (typeof v === 'number') {
+      if (!Number.isFinite(v)) throw notPlain(at);
+      return v;
+    }
+    const shape = shapeOf(v, at);
+    if (shape === 'primitive') throw notPlain(at);
+    if (shape === 'array') {
+      const out = [];
+      const length = lengthOf(v, at);
+      for (let i = 0; i < length; i += 1) {
+        const read = field(v, i, `[]`);
+        out.push(read.present ? walk(read.value, `[]`, depth + 1) : null);
+      }
+      return out;
+    }
+    let keys;
+    try {
+      keys = Object.keys(v);
+    } catch {
+      throw notPlain(at);
+    }
+    const out = {};
+    for (const key of keys) {
+      const read = field(v, key, `.`);
+      if (read.present) Object.defineProperty(out, key, { value: walk(read.value, `.`, depth + 1), enumerable: true, writable: true, configurable: true });
+    }
+    return out;
+  };
+  return walk(value, where, 0);
+}
+
 /**
  * The safe answer for `value` under `schema`: a new value of only the declared fields, or undefined when there is none.
  * `findings(raw, source, severity)` builds a bounded findings record (safe-envelope.js). Throws NOT_PLAIN_DATA or RESULT_CONTRACT.
@@ -144,6 +199,7 @@ function assemble(schema, value, { findings }, where = '', parent) {
     return out;
   }
   if (value === undefined) return undefined;
+  if (schema.text === 'requested') return requestedCopy(value, where);
   if (schema.text === 'diagnostic') {
     if (schema.project === 'count' || schema.project === 'findings') {
       if (shapeOf(value, where) !== 'array') return undefined;
@@ -206,8 +262,9 @@ const R = Object.freeze({
   presence: Object.freeze({ type: 'any', text: 'diagnostic', project: 'presence' }),
   counted: Object.freeze({ type: 'list', text: 'diagnostic', project: 'count' }),
   findings: (source, severity = 'ERROR') => ({ type: 'list', text: 'diagnostic', project: 'findings', source, severity }),
+  requested: Object.freeze({ type: 'json', text: 'requested' }),
   list: (items, max) => ({ type: 'list', items, ...(max ? { max } : {}) }),
   object: (fields) => ({ type: 'object', fields }),
 });
 
-module.exports = { checkSchema, assemble, undeclared, leaves, R, TEXT_CLASSES, MAX_LIST };
+module.exports = { checkSchema, assemble, undeclared, leaves, R, TEXT_CLASSES, MAX_LIST, MAX_REQUESTED_DEPTH, MAX_REQUESTED_NODES };

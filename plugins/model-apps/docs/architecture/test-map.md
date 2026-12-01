@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-430 stamped files; 489 older files carry no stamp yet.
+432 stamped files; 489 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -19,7 +19,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | build | 76 | 4 | 9 | 10 | 15 | 114 |
 | cli | 2 | 9 | 1 | 0 | 0 | 12 |
 | download | 18 | 7 | 0 | 0 | 3 | 28 |
-| engine-core | 36 | 8 | 3 | 1 | 7 | 55 |
+| engine-core | 38 | 8 | 3 | 1 | 7 | 57 |
 | features | 26 | 0 | 0 | 6 | 2 | 34 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 4 | 0 | 0 | 0 | 0 | 4 |
@@ -259,8 +259,10 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/admission.test.js`
     - `engine/tests/app-list.test.js`
     - `engine/tests/app-read-op.test.js`
+    - `engine/tests/dataverse-request-guards.test.js`
     - `engine/tests/engine-services.test.js`
     - `engine/tests/environment-port-conformance.test.js`
+    - `engine/tests/page-write-ops-bare-v8.test.js`
     - `engine/tests/plan-options.test.js`
     - `engine/tests/push-facts.test.js`
     - `engine/tests/redaction-scope.test.js`
