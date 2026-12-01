@@ -171,7 +171,7 @@ function businessRuleDef(rule) {
 
 // The business-rules phase.
 async function businessRulesPhase(callInputs, attemptState) {
-  const { spec, opts, provision, bound, ports: { url } } = callInputs;
+  const { spec, opts, provision, bound, ports: { url: { parse: parseUrl } } } = callInputs;
   const { workflow, sol, createdTables, retryFreshRead, owed, runner, result, featureCtx, bindingGroups, ensureInSolution, declaredWorkflowStop, readFresh, holdRemovedWorkflowAttempts } = attemptState;
 
   // 6b. Commands (modern command-bar buttons). One command artifact per entity; a button with a
@@ -535,7 +535,7 @@ async function businessRulesPhase(callInputs, attemptState) {
         } catch (err) {
           // Only the answer the gate could accept is checked (every other failure halts as it is, without a read). The read decides
           // between "switched off here" (nothing new: the step may skip) and a rule the platform saved anyway, or an unknown (halt).
-          if (businessRulesCreated === 0 && isConfirmedBusinessRuleRefusal(err, url.parse)) {
+          if (businessRulesCreated === 0 && isConfirmedBusinessRuleRefusal(err, parseUrl)) {
             const verdict = await refusedCreateWroteNothing(rule.name, entityLogical, beforeCreate);
             refusedRuleWroteNothing = verdict.nothing;
             if (!verdict.nothing && typeof opts.warn === 'function') opts.warn(verdict.why);
@@ -573,7 +573,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           let reason = businessRuleApiUnavailable(err);
           let notCreated = `this environment does not expose the '${BUSINESS_RULE_MEMBER}' member that the modern business-rule designer uses, so there is no supported way to author them here.`;
           let remedy = 'Re-run against an environment that exposes the member, or drop businessRules[] from the spec.';
-          if (!reason && businessRulesCreated === 0 && refusedRuleWroteNothing && isConfirmedBusinessRuleRefusal(err, url.parse)) {
+          if (!reason && businessRulesCreated === 0 && refusedRuleWroteNothing && isConfirmedBusinessRuleRefusal(err, parseUrl)) {
             // The member is declared but switched off: the refusal is the definitive answer to the first send of the create, and a fresh
             // read of the rule's definitions shows nothing was created.
             reason = 'unsupported in this environment';

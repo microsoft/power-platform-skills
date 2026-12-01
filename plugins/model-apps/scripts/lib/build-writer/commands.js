@@ -1,7 +1,6 @@
 'use strict';
 // The commands phase and a command's definition. Moved from lib/sdk-build.js unchanged.
 
-const { randomUUID } = require('node:crypto');
 const { requireSuccessfulPush } = require('../entity-provision.js');
 const { RETRY, refusal } = require('../../../engine/transport/retry-policy.js');
 const { isManagedEntity, planCommandReconcile, applyCommandReconcile } = require('../../../engine/features/commands/reconcile.js');
@@ -80,12 +79,11 @@ function buildCommandControl(c, webResources, location, uuid) {
 // TITLED groups are intentionally NOT emitted — a from-scratch titled group is a Group appaction
 // that needs a parent command-bar row the adapter doesn't synthesize (Dataverse 400 "Group button
 // must have parentappactionid", confirmed live on a fresh entity), so grouping stays deferred.
-// `ports` is the writer's port set, of which only `entropy.uuid` is taken, before any id is drawn; a set without it is refused
-// (PORT_MISSING) with nothing drawn. Called without it — the three-argument form sdk-build.js has always exported to scripts and
-// tests — the ids come from node:crypto, as they always did; that default goes when this part moves into the engine and the facade
-// hands it the Node host's entropy instead.
+// `ports` holds the entropy port (`{ entropy: { uuid } }`, the writer's ports or what its phase took of them), taken before any id is
+// drawn; without a callable entropy.uuid it is refused (PORT_MISSING) with nothing drawn. A caller outside the build hands it the
+// Node host's entropy (scripts/host/node/entropy.js).
 function commandDef(entityLogical, cmds, webResources, ports) {
-  const uuid = ports === undefined ? randomUUID : takePorts('commandDef', ports, { entropy: ['uuid'] }).entropy.uuid;
+  const { uuid } = takePorts('commandDef', ports, { entropy: ['uuid'] }).entropy;
   const byLocation = new Map(); // location -> controls[]
   for (const c of cmds) {
     const location = c.location || 'MainTab';
@@ -102,6 +100,8 @@ function commandDef(entityLogical, cmds, webResources, ports) {
 // The commands phase.
 async function commandsPhase(callInputs, attemptState) {
   const { spec, opts, provision } = callInputs;
+  // Taken once, before the first request: every command bar of the phase draws from this, never from callInputs.ports again.
+  const entropyPorts = takePorts('commandsPhase', callInputs.ports, { entropy: ['uuid'] });
   const { runner, result, featureCtx, settleFeatureResult, commandStateRun } = attemptState;
 
   {
@@ -139,7 +139,7 @@ async function commandsPhase(callInputs, attemptState) {
           { phase: 'commands', code: COMMAND_STATE_CODES.legacyCreateConflict, recoverable: false, retry: RETRY.NEVER });
       }
       await runner.run('commands', `command bar for ${entityLogical} (${cmds.length} button(s))`, async () => {
-        const def = commandDef(entityLogical, cmds, result.created.webResources, callInputs.ports);
+        const def = commandDef(entityLogical, cmds, result.created.webResources, entropyPorts);
         const art = await provision.createArtifact('command', def);
         const pushed = requireSuccessfulPush(await provision.pushArtifact('command', art.id), `command ${entityLogical}`, opts.warn);
         result.created.commands[entityLogical] = pushed.id;

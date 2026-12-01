@@ -161,27 +161,29 @@ const COMMANDS_DEF = {
 const MISSING = [{ label: 'A' }, { label: 'B', library: 'missing.js', function: 'f' }, { label: 'C' }];
 const MISSING_WORDS = "command \"B\" references web resource 'missing.js' which wasn't created — declare it in webResources[] and don't skip the web-resources phase";
 
-// The part takes `randomUUID` out of node:crypto when it loads, so the counter is swapped in for a fresh load of it alone.
+// The Node host's entropy port takes `randomUUID` out of node:crypto when it loads, so the counter is swapped in for a fresh load of
+// it (and of the part) alone.
 function loadCommandsWithCounter() {
-  const file = path.join(__dirname, '..', 'lib', 'build-writer', 'commands.js');
+  const files = [path.join(__dirname, '..', 'lib', 'build-writer', 'commands.js'), path.join(__dirname, '..', 'host', 'node', 'entropy.js')];
   const counter = { draws: 0 };
   const real = crypto.randomUUID;
   crypto.randomUUID = () => id(++counter.draws);
-  delete require.cache[file];
+  for (const file of files) delete require.cache[file];
   try {
-    return { counter, commands: require(file) };
+    return { counter, commands: require(files[0]), nodePorts: { entropy: require(files[1]).createNodeEntropy() } };
   } finally {
     crypto.randomUUID = real;
-    delete require.cache[file];
+    for (const file of files) delete require.cache[file];
   }
 }
 
+// What the released code drew from node:crypto, the Node host's entropy port draws: the same ids, in the same order and number.
 test('command control ids are drawn one per control, depth first, as the released code drew them', () => {
-  const { counter, commands } = loadCommandsWithCounter();
-  assert.deepStrictEqual(commands.commandDef('new_t', COMMANDS, { 'x.js': 'wr-1' }), COMMANDS_DEF);
+  const { counter, commands, nodePorts } = loadCommandsWithCounter();
+  assert.deepStrictEqual(commands.commandDef('new_t', COMMANDS, { 'x.js': 'wr-1' }, nodePorts), COMMANDS_DEF);
   assert.strictEqual(counter.draws, 10);
   counter.draws = 0;
-  assert.throws(() => commands.commandDef('new_t', MISSING, {}), (err) => err instanceof Error && err.message === MISSING_WORDS);
+  assert.throws(() => commands.commandDef('new_t', MISSING, {}, nodePorts), (err) => err instanceof Error && err.message === MISSING_WORDS);
   assert.strictEqual(counter.draws, 2);
 });
 
@@ -207,7 +209,7 @@ test('through the entropy port, command ids are the port\'s, drawn as the releas
 test('a port set without entropy.uuid is refused with PORT_MISSING before any id is drawn', () => {
   const { counter, commands } = loadCommandsWithCounter();
   const drawn = { n: 0 };
-  for (const [what, ports] of [['null', null], ['no entropy', {}], ['entropy without uuid', { entropy: { bytes: () => { drawn.n += 1; } } }], ['uuid not a function', { entropy: { uuid: 'x' } }]]) {
+  for (const [what, ports] of [['no ports', undefined], ['null', null], ['no entropy', {}], ['entropy without uuid', { entropy: { bytes: () => { drawn.n += 1; } } }], ['uuid not a function', { entropy: { uuid: 'x' } }]]) {
     assert.throws(() => commands.commandDef('new_t', COMMANDS, { 'x.js': 'wr-1' }, ports), (err) => err instanceof TypeError && err.code === 'PORT_MISSING' && err.ports.join() === 'entropy.uuid', what);
   }
   assert.strictEqual(counter.draws, 0);
