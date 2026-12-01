@@ -543,6 +543,60 @@ test('--verify-move --allow accepts the listed hand edits and prints them, but n
   assert.match(lines.join('\n'), /hand edit: plugins\/model-apps\/scripts\/tests\/fold-moves\/baseline\/sets\.json \(fold-moves\/ differs only as the tool writes it: never allowed\)/);
 });
 
+test('the relaxed sets cover every product file: a new hook with child_process, and an entry script swapping fs for child_process, both fail', () => {
+  const { L } = tree({
+    'plugins/model-apps/scripts/build.js': "const fs = require('node:fs');\nmodule.exports = fs;\n",
+    'plugins/model-apps/scripts/host/node/ports.js': "module.exports = {};\n",
+    'plugins/model-apps/hooks/run.js': "module.exports = require('../scripts/build.js');\n",
+  });
+  const recorded = arch.measureFoldSets(L.pluginRoot, { folding: true });
+  assert.deepEqual(recorded.builtins['scripts/build.js'], ['fs']);
+  fs.writeFileSync(path.join(L.pluginRoot, 'scripts', 'build.js'), "const cp = require('node:child_process');\nmodule.exports = cp;\n");
+  fs.writeFileSync(path.join(L.pluginRoot, 'hooks', '__syn_evil.js'), "const cp = require('node:child_process');\nconst fs = require('node:fs');\nmodule.exports = [cp, fs];\n");
+  const findings = arch.foldSetFindings(arch.measureFoldSets(L.pluginRoot, { folding: true }), recorded, { splits: new Map() }).join('\n');
+  assert.match(findings, /builtins › scripts\/build\.js requires Node built-in child_process\b/, 'an equal-count swap in an entry script');
+  assert.match(findings, /hardIo › hooks\/run\.js reaches Node built-in child_process\b/, 'what a hook reaches');
+  assert.match(findings, /builtins › hooks\/__syn_evil\.js requires Node built-in child_process\b/, 'a new hook');
+});
+
+test('the Node factory\'s own files are read per plugin root and with either quote', () => {
+  const a = tree({ 'plugins/model-apps/scripts/host/node/ports.js': "module.exports = { s: require(\"./state-files.js\") };\n" });
+  const b = tree({ 'plugins/model-apps/scripts/host/node/ports.js': "module.exports = { r: require('./records.js') };\n" });
+  assert.deepEqual([...fold.foldNodePorts(a.L.pluginRoot)].sort(), ['scripts/host/node/ports.js', 'scripts/host/node/state-files.js']);
+  assert.deepEqual([...fold.foldNodePorts(b.L.pluginRoot)].sort(), ['scripts/host/node/ports.js', 'scripts/host/node/records.js']);
+});
+
+test('--pcf refuses a COPY_SETS row it cannot rewrite exactly, and an untracked pcf copy, before anything moves', () => {
+  const sets = (row) => `const COPY_SETS = [\n  {\n    name: 'pcf-from-model-apps',\n    verbatim: [\n      ${row},\n    ].map(([source, copy]) => ({ source, copy })),\n  },\n];\n`;
+  const { root, L } = tree({ ...FILES, 'scripts/validate-plugin-copies.js': sets("[ 'scripts/lib/c.js',\n        'scripts/lib/c.js' ]"), 'plugins/pcf/scripts/lib/c.js': 'module.exports = 3;\n' });
+  const before = snapshot(root);
+  const r = mover.moveBatch(L, [['scripts/lib/c.js', 'engine/support/c.js']], { unit: 'U99', git: false, pcf: true });
+  assert.equal(r.ok, false, r.report.join('\n'));
+  assert.match(r.report.join('\n'), /the COPY_SETS row of scripts\/lib\/c\.js is not written as/);
+  assert.deepEqual(snapshot(root), before);
+
+  const g = gitTree({ ...FILES, 'scripts/validate-plugin-copies.js': sets("['scripts/lib/c.js', 'scripts/lib/c.js']") });
+  fs.mkdirSync(path.join(g.root, 'plugins', 'pcf', 'scripts', 'lib'), { recursive: true });
+  fs.writeFileSync(path.join(g.root, 'plugins', 'pcf', 'scripts', 'lib', 'c.js'), 'module.exports = 3;\n');
+  const gBefore = snapshot(g.root);
+  const u = mover.moveBatch(g.L, [['scripts/lib/c.js', 'engine/support/c.js']], { unit: 'U99', pcf: true });
+  assert.equal(u.ok, false, u.report.join('\n'));
+  assert.match(u.report.join('\n'), /plugins\/pcf\/scripts\/lib\/c\.js is not tracked by git/);
+  assert.deepEqual(snapshot(g.root), gBefore, 'refused before git mv moved the model-apps file');
+});
+
+test('a ratchet that is not relaxed reads its baseline as committed, whatever the environment says', () => {
+  const seen = [];
+  const was = fold.baselineOf;
+  fold.baselineOf = (value, env) => { seen.push(fold.relaxed(env)); throw new Error('stop before measuring'); };
+  try {
+    for (const relaxed of [false, true]) assert.throws(() => arch.ratchetFailure('import-graph', { relaxed }), /stop before measuring/);
+  } finally {
+    fold.baselineOf = was;
+  }
+  assert.deepEqual(seen, [false, fold.relaxed()]);
+});
+
 // --- the fold switch: strict reaches every check, relaxed is measured on sets, pins and budgets follow only recorded moves -----
 
 test('the strict variable reaches the route oracle runner the kit spawns, and nothing else of the parent\'s environment does', () => {
@@ -580,7 +634,7 @@ test('relaxed is "no worse" on sets: a swap of one built-in for another, and a n
   const swap = { ...same, builtins: { 'scripts/lib/a.js': ['node:path'] } };
   assert.match(arch.foldSetFindings(swap, recorded, { splits: none }).join('\n'), /scripts\/lib\/a\.js requires Node built-in node:path/, 'one removed never pays for another added');
   const fresh = { ...same, builtins: { ...same.builtins, 'scripts/lib/new.js': ['node:child_process'] } };
-  assert.match(arch.foldSetFindings(fresh, recorded, { splits: none }).join('\n'), /scripts\/lib\/new\.js requires Node built-in node:child_process/);
+  assert.match(arch.foldSetFindings(fresh, recorded, { splits: none }).join('\n'), /scripts\/lib\/new\.js requires Node built-in node:child_process\b/);
   const cycle = { ...same, cycleEdges: ['scripts/lib/q.js -> scripts/lib/p.js'] };
   assert.match(arch.foldSetFindings(cycle, recorded, { splits: none }).join('\n'), /cycles › scripts\/lib\/q\.js -> scripts\/lib\/p\.js/);
   // A split: its recorded products share the source's budget; an unrelated file does not.
@@ -601,8 +655,12 @@ test('a route into the Node factory through a library binding is found, relaxed 
   });
   const found = (folding) => arch.checkHostNodeImports(L.pluginRoot, { folding }).map((v) => `${v.file}: ${v.message}`).join('\n');
   const route = /engine\/tests\/t\.test\.js: .*scripts\/lib\/binding\.js -> scripts\/host\/node\/ports\.js/;
+  // Not recorded as a split: any library file requiring the factory is a new route to Node I/O, relaxed too.
+  assert.match(found(true), /scripts\/lib\/binding\.js: requires '\.\.\/host\/node\/ports\.js'/, 'an unsplit library file gets no exemption');
+  fs.mkdirSync(path.join(L.pluginRoot, 'scripts', 'tests', 'fold-moves'), { recursive: true });
+  fs.writeFileSync(path.join(L.pluginRoot, 'scripts', 'tests', 'fold-moves', 'U99.json'), JSON.stringify({ moves: [], splits: { 'scripts/lib/binding.js': ['engine/state/binding.js'] } }));
   const relaxed = found(true);
-  assert.doesNotMatch(relaxed, /scripts\/lib\/binding\.js:/, 'relaxed: the binding itself may take its ports from the factory');
+  assert.doesNotMatch(relaxed, /scripts\/lib\/binding\.js:/, 'relaxed: a recorded split\'s binding may take its ports from the factory');
   assert.match(relaxed, route, 'but a route through it is followed');
   const strict = found(false);
   assert.match(strict, /scripts\/lib\/binding\.js: requires '\.\.\/host\/node\/ports\.js'/);

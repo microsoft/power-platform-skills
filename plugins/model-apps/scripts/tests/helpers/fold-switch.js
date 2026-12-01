@@ -51,12 +51,15 @@ function relaxed(env = process.env) {
 // The shared Node factory and the adapters it requires itself, e.g. require('./state-files.js') -> scripts/host/node/state-files.js.
 // Read from the file so the set is exactly what the factory hands out; any other adapter is a new I/O module and is reported.
 const PORTS = 'scripts/host/node/ports.js';
-let nodePorts;
+// One set per plugin root (a fixture tree has its own factory), read with either quote: require("./x.js") is the same require.
+const NODE_PORTS = new Map();
 function foldNodePorts(pluginRoot = path.resolve(__dirname, '..', '..', '..')) {
-  if (nodePorts) return nodePorts;
-  const text = fs.existsSync(path.join(pluginRoot, PORTS)) ? fs.readFileSync(path.join(pluginRoot, PORTS), 'utf8') : '';
-  nodePorts = new Set([PORTS, ...[...text.matchAll(/require\(\s*'\.\/([A-Za-z0-9_-]+\.js)'\s*\)/g)].map((m) => `scripts/host/node/${m[1]}`)]);
-  return nodePorts;
+  const root = path.resolve(pluginRoot);
+  if (NODE_PORTS.has(root)) return NODE_PORTS.get(root);
+  const text = fs.existsSync(path.join(root, PORTS)) ? fs.readFileSync(path.join(root, PORTS), 'utf8') : '';
+  const set = new Set([PORTS, ...[...text.matchAll(/require\(\s*(['"])\.\/([A-Za-z0-9_-]+\.js)\1\s*\)/g)].map((m) => `scripts/host/node/${m[2]}`)]);
+  NODE_PORTS.set(root, set);
+  return set;
 }
 
 /** While relaxed: the shared factory or an adapter it requires directly. Never under the strict variable. */
@@ -131,9 +134,18 @@ function renameString(text, moves) {
  * From `{ "splits": { "<source>": ["<product>", …] } }` in the fold-moves records.
  * @returns {Map<string, string>}
  */
+// Cached per state of the folder, as readMoves is: the host-node check asks it once per library file.
+const SPLITS_CACHE = new Map();
 function readSplits(dir = MOVES_DIR) {
+  if (!fs.existsSync(dir)) return new Map();
+  const names = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
+  const key = `${path.resolve(dir)}|${names.map((n) => { const s = fs.statSync(path.join(dir, n)); return `${n}:${s.size}:${s.mtimeMs}`; }).join('|')}`;
+  if (!SPLITS_CACHE.has(key)) SPLITS_CACHE.set(key, resolveSplits(dir));
+  return SPLITS_CACHE.get(key);
+}
+
+function resolveSplits(dir) {
   const out = new Map();
-  if (!fs.existsSync(dir)) return out;
   const moves = readMoves(dir);
   for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
     for (const [source, products] of Object.entries(JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')).splits || {})) {

@@ -764,22 +764,30 @@ function pcfPlan(L, pairs) {
  * rewrite.
  * @returns {{ problems: string[], residue: object[], moves: Map<string,string>, files: object[], copies: [string, string][], copiesText: string }}
  */
-function planPcf(L, plan, touched, modelFiles) {
+function planPcf(L, plan, touched, modelFiles, { git = false } = {}) {
   const P = layout(L.pcfRoot);
   const problems = [];
   let copiesText = fs.readFileSync(L.copiesFile, 'utf8');
   const moves = new Map();
+  // copySets reads the rows with a pattern that allows any spacing; the rewrite is an exact replace, so a row written in another
+  // form (a line break inside the brackets, double quotes) would silently keep its old path. Refuse instead.
+  const swap = (from, to, what) => {
+    if (!copiesText.includes(from)) { problems.push(`scripts/validate-plugin-copies.js: ${what} is not written as ${from}, so the tool cannot rewrite it: write it in that form first`); return; }
+    copiesText = copiesText.replace(from, to);
+  };
   for (const p of plan) {
     if (p.subset) {
-      copiesText = copiesText.replace(`source: 'plugins/${L.plugin}/${p.from}'`, `source: 'plugins/${L.plugin}/${p.to}'`);
+      swap(`source: 'plugins/${L.plugin}/${p.from}'`, `source: 'plugins/${L.plugin}/${p.to}'`, `the subset entry of ${p.from}`);
       continue;
     }
-    copiesText = copiesText.replace(`['${p.from}', '${p.copy}']`, `['${p.to}', '${p.copyTo}']`);
+    swap(`['${p.from}', '${p.copy}']`, `['${p.to}', '${p.copyTo}']`, `the COPY_SETS row of ${p.from}`);
     const copyAbs = path.resolve(absOf(P, p.copy));
     const copyToAbs = path.resolve(absOf(P, p.copyTo));
     if (copyAbs === copyToAbs) continue;
     if (!fs.existsSync(copyAbs)) problems.push(`plugins/pcf/${p.copy} (the copy of ${p.from}) does not exist`);
     else if (fs.existsSync(copyToAbs)) problems.push(`plugins/pcf/${p.copyTo} exists already`);
+    // Asked before anything moves, as for the model-apps side: git mv of an untracked copy would fail half-way through the batch.
+    else if (git && !tracked(P, copyAbs)) problems.push(`plugins/pcf/${p.copy} is not tracked by git, so git mv cannot move it: add it first`);
     else moves.set(copyAbs, copyToAbs);
   }
   const { files, residue: left } = moves.size ? planRewrites(P, moves) : { files: [], residue: [] };
@@ -864,7 +872,7 @@ function moveBatch(L, pairs, { unit, dryRun = false, pcf = false, force = false,
   const unmoved = touchedCopies.filter((s) => !copied.some((c) => c.to === s));
   if (unmoved.length && !pcf) problems.push(`${unmoved.join(', ')}: copied into plugins/pcf and rewritten by this move: move with --pcf, so the copy follows in the same change`);
   for (const r of left.filter(blocks)) (force ? report : problems).push(`product code keeps a reference the tool cannot rewrite: ${r.file}:${r.line} (${r.module}): ${r.text}`);
-  const pcfSide = pcf && (copied.length || touchedCopies.length) ? planPcf(L, copied, touchedCopies, files) : null;
+  const pcfSide = pcf && (copied.length || touchedCopies.length) ? planPcf(L, copied, touchedCopies, files, { git }) : null;
   if (pcfSide) problems.push(...pcfSide.problems);
   const rewritten = files.filter((f) => f.after !== f.before).map((f) => posix(path.relative(L.repoRoot, f.to)));
   const listing = [...left, ...(pcfSide ? pcfSide.residue : [])].map((r) => `not rewritten${r.product ? r.code ? ' (product code)' : ' (product comment)' : ''}: ${r.file}:${r.line} (${r.module}${r.dynamic ? ', dynamic require' : ''}): ${r.text}`);

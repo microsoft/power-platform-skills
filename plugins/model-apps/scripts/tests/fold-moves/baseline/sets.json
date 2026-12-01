@@ -1,5 +1,189 @@
 {
   "builtins": {
+    "hooks/run-skill-posttool-validation.js": [
+      "child_process",
+      "path"
+    ],
+    "hooks/run-skill-pretool-telemetry.js": [
+      "crypto",
+      "fs",
+      "os",
+      "path"
+    ],
+    "hooks/run-user-prompt-telemetry.js": [
+      "fs",
+      "path"
+    ],
+    "hooks/validate-icon-imports.js": [
+      "fs",
+      "path"
+    ],
+    "hooks/validate-write-safety.js": [
+      "fs",
+      "os",
+      "path"
+    ],
+    "scripts/apps.js": [
+      "crypto"
+    ],
+    "scripts/build-model-app.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/capture-fixture.js": [
+      "child_process",
+      "fs",
+      "path"
+    ],
+    "scripts/check-griffel-styles.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/check-page-files.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/check-version.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/configuration-recovery.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/data-fix.js": [
+      "fs"
+    ],
+    "scripts/download-model-app.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/generate-page-manifest.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/genpage-base.js": [
+      "path"
+    ],
+    "scripts/genpage-plan-provenance.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/genpage-upload.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/genpage-worker-output.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/genpage.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/host/app-read-download.js": [
+      "buffer",
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/host/build-root-bases.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/host/bundle-engine.js": [
+      "crypto",
+      "fs",
+      "path",
+      "vm"
+    ],
+    "scripts/host/engine-build-host.js": [
+      "util"
+    ],
+    "scripts/host/injected-socket.js": [
+      "https"
+    ],
+    "scripts/host/node-command-run.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/host/node-transport.js": [
+      "buffer",
+      "http",
+      "https"
+    ],
+    "scripts/host/node/cancel.js": [
+      "events"
+    ],
+    "scripts/host/node/entropy.js": [
+      "crypto"
+    ],
+    "scripts/host/node/http.js": [
+      "http",
+      "https"
+    ],
+    "scripts/host/node/page-tree-swap.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/host/node/ports.js": [
+      "crypto"
+    ],
+    "scripts/host/node/records-install.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/host/node/records-reader.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/host/node/records-unguarded.js": [
+      "fs"
+    ],
+    "scripts/host/node/records.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/host/node/source-checks.js": [
+      "fs"
+    ],
+    "scripts/host/node/sources.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/host/node/staging.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/host/node/state-files.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/host/node/storage.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/host/node/workspace-upgrade.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/host/plan-request.js": [
+      "path"
+    ],
+    "scripts/host/teardown-records.js": [
+      "path"
+    ],
+    "scripts/launch-playwright-mcp.js": [
+      "os",
+      "path"
+    ],
     "scripts/lib/app-component-scope.js": [
       "buffer",
       "crypto"
@@ -344,9 +528,487 @@
     ],
     "scripts/lib/zip-read.js": [
       "zlib"
+    ],
+    "scripts/lint-app-spec.js": [
+      "path"
+    ],
+    "scripts/modelapps.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/plan-app-promotion.js": [
+      "fs"
+    ],
+    "scripts/preview-app.js": [
+      "path"
+    ],
+    "scripts/preview-form.js": [
+      "path"
+    ],
+    "scripts/promote-intent-pages.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/provision-entities.js": [
+      "path"
+    ],
+    "scripts/regenerate-verified-icons.js": [
+      "fs",
+      "os",
+      "path"
+    ],
+    "scripts/run-tests.js": [
+      "fs",
+      "os",
+      "path"
+    ],
+    "scripts/smoke-eval.js": [
+      "child_process",
+      "fs",
+      "os",
+      "path"
+    ],
+    "scripts/solution-settings.js": [
+      "crypto",
+      "fs",
+      "path",
+      "timers"
+    ],
+    "scripts/teardown-model-app.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/verify-model-app.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/write-app-spec-doc.js": [
+      "path"
+    ],
+    "scripts/write-page-plan.js": [
+      "fs",
+      "path"
     ]
   },
   "hardIo": {
+    "hooks/run-skill-posttool-validation.js": [
+      "child_process",
+      "fs"
+    ],
+    "hooks/run-skill-pretool-telemetry.js": [
+      "fs",
+      "os"
+    ],
+    "hooks/run-user-prompt-telemetry.js": [
+      "fs"
+    ],
+    "hooks/validate-icon-imports.js": [
+      "fs"
+    ],
+    "hooks/validate-write-safety.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/add-page-to-solution.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/ai-preflight.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/apps.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/build-model-app.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/capture-fixture.js": [
+      "child_process",
+      "fs"
+    ],
+    "scripts/check-auth.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/check-griffel-styles.js": [
+      "fs",
+      "vm",
+      "zlib"
+    ],
+    "scripts/check-page-files.js": [
+      "fs"
+    ],
+    "scripts/check-version.js": [
+      "child_process",
+      "fs"
+    ],
+    "scripts/configuration-recovery.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/connector.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/create-connection-reference.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/data-fix.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/dataverse-request.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/download-model-app.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/generate-page-manifest.js": [
+      "fs"
+    ],
+    "scripts/genpage-base.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/genpage-plan-provenance.js": [
+      "fs"
+    ],
+    "scripts/genpage-shared-check.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/genpage-upload.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/genpage-worker-output.js": [
+      "fs",
+      "vm",
+      "zlib"
+    ],
+    "scripts/genpage.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/get-lookup-metadata.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/app-read-download.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/app-teardown-plan.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/build-host-select.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/build-lease-ports.js": [
+      "async_hooks"
+    ],
+    "scripts/host/build-plan-host.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/build-root-bases.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/build-root-leases.js": [
+      "async_hooks"
+    ],
+    "scripts/host/build-root.js": [
+      "async_hooks"
+    ],
+    "scripts/host/build-write-parts.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/bundle-engine.js": [
+      "fs",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/download-read.js": [
+      "fs",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/engine-build-host.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/engine-build-parts.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/engine-node-core.js": [
+      "fs"
+    ],
+    "scripts/host/engine-node-host.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/injected-socket.js": [
+      "https"
+    ],
+    "scripts/host/node-command-run.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/node-transport.js": [
+      "http",
+      "https"
+    ],
+    "scripts/host/node/http.js": [
+      "http",
+      "https"
+    ],
+    "scripts/host/node/page-tree-swap.js": [
+      "fs"
+    ],
+    "scripts/host/node/ports.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/node/records-install.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/node/records-owner.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/node/records-reader.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/node/records-unguarded.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/node/records.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/node/source-checks.js": [
+      "fs"
+    ],
+    "scripts/host/node/sources.js": [
+      "fs"
+    ],
+    "scripts/host/node/staging.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/node/state-files.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/node/state-locks.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/node/storage.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/node/workspace-upgrade.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/plan-request.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/teardown-apply.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/teardown-records.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/launch-playwright-mcp.js": [
+      "child_process",
+      "fs",
+      "os"
+    ],
     "scripts/lib/app-component-scope.js": [
       "async_hooks",
       "child_process",
@@ -1124,6 +1786,192 @@
     ],
     "scripts/lib/zip-read.js": [
       "zlib"
+    ],
+    "scripts/lint-app-spec.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/list-command-states.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/list-connections.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/list-custom-apis.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/list-dataverse-operations.js": [
+      "fs"
+    ],
+    "scripts/list-languages.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/list-tables.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/modelapps.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/plan-app-promotion.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/preview-app.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/preview-form.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/promote-intent-pages.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "vm",
+      "zlib"
+    ],
+    "scripts/provision-entities.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/provision-solution.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/regenerate-verified-icons.js": [
+      "child_process",
+      "fs",
+      "os"
+    ],
+    "scripts/run-tests.js": [
+      "child_process",
+      "fs",
+      "os"
+    ],
+    "scripts/smoke-eval.js": [
+      "child_process",
+      "fs",
+      "os"
+    ],
+    "scripts/solution-settings.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/solutions.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/teardown-model-app.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/verify-model-app.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/write-app-spec-doc.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/write-page-plan.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
     ]
   },
   "cycleEdges": [
