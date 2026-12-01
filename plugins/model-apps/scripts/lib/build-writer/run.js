@@ -304,7 +304,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound) {
     : settleFeatureResult;
   run.settleStableResult = settleStableResult;
   // A stable lookup stops (create-completion-required, create-identity-*) before any read when the workspace copy at the id holds an
-  // edit the server has not seen, or an earlier attempt must be completed first (lib/creates-local.js assertCleanContinuation). That
+  // edit the server has not seen, or an earlier attempt must be completed first (engine/managed/creates-local.js assertCleanContinuation). That
   // stop is the item's refusal, reported under its code like every other plan refusal: nothing was fetched over, written or sent.
   const planStable = async (key, plan) => {
     try {

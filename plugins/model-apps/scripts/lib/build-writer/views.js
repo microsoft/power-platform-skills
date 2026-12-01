@@ -43,7 +43,7 @@ async function viewsPhase(callInputs, attemptState) {
   const { spec, provision, concurrency, bound } = callInputs;
   const { runner, result, sayViewLabel, preflightResolved, buildArtifact } = attemptState;
 
-  // 4. Views (independent -> parallel; a sealed engine build's stable creates take one at a time: lib/stable-create-lane.js).
+  // 4. Views (independent -> parallel; a sealed engine build's stable creates take one at a time: engine/managed/stable-create-lane.js).
   {
     const labelResolution = await resolveViewLabelsOrHalt(spec, provision, sayViewLabel, preflightResolved);
     // A declared view's filter values resolve through the same labels (a joined filter's on its joined table).

@@ -176,7 +176,7 @@ const committedRecord = (committed, kind, key) => (committed ? committed.records
  *   basePort  the build's own create port, which every request that is not a protected create goes to;
  *   fallback  the build's own managed-artifacts port, answered for a key that is not protected;
  * @param {Function|null} [runFeature] engine route only (today's caller passes nothing): the provision base's bound runner, which
- *   settle and recoverUndeclared run every attempt on; with a store it also gets `lane` (lib/stable-create-lane.js), loaded only then.
+ *   settle and recoverUndeclared run every attempt on; with a store it also gets `lane` (engine/managed/stable-create-lane.js), loaded only then.
  * @param {{run: Function}|null} [creationPort] engine route only: its creation port. A create is refused at plan without one (never pushed by the build's own SDK) and is made only on it (answered as `managedPort`, which the build hands the view and chart reconcilers as theirs).
  * @returns {null | { port, managed: { lookup, observe }, settle?, recoverUndeclared?, managedPort?, lane?, recordBinding, protects, identityFor }}
  *   null only when the spec declares no stable view or chart AND the store holds no pending view or chart attempt. Without a

@@ -4,24 +4,28 @@
 // pass-through's rethrow and its port probes, the build's reading of a transport error the port STAMPED (never dispatched, or its
 // answer begun), and a push read with `ownCreate: false` or reported as unpublished. Each one decides whether a create is sent, sent
 // again, or under which id, so its answers are recorded from the code before the fold (`node scripts/tests/helpers/create-gap-answers.js
-// <plugin root of a checkout at the fold's base>`, the old files' paths below) and the test compares today's modules to that record.
+// <plugin root of a checkout at the fold's base>`, each module at its path there) and the test compares today's modules to that record.
 //
 //   node scripts/tests/helpers/create-gap-answers.js <pluginRoot>   → the answers as JSON on stdout
 const fs = require('node:fs');
 const path = require('node:path');
 const D = require('../../../engine/tests/helpers/create-decisions-vectors.js');
 const P = require('../../../engine/tests/helpers/push-outcome-vectors.js');
+const fold = require('./fold-switch.js');
 
-// Each module by the first of its homes that exists under the root: its path before the fold, then today's.
+// Each module by its home today, or else by the path it had before the fold moved it (scripts/tests/fold-moves/*.json): a root at
+// the fold's base holds the old file. The pass-through and push-outcome keep their library path (each split, its binding stayed).
 const HOMES = {
-  identity: ['scripts/lib/creates-identity.js', 'engine/contract/creates-identity.js'],
-  passthrough: ['scripts/lib/creates-passthrough.js'],
-  unanswered: ['scripts/lib/unanswered-create.js', 'engine/transport/unanswered-create.js'],
-  evidence: ['engine/transport/answer-evidence.js'],
-  pushOutcome: ['scripts/lib/push-outcome.js'],
+  identity: 'engine/contract/creates-identity.js',
+  passthrough: 'scripts/lib/creates-passthrough.js',
+  unanswered: 'engine/transport/unanswered-create.js',
+  evidence: 'engine/transport/answer-evidence.js',
+  pushOutcome: 'scripts/lib/push-outcome.js',
 };
+const homesOf = (home) => [home, ...[...fold.readMoves()].filter(([, to]) => to === home).map(([before]) => before)];
 function modulesUnder(root) {
-  return Object.fromEntries(Object.entries(HOMES).map(([name, homes]) => {
+  return Object.fromEntries(Object.entries(HOMES).map(([name, today]) => {
+    const homes = homesOf(today);
     const home = homes.find((h) => fs.existsSync(path.join(root, h)));
     if (!home) throw new Error(`${name}: none of ${homes.join(', ')} under ${root}`);
     return [name, require(path.join(root, home))];
