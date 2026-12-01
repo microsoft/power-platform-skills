@@ -10,7 +10,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~16,000 |
-| Library | `scripts/lib/**` | 220 | ~81,500 |
+| Library | `scripts/lib/**` | 273 | ~83,100 |
 | Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 341 | ~75,700 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
@@ -24,8 +24,8 @@ orchestration still lives in entry scripts rather than in the library.
 |---|---:|---:|
 | App Spec contract: validate, lint, shape, input checks | 12 | ~680 |
 | Intent compile and pure layout rules | 17 | ~970 |
-| Build orchestration and data model | 22 | ~21,800 |
-| Declared and managed reconcile, stable creates | 42 | ~26,800 |
+| Build orchestration and data model | 21 | ~10,900 |
+| Declared and managed reconcile, stable creates | 43 | ~26,800 |
 | Verify, download, teardown and read-only operations | 8 | ~7,700 |
 | Transport: HTTP, retry, throttling, auth, compiler | 12 | ~1,600 |
 | Local state: workspace records, leases, file safety | 24 | ~4,800 |
@@ -33,7 +33,7 @@ orchestration still lives in entry scripts rather than in the library.
 | Previews and document rendering | 0 | ~0 |
 | CLI, process and host plumbing | 7 | ~1,400 |
 | Telemetry (scripts/lib/telemetry/, a copy of the repository's shared library plus routing) | 19 | ~2,300 |
-| Not yet classified | 49 | ~8,700 |
+| Not yet classified | 102 | ~21,200 |
 
 Buckets are assigned by module name in the generator; a module that matches none is listed as not yet
 classified.
@@ -88,12 +88,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/lib/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 57 of 673
+- Modules whose require closure reaches the SDK: 71 of 727
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 15 modules, 20 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 441 of 673.
+- Modules whose require closure reaches no hard I/O built-in: 455 of 727.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 

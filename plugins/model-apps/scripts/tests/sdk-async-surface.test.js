@@ -702,16 +702,23 @@ test('the real vendored bundle agrees with ASYNC_SDK_METHODS (no drift in either
 // the end-to-end path the CI test uses: production source in, findings out.
 test('MUTATION: dropping an await in real plugin source is caught', () => {
   const fsx = require('node:fs');
-  const target = path.join(SCRIPTS_DIR, 'lib', 'sdk-build.js');
-  const src = fsx.readFileSync(target, 'utf8');
-  // Find a genuine awaited call on the guarded surface and remove just the `await`.
-  const m = new RegExp(`await\\s+(\\w+)\\.(${ASYNC_SDK_METHODS.join('|')})\\(`).exec(src);
-  assert.ok(m, 'expected at least one awaited generic-surface call in sdk-build.js');
-  const mutated = src.slice(0, m.index) + src.slice(m.index + 'await '.length);
-  const hits = findUnawaitedCalls(mutated).filter((h) => h.kind === 'call');
-  assert.ok(hits.length > 0, 'removing an await must produce a finding');
-  // And the unmutated file is clean, so the finding came from the mutation and not from noise.
-  assert.deepStrictEqual(findUnawaitedCalls(src).filter((h) => h.kind === 'call'), []);
+  // The build writer was lib/sdk-build.js alone; it is now that facade and the parts it was cut into (lib/build-writer/). Mutate the
+  // first guarded call in EVERY writer file that has one, so the path is pinned on each part's own source, not on one file only.
+  const { writerFiles } = require('./helpers/fresh-writer.js');
+  let mutatedFiles = 0;
+  for (const target of writerFiles()) {
+    const src = fsx.readFileSync(target, 'utf8');
+    // Every unmutated writer file is clean (the whole writer, as the one file was), so a finding below came from the mutation and not from noise.
+    assert.deepStrictEqual(findUnawaitedCalls(src).filter((h) => h.kind === 'call'), [], path.basename(target));
+    // Find a genuine awaited call on the guarded surface and remove just the `await`.
+    const m = new RegExp(`await\\s+(\\w+)\\.(${ASYNC_SDK_METHODS.join('|')})\\(`).exec(src);
+    if (!m) continue;
+    mutatedFiles += 1;
+    const mutated = src.slice(0, m.index) + src.slice(m.index + 'await '.length);
+    const hits = findUnawaitedCalls(mutated).filter((h) => h.kind === 'call');
+    assert.ok(hits.length > 0, `removing an await in ${path.basename(target)} must produce a finding`);
+  }
+  assert.ok(mutatedFiles > 0, 'expected at least one awaited generic-surface call in the build writer');
 });
 
 test('an unparseable file is REPORTED, never silently skipped', () => {

@@ -326,11 +326,11 @@ test('an isolated workspace whose dry create cannot be bound is not registered, 
   });
 });
 
-// The build body opens its dashboard workspace scope in sdk-build.js. A scope there names a declared create target only through
+// The build body opens its dashboard workspace scope in the build writer (lib/sdk-build.js and its parts, lib/build-writer/). A scope there names a declared create target only through
 // declaredScope (lib/dashboard-recovery-workspace.js), and its publisher is handed only the four members of the face its
 // selection answers (publisherOf), never the face itself: the publisher must never be handed `dry`.
 test('a workspace scope the build body opens names a declared create target only through declaredScope, and its publisher is handed only the four members', () => {
-  const body = fs.readFileSync(path.join(__dirname, '..', 'lib', 'sdk-build.js'), 'utf8');
+  const body = require('./helpers/fresh-writer.js').writerSource().text;
   const scopes = [...body.matchAll(/boundCoordinator\(\s*[\w.]+\s*,\s*(declaredScope\(\s*)?(\{[^}]*\})/g)];
   assert.ok(scopes.length > 0, 'the dashboard scope is still opened through boundCoordinator');
   assert.deepEqual(scopes.filter((m) => !m[1] && /\btarget\b/.test(m[2])).map((m) => m[2]), [], 'a scope names its target only through declaredScope');

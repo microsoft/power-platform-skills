@@ -24,11 +24,13 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const fs = require('node:fs');
+const { writerSource } = require('./helpers/fresh-writer.js');
 
 test('the build engine never reads an artifact kind it does not also fetch or create', () => {
   // A kind that is only ever READ from the workspace is, by construction, reading a cache entry it
   // did not put there — a copy of unknown age from an earlier run.
-  const src = fs.readFileSync(path.resolve(__dirname, '..', 'lib', 'sdk-build.js'), 'utf8');
+  // The engine is the build writer: the facade and the parts it was cut into (lib/build-writer/).
+  const src = writerSource().text;
   const reads = [...src.matchAll(/provision\.getArtifact\(\s*'(\w+)'/g)].map((m) => m[1]);
   assert.ok(reads.length > 0, 'the scan found the getArtifact reads it is meant to guard');
 
@@ -77,7 +79,7 @@ test('the build engine never PUSHES an artifact kind it does not also fetch or c
   // reads before fetching is NOT caught if any other code in the file fetches that same kind, and
   // a fully dynamic `pushArtifact(type, id)` is invisible to it. It is a cheap tripwire for the
   // obvious regression, not a proof of the invariant.
-  const src = fs.readFileSync(path.resolve(__dirname, '..', 'lib', 'sdk-build.js'), 'utf8');
+  const src = writerSource().text;
   const pushes = [...src.matchAll(/provision\.pushArtifact\(\s*'(\w+)'/g)].map((m) => m[1]);
   assert.ok(pushes.length > 0, 'the scan found the pushArtifact calls it is meant to guard');
 

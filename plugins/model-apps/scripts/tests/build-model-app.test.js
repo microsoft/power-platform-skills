@@ -4090,7 +4090,9 @@ test('main changed-only full-fast-noop cycle uses the real flow', async () => {
   } };
   // Only transport/SDK construction is fake: main, buildModelApp, engine, verifier, flow and snapshot
   // store remain real. Loading the engine with the page-backend seam avoids replacing the build with a stub.
-  const engine = loadCli(path.join(scriptsDir, 'lib', 'sdk-build.js'), { requires: { './genpage-sdk.js': genpageModule } }).exports;
+  // The writer binds the backend factory where the pages phase lives (lib/build-writer/pages.js), so the stand-in is installed at the backend's
+  // own module and the whole writer is loaded again over it.
+  const engine = require('./helpers/fresh-writer.js').loadWriterFresh(undefined, { stubs: { [require.resolve('../lib/genpage-sdk.js')]: genpageModule } });
   const previousPath = process.env.PATH;
   process.env.PATH = path.dirname(process.execPath);
   const assertCleaned = () => {

@@ -42,6 +42,7 @@
     "scripts/teardown-model-app.js"
   ],
   "constants": [
+    "scripts/host/ambient-context.js",
     "scripts/host/node-command-run.js",
     "scripts/host/node-transport.js",
     "scripts/host/node/clock.js",

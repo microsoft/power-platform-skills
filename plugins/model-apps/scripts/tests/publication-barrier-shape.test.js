@@ -28,11 +28,13 @@ const methods = (o) => Object.fromEntries(Object.getOwnPropertyNames(o).filter((
 
 test('the barrier\'s methods, its port\'s and a pin\'s keep the names and arities they had before a gate could be bound', () => {
   const barrier = createPublicationBarrier();
-  const { withholdAll, ...own } = methods(barrier);
+  const { withholdAll, sendPermitFacets, ...own } = methods(barrier);
   assert.deepEqual(own, BARRIER);
   // One member added since: a barrier bound before a later read of the managed store fails is widened to withhold everything
   // (teardown-model-app.js), with the same validated label createWithholdAllBarrier takes.
   assert.deepEqual(withholdAll, ['withholdAll', 1], 'a member added to the barrier');
+  // And one more: withSendPermit's explicit form, the permit as a facet of a run's view instead of an ambient scope.
+  assert.deepEqual(sendPermitFacets, ['sendPermitFacets', 0], 'a member added to the barrier');
   const { watch, cutFor, ordinaryHold, ...port } = methods(barrier.publishScreen());
   assert.deepEqual(port, PORT);
   assert.deepEqual(watch, ['watch', 1], 'a member added to the port');

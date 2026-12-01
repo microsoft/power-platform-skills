@@ -26,6 +26,17 @@
 //     never pays for a different one added, and a file not in the baseline may bring none. A split, recorded with its products
 //     ({ "splits": { "<source>": ["<product>", …] } } in its unit's fold-moves record), carries its source's findings to those
 //     products only.
+//   - a module cut into parts in a folder of their own, its old file staying as the facade that re-exports them (FOLD_SPLITS:
+//     scripts/lib/sdk-build.js into scripts/lib/build-writer/), is no move either: the old file still runs. An operation that ran the
+//     old file now runs its parts, and takes data from them that was the old file's own; op-closure-baseline.js comparison passes a part
+//     as carried by the split when the operation's recorded closure holds the file it was cut from. relaxed() only, like one-route.
+//     Likewise, relaxed() only: a presence ratchet (architecture.js `presence`: ambient-use, leaf-aliases) carries a part's new key
+//     when the same key naming the cut file is in its baseline (architecture.js splitCarried); the create-kinds register
+//     (engine/tests/create-kinds-register.test.js) counts the parts' calls under the cut file, so their sum must equal its sites;
+//     a route oracle reach marker that names a part matches a recorded frame of the cut file with the same function
+//     (helpers/build-reach.js sameFrame).
+//     The cut is also recorded as a split in scripts/tests/fold-moves/U03.json, so the relaxed sets (architecture.js
+//     foldSetFindings) carry the file's findings to its parts and a recording's provenance folds both to '<split:…>'.
 //
 // Every relaxation above follows relaxed(): MODEL_APPS_FOLD_STRICT=1 turns ALL of them off (no move applied to a baseline, no
 // provenance folded, no Node port allowed), so the strict run is the check of a state the fold may ship.
@@ -42,6 +53,16 @@ const path = require('node:path');
 const FOLD_IN_PROGRESS = true;
 const STRICT_ENV = 'MODEL_APPS_FOLD_STRICT';
 const MOVES_DIR = path.resolve(__dirname, '..', 'fold-moves');
+
+// [the file a module was cut from, the parts it was cut into]. Read by foldSplitOrigin.
+const FOLD_SPLITS = Object.freeze([['scripts/lib/sdk-build.js', /^scripts\/lib\/build-writer\/[^/]+\.js$/]]);
+
+/** While folding: the file a module (plugin-relative) was cut out of, when it is a part of a FOLD_SPLITS cut; else null. */
+function foldSplitOrigin(rel, folding = relaxed()) {
+  if (!folding) return null;
+  const split = FOLD_SPLITS.find(([, parts]) => parts.test(rel));
+  return split ? split[0] : null;
+}
 
 /** True when an improvement may pass without its baseline being lowered, and the generated-file drift tests are skipped. */
 function relaxed(env = process.env) {
@@ -214,4 +235,4 @@ function baselineOf(value, env = process.env) {
   return relaxed(env) ? renameDeep(value) : value;
 }
 
-module.exports = { FOLD_IN_PROGRESS, STRICT_ENV, MOVES_DIR, PORTS, relaxed, strictEnv, foldNodePorts, isFoldNodePort, driftSkip, readMoves, readSplits, renameString, renameDeep, baselineOf, foldProvenance, renameProvenance, foldRecording };
+module.exports = { FOLD_IN_PROGRESS, STRICT_ENV, MOVES_DIR, PORTS, relaxed, strictEnv, foldNodePorts, isFoldNodePort, foldSplitOrigin, driftSkip, readMoves, readSplits, renameString, renameDeep, baselineOf, foldProvenance, renameProvenance, foldRecording };

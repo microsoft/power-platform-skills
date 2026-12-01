@@ -328,8 +328,8 @@ test('build: the caller\'s TypeScript provider reaches the page backend the buil
   const stop = Object.assign(new Error('stop after the backend is made'), { code: 'test-stop' });
   try {
     require.cache[backendPath].exports = { ...realExports, makeGenpageSdk: (env, options) => { seen.push(options); throw stop; } };
-    delete require.cache[sdkBuildPath];
-    const fresh = require('../lib/sdk-build.js');
+    // The factory is bound where the pages phase lives (lib/build-writer/pages.js), at load: the whole writer is loaded again over the stand-in.
+    const fresh = require('./helpers/fresh-writer.js').loadWriterFresh(sdkBuildPath);
     const ts = loadVendoredTypeScript();
     for (const typescript of [ts, () => ts, undefined]) {
       const { sdk } = world([]);
@@ -338,7 +338,6 @@ test('build: the caller\'s TypeScript provider reaches the page backend the buil
     }
   } finally {
     require.cache[backendPath].exports = realExports;
-    delete require.cache[sdkBuildPath];
   }
   assert.strictEqual(seen.length, 3);
   assert.strictEqual(typeof seen[0].typescript, 'object', 'the namespace, as given');

@@ -51,8 +51,10 @@ test('today\'s route makes its protected hookup in one place, and only the engin
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
   const modules = productionModules();
   const calls = modules.filter(([, text]) => /protectedConfigurationFor\(/.test(text)).map(([file, text]) => [file, text.match(/protectedConfigurationFor\(/g).length]);
-  const sdkBuild = calls.find(([file]) => file === 'scripts/lib/sdk-build.js');
-  assert.deepEqual(sdkBuild, ['scripts/lib/sdk-build.js', 1], 'the build asks for its hookup once');
+  // The build writer is lib/sdk-build.js and the parts it was cut into (lib/build-writer/): across all of it, the hookup is asked for
+  // once, by the run's feature state.
+  const writer = calls.filter(([file]) => file === 'scripts/lib/sdk-build.js' || file.startsWith('scripts/lib/build-writer/'));
+  assert.deepEqual(writer, [['scripts/lib/build-writer/run-feature-state.js', 1]], 'the build asks for its hookup once');
   // The parts reach only through `require('./engine-build-parts.js')`, which only the engine host's `make` writes; with the build
   // command's one selection edge cut, nothing on today's route reaches that module, so a member the parts add reaches no build that
   // runs as today.
@@ -66,7 +68,7 @@ test('today\'s route makes its protected hookup in one place, and only the engin
   // The root's own modules name the hookup maker only as the terminal part's member, which reaches no route (above).
   const root = ['scripts/host/build-root.js', 'scripts/host/build-protected-hookup.js'];
   for (const [file] of calls) {
-    assert.ok(['scripts/lib/sdk-build.js', 'scripts/lib/managed-create-context.js', 'scripts/host/engine-build-parts.js', ...root].includes(file), `${file} asks for a protected hookup`);
+    assert.ok(['scripts/lib/build-writer/run-feature-state.js', 'scripts/lib/managed-create-context.js', 'scripts/host/engine-build-parts.js', ...root].includes(file), `${file} asks for a protected hookup`);
   }
 });
 
