@@ -536,6 +536,41 @@
       }
     ]
   },
+  "pin/post-cut-off": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "POST",
+      "accounts",
+      "--body",
+      "{\"name\":\"A\"}"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Request failed: Connection closed before the response completed — the server had already answered 201, so this POST may have been applied; it was not re-sent. Check the result before running it again.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "dataverseRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com|accounts",
+        "headers": {},
+        "body": "{\"name\":\"A\"}"
+      },
+      {
+        "via": "makeRequest",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/accounts",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer page-pin-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"name\":\"A\"}"
+      }
+    ]
+  },
   "pin/post-inline-headers": {
     "argv": [
       "https://contoso.crm.dynamics.com",

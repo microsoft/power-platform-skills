@@ -24,51 +24,13 @@ const ARGV_IDS = path.join(HELPERS, 'page-pin-argv-preload.js');
 const DATA_FIX_ORG = path.join(HELPERS, 'data-fix-org-preload.js');
 const DATA_FIX = path.resolve(__dirname, '..', 'data-fix.js');
 const { ENV } = reads;
-const APP = '11111111-1111-4111-8111-111111111111';
-const PAGE = '22222222-2222-4222-8222-222222222222';
-const PAGE2 = '33333333-3333-4333-8333-333333333333';
-const REF = '44444444-4444-4444-8444-444444444444';
+const pinCases = require('./helpers/page-pin-cases.js');
 
 // --- add-page-to-solution.js and dataverse-request.js over the scripted org --------------------------------------------------
-const scripted = (script, id, argv, answers, extra = {}) => ({ script, id, argv, preloads: [PIN_ORG], env: { PAGE_PIN_ORG: JSON.stringify({ answers }) }, ...extra });
-const typeOf = (logicalName, code) => ({ method: 'GET', pathIncludes: `EntityDefinitions(LogicalName='${logicalName}')`, status: 200, body: { ObjectTypeCode: code } });
-const refRow = { method: 'GET', pathIncludes: "connectionreferencelogicalname eq 'contoso_ref'", status: 200, body: { value: [{ connectionreferenceid: REF }] } };
-const added = { method: 'POST', pathIncludes: 'AddSolutionComponent', status: 200, body: { id: '55555555-5555-4555-8555-555555555555' } };
-const PACKAGED = [typeOf('uxagentproject', 10200), typeOf('connectionreference', 10300), refRow, added];
-function addPageCases() {
-  const s = 'add-page-to-solution.js';
-  return [
-    scripted(s, 'pin/app-pages-refs', [ENV, 'ContosoCore', APP, '--page-ids', `${PAGE},${PAGE2.toUpperCase()},${PAGE}`, '--connection-refs', 'contoso_ref'], PACKAGED),
-    scripted(s, 'pin/pages-only', [ENV, 'ContosoCore', '--page-ids', PAGE], PACKAGED),
-    scripted(s, 'pin/app-only', [ENV, 'ContosoCore', APP], PACKAGED),
-    scripted(s, 'pin/refs-only-not-found', [ENV, 'ContosoCore', '--connection-refs', 'contoso_missing'], PACKAGED),
-    scripted(s, 'pin/ref-id-not-guid', [ENV, 'ContosoCore', '--connection-refs', 'contoso_ref'], [typeOf('connectionreference', 10300), { ...refRow, body: { value: [{ connectionreferenceid: 42 }] } }]),
-    scripted(s, 'pin/type-unresolved', [ENV, 'ContosoCore', '--page-ids', PAGE], [{ ...typeOf('uxagentproject', 0), body: { ObjectTypeCode: 'x' } }]),
-    scripted(s, 'pin/add-refused-403', [ENV, 'ContosoCore', APP, '--page-ids', PAGE], [typeOf('uxagentproject', 10200), { ...added, status: 403, body: { error: { code: '0x80040220', message: 'Principal user is missing prvWriteSolution privilege.' } } }]),
-    scripted(s, 'pin/add-no-answer', [ENV, 'ContosoCore', APP], [{ method: 'POST', pathIncludes: 'AddSolutionComponent', error: 'socket hang up' }]),
-    // `contract/nothing-to-add` (no app, no flag) gets the usage text; an empty id list is what reaches "Nothing to add".
-    scripted(s, 'pin/nothing-to-add', [ENV, 'ContosoCore', '--page-ids', ','], PACKAGED),
-    scripted(s, 'pin/no-token', [ENV, 'ContosoCore', APP], PACKAGED, { env: { PAGE_PIN_ORG: JSON.stringify({ answers: PACKAGED, noToken: true }) } }),
-  ];
-}
-function requestCases() {
-  const s = 'dataverse-request.js';
-  const created = { method: 'POST', pathIncludes: 'accounts', status: 204, body: null, headers: { 'odata-entityid': `${ENV}/api/data/v9.2/accounts(${PAGE})` } };
-  return [
-    scripted(s, 'pin/post-inline-headers', [ENV, 'post', 'accounts', '--body', '{"name":"A"}', '--include-headers', '--timeout', '5000'], [created]),
-    scripted(s, 'pin/patch-refused-412', [ENV, 'PATCH', `accounts(${PAGE})`, '--body', '{"name":"B"}'], [{ method: 'PATCH', status: 412, body: { error: { code: '0x80060882', message: 'The version of the existing record does not match the RowVersion property provided.' } } }]),
-    scripted(s, 'pin/delete', [ENV, 'DELETE', `accounts(${PAGE})`], [{ method: 'DELETE', status: 204, body: null }]),
-    scripted(s, 'pin/path-escapes-root', [ENV, 'GET', '..%2Fv9.0%2FWhoAmI'], []),
-    scripted(s, 'pin/path-escapes-plain', [ENV, 'GET', '../../XRMServices/2011/Organization.svc'], []),
-    scripted(s, 'pin/post-no-answer', [ENV, 'POST', 'accounts', '--body', '{"name":"A"}'], [{ method: 'POST', error: 'socket hang up' }]),
-    scripted(s, 'pin/get-no-answer', [ENV, 'GET', 'WhoAmI'], [{ method: 'GET', error: 'socket hang up' }]),
-    scripted(s, 'pin/no-token', [ENV, 'GET', 'WhoAmI'], [], { env: { PAGE_PIN_ORG: JSON.stringify({ answers: [], noToken: true }) } }),
-    // The contract case with a bad method runs with no token and stops there; with one it reaches what the method does.
-    scripted(s, 'pin/bad-method', [ENV, 'FETCH', 'WhoAmI'], [{ status: 200, body: { UserId: PAGE } }]),
-    scripted(s, 'pin/bad-env-with-path', ['https://contoso.crm.dynamics.com/api', 'GET', 'WhoAmI'], []),
-  ];
-}
-
+// The command lines and answers are data in helpers/page-pin-cases.js, which the bare-V8 proof of the two operations runs too.
+const scripted = (script) => ({ id, argv, answers, noToken }) => ({ script, id, argv, preloads: [PIN_ORG], env: { PAGE_PIN_ORG: JSON.stringify(noToken ? { answers, noToken } : { answers }) } });
+const addPageCases = () => pinCases.addPageCases().map(scripted('add-page-to-solution.js'));
+const requestCases = () => pinCases.requestCases().map(scripted('dataverse-request.js'));
 // --- genpage-upload.js past the checks its contract cases stop before ---------------------------------------------------------
 // The shared contract cases run with no token, so `bad-page-id` stops at the app-name read and the missing prompt / agent-message
 // cases at the data-source read; `fake/refused-403` refuses every request, so it stops at the first read. These run the same

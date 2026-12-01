@@ -16,14 +16,21 @@
 //                   out its own client and never reaches a wire request.
 //   makeRequest     AFTER the fake, `auth.makeRequest` (what the Node socket of a fake transport calls at request time).
 //   dataverseRequest AFTER the fake, `auth.dataverseRequest` (scripts take it at load, which is after this preload).
-// A request made from inside a recorded `client` request is the same request one layer down, so it is not recorded twice.
+// One request is recorded once, at the lowest layer that saw it: a `makeRequest` call made while a recorded `client` request runs is
+// that request one layer down, and so is a `client` request made while a recorded `http` call runs — that call's entry is then
+// replaced by the first `client` request beneath it, which carries the wire headers (a retry beneath the same call is one more
+// `client` entry). "While it runs" is the call's whole asynchronous life, not its first synchronous turn: each layer runs its inner
+// call in an AsyncLocalStorage context, which follows every await beneath it, so a token read or a backoff before the request is
+// sent cannot let it be recorded again.
 // GUIDs are replaced by `<guid-N>` in order of first appearance, because the fakes mint row ids at random (randomUUID).
 const fs = require('node:fs');
+const { AsyncLocalStorage } = require('node:async_hooks');
 const path = require('node:path');
 
 const LIB = path.resolve(__dirname, '..', '..', 'lib');
 const log = [];
-let inClient = 0;
+// What the call being recorded is: { client: true } beneath a client request; { http: entry index, lowered } beneath an http call.
+const layer = new AsyncLocalStorage();
 
 const text = (body) => {
   if (body === undefined || body === null) return null;
@@ -42,13 +49,14 @@ client.createAzHttpClient = (origin, deps = {}) => {
   return realCreate(origin, {
     ...deps,
     request: (req) => {
-      log.push(entry('client', req));
-      inClient += 1;
-      try {
-        return inner(req);
-      } finally {
-        inClient -= 1;
+      const above = layer.getStore();
+      if (above && above.http !== undefined && !above.lowered) {
+        log[above.http] = entry('client', req);
+        above.lowered = true;
+      } else {
+        log.push(entry('client', req));
       }
+      return layer.run({ client: true }, () => inner(req));
     },
   });
 };
@@ -70,7 +78,7 @@ client.createAzHttpClient = (...args) => {
       return function recorded(url, ...rest) {
         const options = BODILESS.has(key) ? rest[0] : rest[1];
         log.push({ via: 'http', method: methodOf(key), url: String(url), headers: headersOf(options && options.headers), body: BODILESS.has(key) ? null : text(rest[0]) });
-        return value.apply(target, [url, ...rest]);
+        return layer.run({ http: log.length - 1, lowered: false }, () => value.apply(target, [url, ...rest]));
       };
     },
   });
@@ -79,7 +87,8 @@ client.createAzHttpClient = (...args) => {
 const auth = require(path.join(LIB, 'dataverse-auth.js'));
 const realMake = auth.makeRequest;
 auth.makeRequest = (req) => {
-  if (!inClient) log.push(entry('makeRequest', req));
+  const above = layer.getStore();
+  if (!(above && above.client)) log.push(entry('makeRequest', req));
   return realMake(req);
 };
 const realDataverse = auth.dataverseRequest;
