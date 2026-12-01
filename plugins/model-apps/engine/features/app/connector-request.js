@@ -13,7 +13,8 @@ const FORMS = Object.freeze(['operations', 'operation', 'table']);
 const SOURCES = Object.freeze(['sdk', 'pac']);
 
 const CONNECTOR_PREFIX = '/providers/Microsoft.PowerApps/apis/';
-// A connector's short name as the SDK accepts it (api/ConnectivityApi.ts connectorShortName), and `.`/`..` are never one: the name becomes a path
+// A connector's short name: 1–128 letters, digits, `_`, `.` or `-` (the same rule the maker SDK applies before it asks about a
+// connector), and `.`/`..` are never one: the name becomes a path
 // segment of a URL, and a dot segment would be resolved away by any HTTP stack, naming another resource of the same host.
 const CONNECTOR_NAME = /^[A-Za-z0-9_.-]{1,128}$/;
 // A connection id as the plugin meets them — 32 hex digits, a GUID, `shared-<connector>-<guid>` or a full resource path — and nothing a
