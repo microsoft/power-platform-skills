@@ -4,23 +4,32 @@
 // The workspace-state modules are split: their logic (scripts/lib/state/*.js, bound for engine/state/) takes its I/O as ports, and the
 // module at the old library path binds that logic to the ports made here, so every caller keeps the API it had. As each caller is made
 // to take its ports from its own caller, it stops requiring its module's binding, and this factory is left to the entry scripts and the
-// Node composition (scripts/host/) alone.
+// Node composition (scripts/host/).
 //
 // Minimal on purpose: only the ports the split state modules use. Each is the Node adapter of the engine port of that name, except
 // `files` (state-files.js) and `locks` (state-locks.js), today's file and lock calls behind one object each until the state is
-// switched to the `records` port.
+// switched to the `records` port, and:
+//   - `hash`: `sha256Hex(text | bytes)`, lib/hash.js (node:crypto). The logic falls back to the engine's own SHA-256 where a host gives none,
+//     but on Node that is several times slower on a page-sized text (genpage-base.js pageHash), and the digest is the same
+//     (scripts/tests/hash-engine-parity.test.js);
+//   - `scrub`: the text a state module is about to hand to ANY store, with every access token this process obtained taken out
+//     (lib/output-redaction.js redactOutput, the same scrub lib/safe-fs.js and writeFileAtomic apply to what they write). The logic
+//     calls it before the store sees the text, so every store keeps the same scrubbed bytes; the Node writers scrubbing again changes
+//     nothing (a scrubbed text holds no token).
 //
 // The clock reads `Date.now()` at call time rather than taking the function once (createNodeClock's default), and the entropy calls
 // `crypto.randomUUID()` through the module object: tests replace both (mock timers; a stubbed id), and a reference taken at load
-// would no longer see the replacement the modules saw before they were split.
+// would no longer see the replacement the modules saw before they were split. The scrub is looked up at call time for the same reason.
 const crypto = require('node:crypto');
+const { sha256 } = require('../../lib/hash.js');
 const { createNodeClock } = require('./clock.js');
 const { createNodeUrl } = require('./url.js');
 const { createNodeStateFiles } = require('./state-files.js');
 const { createNodeStateLocks } = require('./state-locks.js');
 
 /**
- * @param {{ fs?: object }} [options] `fs`: a caller's own fs-shaped object for the `files` port (tests)
+ * @param {{ fs?: object | null }} [options] `fs`: a caller's own fs-shaped object for the `files` port (tests); taken whenever it is
+ *   given, `null` included (state-files.js)
  */
 function nodePorts({ fs } = {}) {
   return Object.freeze({
@@ -33,6 +42,8 @@ function nodePorts({ fs } = {}) {
       },
     }),
     url: createNodeUrl(),
+    hash: Object.freeze({ sha256Hex: (data) => sha256(data) }),
+    scrub: (text) => require('../../lib/output-redaction.js').redactOutput(text),
     files: createNodeStateFiles({ fs }),
     locks: createNodeStateLocks(),
   });

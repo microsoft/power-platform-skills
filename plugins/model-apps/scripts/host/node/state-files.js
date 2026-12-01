@@ -14,13 +14,41 @@
 // that captured the function at load would bypass them. The helpers are required lazily for the same reason, and because
 // apply-snapshot-store.js is itself bound through these ports, so a load-time require would be a cycle.
 //
-// `fs` (optional) is a caller's own fs-shaped object (page-turn-store.js accepts one for tests); it replaces `node:fs` for the
-// members that read or write, as the module used it before.
+// A CALLER'S OWN `fs` (page-turn-store.js and build-journal.js accept one, for tests) replaces `node:fs` for EVERY member that touches
+// a file, and is taken whenever it is given at all — `null` included, which then fails as the modules failed before the split
+// (`Cannot read properties of null`), instead of quietly falling back to the real disk. One operation never inspects one store and
+// writes another: a member whose Node helper cannot take a caller's `fs` (the atomic write and its compare-and-set, which rename
+// through `node:fs`; the app-source resolver) refuses, rather than reaching the real disk for that one step.
 const nodeFs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
+
+// What the modules' `version` is: the SHA-256 of the record's bytes, as the engine's `records` port spells a version (an opaque string).
+// Two equal texts are one version, which is all a read-merge-write needs: a merge onto the same text gives the same result.
+const versionOf = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 
 function createNodeStateFiles({ fs: customFs } = {}) {
-  const fs = () => customFs || nodeFs;
+  const own = customFs !== undefined;
+  const fs = () => (own ? customFs : nodeFs);
+  // safe-fs.js reads `opts.fs` with `||`, so a `null` handed on would write to the real disk; it fails here instead, as a read does.
+  const ownFs = () => {
+    if (customFs === null || typeof customFs !== 'object') throw new TypeError(`Cannot read properties of ${customFs} (the files port was given ${customFs} as its fs)`);
+    return customFs;
+  };
+  const withFs = (options) => (own ? { ...options, fs: ownFs() } : options);
+  const refuse = (member) => () => {
+    throw Object.assign(new TypeError(`files.${member} cannot run on a caller's own fs: its Node helper writes through node:fs, so the operation would reach two stores`), { code: 'PORT_UNSUPPORTED' });
+  };
+  function readVersioned(file) {
+    let bytes;
+    try {
+      bytes = fs().readFileSync(file);
+    } catch (e) {
+      if (e && e.code === 'ENOENT') return null;
+      throw e;
+    }
+    return { text: bytes.toString('utf8'), version: versionOf(bytes) };
+  }
   return Object.freeze({
     // Path math is the host's: a Windows host joins with '\\' and resolves a drive, a POSIX one does not, and the messages the
     // modules print name the path exactly as today.
@@ -35,12 +63,36 @@ function createNodeStateFiles({ fs: customFs } = {}) {
     readdirEntries: (dir) => fs().readdirSync(dir, { withFileTypes: true }),
     unlink: (file) => fs().unlinkSync(file),
     mkdirp: (dir) => fs().mkdirSync(dir, { recursive: true }),
-    writeAtomic: (file, text, options) => require('../../lib/apply-snapshot-store.js').writeFileAtomic(file, text, options),
-    appendSafe: (file, text) => require('../../lib/safe-fs.js').appendFileSafe(file, text),
-    removeSafe: (file) => require('../../lib/safe-fs.js').removeFileSafe(file),
-    writeSafe: (file, text, options) => require('../../lib/safe-fs.js').writeFileSafe(file, text, customFs ? { ...options, fs: customFs } : options),
-    safeDir: (dir, options) => require('../../lib/safe-fs.js').assertSafeOutputDir(dir, options),
-    appSource: (rootDir, file) => require('../../lib/app-source-path.js').resolveAppSource(rootDir, file),
+    writeAtomic: own ? refuse('writeAtomic') : (file, text, options) => require('../../lib/apply-snapshot-store.js').writeFileAtomic(file, text, options),
+    appendSafe: (file, text) => require('../../lib/safe-fs.js').appendFileSafe(file, text, ...(own ? [withFs(undefined)] : [])),
+    removeSafe: (file) => require('../../lib/safe-fs.js').removeFileSafe(file, ...(own ? [withFs(undefined)] : [])),
+    writeSafe: (file, text, options) => require('../../lib/safe-fs.js').writeFileSafe(file, text, withFs(options)),
+    safeDir: (dir, options) => require('../../lib/safe-fs.js').assertSafeOutputDir(dir, withFs(options)),
+    appSource: own ? refuse('appSource') : (rootDir, file) => require('../../lib/app-source-path.js').resolveAppSource(rootDir, file),
+    // A compare-and-set of one record, for a read-merge-write that two builds may run at once (lib/state/default-view-holds.js):
+    // readVersioned answers { text, version } or null (absent); writeIfVersion writes `text` only if the record is still at
+    // `ifVersion` (null: still absent), and answers { kind: 'done', version } | { kind: 'conflict' } | { kind: 'busy' }, as the
+    // engine's `records` port spells its outcomes (engine/ports/records.js). The compare and the write are made one step by the
+    // record's own lock, `<record>.lock`, taken and judged as lib/state/record-lease.js takes it (a holder is taken over only once
+    // PROVEN gone) — so an atomic rename alone is no longer what decides between two writers, and neither one's merge is lost.
+    readVersioned,
+    writeIfVersion: own ? refuse('writeIfVersion') : (file, text, { ifVersion = null } = {}) => {
+      const { acquireLease, releaseLease, writeFileAtomic } = require('../../lib/apply-snapshot-store.js');
+      const { ownerStamp, ownerState } = require('../../lib/process-owner.js');
+      const lease = acquireLease(path.dirname(file), { file: `${path.basename(file)}.lock`, stamp: ownerStamp({}), isStale: (held) => ownerState(held, {}).state === 'gone' });
+      if (!lease.ok) {
+        if (lease.error) throw lease.error;
+        return { kind: 'busy' };
+      }
+      try {
+        const current = readVersioned(file);
+        if ((current ? current.version : null) !== ifVersion) return { kind: 'conflict' };
+        writeFileAtomic(file, text);
+        return { kind: 'done', version: versionOf(Buffer.from(String(text), 'utf8')) };
+      } finally {
+        releaseLease(lease);
+      }
+    },
   });
 }
 

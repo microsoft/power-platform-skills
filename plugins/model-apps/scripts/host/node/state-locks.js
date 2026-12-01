@@ -5,22 +5,38 @@
 // token) with the holder stamped and judged by lib/process-owner.js, which needs the process table and so stays on the Node side.
 //
 // Locking and its Windows behaviour (a lock being deleted while another process has it open refuses a create with EPERM) must not
-// change, so each member is the call the module made, moved here unchanged. The helpers are required lazily, at call time:
-// apply-snapshot-store.js is itself bound through these ports, so a load-time require would be a cycle.
+// change, so each member is the call the module made, moved here unchanged.
+//
+// WHICH HELPERS, AND WHEN THEY ARE TAKEN. Before the split, lib/record-lease.js destructured acquireLease / releaseLease and
+// ownerStamp / ownerState when it loaded, so the release in its `finally` ran the function it had taken then, even if the module's
+// export was replaced afterwards. A binding that loads those modules itself passes the helpers it took at ITS load (`helpers`), and
+// keeps exactly that. Without `helpers` (the factory scripts/host/node/ports.js), they are taken on first use and kept: a load-time
+// require would be a cycle, since apply-snapshot-store.js is itself bound through these ports — and a lease is always taken before it
+// is released, so a release never looks a helper up later than its take did.
 
-function createNodeStateLocks() {
+function loadLeaseHelpers() {
+  const { acquireLease, releaseLease } = require('../../lib/apply-snapshot-store.js');
+  const { ownerStamp, ownerState } = require('../../lib/process-owner.js');
+  return { acquireLease, releaseLease, ownerStamp, ownerState };
+}
+
+/**
+ * @param {{ acquireLease: Function, releaseLease: Function, ownerStamp: Function, ownerState: Function }} [helpers]
+ */
+function createNodeStateLocks(helpers) {
+  let taken = helpers || null;
+  const lease = () => taken || (taken = loadLeaseHelpers());
   return Object.freeze({
     // A record's own lock, `<record file>.lock` (lib/state/record-lease.js): taken over only from a holder PROVEN gone, never by age.
     takeRecordLock(root, lockFile, owner) {
-      const { acquireLease } = require('../../lib/apply-snapshot-store.js');
-      const { ownerStamp, ownerState } = require('../../lib/process-owner.js');
+      const { acquireLease, ownerStamp, ownerState } = lease();
       return acquireLease(root, { file: lockFile, stamp: ownerStamp(owner), isStale: (held) => ownerState(held, owner).state === 'gone' });
     },
-    release: (lease) => require('../../lib/apply-snapshot-store.js').releaseLease(lease),
+    release: (handle) => lease().releaseLease(handle),
     // A synchronous pause: a record is written synchronously from inside a build step, and that step waits for it whatever else the
     // process could do meanwhile. Whether a host's thread may block at all is the host's to say, so the pause is a port member.
     pauseSync: (ms) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); },
   });
 }
 
-module.exports = { createNodeStateLocks };
+module.exports = { createNodeStateLocks, loadLeaseHelpers };
