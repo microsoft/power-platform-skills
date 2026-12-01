@@ -284,7 +284,7 @@ test('every BPF query in build, verify, teardown and the BPF settlement goes thr
   // on every activated rule. Enforce the same discipline here by construction rather than by review:
   // the filter is defined once, in bpf-def.js, and no module that queries flows hand-rolls it.
   const read = (file) => fs.readFileSync(path.join(__dirname, '..', 'lib', file), 'utf8');
-  const central = read('bpf-def.js');
+  const central = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'process-flows', 'bpf-def.js'), 'utf8');
   assert.strictEqual([...central.matchAll(/category eq 4/g)].length, 1, 'bpf-def.js defines the filter exactly once');
   assert.match(central, /^function bpfFilter\(/m, 'the one definition is bpfFilter');
   for (const file of ['sdk-build.js', 'verify-spec.js', 'sdk-teardown.js', 'bpf-settlement.js']) {

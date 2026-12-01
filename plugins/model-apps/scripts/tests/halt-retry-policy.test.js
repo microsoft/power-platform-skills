@@ -164,7 +164,7 @@ const NOT_HALTS = [{ file: 'build-model-app.js', what: 'the journal record of a 
 const WRITER_PARTS = fs.readdirSync(path.join(__dirname, '..', 'lib', 'build-writer')).filter((f) => f.endsWith('.js')).sort().map((f) => `lib/build-writer/${f}`);
 const ENGINE_FILES = [
   'lib/sdk-build.js', ...WRITER_PARTS, 'lib/entity-provision.js', 'lib/dashboard-plain-publication.js', '../engine/features/forms/dashboard-create-projection.js',
-  'lib/bpf-def.js', 'lib/build-halt.js', 'lib/business-rule-filter.js', '../engine/features/commands/commands-by-entity.js', '../engine/features/dashboards/dashboard-lookup.js', '../engine/features/views/default-view-enrichment.js',
+  '../engine/features/process-flows/bpf-def.js', 'lib/build-halt.js', '../engine/features/process-flows/business-rule-filter.js', '../engine/features/commands/commands-by-entity.js', '../engine/features/dashboards/dashboard-lookup.js', '../engine/features/views/default-view-enrichment.js',
   '../engine/features/forms/form-lookup.js', 'lib/language-code.js', '../engine/support/map-limit.js', 'lib/persona-role-spec.js', 'lib/push-outcome.js', '../engine/features/security/role-lookup.js',
   '../engine/contract/solution-component-types.js', '../engine/features/tables/status-reason-targets.js', 'lib/view-def.js', '../engine/features/charts/visualization-support.js', 'lib/web-resource-content.js',
 ];
