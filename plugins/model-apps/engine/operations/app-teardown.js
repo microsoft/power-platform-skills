@@ -183,11 +183,12 @@ module.exports = {
     if (opts.apply && r && !r.dryRun) for (const line of summaryLines(spec, r, counts)) log(line);
     return r;
   },
-  // The answer (result-schema.js): the verdict, and what was deleted, skipped, failed, warned or survived, counted; a refusal's code,
-  // retry, unit and next step as present or not.
+  // The answer (result-schema.js): the verdict, and what was deleted, skipped, failed, warned or survived, counted (a dry run's plan
+  // too); a refusal's code, retry, unit and next step as present or not.
   result: R.object({
     ok: R.boolean,
     dryRun: R.boolean,
+    plan: R.counted,
     deleted: R.presence,
     skipped: R.counted,
     errors: R.counted,

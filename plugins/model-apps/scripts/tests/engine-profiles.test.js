@@ -379,7 +379,7 @@ test('describe() shows a variant of an offered operation that the profile refuse
 test('a name the policy decides but the engine cannot run is listed apart, explained in the profile, and refused by a code of its own', async () => {
   const registered = OPERATIONS.map((o) => o.id);
   assert.deepStrictEqual([...POLICY_ONLY_OPERATIONS], REQUEST_OPERATIONS.filter((id) => !registered.includes(id)));
-  assert.deepStrictEqual([...POLICY_ONLY_OPERATIONS].sort(), ['app.build', 'app.teardown', 'data.add', 'data.plan']);
+  assert.deepStrictEqual([...POLICY_ONLY_OPERATIONS].sort(), ['app.build', 'data.add', 'data.plan']);
   for (const [name, profile] of Object.entries(PROFILES)) {
     for (const id of POLICY_ONLY_OPERATIONS) assert.match(profile.reasons[id] || '', /\S/, `${name} says why ${id} is not callable here`);
     // 'full' is the local host's choice only (the command line); a hosted engine always answers safe projections.
@@ -452,9 +452,9 @@ test('the catalogue tells an operation that writes into the caller\'s folder fro
   for (const op of local.operations) {
     // app.read changes no environment, but publishes the App Spec and its page tree into the folder the caller chose, replacing what is there.
     assert.equal(op.publishes, op.id === 'app.read', op.id);
-    // solution.provision (it creates a solution), solution.addPage (it adds components to one) and dataverse.request (it sends the
-    // caller's request, of any method) change the environment; none writes into a folder.
-    assert.equal(op.mutates, ['solution.provision', 'solution.addPage', 'dataverse.request'].includes(op.id), op.id);
+    // solution.provision (it creates a solution), solution.addPage (it adds components to one), app.teardown (it deletes the app and
+    // what it owns) and dataverse.request (it sends the caller's request, of any method) change the environment; none writes into a folder.
+    assert.equal(op.mutates, ['app.teardown', 'solution.provision', 'solution.addPage', 'dataverse.request'].includes(op.id), op.id);
   }
   const row = renderCatalog('local').split('\n').find((l) => l.startsWith('| `app.read`'));
   assert.match(row, /\| files in the output folder \|/, 'its catalogue row says what it changes');

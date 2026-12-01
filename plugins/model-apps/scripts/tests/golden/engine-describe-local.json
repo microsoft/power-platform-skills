@@ -288,6 +288,34 @@
       }
     },
     {
+      "id": "app.teardown",
+      "summary": "Tear down an App Spec's app: delete what the spec declares from the environment, in dependency-safe order.",
+      "mutates": true,
+      "publishes": false,
+      "capabilities": [
+        "environment",
+        "journal"
+      ],
+      "conditionalCapabilities": [],
+      "features": "spec",
+      "input": {
+        "type": "object",
+        "required": [
+          "spec"
+        ],
+        "properties": {
+          "spec": {
+            "type": "any",
+            "description": "the App Spec, as the command line read and migrated it"
+          },
+          "options": {
+            "type": "any",
+            "description": "{ apply, allowDestructive, workspaceDir, env, engineRoute, tally }: what to do, where, and how the host prints"
+          }
+        }
+      }
+    },
+    {
       "id": "solution.provision",
       "summary": "Create a Dataverse solution under a named publisher, or the environment's default publisher.",
       "mutates": true,
@@ -987,11 +1015,6 @@
       "id": "app.build",
       "cell": "on",
       "reason": "policy only: the command line's build (scripts/build-model-app.js) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
-    },
-    {
-      "id": "app.teardown",
-      "cell": "on",
-      "reason": "policy only: the command line's teardown (scripts/teardown-model-app.js --apply) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
     },
     {
       "id": "data.plan",

@@ -29,7 +29,6 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
 
 - `app.build` — on: policy only: the engine registers no build operation, so this cell decides a build request for a host's own writer, and a call to the engine is refused OPERATION_NOT_CALLABLE. A host enables hosted builds only once it supplies what docs/architecture/hosted-operations.md lists, durable hold state included
-- `app.teardown` — off: policy only, and off: a teardown deletes the app and what it owns; the apply has not been verified against a live environment through a hosted transport, and offering it is its own reviewed change
 - `data.plan` — on: policy only: the engine registers no data-stage operation, so this cell decides a sample-data plan for a host's own writer, and a call to the engine is refused OPERATION_NOT_CALLABLE
 - `data.add` — on: policy only: the engine registers no data-stage operation, so this cell decides a sample-data apply for a host's own writer, and a call to the engine is refused OPERATION_NOT_CALLABLE. A host enables it only once it supplies what docs/architecture/hosted-operations.md lists
 

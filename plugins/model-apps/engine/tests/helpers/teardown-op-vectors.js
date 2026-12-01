@@ -9,6 +9,9 @@
 // lists are the same (scripts/tests/teardown-op-hosted.test.js). Only the URL parser crosses, as JSON text (`urlText(text, base)`).
 //
 //   await teardownOpVectors(urlText) → [{ name, answer, sdk, journal, printed }]
+//   teardownOpCase(url, how) → { input, ports, ... }: one scenario's request and in-memory ports, for a test that runs it its own way
+//     (the answer-completeness and safe-projection tests); `how.failMessage` words the scripted failure, `how.worldOver` sets
+//     the fresh workspace's state (`{ evidence: true }`, `{ tombstoneRefused: true }`).
 
 const { createEngine } = require('../../index.js');
 const { createTeardownApply } = require('../../teardown/apply.js');
@@ -31,7 +34,7 @@ const LIST_NAME = /^(query|resolve|list|retrieve|find|read|fetch)/i;
 // asks for, any other list-like method an empty list, anything else nothing — or the scripted failure, thrown by the delete-like call
 // numbered `failAt` (1-based); a delete that succeeds takes its row out of `live`. `sdk.dataverse.<m>` likewise. Every call is logged
 // by its path and arguments.
-function recordingSdk(failAt, live) {
+function recordingSdk(failAt, live, failMessage = 'HTTP 503: Service Unavailable') {
   const calls = [];
   let deletes = 0;
   const brief = (v) => (v === undefined ? '<undefined>' : typeof v === 'function' ? '<fn>' : JSON.parse(JSON.stringify(v)));
@@ -39,7 +42,7 @@ function recordingSdk(failAt, live) {
     calls.push([prefix + name, ...args.map(brief)]);
     if (DELETE_NAME.test(name)) {
       deletes += 1;
-      if (deletes === failAt) throw Object.assign(new Error('HTTP 503: Service Unavailable'), { code: 'CONNECTION_ERROR', statusCode: 503 });
+      if (deletes === failAt) throw Object.assign(new Error(failMessage), { code: 'CONNECTION_ERROR', statusCode: 503 });
       live.splice(0, live.length, ...live.filter((row) => row !== args[0]));
     }
     if (prefix === '' && name === 'resolveArtifact') {
@@ -146,22 +149,28 @@ function environmentOf(sdk, log, url) {
 
 const plain = (v) => (v === undefined ? '<undefined>' : JSON.parse(JSON.stringify(v)));
 
-async function runOnce(services, world, { failAt = 0, options = {}, drop = null } = {}) {
-  const { sdk, calls } = recordingSdk(failAt, world.live);
+const freshWorld = () => ({ live: ['webResource:new_supportdesk_icon', 'solution:SupportDesk'], leaseHeld: false, folderMade: false, evidence: false, tombstoneRefused: false, generation: 0, snapshot: null, createdOnce: false });
+
+function teardownOpCase(url, { failAt = 0, failMessage, options = {}, drop = null, world = freshWorld(), worldOver = {} } = {}) {
+  Object.assign(world, worldOver);
+  const { sdk, calls } = recordingSdk(failAt, world.live, failMessage);
   const journalLog = [];
-  const { environment, printed } = environmentOf(sdk, journalLog, services.url);
+  const { environment, printed } = environmentOf(sdk, journalLog, url);
   const journal = memoryJournal(world, journalLog);
   const ports = { environment, journal };
   if (drop) delete ports[drop.port][drop.method];
-  const engine = createEngine(ports, { profile: 'local', services, capabilities: ['environment', 'journal'] });
   // An input is plain data, so an option a scenario takes away is left out, not set to undefined.
   const given = Object.entries({ apply: true, allowDestructive: true, workspaceDir: WORKSPACE, env: ENV, tally: true, ...options }).filter(([, v]) => v !== undefined);
-  const envelope = await engine.run({ op: 'app.teardown', input: { spec: spec(), options: Object.fromEntries(given) } });
+  return { input: { spec: spec(), options: Object.fromEntries(given) }, ports, calls, journalLog, printed, world };
+}
+
+async function runOnce(services, world, how = {}) {
+  const { input, ports, calls, journalLog, printed } = teardownOpCase(services.url, { ...how, world });
+  const engine = createEngine(ports, { profile: 'local', services, capabilities: ['environment', 'journal'] });
+  const envelope = await engine.run({ op: 'app.teardown', input });
   const answer = envelope.ok ? { ok: true, result: plain(envelope.result) } : { ok: false, code: envelope.error.code, message: String(envelope.error.message) };
   return { answer, sdk: calls, journal: journalLog, printed, world: plain(world) };
 }
-
-const freshWorld = () => ({ live: ['webResource:new_supportdesk_icon', 'solution:SupportDesk'], leaseHeld: false, folderMade: false, evidence: false, tombstoneRefused: false, generation: 0, snapshot: null, createdOnce: false });
 
 async function teardownOpVectors(urlText) {
   const services = {
@@ -189,4 +198,4 @@ async function teardownOpVectors(urlText) {
   return out;
 }
 
-module.exports = { teardownOpVectors, PLUGIN_VERSION };
+module.exports = { teardownOpVectors, teardownOpCase, PLUGIN_VERSION };

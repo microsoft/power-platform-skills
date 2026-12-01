@@ -38,15 +38,15 @@ const withRule = (rule, value) => { const p = clone(PROFILES.hosting); p.rules[r
 // writes a file in the maker's working tree. Those are the only refusals, and they are the profile's.
 const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'dataverse.request', 'spec.writeDoc']) });
 
-// The teardown apply is not an engine operation yet, so today no hosted request can reach it whatever its cell says. The cell is
-// off as well, so that registering the operation does not by that alone offer a hosted delete: the apply has not been verified
-// against a live environment through a hosted transport, and turning the cell on is its own reviewed change.
-test('hosting does not offer the teardown apply: its profile cell is off, and it is not a registered engine operation', () => {
+// The teardown apply is a registered engine operation that changes the environment (it deletes), and hosting does not offer it: its
+// cell is off, so a hosted request is refused by name before any port. The apply has not been verified against a live environment
+// through a hosted transport, and turning the cell on is its own reviewed change.
+test('hosting does not offer the teardown apply: it is a registered mutating operation whose hosting cell is off', () => {
   assert.equal(PROFILES.hosting.operations['app.teardown'], 'off');
   assert.equal(typeof PROFILES.hosting.reasons['app.teardown'], 'string');
   assert.deepEqual(codes(decide('hosting', 'app.teardown', spec())), ['NOT_ENABLED_IN_PROFILE']);
   assert.equal(PROFILES.local.operations['app.teardown'], 'on');
-  assert.equal(findOperation('app.teardown'), undefined);
+  assert.equal(findOperation('app.teardown').mutates, true);
 });
 
 test('a plain spec is allowed for every request operation under every shipped profile, except one its profile turns off', () => {
