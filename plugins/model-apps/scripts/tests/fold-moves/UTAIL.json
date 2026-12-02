@@ -16,5 +16,10 @@
       "scripts/lib/build-writer/run.js",
       "engine/build/writer/run.js"
     ]
-  ]
+  ],
+  "splits": {
+    "scripts/host/node/ports.js": [
+      "scripts/host/node/ports/hostBytes.js"
+    ]
+  }
 }

@@ -26,6 +26,7 @@ const KEYS = Object.freeze({
   files: (options) => require('./ports/files.js').filesPort(options),
   locks: (options) => require('./ports/locks.js').locksPort(options),
   utf8: () => require('./ports/utf8.js').utf8Port(),
+  hostBytes: () => require('./ports/hostBytes.js').hostBytesPort(),
 });
 
 // Keys present only when the caller hands in what they need, made in the nodePorts call itself (after the keys above, in this order),
