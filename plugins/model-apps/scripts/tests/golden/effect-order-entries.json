@@ -13,6 +13,7 @@
     "fake/401": {"exit":1,"events":[[1,"err"],[1,"end"]]},
     "fake/404": {"exit":1,"events":[[1,"err"],[1,"end"]]},
     "fake/429": {"exit":1,"events":[[1,"err"],[1,"end"]]},
+    "fake/exit0-added": {"exit":0,"events":[[3,"out"],[3,"end"]]},
     "fake/no-answer": {"exit":1,"events":[[1,"err"],[1,"end"]]}
   },
   "ai-preflight.js": {
@@ -152,7 +153,8 @@
     "contract/out-and-output": {"exit":1,"events":[[0,"out"],[0,"err"],[0,"end"]]},
     "contract/unknown-flag": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/without-app": {"exit":1,"events":[[0,"err"],[0,"end"]]},
-    "contract/without-out": {"exit":1,"events":[[0,"out"],[0,"err"],[0,"end"]]}
+    "contract/without-out": {"exit":1,"events":[[0,"out"],[0,"err"],[0,"end"]]},
+    "fake/exit0-downloaded": {"exit":0,"events":[[1,"mkdir","tmp"],[1,"remove","tmp"],[1,"write","tmp"],[1,"rename","tmp"],[1,"mkdir","tmp"],[1,"write","tmp"],[1,"rename","tmp"],[1,"remove","tmp"],[1,"remove","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"mkdir","tmp"],[1,"write","tmp"],[1,"rename","tmp"],[12,"mkdir","tmp"],[12,"write","tmp"],[12,"rename","tmp"],[12,"mkdir","tmp"],[12,"write","tmp"],[12,"rename","tmp"],[12,"mkdir","tmp"],[12,"write","tmp"],[12,"rename","tmp"],[12,"mkdir","tmp"],[12,"write","tmp"],[12,"rename","tmp"],[21,"err"],[22,"err"],[22,"remove","tmp"],[22,"remove","tmp"],[22,"remove","tmp"],[22,"remove","tmp"],[22,"remove","tmp"],[22,"remove","tmp"],[22,"remove","tmp"],[22,"remove","tmp"],[22,"remove","tmp"],[22,"remove","tmp"],[22,"remove","tmp"],[22,"remove","tmp"],[22,"remove","tmp"],[22,"remove","tmp"],[22,"remove","tmp"],[22,"remove","tmp"],[22,"rename","tmp"],[22,"remove","tmp"],[22,"remove","tmp"],[22,"remove","tmp"],[22,"mkdir","out"],[22,"write","out/.download-publish.lock"],[22,"rename","out/.app-spec.json.#*.tmp"],[22,"mkdir","out/.maker-workspace"],[22,"mkdir","out/.maker-workspace"],[22,"rename","out/.maker-workspace/last-applied.json.#*.tmp"],[22,"remove","out/.download-publish.lock"],[22,"out"],[22,"end"]]}
   },
   "genpage-base.js": {
     "contract/check-bad-env": {"exit":1,"events":[[0,"mkdir","tmp"],[0,"remove","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[0,"remove","tmp"],[0,"out"],[0,"err"],[0,"end"]]},
@@ -193,7 +195,8 @@
     "contract/unknown-flag": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/without-app-id": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/without-env": {"exit":1,"events":[[0,"err"],[0,"end"]]},
-    "contract/without-page-id": {"exit":1,"events":[[0,"err"],[0,"end"]]}
+    "contract/without-page-id": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "fake/exit0-not-shared": {"exit":0,"events":[[0,"mkdir","tmp"],[0,"remove","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[0,"out"],[0,"end"]]}
   },
   "get-lookup-metadata.js": {
     "contract/bad-env": {"exit":1,"events":[[0,"err"],[0,"end"]]},
@@ -235,6 +238,7 @@
     "fake/401": {"exit":1,"events":[[0,"mkdir","tmp"],[0,"remove","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[6,"remove","tmp"],[6,"out"],[6,"err"],[6,"end"]]},
     "fake/404": {"exit":1,"events":[[0,"mkdir","tmp"],[0,"remove","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[1,"remove","tmp"],[1,"out"],[1,"err"],[1,"end"]]},
     "fake/429": {"exit":1,"events":[[0,"mkdir","tmp"],[0,"remove","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[6,"remove","tmp"],[6,"out"],[6,"err"],[6,"end"]]},
+    "fake/exit0-no-commands": {"exit":0,"events":[[0,"mkdir","tmp"],[0,"remove","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[4,"remove","tmp"],[4,"out"],[4,"end"]]},
     "fake/no-answer": {"exit":1,"events":[[0,"mkdir","tmp"],[0,"remove","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[6,"remove","tmp"],[6,"out"],[6,"err"],[6,"end"]]},
     "fake/no-app": {"exit":1,"events":[[0,"mkdir","tmp"],[0,"remove","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[1,"remove","tmp"],[1,"out"],[1,"err"],[1,"end"]]},
     "fake/unanswered": {"exit":1,"events":[[0,"mkdir","tmp"],[0,"remove","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[1,"remove","tmp"],[1,"out"],[1,"err"],[1,"end"]]}
@@ -355,6 +359,7 @@
   },
   "preview-app.js": {
     "contract/bom-spec": {"exit":1,"events":[[0,"end"]]},
+    "contract/help": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/missing-spec": {"exit":1,"events":[[0,"end"]]},
     "contract/not-an-object": {"exit":0,"events":[[0,"out"],[0,"end"]]},
     "contract/positional": {"exit":0,"events":[[0,"out"],[0,"end"]]},
@@ -364,6 +369,7 @@
   },
   "preview-form.js": {
     "contract/bom-spec": {"exit":1,"events":[[0,"end"]]},
+    "contract/help": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/missing-spec": {"exit":1,"events":[[0,"end"]]},
     "contract/not-an-object": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/spec-without-at": {"exit":0,"events":[[0,"out"],[0,"end"]]},
@@ -381,7 +387,8 @@
     "contract/version-without-value": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/without-friendly-name": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "fake/401": {"exit":1,"events":[[0,"mkdir","tmp"],[0,"remove","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[12,"remove","tmp"],[12,"err"],[12,"end"]]},
-    "fake/404": {"exit":1,"events":[[0,"mkdir","tmp"],[0,"remove","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[2,"remove","tmp"],[2,"err"],[2,"end"]]}
+    "fake/404": {"exit":1,"events":[[0,"mkdir","tmp"],[0,"remove","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[2,"remove","tmp"],[2,"err"],[2,"end"]]},
+    "fake/exit0-created": {"exit":0,"events":[[0,"mkdir","tmp"],[0,"remove","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[5,"remove","tmp"],[5,"out"],[5,"end"]]}
   },
   "solutions.js": {
     "contract/help": {"exit":1,"events":[[0,"err"],[0,"end"]]},
@@ -417,7 +424,8 @@
     "contract/without-env": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/without-spec": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "fake/401": {"exit":1,"events":[[6,"err"],[6,"out"],[6,"err"],[6,"end"]]},
-    "fake/404": {"exit":1,"events":[[1,"err"],[1,"out"],[1,"err"],[1,"end"]]}
+    "fake/404": {"exit":1,"events":[[1,"err"],[1,"out"],[1,"err"],[1,"end"]]},
+    "fake/exit0-preview": {"exit":0,"events":[[2,"err"],[2,"out"],[2,"end"]]}
   },
   "verify-model-app.js": {
     "contract/bad-env": {"exit":1,"events":[[0,"err"],[0,"end"]]},
@@ -432,12 +440,14 @@
     "contract/without-spec": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/workspace-without-value": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "fake/401": {"exit":1,"events":[[0,"mkdir","tmp"],[0,"remove","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[18,"remove","tmp"],[18,"err"],[18,"end"]]},
-    "fake/404": {"exit":1,"events":[[0,"mkdir","tmp"],[0,"remove","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[3,"remove","tmp"],[3,"err"],[3,"end"]]}
+    "fake/404": {"exit":1,"events":[[0,"mkdir","tmp"],[0,"remove","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[3,"remove","tmp"],[3,"err"],[3,"end"]]},
+    "fake/exit0-pass": {"exit":0,"events":[[0,"mkdir","tmp"],[0,"remove","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[0,"remove","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"mkdir","tmp"],[0,"write","tmp"],[0,"rename","tmp"],[6,"remove","tmp"],[6,"err"],[6,"out"],[6,"end"]]}
   },
   "write-app-spec-doc.js": {
     "contract/bad-env": {"exit":0,"events":[[0,"rename","out/.plan.md.#*.tmp"],[0,"out"],[0,"end"]]},
     "contract/bom-spec": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/env-with-path": {"exit":0,"events":[[0,"rename","out/.plan.md.#*.tmp"],[0,"out"],[0,"end"]]},
+    "contract/help": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/missing-spec": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/not-an-object": {"exit":0,"events":[[0,"rename","out/.plan.md.#*.tmp"],[0,"out"],[0,"end"]]},
     "contract/out-into-missing-folder": {"exit":0,"events":[[0,"mkdir","deep/er"],[0,"rename","deep/er/.plan.md.#*.tmp"],[0,"out"],[0,"end"]]},
