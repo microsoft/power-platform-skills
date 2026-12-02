@@ -82,18 +82,21 @@ async function capturePriorSpec(sources, { maxBytes = MAX_SOURCE_BYTES, stopIfCa
   throw hostDefect('answered neither the earlier spec nor a problem for it');
 }
 
-const textOf = (capture) => decodeUtf8(capture.bytes, UTF8_MODES.REPLACE);
+// `decode` is a host's native decoder for the same mode (services.js `utf8.decodeReplace`, a Node host's Buffer decode): the same
+// text, built by the runtime as one string, where this module's own decoder, for a host with none, needs about twice the spec's
+// size while it builds it. Without one, the engine decodes the bytes itself.
+const textOf = (capture, decode) => (decode ? decode(capture.bytes) : decodeUtf8(capture.bytes, UTF8_MODES.REPLACE));
 
 /**
  * The prior-data readers over a capture (see the header): `pageKeys`, `exists`, `text` as specFileReaders answers them, and
  * `withheld()`, which answers the frozen fact once for an unsafe spec and null otherwise.
  */
-function priorSnapshotReaders(capture) {
+function priorSnapshotReaders(capture, { decode } = {}) {
   let reported = false;
   // Decoded once for these readers: they ask for the text several times, and a spec of many megabytes takes a while to decode.
   let decoded;
   const text = () => {
-    if (capture.state === 'present') return decoded === undefined ? (decoded = textOf(capture)) : decoded;
+    if (capture.state === 'present') return decoded === undefined ? (decoded = textOf(capture, decode)) : decoded;
     if (capture.state === 'absent') throw Object.assign(new Error('ENOENT: there is no earlier app-spec.json'), { code: 'ENOENT' });
     if (capture.state === 'unsafe') throw Object.assign(new Error('it is not a regular file with one name'), { code: 'UNSAFE_OUTPUT', reason: capture.kind });
     throw Object.assign(new Error(`the earlier app-spec.json could not be read (${capture.kind})`), { code: capture.kind });
@@ -112,10 +115,12 @@ function priorSnapshotReaders(capture) {
 
 // What the command line's pin probe (download-model-app.js readAuthoredLanguageCode) reads before sign-in, from the capture: the
 // languageCode an ordinary earlier spec pins, or undefined — for no spec, an unreadable or malformed one, and an unsafe one alike.
-function priorPinnedLanguageCode(capture) {
+// `readers` (priorSnapshotReaders over THIS capture) give it their decoded text, so the pin and the reads decode the spec once;
+// else it is decoded here, with `decode` as for the readers, for the pin alone.
+function priorPinnedLanguageCode(capture, { decode, readers } = {}) {
   if (capture.state !== 'present') return undefined;
   try {
-    const lcid = normalizeLanguageCode(JSON.parse(textOf(capture)).languageCode);
+    const lcid = normalizeLanguageCode(JSON.parse(readers ? readers.text() : textOf(capture, decode)).languageCode);
     return lcid === null ? undefined : lcid;
   } catch {
     return undefined;

@@ -21,7 +21,7 @@ const assert = require('node:assert/strict');
 const { createEngine, CAPABILITIES, CODES } = require('../../engine/index.js');
 const { OPERATIONS } = require('../../engine/operations/registry.js');
 const { undeclared } = require('../../engine/contract/result-schema.js');
-const { snapshot, copy } = require('../../engine/snapshot.js');
+const { snapshot } = require('../../engine/snapshot.js');
 const { readServices } = require('../../engine/services.js');
 const PROFILES = require('../../engine/profiles/index.js');
 const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
@@ -313,7 +313,7 @@ async function rawAnswers(branch) {
   const admitted = snapshot(branch.input, PROFILES.local.limits);
   assert.ok('value' in admitted, `${branch.op} (${branch.label}): the input is admitted`);
   const failure = (code, message) => { throw new Error(`${branch.op} (${branch.label}): the operation failed with ${code}: ${message}`); };
-  const safe = await op.run({ input: admitted.value, ports: branch.ports(), warn: () => {}, failure, CODES, call: {}, copy, facts: branch.facts || facts, safe: true });
+  const safe = await op.run({ input: admitted.value, ports: branch.ports(), warn: () => {}, failure, CODES, call: {}, copy: admitted.copy, facts: branch.facts || facts, safe: true });
   return { op, answers: { full: full.result, safe } };
 }
 

@@ -11,15 +11,15 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-544 stamped files; 488 older files carry no stamp yet.
+546 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 106 | 27 | 8 | 9 | 18 | 168 |
+| build | 107 | 27 | 8 | 9 | 18 | 169 |
 | cli | 3 | 12 | 4 | 1 | 0 | 20 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
-| engine-core | 47 | 10 | 4 | 1 | 7 | 69 |
+| engine-core | 48 | 10 | 4 | 1 | 7 | 70 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 17 | 1 | 1 | 2 | 9 | 30 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
@@ -224,6 +224,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - pin
     - `scripts/tests/build-entry-switch.test.js`
 - recorded
+  - behaviour
+    - `scripts/tests/route-oracle-reach-frames.test.js`
   - golden
     - `scripts/tests/app-spec-contract-golden.test.js`
     - `scripts/tests/binding-facts-golden.test.js`
@@ -354,6 +356,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/result-schema-answers.test.js`
     - `scripts/tests/result-schema-markers.test.js`
     - `scripts/tests/sdk-code-enumeration.test.js`
+    - `scripts/tests/spec-read-only.test.js`
     - `scripts/tests/support-sha1.test.js`
   - golden
     - `scripts/tests/data-fix-runner-golden.test.js`

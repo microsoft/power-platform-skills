@@ -147,13 +147,22 @@ const isModuleExports = (s) => ts.isExpressionStatement(s) && ts.isBinaryExpress
 // The engine file a `require('./x.js')` names (or `require('./x.js').member`), null for a module outside the engine (node:, the
 // SDK), undefined when the expression is not a require.
 function requiredFile(expr, from) {
-  const call = ts.isPropertyAccessExpression(expr) ? expr.expression : expr;
+  const call = lazyRequire(ts.isPropertyAccessExpression(expr) ? expr.expression : expr);
   if (!ts.isCallExpression(call) || call.expression.getText() !== 'require' || !ts.isStringLiteral(call.arguments[0])) return undefined;
   const spec = call.arguments[0].text;
   if (!spec.startsWith('.')) return null;
   const file = path.resolve(path.dirname(from), spec);
   if (!file.startsWith(ENGINE + path.sep)) throw new Error(`${rel(from)} requires ${spec}, outside the engine: this walk does not follow it`);
   return file;
+}
+
+// An operation binds the helpers only its run uses through `lazyFunctions(() => require('./x.js'))`, which loads the module on the
+// first call instead of when the engine is built: that binds what a destructured `require('./x.js')` binds, so the walk reads it as
+// that require. Any other call is left as it is.
+function lazyRequire(expr) {
+  if (!ts.isCallExpression(expr) || expr.expression.getText() !== 'lazyFunctions' || expr.arguments.length !== 1) return expr;
+  const load = expr.arguments[0];
+  return ts.isArrowFunction(load) && !ts.isBlock(load.body) ? load.body : expr;
 }
 
 function inventory(plant = new Map()) {
