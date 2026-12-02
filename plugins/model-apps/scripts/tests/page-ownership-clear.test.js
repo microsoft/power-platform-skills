@@ -16,6 +16,14 @@ const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 const OTHER_ENV = 'https://fabrikam.crm.dynamics.com';
 const APP = 'contoso_pages';
+// The app these cases tear down: the smallest spec the real contract accepts (an app with no tables names one navigation entry),
+// as the apply route validates it — at the command line and again in the operation — before any step runs. Its remote steps are a
+// stand-in that completes, so the clear after a completed teardown is what each case measures.
+const SPEC = Object.freeze({
+  app: { name: 'Contoso Pages', uniqueName: APP },
+  solution: { uniqueName: 'ContosoPages', publisherPrefix: 'contoso' },
+  appShell: { areas: [{ label: 'Main', groups: [{ label: 'Help', subAreas: [{ url: 'https://contoso.example/help', title: 'Help' }] }] }] },
+});
 const ID = '11111111-1111-4111-8111-111111111111';
 // A record of a view create as lib/ordinary-view-continuation.js writes one, at the path its scope hashes to.
 const VIEW_ID = '22222222-2222-4222-8222-222222222222';
@@ -46,20 +54,19 @@ async function settledOwner(work) {
   }
 }
 
-async function runClear(dir, { sdk, spec, realEngine = false, store } = {}) {
+async function runClear(dir, { sdk, spec = SPEC, realEngine = false, store } = {}) {
   const emissions = [];
   const cli = loadCli(path.resolve(__dirname, '..', 'teardown-model-app.js'), {
     argv: ['--env', ENV, '--spec', '@contoso-app-spec.json', '--workspace', dir, '--apply', '--allow-destructive', '--clear-workspace'],
     env: { POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
       ...(!realEngine ? {
-        './lib/app-spec.js': { migrateAppSpec: (s) => s, validateAppSpec: () => ({ ok: true }) },
         './lib/sdk-teardown.js': { runTeardown: async () => ({ ok: true, dryRun: false, deleted: {} }) },
       } : {}),
       ...(store ? { './lib/apply-snapshot-store.js': store } : {}),
       './lib/dataverse-auth.js': {
         ...require('../lib/dataverse-auth.js'),
-        readJsonArg: () => spec || ({ app: { name: 'Contoso Pages', uniqueName: APP }, solution: { uniqueName: 'ContosoPages', publisherPrefix: 'contoso' } }),
+        readJsonArg: () => spec,
         emitResult: (ok, result) => { emissions.push({ ok, result }); },
       },
       // The teardown root (host/teardown-apply.js) with no Dataverse role behind it: the owner is run as the root runs it, and its end
@@ -169,7 +176,7 @@ test('clear-workspace clears a workspace whose view create records are all prove
 // that starts between the deletes and the clear is refused instead of having its workspace, lock and all, moved and deleted under it.
 test('clear-workspace runs under the app build lease: a build of the app started at the clear is refused', async (t) => {
   const dir = workspace(t);
-  const spec = { app: { name: 'Contoso Pages', uniqueName: APP }, solution: { uniqueName: 'ContosoPages', publisherPrefix: 'contoso' } };
+  const spec = SPEC;
   const lockPath = path.join(dir, buildLockName(appUniqueName(spec)));
   let atClear = null;
   const store = {

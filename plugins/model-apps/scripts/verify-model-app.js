@@ -78,7 +78,7 @@ const { orgLanguageOnce } = require('../engine/read/navigation-language.js');
 // The app's id and the ids of the roles associated with it live in engine/features/app/app-roles.js: the design document reads the same relationship. Still exported from here.
 const { appIdFor, appRoleIdsFor } = require('../engine/features/app/app-roles.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { createCommandStateTransport } = require('./lib/command-state-transport.js');
+const { createCommandStateTransport } = require('../engine/features/commands/command-state-transport.js');
 const { verifyCommandStates } = require('../engine/features/commands/command-state-read.js');
 const { componentTargetsFor } = require('../engine/verify/component-targets.js');
 
@@ -304,10 +304,10 @@ function readerFor(sdk, appUnique, opts) {
     // the build makes before it reuses one — or null when there is none:
     //   GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_/scripts/form.js'&$top=1
     //   { "value": [ { "webresourceid": "…", "content": "dmFyIEZvcm0gPSB7…" } ] }
-    // commandStates(spec): each declared commandStates[] entry checked against its row's stored flags (lib/command-state-read.js). Only when
+    // commandStates(spec): each declared commandStates[] entry checked against its row's stored flags (engine/features/commands/command-state-read.js, through the feature transport over Node's URL parser — contract-host.js parseUrlFacts, the parse it was written against). Only when
     // the run gave its raw client: without one the capability is absent and verify fails every declared entry rather than pass it.
     ...(opts.commandStateClient && commandStateRoot ? {
-      commandStates: async (spec) => verifyCommandStates(createCommandStateTransport({ client: opts.commandStateClient, apiUrl: commandStateRoot }), spec),
+      commandStates: async (spec) => verifyCommandStates(createCommandStateTransport({ client: opts.commandStateClient, apiUrl: commandStateRoot }, { url: { parse: require('./lib/contract-host.js').parseUrlFacts } }), spec),
     } : {}),
     webResource: async (name) => {
       const rows = await sdk.queryRecords('webresource', { select: ['webresourceid', 'content'], filter: `name eq '${odataLit(name)}'`, top: 1 });

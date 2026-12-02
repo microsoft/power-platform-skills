@@ -71,7 +71,7 @@ async function createPage(publicationBarrier, { through } = {}) {
 // lease here is a test-loader stand-in for the root's; the body stands in for sdk-build.js pagesPhase, which uses `opts.genpage` when it
 // is handed one. So what is proven is the hand-over: the body's page sends are the lease backend's, screened by the barrier that backend has.
 async function createPageOnEngineEntry(publicationBarrier) {
-  const { entriesOver } = require('../lib/sdk-build-entry.js');
+  const { entriesOver } = require('../../engine/build/entry-pair.js');
   const { engineBuildDeps } = require('../host/engine-build-deps.js');
   return createPage(publicationBarrier, { through: async (backend) => {
     let disposed = 0;

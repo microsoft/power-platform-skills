@@ -48,7 +48,7 @@ const { SQL_DEADLOCK_VICTIM } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { createPublicationBarrier, describeWithheld } = require('./lib/publication-barrier.js');
 const { commandStateAuthorizationKeys } = require('./lib/command-state-contract.js');
-const { commandStateMode, createCommandStatePublicationObserver } = require('./lib/command-state-run.js');
+const { commandStateMode, createCommandStatePublicationObserver } = require('../engine/features/commands/command-state-run.js');
 const { RETRY, judgeFailure, retryPolicyFor, throttleAskOf, publishLockRefusalOf, causeChain } = require('./lib/retry-policy.js');
 const { makeThrottleBudget, waitDoesNotFit } = require('../engine/transport/throttle-budget.js');
 const { workspaceBindingError, probeWorkspaceBindingError } = require('./lib/workspace-binding.js');
@@ -628,7 +628,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       return { ok: false, errors: [msg] };
     }
   }
-  // commandStates (lib/command-state-run.js commandStateMode): an apply that cannot apply them — a partial range, no --publish, keyed
+  // commandStates (engine/features/commands/command-state-run.js commandStateMode): an apply that cannot apply them — a partial range, no --publish, keyed
   // commands[] — is refused here, before anything is read. The engine refuses the same (sdk-build.js), for a caller that does not come this way.
   const commandStateModeOfRun = commandStateMode(spec, { apply: !!opts.apply, publish: !!opts.publish, phases: opts.phases || PHASES, changedOnlyFast: !!(opts.changedOnly && opts.changedOnly.fastApply) });
   if (commandStateModeOfRun.mode === 'error') {
@@ -1235,10 +1235,10 @@ function printCommandStatePlan(plan, log) {
   }
 }
 
-// commandStates after an apply: each row's outcome and its history, worded from the row's facts (lib/command-state-run.js ROW_MESSAGES), and each
+// commandStates after an apply: each row's outcome and its history, worded from the row's facts (engine/features/commands/command-state-run.js ROW_MESSAGES), and each
 // declared table's publication, in fixed words.
 function printCommandStateResult(states, log) {
-  const { ROW_MESSAGES } = require('./lib/command-state-run.js');
+  const { ROW_MESSAGES } = require('../engine/features/commands/command-state-run.js');
   for (const row of states.rows || []) {
     log(`  ${ROW_MESSAGES.resultLine(row)}`);
   }
@@ -1250,7 +1250,7 @@ function printCommandStateResult(states, log) {
 // What a halt leaves of the command states (sdk-build.js runSdkBuildAttempt: not enumerable, so never in a serialized error or the journal):
 // moved onto the halt this run reports when that is another error, then said — which rows were written, and which tables are saved and not
 // published. The halt's own code, message and retry policy are left as they are. An approval halt's exact --authorize tokens are not in its
-// message, which the build journal stores; they ride on it as `approvalDisplay` (lib/command-state-run.js withApprovalDisplay) and are said
+// message, which the build journal stores; they ride on it as `approvalDisplay` (engine/features/commands/command-state-run.js withApprovalDisplay) and are said
 // here, to the console only.
 function reportCommandStatesOfHalt(err, halted, say) {
   if (!err || typeof err !== 'object') return;
@@ -1408,7 +1408,7 @@ const readLanguageFlag = (flags) => readAliasedFlag(flags, 'language-code', 'lan
 // (the untyped adopt:<table>/<name> reads it too when it names nothing else). A rule is never overwritten by an approval.
 // A declared business process flow (businessProcessFlows[].reconcile "declared", lib/bpf-settlement.js) likewise, adopt only:
 //   adopt:bpf:<table>/<name>            binding an existing flow of that name whole, or re-adopting one changed outside the spec
-// and to ONE approval a declared web resource (reconcile: "declared", lib/web-resource-reconcile.js) asks for, by its whole name:
+// and to ONE approval a declared web resource (reconcile: "declared", engine/features/web-resources/web-resource-reconcile.js) asks for, by its whole name:
 //   adopt:webresource:<name>            writing the spec's content to an existing web resource the spec has not managed before
 //   overwrite:webresource:<name>        replacing content changed on the server since the build last wrote it
 // A web resource's approvals are typed too and kept in Sets of their own (opts.authorizedWebResourceAdoption,
@@ -1537,7 +1537,7 @@ function authorizationKeys(argv, spec) {
   for (const e of (spec && Array.isArray(spec.entities) ? spec.entities : [])) {
     if (e && e.quickFind && typeof e.schemaName === 'string') declared.quickfind.add(lower(e.schemaName));
   }
-  // A declared web resource's key is its name, lower-cased, as lib/web-resource-reconcile.js keys it. Validation refuses a declared
+  // A declared web resource's key is its name, lower-cased, as engine/features/web-resources/web-resource-reconcile.js keys it. Validation refuses a declared
   // web resource whose name another entry shares, letter case aside (app-spec.js); each key still counts the declared resources it
   // would name, so this parser is safe on its own.
   const webResourceAdopt = new Set();
@@ -2053,7 +2053,7 @@ async function runBuildCommand(input) {
   const { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally } = input;
   // Chosen here, once for the whole invocation (engine/build/host-select.js); only the chosen host's module is read.
   const host = buildHostOf(input, { engine: () => require('./host/engine-build-host.js').engineBuildHost, plan: () => require('./host/build-plan-host.js').planBuildHost });
-  // The engine entry pair, made once for this invocation (lib/sdk-build-entry.js): its sealer goes to the host, its runner stays here — or, for a plan or a preview, goes to the plan
+  // The engine entry pair, made once for this invocation (engine/build/entry-pair.js): its sealer goes to the host, its runner stays here — or, for a plan or a preview, goes to the plan
   // host (host/build-plan-host.js), which reads through one session of the engine's transport with no root, gates or bootstrap reads and hands the runner back as its `runBuild`.
   const engineEntry = createEngineEntry();
   // The socket every Dataverse request of this run goes out on (host/node-transport.js): the SDK's clients, the page backend's, and the reads made through lib/dataverse-auth.js

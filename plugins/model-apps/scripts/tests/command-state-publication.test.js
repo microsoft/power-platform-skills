@@ -1,12 +1,12 @@
 'use strict';
-// The command-state publication observer (lib/command-state-run.js createCommandStatePublicationObserver): it only records what the build's
+// The command-state publication observer (engine/features/commands/command-state-run.js createCommandStatePublicationObserver): it only records what the build's
 // existing before-app table publication answered, and it is the one thing that lets an apply with command states report success. Only a
 // non-empty plain publish answered ok, a managed flush that lists the table as published, or the SDK's publication of a reconciled table
 // answered as published confirms a table — and only until the next row write on it.
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { createCommandStatePublicationObserver, CODES } = require('../lib/command-state-run.js');
+const { createCommandStatePublicationObserver, CODES } = require('../../engine/features/commands/command-state-run.js');
 
 const observerWith = (...tables) => {
   const o = createCommandStatePublicationObserver();

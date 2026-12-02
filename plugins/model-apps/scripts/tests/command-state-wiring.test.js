@@ -163,7 +163,7 @@ test('the build\'s inline verify reads command rows with the client makeSdk made
   const { createCommandStateOrg, commandRow, ORIGIN } = require('./helpers/command-state-org.js');
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-  const { commandStateSendOnce } = require('../lib/command-state-transport.js');
+  const { commandStateSendOnce } = require('./helpers/command-state-node-transport.js');
   const T = 'new_ticket';
   const MD = '44444444-4444-4444-8444-444444444444';
   const org = createCommandStateOrg({ tables: { [T]: { metadataId: MD } }, rows: [commandRow(ROW, T, MD, { hidden: true })] });
@@ -195,4 +195,23 @@ test('the build\'s inline verify reads command rows with the client makeSdk made
   for (const file of fs.readdirSync(hostDir).filter((name) => name.endsWith('.js'))) {
     assert.doesNotMatch(fs.readFileSync(path.join(hostDir, file), 'utf8'), /(?<![\w$])readerFor\(/, `host/${file} builds no verify reader of its own`);
   }
+});
+// The build hands its command-state part the writer's ports (engine/ports/writer.js `url`), which the row transport reads its API root with
+// and the run reads the environment's origin with. A host that hands no url port is refused by name — never read as "no transport", which
+// would turn into an unverified plan or a refusal that blames the build's command line.
+test('the build\'s command-state part takes its url port from the writer\'s ports, and a missing one is refused by name', async () => {
+  const { commandStateTransportFor, planCommandStatesForDryRun } = require('../../engine/build/writer/command-states.js');
+  const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
+  const sdk = { dataverse: { apiUrl: (p) => `https://contoso.crm.dynamics.com/api/data/v9.0${p}` } };
+  const opts = { commandStateClient: { get: async () => ({}), patch: async () => ({}) }, env: 'https://contoso.crm.dynamics.com' };
+  const missing = { name: 'TypeError', code: 'PORT_MISSING', ports: ['url.parse'] };
+  for (const ports of [undefined, {}, { url: null }, { url: { parse: 'x' } }]) {
+    assert.throws(() => commandStateTransportFor(opts, sdk, ports), missing);
+    assert.throws(() => commandStateTransportFor({ ...opts, commandStateClient: undefined }, sdk, ports), missing);
+    await assert.rejects(planCommandStatesForDryRun(spec([state(ROW)]), opts, sdk, () => true, ports), missing);
+  }
+  const transport = commandStateTransportFor(opts, sdk, { url: { parse: nodeUrlFacts } });
+  assert.equal(typeof transport.patchRow, 'function');
+  assert.equal(commandStateTransportFor({}, sdk, { url: { parse: nodeUrlFacts } }), null, 'no client is still no transport');
+  assert.equal(await planCommandStatesForDryRun(spec([]), opts, sdk, () => true, undefined), undefined, 'a spec with no command states needs no port');
 });

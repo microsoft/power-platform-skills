@@ -1,13 +1,13 @@
 'use strict';
 // The commands phase and a command's definition. Moved from lib/sdk-build.js unchanged.
 
-const { requireSuccessfulPush } = require('../entity-provision.js');
-const { RETRY, refusal } = require('../../../engine/transport/retry-policy.js');
-const { isManagedEntity, planCommandReconcile, applyCommandReconcile } = require('../../../engine/features/commands/reconcile.js');
-const { CODES: COMMAND_STATE_CODES, REMEDY: COMMAND_STATE_REMEDY } = require('../command-state-run.js');
-const { commandsByEntity } = require('../../../engine/features/commands/commands-by-entity.js');
-const { BuildHalt } = require('../../../engine/build/writer/common.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
+const { requireSuccessfulPush } = require('../../managed/push-outcome.js');
+const { RETRY, refusal } = require('../../transport/retry-policy.js');
+const { isManagedEntity, planCommandReconcile, applyCommandReconcile } = require('../../features/commands/reconcile.js');
+const { CODES: COMMAND_STATE_CODES, REMEDY: COMMAND_STATE_REMEDY } = require('../../features/commands/command-state-run.js');
+const { commandsByEntity } = require('../../features/commands/commands-by-entity.js');
+const { BuildHalt } = require('./common.js');
+const { takePorts } = require('../../support/required-ports.js');
 
 // Command-bar locations (CommandBarJson.location). MainTab = the entity's form/grid command bar.
 const COMMAND_LOCATIONS = new Set(['MainTab', 'HomeTab', 'ContextualTab']);

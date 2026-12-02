@@ -15,6 +15,7 @@
 const assert = require('node:assert/strict');
 const { createWebResourceRecords, MAX_BYTES } = require('../../../engine/state/web-resource-records.js');
 const { createDefaultViewHolds } = require('../../../engine/features/views/default-view-holds.js');
+const { registerWriterFilesConformance } = require('../../../engine/tests/port-conformance/writer-files.js');
 
 const errorOf = (fn) => {
   try {
@@ -45,6 +46,34 @@ function stateFilesContract(test, label, make) {
     assert.equal(codeOf(() => files.lstat(missing)), 'ENOENT');
     assert.equal(codeOf(() => files.unlink(missing)), 'ENOENT');
     assert.equal(codeOf(() => files.readdir(files.join(root, 'no-folder'))), 'ENOENT');
+  });
+
+  // readText is described once, by the writer's files conformance (its text is Node's fs.readFileSync(file, 'utf8'): byte order mark
+  // and line ends kept, ill-formed UTF-8 replaced, ENOENT / EISDIR with Node's messages); every state files port is held to it.
+  registerWriterFilesConformance(label, () => {
+    const { files, root } = make();
+    return {
+      files,
+      put: (name, bytes) => {
+        const file = files.join(root, name);
+        files.writeAtomic(file, bytes);
+        return file;
+      },
+      folder: () => {
+        const dir = files.join(root, 'a-folder');
+        files.mkdirp(dir);
+        return dir;
+      },
+      missing: () => files.join(root, 'missing.js'),
+    };
+  }, test);
+
+  test(`${label}: a text holding a lone surrogate is written as UTF-8 can hold it, and read back with U+FFFD in its place`, () => {
+    const { files, root } = make();
+    const file = files.join(root, 'lone.txt');
+    files.writeAtomic(file, 'a\uD800b\uDC00c\uD83D\uDE00');
+    assert.equal(files.readText(file), 'a\uFFFDb\uFFFDc\u{1F600}');
+    assert.deepEqual([...files.readBytes(file)], [0x61, 0xef, 0xbf, 0xbd, 0x62, 0xef, 0xbf, 0xbd, 0x63, 0xf0, 0x9f, 0x98, 0x80]);
   });
 
   test(`${label}: an atomic write is read back whole, and a second one replaces it`, () => {
@@ -149,10 +178,12 @@ function stateFilesContract(test, label, make) {
     files.mkdirp(files.join(root, 'src'));
     files.writeAtomic(files.join(root, 'src', 'page.tsx'), 'export {};');
     assert.equal(files.readText(files.appSource(root, 'src/page.tsx')), 'export {};');
+    assert.equal(files.readText(files.appSource(root, 'src\\page.tsx')), 'export {};', 'a back slash separates, as a slash does');
     for (const [rel, reason] of [['../outside.tsx', 'invalid-path'], ['/rooted.tsx', 'invalid-path'], ['src/missing.tsx', 'not-file'], ['src', 'not-file']]) {
       const error = errorOf(() => files.appSource(root, rel));
       assert.equal(error && error.code, 'APP_SOURCE_PATH', rel);
       assert.equal(error.reason, reason, rel);
+      if (reason === 'invalid-path') assert.equal(error.message, 'must be an app-folder-confined relative path (no parent escape, rooted or drive path, or alternate stream)', rel);
     }
   });
 

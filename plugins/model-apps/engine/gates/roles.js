@@ -9,7 +9,7 @@
 //                        API root (its path as the URL parses, so a dot segment cannot climb out of it), a change set and a
 //                        request of bytes included; the send-once rules are the gate run's own (configuration scopes, workflow
 //                        effects), nothing added here.
-//   command-state        the reads scripts/lib/command-state-transport.js makes (READ_PATHS) and its one write: a conditional
+//   command-state        the reads engine/features/commands/command-state-transport.js makes (READ_PATHS) and its one write: a conditional
 //                        PATCH of ONE app action row, `/appactions(<lower-case id>)`, carrying If-Match with the row's entity
 //                        tag (`W/"<digits>"`, so the platform answers 412 rather than create a row) and a body of `hidden`
 //                        and/or `isdisabled`, true or false, and nothing else. Sent once whatever answers it: a second send

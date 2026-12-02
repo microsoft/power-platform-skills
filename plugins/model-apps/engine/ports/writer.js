@@ -6,14 +6,38 @@
 //   entropy      { uuid(), bytes(n) }                            engine/ports/entropy.js
 //   url          { parse(text, base?) }                          engine/ports/url.js (a relative `text` is resolved against `base`)
 //   hash         { sha256Hex(data) }
-//   files        { join, resolve, readBytes, appSource }         the subset of the state modules' `files` port the writer may call
+//   files        { join, resolve, readBytes, appSource, readText }   the subset of the state modules' `files` port the writer may call;
+//                readText(file) is a file's text as Node's fs.readFileSync(file, 'utf8') answers it — synchronously, its byte order mark
+//                and line ends kept, each ill-formed UTF-8 subpart one U+FFFD; a file not there fails coded ENOENT and a folder coded
+//                EISDIR, with Node's own messages (engine/tests/port-conformance/writer-files.js)
 //   diagnostics  { line(text) }                                  one line the maker should see (keep-primary's report)
 //   lag          { now(), sleep(ms), random() }                  the table provisioning's waits for a table just made (engine/features/tables/
 //                entity-provision.js provisionDataModel): a plain wait with no cancel, its own clock reading and its own jitter draws — not
 //                clock and entropy, whose sleep is cancellable and whose draws are another stream (scripts/lib/sdk-build.js says why)
 //   leases       { workspaceOf, withBuild, acquirePages, isBuildActive }   the build's locks
+//   pageViews    { guessedPageViews(src, options?) }             engine/ports/page-views.js: what a page's source names as views
+//   makerSdk     { load() }                                      the maker SDK module (createMakerSdk, createNodeWorkspaceStorage, SdkError,
+//                …), loaded when load() is CALLED and not before: a build that never asks loads no SDK bundle (creates-port.test.js)
+//   scratch      { make(prefix), remove(dir) }                   a throwaway folder for a run that keeps nothing (the Node host's
+//                scripts/host/node/scratch.js: make answers a fresh folder whose name starts with `prefix`, remove takes it and all it
+//                holds, a folder already gone being no error)
 //   stores       { pageOwnership, pagePublish, webResources, dashboardCreations, defaultViewHolds }   the workspace records the writer
-//                keeps, each the shape its engine/state (or engine/features/views) factory makes
+//                keeps, each the shape its engine/state (or engine/features/views) factory makes; and two host stores with no engine
+//                factory yet, each the shape its library binding's store half has:
+//                  viewContinuations { readRecord(dir, file), amendRecord(dir, file, change), holdsDraftFile(dir, id) }   the record
+//                  of an ordinary view create that stopped with its outcome unknown (lib/ordinary-view-continuation.js):
+//                    readRecord      the record `file` of workspace `dir`, or null when there is none; throws for one it cannot trust
+//                    amendRecord     run change(current) under the record's lease and make what it answers so (null: nothing, false:
+//                                    remove, an object: write), read back; throws when the lease is not taken, change throws, or the
+//                                    result does not read back as asked
+//                    holdsDraftFile  whether the workspace holds a plain file views/<id>.json (false when it cannot be read)
+//                  managedBindings   { open(args), discover(args) }   the binding store of record (lib/managed-bindings.js
+//                  openManagedContext / discoverManagedStore): discover answers { absent: true } or { loaded, debt } and never writes;
+//                  open answers args.existing when given, else { store, debt, absent }, installing the debt on args.barrier
+//
+// Members the writer's parts do not all use yet are in the contract all the same (pageViews, makerSdk, scratch, the two host stores):
+// every composition hands them, so a part that comes to use one takes it with the rest. One that loads a module the default build
+// must not load (makerSdk, scratch, viewContinuations, defaultViewHolds) is handed as functions that load it when called.
 //
 // Every member is taken, with each method the writer calls, BEFORE the writer reads its spec or options (takeWriterPorts): a host
 // that composes the writer wrongly is refused by name, with nothing read, sent or written, and the writer keeps only what was taken —
@@ -23,26 +47,40 @@
 // nodeWriterPorts; the in-memory one, scripts/tests/helpers/memory-writer-ports.js.
 //
 // The writer's latches that outlive one attempt and end with the invocation (`run.invocation`) are not ports: they are made by the
-// entry that runs the attempts (scripts/lib/sdk-build-entry.js) and taken here too (takeWriterInvocation).
+// entry that runs the attempts (engine/build/entry-pair.js) and taken here too (takeWriterInvocation).
+//
+// Nor are the makers of what an attempt uses when its options hand none (WRITER_DEFAULTS, takeWriterDefaults): the publication barrier
+// (`opts.publicationBarrier`) and the command states' publication observer (`opts.commandStateObserver`). The composition hands them
+// (scripts/lib/sdk-build.js nodeWriterDefaults: lib/publication-barrier.js createPublicationBarrier and lib/command-state-run.js
+// createCommandStatePublicationObserver), and the attempt calls one exactly where it made its own before — so the object is the same
+// and is made at the same moment — and the writer requires neither module. A third, the genpage SDK of a pages part handed none
+// (`opts.genpage`: lib/genpage-sdk.js makeGenpageSdk, called with the part's arguments), is handed the same way and not yet called:
+// the pages part still makes its own, and comes to call this one when it is folded.
 
 const { takePorts } = require('../support/required-ports.js');
 const { LEASE_METHODS } = require('./leases.js');
+const { PAGE_VIEWS_METHODS } = require('./page-views.js');
 
 const WRITER_PORTS = Object.freeze({
   clock: Object.freeze(['now', 'sleep']),
   entropy: Object.freeze(['uuid', 'bytes']),
   url: Object.freeze(['parse']),
   hash: Object.freeze(['sha256Hex']),
-  files: Object.freeze(['join', 'resolve', 'readBytes', 'appSource']),
+  files: Object.freeze(['join', 'resolve', 'readBytes', 'appSource', 'readText']),
   diagnostics: Object.freeze(['line']),
   lag: Object.freeze(['now', 'sleep', 'random']),
   leases: LEASE_METHODS,
+  pageViews: PAGE_VIEWS_METHODS,
+  makerSdk: Object.freeze(['load']),
+  scratch: Object.freeze(['make', 'remove']),
   // Each store with the methods the writer calls on it (not every method its factory makes): a host's store may make more.
   'stores.pageOwnership': Object.freeze(['readPageOwnership', 'recordPageCreation', 'recordPagePending', 'recordPageVerdict', 'readPendingCreations', 'completePendingCreations', 'creationIds']),
   'stores.pagePublish': Object.freeze(['readPublishedPages', 'writePublishedPages', 'sameFileVersions']),
   'stores.webResources': Object.freeze(['openUnconfirmedWebResources']),
   'stores.dashboardCreations': Object.freeze(['openDashboardCreations']),
   'stores.defaultViewHolds': Object.freeze(['defaultViewHolds', 'holdPersistedDefaultViews']),
+  'stores.viewContinuations': Object.freeze(['readRecord', 'amendRecord', 'holdsDraftFile']),
+  'stores.managedBindings': Object.freeze(['open', 'discover']),
 });
 
 // One invocation's latches: the protected configuration hookup of each managed create gate, kept across whole-build retries, and the
@@ -74,4 +112,23 @@ function takeWriterInvocation(where, invocation) {
   return takePorts(where, invocation, WRITER_INVOCATION);
 }
 
-module.exports = { WRITER_PORTS, WRITER_INVOCATION, takeWriterPorts, takeWriterInvocation };
+// Each a function that makes a new one: publicationBarrier() → the attempt's publication barrier, commandStateObserver() → the command
+// states' publication observer of an attempt that applies command states, genpageSdk(...args) → the genpage SDK of a pages part, made
+// from the arguments lib/genpage-sdk.js makeGenpageSdk takes.
+const WRITER_DEFAULTS = Object.freeze({
+  publicationBarrier: null,
+  commandStateObserver: null,
+  genpageSdk: null,
+});
+
+/**
+ * Take the makers of an attempt's defaults once (the same refusal, naming `publicationBarrier`, `commandStateObserver` or `genpageSdk`).
+ * @param {string} where
+ * @param {{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object }} defaults
+ * @returns {Readonly<{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object }>}
+ */
+function takeWriterDefaults(where, defaults) {
+  return takePorts(where, defaults, WRITER_DEFAULTS);
+}
+
+module.exports = { WRITER_PORTS, WRITER_INVOCATION, WRITER_DEFAULTS, takeWriterPorts, takeWriterInvocation, takeWriterDefaults };

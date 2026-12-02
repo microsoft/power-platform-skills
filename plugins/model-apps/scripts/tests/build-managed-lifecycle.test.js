@@ -23,7 +23,7 @@ const { environmentFingerprint } = require('../lib/page-ownership-records.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 const S = require('./helpers/request-scope-scenarios.js');
 const { witness, TERMINAL } = require('./helpers/build-root-witness.js');
-const { ROOT_OWNED_OPTS } = require('../lib/sdk-build-entry.js');
+const { ROOT_OWNED_OPTS } = require('../../engine/build/entry-pair.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';

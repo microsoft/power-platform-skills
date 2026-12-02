@@ -1010,18 +1010,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/build-writer/command-states.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
-    "scripts/lib/build-writer/commands.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
     "scripts/lib/build-writer/dashboards.js": [
       "async_hooks",
       "child_process",
@@ -1128,12 +1116,6 @@
       "http",
       "https",
       "os"
-    ],
-    "scripts/lib/command-state-run.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
     ],
     "scripts/lib/compiler-refresh.js": [
       "fs",

@@ -16,8 +16,8 @@
 //
 // Pure: it sends only through the client it is handed, and the API root is parsed by the host's `url` port (engine/ports/url.js), taken
 // as the App Spec contract takes it (contractParse: a throw where the text is no URL, the shape of `new URL(text)` this was written
-// against). A host that hands no url port is refused by name before anything is read or sent. scripts/lib/command-state-transport.js
-// is this module bound to Node's parser, with the one-argument signature its callers use.
+// against). A host that hands no url port is refused by name before anything is read or sent. On Node the build, --verify and
+// list-command-states.js hand it Node's WHATWG parser (contract-host.js parseUrlFacts), the parse it was written against.
 
 const { CommandStateError, ROW_VERSION, guidOf, serviceAnswerText } = require('../../contract/command-state-contract.js');
 const { requirePorts } = require('../../support/required-ports.js');

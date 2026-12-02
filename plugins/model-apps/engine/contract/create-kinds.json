@@ -41,7 +41,7 @@
       "sites": [{ "file": "scripts/lib/sdk-build.js", "call": "createArtifact", "count": 1, "where": "business-process-flows phase" }] },
 
     { "kind": "command", "path": "legacy build step", "idSource": "client-random", "uniqueKey": null, "unknownOutcomeToday": "halt; the next run finds a command bar for the table and reuses it", "recoveryClass": "hold-only",
-      "sites": [{ "file": "scripts/lib/sdk-build.js", "call": "createArtifact", "count": 1, "where": "commands phase" }] },
+      "sites": [{ "file": "engine/build/writer/commands.js", "call": "createArtifact", "count": 1, "where": "commands phase" }] },
 
     { "kind": "configuration", "path": "configuration artifacts (creation port)", "idSource": "client-deterministic under stable-v1, else client-random", "uniqueKey": "per sub-kind", "unknownOutcomeToday": "an unsettled create is recorded as unknown; the next run reads by the derived id or the unique name", "recoveryClass": "per sub-kind",
       "subkinds": [
@@ -60,7 +60,7 @@
       "sites": [{ "file": "scripts/lib/genpage-sdk.js", "call": "createArtifact", "count": 1 }] },
 
     { "kind": "webResource", "path": "spec web resources, app icon, page manifest, declared web resources", "idSource": "server-minted", "uniqueKey": "webresource name", "unknownOutcomeToday": "WEB_RESOURCE_UNVERIFIED: the id is recorded in the workspace (web-resource-records.js) and written again by id; an unknown create is found by its unique name", "recoveryClass": "environment",
-      "sites": [{ "file": "engine/build/writer/app-artifacts.js", "call": "createWebResource", "count": 1 }, { "file": "engine/build/writer/web-resource-writes.js", "call": "createWebResource", "count": 1 }, { "file": "scripts/lib/web-resource-reconcile.js", "call": "createWebResource", "count": 1 }] },
+      "sites": [{ "file": "engine/build/writer/app-artifacts.js", "call": "createWebResource", "count": 1 }, { "file": "engine/build/writer/web-resource-writes.js", "call": "createWebResource", "count": 1 }, { "file": "engine/features/web-resources/web-resource-reconcile.js", "call": "createWebResource", "count": 1 }] },
 
     { "kind": "table", "idSource": "server-minted", "uniqueKey": "entity schema name", "unknownOutcomeToday": "the next run finds the table by name and reuses it", "recoveryClass": "environment",
       "sites": [{ "file": "engine/features/tables/entity-provision.js", "call": "createTable", "count": 1 }] },

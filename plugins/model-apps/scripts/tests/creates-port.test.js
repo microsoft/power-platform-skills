@@ -255,22 +255,26 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 // its name with another under createIdentity (#845). Those edges are gated too. The build requires view-publication-recovery.js only
 // when the workspace store holds a managed publish that may have been sent (routeStored answers it); that edge is gated too. Apart
 // from those gated edges the default build must load none of the new modules, and must still hand the engine the plain pass-through.
-// The engine is the build writer, lib/sdk-build.js cut into lib/build-writer/: each of its gated edges is named by the part that holds the
-// lazy require (a plugin-relative path under lib/, since a part's file name — run.js, views.js — is not unique in the plugin), and the
-// rest by file name as before.
+// The engine is the build writer, lib/sdk-build.js cut into lib/build-writer/ (its parts moving on to engine/build/writer/): each of its
+// gated edges is named by the part that holds the lazy require (a path under lib/ or engine/, since a part's file name — run.js, views.js —
+// is not unique in the plugin), and the rest by file name as before.
 const GATED_EDGES = [['lib/build-writer/run-form-retirement.js', 'creates-stable-build.js'], ['verify-spec.js', 'creates-stable-build.js'],
   ['lib/build-writer/forms.js', 'creates-catalog.js'], ['lib/build-writer/dashboards.js', 'creates-catalog.js'], ['lib/build-writer/business-rules.js', 'creates-catalog.js'], ['lib/build-writer/business-process-flows.js', 'creates-catalog.js'],
   ['lib/build-writer/business-rules.js', 'rule-settlement.js'], ['app-spec.js', 'rule-settlement.js'], ['declared-rule-io.js', 'rule-settlement.js'], ['lib/build-writer/business-process-flows.js', 'bpf-settlement.js'], ['app-spec.js', 'bpf-settlement.js'], ['declared-bpf-io.js', 'bpf-settlement.js'], ['dashboard-reconcile.js', 'creates-identity.js'], ['dashboard-recovery-workspace.js', 'creates-local.js'], ['dashboard-create-reopen.js', 'creates-local.js'], ['ordinary-view-continuation.js', 'creates-local.js'], ['verify-model-app.js', 'configuration-protected.js'],
   ['lib/build-writer/run-feature-state.js', 'managed-create-context.js'], ['lib/build-writer/run.js', 'view-publication-recovery.js'], ['lib/build-writer/run-feature-state.js', 'configuration-create-bindings.js'], ['lib/build-writer/run-feature-state.js', 'configuration-protected.js'],
-  ['lib/build-writer/call-inputs.js', 'final-outcome-veto.js'], ['lib/build-writer/call-inputs.js', 'default-view-holds.js'], ['lib/build-writer/views.js', 'default-view-holds.js'],
+  ['engine/build/writer/call-inputs.js', 'final-outcome-veto.js'],
   ['configuration-build.js', 'configuration-create-writer.js'], ['configuration-build.js', 'configuration-create-state.js'], ['configuration-build.js', 'configuration-create-plan.js'], ['configuration-build.js', 'configuration-create-recovery.js'],
   ['configuration-artifacts.js', 'configuration-create-plan.js'], ['configuration-artifacts.js', 'configuration-create-state.js'],
   ['configuration-create-guard.js', 'configuration-create-recovery.js'], ['configuration-create-guard.js', 'configuration-create-state.js'], ['configuration-create-guard.js', 'configuration-create-plan.js']];
 const SCRIPTS = path.join(__dirname, '..');
-// A module as GATED_EDGES names an importer: a build-writer part by its path under scripts/, any other module by its file name.
+// A module as GATED_EDGES names an importer: a build-writer part by its path under scripts/ (lib/build-writer/…) or, once the fold moved
+// it, under the plugin (engine/build/writer/…), and any other module by its file name. A moved part keeps a path of its own, so its gated
+// edge cannot fall back to a basename another module shares.
 const importerName = (file) => {
   const rel = path.relative(SCRIPTS, file).split(path.sep).join('/');
-  return rel.startsWith('lib/build-writer/') ? rel : path.basename(file);
+  if (rel.startsWith('lib/build-writer/')) return rel;
+  if (rel.startsWith('../engine/build/writer/')) return rel.slice('../'.length);
+  return path.basename(file);
 };
 // The build command reaches the engine route only through its one lazy edge (BUILD_ROUTE_SELECTION, checked site by site); a
 // walk of today's route cuts that edge alone, and the feature-gated edges above stay as they are.
@@ -394,7 +398,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   const featureState = part('run-feature-state.js');
   assert.match(featureState, /if \(opts\.managedCreateGate && workflowStore && !opts\.protectedConfiguration\) \{\n {4}opts\.managedCreateGate\.bind\(workflowStore\);\n {4}const \{ \.\.\.given \} = opts;\n {4}const hookupArgs = \[opts\.managedCreateGate, workflowStore, [^\n]*\];\n {4}const made = run\.invocation\.protectedHookups\.get\(opts\.managedCreateGate\);\n {4}const hookup = made && made\.store === workflowStore \? made : require\('\.\.\/managed-create-context\.js'\)\.protectedConfigurationFor\(\.\.\.hookupArgs, \(\) => \{ const \{ NOT_FOUND_CODE \} = require\('\.\.\/configuration-create-bindings\.js'\); const \{ createProtectedConfiguration \} = require\('\.\.\/configuration-protected\.js'\); return /);
   // The latch lives as long as the invocation: the entry makes it once per engine pair (and once for the ambient entry), and no part keeps one.
-  assert.match(fs.readFileSync(path.join(SCRIPTS, 'lib', 'sdk-build-entry.js'), 'utf8'), /^const createInvocation = \(\) => Object\.freeze\(\{ protectedHookups: new WeakMap\(\), spentAcks: new WeakSet\(\) \}\);/m);
+  assert.match(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'build', 'entry-pair.js'), 'utf8'), /^const createInvocation = \(\) => Object\.freeze\(\{ protectedHookups: new WeakMap\(\), spentAcks: new WeakSet\(\) \}\);/m);
   assert.equal(engine.match(/^const \w+ = new Weak(?:Map|Set)\(/gm), null, 'no writer module keeps a latch of its own (the hookups, the spent acknowledgments, the settled ledgers)');
   assert.equal(engine.match(/protectedHookups\.(get|set)\(/g).length, 2, 'the hookups are kept by their gate only where the engine asks for one');
   for (const m of ['managed-create-context', 'configuration-create-bindings', 'configuration-protected']) {
@@ -515,7 +519,7 @@ function hookupBlockRunner(t, events, ctl = {}) {
   };
   // What the engine module keeps at module level for this block is declared once per runner, as the engine module declares it: a lazily
   // kept module (`kept || (kept = require(...))`). The hookups kept by their gate are the invocation's (`run.invocation.protectedHookups`,
-  // made once per invocation by the entry: sdk-build-entry.js), so one runner is one invocation and carries one such latch.
+  // made once per invocation by the entry: engine/build/entry-pair.js), so one runner is one invocation and carries one such latch.
   const memo = [...new Set([...block.matchAll(/(\w+) \|\| \(\1 = require\(/g)].map((m) => m[1]))].map((n) => `let ${n} = null;`);
   // eslint-disable-next-line no-new-func
   // The split moved the build function's `configurationOpts` onto its one `run` object, which the block assigns through.

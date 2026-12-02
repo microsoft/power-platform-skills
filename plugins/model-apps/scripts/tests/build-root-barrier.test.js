@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=root kind=behaviour
 // The engine route's one publication barrier: the write parts' own, which the root binds to the run's transport. The root hands it
-// to the command as `publicationBarrier` (build-root.js) and, through each lease's seal, to the build body (sdk-build-entry.js), so
+// to the command as `publicationBarrier` (build-root.js) and, through each lease's seal, to the build body (engine/build/entry-pair.js), so
 // the command's unchanged deps seam (build-model-app.js buildModelApp) loads the binding store's persisted holds into the very
 // barrier that screens the run's publishes, and reports from it what the run withheld, as the root's own end does.
 require('./helpers/own-temp-folder.js');
@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { appFolder, command } = require('./helpers/build-command-harness.js');
 const { secureBuildRoot, ORG } = require('./helpers/secure-build-root.js');
-const { entriesOver } = require('../lib/sdk-build-entry.js');
+const { entriesOver } = require('../../engine/build/entry-pair.js');
 const { engineBuildDeps } = require('../host/engine-build-deps.js');
 const { settleNet } = require('../../engine/build/host-select.js');
 const { BuildHalt } = require('../lib/sdk-build.js');
