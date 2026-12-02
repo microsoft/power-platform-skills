@@ -29,6 +29,7 @@ const OPERATIONS = Object.freeze([
   require('./promotion-plan.js'),
   require('./solution-add-page.js'),
   require('./dataverse-request.js'),
+  require('./solution-settings.js'),
 ]);
 // What each operation needs only to run (the requires its file makes inside a function), loaded by registry.js loadImplementation
 // before the operation's first run.
@@ -118,5 +119,8 @@ const IMPLEMENTATIONS = Object.freeze({
     require('../features/pages/solution.js');
   },
   'dataverse.request': () => {},
+  'solution.settings': () => {
+    require('../features/solution/settings-run.js');
+  },
 });
 module.exports = { OPERATIONS, IMPLEMENTATIONS };
