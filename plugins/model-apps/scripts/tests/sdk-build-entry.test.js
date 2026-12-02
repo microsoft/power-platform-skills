@@ -411,9 +411,13 @@ test('a help, a dry run and an apply load the modules they loaded before, in the
   const check = (what, list) => {
     const keys = fs.readFileSync(list, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)).at(-1);
     const at = (rel) => keys.indexOf(path.join(LIB, rel));
-    assert.ok(at(path.join('build-writer', 'command-states.js')) > 0, `${what}: the writer was loaded (control)`);
+    // The command states part is a writer part: it lives in the engine's writer folder once it has moved, in lib/build-writer
+    // before. The control and the order check follow it to wherever it is loaded from, so a later move does not turn them stale.
+    const ENGINE_WRITER = path.join(__dirname, '..', '..', 'engine', 'build', 'writer');
+    const commandStates = Math.max(at(path.join('build-writer', 'command-states.js')), keys.indexOf(path.join(ENGINE_WRITER, 'command-states.js')));
+    assert.ok(commandStates > 0, `${what}: the writer was loaded (control)`);
     assert.equal(at('connection-inventory-refusals.js'), -1, `${what}: the refusal brand was not loaded`);
-    assert.ok(at('publication-barrier.js') > 0 && at('publication-barrier.js') < at(path.join('build-writer', 'command-states.js')), `${what}: the barrier before the command states`);
+    assert.ok(at('publication-barrier.js') > 0 && at('publication-barrier.js') < commandStates, `${what}: the barrier before the command states`);
   };
   const dir = makeTempDir('entry-load-order');
   fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify(org.spec({})));
