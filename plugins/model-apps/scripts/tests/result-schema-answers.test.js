@@ -35,6 +35,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { securedApp, recordDownload, hostAnswering, runInNode } = require('./helpers/app-read-replay.js');
 const { recordPlan, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
 const { teardownOpCase } = require('../../engine/tests/helpers/teardown-op-vectors.js');
+const { dataFixVerbCase } = require('../../engine/tests/helpers/data-fix-op-vectors.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const failingSdk = () => new Proxy({}, {
@@ -300,6 +301,16 @@ BRANCHES.push(
   teardownBranch('a tombstone that cannot be written', { worldOver: { tombstoneRefused: true } }, (r) => r.ok === false && /could not fence/.test(r.errors[0])),
   teardownBranch('a release that keeps the snapshot for another teardown', { worldOver: { othersRunning: true }, options: { engineRoute: true } },
     (r) => r.ok === true && typeof r.snapshotKept === 'string'),
+);
+
+// data.fix answers what the runner (engine/data/fix-runner.js) answers each verb: here over an in-memory folder, clock and leases and a
+// stand-in SDK (engine/tests/helpers/data-fix-op-vectors.js), a fresh folder per run holding what the verb reads.
+const dataFixBranch = (label, verb, before, shows) => ({ op: 'data.fix', label, ...dataFixVerbCase(verb, before), shows });
+BRANCHES.push(
+  dataFixBranch('a plan', 'plan', [], (r) => typeof r.planDigest === 'string' && typeof r.review === 'string' && r.gets === 1),
+  dataFixBranch('an approved plan applied', 'apply', ['plan'], (r) => r.phase === 'apply' && r.operation.status === 'repaired' && typeof r.resultFile === 'string'),
+  dataFixBranch('an applied plan resumed: nothing remains', 'resume', ['plan', 'apply'], (r) => r.phase === 'resume' && r.nothingRemaining === true),
+  dataFixBranch('a revert reviewed', 'revert review', ['plan', 'apply'], (r) => r.approvalNeeded === true && typeof r.revertDigest === 'string' && r.continuation === false && r.rows === 2),
 );
 
 async function rawAnswers(branch) {

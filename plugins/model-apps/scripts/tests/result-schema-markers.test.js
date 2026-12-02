@@ -29,6 +29,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { securedApp, recordDownload, hostAnswering, runInNode } = require('./helpers/app-read-replay.js');
 const { recordPlan, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
 const { teardownOpCase } = require('../../engine/tests/helpers/teardown-op-vectors.js');
+const { dataFixVerbCase } = require('../../engine/tests/helpers/data-fix-op-vectors.js');
 const { createSafeProjector } = require('../../engine/safe-envelope.js');
 
 const MARK = 'zqdiag';
@@ -343,6 +344,18 @@ function cases() {
       },
       planted: () => true,
     },
+    // data.fix, through the engine over an in-memory folder whose name is marked (engine/tests/helpers/data-fix-op-vectors.js): the
+    // files it answers are the host's own, so a safe answer says only that there is one. Its other fields are counts, digests and ids.
+    ...[['a plan', 'plan', [], ['folder', 'review']], ['an approved plan applied', 'apply', ['plan'], ['resultFile']]].map(([label, verb, before, sources]) => ({
+      op: 'data.fix',
+      label: `${label}, its app folder marked`,
+      sources,
+      run: (diagnostics) => {
+        const { input, ports } = dataFixVerbCase(verb, before, { appDir: `/work/${mark('app')}` });
+        return createEngine(ports(), { profile: 'local', capabilities: [...CAPABILITIES], ...(diagnostics ? { diagnostics } : {}), services }).run({ op: 'data.fix', input });
+      },
+      planted: () => true,
+    })),
     // The read operations, through the engine's own features over in-memory ports in the shapes the command line's bindings answer
     // (helpers/read-op-ports.js), every text the environment or the maker's files say marked.
     readCase('ai.preflight', 'a gate off, its environment value indeterminate', ['features[].setting', 'features[].effectiveValue', 'adminActions'], READ.aiPreflight),

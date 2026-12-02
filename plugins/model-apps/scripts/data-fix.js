@@ -14,12 +14,12 @@
 
 const fs = require('node:fs');
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { findingOf } = require('../engine/support/readonly-operations.js');
 const runner = require('./lib/data-fix-runner.js');
+const { runDataFixOnEngine, dataFixInput } = require('./host/data-fix-run.js');
 
 const USAGE = [
   'Usage:',
@@ -66,23 +66,6 @@ function requestOf(flags) {
   return { table: flags.table, filter: flags.filter, set, ...(maxRows === undefined ? {} : { maxRows }) };
 }
 
-function optionsOf(flags) {
-  const options = {};
-  if (flags['batch-size'] !== undefined) options.batchSize = Number(flags['batch-size']);
-  if (flags['max-throttle-wait-ms'] !== undefined) options.maxThrottleWaitMs = Number(flags['max-throttle-wait-ms']);
-  return options;
-}
-
-async function run(verb, flags, env, httpClient = createAzHttpClient(env, nodeTransport(env))) {
-  return withThrowawaySdk({ env, httpClient, prefix: 'data-fix-' }, async (make) => {
-    const base = { origin: env, httpClient, makeSdk: (client) => make({ httpClient: client }), appDir: flags['app-dir'] };
-    if (verb === 'plan') return runner.planDataFix({ ...base, request: flags.parsedRequest });
-    const common = { ...base, planId: flags['plan-id'], approve: flags.approve, appUniqueName: flags.app, workspaceDir: flags.workspace, options: optionsOf(flags) };
-    if (verb === 'apply') return runner.applyApprovedPlan(common);
-    if (verb === 'resume') return runner.resumeRemaining(common);
-    return runner.revertApplied(common);
-  });
-}
 
 async function main() {
   const [verb, ...argv] = process.argv.slice(2);
@@ -105,7 +88,8 @@ async function main() {
   let result;
   try {
     if (verb === 'plan') flags.parsedRequest = runner.checkRequest(requestOf(flags));
-    result = await run(verb, flags, env);
+    // The data fix runs as the engine's data.fix (host/data-fix-run.js): the runner, its files and leases are the same, and so is every request.
+    result = await runDataFixOnEngine(dataFixInput(verb, flags), { env, httpClient: createAzHttpClient(env, nodeTransport(env)) });
   } catch (err) {
     // Code, HTTP status and fixed (or this plugin's own) words only: a service's error text can quote a row value
     // (engine/support/readonly-operations.js findingOf). The SDK's column refusals name the column and the reason only

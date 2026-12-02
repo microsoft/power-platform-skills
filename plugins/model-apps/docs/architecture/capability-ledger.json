@@ -1304,8 +1304,8 @@
     },
     "app-builder/SKILL.md › Fixing rows, listing a solution, moving an app": {
       "kind": "journey",
-      "servedBy": ["script:data-fix.js", "script:plan-app-promotion.js", "script:solutions.js"],
-      "profile": [],
+      "servedBy": ["op:data.fix", "script:data-fix.js", "script:plan-app-promotion.js", "script:solutions.js"],
+      "profile": ["operations.data.fix"],
       "tests": ["scripts/tests/data-fix-runner.test.js", "scripts/tests/promotion-plan.test.js", "scripts/tests/solution-inventory.test.js"]
     },
     "app-builder/SKILL.md › What the builder does (in order)": {

@@ -1,0 +1,58 @@
+'use strict';
+// The Node host of the engine's data fix (engine/operations/data-fix.js): the command line's `data-fix.js plan|apply|resume|revert`
+// runs the operation through the engine, over the ports made here.
+//
+//   environment — withSession(work): the command line's throwaway SDK workspace (lib/throwaway-sdk.js) over the caller's HttpClient for
+//                 the environment, made when the operation asks for it and removed after; `work` gets the origin, that client and a
+//                 Maker SDK factory over any client (the runner hands the SDK a read-only view of it to plan);
+//   files       — the `files` key of the Node ports (node:fs and node:path);
+//   journal     — the `operations` key (private files, the plan folder made exclusively, the leases, the platform) and the clock's now(),
+//                 which the runner stamps its records with.
+//
+// The request is the caller's parsed `--request` file or flags: a plan of rows names each row, bounded by the runner's MAX_ROWS, so the
+// engine's copy of the request (host/engine-node-core.js encodeRequest) is a copy of at most that many rows, made once.
+const { createNodeEngine, rethrow } = require('./engine-node-core.js');
+const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
+const { filesPort } = require('./node/ports/files.js');
+const { clockPort } = require('./node/ports/clock.js');
+const { operationsPort } = require('./node/ports/operations.js');
+
+function optionsOf(flags) {
+  const options = {};
+  if (flags['batch-size'] !== undefined) options.batchSize = Number(flags['batch-size']);
+  if (flags['max-throttle-wait-ms'] !== undefined) options.maxThrottleWaitMs = Number(flags['max-throttle-wait-ms']);
+  return options;
+}
+
+/**
+ * The operation's input, from the command line's flags: only what the verb reads, and only what was given (an absent flag is no member
+ * at all). A plan's request is the one the command line already read and checked (`flags.parsedRequest`).
+ * @param {string} verb plan | apply | resume | revert
+ * @param {object} flags the parsed flags
+ */
+function dataFixInput(verb, flags) {
+  const input = { verb, appDir: flags['app-dir'] };
+  if (verb === 'plan') return { ...input, request: flags.parsedRequest };
+  const given = { planId: flags['plan-id'], approve: flags.approve, appUniqueName: flags.app, workspaceDir: flags.workspace };
+  for (const [key, value] of Object.entries(given)) if (value !== undefined) input[key] = value;
+  return { ...input, options: optionsOf(flags) };
+}
+
+/**
+ * One data fix through the engine's data.fix: the runner's answer, or the runner's own throw (a DATA_FIX_* refusal, a failed request),
+ * thrown again as it was thrown, so the command line prints it as it did before there was an operation.
+ * @param {object} input the operation's input: { verb, appDir, request?, planId?, approve?, appUniqueName?, workspaceDir?, options? }
+ * @param {{ env: string, httpClient: object }} session the environment's origin and the HttpClient for it
+ */
+async function runDataFixOnEngine(input, { env, httpClient }) {
+  const environment = {
+    withSession: (work) => withThrowawaySdk({ env, httpClient, prefix: 'data-fix-' }, (make) => work({ origin: env, httpClient, makeSdk: (client) => make({ httpClient: client }) })),
+  };
+  const journal = { ...operationsPort(), now: clockPort().now };
+  const engine = createNodeEngine({ env: process.env, capabilities: ['environment', 'files', 'journal'], environment, files: filesPort(), journal });
+  const envelope = await engine.run({ op: 'data.fix', input });
+  if (!envelope.ok) rethrow(envelope);
+  return envelope.result;
+}
+
+module.exports = { runDataFixOnEngine, dataFixInput };

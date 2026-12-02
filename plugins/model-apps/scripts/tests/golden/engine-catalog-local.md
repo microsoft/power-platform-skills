@@ -14,6 +14,7 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `app.read` | Read a deployed model-driven app back into an App Spec, and publish it with its page tree into the output folder. | files in the output folder | the host's ports, given with each call |
 | `app.teardown.plan` | Preview a teardown: list what removing an App Spec's app would delete, reading the environment and changing nothing. | no | the host's ports, given with each call |
 | `app.teardown` | Tear down an App Spec's app: delete what the spec declares from the environment, in dependency-safe order. | yes | `environment`; `journal` |
+| `data.fix` | Repair existing rows in bulk: plan a change (read only), apply or resume an approved plan, or revert an applied one. | yes | `environment`; `files`; `journal` |
 | `solution.provision` | Create a Dataverse solution under a named publisher, or the environment's default publisher. | yes | `environment` |
 | `app.list` | List the model-driven apps of the environment, drafts included, with whether each is published and has unpublished changes. | no | `environment` |
 | `ai.preflight` | Report which AI features are ready in the environment (or for one app), each feature's effective setting, and the admin actions for the ones that are off. | no | `environment` |
@@ -134,6 +135,21 @@ Every App Spec feature the spec uses must be allowed (see the feature list below
 |---|---|---|---|
 | `spec` | any | yes | the App Spec, as the command line read and migrated it |
 | `options` | any | no | { apply, allowDestructive, workspaceDir, env, engineRoute, tally }: what to do, where, and how the host prints |
+
+## `data.fix`
+
+Repair existing rows in bulk: plan a change (read only), apply or resume an approved plan, or revert an applied one.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `verb` | string | yes | plan \| apply \| resume \| revert |
+| `appDir` | string | yes | the app folder the plan is recorded under (<appDir>/.data-fix/<planId>/) |
+| `request` | any | no | plan: the change, { table, filter, set, maxRows } or { table, rows } |
+| `planId` | string | no | apply, resume, revert: the plan id `plan` answered |
+| `approve` | string | no | apply, resume: the plan digest the maker approved; revert: the revert digest its review answered |
+| `appUniqueName` | string | no | the app whose build lease the writes run under |
+| `workspaceDir` | string | no | the workspace of that app's build lease |
+| `options` | any | no | { batchSize, maxThrottleWaitMs } |
 
 ## `solution.provision`
 

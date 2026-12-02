@@ -16,6 +16,7 @@
     "app.teardown": "on",
     "data.plan": "on",
     "data.add": "on",
+    "data.fix": "on",
     "solution.provision": "on",
     "app.list": "on",
     "ai.preflight": "on",

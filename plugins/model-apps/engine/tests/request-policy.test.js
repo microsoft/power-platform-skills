@@ -36,7 +36,7 @@ const withRule = (rule, value) => { const p = clone(PROFILES.hosting); p.rules[r
 // independent probe of its guards passes (their profile cells are off), nor the page base check, which compares a page file with the
 // base marker beside it in the maker's working tree — a tree a hosted run does not have — nor writing an app spec's document, which
 // writes a file in the maker's working tree. Those are the only refusals, and they are the profile's.
-const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'dataverse.request', 'spec.writeDoc']) });
+const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'dataverse.request', 'spec.writeDoc', 'data.fix']) });
 
 // The teardown apply is a registered engine operation that changes the environment (it deletes), and hosting does not offer it: its
 // cell is off, so a hosted request is refused by name before any port. The apply has not been verified against a live environment
@@ -47,6 +47,16 @@ test('hosting does not offer the teardown apply: it is a registered mutating ope
   assert.deepEqual(codes(decide('hosting', 'app.teardown', spec())), ['NOT_ENABLED_IN_PROFILE']);
   assert.equal(PROFILES.local.operations['app.teardown'], 'on');
   assert.equal(findOperation('app.teardown').mutates, true);
+});
+
+// The data fix is a registered engine operation that writes existing rows and keeps its plan and approval as private files in the app
+// folder, under the app's build lease. Hosting does not offer it: a hosted request is refused by name before any port.
+test('hosting does not offer the data fix: it is a registered mutating operation whose hosting cell is off', () => {
+  assert.equal(PROFILES.hosting.operations['data.fix'], 'off');
+  assert.equal(typeof PROFILES.hosting.reasons['data.fix'], 'string');
+  assert.deepEqual(codes(decide('hosting', 'data.fix', {})), ['NOT_ENABLED_IN_PROFILE']);
+  assert.equal(PROFILES.local.operations['data.fix'], 'on');
+  assert.equal(findOperation('data.fix').mutates, true);
 });
 
 test('a plain spec is allowed for every request operation under every shipped profile, except one its profile turns off', () => {

@@ -11,13 +11,13 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-492 stamped files; 488 older files carry no stamp yet.
+494 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
 | build | 88 | 19 | 8 | 8 | 15 | 138 |
-| cli | 3 | 12 | 1 | 0 | 0 | 16 |
+| cli | 4 | 13 | 1 | 0 | 0 | 18 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 45 | 10 | 3 | 1 | 7 | 66 |
 | features | 26 | 2 | 0 | 6 | 2 | 36 |
@@ -219,6 +219,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 
 ### cli
 
+- unit
+  - behaviour
+    - `scripts/tests/data-fix-op-hosted.test.js`
 - root
   - guard
     - `scripts/tests/cli-goldens-host-tools.test.js`
@@ -233,6 +236,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/cli-goldens-env-writes-apps.test.js`
     - `scripts/tests/cli-goldens-env-writes-pages.test.js`
     - `scripts/tests/cli-goldens-page-files.test.js`
+    - `scripts/tests/data-fix-entry-pins.test.js`
     - `scripts/tests/engine-cli-parity.test.js`
     - `scripts/tests/page-write-scripts-pinned.test.js`
     - `scripts/tests/read-scripts-pinned.test.js`
