@@ -3,6 +3,10 @@
     [
       "scripts/lib/app-component-scope-core.js",
       "engine/features/app/app-component-scope.js"
+    ],
+    [
+      "scripts/lib/genpage-backend.js",
+      "engine/features/app/genpage-backend.js"
     ]
   ]
 }

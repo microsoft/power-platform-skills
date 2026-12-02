@@ -27,7 +27,7 @@ const { normalizeTurnId, normalizeTurnRequest, hashEffectiveInputs, makeTurnReco
 const { makeTurnBindingStore } = require('./page-turn-store.js');
 const { retiredCompilerRecord } = require('./genpage-compiler-identity.js');
 const { GUID_RE, enumerateGenPages, readServerPage, presentServerPage, readGenPage } = require('../../engine/read/genpage-view.js');
-const { createGenpageBackend } = require('./genpage-backend.js');
+const { createGenpageBackend } = require('../../engine/features/app/genpage-backend.js');
 const { genpageError, sourceText, dataSourcesOf, contentFingerprint } = require('../../engine/features/pages/content.js');
 const { unescapePacName, promptTranscript, configJson, pageFolderFiles } = require('../../engine/features/pages/page-folder.js');
 const { suppliedButBlank, missingTableOf, holdsWhatWasSent, describeDivergence, genPagesOfSiteMap, entityTablesOfSiteMap } = require('../../engine/features/app/genpage-sdk.js');

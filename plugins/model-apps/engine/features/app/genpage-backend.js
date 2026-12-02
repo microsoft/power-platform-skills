@@ -48,26 +48,26 @@
 //   ambient   what the base read from Node's globals at the moment it used them: a UUID, the clock and random source a backend is made
 //             with, the timers, structuredClone, the folder removal, the bytes of a read file and their strict UTF-8 decode
 // The host decides each moment and receiver; the Node binding keeps every one the backend had (fixtures/genpage-backend-captures.json).
-const { genPageSubArea, genPageSubAreaId } = require('../../engine/features/app/genpage-subarea.js');
-const { guardWorkspaceStorage } = require('../../engine/transport/workspace-storage-guard.js');
-const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
-const { sha256 } = require('../../engine/support/hash.js');
+const { genPageSubArea, genPageSubAreaId } = require('./genpage-subarea.js');
+const { guardWorkspaceStorage } = require('../../transport/workspace-storage-guard.js');
+const { disposeSdk } = require('../../transport/sdk-lifetime.js');
+const { sha256 } = require('../../support/hash.js');
 // A page's content as the write normalizes and hashes it, and the error every page write raises: engine/features/pages/content.js, which needs no file system, so the injected
 // preparation path (prepare-genpage.js) hashes a page exactly as create and update do.
-const { genpageError, sourceText, dataSourcesOf, bindingOf, contentFingerprint, contentFieldsOf } = require('../../engine/features/pages/content.js');
-const { unescapePacName, promptTranscript, configJson, pageFolderFiles } = require('../../engine/features/pages/page-folder.js');
+const { genpageError, sourceText, dataSourcesOf, bindingOf, contentFingerprint, contentFieldsOf } = require('../pages/content.js');
+const { unescapePacName, promptTranscript, configJson, pageFolderFiles } = require('../pages/page-folder.js');
 // The helpers that need nothing of the host (a blank provenance value, a missing table, the pages and tables of a navigation, whether a page holds what a create sent):
 // engine/features/app/genpage-sdk.js, where the build writer takes them from too.
-const { suppliedButBlank, missingTableOf, holdsWhatWasSent, describeDivergence, genPagesOfSiteMap, entityTablesOfSiteMap } = require('../../engine/features/app/genpage-sdk.js');
-const { makeThrottleBudget, waitDoesNotFit, spentNote } = require('../../engine/transport/throttle-budget.js');
-const { isRestrictedSolution } = require('../../engine/managed/system-solutions.js');
-const { readTargetSolution, readPageComponentType, pageComponent } = require('../../engine/features/pages/solution.js');
-const { asPageNestingRefusal, guardPageNesting } = require('../../engine/support/page-nesting.js');
-const { typedPushMark, finalPushError, refusedToStart } = require('../../engine/features/pages/typed-push.js');
-const { resolveTypescriptProvider } = require('../../engine/features/pages/typescript-provider.js');
-const { assertPageDeletionSafe } = require('../../engine/features/forms/page-reference-guard.js');
-const { GUID_RE } = require('../../engine/contract/operation-inputs.js');
-const { takePorts } = require('../../engine/support/required-ports.js');
+const { suppliedButBlank, missingTableOf, holdsWhatWasSent, describeDivergence, genPagesOfSiteMap, entityTablesOfSiteMap } = require('./genpage-sdk.js');
+const { makeThrottleBudget, waitDoesNotFit, spentNote } = require('../../transport/throttle-budget.js');
+const { isRestrictedSolution } = require('../../managed/system-solutions.js');
+const { readTargetSolution, readPageComponentType, pageComponent } = require('../pages/solution.js');
+const { asPageNestingRefusal, guardPageNesting } = require('../../support/page-nesting.js');
+const { typedPushMark, finalPushError, refusedToStart } = require('../pages/typed-push.js');
+const { resolveTypescriptProvider } = require('../pages/typescript-provider.js');
+const { assertPageDeletionSafe } = require('../forms/page-reference-guard.js');
+const { GUID_RE } = require('../../contract/operation-inputs.js');
+const { takePorts } = require('../../support/required-ports.js');
 
 const PORTS = Object.freeze({
   library: ['makeAppComponentScope', 'makeTempWorkspace', 'withCause', 'mergeBindings', 'normalizeTurnId', 'normalizeTurnRequest', 'hashEffectiveInputs', 'makeTurnRecord', 'validateTurnRecord', 'turnDifference', 'retiredCompilerRecord', 'isDeepStrictEqual'],
@@ -477,7 +477,7 @@ function createGenpageBackend(host) {
   // itself — and `neverPublished: true` when the app has no published form at all: that is a fact (nothing runs from it, so no published navigation names anything) and not a read that failed, and it says so
   // rather than answering as if the app were empty. It throws what the SDK's reads throw.
   async function publishedNavigationOf(sdk, appId) {
-    const { fetchSitemap, sitemapGenPages } = require('../../engine/features/app/sitemap-pages.js');
+    const { fetchSitemap, sitemapGenPages } = require('./sitemap-pages.js');
     const unique = await publishedFormOf(sdk, appId);
     if (!unique) return { ok: false, neverPublished: true, error: `app ${appId} has no published form — it was never published, or does not exist`, reason: 'no published form' };
     const sitemap = await fetchSitemap(sdk, String(unique));
@@ -1769,7 +1769,7 @@ function createGenpageBackend(host) {
         if (!selfUnique) {
           throw genpageError(`could not look for the other apps whose navigation names page ${id}: app ${app} was not found, so it is not known which app is the one the edit is made from. Nothing was changed.`, { code: 'GENPAGE_APPS_UNREADABLE', outcome: 'nothing', pageId: id, appId: app });
         }
-        const { rescanWhileUnreadable } = require('../../engine/features/app/sitemap-pages.js');
+        const { rescanWhileUnreadable } = require('./sitemap-pages.js');
         const scan = await rescanWhileUnreadable(sdk, [id], { excludeAppUnique: selfUnique }, { ...(options.waits ? { waits: options.waits } : {}), sleep: (ms) => new Promise((resolve) => ambient.setTimer(resolve, ms)) });
         if (!scan.ok) {
           throw genpageError(`could not look for the other apps whose navigation names page ${id} (${scan.error}). Nothing was changed: an app that names it would be changed by the edit too. Run it again.`, { code: 'GENPAGE_APPS_UNREADABLE', outcome: 'nothing', pageId: id, appId: app });
@@ -2033,7 +2033,7 @@ function createGenpageBackend(host) {
   async function defaultViewsOf(sdk, tables, warnings) {
     const wanted = dataSourcesOf(tables) || [];
     if (!wanted.length) return [];
-    const { odataLit } = require('../../engine/contract/odata.js');
+    const { odataLit } = require('../../contract/odata.js');
     const views = [];
     for (const table of [...new Set(wanted)]) {
       const rows = await sdk.queryRecords('savedquery', {
@@ -2075,7 +2075,7 @@ function createGenpageBackend(host) {
   // The apps are scanned by unique name, which is not what a caller acts on, so each is looked up (best effort: the answer stands without it) for its id and display name — the current layer, so a draft app is found:
   //   GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename&$filter=uniquename eq 'contoso_sales' or …
   async function appsNaming(sdk, pageId) {
-    const { fetchAppsForPages } = require('../../engine/features/app/sitemap-pages.js');
+    const { fetchAppsForPages } = require('./sitemap-pages.js');
     const scan = await fetchAppsForPages(sdk, [pageId]);
     if (!scan.ok) {
       throw genpageError(`could not look for the apps whose navigation names page ${pageId} (${scan.error}) — nothing was deleted: an app that names it would be left pointing at a page that is gone. Run it again.`, { code: 'GENPAGE_APPS_UNREADABLE', outcome: 'nothing', pageId });
@@ -2103,7 +2103,7 @@ function createGenpageBackend(host) {
   async function appDetails(sdk, named, savedOnly) {
     const known = new Map();
     try {
-      const { odataLit } = require('../../engine/contract/odata.js');
+      const { odataLit } = require('../../contract/odata.js');
       const { collectionRows } = modules.appComponents();
       const filter = named.map((unique) => `uniquename eq '${odataLit(unique)}'`).join(' or ');
       const rows = await collectionRows(sdk.dataverse, `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename&$filter=${filter}`, 'the apps that name the page');
