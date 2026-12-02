@@ -21,7 +21,7 @@
       "sites": [{ "file": "engine/build/writer/run-artifacts.js", "call": "createArtifact", "count": 1, "where": "id = (await provision.createArtifact(type, def)).id" }] },
 
     { "kind": "form", "path": "declared layout (catalog)", "idSource": "client-deterministic", "uniqueKey": null, "unknownOutcomeToday": "form-layout-write-unknown: the next run proves it from a fresh read by id", "recoveryClass": "journal",
-      "sites": [{ "file": "scripts/lib/form-layout-reconcile.js", "call": "createArtifact", "count": 1 }] },
+      "sites": [{ "file": "engine/features/forms/form-layout-reconcile.js", "call": "createArtifact", "count": 1 }] },
     { "kind": "form", "path": "legacy form shell", "idSource": "client-random", "uniqueKey": null, "unknownOutcomeToday": "halt; the next run finds by name and type and reuses", "recoveryClass": "hold-only",
       "sites": [{ "file": "engine/build/writer/run-form-grids.js", "call": "createArtifact", "count": 1, "where": "createFormShell" }] },
 
