@@ -27,7 +27,6 @@
     "scripts/lib/app-source-path.js",
     "scripts/lib/app-spec.js",
     "scripts/lib/app-theme-reads.js",
-    "scripts/lib/app/app-theme-reads.js",
     "scripts/lib/apply-snapshot-store.js",
     "scripts/lib/build-journal.js",
     "scripts/lib/cli-failure.js",

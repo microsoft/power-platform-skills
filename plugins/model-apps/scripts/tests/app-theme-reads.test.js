@@ -418,3 +418,44 @@ test('per-base theme runs: a base name that is not the root\'s, or a port that i
   assert.throws(() => themeRunsOver(undefined), TypeError);
   assert.ok(runs.open('provision'), 'a refusal leaves the registry usable');
 });
+
+// The policy is engine code (engine/features/app/app-theme-reads.js): in a bare V8 realm, with no URL, Buffer or async context,
+// and handed only a url port (Node's parser, scripts/host/node/url.js, as a host would hand its own), it answers every read,
+// refusal and continuation exactly as the command line's guard does on Node.
+test('bare V8: the engine policy over a handed url port answers as the command line\'s guard on Node', async () => {
+  const path = require('node:path');
+  const { loadLibBare, PLUGIN } = require('./helpers/bare-lib.js');
+  const { createNodeUrl } = require('../host/node/url.js');
+  const bare = loadLibBare(path.join(PLUGIN, 'engine', 'features', 'app', 'app-theme-reads.js'), [], {}).exports;
+  const link = (n) => `${ROOT}/appsettings?$skiptoken=${n}`;
+  const row = (id) => ({ appsettingid: id, value: 'v', _settingdefinitionid_value: THEME_DEF });
+  const SCENES = [
+    [PLAIN, { [PLAIN]: ok([], { '@odata.nextLink': link(2) }), [link(2)]: ok([row(ROW)], { '@odata.nextLink': link(3) }), [link(3)]: ok([]) }],
+    [PLAIN, { [PLAIN]: ok([], { '@odata.nextLink': link(2) }), [link(2)]: ok([row(null)]) }],
+    [PLAIN, { [PLAIN]: ok([], { '@odata.nextLink': link(2) }), [link(2)]: ok([], { '@odata.nextLink': link(2) }) }],
+    [PLAIN, { [PLAIN]: ok([], { '@odata.nextLink': 'https://elsewhere.example.com/api/data/v9.2/appsettings?p=2' }) }],
+    [PLAIN, { [PLAIN]: ok([], { '@odata.nextLink': 'not a url' }) }],
+    [PLAIN, { [PLAIN]: ok([], { '@odata.nextLink': 7 }) }],
+    [DEFINITIONS, { [DEFINITIONS]: ok([{ settingdefinitionid: THEME_DEF, uniquename: 'CustomThemeDefinition' }, { settingdefinitionid: OTHER, uniquename: 'CustomThemeDefinition' }]) }],
+    [RESOURCE, { [RESOURCE]: ok([{ webresourceid: ROW, name: 'contoso_/apptheme/a.xml', webresourcetype: 4 }]) }],
+    [OTHER_READ, { [OTHER_READ]: ok([{ name: 'x' }]) }],
+    ['not a url', { 'not a url': ok([]) }],
+  ];
+  const run = async (policy, guardOf, [first, table]) => {
+    const client = transport((at) => table[at] || { status: 404, headers: {}, body: {} });
+    const guard = guardOf(client);
+    const sdk = policy.markThemeReadGuarded({ withTransport: (wrap) => ({ dataverse: wrap(guard) }) }, guard);
+    const answer = await policy.ambientThemeReads.open(sdk, { appId: APP }, (_, view) => view.dataverse.get(first)).then(
+      (a) => ({ body: a.body, status: a.status }),
+      (e) => ({ code: e.code, message: e.message }),
+    );
+    return JSON.parse(JSON.stringify({ answer, log: client.log }));
+  };
+  const url = createNodeUrl();
+  for (const scene of SCENES) {
+    const onNode = await run(require('../lib/app-theme-reads.js'), guardAppThemeReads, scene);
+    assert.deepEqual(await run(bare, bare.guardThemeReadsOver({ url }), scene), onNode, scene[0]);
+  }
+  assert.equal(bare.guardThemeReadsOver({ url }).length, guardAppThemeReads.length);
+  assert.throws(() => bare.guardThemeReadsOver({}), /url/);
+});
