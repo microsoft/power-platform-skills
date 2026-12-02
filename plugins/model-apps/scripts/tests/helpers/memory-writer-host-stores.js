@@ -2,9 +2,13 @@
 // The writer's three host stores (engine/ports/writer.js `stores.viewContinuations`, `stores.managedBindings`,
 // `stores.refusedViewCreates`) over memory, for the
 // in-memory composition (memory-writer-ports.js). Each store stays host code (the view continuation's decisions are
-// engine/features/views/ordinary-view-continuation.js; only its record files are this store), so the memory stores ARE the library
-// bindings — scripts/lib/ordinary-view-continuation.js, scripts/lib/managed-bindings.js and scripts/lib/stable-view-refusal.js, their own
-// source, loaded afresh for each composition — with their I/O pointed at the composition's memory files and locks rather than the disk:
+// engine/features/views/ordinary-view-continuation.js; only its record files are this store), so two memory stores ARE the library
+// bindings — scripts/lib/ordinary-view-continuation.js and scripts/lib/stable-view-refusal.js, their own
+// source, loaded afresh for each composition — with their I/O pointed at the composition's memory files and locks rather than the disk.
+// The managed binding store is already cut that way: its rules are engine/managed/managed-bindings.js, and its port here is the FILE
+// side only (memoryManagedBindingsStore below, the memory twin of scripts/host/node/managed-bindings-store.js, held to the same
+// conformance table); stable-view-refusal's `require('./managed-bindings.js')` is answered by the rules made over that store.
+// In the library bindings:
 // every refusal, schema check, message, barrier call and write rule is the library's, so a proof over memory holds of the Node store
 // too, and the later fold has a faithful double to drive from a bare V8 context. What is pointed elsewhere, by the module's own
 // specifier (each a seam the library module already takes from another module):
@@ -14,7 +18,7 @@
 //   ./page-ownership-records.js     the engine records over the memory ports (environmentFingerprint, workspaceRoot);
 //   ./record-lease.js               the engine record lease over the memory locks;
 //   ./apply-snapshot-store.js       writeFileAtomic: the memory files' atomic replace of the library's own redaction of the text.
-// ./managed-epoch-hold.js (managed-bindings' lazy partner) is loaded the same way, so its per-process claims are this composition's.
+// ./managed-epoch-hold.js (the managed binding store's lazy partner) is loaded the same way, so its per-process claims are this composition's.
 // Every other module (the engine, node:crypto, the output redaction) is the one Node has loaded. Node-side, as every memory helper is:
 // the composition is made in Node and handed to a bare context.
 //
@@ -33,10 +37,12 @@ const nodeFs = require('node:fs');
 const nodePath = require('node:path');
 const vm = require('node:vm');
 const { createRecordLease } = require('../../../engine/state/record-lease.js');
-const { redactFileData } = require('../../lib/output-redaction.js');
+const crypto = require('node:crypto');
+const { redactFileData, redactOutput } = require('../../lib/output-redaction.js');
+const { createManagedBindings } = require('../../lib/managed-bindings-rules.js');
 
 const LIB = nodePath.join(__dirname, '..', '..', 'lib');
-const OWN = new Set(['ordinary-view-continuation.js', 'managed-bindings.js', 'managed-epoch-hold.js', 'stable-view-refusal.js'].map((f) => nodePath.join(LIB, f)));
+const OWN = new Set(['ordinary-view-continuation.js', 'managed-epoch-hold.js', 'stable-view-refusal.js'].map((f) => nodePath.join(LIB, f)));
 
 // Load `entry` (one of OWN) with the library's own source, its specifiers in `seams` answered by them, the rest of OWN loaded the same
 // way (one copy per call of loadOver: `cache`), and anything else by Node's require.
@@ -60,6 +66,36 @@ function loaderOver(seams) {
   return load;
 }
 
+// The `stores.managedBindings` file store over the memory files and locks: what the Node store does on a disk, with the same answers
+// (absent is null, a folder or a link is what lstat says of it, a write is the atomic replace of the redacted text). The hash, the
+// ids and the clock are Node's, as every other module this composition does not own is.
+function memoryManagedBindingsStore(state, records, files, epochHold) {
+  const { withRecordLease } = createRecordLease(state.ports);
+  const inspect = (full) => {
+    let st;
+    try { st = files.lstat(full); } catch (e) {
+      if (e.code === 'ENOENT') return null;
+      throw e;
+    }
+    return { symbolicLink: st.isSymbolicLink(), file: st.isFile(), links: st.nlink, size: st.size };
+  };
+  return Object.freeze({
+    workspaceRoot: records.workspaceRoot,
+    fingerprint: records.environmentFingerprint,
+    join: (root, name) => nodePath.posix.join(root, name),
+    inspect,
+    readText: (full) => files.readText(full),
+    writeAtomic: (full, text) => files.writeAtomic(full, redactFileData(text)),
+    withLease: (root, name, fn, leaseDeps) => withRecordLease(root, name, fn, leaseDeps),
+    epochHold,
+    sha256Hex: (text) => crypto.createHash('sha256').update(text).digest('hex'),
+    uuid: () => crypto.randomUUID(),
+    now: () => Date.now(),
+    parseUrl: (text) => { try { return new URL(text); } catch { return null; } },
+    redact: redactOutput,
+  });
+}
+
 function createMemoryWriterHostStores(state, records) {
   const files = state.ports.files;
   const memoryFs = Object.freeze({
@@ -80,7 +116,10 @@ function createMemoryWriterHostStores(state, records) {
   let load;
   const lib = (name) => { load = load || loaderOver(seams); return load(nodePath.join(LIB, name)); };
   const continuations = () => lib('ordinary-view-continuation.js');
-  const bindings = () => lib('managed-bindings.js');
+  const fileStore = memoryManagedBindingsStore(state, records, files, () => lib('managed-epoch-hold.js'));
+  let made;
+  const bindings = () => (made = made || createManagedBindings(fileStore));
+  Object.defineProperty(seams, nodePath.join(LIB, 'managed-bindings.js'), { enumerable: true, get: bindings });
   const refusals = () => lib('stable-view-refusal.js');
   const write = (file, text) => { files.mkdirp(nodePath.posix.dirname(file)); files.writeAtomic(file, text); };
 
