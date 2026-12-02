@@ -11,11 +11,17 @@ const { parseUrlFacts } = require('./contract-host.js');
 
 const NODE_PORTS = Object.freeze({ url: Object.freeze({ parse: parseUrlFacts }) });
 
+const {
+  CODES, REMEDY, ROW_OUTCOMES, DRIFT_BEFORE, ROW_PHRASES, READ_PHASES, KIND_WHOLE, ROW_MESSAGES, renderRowHistory, rowKind, checkRowRecord, commandStateMode,
+  commandStateHalt, commandStateSpecHalt, createCommandStatePublicationObserver, createCommandStateRowStore,
+} = engine;
+const createCommandStateRun = (options) => engine.createCommandStateRun(options, NODE_PORTS);
+
+// Plain identifiers, never `name: engine.name`: Node reads a CommonJS module's named exports for an ES-module `import { name }` off this
+// literal's source, and a member expression ends that reading at the first one (engine/tests/command-state-run-golden.test.js).
 module.exports = {
-  CODES: engine.CODES, REMEDY: engine.REMEDY, ROW_OUTCOMES: engine.ROW_OUTCOMES, DRIFT_BEFORE: engine.DRIFT_BEFORE, ROW_PHRASES: engine.ROW_PHRASES,
-  READ_PHASES: engine.READ_PHASES, KIND_WHOLE: engine.KIND_WHOLE, ROW_MESSAGES: engine.ROW_MESSAGES, renderRowHistory: engine.renderRowHistory,
-  rowKind: engine.rowKind, checkRowRecord: engine.checkRowRecord, commandStateMode: engine.commandStateMode, commandStateHalt: engine.commandStateHalt,
-  commandStateSpecHalt: engine.commandStateSpecHalt,
-  createCommandStateRun: (options) => engine.createCommandStateRun(options, NODE_PORTS),
-  createCommandStatePublicationObserver: engine.createCommandStatePublicationObserver, createCommandStateRowStore: engine.createCommandStateRowStore,
+  CODES, REMEDY, ROW_OUTCOMES, DRIFT_BEFORE, ROW_PHRASES, READ_PHASES, KIND_WHOLE, ROW_MESSAGES, renderRowHistory,
+  rowKind, checkRowRecord, commandStateMode, commandStateHalt, commandStateSpecHalt,
+  createCommandStateRun,
+  createCommandStatePublicationObserver, createCommandStateRowStore,
 };

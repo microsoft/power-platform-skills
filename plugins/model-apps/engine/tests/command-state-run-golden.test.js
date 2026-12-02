@@ -59,6 +59,21 @@ test('the library binds the engine run to Node\'s parser and re-exports every ot
   assert.deepEqual(withTable(await runCommandStateRunCases(lib, require('../features/commands/command-state-transport.js'), 'lib-run', urlTableText())), recorded);
 });
 
+// Node learns a CommonJS module's named exports by reading its source, not by running it, so an ES-module importer of the old path
+// (`import { createCommandStateRun } from '…/scripts/lib/command-state-run.js'`) finds only the names the binding writes out as plain
+// identifiers. The list is what the same import found in the released module before it moved.
+test('an ES-module importer of the library path finds every named export it found before the move', async () => {
+  const { pathToFileURL } = require('node:url');
+  const namespace = await import(pathToFileURL(path.join(__dirname, '..', '..', 'scripts', 'lib', 'command-state-run.js')).href);
+  assert.deepEqual(Object.keys(namespace).filter((k) => k !== 'default' && k !== 'module.exports').sort(), [
+    'CODES', 'DRIFT_BEFORE', 'KIND_WHOLE', 'READ_PHASES', 'REMEDY', 'ROW_MESSAGES', 'ROW_OUTCOMES', 'ROW_PHRASES', 'checkRowRecord', 'commandStateHalt',
+    'commandStateMode', 'commandStateSpecHalt', 'createCommandStatePublicationObserver', 'createCommandStateRowStore', 'createCommandStateRun',
+    'renderRowHistory', 'rowKind',
+  ]);
+  const lib = require('../../scripts/lib/command-state-run.js');
+  for (const name of Object.keys(lib)) assert.equal(namespace[name], lib[name], name);
+});
+
 test('on the hosting worker\'s bare V8 the engine run gives every case the recorded answer and reaches for nothing', async () => {
   const hosted = createHostedRealm({
     entries: { run: 'features/commands/command-state-run.js', transport: 'features/commands/command-state-transport.js' },

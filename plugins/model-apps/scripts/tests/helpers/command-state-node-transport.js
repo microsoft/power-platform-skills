@@ -10,4 +10,6 @@ const NODE_PORTS = Object.freeze({ url: Object.freeze({ parse: parseUrlFacts }) 
 /** @param {{ client: { get: Function, patch?: Function }, apiUrl: (path: string) => string }} options */
 const createCommandStateTransport = (options) => transport.createCommandStateTransport(options, NODE_PORTS);
 
-module.exports = { createCommandStateTransport, commandStateSendOnce: transport.commandStateSendOnce, NODE_PORTS };
+const { commandStateSendOnce } = transport;
+
+module.exports = { createCommandStateTransport, commandStateSendOnce, NODE_PORTS };
