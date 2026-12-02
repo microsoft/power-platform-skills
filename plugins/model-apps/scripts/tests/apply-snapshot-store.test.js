@@ -128,6 +128,28 @@ test('acquireLease never reclaims a live holder\u2019s lease, however old, and s
   } finally { rm(d); }
 });
 
+// A lock's time ahead of this process's clock — a token stamped by a clock since stepped back, or an empty lock whose file time
+// is past Date.now() (the file system's own clock, to a fraction of a millisecond, against a whole millisecond rounded down) — is
+// a lock taken just now. Its age is reported as 0, never as "-595.29931640625ms".
+test('acquireLease reports a lock whose time is ahead of the clock as 0ms old, held', () => {
+  const d = ws();
+  try {
+    store.acquireLease(d, { now: () => 5000, pid: 111, processAlive: () => true, staleMs: 10000 });
+    const ahead = store.acquireLease(d, { now: () => 4400, pid: 222, processAlive: () => true, staleMs: 10000 });
+    assert.strictEqual(ahead.ok, false);
+    assert.strictEqual(ahead.reason, 'lease held by pid 111 (age 0ms)');
+    const lp = store.leasePath(d);
+    for (const aheadMs of [595.3, 60000.4]) {
+      fs.writeFileSync(lp, '');
+      const t = (Date.now() + aheadMs) / 1000;
+      fs.utimesSync(lp, t, t);
+      const empty = store.acquireLease(d, { pid: 222, staleMs: 10000 });
+      assert.strictEqual(empty.ok, false, 'an empty lock is a holder caught mid-write');
+      assert.strictEqual(empty.reason, 'lease held by pid null (age 0ms)', `a file time ${aheadMs}ms ahead`);
+    }
+  } finally { rm(d); }
+});
+
 test('acquireLease reclaims a lease whose holder pid is DEAD, even if young', () => {
   const d = ws();
   try {
