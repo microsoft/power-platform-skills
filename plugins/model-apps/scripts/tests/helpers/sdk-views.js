@@ -1,6 +1,6 @@
 'use strict';
 // A test's stand-in for one SDK member (a failing `pushPrepared`, a hook before `pushArtifact`) must reach the SDK views the
-// build derives from that SDK: a run sends through `view(sdk)` (lib/run-scope-gates.js scopedView, `sdk.withTransport`),
+// build derives from that SDK: a run sends through `view(sdk)` (engine/context/run-scope-gates.js scopedView, `sdk.withTransport`),
 // a new SDK object that does not see an own property put on the one it was made from. `install(target)` is applied to the
 // SDK and to every SDK later derived from it with `withTransport` (a view's own views too); state the stand-in keeps (a
 // "failed once" flag) lives in the caller's closure, so it is shared by all of them, as it was by the one shared SDK.

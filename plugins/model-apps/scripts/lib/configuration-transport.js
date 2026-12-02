@@ -29,14 +29,14 @@
 
 // The rule itself is engine/context/configuration-scope.js, where the scope is a facet a caller puts on its client
 // explicitly (engine/context/request-scope.js). The client passes the request's explicit scope as the third argument.
-// Precedence is strict (lib/run-scope-gates.js): a request that carries a scope is judged by that scope alone, never by the
+// Precedence is strict (engine/context/run-scope-gates.js): a request that carries a scope is judged by that scope alone, never by the
 // ambient one; a scoped WRITE that does not name the configuration facet while an ambient write is open around it is
 // refused unsent (it has no send-once scope of its own, and its operation's must not be borrowed). The ambient scope below
 // decides only a request that carries no scope.
 
 const engine = require('../../engine/context/configuration-scope.js');
 const { ambient } = require('../host/ambient-context.js');
-const { Lifetime, gateFacet, missingScope, scopedView } = require('./run-scope-gates.js');
+const { Lifetime, gateFacet, missingScope, scopedView } = require('../../engine/context/run-scope-gates.js');
 
 const scope = new ambient.Store();
 
@@ -48,7 +48,7 @@ function withConfigurationWrite(fn) {
 
 // The HTTP client's question: must this request be sent exactly once? `url` is not inspected: inside the scope the
 // method alone decides, so a write the SDK sends on a path this module never heard of is still covered. A scoped write that
-// names no send-once scope while it runs inside the ambient one is refused unsent (lib/run-scope-gates.js `missing`): sent as
+// names no send-once scope while it runs inside the ambient one is refused unsent (engine/context/run-scope-gates.js `missing`): sent as
 // an ordinary write it could be sent again, which its operation forbids.
 function configurationSendOnce(method, url, explicitScope) {
   const { scoped, value, missing } = gateFacet(explicitScope, 'configurationWrite', scope.getStore());
@@ -71,7 +71,7 @@ function configurationWriteFacets() {
 }
 
 // withConfigurationWrite over a view: `fn(view)` runs once and its answer or throw is forwarded, a sync one as it is;
-// `view(target)` (lib/run-scope-gates.js scopedView: a client, or an SDK whose every derived SDK keeps it) sends each write
+// `view(target)` (engine/context/run-scope-gates.js scopedView: a client, or an SDK whose every derived SDK keeps it) sends each write
 // once. A view of another run's view (a protected create set's) carries both scopes, as the nested ambient scopes did.
 // The view lives as long as `fn`: a sync answer or throw ends it at once; a promise ends it when it settles. The caller is
 // handed the promise that settles as `fn`'s does, one reaction later, after the view has ended — so no continuation the caller

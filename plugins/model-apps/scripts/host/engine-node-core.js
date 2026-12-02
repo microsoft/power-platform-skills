@@ -78,83 +78,124 @@ const ENCODED_POSITIONS = Object.freeze([
 const POSITION_DEPTH = Math.max(...ENCODED_POSITIONS.map((p) => p.path.length));
 const KIND_AT = new Map(ENCODED_POSITIONS.map((p) => [JSON.stringify(p.path), p.kind]));
 
-// The own entries of a plain object or a dense list, as [key, value] pairs, or null when the value is to be passed as it is.
+// The own entries of a plain object, as [key, value] pairs, or of a list, as its values by index ({ list: true }); or null when the
+// value is to be passed as it is. Every own property is read once, as a descriptor (no getter runs), in the order and with the
+// proxy traps Object.getOwnPropertyDescriptors uses: the own keys, then each key's descriptor.
+//
+// A list is read key by key rather than through Object.getOwnPropertyDescriptors, which for a list of n entries builds an object
+// of n descriptors beside it (a 128,000-row sample table made ~16 MiB of them at once); only the values by index are kept here.
+// An index key is the canonical text of a whole number below 2^32 - 1 ('7', never '07' or '7.0'), what a list's own index is.
 function plainEntries(value) {
-  let descriptors;
-  let proto;
-  let list;
   try {
-    // Array.isArray throws on a revoked proxy, as the two reads below may on any proxy: such a value is passed as it is.
-    list = Array.isArray(value);
-    proto = Object.getPrototypeOf(value);
-    descriptors = Object.getOwnPropertyDescriptors(value);
+    // Array.isArray throws on a revoked proxy, as the reads below may on any proxy: such a value is passed as it is.
+    const list = Array.isArray(value);
+    const proto = Object.getPrototypeOf(value);
+    return list ? listEntries(value) : objectEntries(value, proto);
   } catch {
     return null;
   }
-  const entries = [];
-  if (list) {
-    for (let i = 0; i < descriptors.length.value; i += 1) {
-      const d = descriptors[i];
-      if (d && !('value' in d)) return null;
-      entries.push([i, d ? d.value : undefined]);
+}
+
+function listEntries(value) {
+  const values = [];
+  let length = 0;
+  let firstAccessor = Infinity;
+  for (const key of Reflect.ownKeys(value)) {
+    const d = Reflect.getOwnPropertyDescriptor(value, key);
+    if (d === undefined || typeof key !== 'string') continue;
+    if (key === 'length') {
+      length = d.value;
+      continue;
     }
-    return Object.assign(entries, { list: true });
+    const index = Number(key);
+    if (!Number.isInteger(index) || index < 0 || index >= 4294967295 || String(index) !== key) continue;
+    if ('value' in d) values[index] = d.value;
+    else firstAccessor = Math.min(firstAccessor, index);
   }
+  // An accessor entry within the list's length: the list is passed as it is. A hole (an index with no own property) is undefined.
+  if (firstAccessor < length) return null;
+  for (let i = 0; i < length; i += 1) if (!Object.prototype.hasOwnProperty.call(values, i)) values[i] = undefined;
+  values.length = length;
+  return { list: true, values };
+}
+
+function objectEntries(value, proto) {
+  const descriptors = Object.getOwnPropertyDescriptors(value);
   if (proto !== Object.prototype && proto !== null) return null;
+  const entries = [];
   for (const key of Reflect.ownKeys(descriptors)) {
     const d = descriptors[key];
     if (typeof key !== 'string' || !('value' in d) || !d.enumerable) return null;
     if (d.value !== undefined) entries.push([key, d.value]);
   }
-  return Object.assign(entries, { nullProto: proto === null });
+  return { list: false, nullProto: proto === null, entries };
 }
 
-// The members of a real Set, or the [key, value] entries of a real Map, or null for anything else. The iterators are the built-in
-// ones, called on the value itself (a brand check, no proxy trap, no overridden Symbol.iterator), so this runs no caller code;
-// a value that is not that collection throws on the call and is passed on as it is.
+// The members of a real Set, or the [key, value] entries of a real Map, as a list's values, or null for anything else. The
+// iterators are the built-in ones, called on the value itself (a brand check, no proxy trap, no overridden Symbol.iterator), so this
+// runs no caller code; a value that is not that collection throws on the call and is passed on as it is.
 function collectionEntries(kind, value) {
   try {
     const iterator = kind === 'set' ? Set.prototype.values.call(value) : Map.prototype.entries.call(value);
-    const entries = [];
-    for (let step = iterator.next(); !step.done; step = iterator.next()) entries.push([entries.length, kind === 'set' ? step.value : [...step.value]]);
-    return entries;
+    const values = [];
+    for (let step = iterator.next(); !step.done; step = iterator.next()) values.push(kind === 'set' ? step.value : [...step.value]);
+    return { list: true, values };
   } catch {
     return null;
   }
 }
 
-function encodeRequest(request) {
+// The encoded request, and whether every object and list in it is one this walk made: `owned` turns false as soon as any object
+// or function is passed on as it is (anything that is not plain data here) or a cycle is kept as one. Only an owned encoding is
+// handed to the engine to freeze in place (createNodeEngine): nothing of the caller's is in it, so the caller cannot change it
+// afterwards, and every object and list in it is a fresh one of this realm, which the engine's own copy would accept as it is.
+function encode(request) {
   const ancestors = new Map();
   const stack = [];
-  // The encoded form of `value` at `path` (null past the deepest position): a value now, or a frame whose copy is filled below.
+  let owned = true;
+  // The encoded form of `value` at `path` (null past the deepest position): a value now, or a copy whose frame is filled below.
   const enter = (value, path) => {
-    if (value === null || typeof value !== 'object') return { value };
-    if (ancestors.has(value)) return { value: ancestors.get(value) };
+    if (typeof value === 'function') owned = false;
+    if (value === null || typeof value !== 'object') return value;
+    if (ancestors.has(value)) {
+      owned = false;
+      return ancestors.get(value);
+    }
     const kind = path ? KIND_AT.get(JSON.stringify(path)) : undefined;
     // At a plan option's position, only the collection itself or a real list is converted; anything else there (an object, even
     // one with a "length", a collection of the other kind, a proxy) is passed on unchanged, for the engine to refuse by its type.
     const collected = kind ? collectionEntries(kind, value) : null;
     const entries = collected || plainEntries(value);
-    if (!entries || (kind && !collected && !entries.list)) return { value };
-    const copy = collected || entries.list ? [] : entries.nullProto ? Object.create(null) : {};
+    if (!entries || (kind && !collected && !entries.list)) {
+      owned = false;
+      return value;
+    }
+    const copy = entries.list ? [] : entries.nullProto ? Object.create(null) : {};
     ancestors.set(value, copy);
     stack.push({ value, copy, entries, next: 0, path });
-    return { value: copy };
+    return copy;
   };
   const root = enter(request, []);
   while (stack.length) {
     const frame = stack[stack.length - 1];
-    if (frame.next === frame.entries.length) {
+    const { list, values, entries } = frame.entries;
+    if (frame.next === (list ? values.length : entries.length)) {
       ancestors.delete(frame.value);
       stack.pop();
       continue;
     }
-    const [key, child] = frame.entries[frame.next];
+    const at = frame.next;
     frame.next += 1;
+    const key = list ? at : entries[at][0];
+    const child = list ? values[at] : entries[at][1];
     const path = frame.path && frame.path.length < POSITION_DEPTH ? [...frame.path, key] : null;
-    Object.defineProperty(frame.copy, key, { value: enter(child, path).value, enumerable: true, writable: true, configurable: true });
+    Object.defineProperty(frame.copy, key, { value: enter(child, path), enumerable: true, writable: true, configurable: true });
   }
-  return root.value;
+  return { value: root, owned };
+}
+
+function encodeRequest(request) {
+  return encode(request).value;
 }
 
 /**
@@ -210,8 +251,21 @@ function createNodeEngine(options, fill = null) {
   // which hands the version as the engine compares it ('0' when the manifest's is unusable) and puts a refusal back in its own words.
   const version = options.pluginVersion !== undefined ? options.pluginVersion : pluginVersion();
   const services = { url: createNodeUrl(), facts: { pluginVersion: version } };
-  const engine = createEngine(ports, { profile, capabilities, rollout: rolloutFlags(env), diagnostics: 'full', services });
-  return Object.freeze({ describe: engine.describe, run: (request, hooks) => engine.run(encodeRequest(request), hooks) });
+  // The input of each request this host encodes entirely of its own fresh objects (encode: `owned`) is handed over to the engine
+  // to freeze in place rather than copy again: no one else holds it, so the copy would only double the memory a large spec takes
+  // (a 220,000-row sample table is ~13 MiB per copy). A request with anything passed on as it is is copied by the engine as before.
+  const ownedInputs = new WeakSet();
+  const engine = createEngine(ports, { profile, capabilities, rollout: rolloutFlags(env), diagnostics: 'full', services, ownedInputs });
+  const run = (request, hooks) => {
+    const { value, owned } = encode(request);
+    const input = owned && value !== null && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, 'input') ? value.input : null;
+    if (input !== null && typeof input === 'object') ownedInputs.add(input);
+    // The request is read now, at the call (a caller that changes its object afterwards changes nothing), and the engine starts
+    // within the call: it snapshots the input and reads the identity, the hooks and the ports before it first yields
+    // (engine/tokens.js), and a host serving several callers names the next one as soon as the call returns.
+    return engine.run(value, hooks);
+  };
+  return Object.freeze({ describe: engine.describe, run });
 }
 
 /**

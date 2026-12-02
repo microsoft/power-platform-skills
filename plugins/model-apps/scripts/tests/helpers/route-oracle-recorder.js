@@ -656,13 +656,22 @@ function installReach({ emit, pluginDir, fold, Module, spec }) {
     return /^(scripts|engine)\//.test(rel) && !/^scripts\/(vendor|tests)\//.test(rel) ? rel : null;
   };
   const transport = spec.transport || [];
+  // A transport file the fold cut in two (a split recorded in scripts/tests/fold-moves, e.g. scripts/lib/managed-feature-contract.js:
+  // its old file is now a binding, its code lives in engine/managed/managed-feature-contract.js) is still the transport: the part's
+  // frames are the cut file's own code, so they are skipped as its frames were. Read whatever the strict switch says — which code
+  // carries a send is a fact of the tree, not a relaxation of a check.
+  const splits = require('./fold-switch.js').readSplits();
+  const isTransport = (rel) => {
+    const origin = splits.get(rel);
+    return transport.some((prefix) => rel.startsWith(prefix) || (origin !== undefined && origin.startsWith(prefix)));
+  };
   const depth = spec.depth || 12;
   const producers = (fn) => {
     const out = [];
     for (const { file, name } of framesOf(fn, 60)) {
       if (out.length === depth) break;
       const rel = own(file);
-      if (!rel || transport.some((prefix) => rel.startsWith(prefix))) continue;
+      if (!rel || isTransport(rel)) continue;
       const last = out[out.length - 1];
       if (!last || last[0] !== rel || last[1] !== name) out.push([rel, name]);
     }
@@ -690,6 +699,17 @@ function installReach({ emit, pluginDir, fold, Module, spec }) {
     if (!obj[name] || obj[name].name !== 'reachScope') emit({ ev: 'reach-unscoped', at });
   };
   const modules = new Map((spec.modules || []).map((m) => [fold(path.join(pluginDir, ...m.file.split('/'))), m]));
+  // While the writer is folded into the engine, a witnessed module may be split (scripts/tests/fold-moves/*.json "splits"): its
+  // binding keeps the path and hands on the product's very functions, so a caller that moved into engine/ calls the product past
+  // the binding. The product's same-named plain exports are scoped too, under the witness's own `at`, so that call still opens the
+  // scope; the binding, which loads the product first, then re-exports an already scoped function, and it is not scoped twice
+  // (below). A factory witness is left to its own path. When fold-moves/ is deleted, re-key the witness to the product's path
+  // (the recordings' header names it: re-record).
+  for (const [product, source] of require('./fold-switch.js').readSplits()) {
+    const m = product !== source && (spec.modules || []).find((w) => w.file === source);
+    const plain = m ? m.exports.filter((item) => typeof item === 'string') : [];
+    if (plain.length) modules.set(fold(path.join(pluginDir, ...product.split('/'))), { file: m.file, exports: plain });
+  }
   const done = new Set();
   const load = Module._load;
   Module._load = function loadScopingProducers(request, parent, isMain) {
@@ -703,6 +723,7 @@ function installReach({ emit, pluginDir, fold, Module, spec }) {
     for (const item of m.exports) {
       const name = typeof item === 'string' ? item : item.name;
       const at = `${m.file}#${name}`;
+      if (exported[name] && exported[name].name === 'reachScope') continue;
       if (typeof item === 'string' || !item.returns) { scope(exported, name, at); continue; }
       const factory = exported[name];
       if (typeof factory !== 'function') continue;

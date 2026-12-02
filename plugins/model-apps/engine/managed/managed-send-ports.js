@@ -7,13 +7,22 @@
 // after a failed commit would stop counting sends the attempt may still make, and an uncounted send is one the next
 // run reads as unsent and sends again. A managed scope publish takes its send permit the same way: the barrier's, or the
 // producer half's (sendPermitOf), whose mark the send waits on (dispatchMark).
-const { CODES } = require('./managed-bindings.js');
+const { CODES } = require('./binding-facts.js');
 
 const refused = (message) => Object.assign(new Error(message), { code: CODES.notSettled });
 
-// The adapter handles of windows opened through an owner half, to the owner and the owner's own handle. A handle the
-// ambient observer answered is not a key here, so its own close() and end() are called exactly as before.
-const ownedWindows = new WeakMap();
+// The adapter handle of a window opened through an owner half: it carries the owner and the owner's own handle in a private
+// field, so only this module reads them and no table outlives the windows. A handle the ambient observer answered has no such
+// field, so its own close() and end() are called exactly as before.
+class OwnedWindow {
+  #owned;
+  constructor(handle, owned) {
+    this.#owned = owned;
+    this.close = () => { handle.close(); };
+    Object.freeze(this);
+  }
+  static ownedOf(w) { return w !== null && typeof w === 'object' && #owned in w ? w.#owned : undefined; }
+}
 
 /**
  * The send window source of a runManagedFeature call, checked before anything is read or written: `args.sendObserver`
@@ -38,9 +47,7 @@ function sendWindowOf(args, store) {
   return Object.freeze({
     open(_store, token, epoch) {
       const handle = openWindow(token, epoch);
-      const adapter = Object.freeze({ close() { handle.close(); } });
-      ownedWindows.set(adapter, { handle, commit, endCommitted });
-      return adapter;
+      return new OwnedWindow(handle, { handle, commit, endCommitted });
     },
   });
 }
@@ -53,7 +60,7 @@ function sendWindowOf(args, store) {
  * failed rejects, and the window stays trailing.
  */
 function commitThenEnd(window, commitAttempt, release) {
-  const owned = window ? ownedWindows.get(window) : undefined;
+  const owned = window ? OwnedWindow.ownedOf(window) : undefined;
   if (!owned) {
     const group = commitAttempt();
     // The attempt is gone from the store: nothing of it is left to count.

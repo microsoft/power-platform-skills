@@ -38,10 +38,10 @@
 // Paging: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/page-results
 
 const { scopedClient } = require('../../engine/context/request-scope.js');
-const { Lifetime, ViewMark, requestFacet, refuseUnusable, coded, missingScope, runScoped } = require('./run-scope-gates.js');
+const { Lifetime, ViewMark, requestFacet, refuseUnusable, coded, missingScope, runScoped } = require('../../engine/context/run-scope-gates.js');
 // The command line's theme operations send through a view that carries their scope (ambientThemeReads: themeReadView). The
 // ambient store is the compatibility path of withThemeReadScope, which no production caller enters any more
-// (scripts/host/ambient-context.js). Precedence is strict (lib/run-scope-gates.js): a request that
+// (scripts/host/ambient-context.js). Precedence is strict (engine/context/run-scope-gates.js): a request that
 // carries a scope is judged by its own theme scope alone (none: used as it is), and the ambient one only decides a
 // request that carries no scope.
 const { ambient } = require('../host/ambient-context.js');
@@ -120,7 +120,7 @@ function guardAppThemeReads(httpClient, makeError = defaultError) {
     const open = storage.getStore();
     const { scoped, value, missing } = requestFacet(options, THEME_SCOPE_FACET, open);
     // A scoped request with no theme scope of its own inside this guard's ambient one would be read unjudged inside an
-    // operation that judges every read: refused unsent (lib/run-scope-gates.js `missing`).
+    // operation that judges every read: refused unsent (engine/context/run-scope-gates.js `missing`).
     if (missing && open.token === token) throw missingScope('app.theme: a request', 'theme read scope');
     if (scoped && value !== undefined) refuseUnusable(value, (s) => s.token === token, 'app.theme: a request');
     return value && value.token === token ? value : null;
@@ -249,7 +249,7 @@ function themeReadFacets(sdk, descriptor) {
   // Fenced (engine/context/request-scope.js Lifetime): the client stops every attempt of a request of this scope once it has
   // ended, a retry scheduled inside the operation included, since the scope counts every request its view sends.
   const scope = Lifetime.open(openThemeScope(token, descriptor), { fenced: true });
-  // `end()`: the operation is over (lib/run-scope-gates.js runScoped); a request sent later through its view is refused.
+  // `end()`: the operation is over (engine/context/run-scope-gates.js runScoped); a request sent later through its view is refused.
   return Object.freeze({ scope, facets: Object.freeze({ [THEME_SCOPE_FACET]: scope }), end: () => Lifetime.end(scope) });
 }
 
