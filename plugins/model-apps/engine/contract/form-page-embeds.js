@@ -1,5 +1,5 @@
 'use strict';
-// The pure App Spec contract half of scripts/lib/form-page-embeds.js, which re-exports these names.
+// The pure App Spec contract half of engine/features/app/form-page-embeds.js, which re-exports these names.
 const { isPlainJson } = require('./page-content.js');
 // app-spec.js requires this module, so its exports are read when an embed is checked, not while the two load.
 const appSpec = () => require('./app-spec.js');

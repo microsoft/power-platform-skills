@@ -5,7 +5,7 @@
 const { PHASES } = require('../../../engine/support/stages.js');
 const { bindingReads } = require('../../../engine/features/pages/page-binding-targets.js');
 const { makeRunner, reportPartialPush, checkLocalizedLabelLanguages } = require('../entity-provision.js');
-const { requirePagesPhaseForEmbeds } = require('../form-page-embeds.js');
+const { requirePagesPhaseForEmbeds } = require('../../../engine/features/app/form-page-embeds.js');
 const {
   AI_APP_SETTING,
   resolveAiFlags,
