@@ -32,6 +32,7 @@ const {
   assertValidSha,
   resolveRefToSha,
   normalizeCatalogFamilies,
+  applySolutionSettings,
 } = require('../lib/template-catalog');
 const { parseArgs: parseCatalogArgs } = require('../fetch-template-catalog');
 const { parseArgs: parseVariantArgs } = require('../fetch-template-variant');
@@ -90,6 +91,109 @@ const VALID_TRADITIONAL_TEMPLATE_FAMILY = {
     none: {},
   },
 };
+
+const RESPONSIVE_PREVIEWS = [{
+  id: 'requests',
+  displayName: 'Service requests',
+  desktop: 'spa/company-portal/previews/wide.png',
+  mobile: 'spa/company-portal/previews/narrow.png',
+}];
+
+test('SPA prerequisite applications are validated and retained for selected families', () => {
+  const applications = ['PowerPages_PartnerPortal_V2', 'Another_Application'];
+  for (const template of [VALID_TEMPLATE, VALID_TEMPLATE_FAMILY]) {
+    const catalog = { templates: [{ ...template, prerequisiteApplications: applications }] };
+    assert.equal(validateCatalogShape(catalog), null);
+    assert.deepEqual(normalizeCatalogFamilies(catalog)[0].prerequisiteApplications, applications);
+    assert.equal(validateCatalogShape({ templates: [{ ...template, prerequisiteApplications: [] }] }), null);
+    assert.equal(normalizeCatalogFamilies({ templates: [template] })[0].prerequisiteApplications, undefined);
+    for (const invalid of [null, 'PowerPages_PartnerPortal_V2', [null], [''], ['bad name'], ['valid;command'], ['App', 'app']]) {
+      assert.match(validateCatalogShape({ templates: [{ ...template, prerequisiteApplications: invalid }] }), /prerequisite/);
+    }
+  }
+  assert.match(validateCatalogShape({ templates: [{ ...VALID_TRADITIONAL_TEMPLATE_FAMILY, prerequisiteApplications: applications }] }), /prerequisite/);
+  assert.match(validateCatalogShape({ templates: [{ ...VALID_TEMPLATE_FAMILY, variants: { react: { prerequisiteApplications: applications } } }] }), /family level/);
+});
+
+test('SPA responsive previews validate without legacy images and reject malformed pages', () => {
+  const { previewImages, ...template } = VALID_TEMPLATE;
+  const validate = (responsivePreviews) => validateCatalogShape({
+    templates: [{ ...template, responsivePreviews }],
+  });
+  assert.equal(validate(RESPONSIVE_PREVIEWS), null);
+  assert.equal(validate([]), null);
+  assert.match(validate(null), /responsivePreviews must be an array/);
+  assert.match(validate([null]), /responsive preview must be an object/);
+  for (const field of ['id', 'displayName', 'desktop', 'mobile']) {
+    assert.match(validate([{ ...RESPONSIVE_PREVIEWS[0], [field]: '' }]), new RegExp(`missing string field: ${field}`));
+  }
+  assert.match(validate([...RESPONSIVE_PREVIEWS, ...RESPONSIVE_PREVIEWS]), /duplicate responsive preview id/);
+  assert.match(validateCatalogShape({ templates: [template] }), /responsivePreviews or previewImages/);
+  assert.match(validateCatalogShape({
+    templates: [{ ...VALID_TEMPLATE_FAMILY, variants: { react: { responsivePreviews: [{}] } } }],
+  }), /variant react responsive preview missing string field/);
+});
+
+test('responsive SPA previews resolve manifest-relative paths and survive normalized selection', async (t) => {
+  const dir = tempDir();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const { previewImages, ...template } = VALID_TEMPLATE;
+  const result = await fetchCatalog({ owner: 'o', repo: 'r', ref: SHA, cacheRoot: dir }, {
+    requestJson: async () => ({ templates: [{ ...template, responsivePreviews: RESPONSIVE_PREVIEWS }] }),
+  });
+  assert.equal(result.ok, true, result.error);
+  const expected = RESPONSIVE_PREVIEWS.map((preview) => ({
+    ...preview,
+    desktop: `templates/${preview.desktop}`,
+    mobile: `templates/${preview.mobile}`,
+  }));
+  assert.deepEqual(result.catalog.templates[0].responsivePreviews, expected);
+  assert.deepEqual(result.selectableCatalog.templates[0].responsivePreviews, expected);
+  assert.deepEqual(result.selectableCatalog.templates[0].variants[0].responsivePreviews, expected);
+});
+
+test('SPA variants preserve responsive overrides, legacy overrides, inheritance and empty lists', async (t) => {
+  const dir = tempDir();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const variantPreviews = [{
+    id: 'invoices', displayName: 'Invoices',
+    desktop: 'spa/supplier-portal/variants/vue/wide.png',
+    mobile: 'templates/spa/supplier-portal/variants/vue/narrow.png',
+  }];
+  const result = await fetchCatalog({ owner: 'o', repo: 'r', ref: SHA, cacheRoot: dir }, {
+    requestJson: async () => ({
+      templates: [{
+        ...VALID_TEMPLATE_FAMILY,
+        responsivePreviews: RESPONSIVE_PREVIEWS,
+        variants: {
+          react: {},
+          vue: { responsivePreviews: variantPreviews, previewImages: ['legacy.png'] },
+          angular: { previewImages: ['angular-legacy.png'] },
+          astro: { responsivePreviews: [] },
+        },
+      }],
+    }),
+  });
+  assert.equal(result.ok, true, result.error);
+  const family = result.selectableCatalog.templates[0];
+  const [react, vue, angular, astro] = family.variants;
+  assert.equal(family.previewImages, undefined);
+  assert.deepEqual(react.responsivePreviews, family.responsivePreviews);
+  assert.deepEqual(vue.responsivePreviews, [{
+    ...variantPreviews[0],
+    desktop: `templates/${variantPreviews[0].desktop}`,
+  }]);
+  assert.equal(vue.previewImages, undefined);
+  assert.deepEqual(angular.previewImages, ['templates/angular-legacy.png']);
+  assert.equal(angular.responsivePreviews, undefined);
+  assert.deepEqual(astro.responsivePreviews, []);
+  const emptyFamily = normalizeCatalogFamilies({
+    templates: [{ ...VALID_TEMPLATE_FAMILY, responsivePreviews: [], variants: { react: {}, vue: { previewImages: [] } } }],
+  })[0];
+  assert.deepEqual(emptyFamily.responsivePreviews, []);
+  assert.deepEqual(emptyFamily.variants[0].responsivePreviews, []);
+  assert.deepEqual(emptyFamily.variants[1].previewImages, []);
+});
 
 function fakeZipWithLocalFile(name) {
   const nameBytes = Buffer.from(name, 'utf8');
@@ -369,6 +473,74 @@ test('validateCatalogShape rejects duplicate framework variants in a family', ()
     validateCatalogShape({ templates: [family] }),
     /duplicate framework variant/i
   );
+  assert.match(
+    validateCatalogShape({
+      templates: [{
+        ...VALID_TEMPLATE_FAMILY,
+        variants: {
+          react: {
+            solutions: [{ uniqueName: 'SupplierPortal', publishChanges: true }],
+          },
+        },
+      }],
+    }),
+    /family level/
+  );
+});
+
+test('validateCatalogShape accepts strict solution-level publish settings', () => {
+  assert.equal(validateCatalogShape({
+    templates: [{
+      ...VALID_TEMPLATE_FAMILY,
+      solutions: [
+        { uniqueName: 'SupplierBase', publishChanges: false },
+        { uniqueName: 'SupplierPortal', publishChanges: true },
+      ],
+    }],
+  }), null);
+
+  for (const solutions of [
+    {},
+    [{ uniqueName: 'SupplierPortal' }],
+    [{ uniqueName: 'SupplierPortal', publishChanges: 'true' }],
+    [{ uniqueName: 'SupplierPortal', publishChanges: true, extra: true }],
+    [
+      { uniqueName: 'SupplierPortal', publishChanges: true },
+      { uniqueName: 'supplierportal', publishChanges: false },
+    ],
+  ]) {
+    assert.notEqual(validateCatalogShape({
+      templates: [{ ...VALID_TEMPLATE_FAMILY, solutions }],
+    }), null);
+  }
+});
+
+test('normalization preserves family solution settings for every variant', () => {
+  const solutions = [{ uniqueName: 'SupplierPortal', publishChanges: true }];
+  const [family] = normalizeCatalogFamilies({
+    templates: [{ ...VALID_TEMPLATE_FAMILY, solutions }],
+  });
+  assert.deepEqual(family.solutions, solutions);
+  assert.ok(family.variants.every(variant => variant.solutions === solutions));
+});
+
+test('solution settings default to false and reject unknown manifest entries', () => {
+  const discovered = [
+    { uniqueName: 'SupplierBase', version: '1.0.0.0', solutionPath: '/base' },
+    { uniqueName: 'SupplierPortal', version: '2.0.0.0', solutionPath: '/portal' },
+  ];
+  assert.deepEqual(applySolutionSettings(discovered, [
+    { uniqueName: 'SupplierPortal', publishChanges: true },
+  ]), [
+    { ...discovered[0], publishChanges: false },
+    { ...discovered[1], publishChanges: true },
+  ]);
+  assert.throws(() => applySolutionSettings(discovered, [
+    { uniqueName: 'MissingSolution', publishChanges: true },
+  ]), /unknown solution/);
+  assert.throws(() => applySolutionSettings(discovered, [
+    { uniqueName: 'supplierportal', publishChanges: true },
+  ]), /unknown solution/);
 });
 
 test('fetchCatalog materializes nested preview and seed artifact paths', async (t) => {
@@ -865,6 +1037,7 @@ test('downloadTemplateVariant combines variant website code with family solution
     templateId: 'company',
     variant: 'react',
     cacheRoot: dir,
+    solutionSettings: [{ uniqueName: 'CompanyPortal', publishChanges: true }],
   }, {
     execFileSync(command, args) {
       calls.push([command, args]);
@@ -892,6 +1065,7 @@ test('downloadTemplateVariant combines variant website code with family solution
     templateId: 'company',
     variant: 'react',
     cacheRoot: dir,
+    solutionSettings: [{ uniqueName: 'CompanyPortal', publishChanges: true }],
   }, {
     execFileSync() {
       throw new Error('cached variant must not run git');
@@ -915,11 +1089,13 @@ test('downloadTemplateVariant combines variant website code with family solution
       uniqueName: 'CompanyBase',
       version: '1.0.0.0',
       solutionPath: path.join(localSolutionsPath, 'CompanyBase'),
+      publishChanges: false,
     },
     {
       uniqueName: 'CompanyPortal',
       version: '2.0.0.0',
       solutionPath: path.join(localSolutionsPath, 'CompanyPortal'),
+      publishChanges: true,
     },
   ]);
   assert.deepEqual(cached, { ...result, cached: true });
@@ -1344,6 +1520,7 @@ test('fetch-template-variant CLI parser accepts derivable variant identity', () 
     '--kind', 'spa',
     '--templateId', 'company',
     '--variant', 'react',
+    '--solutionSettingsJson', '[{"uniqueName":"CompanyPortal","publishChanges":true}]',
     '--catalogPath', 'templates/manifest.json',
     '--cacheRoot', '/tmp/cache',
   ]), {
@@ -1353,6 +1530,7 @@ test('fetch-template-variant CLI parser accepts derivable variant identity', () 
     kind: 'spa',
     templateId: 'company',
     variant: 'react',
+    solutionSettings: [{ uniqueName: 'CompanyPortal', publishChanges: true }],
     catalogPath: 'templates/manifest.json',
     cacheRoot: '/tmp/cache',
   });

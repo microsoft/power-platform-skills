@@ -1,6 +1,6 @@
 # Design Planning Reference
 
-Shared logic for inferring and planning the visual design system for a Power Apps mobile app. Used by `native-app-planner` (Step 3c) and `setup-datamodel`.
+Shared logic for inferring and planning the visual design system for a Power Apps mobile app. Used by `/create-mobile-app` (screens first: Step 4.1, before screen planning), `native-app-planner` (data model first: Step 3c), and `setup-datamodel`.
 
 Mobile-first rules apply throughout — no CSS variables, no Google Fonts, no keyframes. Everything maps to Tamagui tokens, `expo-font`, and `react-native-reanimated`.
 
@@ -8,7 +8,11 @@ Mobile-first rules apply throughout — no CSS variables, no Google Fonts, no ke
 
 ## Default Stack
 
-The bundled Expo template already ships a complete, production-ready design baseline. **If no design keywords are detected and the user did not specify an aesthetic, use the default and skip Step 3c's confirmation question entirely.**
+Use the acquired app's installed Host/Tamagui configuration as its design
+baseline, not the plugin's legacy bundled fixture. Design defaults are not
+production or native-compatibility qualification. **If no design keywords are
+detected and the user did not specify an aesthetic, use the app's default and
+skip Step 3c's confirmation question entirely.**
 
 | Layer | Default | Where it lives |
 |---|---|---|
@@ -149,7 +153,7 @@ Only used when deviating from default. Map the user's aesthetic + mood to concre
 
 **Font installation:**
 - `@tamagui/font-inter` / `@tamagui/font-mono` — already listed as optional deps in template, add to `tamagui.config.ts`
-- Custom fonts (Nunito, Playfair, etc.) — `npx expo install expo-font`, add to `app/_layout.tsx` `useFonts()`
+- Custom fonts (Nunito, Playfair, etc.) — `npx --no-install expo install expo-font`, add to `app/_layout.tsx` `useFonts()`
 
 ---
 
@@ -188,7 +192,7 @@ Default stack — no customization needed.
 - tamagui-design-system: add-aliases
 ```
 
-> **`add-aliases` mode** — on the default path, Step 9b verifies that
+> **`add-aliases` mode** — on the default path, `/create-mobile-app` Step 9.2 (screens first) or Step 9b (data model first) verifies that
 > `tamagui.config.ts` uses the native host's
 > `createPowerAppsTamaguiConfig`. The host factory already provides
 > `$surface0`–`$surface3`, `$accentBase`, `$accentSoft`, `$accentDeep`, and
@@ -270,12 +274,12 @@ per-screen specs so the builder knows which sections to apply.
 
 ## Execution Mapping
 
-| `## Design` says | Step 9b action |
+| `## Design` says | `/create-mobile-app` Step 9.2 / Step 9b action |
 |---|---|
 | `tamagui-design-system: add-aliases` | Verify that `tamagui.config.ts` calls `createPowerAppsTamaguiConfig`. The host already supplies the semantic aliases. |
 | `tamagui-design-system: required` | Apply `skills/design-system/references/tamagui-integration.md` with brand tokens + theme from the `## Design` section. |
-| Custom font only (no design-system line) | `npx expo install expo-font` + `useFonts()` in `app/_layout.tsx`, preserving the host Tamagui factory. |
+| Custom font only (no design-system line) | `npx --no-install expo install expo-font` + `useFonts()` in `app/_layout.tsx`, preserving the host Tamagui factory. |
 
-**There is no unchecked Step 9b path.** Every plan includes a
+**There is no unchecked Step 9.2 / Step 9b path.** Every plan includes a
 `tamagui-design-system` line. `add-aliases` verifies host ownership; `required`
 applies generated brand tokens.

@@ -378,7 +378,10 @@ test('MODEL_APPS_DISABLE_HOOKS=1 disables the validator (exit 0 despite bad icon
 });
 
 test('MODEL_APPS_DISABLE_HOOKS=1 exits 0 even when skill discovery would throw', () => {
-  const preload = path.join(__dirname, 'hook-readdir-throw-preload.js');
+  // The preload goes in this test's own temp folder, not in __dirname: validate-write-safety.test.js
+  // writes files with the same names, and node --test runs the two files in parallel, so one file's
+  // cleanup could delete the other's preload before its child process loaded it (MODULE_NOT_FOUND).
+  const preload = path.join(tmp, 'hook-readdir-throw-preload.js');
   fs.writeFileSync(preload, [
     "const fs = require('node:fs');",
     'const real = fs.readdirSync;',
@@ -406,7 +409,7 @@ test('MODEL_APPS_DISABLE_HOOKS=1 exits 0 even when skill discovery would throw',
 test('icon validator: an unreadable skills folder cannot crash the ENABLED hook', () => {
   // The hook needs only the stdin reader, not skill discovery. Loading discovery would scan the skills
   // folder at require time, so an EACCES there would crash the hook even though it never uses it.
-  const preload = path.join(__dirname, 'hook-readdir-throw-preload-enabled.js');
+  const preload = path.join(tmp, 'hook-readdir-throw-preload-enabled.js');
   fs.writeFileSync(preload, [
     "const fs = require('node:fs');",
     'const real = fs.readdirSync;',
@@ -449,4 +452,22 @@ test('every committed sample page passes the icon hook', () => {
     const { status, stderr } = runHook(payloadFor(fp, content));
     assert.equal(status, 0, `samples/${name} is blocked by the hook:\n${stderr}`);
   }
+});
+
+test('line comments ending with CR, LS or PS do not hide or forge icon imports', () => {
+  for (const term of ['\r', '\u2028', '\u2029']) {
+    const commented = `// import { TotallyMadeUpIconRegular } from '@fluentui/react-icons';${term}${GENPAGE_HEADER}`;
+    let fp = writeTemp(tmp, 'commented.tsx', commented);
+    assert.equal(runHook(payloadFor(fp, commented)).status, 0, `commented ${JSON.stringify(term)}`);
+
+    const bad = `import { TotallyMadeUpIconRegular } from '@fluentui/react-icons';${term}${GENPAGE_HEADER}`;
+    fp = writeTemp(tmp, 'bad.tsx', bad);
+    assert.equal(runHook(payloadFor(fp, bad)).status, 2, `real ${JSON.stringify(term)}`);
+  }
+});
+
+test('block comments preserve LS and PS offsets while icon imports are matched', () => {
+  const content = `/* note\u2028import { TotallyMadeUpIconRegular } from '@fluentui/react-icons';\u2029 */\nimport { AddRegular } from '@fluentui/react-icons';\n${GENPAGE_HEADER}`;
+  const fp = writeTemp(tmp, 'page.tsx', content);
+  assert.equal(runHook(payloadFor(fp, content)).status, 0);
 });

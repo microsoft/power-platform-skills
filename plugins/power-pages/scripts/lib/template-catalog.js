@@ -13,8 +13,9 @@ const DEFAULT_REPO = 'power-pages-samples';
 const DEFAULT_REF = 'latest-release';
 const DEFAULT_CATALOG_PATH = 'templates/manifest.json';
 const FRAMEWORKS = new Set(['react', 'vue', 'angular', 'astro', 'none', 'other']);
-const TEMPLATE_KINDS = new Set(['spa', 'traditional']);
+const TEMPLATE_KINDS = new Set(['spa', 'traditional', 'non-spa']);
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const IDENTIFIER_PATTERN = /^[a-z_][a-z0-9_]*$/i;
 const CACHE_MARKER_FILE = '.powerpages-template-cache.json';
 const CACHE_MARKER_VERSION = 1;
 
@@ -189,6 +190,33 @@ function isNonEmptyString(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+function validateSolutionSettings(solutions, templateId) {
+  if (solutions === undefined) return null;
+  if (!Array.isArray(solutions)) return `template ${templateId} solutions must be an array`;
+  const names = new Set();
+  for (const [index, solution] of solutions.entries()) {
+    if (!solution || typeof solution !== 'object' || Array.isArray(solution)) {
+      return `template ${templateId} solution at index ${index} is not an object`;
+    }
+    const keys = Object.keys(solution);
+    if (keys.some((key) => !['uniqueName', 'publishChanges'].includes(key))) {
+      return `template ${templateId} solution ${solution.uniqueName || index} has unsupported fields`;
+    }
+    if (!isNonEmptyString(solution.uniqueName) || !IDENTIFIER_PATTERN.test(solution.uniqueName)) {
+      return `template ${templateId} solution ${index} uniqueName must be a Dataverse identifier`;
+    }
+    if (typeof solution.publishChanges !== 'boolean') {
+      return `template ${templateId} solution ${solution.uniqueName} publishChanges must be boolean`;
+    }
+    const normalizedName = solution.uniqueName.toLowerCase();
+    if (names.has(normalizedName)) {
+      return `template ${templateId} has duplicate solution uniqueName: ${solution.uniqueName}`;
+    }
+    names.add(normalizedName);
+  }
+  return null;
+}
+
 function isNestedFamilyTemplate(template) {
   return template && typeof template.variants === 'object' && template.variants && !Array.isArray(template.variants);
 }
@@ -197,10 +225,31 @@ function isSpaTemplate(template) {
   return template && template.kind === 'spa';
 }
 
+function isCreateWebsiteApiTemplate(template) {
+  return template?.kind === 'non-spa' &&
+    template?.provisioning?.type === 'create-website-api';
+}
+
 function assertValidSha(sha) {
   if (!/^[0-9a-f]{40}$/i.test(sha || '')) {
     throw new Error(`Expected an immutable 40-character commit sha, got: ${sha}`);
   }
+}
+
+function validateResponsivePreviews(previews, context) {
+  if (!Array.isArray(previews)) return `${context} responsivePreviews must be an array`;
+  const ids = new Set();
+  for (const preview of previews) {
+    if (!preview || typeof preview !== 'object' || Array.isArray(preview)) {
+      return `${context} responsive preview must be an object`;
+    }
+    for (const field of ['id', 'displayName', 'desktop', 'mobile']) {
+      if (!isNonEmptyString(preview[field])) return `${context} responsive preview missing string field: ${field}`;
+    }
+    if (ids.has(preview.id)) return `${context} has duplicate responsive preview id: ${preview.id}`;
+    ids.add(preview.id);
+  }
+  return null;
 }
 
 function validateCatalogShape(catalog) {
@@ -211,7 +260,9 @@ function validateCatalogShape(catalog) {
   //       "keywords": ["311", "citizen-services"],
   //       "audience": ["makers", "developers"],
   //       "requiredDataverseLanguages": [1033],
-  //       "previewImages": ["spa/311-portal/previews/home.png"],
+  //       "responsivePreviews": [{ "id": "home", "displayName": "Home",
+  //         "desktop": "spa/311-portal/previews/desktop-home.png",
+  //         "mobile": "spa/311-portal/previews/mobile-home.png" }],
   //       "seedDataPath": "spa/311-portal/seed/data.json",
   //       "author": "Microsoft" }
   //   ] }
@@ -228,7 +279,7 @@ function validateCatalogShape(catalog) {
   }
   for (const [index, template] of catalog.templates.entries()) {
     if (!template || typeof template !== 'object') return `template at index ${index} is not an object`;
-    const requiredStringFields = isNestedFamilyTemplate(template)
+    const requiredStringFields = isNestedFamilyTemplate(template) || isCreateWebsiteApiTemplate(template)
       ? ['id', 'displayName', 'description', 'kind', 'author']
       : [
           'id', 'displayName', 'description', 'kind', 'framework',
@@ -244,16 +295,50 @@ function validateCatalogShape(catalog) {
     if (!Array.isArray(template.audience) || template.audience.length === 0 || !template.audience.every(isNonEmptyString)) {
       return `template ${template.id} audience must be a non-empty array of strings`;
     }
-    if (
-      !Array.isArray(template.requiredDataverseLanguages) ||
-      template.requiredDataverseLanguages.length === 0 ||
-      !template.requiredDataverseLanguages.every((id) => Number.isInteger(id) && id > 0)
-    ) {
-      return `template ${template.id} requiredDataverseLanguages must be a non-empty array of positive integers`;
-    }
     if (!Array.isArray(template.keywords)) return `template ${template.id} keywords must be an array`;
-    if (!Array.isArray(template.previewImages)) {
-      return `template ${template.id} previewImages must be an array`;
+    const solutionSettingsError = validateSolutionSettings(template.solutions, template.id);
+    if (solutionSettingsError) return solutionSettingsError;
+    if (template.prerequisiteApplications !== undefined) {
+      if (template.kind !== 'spa' || !Array.isArray(template.prerequisiteApplications)) {
+        return `template ${template.id} prerequisiteApplications must be an array on SPA templates`;
+      }
+      const names = new Set();
+      for (const name of template.prerequisiteApplications) {
+        if (typeof name !== 'string' || !IDENTIFIER_PATTERN.test(name)) {
+          return `template ${template.id} prerequisite application must be an application unique name`;
+        }
+        if (names.has(name.toLowerCase())) return `template ${template.id} has duplicate prerequisite application: ${name}`;
+        names.add(name.toLowerCase());
+      }
+    }
+    if (template.responsivePreviews !== undefined) {
+      const error = validateResponsivePreviews(template.responsivePreviews, `template ${template.id}`);
+      if (error) return error;
+    }
+    if (isCreateWebsiteApiTemplate(template)) {
+      if (!isNonEmptyString(template.provisioning.templateName)) {
+        return `template ${template.id} provisioning.templateName must be a non-empty string`;
+      }
+      for (const field of ['capabilities', 'requirements', 'responsivePreviews']) {
+        if (!Array.isArray(template[field])) return `template ${template.id} ${field} must be an array`;
+      }
+      for (const field of ['previewImages', 'requiredDataverseLanguages', 'seedDataPath', 'variants']) {
+        if (template[field] !== undefined) return `template ${template.id} create-website-api must not define ${field}`;
+      }
+    } else {
+      if (
+        !Array.isArray(template.requiredDataverseLanguages) ||
+        template.requiredDataverseLanguages.length === 0 ||
+        !template.requiredDataverseLanguages.every((id) => Number.isInteger(id) && id > 0)
+      ) {
+        return `template ${template.id} requiredDataverseLanguages must be a non-empty array of positive integers`;
+      }
+      if (template.previewImages !== undefined && !Array.isArray(template.previewImages)) {
+        return `template ${template.id} previewImages must be an array`;
+      }
+      if (template.responsivePreviews === undefined && template.previewImages === undefined) {
+        return `template ${template.id} responsivePreviews or previewImages must be an array`;
+      }
     }
     if (isNestedFamilyTemplate(template)) {
       const seenFrameworks = new Set();
@@ -268,8 +353,18 @@ function validateCatalogShape(catalog) {
         if (variant.solutionPath !== undefined || variant.websiteCodePath !== undefined) {
           return `template ${template.id} variant ${framework} must not define derivable solutionPath or websiteCodePath`;
         }
+        if (variant.solutions !== undefined) {
+          return `template ${template.id} solution settings must be defined at the family level`;
+        }
+        if (variant.prerequisiteApplications !== undefined) {
+          return `template ${template.id} prerequisiteApplications must be defined at the family level`;
+        }
         if (variant.previewImages !== undefined && !Array.isArray(variant.previewImages)) {
           return `template ${template.id} variant ${framework} previewImages must be an array`;
+        }
+        if (variant.responsivePreviews !== undefined) {
+          const error = validateResponsivePreviews(variant.responsivePreviews, `template ${template.id} variant ${framework}`);
+          if (error) return error;
         }
         if (
           variant.requiredDataverseLanguages !== undefined &&
@@ -301,6 +396,22 @@ function resolveCatalogArtifactPath(catalogPath, artifactPath) {
   return `${base}/${artifactPath.replace(/^\/+/, '')}`;
 }
 
+function materializeResponsivePreviews(previews, catalogPath) {
+  return previews.map((preview) => ({
+    ...preview,
+    desktop: resolveCatalogArtifactPath(catalogPath, preview.desktop),
+    mobile: resolveCatalogArtifactPath(catalogPath, preview.mobile),
+  }));
+}
+
+function effectivePreviewFields(source, fallback) {
+  // A variant's legacy list still overrides family previews during migration.
+  // Explicit empty lists mean no previews, not permission to inherit another list.
+  if (source.responsivePreviews !== undefined) return { responsivePreviews: source.responsivePreviews };
+  if (source.previewImages !== undefined) return { previewImages: source.previewImages };
+  return fallback ? effectivePreviewFields(fallback) : { previewImages: [] };
+}
+
 function materializeCatalogArtifactPaths(catalog, catalogPath) {
   return {
     ...catalog,
@@ -314,8 +425,13 @@ function materializeCatalogArtifactPaths(catalog, catalogPath) {
       // artifact path as repository-root-relative.
       const materialized = {
         ...template,
-        previewImages: template.previewImages.map((imagePath) => resolveCatalogArtifactPath(catalogPath, imagePath)),
+        ...(Array.isArray(template.previewImages) ? {
+          previewImages: template.previewImages.map((imagePath) => resolveCatalogArtifactPath(catalogPath, imagePath)),
+        } : {}),
       };
+      if (Array.isArray(template.responsivePreviews)) {
+        materialized.responsivePreviews = materializeResponsivePreviews(template.responsivePreviews, catalogPath);
+      }
       if (template.seedDataPath) {
         materialized.seedDataPath = resolveCatalogArtifactPath(catalogPath, template.seedDataPath);
       }
@@ -324,6 +440,9 @@ function materializeCatalogArtifactPaths(catalog, catalogPath) {
           const materializedVariant = { ...variant };
           if (Array.isArray(variant.previewImages)) {
             materializedVariant.previewImages = variant.previewImages.map((imagePath) => resolveCatalogArtifactPath(catalogPath, imagePath));
+          }
+          if (Array.isArray(variant.responsivePreviews)) {
+            materializedVariant.responsivePreviews = materializeResponsivePreviews(variant.responsivePreviews, catalogPath);
           }
           if (variant.seedDataPath) {
             materializedVariant.seedDataPath = resolveCatalogArtifactPath(catalogPath, variant.seedDataPath);
@@ -348,8 +467,10 @@ function normalizeCatalogFamilies(catalog = {}) {
         keywords: template.keywords || [],
         audience: template.audience || [],
         requiredDataverseLanguages: template.requiredDataverseLanguages || [],
-        previewImages: template.previewImages || [],
+        ...effectivePreviewFields(template),
         ...(template.seedDataPath ? { seedDataPath: template.seedDataPath } : {}),
+        ...(template.solutions?.length ? { solutions: template.solutions } : {}),
+        ...(template.prerequisiteApplications?.length ? { prerequisiteApplications: template.prerequisiteApplications } : {}),
         author: template.author,
         variants: [{
           familyId: template.id,
@@ -362,8 +483,9 @@ function normalizeCatalogFamilies(catalog = {}) {
           keywords: template.keywords || [],
           audience: template.audience || [],
           requiredDataverseLanguages: template.requiredDataverseLanguages || [],
-          previewImages: template.previewImages || [],
+          ...effectivePreviewFields(template),
           ...(template.seedDataPath ? { seedDataPath: template.seedDataPath } : {}),
+          ...(template.solutions?.length ? { solutions: template.solutions } : {}),
           author: template.author,
         }],
       };
@@ -376,8 +498,10 @@ function normalizeCatalogFamilies(catalog = {}) {
       keywords: template.keywords || [],
       audience: template.audience || [],
       requiredDataverseLanguages: template.requiredDataverseLanguages || [],
-      previewImages: template.previewImages || [],
+      ...effectivePreviewFields(template),
       ...(template.seedDataPath ? { seedDataPath: template.seedDataPath } : {}),
+      ...(template.solutions?.length ? { solutions: template.solutions } : {}),
+      ...(template.prerequisiteApplications?.length ? { prerequisiteApplications: template.prerequisiteApplications } : {}),
       author: template.author,
       variants: Object.entries(template.variants).map(([framework, variant]) => {
         const variantKey = framework.toLowerCase();
@@ -392,8 +516,9 @@ function normalizeCatalogFamilies(catalog = {}) {
           keywords: template.keywords || [],
           audience: template.audience || [],
           requiredDataverseLanguages: variant.requiredDataverseLanguages || template.requiredDataverseLanguages || [],
-          previewImages: Array.isArray(variant.previewImages) ? variant.previewImages : (template.previewImages || []),
+          ...effectivePreviewFields(variant, template),
           ...(variant.seedDataPath || template.seedDataPath ? { seedDataPath: variant.seedDataPath || template.seedDataPath } : {}),
+          ...(template.solutions?.length ? { solutions: template.solutions } : {}),
           author: template.author,
         };
       }),
@@ -428,6 +553,7 @@ function requestJson(url, deps = {}) {
       deps,
       reject,
       onResponse: (res) => {
+        res.on('error', reject);
         if (res.statusCode < 200 || res.statusCode >= 300) {
           res.resume();
           reject(new Error(`GET ${url} failed with ${res.statusCode}`));
@@ -450,6 +576,10 @@ function requestJson(url, deps = {}) {
 
 function downloadFile(url, outputPath, deps = {}) {
   const fsImpl = deps.fs || fs;
+  const maxBytes = deps.maxBytes;
+  if (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes <= 0)) {
+    return Promise.reject(new Error('maxBytes must be a positive safe integer'));
+  }
   return new Promise((resolve, reject) => {
     fsImpl.mkdirSync(path.dirname(outputPath), { recursive: true });
     const randomBytes = deps.randomBytes || crypto.randomBytes;
@@ -471,12 +601,34 @@ function downloadFile(url, outputPath, deps = {}) {
         reject(err);
       },
       onResponse: (res) => {
+        res.on('error', (err) => {
+          file.destroy();
+          cleanup();
+          reject(err);
+        });
         if (res.statusCode < 200 || res.statusCode >= 300) {
           res.resume();
           file.destroy();
           cleanup();
           reject(new Error(`GET ${url} failed with ${res.statusCode}`));
           return;
+        }
+        const contentLength = Number((res.headers || {})['content-length']);
+        if (maxBytes !== undefined && Number.isFinite(contentLength) && contentLength > maxBytes) {
+          res.resume();
+          file.destroy();
+          cleanup();
+          reject(new Error(`GET ${url} exceeds the ${maxBytes}-byte download limit`));
+          return;
+        }
+        let downloadedBytes = 0;
+        if (maxBytes !== undefined) {
+          res.on('data', (chunk) => {
+            downloadedBytes += chunk.length;
+            if (downloadedBytes > maxBytes) {
+              res.destroy(new Error(`GET ${url} exceeds the ${maxBytes}-byte download limit`));
+            }
+          });
         }
         res.pipe(file);
         file.on('finish', () => {
@@ -568,6 +720,9 @@ function resolveCatalogRef(options = {}, deps = {}) {
   if (ref === 'latest-release') {
     return resolveLatestRelease(options, deps);
   }
+  if (/^[0-9a-f]{40}$/i.test(ref)) {
+    return { ref, sha: ref };
+  }
   return { ref, sha: resolveRefToSha({ ...options, ref }, deps) };
 }
 
@@ -590,9 +745,9 @@ async function fetchCatalog(options = {}, deps = {}) {
     const catalogError = validateCatalogShape(rawCatalog);
     if (catalogError) throw new Error(`Template catalog is malformed: ${catalogError}`);
     const catalog = materializeCatalogArtifactPaths(rawCatalog, catalogPath);
-    // Traditional templates remain in the downloaded catalog so a mixed
-    // marketplace stays valid. create-site only exposes SPA templates until the
-    // traditional solution-import provisioning path is implemented.
+    // Keep the normalized selectable view SPA-only for SPA consumers.
+    // Non-SPA Create Website API consumers read the validated full catalog
+    // below because they do not download website code or solution artifacts.
     const selectableCatalog = {
       ...catalog,
       templates: normalizeCatalogFamilies({
@@ -713,11 +868,11 @@ function validateWebsiteCodeDirectory(localPath, options = {}, deps = {}) {
   if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
     return 'Website code directory must be a regular directory';
   }
-  // Both traditional and code sites keep PAC website source under
-  // `.powerpages-site/website.yml`. Code sites also carry the package metadata
+  // Both non-SPA and SPA sites keep PAC website source under
+  // `.powerpages-site/website.yml`. SPA sites also carry the package metadata
   // and project-local npm configuration needed to build and upload the SPA.
   // See: https://learn.microsoft.com/power-platform/developer/cli/reference/pages#pac-pages-download
-  const requiredFiles = options.kind === 'traditional'
+  const requiredFiles = options.kind === 'non-spa' || options.kind === 'traditional'
     ? []
     : ['powerpages.config.json', 'package.json', '.npmrc'];
   for (const requiredFile of requiredFiles) {
@@ -955,7 +1110,7 @@ function inspectTemplateSolutions(localSolutionsPath, kind, deps = {}) {
     const solutionError = validateUnpackedSolutionDirectory(solutionPath, {
       ...deps,
       fs: fsImpl,
-      allowWebsiteComponents: kind === 'traditional',
+      allowWebsiteComponents: kind === 'non-spa' || kind === 'traditional',
     });
     if (solutionError) return { ok: false, error: `${entry.name}: ${solutionError}` };
 
@@ -991,13 +1146,36 @@ function inspectTemplateVariantDirectory(localVariantPath, kind, deps = {}) {
   };
 }
 
+function applySolutionSettings(solutions, solutionSettings = []) {
+  const settingsByName = new Map(solutionSettings.map((solution) => [
+    solution.uniqueName,
+    solution,
+  ]));
+  const discoveredNames = new Set(solutions.map((solution) => solution.uniqueName));
+  for (const setting of solutionSettings) {
+    if (!discoveredNames.has(setting.uniqueName)) {
+      throw new Error(`Template manifest declares unknown solution: ${setting.uniqueName}`);
+    }
+  }
+  return solutions.map((solution) => ({
+    ...solution,
+    publishChanges: settingsByName.get(solution.uniqueName)?.publishChanges || false,
+  }));
+}
+
 function validateTemplateVariantDirectory(localVariantPath, kind, deps = {}) {
   const result = inspectTemplateVariantDirectory(localVariantPath, kind, deps);
   return result.ok ? null : result.error;
 }
 
 function downloadTemplateVariant(options = {}, deps = {}) {
-  const { catalogPath = DEFAULT_CATALOG_PATH, kind, templateId, variant } = options;
+  const {
+    catalogPath = DEFAULT_CATALOG_PATH,
+    kind,
+    templateId,
+    variant,
+    solutionSettings = [],
+  } = options;
   try {
     const familyRoot = templateFamilyRoot({ catalogPath, kind, templateId });
     const variantRoot = templateVariantRoot({ catalogPath, kind, templateId, variant });
@@ -1023,7 +1201,7 @@ function downloadTemplateVariant(options = {}, deps = {}) {
       ok: true,
       variantPath: variantResult.localPath,
       websiteCodePath: inspectedVariant.websiteCodePath,
-      solutions: inspectedSolutions.solutions,
+      solutions: applySolutionSettings(inspectedSolutions.solutions, solutionSettings),
       cached: variantResult.cached && solutionsResult.cached,
     };
   } catch (err) {
@@ -1120,11 +1298,15 @@ module.exports = {
   templateFamilyRoot,
   templateVariantRoot,
   inspectTemplateSolutions,
+  applySolutionSettings,
   inspectTemplateVariantDirectory,
   validateTemplateVariantDirectory,
   validateCatalogShape,
   normalizeCatalogFamilies,
+  effectivePreviewFields,
+  validateResponsivePreviews,
   isSpaTemplate,
+  isCreateWebsiteApiTemplate,
   zipFileNames,
   assertValidSha,
 };

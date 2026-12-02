@@ -7,8 +7,10 @@ const assert = require('node:assert');
 const path = require('node:path');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { teardownModelApp, cliEmit } = require(path.join(__dirname, '..', 'teardown-model-app.js'));
+const { teardownModelApp: engineTeardownModelApp, cliEmit } = require(path.join(__dirname, '..', 'teardown-model-app.js'));
+const teardownModelApp = (spec, opts, deps) => engineTeardownModelApp(spec, { env: 'https://contoso.crm.dynamics.com', ...opts }, deps);
 const { validateFlagsFromParsed } = require('./helpers/fake-auth.js');
+const { validateAppSpec } = require(path.join(__dirname, '..', 'lib', 'app-spec.js'));
 
 const desk = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8'));
 
@@ -80,13 +82,16 @@ test('rejects an invalid spec before any teardown', async () => {
   assert.strictEqual(sdk.calls.length, 0, 'no SDK calls on a bad spec');
 });
 
-test('dry-run returns the plan and never touches the SDK', async () => {
-  const throwing = { queryRecords: () => { throw new Error('dry-run must not call the SDK'); } };
-  const r = await teardownModelApp(desk, { apply: false }, { sdk: throwing });
+test('dry-run returns the plan with read-only page discovery', async () => {
+  const reads = [];
+  const sdk = { queryRecords: async (entity) => { reads.push(entity); return []; } };
+  const r = await teardownModelApp(desk, { apply: false }, { sdk });
+  assert.strictEqual(r.ok, true);
   assert.strictEqual(r.dryRun, true);
   assert.ok(r.plan.some((p) => /app module/.test(p)));
   assert.ok(r.plan.some((p) => /^table /.test(p)));
   assert.ok(r.plan.some((p) => /^solution /.test(p)));
+  assert.deepStrictEqual(reads, ['webresource']);
 });
 
 test('apply without --allow-destructive halts before any delete (fail-closed)', async () => {
@@ -103,6 +108,92 @@ test('apply --allow-destructive performs the deletes', async () => {
   const sdk = presentSdk();
   const r = await teardownModelApp(desk, { apply: true, allowDestructive: true }, { sdk });
   assert.strictEqual(r.ok, true);
+  assert.ok(sdk.calls.some((c) => c.method === 'deleteAppCascade'), 'app deleted');
+});
+
+// A key a form's `fieldOptions` entry does not take is refused by the build and the lint, but a release before that check
+// accepted it and built the form without the option. Teardown reads the spec under the structural profile, where that finding
+// is a warning, so an app built from such a spec is still torn down, behind the same authorization as any other.
+const FIELD_OPTION_TYPO = "form 'Ticket' (table new_ticket): unknown key 'readOnlyy' on fieldOptions['new_priority'] — did you mean 'readOnly'? (allowed: readOnly, hidden, after, colspan, rowspan)";
+function deskWithFieldOptionTypo() {
+  const spec = JSON.parse(JSON.stringify(desk));
+  spec.forms.find((f) => f.entity === 'new_ticket').fieldOptions = { new_priority: { readOnlyy: true } };
+  return spec;
+}
+
+test('a spec whose fieldOptions entry carries a key it does not take is still torn down: the dry run lists the same plan', async () => {
+  const structural = validateAppSpec(deskWithFieldOptionTypo(), { profile: 'structural' });
+  assert.deepStrictEqual([structural.ok, structural.errors, structural.warnings], [true, [], [FIELD_OPTION_TYPO]], 'the finding is a warning there');
+  const reads = [];
+  const r = await teardownModelApp(deskWithFieldOptionTypo(), { apply: false }, { sdk: { queryRecords: async (entity) => { reads.push(entity); return []; } } });
+  assert.strictEqual(r.ok, true, JSON.stringify(r.errors));
+  assert.strictEqual(r.dryRun, true);
+  const plain = await teardownModelApp(desk, { apply: false }, { sdk: { queryRecords: async () => [] } });
+  assert.deepStrictEqual(r.plan, plain.plan, 'the plan of the same spec without the key');
+  assert.deepStrictEqual(reads, ['webresource']);
+});
+
+test('such a spec still needs --allow-destructive to be torn down, and with it the deletes run', async () => {
+  const held = presentSdk();
+  const refused = await teardownModelApp(deskWithFieldOptionTypo(), { apply: true }, { sdk: held });
+  assert.strictEqual(refused.ok, false);
+  assert.ok(refused.errors.some((e) => /requires --allow-destructive/.test(e)), JSON.stringify(refused.errors));
+  assert.ok(!refused.errors.some((e) => /unknown key/.test(e)), JSON.stringify(refused.errors));
+  assert.strictEqual(held.calls.length, 0, 'nothing was touched');
+  const sdk = presentSdk();
+  const r = await teardownModelApp(deskWithFieldOptionTypo(), { apply: true, allowDestructive: true }, { sdk });
+  assert.strictEqual(r.ok, true, JSON.stringify(r.errors));
+  assert.ok(sdk.calls.some((c) => c.method === 'deleteAppCascade'), 'app deleted');
+});
+
+test('such a spec is still refused before any teardown for any other problem, and the fieldOptions key is no part of the refusal', async () => {
+  const spec = deskWithFieldOptionTypo();
+  spec.forms.push({ entity: 'new_missing', name: 'Ghost' });
+  const sdk = presentSdk();
+  const r = await teardownModelApp(spec, { apply: true, allowDestructive: true }, { sdk });
+  assert.strictEqual(r.ok, false);
+  assert.deepStrictEqual(r.errors, ["form references unknown entity 'new_missing'"]);
+  assert.strictEqual(sdk.calls.length, 0, 'no SDK calls on a bad spec');
+});
+
+// A key a view or one of its filters does not take is refused by the build and the lint the same way (#827), and an earlier release accepted
+// and ignored it: under the structural profile it is a warning, so an app built from such a spec is still torn down, behind the same authorization.
+const VIEW_KEY_TYPO = "view 'Active Tickets': unknown key 'filter' — did you mean 'filters'?; the build does not read it, so it is refused rather than built without it (allowed: entity, name, description, columns, sort, filters, activeOnly, reconcile, key, viewId, linkEntities)";
+
+test('a spec whose view carries a key it does not take is still torn down: the dry run lists the same plan, and apply deletes', async () => {
+  const spec = JSON.parse(JSON.stringify(desk));
+  spec.views.find((v) => v.name === 'Active Tickets').filter = [{ attr: 'new_status', op: 'eq', value: 1 }];
+  const structural = validateAppSpec(spec, { profile: 'structural' });
+  assert.deepStrictEqual([structural.ok, structural.errors, structural.warnings], [true, [], [VIEW_KEY_TYPO]], 'the finding is a warning there');
+  const r = await teardownModelApp(spec, { apply: false }, { sdk: { queryRecords: async () => [] } });
+  assert.strictEqual(r.ok, true, JSON.stringify(r.errors));
+  const plain = await teardownModelApp(desk, { apply: false }, { sdk: { queryRecords: async () => [] } });
+  assert.deepStrictEqual(r.plan, plain.plan, 'the plan of the same spec without the key');
+  const sdk = presentSdk();
+  const applied = await teardownModelApp(spec, { apply: true, allowDestructive: true }, { sdk });
+  assert.strictEqual(applied.ok, true, JSON.stringify(applied.errors));
+  assert.ok(sdk.calls.some((c) => c.method === 'deleteAppCascade'), 'app deleted');
+});
+
+// A key a table's `primaryAttribute` does not take is refused the same way, and an earlier release accepted and ignored it just the
+// same: under the structural profile it is a warning, so such an app is still torn down, behind the same authorization.
+const PRIMARY_ATTRIBUTE_TYPO = "entity new_ticket: unknown key 'maxlength' on primaryAttribute — did you mean 'maxLength'? (allowed: schemaName, displayName, autoNumberFormat, required, maxLength)";
+function deskWithPrimaryAttributeTypo() {
+  const spec = JSON.parse(JSON.stringify(desk));
+  spec.entities.find((e) => e.schemaName === 'new_ticket').primaryAttribute.maxlength = 200;
+  return spec;
+}
+
+test('a spec whose primaryAttribute carries a key it does not take is still torn down: the dry run lists the same plan, and apply deletes', async () => {
+  const structural = validateAppSpec(deskWithPrimaryAttributeTypo(), { profile: 'structural' });
+  assert.deepStrictEqual([structural.ok, structural.errors, structural.warnings], [true, [], [PRIMARY_ATTRIBUTE_TYPO]], 'the finding is a warning there');
+  const r = await teardownModelApp(deskWithPrimaryAttributeTypo(), { apply: false }, { sdk: { queryRecords: async () => [] } });
+  assert.strictEqual(r.ok, true, JSON.stringify(r.errors));
+  const plain = await teardownModelApp(desk, { apply: false }, { sdk: { queryRecords: async () => [] } });
+  assert.deepStrictEqual(r.plan, plain.plan, 'the plan of the same spec without the key');
+  const sdk = presentSdk();
+  const applied = await teardownModelApp(deskWithPrimaryAttributeTypo(), { apply: true, allowDestructive: true }, { sdk });
+  assert.strictEqual(applied.ok, true, JSON.stringify(applied.errors));
   assert.ok(sdk.calls.some((c) => c.method === 'deleteAppCascade'), 'app deleted');
 });
 
@@ -223,6 +314,30 @@ test('dry-run lists the plan with a ▢ marker and no summary', async () => {
   await teardownModelApp(desk, { apply: false }, { sdk: throwing, log: cap.log });
   assert.ok(cap.logs.some((l) => /\[\d+\/\d+\] ▢ /.test(l)), 'plan items use the ▢ marker');
   assert.ok(!cap.logs.some((l) => /teardown complete/.test(l)), 'no summary on a dry-run');
+  assert.ok(!cap.logs.some((l) => /publisher/.test(l)), 'nor the publisher line, which belongs to the summary');
+});
+
+// A publisher is never deleted: the build reuses any publisher with the spec's prefix, and other solutions may share the one it made,
+// so nothing tells a teardown that this app alone uses it. A maker who checks the environment afterwards finds it there, so the
+// summary says so — one line, right after the closing count, on a clean run and on a failed one alike.
+const PUBLISHER_KEPT = "▸ the publisher with prefix 'new' is kept: teardown never deletes a publisher, which other solutions may share — delete it in Power Apps (Solutions → Publishers) once nothing uses it";
+test('the teardown summary says the publisher is kept, in one line after the closing count', async () => {
+  const clean = logCapture();
+  const sdk = presentSdk();
+  const r = await teardownModelApp(desk, { apply: true, allowDestructive: true }, { sdk, log: clean.log });
+  assert.strictEqual(r.ok, true, JSON.stringify(r.errors));
+  const closing = clean.logs.findIndex((l) => /teardown complete — /.test(l));
+  assert.ok(closing >= 0, clean.logs.join('\n'));
+  assert.deepStrictEqual(clean.logs.slice(closing + 1), [PUBLISHER_KEPT]);
+  assert.ok(!sdk.calls.some((c) => /publisher/i.test(JSON.stringify(c))), 'and nothing is asked of a publisher');
+
+  const failed = logCapture();
+  const refusing = presentSdk();
+  refusing.deleteWebResource = async () => { throw new Error('HTTP 500: boom'); };
+  const f = await teardownModelApp(desk, { apply: true, allowDestructive: true }, { sdk: refusing, log: failed.log });
+  assert.strictEqual(f.ok, false);
+  const closingFailed = failed.logs.findIndex((l) => /teardown finished with errors — /.test(l));
+  assert.deepStrictEqual(failed.logs.slice(closingFailed + 1), [PUBLISHER_KEPT]);
 });
 
 test('cliEmit: an error event with no detail has no dangling separator', () => {
@@ -253,6 +368,11 @@ function loadTeardownCli({
   releaseResult = { ok: true, deleted: true },
   // What the lease-held clear answers.
   clearResult = { ok: true },
+  // #807: the configuration create halt the workspace's receipt check throws, or null when the workspace holds no receipt. A function is
+  // asked on each check, with the folder and the check's 1-based number, and answers the halt or null.
+  configurationHalt = null,
+  // #807: the error the app build lease is refused with, or null when it is free.
+  leaseRefusal = null,
 }) {
   const scriptPath = path.join(__dirname, '..', 'teardown-model-app.js');
   const source = `${fs.readFileSync(scriptPath, 'utf8')}\nmodule.exports.__mainForTest = main;\n`;
@@ -274,7 +394,12 @@ function loadTeardownCli({
   const customRequire = (id) => {
     if (id === 'node:fs') return fakeFs;
     if (id === 'node:path') return path;
+    // The throwaway workspace is made by the plugin's one maker of them (lib/temp-workspace.js), which works on the real file system: the harness stands
+    // in for it with the very call the script made before it existed, so what this test pins — where the workspace is, and that it is removed — is as it was.
+    if (id === './lib/temp-workspace.js') return { makeTempWorkspace: (prefix) => fakeFs.mkdtempSync(path.join('D:\\Projects\\power-platform-skills-sdk\\.test-workspace', prefix)) };
     if (id === 'node:os') return { tmpdir: () => 'D:\\Projects\\power-platform-skills-sdk\\.test-workspace' };
+    // The real module: the script makes this sandbox's stand-in streams blocking before a last write, and a stand-in has no handle to change.
+    if (id === './lib/output-redaction.js') return require('../lib/output-redaction.js');
     if (id === './lib/app-spec.js') {
       return {
         validateAppSpec: () => validation,
@@ -284,6 +409,36 @@ function loadTeardownCli({
         },
       };
     }
+    // The managed fence of the app's workspace (lib/managed-standalone-fence.js) reads the real file system: the harness answers that no build left a
+    // store there, which is what every case here is about, and records the workspace it was asked about.
+    if (id === './lib/managed-standalone-fence.js') {
+      const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+      return { openStandaloneManagedFence: (o) => { events.push({ type: 'managedFence', workspaceDir: o.workspaceDir }); return { barrier: createPublicationBarrier(), absent: true, debt: [] }; } };
+    }
+    // The app build lease works on the real file system, which the harness's workspace paths are not: it stands in for the lease with a
+    // recorded call around the held work.
+    if (id === './lib/app-operation-lease.js') {
+      return {
+        withAppBuildLease: async (o, fn) => {
+          events.push({ type: 'appLease', workspaceDir: o.workspaceDir, appUniqueName: o.appUniqueName });
+          if (leaseRefusal) throw leaseRefusal;
+          try { return await fn(); } finally { events.push({ type: 'appLeaseReleased', workspaceDir: o.workspaceDir }); }
+        },
+      };
+    }
+    if (id === './lib/app-unique-name.js') return require('../lib/app-unique-name.js');
+    if (id === './lib/configuration-create-guard.js') {
+      return {
+        assertTeardownClear: (dir) => {
+          const n = events.filter((e) => e.type === 'assertTeardownClear').length + 1;
+          events.push({ type: 'assertTeardownClear', dir });
+          const halt = typeof configurationHalt === 'function' ? configurationHalt(dir, n) : configurationHalt;
+          if (halt) throw halt;
+        },
+      };
+    }
+    if (id === './lib/configuration-artifacts.js') return require('../lib/configuration-artifacts.js');
+    if (id === './lib/field-security.js') return require('../lib/field-security.js');
     if (id === './lib/sdk-teardown.js') {
       return {
         runTeardown: async (spec, opts, deps) => {
@@ -307,6 +462,9 @@ function loadTeardownCli({
             : { ok: true, target: dir };
         },
       };
+    }
+    if (id === './lib/page-ownership-records.js') {
+      return { checkPageOwnershipClearable: () => ({ ok: true }) };
     }
     if (id === './lib/sdk-http-client.js') {
       return { createAzHttpClient: (env) => ({ env }) };
@@ -335,11 +493,22 @@ function loadTeardownCli({
         deleteSnapshot: (workspaceDir) => events.push({ type: 'deleteSnapshot', workspaceDir }),
         releaseTombstone: (workspaceDir, teardownId, deps) => { events.push({ type: 'releaseTombstone', workspaceDir, teardownId, keep: !!(deps && deps.keep) }); return releaseResult; },
         beatTeardown: (workspaceDir, teardownId) => { events.push({ type: 'beatTeardown', workspaceDir, teardownId }); return { ok: true }; },
-        clearWorkspace: (target) => { events.push({ type: 'clearWorkspace', target }); return clearResult; },
+        // The hooks run where the real clear runs them: before the move aside, and on the folder moved aside, whose refusal keeps it.
+        clearWorkspace: (target, deps = {}) => {
+          events.push({ type: 'clearWorkspace', target });
+          if (!clearResult.ok) return clearResult;
+          try {
+            if (typeof deps.beforeRename === 'function') deps.beforeRename();
+          } catch (e) { return { ok: false, reason: `it could not be moved aside (${e.message})` }; }
+          try {
+            if (typeof deps.beforeRemove === 'function') deps.beforeRemove(`${target}.cleared-test`);
+          } catch (e) { return { ok: false, reason: `it was moved aside and kept (${e.message})` }; }
+          return clearResult;
+        },
         TEARDOWN_BEAT_MS: 60000,
       };
     }
-    if (id === './vendor/cds-maker-sdk.cjs') {
+    if (id === './lib/maker-sdk.js') {
         return {
           // The CLI builds its store explicitly via the /node adapter now, so the mocked bundle
           // must expose it too. The marker carries the root so the assertions below can still
@@ -414,10 +583,19 @@ test('teardown CLI applies, clears the local workspace only after a clean run, a
 
   assert.ok(harness.events.some((e) => e.type === 'createMakerSdk' && e.cfg.workspaceStorage.__mockWorkspaceRoot === harness.sdkTemp));
   assert.ok(harness.events.some((e) => e.type === 'runTeardown' && e.opts.apply === true));
+  // The managed debt of the same workspace is read before the client is made, and its barrier is the one the engine withholds by.
+  const fenceIndex = harness.events.findIndex((e) => e.type === 'managedFence' && e.workspaceDir === workspaceDir);
+  assert.ok(fenceIndex > -1 && fenceIndex < harness.events.findIndex((e) => e.type === 'createMakerSdk'), 'the managed fence is read before the client exists');
+  assert.ok(harness.events.some((e) => e.type === 'runTeardown' && e.opts.publicationBarrier && typeof e.opts.publicationBarrier.allow === 'function'));
   assert.ok(harness.events.some((e) => e.type === 'tombstoneSnapshot' && e.workspaceDir === workspaceDir));
   assert.ok(harness.events.some((e) => e.type === 'releaseTombstone' && e.workspaceDir === workspaceDir && e.teardownId === 'td-1'),
     'a clean teardown releases the tombstone entry IT wrote');
   assert.ok(workspaceCleanupIndex > -1, '--clear-workspace removes the caller workspace only after clean apply');
+  // #807: the clear runs while the teardown still holds the app's build lease, so no build can start in the workspace in between.
+  const leaseIndex = harness.events.findIndex((e) => e.type === 'appLease' && e.workspaceDir === workspaceDir);
+  const leaseReleasedIndex = harness.events.findIndex((e) => e.type === 'appLeaseReleased');
+  assert.ok(leaseIndex > -1 && leaseIndex < workspaceCleanupIndex && workspaceCleanupIndex < leaseReleasedIndex,
+    `the clear runs under the lease: ${JSON.stringify(harness.events.map((e) => e.type))}`);
   assert.ok(sdkCleanupIndex > -1 && sdkCleanupIndex < emitIndex, 'emitResult exits, so SDK cleanup must happen first');
   assert.match(harness.stderr.join(''), /cleared workspace/);
   assert.strictEqual(harness.events[emitIndex].ok, true);
@@ -517,6 +695,92 @@ test('teardown CLI skips --clear-workspace when a fence appeared after its relea
   assert.match(err, /skipped --clear-workspace: a changed-only snapshot was written to it after this teardown finished/);
   assert.doesNotMatch(err, /cleared workspace/);
   assert.strictEqual(harness.events.find((e) => e.type === 'emitResult').ok, true, 'the teardown itself succeeded');
+});
+
+// #807: a workspace holding configuration create evidence is refused before the destructive client is made and before the fence: the
+// receipt says the environment may hold configuration rows nobody has accounted for. The refusal is structured, never retried, and
+// clears nothing.
+const UNIT_ID = '11111111-2222-4333-8444-555555555555';
+function configurationHaltFor(code) {
+  return Object.assign(new Error(`a configuration create unit is not settled (${code})`), {
+    name: 'ConfigurationCreateHalt', code, retry: 'never', unitId: UNIT_ID, nextStep: 'Run configuration-recovery.js inspect.',
+  });
+}
+const applyFlags = (workspace) => ({
+  env: 'https://org.example',
+  spec: '@D:\\Projects\\power-platform-skills-sdk\\plugins\\model-apps\\samples\\app-spec.support-desk.json',
+  apply: true,
+  'allow-destructive': true,
+  'clear-workspace': true,
+  workspace,
+});
+
+test('teardown CLI refuses a workspace holding a configuration create receipt before the client, the fence or any delete', async () => {
+  const workspaceDir = 'D:\\Projects\\power-platform-skills-sdk\\.test-workspace\\receipt';
+  const harness = loadTeardownCli({ configurationHalt: configurationHaltFor('configuration-create-pending'), parseResult: { positional: [], flags: applyFlags(workspaceDir) } });
+
+  await harness.main();
+
+  assert.ok(harness.events.some((e) => e.type === 'assertTeardownClear' && e.dir === workspaceDir));
+  for (const type of ['createMakerSdk', 'mkdtempSync', 'tombstoneSnapshot', 'runTeardown', 'clearWorkspace', 'checkWorkspaceClearable']) {
+    assert.ok(!harness.events.some((e) => e.type === type), `no ${type} after the refusal`);
+  }
+  const emitted = harness.events.find((e) => e.type === 'emitResult');
+  assert.strictEqual(emitted.ok, false);
+  assert.strictEqual(emitted.payload.code, 'configuration-create-pending');
+  assert.strictEqual(emitted.payload.retry, 'never');
+  assert.strictEqual(emitted.payload.unitId, UNIT_ID);
+  assert.strictEqual(emitted.payload.nextStep, 'Run configuration-recovery.js inspect.');
+  assert.match(harness.stderr.join(''), /not settled \(configuration-create-pending\) Nothing was deleted\./);
+});
+
+test('teardown CLI checks the receipt again under the app build lease, before the fence', async () => {
+  const workspaceDir = 'D:\\Projects\\power-platform-skills-sdk\\.test-workspace\\receipt-late';
+  // Clear at the early check; a receipt written before the lease was taken is caught by the check inside it.
+  const harness = loadTeardownCli({ configurationHalt: (dir, n) => (n === 2 ? configurationHaltFor('configuration-create-quarantined') : null), parseResult: { positional: [], flags: applyFlags(workspaceDir) } });
+
+  await harness.main();
+
+  const lease = harness.events.findIndex((e) => e.type === 'appLease' && e.workspaceDir === workspaceDir);
+  const second = harness.events.findIndex((e, i) => e.type === 'assertTeardownClear' && i > lease);
+  assert.ok(lease > -1 && second > lease, 'the second check runs while the lease is held');
+  assert.ok(!harness.events.some((e) => e.type === 'tombstoneSnapshot' || e.type === 'runTeardown' || e.type === 'clearWorkspace'));
+  assert.ok(harness.events.some((e) => e.type === 'appLeaseReleased'), 'the lease is let go');
+  const emitted = harness.events.find((e) => e.type === 'emitResult');
+  assert.strictEqual(emitted.ok, false);
+  assert.strictEqual(emitted.payload.code, 'configuration-create-quarantined');
+  assert.strictEqual(emitted.payload.retry, 'never');
+});
+
+test('teardown CLI keeps a cleared workspace when a receipt appears in it before the move or in the folder moved aside', async () => {
+  for (const [at, reason] of [[3, /it could not be moved aside \(a configuration create unit is not settled/], [4, /it was moved aside and kept \(a configuration create unit is not settled/]]) {
+    const workspaceDir = `D:\\Projects\\power-platform-skills-sdk\\.test-workspace\\receipt-clear-${at}`;
+    const harness = loadTeardownCli({ configurationHalt: (dir, n) => (n === at ? configurationHaltFor('configuration-create-pending') : null), parseResult: { positional: [], flags: applyFlags(workspaceDir) } });
+
+    await harness.main();
+
+    const checks = harness.events.filter((e) => e.type === 'assertTeardownClear').map((e) => e.dir);
+    assert.deepStrictEqual(checks.slice(0, 3), [workspaceDir, workspaceDir, workspaceDir]);
+    if (at === 4) assert.strictEqual(checks[3], `${workspaceDir}.cleared-test`, 'the folder moved aside is checked before it is removed');
+    const err = harness.stderr.join('');
+    assert.match(err, new RegExp(`skipped --clear-workspace: ${reason.source}`));
+    assert.doesNotMatch(err, /cleared workspace/);
+    assert.strictEqual(harness.events.find((e) => e.type === 'emitResult').ok, true, 'the teardown itself succeeded');
+  }
+});
+
+test('teardown CLI is refused while a build of the app holds its lease, before any delete', async () => {
+  const workspaceDir = 'D:\\Projects\\power-platform-skills-sdk\\.test-workspace\\leased';
+  const refusal = Object.assign(new Error('another build of this app is running in this workspace'), { code: 'build-locked' });
+  const harness = loadTeardownCli({ leaseRefusal: refusal, emitThrows: true, parseResult: { positional: [], flags: applyFlags(workspaceDir) } });
+
+  await assert.rejects(harness.main(), (err) => err.exitCode === 1);
+
+  assert.ok(harness.events.some((e) => e.type === 'appLease' && e.workspaceDir === workspaceDir && e.appUniqueName));
+  assert.ok(!harness.events.some((e) => e.type === 'tombstoneSnapshot' || e.type === 'runTeardown' || e.type === 'clearWorkspace'));
+  const failed = harness.events.find((e) => e.type === 'emitResult' && e.ok === false);
+  assert.ok(failed && failed.payload === refusal, 'the lease refusal is the result');
+  assert.ok(harness.events.some((e) => e.type === 'rmSync' && e.dir === harness.sdkTemp), 'the throwaway SDK workspace is still removed');
 });
 
 // A release that FAILED (a held lease, a busy file) leaves the tombstone in place — safe, since a
@@ -849,4 +1113,73 @@ test('overlapping teardowns keep the fence until the last one finishes, whicheve
       }
     } finally { fs.rmSync(parent, { recursive: true, force: true }); }
   }
+});
+
+// A teardown never deletes a configuration item (nothing proves this app owns one), so it names each declared item as kept —
+// names only, never a value — and says when a Custom API bound to a table the spec makes will block that table's delete.
+test('a spec with configuration items: each is named as kept, without its value, before anything is deleted', async () => {
+  const spec = JSON.parse(JSON.stringify(desk));
+  const table = spec.entities.find((e) => e.existing !== true).schemaName;
+  spec.environmentVariables = [{ schemaName: 'contoso_ApiBase', displayName: 'API base', type: 'string', defaultValue: 'https://api.contoso.com/v1' }];
+  spec.connectionReferences = [{ logicalName: 'contoso_sharepoint', displayName: 'SharePoint', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sharepointonline' }];
+  spec.customApis = [{ uniqueName: 'contoso_Escalate', boundEntityLogicalName: table }];
+  spec.duplicateDetectionRules = [{ key: 'same-email', name: 'Same email', entity: 'contact' }];
+  const sdk = presentSdk();
+  const warnings = [];
+  const r = await teardownModelApp(spec, { apply: false }, { sdk, warn: (m) => { warnings.push({ m, calls: sdk.calls.length }); } });
+  assert.strictEqual(r.ok, true);
+  const kept = warnings.filter((w) => / kept: /.test(w.m));
+  assert.deepStrictEqual(kept.map((w) => w.m.split(' kept:')[0]), [
+    'environment variable contoso_ApiBase',
+    'connection reference contoso_sharepoint',
+    'Custom API contoso_Escalate',
+    'duplicate detection rule same-email',
+  ]);
+  assert.ok(kept.every((w) => w.calls === 0), 'named before any SDK call');
+  assert.match(kept[2].m, new RegExp(`bound to ${table.toLowerCase()}, so delete the Custom API first`));
+  assert.ok(!warnings.some((w) => /api\.contoso\.com/.test(w.m)), 'no value is echoed');
+});
+
+test('a spec without configuration items has no kept-item warning', async () => {
+  const warnings = [];
+  const r = await teardownModelApp(desk, { apply: false }, { sdk: presentSdk(), warn: (m) => warnings.push(m) });
+  assert.strictEqual(r.ok, true);
+  assert.ok(!warnings.some((m) => / kept: a teardown does not delete configuration items/.test(m)));
+});
+
+// A teardown has no step for field security profiles and never deletes one (users and teams can hold it beyond this app), so it names
+// each declared profile as kept — its name only — the way it names configuration items.
+test('a spec with field security profiles: each is named as kept, by name only, before anything is deleted', async () => {
+  const spec = JSON.parse(JSON.stringify(desk));
+  spec.fieldSecurityProfiles = [
+    { key: 'hr', name: 'HR Confidential', permissions: [{ table: 'new_employee', column: 'new_salary', read: true }], assignTo: { teams: ['11111111-2222-3333-4444-555555555555'] } },
+    { key: 'audit', name: 'Audit Readers', permissions: [] },
+  ];
+  const sdk = presentSdk();
+  const warnings = [];
+  const r = await teardownModelApp(spec, { apply: false }, { sdk, warn: (m) => { warnings.push({ m, calls: sdk.calls.length }); } });
+  assert.strictEqual(r.ok, true, JSON.stringify(r.errors));
+  const kept = warnings.filter((w) => /^field security profile .* kept: /.test(w.m));
+  assert.deepStrictEqual(kept.map((w) => w.m.split(' kept:')[0]), [
+    'field security profile "HR Confidential"',
+    'field security profile "Audit Readers"',
+  ]);
+  assert.ok(kept.every((w) => w.calls === 0), 'named before any SDK call');
+  assert.ok(kept.every((w) => /a teardown does not delete field security profiles/.test(w.m)));
+  assert.ok(!warnings.some((w) => /new_salary|11111111-2222/.test(w.m)), 'no permission or holder is echoed');
+});
+
+// The neighbour: a spec that declares no profile (absent or empty) prints exactly what it printed before — every log line and warning.
+test('a spec without field security profiles prints exactly what it did before', async () => {
+  const run = async (spec) => {
+    const logs = [];
+    const warnings = [];
+    const r = await teardownModelApp(spec, { apply: false }, { sdk: presentSdk(), log: (m) => logs.push(m), warn: (m) => warnings.push(m) });
+    assert.strictEqual(r.ok, true);
+    return { logs, warnings };
+  };
+  const without = await run(desk);
+  const empty = await run({ ...JSON.parse(JSON.stringify(desk)), fieldSecurityProfiles: [] });
+  assert.deepStrictEqual(empty, without);
+  assert.ok(![...without.logs, ...without.warnings].some((m) => /field security profile/.test(m)));
 });
