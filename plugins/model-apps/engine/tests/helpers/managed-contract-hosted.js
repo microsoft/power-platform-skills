@@ -83,4 +83,4 @@ async function hostedCoverage(parse) {
   return { publication: await V.publicationAnswers(M, (ms) => clock.advance(ms)), workflowEffect: await V.workflowEffectAnswers(M) };
 }
 
-module.exports = { hostedAnswers, hostedBytes, hostedCoverage };
+module.exports = { hostedContract, hostedAnswers, hostedBytes, hostedCoverage };
