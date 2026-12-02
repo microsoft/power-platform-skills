@@ -114,6 +114,20 @@ test('both compositions have the WriterPorts shape, and are frozen', () => {
   }
 });
 
+// files.readText (the text a spec's contentPath names): in the contract, taken from both compositions, and on Node the Node files port's
+// own — fs.readFileSync(file, 'utf8'), fs looked up when called, so what it answers and how it fails are Node's
+// (engine/tests/port-conformance/writer-files.js holds both hosts to that).
+test('files.readText is in the contract, both compositions hand it, and the Node one is fs.readFileSync(file, \'utf8\') read at each call', (t) => {
+  assert.deepEqual(WRITER_PORTS.files, ['join', 'resolve', 'readBytes', 'appSource', 'readText']);
+  for (const [name, ports] of [['node', nodeWriterPorts()], ['memory', createMemoryWriterPorts().ports]]) {
+    assert.equal(typeof takeWriterPorts(name, ports).files.readText, 'function', name);
+  }
+  const seen = [];
+  t.mock.method(require('node:fs'), 'readFileSync', (...args) => { seen.push(args); return 'text'; });
+  assert.equal(nodeWriterPorts().files.readText('/app/source.js'), 'text');
+  assert.deepEqual(seen, [['/app/source.js', 'utf8']]);
+});
+
 // What the writer keeps is what it read once (engine/support/required-ports.js takePorts): a host's port set backed by getters, or one
 // that changes after it is read, would otherwise pass the check and then fail after the build sent something, or in a cleanup.
 function assertTakenOnce(takeWriter, takeInvocation, given) {

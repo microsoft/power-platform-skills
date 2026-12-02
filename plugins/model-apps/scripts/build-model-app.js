@@ -2053,7 +2053,7 @@ async function runBuildCommand(input) {
   const { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally } = input;
   // Chosen here, once for the whole invocation (engine/build/host-select.js); only the chosen host's module is read.
   const host = buildHostOf(input, { engine: () => require('./host/engine-build-host.js').engineBuildHost, plan: () => require('./host/build-plan-host.js').planBuildHost });
-  // The engine entry pair, made once for this invocation (lib/sdk-build-entry.js): its sealer goes to the host, its runner stays here — or, for a plan or a preview, goes to the plan
+  // The engine entry pair, made once for this invocation (engine/build/entry-pair.js): its sealer goes to the host, its runner stays here — or, for a plan or a preview, goes to the plan
   // host (host/build-plan-host.js), which reads through one session of the engine's transport with no root, gates or bootstrap reads and hands the runner back as its `runBuild`.
   const engineEntry = createEngineEntry();
   // The socket every Dataverse request of this run goes out on (host/node-transport.js): the SDK's clients, the page backend's, and the reads made through lib/dataverse-auth.js

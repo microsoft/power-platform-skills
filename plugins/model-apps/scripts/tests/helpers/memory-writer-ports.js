@@ -5,9 +5,13 @@
 // collected rather than printed. One call is one host: its stores and its leases are made once, so a capability one part takes is
 // recognised by every other part handed the same ports, as one Node process's are.
 //
-//   createMemoryWriterPorts({ root?, seed? }) -> { ports, state, lines(), time }
+//   createMemoryWriterPorts({ root?, seed?, ts?, makerSdk? }) -> { ports, state, lines(), time, pageViews, scratch, continuations, bindings, makerSdkLoads }
 //     `state` is the memory-state-ports fixture (its files, locks and interruptNextWrite); lines() what the diagnostics port was given;
 //     `time` the clock's hand: advance(ms), pendingTimers() — it drives `clock` and `lag` alike; `seed` seeds `lag.random`.
+//     `pageViews` is the memory page readers' fixture (memory-page-views.js: the engine's readers over `ts`, a TypeScript namespace, or
+//     none: no parser to give); `scratch` the memory scratch fixture (memory-transport-ports.js); `continuations` and `bindings` the two
+//     host stores' fixtures (memory-writer-host-stores.js). `makerSdk` is the module `makerSdk.load()` answers — a test's double of
+//     lib/maker-sdk.js — and `makerSdkLoads()` how many times it was asked for; with none handed in, load() throws, naming the option.
 
 const { createMemoryStatePorts } = require('./memory-state-ports.js');
 const { createMemoryLeases } = require('../../../engine/tests/helpers/memory-leases.js');
@@ -19,6 +23,9 @@ const { createWebResourceRecords } = require('../../../engine/state/web-resource
 const { createDashboardCreationRecords } = require('../../../engine/state/dashboard-creation-records.js');
 const { createDefaultViewHolds } = require('../../../engine/features/views/default-view-holds.js');
 const { createHostedClock } = require('../../../engine/tests/helpers/hosted-ports.js');
+const { createMemoryPageViews } = require('./memory-page-views.js');
+const { createMemoryScratch } = require('./memory-transport-ports.js');
+const { createMemoryWriterHostStores } = require('./memory-writer-host-stores.js');
 
 // The clock is driven by hand (engine/tests/helpers/hosted-ports.js createHostedClock), from the instant the state modules read, and its
 // sleep takes what the Node clock takes (scripts/host/node/clock.js): a finite ms, 0 or more, and a cancel port, or it rejects with a
@@ -56,31 +63,46 @@ function memoryLag(time, seed = 0x5eed) {
   return Object.freeze({ now: time.port.now, sleep, random });
 }
 
-function createMemoryWriterPorts({ root = '/memory', seed } = {}) {
+function createMemoryWriterPorts({ root = '/memory', seed, ts = null, makerSdk = null } = {}) {
   const state = createMemoryStatePorts(root);
   const hash = Object.freeze({ sha256Hex });
   const statePorts = { ...state.ports, hash };
   const report = memoryReport();
   const { files } = state.ports;
   const { clock, lag, time } = memoryClock(state.ports.clock.now(), seed);
+  const pageViews = createMemoryPageViews({ ts });
+  const scratch = createMemoryScratch();
+  const pageOwnership = createPageOwnershipRecords(statePorts);
+  const { viewContinuations: continuations, managedBindings: bindings } = createMemoryWriterHostStores(state, pageOwnership);
+  let makerSdkLoads = 0;
+  const load = () => {
+    makerSdkLoads += 1;
+    if (makerSdk === null) throw new TypeError('the memory writer ports were handed no maker SDK (createMemoryWriterPorts({ makerSdk }))');
+    return makerSdk;
+  };
   const ports = Object.freeze({
     clock,
     entropy: state.ports.entropy,
     url: state.ports.url,
     hash,
-    files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource }),
+    files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource, readText: files.readText }),
     diagnostics: Object.freeze({ line: report.report }),
     lag,
     leases: createMemoryLeases({ cwd: root }),
+    pageViews: pageViews.port,
+    makerSdk: Object.freeze({ load }),
+    scratch: scratch.port,
     stores: Object.freeze({
-      pageOwnership: createPageOwnershipRecords(statePorts),
+      pageOwnership,
       pagePublish: createPagePublishRecords(statePorts),
       webResources: createWebResourceRecords(statePorts),
       dashboardCreations: createDashboardCreationRecords(statePorts),
       defaultViewHolds: createDefaultViewHolds(statePorts),
+      viewContinuations: continuations.port,
+      managedBindings: bindings.port,
     }),
   });
-  return { ports, state, lines: report.lines, time };
+  return { ports, state, lines: report.lines, time, pageViews, scratch, continuations, bindings, makerSdkLoads: () => makerSdkLoads };
 }
 
 module.exports = { createMemoryWriterPorts };
