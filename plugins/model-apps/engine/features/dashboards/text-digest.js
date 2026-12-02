@@ -12,16 +12,15 @@ const { utf8ByteLength } = require('../../support/utf8.js');
 // The "Received …" tail Node writes for a wrong argument (its internal determineSpecificType), for the values a JSON text read can be:
 //   undefined | null                 → 'undefined' | 'null'
 //   a function                       → 'function <name>'
-//   an object                        → 'an instance of <constructor name>'
+//   an object                        → 'an instance of <constructor name>' (Object, Array)
 //   a symbol, number, boolean, bigint→ 'type <typeof> (<value>)', a long string cut at 25
 function received(value) {
   if (value === undefined || value === null) return ` Received ${value}`;
   if (typeof value === 'function') return ` Received function ${value.name}`;
-  if (typeof value === 'object') {
-    const ctor = (() => { try { return value.constructor; } catch { return undefined; } })();
-    if (ctor && typeof ctor.name === 'string' && ctor.name) return ` Received an instance of ${ctor.name}`;
-    return ' Received [object]';
-  }
+  // Node reads the object's constructor for its name; the engine never reaches for a constructor (one leads to Function, which makes
+  // code from text), so the built-in tag names it instead: the same word for a plain object and an array, in any realm. Only a JSON text
+  // or undefined reaches these helpers from the dashboard modules (canonicalJson), so an instance of a class of its own never does.
+  if (typeof value === 'object') return ` Received an instance of ${Object.prototype.toString.call(value).slice(8, -1)}`;
   let shown;
   if (typeof value === 'number') shown = Object.is(value, -0) ? '-0' : String(value);
   else if (typeof value === 'bigint') shown = `${value}n`;
