@@ -320,7 +320,9 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // Listed by their library paths and followed through the fold's recorded moves (helpers/fold-switch.js), so a module that moves into
 // engine/ stays in the list under its new path and the relaxed check below never runs on an empty list.
 const STABLE_IDENTITY_AT_FOLD = ['creates-capabilities.js', 'creates-catalog.js', 'creates-identity.js', 'creates-local.js', 'creates-port.js', 'creates-stable-build.js'].map((n) => `scripts/lib/${n}`);
-const stableIdentity = (moves = fold.readMoves()) => STABLE_IDENTITY_AT_FOLD.map((f) => moves.get(f) || f);
+// A moved module whose library path stays as a binding (it re-exports the engine module) is listed under both paths: loading
+// either loads the stable-identity module.
+const stableIdentity = (moves = fold.readMoves()) => STABLE_IDENTITY_AT_FOLD.flatMap((f) => (moves.has(f) && fs.existsSync(path.join(PLUGIN, f)) ? [moves.get(f), f] : [moves.get(f) || f]));
 // A creates module added after the fold began — to the library or to the engine, where the fold moves them — joins the list by hand:
 // this fails until it does. Every creates-*.js but the plain pass-through (its engine half and its Node binding) is a stable-identity one.
 const createsModulesIn = (dir) => fs.readdirSync(path.join(PLUGIN, dir), { recursive: true }).map((n) => String(n).split(path.sep).join('/'))
@@ -350,11 +352,15 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   const part = (name) => fs.readFileSync(path.join(SCRIPTS, 'lib', 'build-writer', name), 'utf8').replace(/\r\n/g, '\n');
   assert.match(part('run-form-retirement.js'), /if \(spec\.createIdentity !== undefined\) \{\n {4}const \{ createStableCreates \} = require\('\.\.\/creates-stable-build\.js'\);/);
   assert.equal(engine.match(/require\('\.\.?\/creates-stable-build\.js'\)/g).length, 1, 'the only edge into the stable modules is the gated one');
-  assert.match(part('forms.js'), /if \(!formCatalog\) \{\n {10}const \{ createIntentCatalog \} = require\('\.\.\/creates-catalog\.js'\);/);
-  assert.match(part('dashboards.js'), /if \(!dashboardCatalog\) \{\n {10}const \{ createIntentCatalog \} = require\('\.\.\/creates-catalog\.js'\);/);
-  assert.match(part('business-rules.js'), /if \(!ruleCatalog\) \{\n {10}const \{ createIntentCatalog \} = require\('\.\.\/creates-catalog\.js'\);/);
-  assert.match(part('business-process-flows.js'), /if \(!bpfCatalog\) \{\n {10}const \{ createIntentCatalog \} = require\('\.\.\/creates-catalog\.js'\);/);
-  assert.equal(engine.match(/require\('\.\.?\/creates-catalog\.js'\)/g).length, 4, 'the catalog is required only where a declared form, dashboard, business rule or process flow settles');
+  // The catalog lives in the engine's contract tier (its library path stays as a binding), so a part names it by a relative path
+  // that depends on where the part itself lives: '../../../engine/contract/' from lib/build-writer/, '../../contract/' from the engine.
+  const CATALOG_REQUIRE = String.raw`require\('(?:\.\.?\/)+(?:(?:engine\/)?contract\/)?creates-catalog\.js'\)`;
+  const lazyCatalog = (flag) => new RegExp(String.raw`if \(!${flag}\) \{\n {10}const \{ createIntentCatalog \} = ${CATALOG_REQUIRE};`);
+  assert.match(part('forms.js'), lazyCatalog('formCatalog'));
+  assert.match(part('dashboards.js'), lazyCatalog('dashboardCatalog'));
+  assert.match(part('business-rules.js'), lazyCatalog('ruleCatalog'));
+  assert.match(part('business-process-flows.js'), lazyCatalog('bpfCatalog'));
+  assert.equal(engine.match(new RegExp(CATALOG_REQUIRE, 'g')).length, 4, 'the catalog is required only where a declared form, dashboard, business rule or process flow settles');
   // The business-rule helper is required only inside the rules phase's declared branches (its dispatch and the sweep of a stored
   // attempt whose declaration was removed, both behind the flag) and by the spec gate for a declared rule.
   assert.equal(engine.match(/require\('\.\.?\/rule-settlement\.js'\)/g).length, 2);
