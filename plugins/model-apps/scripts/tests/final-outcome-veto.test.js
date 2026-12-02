@@ -6,7 +6,7 @@
 // outer retry reads the same registry (build-model-app.js), and the clean-up's publishes ask the same barrier.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { vetoFinalPushes } = require('../lib/final-outcome-veto.js');
+const { vetoFinalPushes } = require('../../engine/managed/final-outcome-veto.js');
 const { finalOutcomesOf, noteFinalOutcome } = require('../../engine/support/push-facts.js');
 const { markGuardedDeletes } = require('../../engine/compat/push-result.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');

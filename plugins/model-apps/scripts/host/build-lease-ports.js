@@ -65,7 +65,7 @@ function createTerminalOpener({ port, ready, store, managed, context } = {}) {
   return Object.freeze({ open });
 }
 
-// The members of the provision SDK the web resource reconcile calls (scripts/lib/web-resource-reconcile.js): its reads go through
+// The members of the provision SDK the web resource reconcile calls (engine/features/web-resources/web-resource-reconcile.js): its reads go through
 // the Dataverse client's `get` / `getAbsolute` (with `apiUrl` only to name a request in an error), its writes through the SDK's
 // web resource create and update. Nothing else of the provision SDK is reachable through the facet.
 const DATAVERSE_MEMBERS = Object.freeze(['get', 'getAbsolute', 'apiUrl']);

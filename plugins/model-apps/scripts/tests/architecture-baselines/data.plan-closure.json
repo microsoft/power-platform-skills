@@ -6,7 +6,6 @@
     "scripts/lib/app-source-path.js",
     "scripts/lib/app-spec.js",
     "scripts/lib/build-writer/binding-groups.js",
-    "scripts/lib/command-state-run.js",
     "scripts/lib/content-hash.js",
     "scripts/lib/contract-host.js",
     "scripts/lib/creates-passthrough.js",
@@ -16,7 +15,6 @@
     "scripts/host/ambient-context.js",
     "scripts/host/engine-build-deps.js",
     "scripts/lib/changed-only-flow.js",
-    "scripts/lib/command-state-run.js",
     "scripts/lib/managed-bindings.js",
     "scripts/lib/retry-policy.js",
     "scripts/lib/sdk-http-client.js"

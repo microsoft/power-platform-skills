@@ -212,7 +212,7 @@
   },
   "readTables a failed read": {
     "threw": {
-      "class": "x",
+      "class": "ConnectionError",
       "code": "CONNECTION_ERROR",
       "statusCode": 403,
       "message": "HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity: the service said 403"
@@ -224,7 +224,7 @@
   },
   "readTables an unreadable answer": {
     "threw": {
-      "class": "A",
+      "class": "SdkError",
       "code": "TABLES_UNREADABLE",
       "message": "The environment's tables could not be read: the platform answered HTTP 200 with a JSON object with no \"value\" list, which is not a list of tables. Nothing is known about which tables the environment holds — this is not an empty environment, so no table is missing, none should be created and none is safe to delete on the strength of it. If a sign-in or proxy page stands in front of the API, sign in again with the Azure CLI as the identity that owns the environment; then retry."
     },
@@ -287,7 +287,7 @@
   },
   "readLanguages a failed read": {
     "threw": {
-      "class": "x",
+      "class": "ConnectionError",
       "code": "CONNECTION_ERROR",
       "statusCode": 401,
       "message": "HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode: the service said 401"
@@ -303,7 +303,7 @@
   },
   "readLanguages an unreadable answer": {
     "threw": {
-      "class": "A",
+      "class": "SdkError",
       "code": "ENVIRONMENT_LANGUAGES_UNREADABLE",
       "message": "The org's languages could not be read: the organization read did not answer one row with a language code. Nothing is assumed in its place — retry, or check the caller's access to the org."
     },
@@ -1609,7 +1609,7 @@
   },
   "readLanguages odd env: null": {
     "threw": {
-      "class": "C",
+      "class": "InvalidArgumentError",
       "code": "INVALID_ARGUMENT",
       "message": "A connection binding needs an absolute https instance URL (http only for this machine) with no path, query, fragment or credentials."
     },
@@ -1617,7 +1617,7 @@
   },
   "readLanguages odd env: a number": {
     "threw": {
-      "class": "C",
+      "class": "InvalidArgumentError",
       "code": "INVALID_ARGUMENT",
       "message": "A connection binding needs an absolute https instance URL (http only for this machine) with no path, query, fragment or credentials."
     },
@@ -1625,7 +1625,7 @@
   },
   "readLanguages odd env: undefined": {
     "threw": {
-      "class": "C",
+      "class": "InvalidArgumentError",
       "code": "INVALID_ARGUMENT",
       "message": "A connection binding needs an absolute https instance URL (http only for this machine) with no path, query, fragment or credentials."
     },
@@ -1633,7 +1633,7 @@
   },
   "readLanguages odd env: not a URL": {
     "threw": {
-      "class": "C",
+      "class": "InvalidArgumentError",
       "code": "INVALID_ARGUMENT",
       "message": "A connection binding needs an absolute https instance URL (http only for this machine) with no path, query, fragment or credentials."
     },
@@ -1641,7 +1641,7 @@
   },
   "readLanguages odd env: an object": {
     "threw": {
-      "class": "C",
+      "class": "InvalidArgumentError",
       "code": "INVALID_ARGUMENT",
       "message": "A connection binding needs an absolute https instance URL (http only for this machine) with no path, query, fragment or credentials."
     },

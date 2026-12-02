@@ -91,6 +91,7 @@ const SHARED_CORE = [
   'features/app/persona-role-spec.js',
   'features/charts/visualization-support.js',
   'features/commands/command-state-read.js',
+  'features/commands/command-state-run.js',
   'features/commands/command-state-transport.js',
   'features/commands/commands-by-entity.js',
   'features/dashboards/dashboard-lookup.js',

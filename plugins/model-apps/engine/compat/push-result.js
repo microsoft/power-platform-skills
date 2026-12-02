@@ -89,28 +89,11 @@ const REFUSED_BEFORE_SEND = new Set(['GATE_SCOPE_REFUSED', 'APP_HEADER_NOT_PLAIN
 // The newer SDK, by the one export that only it has (see WHICH SDK above).
 const answersTypedOutcomes = (v2) => (isObject(v2) || typeof v2 === 'function') && typeof v2.WorkspaceManifestNotRecordedError === 'function';
 
-// The one capability a caller reads to know that a compat SDK's remote deletes are GUARDED: a bundle that answers typed outcomes
-// (answersTypedOutcomes) deletes a view, chart, form, dashboard, generative page or command bar only on the version its workspace
-// HOLDS (If-Match, or a refusal `ARTIFACT_DELETE_NO_ETAG` with nothing sent), so a teardown must fetch each row first and read each
-// answer as a conditional delete's (lib/sdk-teardown.js teardownHandlers). The compat facade (sdk-v1-over-v2.js) marks each SDK it
-// makes, and so each `withTransport` view of it, under a non-enumerable symbol, set ONLY when its push adapter is typed: on today's
-// bundle the SDK carries nothing new, so a caller's read answers undefined and today's route is unchanged. Anything that cannot
-// answer — not an SDK, or an object whose read throws — is not guarded.
-const GUARDED_DELETES = Symbol('compat guarded deletes');
-function markGuardedDeletes(sdk, typed) {
-  if (typed === true) Object.defineProperty(sdk, GUARDED_DELETES, { value: true });
-}
-function guardedDeletesOf(sdk) {
-  try {
-    return (typeof sdk === 'object' || typeof sdk === 'function') && sdk !== null && sdk[GUARDED_DELETES] === true;
-  } catch {
-    return false;
-  }
-}
-// The same mark read for what it also says: the SDK answers typed push outcomes (it is set only when the push adapter is typed). A
-// caller that must inspect every write the SDK answers — the build's default-view enrichment (engine/features/views/default-view-enrich-step.js) —
-// reads this, so on today's bundle nothing it does changes.
-const typedOutcomesOf = guardedDeletesOf;
+// The one capability a caller reads to know that a compat SDK's remote deletes are GUARDED, and the same mark read for what it also says:
+// the SDK answers typed push outcomes. Its home is the contract (engine/contract/typed-outcomes.js), so a module below this facade reads
+// it without requiring the facade; these are that module's own objects, so the mark the facade sets (sdk-v1-over-v2.js) is the one every
+// caller reads, whichever path it names.
+const { GUARDED_DELETES, markGuardedDeletes, guardedDeletesOf, typedOutcomesOf } = require('../contract/typed-outcomes.js');
 
 // The write mark of a typed SDK (engine/transport/answer-evidence.js, THE SEND RULE OF A TYPED SDK'S WRITE): the client sends a marked
 // write once but for the documented throttle, so the SDK's one answer is the answer of its one send. The facade puts `sendsWritesOnce`
@@ -519,4 +502,4 @@ function createPushResultAdapter(v2, { typed = answersTypedOutcomes(v2) } = {}) 
   return { typed: true, single, item, batch, enrichment, enrichmentError, batchError };
 }
 
-module.exports = { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES, markGuardedDeletes, guardedDeletesOf, typedOutcomesOf, markWriteOnce, sendsWritesOnce };
+module.exports = { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES, GUARDED_DELETES, markGuardedDeletes, guardedDeletesOf, typedOutcomesOf, markWriteOnce, sendsWritesOnce };

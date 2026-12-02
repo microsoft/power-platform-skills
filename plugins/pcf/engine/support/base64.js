@@ -19,6 +19,9 @@
 // can decode to the same bytes; and the empty text '' passes and is zero bytes, where that caller refuses an empty file with its own guard
 // before it decodes ("the answer holds no ExportTranslationFile"), a guard this helper does not replace. Anything else answers null. No
 // caller needs a strict base64url decode, so there is none.
+//
+// Every decode answers a new array of its own ArrayBuffer, exactly its length. Canonical text — the base64 Buffer and a Dataverse
+// answer write, padded or not — is decoded into one array allocated at that length and nothing more; see canonicalLength below.
 
 const { SUPPORT_CODES, supportError } = require('./errors.js');
 const { bytesView, bytesPrefix } = require('./bytes.js');
@@ -91,10 +94,25 @@ function encode(input, alphabet, pad) {
   return text;
 }
 
-// Node's forgiving decode (the rules above), shared by both names.
+// The byte count of `text` if every character before its trailing '='s is in the alphabet: a group of four gives three bytes, a
+// trailing two or three give one or two, a lone trailing one gives none (floor(3m/4) of m characters). It is never less than what
+// the decode writes: the decode reads only characters before the first '=', so at most the m before the trailing ones, and each
+// skipped character only lowers the count. Canonical text (what Buffer#toString and a Dataverse answer write, padded or not)
+// decodes to exactly this many bytes, so its answer is allocated once, at its size. A web resource's published content is tens of
+// MiB of such text, and the copy an upper-bound buffer needed was one more resource-sized array alive while the content compares.
+function canonicalLength(text) {
+  let end = text.length;
+  while (end > 0 && (text.charCodeAt(end - 1) & 0xff) === EQUALS) end -= 1;
+  return Math.floor((end * 3) / 4);
+}
+
+// Node's forgiving decode (the rules above), shared by both names. The answer is a new array of its own ArrayBuffer of exactly its
+// length, whichever branch made it: the decoder's own array when the text was canonical (no other reference to it exists), else a
+// copy of its first `n` bytes (text with a skipped character or an '=' before its end, which wrote fewer than canonicalLength).
 function decodeLenient(text) {
   requireText(text);
-  const out = new Uint8Array(Math.ceil((text.length * 3) / 4));
+  const size = canonicalLength(text);
+  const out = new Uint8Array(size);
   let n = 0;
   let group = 0;
   let count = 0;
@@ -119,7 +137,7 @@ function decodeLenient(text) {
     out[n++] = group >> 10;
     out[n++] = (group >> 2) & 0xff;
   }
-  return bytesPrefix(out, n);
+  return n === size ? out : bytesPrefix(out, n);
 }
 
 /**
