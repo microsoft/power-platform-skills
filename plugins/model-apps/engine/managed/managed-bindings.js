@@ -41,6 +41,8 @@
 // leaves what it leaves.
 const { canonicalJson, normalizeGuid } = require('../contract/declared-reconcile.js');
 const { utf8ByteLength } = require('../support/utf8.js');
+const { takePorts } = require('../support/required-ports.js');
+const { MANAGED_BINDINGS_STORE_METHODS } = require('../ports/managed-bindings-store.js');
 // What the store's records say — the classification of a group, the proofs of an attempt, the declaration rule, the codes — reads
 // nothing but what it is handed, so it is kept apart from the file it is read from (engine/managed/binding-facts.js). This file is the
 // store, and hands each of those on as it is.
@@ -55,11 +57,16 @@ const {
  * The managed binding store's rules over one file store (the `stores.managedBindings` port). Answers the module's whole API — the
  * same names, kinds and lengths the store module exported before the cut — so a host binds it once and hands each name on as it is.
  * Nothing is kept between calls of the factory: every table and pattern below belongs to the instance it makes.
- * @param {object} store - the file store: workspaceRoot, fingerprint, join, inspect, readText, writeAtomic, withLease, epochHold,
- *   sha256Hex, uuid, now, parseUrl, redact (each one's contract is said in engine/ports/writer.js)
+ * The store is taken ONCE, here, before anything else (engine/support/required-ports.js takePorts): each of its members is read once and
+ * called through the port, with the store as receiver; a store that is not there, or lacks a member (or whose getter throws), is refused
+ * PORT_MISSING naming every member it lacks ('store.epochHold'), before any file is touched, rather than as a TypeError half way
+ * through a change (after the lease was taken and the file written). The epoch-hold registry is still asked for only where it is used.
+ * @param {object} port - the file store: workspaceRoot, fingerprint, join, inspect, readText, writeAtomic, withLease, epochHold,
+ *   sha256Hex, uuid, clock, parseUrl, redact (each one's contract is said in engine/ports/managed-bindings-store.js)
  * @returns {object} the store's API
  */
-function createManagedBindings(store) {
+function createManagedBindings(port) {
+  const { store } = takePorts('createManagedBindings', { store: port }, { store: MANAGED_BINDINGS_STORE_METHODS });
   // The declaration check, bound once to the store's output redaction: the tokens it obtained are refused in a declaration.
   const checkDeclaration = declarationChecker(store.redact);
 
@@ -1257,7 +1264,8 @@ function createManagedBindings(store) {
   function openManagedBindings({ workspaceDir, environment, appUniqueName, solutionUniqueName, barrier = null, deps = {} }) {
     const ctx = resolveContext({ workspaceDir, environment, appUniqueName, solutionUniqueName });
     const write = typeof deps.writeFileAtomic === 'function' ? deps.writeFileAtomic : store.writeAtomic;
-    const now = typeof deps.now === 'function' ? deps.now : store.now;
+    // The clock is taken when the handle opens, and called bare, as the store module took `Date.now` (the store answers its clock as it is now).
+  const now = typeof deps.now === 'function' ? deps.now : store.clock();
     let state = readStoreFile(ctx) || { envelope: emptyEnvelope(ctx.expect), invalidGroups: new Map(), sha256: null };
 
     const unitOf = (st, family, key) => unitsOf(st.envelope, st.invalidGroups).find((u) => u.family === family && u.key === key)
@@ -2892,9 +2900,14 @@ function createManagedBindings(store) {
    * environmentFingerprint refuses anything else). A build or verify against any other target never opens or reads one.
    */
   function isStoreEnvironment(environment) {
-    // The store's parser answers null for a text that is not a URL, as `new URL` throws for one.
-    const url = store.parseUrl(environment);
-    return !!url && url.protocol === 'https:' && !url.username && !url.password;
+    // The store's parser answers null for a text that is not a URL, as `new URL` throws for one; and the whole check answers false when the
+    // parse or a property of its answer throws, as the store module's `try { new URL(…) } catch { return false; }` did.
+    try {
+      const url = store.parseUrl(environment);
+      return !!url && url.protocol === 'https:' && !url.username && !url.password;
+    } catch {
+      return false;
+    }
   }
 
   /**

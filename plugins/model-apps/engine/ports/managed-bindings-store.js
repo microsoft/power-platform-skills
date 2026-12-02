@@ -19,8 +19,10 @@
 //     The whole file, read as UTF-8 at one time. A file being replaced is read whole, before or after (writeAtomic); it throws the host's
 //     error for one it cannot read.
 //   writeAtomic(path, text)
-//     Replace the file with `text`, its token-shaped values redacted (engine/contract/output-redaction.js), at one time: a reader, in this
-//     process or another, sees the old file or the new one, never a part of either. A write that fails leaves the old file as it was.
+//     Replace the file with `text`, the access tokens this process obtained masked in it (engine/contract/output-redaction.js
+//     redactFileData: a token-shaped value this process never obtained is kept as it is), at one time: a reader, in this process or
+//     another, sees the old file or the new one, never a part of either. A write that fails leaves the old file as it was, and no
+//     temporary sibling.
 //   withLease(root, name, change, deps?) -> { ok: true, value } | { ok: false, reason }
 //     Run `change()` holding the record's lease (engine/state/record-lease.js withRecordLease: `<name>.lock` in `root`, one holder at a
 //     time across processes, waited for a bounded time); `reason` names the lock when the lease was not taken. What `change` throws is
@@ -30,15 +32,16 @@
 //     that never holds an epoch never asks for it.
 //   sha256Hex(text) -> string        the SHA-256 of the UTF-8 of `text`, as 64 lowercase hex digits
 //   uuid() -> string                 a fresh random (version 4) UUID, lowercase
-//   now() -> number                  the time, in milliseconds since the epoch, read at each call
+//   clock() -> () => number          the clock as it is now: a function answering the time in milliseconds since the epoch, which the
+//                                    rules take when a handle opens and call bare (the store module took `Date.now` then)
 //   parseUrl(text) -> URL | null     the WHATWG parse of `text`, null where it fails
-//   redact(text) -> string           `text` with its token-shaped values redacted, as the command line prints it
+//   redact(text) -> string           `text` with the access tokens this process obtained masked, as the command line prints it
 //
 // The Node implementation is scripts/host/node/managed-bindings-store.js; the in-memory one is made by
 // scripts/tests/helpers/memory-writer-host-stores.js. Conformance: engine/tests/port-conformance/managed-bindings.js (one table, run on
 // both).
 
 const MANAGED_BINDINGS_STORE_METHODS = Object.freeze(['workspaceRoot', 'fingerprint', 'join', 'inspect', 'readText', 'writeAtomic', 'withLease',
-  'epochHold', 'sha256Hex', 'uuid', 'now', 'parseUrl', 'redact']);
+  'epochHold', 'sha256Hex', 'uuid', 'clock', 'parseUrl', 'redact']);
 
 module.exports = { MANAGED_BINDINGS_STORE_METHODS };

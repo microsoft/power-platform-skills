@@ -22,8 +22,9 @@
 // Every other module (the engine, node:crypto, the output redaction) is the one Node has loaded. Node-side, as every memory helper is:
 // the composition is made in Node and handed to a bare context.
 //
-//   createMemoryWriterHostStores(state, records) -> { viewContinuations, managedBindings, refusedViewCreates }
-//     `state` the memory-state-ports fixture, `records` its page ownership records (memory-writer-ports.js makes both).
+//   createMemoryWriterHostStores(state, records, { clock }?) -> { viewContinuations, managedBindings, refusedViewCreates }
+//     `state` the memory-state-ports fixture, `records` its page ownership records (memory-writer-ports.js makes both), `clock` the
+//     composition's clock port (the managed binding store's clock; by default the state's).
 //     viewContinuations: { port, plantUntrusted(dir, file, text?), putDraft(dir, id), holdLease(dir, file) }
 //       plantUntrusted leaves `text` at the record's name (by default `{}`, not a record this build can read), putDraft the SDK's views/<id>.json, and
 //       holdLease takes the record's lease as another build would, and keeps it.
@@ -67,37 +68,74 @@ function loaderOver(seams) {
   return load;
 }
 
+// The pid a memory lease names: no process holds it.
+const MEMORY_PID = 'memory';
+
 // The `stores.managedBindings` file store over the memory files and locks: what the Node store does on a disk, with the same answers
-// (absent is null, a folder or a link is what lstat says of it, a write is the atomic replace of the redacted text). The hash, the
-// ids and the clock are Node's, as every other module this composition does not own is.
-function memoryManagedBindingsStore(state, records, files, epochHold) {
-  const { withRecordLease } = createRecordLease(state.ports);
+// (absent is null, a folder or a link is what lstat says of it, a write is the atomic replace of the redacted text, a lease makes its
+// folder and a held one says who holds it and since when, a name under a plain file is ENOTDIR where the host's lstat says so). The
+// clock and the ids are the composition's (`clock`, by default the state's, and the state's entropy), never the process's; the hash
+// is Node's, as every other module this composition does not own is.
+function memoryManagedBindingsStore(state, records, files, epochHold, clock = state.ports.clock) {
+  // The disk lease (lib/apply-snapshot-store.js acquireLease) makes the folder first, and a refusal names the holder's pid and the
+  // lock's age: "lease held by pid 4242 (age 17ms)". The memory locks keep neither, so this store keeps them for the locks it takes.
+  const holders = new Map();
+  const locks = Object.freeze({
+    takeRecordLock: (dir, lockFile, owner) => {
+      files.mkdirp(dir);
+      const key = files.resolve(dir, lockFile);
+      const lease = state.ports.locks.takeRecordLock(dir, lockFile, owner);
+      if (lease.ok) {
+        holders.set(lease.path, { pid: MEMORY_PID, at: clock.now() });
+        return lease;
+      }
+      const held = holders.get(key);
+      return { ok: false, reason: `lease held by pid ${held ? held.pid : undefined} (age ${held ? clock.now() - held.at : 0}ms)` };
+    },
+    release: (lease) => {
+      state.ports.locks.release(lease);
+      if (lease && lease.ok) holders.delete(lease.path);
+    },
+    pauseSync: state.ports.locks.pauseSync,
+  });
+  const { withRecordLease } = createRecordLease({ files: state.ports.files, locks });
+  // Node's lstat of a name under a plain file fails ENOTDIR on POSIX and ENOENT (null here) on Windows; the memory files answer ENOENT.
+  const underAFile = (full) => {
+    for (let at = nodePath.posix.dirname(full); at !== nodePath.posix.dirname(at); at = nodePath.posix.dirname(at)) {
+      try { if (files.lstat(at).isFile()) return true; } catch { /* not there: look further up */ }
+    }
+    return false;
+  };
   const inspect = (full) => {
     let st;
     try { st = files.lstat(full); } catch (e) {
+      if (e.code === 'ENOENT' && process.platform !== 'win32' && underAFile(full)) {
+        throw Object.assign(new Error(`ENOTDIR: not a directory, lstat '${full}'`), { code: 'ENOTDIR', syscall: 'lstat', path: full });
+      }
       if (e.code === 'ENOENT') return null;
       throw e;
     }
-    return { symbolicLink: st.isSymbolicLink(), file: st.isFile(), links: st.nlink, size: st.size };
+    if (st.isSymbolicLink()) return { symbolicLink: true, file: false, links: st.nlink, size: st.size };
+    return { symbolicLink: false, file: st.isFile(), links: st.nlink, size: st.size };
   };
   return Object.freeze({
-    workspaceRoot: records.workspaceRoot,
-    fingerprint: records.environmentFingerprint,
+    workspaceRoot: (...args) => records.workspaceRoot(...args),
+    fingerprint: (...args) => records.environmentFingerprint(...args),
     join: (root, name) => nodePath.posix.join(root, name),
     inspect,
     readText: (full) => files.readText(full),
     writeAtomic: (full, text) => files.writeAtomic(full, redactFileData(text)),
-    withLease: (root, name, fn, leaseDeps) => withRecordLease(root, name, fn, leaseDeps),
+    withLease: (...args) => withRecordLease(...args),
     epochHold,
     sha256Hex: (text) => crypto.createHash('sha256').update(text).digest('hex'),
-    uuid: () => crypto.randomUUID(),
-    now: () => Date.now(),
+    uuid: () => state.ports.entropy.uuid(),
+    clock: () => () => clock.now(),
     parseUrl: (text) => { try { return new URL(text); } catch { return null; } },
-    redact: redactOutput,
+    redact: (...args) => redactOutput(...args),
   });
 }
 
-function createMemoryWriterHostStores(state, records) {
+function createMemoryWriterHostStores(state, records, { clock } = {}) {
   const files = state.ports.files;
   const memoryFs = Object.freeze({
     lstatSync: (file) => files.lstat(file),
@@ -117,7 +155,7 @@ function createMemoryWriterHostStores(state, records) {
   let load;
   const lib = (name) => { load = load || loaderOver(seams); return load(nodePath.join(LIB, name)); };
   const continuations = () => lib('ordinary-view-continuation.js');
-  const fileStore = memoryManagedBindingsStore(state, records, files, () => lib('managed-epoch-hold.js'));
+  const fileStore = memoryManagedBindingsStore(state, records, files, () => lib('managed-epoch-hold.js'), clock);
   let made;
   const bindings = () => (made = made || createManagedBindings(fileStore));
   Object.defineProperty(seams, nodePath.join(LIB, 'managed-bindings.js'), { enumerable: true, get: bindings });

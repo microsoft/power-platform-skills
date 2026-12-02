@@ -145,7 +145,9 @@ function registerManagedBindingsConformance(label, makeFixture) {
     const [a, b] = [port.uuid(), port.uuid()];
     for (const id of [a, b]) assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     assert.notEqual(a, b);
-    const [t1, t2] = [port.now(), port.now()];
+    const now = port.clock();
+    assert.equal(typeof now, 'function', 'the clock is a function');
+    const [t1, t2] = [now(), now()];
     assert.ok(Number.isFinite(t1) && t2 >= t1);
     const url = port.parseUrl('https://contoso.crm.dynamics.com/main.aspx');
     assert.deepEqual([url.protocol, url.hostname, url.username], ['https:', 'contoso.crm.dynamics.com', '']);
