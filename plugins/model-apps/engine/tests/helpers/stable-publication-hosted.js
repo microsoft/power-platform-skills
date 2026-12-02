@@ -6,6 +6,7 @@
 //   publisher        engine/managed/managed-scope-publisher.js over that contract: a view's table routed, read, published once
 //                    and confirmed; a refused PublishXml and the halt it makes; a wiring with a part missing; no store;
 //   recovery         engine/managed/view-publication-recovery.js over that contract: a lost view publish proved, unproved, unreadable;
+//   publisherEdges, recoveryEdges  the same modules' edge scenarios (stable-publication-vectors.js publisherEdgeAnswers, recoveryEdgeAnswers);
 //   intents, bytes   engine/managed/stable-create-facts.js: the catalog intents a stable create starts from and the completion
 //                    bound of its change, for the keys the test hands in (`cases`, as the record holds them).
 const { managedScopePublisher } = require('../../managed/managed-scope-publisher.js');
@@ -26,6 +27,8 @@ async function hostedStablePublication(parse, cases) {
     intents: V.intentAnswers({ stableIntents, SHIPPED_KINDS, PROOF_SCHEMA }),
     parts,
     bytes: cases.map((c) => completionBytesFor(c.kind, c.key, c.table, c.app === '<undefined>' ? undefined : c.app, parts[c.parts])),
+    publisherEdges: await V.publisherEdgeAnswers(publisher),
+    recoveryEdges: await V.recoveryEdgeAnswers({ ...publisher, ...recovery }),
   };
 }
 

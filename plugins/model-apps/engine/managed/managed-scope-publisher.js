@@ -214,7 +214,15 @@ function wiredOf(wiring, barrier) {
  */
 function managedScopePublisher(ports) {
   const { contract } = takePorts('managedScopePublisher', ports, { contract: ['publishManagedScope'] });
-  return Object.freeze({ createManagedTablePublisher: (args, wiring) => createManagedTablePublisher(contract, args, wiring) });
+  // The old path (scripts/lib/managed-scope-publisher.js) exports this function as it is, and its released shape was an ordinary
+  // function declaration: `new createManagedTablePublisher(args)` answered the publisher itself (the object it returns), its
+  // `.length` was 0 (a defaulted first parameter) and it owns a prototype. So this is an ordinary function with that parameter
+  // shape, never an arrow, forwarding to the module's publisher over the one contract captured here.
+  return Object.freeze({
+    createManagedTablePublisher: function createManagedTablePublisher(args = {}, wiring = undefined) { return publisherOver(contract, args, wiring); },
+  });
 }
+// The module's own publisher, under a second name: inside the forwarding function its own name is the forwarder.
+const publisherOver = createManagedTablePublisher;
 
 module.exports = { managedScopePublisher };

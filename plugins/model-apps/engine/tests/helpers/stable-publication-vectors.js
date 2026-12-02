@@ -13,7 +13,11 @@
 //   recoveryProved       an earlier run's lost view publish a fresh read proves: withheld for the run, never read or sent again;
 //   recoveryUnproved     one a fresh read does not prove: the dispatch's approval in every word, the halt the publisher throws;
 //   recoveryUnreadable   one whose read fails: said unproved, nothing sent;
-//   intents              the catalog intents of a spec's declared views and charts (creates-stable-build.js stableIntents).
+//   intents              the catalog intents of a spec's declared views and charts (creates-stable-build.js stableIntents);
+//   publisherEdgeAnswers a lost PublishXml answer, a refusal worded by `sayRefusal`, a carried group that owes nothing, the
+//                        engine route's wiring; recoveryEdgeAnswers a dispatch never handed to the wire, a withheld table's
+//                        words with a pending change (recorded from the code before the fold, like the rest);
+//   exportShapes         what a caller sees of an old path's exports without calling them (arity, name, tag, `new`).
 // The contract's own tokens are v4 UUIDs from the host's entropy (Node's on the library route, the hosted one in the realm), so
 // they are replaced by `<uuid>` before anything is compared; every row id here is a version-1 shape that never matches.
 // Plain JavaScript with no host API; every input is made here, in the realm the scenarios run in.
@@ -161,6 +165,126 @@ async function recoveryAnswers({ createManagedTablePublisher, visit }) {
   return plain(out);
 }
 
+// The fake lease of the engine route's wiring (managed-scope-publisher.js wiredOf): its selector answers only a selection its
+// coordinator registered and has not closed; the permit runs the work with one {post} that marks the dispatch, then answers
+// `answer`. Every step is listed.
+function leaseOf(log, answer) {
+  const PROVISION = { name: 'provision' };
+  const live = new Set();
+  const workspaces = (scope) => {
+    log.push(`workspaces ${scope.purpose}/${scope.operation}/${scope.base}`);
+    const mine = [];
+    return {
+      register: (sel, ws) => { log.push(`register ${ws === PROVISION}`); mine.push(sel); live.add(sel); },
+      close: () => { log.push('close'); for (const s of mine) live.delete(s); },
+    };
+  };
+  const publication = (sel) => {
+    log.push(`publication ${live.has(sel)}`);
+    return {
+      ready: () => true, receiptReady: () => false, receipt: () => Promise.reject(new Error('no receipt')),
+      permit: async (args, fn) => {
+        log.push(`permit ${args.scope.type} ${args.scope.table}`);
+        return fn({
+          post: async (p, body) => {
+            await args.onDispatch();
+            log.push(`facet POST ${p} ${body && body.ParameterXml}`);
+            return answer();
+          },
+        });
+      },
+    };
+  };
+  return { publication, workspaces, provision: PROVISION };
+}
+
+// The publisher's branches the recorded scenarios leave out: a PublishXml whose answer is lost (the transport threw), a refused
+// one worded by the caller's `sayRefusal`, a table whose only group owes nothing (carried, not paid), and a publish on the
+// engine route's wiring (one selection, one permit, the send over its facet). Each answers its outcome, what `onHalt` was told,
+// what was read and sent and every store receipt.
+async function publisherEdgeAnswers({ createManagedTablePublisher }) {
+  const out = {};
+  {
+    const w = world({ publication: { state: 'owed', desiredSha256: SHIPPED, dispatchToken: null }, script: { saved: [row(SAVED), row(SAVED)], published: [row(LIVE_BEFORE), row(LIVE_BEFORE)] }, post: () => { throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); } });
+    const p = createManagedTablePublisher({ store: w.store, barrier: w.barrier, client: w.client, halt, settle: SETTLE });
+    p.routeStored();
+    const told = [];
+    const first = await outcomeOf(() => p.flush(['account'], { onHalt: (partial) => told.push(partial) }));
+    const again = await outcomeOf(() => p.flush(['account']));
+    out.publishLost = { first, told, again, after: { owed: p.owedTables(), wanted: p.wanted() }, sent: w.sent, store: w.store.trace };
+  }
+  {
+    const w = world({ publication: { state: 'owed', desiredSha256: SHIPPED, dispatchToken: null }, script: { saved: [row(SAVED)], published: [row(LIVE_BEFORE)] }, post: () => ({ status: 400, body: { error: { code: '0x80040216', message: 'An unexpected error occurred.' } } }) });
+    const p = createManagedTablePublisher({ store: w.store, barrier: w.barrier, client: w.client, halt, settle: SETTLE });
+    p.routeStored();
+    const seen = [];
+    const res = await outcomeOf(() => p.flush(['account'], { phase: 'views', sayRefusal: (r) => { seen.push(Object.keys(r).sort()); return `the service refused the publish of account (${r.ok})`; } }));
+    out.sayRefusal = { res, seen, sent: w.sent, store: w.store.trace };
+  }
+  {
+    const w = world({ publication: { state: 'confirmed', desiredSha256: SHIPPED, dispatchToken: null }, script: { saved: [row(SAVED), row(SAVED)], published: [row(LIVE_BEFORE), row(SAVED)] } });
+    const p = createManagedTablePublisher({ store: w.store, barrier: w.barrier, client: w.client, halt, settle: SETTLE });
+    p.routeStored();
+    const res = await outcomeOf(() => p.flush(['account']));
+    out.carriedNotOwed = { res, after: { owed: p.owedTables(), wanted: p.wanted() }, sent: w.sent, store: w.store.trace };
+  }
+  {
+    const w = world({ publication: { state: 'owed', desiredSha256: SHIPPED, dispatchToken: null }, script: { saved: [row(SAVED), row(SAVED)], published: [row(LIVE_BEFORE), row(SAVED)] } });
+    const log = [];
+    const lease = leaseOf(log, () => ({ status: 204, body: null }));
+    const p = createManagedTablePublisher({ store: w.store, barrier: w.barrier, client: w.client, halt, settle: SETTLE }, { ...lease, barrier: w.barrier });
+    p.routeStored();
+    const res = await outcomeOf(() => p.flush(['account', 'contact']));
+    out.wired = { res, log, sent: w.sent, store: w.store.trace };
+  }
+  return plain(out);
+}
+
+// The recovery's branches the recorded scenarios leave out: a stored dispatch the store says was never handed to the wire
+// (`dispatching`, sent false), and the words for a withheld table whose app work also waits on a pending change already live.
+async function recoveryEdgeAnswers({ createManagedTablePublisher, visit }) {
+  const out = {};
+  {
+    const w = world({ publication: { state: 'dispatching', desiredSha256: SHIPPED, dispatchToken: 'dispatch-2', sent: false }, script: { saved: [row(SAVED)], published: [row(LIVE_BEFORE)] } });
+    const p = createManagedTablePublisher({ store: w.store, barrier: w.barrier, client: w.client, halt, settle: SETTLE });
+    const units = p.routeStored();
+    const said = await outcomeOf(() => visit({ store: w.store, barrier: w.barrier, client: w.client, units, publisher: p }));
+    const words = said.value ? { says: said.value.says('account'), cause: failure(said.value.cause()) } : null;
+    const flushed = await outcomeOf(() => p.flush(['account']));
+    out.dispatchingUnsent = { units: (units || []).map((u) => `${u.family}/${u.key}`), said: said.value ? 'words' : said, words, flushed, sent: w.sent, store: w.store.trace };
+  }
+  {
+    const w = world({ publication: { state: 'unconfirmed', desiredSha256: SHIPPED, dispatchToken: 'dispatch-1' }, script: { saved: [row(SAVED)], published: [row(LIVE_BEFORE)] } });
+    const p = createManagedTablePublisher({ store: w.store, barrier: w.barrier, client: w.client, halt, settle: SETTLE });
+    const units = p.routeStored();
+    const said = await visit({ store: w.store, barrier: w.barrier, client: w.client, units, publisher: p });
+    const label = 'managed view "contoso_item/Active Items" (its publish may have been sent and is not yet confirmed; it settles when a fresh read proves it)';
+    out.withheldPending = {
+      live: said.withheld({ table: 'account', blockedBy: [label], pending: [{ family: 'form', key: 'account/main', live: true }] }),
+      notLive: said.withheld({ table: 'account', blockedBy: [label], pending: [{ family: 'form', key: 'account/main', live: false }] }),
+      others: said.withheld({ table: 'account', blockedBy: [label], tables: ['account', 'contact'], pending: [{ family: 'form', key: 'account/main', live: true }] }),
+    };
+  }
+  return plain(out);
+}
+
+// What a caller sees of each export of a module without calling it: its type and, for a function, its arity, its name, its
+// tag (an async function's is AsyncFunction), whether it owns a prototype and whether `new` accepts it.
+function constructible(f) {
+  try { Reflect.construct(String, [], f); return true; } catch { return false; }
+}
+function exportShapes(mod) {
+  const out = {};
+  for (const key of Object.keys(mod).sort()) {
+    const v = mod[key];
+    out[key] = typeof v !== 'function' ? { typeof: typeof v } : {
+      typeof: 'function', length: v.length, name: v.name, tag: Object.prototype.toString.call(v),
+      prototype: Object.prototype.hasOwnProperty.call(v, 'prototype'), constructible: constructible(v),
+    };
+  }
+  return out;
+}
+
 const SPEC = {
   solution: { uniqueName: 'ContosoSD' },
   createIdentity: 'stable-v1',
@@ -177,4 +301,4 @@ function intentAnswers({ stableIntents, SHIPPED_KINDS, PROOF_SCHEMA }) {
   return plain({ intents: stableIntents(SPEC), none: stableIntents({}), shipped: SHIPPED_KINDS, proofSchema: PROOF_SCHEMA, ids: [VIEW_ID, OTHER_ID] });
 }
 
-module.exports = { publisherAnswers, recoveryAnswers, intentAnswers, SPEC };
+module.exports = { publisherAnswers, recoveryAnswers, intentAnswers, publisherEdgeAnswers, recoveryEdgeAnswers, exportShapes, SPEC };

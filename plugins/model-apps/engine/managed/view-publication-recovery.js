@@ -149,7 +149,11 @@ function words(visited) {
  */
 function viewPublicationRecovery(ports) {
   const { contract } = takePorts('viewPublicationRecovery', ports, { contract: ['confirmUncertainPublication'] });
-  return Object.freeze({ visit: (args) => visit(contract, args) });
+  // The old path (scripts/lib/view-publication-recovery.js) exports this as it is, and its released shape was an async function
+  // declaration: arity 1, named `visit`, not constructible, tagged AsyncFunction. The module's own async `visit` bound to the
+  // captured contract keeps every one of those (a bound function takes its target's prototype, so its tag, and refuses `new` as
+  // its target does), adds no frame and no turn to the promise the caller awaits; only its name is restored.
+  return Object.freeze({ visit: Object.defineProperty(visit.bind(null, contract), 'name', { value: 'visit' }) });
 }
 
 module.exports = { viewPublicationRecovery };

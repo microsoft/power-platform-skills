@@ -13,6 +13,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const GOLDEN = require('./fixtures/stable-publication-golden.json');
+const EDGES = require('./fixtures/stable-publication-edges.json');
 const V = require('../../engine/tests/helpers/stable-publication-vectors.js');
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
@@ -42,20 +43,20 @@ test('the publisher and the recovery take the managed feature contract as a port
   const { managedScopePublisher } = require('../../engine/managed/managed-scope-publisher.js');
   const { viewPublicationRecovery } = require('../../engine/managed/view-publication-recovery.js');
   for (const [make, member] of [[managedScopePublisher, 'publishManagedScope'], [viewPublicationRecovery, 'confirmUncertainPublication']]) {
-    for (const ports of [undefined, {}, { contract: null }, { contract: {} }]) {
+    const boom = () => { throw new Error('a getter that throws'); };
+    for (const ports of [undefined, null, {}, { contract: null }, { contract: {} }, { get contract() { return boom(); } }, { contract: { get [member]() { return boom(); } } }]) {
       assert.throws(() => make(ports), (e) => e instanceof TypeError && e.code === 'PORT_MISSING' && e.ports.join() === `contract.${member}`);
     }
-    let reads = 0;
-    make({ contract: { get [member]() { reads += 1; return () => undefined; } } });
-    assert.strictEqual(reads, 1);
   }
   const calls = [];
   const unit = { family: 'view', key: 'contoso_item/Active Items', group: { publication: { state: 'unconfirmed', dispatchToken: 'dispatch-1', scope: { type: 'table', table: 'account' } } } };
   const store = { snapshot: () => ({ units: () => [unit] }) };
   const barrier = { route() {}, routedTables: () => ['account'], routePaid() {}, routedWanted: () => [] };
+  // Each member is read once, as its factory is called, and never again by the publishes and confirmations that use it.
+  const reads = { publishManagedScope: 0, confirmUncertainPublication: 0 };
   const contract = {
-    publishManagedScope: async (o) => { calls.push(['publish', o.scope.table, o.carry]); return {}; },
-    confirmUncertainPublication: async (o) => { calls.push(['confirm', o.scope.table, o.once]); },
+    get publishManagedScope() { reads.publishManagedScope += 1; return async (o) => { calls.push(['publish', o.scope.table, o.carry]); return {}; }; },
+    get confirmUncertainPublication() { reads.confirmUncertainPublication += 1; return async (o) => { calls.push(['confirm', o.scope.table, o.once]); }; },
   };
   const publisher = managedScopePublisher({ contract }).createManagedTablePublisher({ store, barrier, client: {}, halt: () => new Error('halt') });
   assert.deepStrictEqual(await publisher.flush(['ACCOUNT']), { published: ['account'], withheld: [] });
@@ -64,6 +65,33 @@ test('the publisher and the recovery take the managed feature contract as a port
   assert.deepStrictEqual(calls, [['publish', 'account', true], ['confirm', 'account', true]]);
   assert.deepStrictEqual(told, ['account']);
   assert.match(words.says('account'), /an earlier publish may still complete \(dispatch dispatch-1\)/);
+  await publisher.flush(['account']);
+  assert.deepStrictEqual(reads, { publishManagedScope: 1, confirmUncertainPublication: 1 });
+});
+
+// The old paths are a released module surface: a direct Node consumer may call, construct or inspect an export. Every export of
+// the three keeps the shape it had before the fold — its type and, for a function, its arity, name, tag, own prototype and
+// whether `new` accepts it — as recorded from that code (helpers/record-stable-publication-edges.js; fixture `source` is the commit).
+test('every export of the old paths keeps the shape it had before the fold: type, arity, name, tag, prototype and constructibility', () => {
+  for (const [rel, shapes] of Object.entries(EDGES.shapes)) {
+    assert.deepStrictEqual(V.exportShapes(require(`../../${rel}`)), shapes, rel);
+  }
+});
+
+// The publisher was an ordinary function: `new createManagedTablePublisher(args)` answered the publisher itself, so every
+// recorded scenario answers the same through `new`.
+test('the old-path publisher constructed with `new` publishes, refuses and recovers exactly as when it is called', async () => {
+  const { createManagedTablePublisher: C } = require('../lib/managed-scope-publisher.js');
+  const constructed = (...args) => new C(...args);
+  assert.deepStrictEqual(plain(await V.publisherAnswers({ createManagedTablePublisher: constructed })), GOLDEN.publisher);
+  const answers = await V.recoveryAnswers({ ...require('../lib/view-publication-recovery.js'), createManagedTablePublisher: constructed });
+  assert.deepStrictEqual(plain(answers), GOLDEN.recovery);
+});
+
+test('the publisher\'s and the recovery\'s edges answer as recorded: a lost or worded PublishXml, a carried group, the wired route, an unsent dispatch, pending words', async () => {
+  const lib = { ...require('../lib/managed-scope-publisher.js'), ...require('../lib/view-publication-recovery.js') };
+  assert.deepStrictEqual(plain(await V.publisherEdgeAnswers(lib)), EDGES.publisher);
+  assert.deepStrictEqual(plain(await V.recoveryEdgeAnswers(lib)), EDGES.recovery);
 });
 
 // The same scenarios on the engine's own modules in a bare-V8 realm (helpers/hosted-realm.js: no Node built-in, no Buffer, no URL,
@@ -105,5 +133,7 @@ test('the stable creates\' intents, completion bound, scope publish and view pub
   assert.deepStrictEqual(bare.intents, GOLDEN.intents);
   assert.deepStrictEqual(bare.parts, GOLDEN.parts);
   assert.deepStrictEqual(bare.bytes, GOLDEN.completionBytes.map((c) => c.bytes));
+  assert.deepStrictEqual(bare.publisherEdges, EDGES.publisher);
+  assert.deepStrictEqual(bare.recoveryEdges, EDGES.recovery);
   assert.deepStrictEqual(hosted.trespass(), []);
 });
