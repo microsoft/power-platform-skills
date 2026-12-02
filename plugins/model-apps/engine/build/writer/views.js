@@ -2,20 +2,20 @@
 // The views phase: undeclared views and charts recovered, views, quick find and the default views' enrichment.
 // Moved from lib/sdk-build.js unchanged.
 
-const { requireSuccessfulPush } = require('../../../engine/features/tables/entity-provision.js');
-const { createdViewIds } = require('../../../engine/managed/app-components.js');
-const { enrichTableDefaultViews } = require('../../../engine/features/views/default-view-enrich-step.js');
-const { typedOutcomesOf } = require('../../../engine/compat/push-result.js');
-const { markFreshTable } = require('../../../engine/transport/retry-policy.js');
-const { approvalKey } = require('../../../engine/contract/declared-reconcile.js');
-const { isDeclaredView, declaredViewKey } = require('../../../engine/managed/view-reconcile.js');
-const { planQuickFind, applyQuickFind } = require('../../../engine/features/views/quick-find.js');
+const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
+const { createdViewIds } = require('../../managed/app-components.js');
+const { enrichTableDefaultViews } = require('../../features/views/default-view-enrich-step.js');
+const { typedOutcomesOf } = require('../../contract/typed-outcomes.js');
+const { markFreshTable } = require('../../transport/retry-policy.js');
+const { approvalKey } = require('../../contract/declared-reconcile.js');
+const { isDeclaredView, declaredViewKey } = require('../../managed/view-reconcile.js');
+const { planQuickFind, applyQuickFind } = require('../../features/views/quick-find.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
-const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
-const { viewDef, resolveFilterValue, primaryNameOf } = require('../../../engine/features/views/view-def.js');
-const { defaultViewColumns, enrichesDefaultViews } = require('../../../engine/features/views/default-view-enrichment.js');
-const { defaultViewStop, resolveViewLabelsOrHalt } = require('../../../engine/build/writer/view-defs.js');
+const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
+const { viewDef, resolveFilterValue, primaryNameOf } = require('../../features/views/view-def.js');
+const { defaultViewColumns, enrichesDefaultViews } = require('../../features/views/default-view-enrichment.js');
+const { defaultViewStop, resolveViewLabelsOrHalt } = require('./view-defs.js');
 
 // views or charts: the recovery of undeclared views and charts a stable build changed.
 async function recoverUndeclaredViewsAndCharts(callInputs, attemptState) {

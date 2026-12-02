@@ -43,7 +43,7 @@ const {
 const { commandStateModeOf, commandStateTransportFor, planCommandStatesForDryRun } = require('./command-states.js');
 const { annotateLivePlan, planFor, previewItemsForPlan } = require('../../../engine/build/writer/plan.js');
 const { BUILD_STEPS, driveBuildSteps } = require('./steps.js');
-const { createCallInputs } = require('./call-inputs.js');
+const { createCallInputs } = require('../../../engine/build/writer/call-inputs.js');
 const { setupFeatureState } = require('./run-feature-state.js');
 const { setupFormRetirement } = require('./run-form-retirement.js');
 const { setupPublishAndApp } = require('../../../engine/build/writer/run-publish-app.js');
