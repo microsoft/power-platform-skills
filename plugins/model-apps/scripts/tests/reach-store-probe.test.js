@@ -34,7 +34,8 @@ for (const folder of ['path with spaces', 'copy (2)', 'a (b) c']) {
     fs.copyFileSync(PROBE, path.join(root, 'tests', 'helpers', 'reach-store-probe.js'));
     fs.writeFileSync(path.join(root, 'lib', 'configuration-transport.js'), STORE_MODULE);
     fs.writeFileSync(path.join(root, 'lib', 'not-a-store.js'), OTHER_MODULE);
-    fs.writeFileSync(path.join(root, 'lib', 'run-scope-gates.js'), GATES_MODULE);
+    fs.mkdirSync(path.join(root, '..', 'engine', 'context'), { recursive: true });
+    fs.writeFileSync(path.join(root, '..', 'engine', 'context', 'run-scope-gates.js'), GATES_MODULE);
 
     const { installStoreProbe, touched } = require(path.join(root, 'tests', 'helpers', 'reach-store-probe.js'));
     const probe = installStoreProbe();
