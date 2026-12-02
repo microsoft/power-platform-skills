@@ -260,9 +260,11 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 // is not unique in the plugin), and the rest by file name as before. The settlements the parts are handed (engine/ports/writer.js
 // WRITER_DEFAULTS) are, on this route, forwarders in the facade (sdk-build.js nodeWriterDefaults) that require their library binding only
 // when a part calls them: the stable creates only from the branch a spec with createIdentity takes, the rule and process-flow helpers only
-// for a declared rule or flow. Those edges are gated as the parts' own requires were.
+// for a declared rule or flow. Those edges are gated as the parts' own requires were. The refused view creates' store (WRITER_PORTS
+// stores.refusedViewCreates) is likewise a set of forwarders there (sdk-build.js nodeWriterPorts) that require stable-view-refusal.js
+// only when a stable view create calls them, so that edge is gated too.
 const GATED_EDGES = [['verify-spec.js', 'creates-stable-build.js'],
-  ['sdk-build.js', 'creates-stable-build.js'], ['sdk-build.js', 'rule-settlement.js'], ['sdk-build.js', 'bpf-settlement.js'],
+  ['sdk-build.js', 'creates-stable-build.js'], ['sdk-build.js', 'rule-settlement.js'], ['sdk-build.js', 'bpf-settlement.js'], ['sdk-build.js', 'stable-view-refusal.js'],
   ['engine/build/writer/forms.js', 'creates-catalog.js'], ['engine/build/writer/dashboards.js', 'creates-catalog.js'], ['engine/build/writer/business-rules.js', 'creates-catalog.js'], ['engine/build/writer/business-process-flows.js', 'creates-catalog.js'],
   ['engine/build/writer/business-rules.js', 'rule-settlement.js'], ['app-spec.js', 'rule-settlement.js'], ['declared-rule-io.js', 'rule-settlement.js'], ['engine/build/writer/business-process-flows.js', 'bpf-settlement.js'], ['app-spec.js', 'bpf-settlement.js'], ['declared-bpf-io.js', 'bpf-settlement.js'], ['dashboard-reconcile.js', 'creates-identity.js'], ['dashboard-recovery-workspace.js', 'creates-local.js'], ['dashboard-create-reopen.js', 'creates-local.js'], ['ordinary-view-continuation.js', 'creates-local.js'], ['verify-model-app.js', 'configuration-protected.js'],
   ['lib/build-writer/run-feature-state.js', 'managed-create-context.js'], ['lib/build-writer/run.js', 'view-publication-recovery.js'], ['lib/build-writer/run-feature-state.js', 'configuration-create-bindings.js'], ['lib/build-writer/run-feature-state.js', 'configuration-protected.js'],
