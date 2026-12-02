@@ -26,6 +26,7 @@ const v8 = require('node:v8');
 const vm = require('node:vm');
 const { measure } = require('./helpers/memory-budget.js');
 const { createNodeEngine } = require('../host/engine-node-host.js');
+const { createNodeEngine: createCoreEngine, handOver } = require('../host/engine-node-core.js');
 // Loaded here, at the top of the file, so its removal of the temp folders is a hook of the file's root test: loaded first inside one of
 // the concurrent cases below, it would be that case's hook and remove the other cases' certificates the moment that case ended.
 require('./helpers/temp-dirs.js');
@@ -64,6 +65,40 @@ test('a plan: once its delegate runs, the engine holds no copy of the spec besid
   assert.equal(seen.rows, rows);
   const ratio = (seen.heap - before) / copy;
   assert.ok(ratio < 1.6, `live while the delegate plans: ${ratio.toFixed(2)}x one copy of the spec (${(copy / 1048576).toFixed(1)} MiB)`);
+});
+
+// The lint and the verification of a large spec: the spec the command line parsed must not stay live beside the engine's once the
+// request is handed over (host/engine-node-core.js handOver, as lint-app-spec.js and verify-model-app.js call it). Measured as the
+// plan rows are, inside a files port given in place of the host's own, which is handed a copy of its own (so one more copy is live
+// there on every branch). The branch before the host let go of a handed-over input kept the caller's copy there too (2.64x one on Node 20,
+// 22 and 26); now the engine's and the port's are (2.03-2.04x). The limit, 2.35x, is 0.3x from each.
+test('a handed-over request: while the operation runs, the host holds no copy of the spec its caller parsed', async () => {
+  v8.setFlagsFromString('--expose-gc');
+  const gc = vm.runInNewContext('gc');
+  const rows = 300000;
+  const live = () => { gc(); gc(); return process.memoryUsage().heapUsed; };
+  const spec = () => ({ schemaVersion: 2, probe: Array.from({ length: rows }, (_, i) => ({ i, name: `row ${i}` })) });
+  let seen = null;
+  const engine = createCoreEngine({ env: {}, files: { appSourceFileErrors: (given) => {
+    if (given.probe && given.probe.length === rows) seen = { heap: live() };
+    return [];
+  } } });
+  // The spec is made inside the request, as a command line parses it into one and lets go of its own name for it.
+  const lint = (make) => engine.run(handOver({ op: 'spec.lint', input: { spec: make(), profile: 'structural', appDir: 'app' } }));
+  // A first run loads the operation's modules, so what the measured run reads is its spec alone.
+  const first = await lint(() => ({ schemaVersion: 2, probe: [] }));
+  assert.equal(first.ok, true, JSON.stringify(first.error));
+  let one = spec();
+  const empty = (one = null, live());
+  one = spec();
+  const copy = live() - empty;
+  one = null;
+  const before = live();
+  const envelope = await lint(spec);
+  assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
+  assert.ok(seen, 'the files port was asked');
+  const ratio = (seen.heap - before) / copy;
+  assert.ok(ratio < 2.35, `live while the operation runs: ${ratio.toFixed(2)}x one copy of the spec (${(copy / 1048576).toFixed(1)} MiB)`);
 });
 
 // The warm applies (an apply, a changed-only apply, a changed-only apply with nothing to send, over an app already deployed from the

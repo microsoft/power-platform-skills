@@ -518,3 +518,23 @@ test('dashboards[].dashboardId must be a distinct GUID; a braced one is accepted
     assert.ok(r.errors.some((e) => /dashboard 'Ops': dashboardId must be a GUID/.test(e)), `${lone}: ${JSON.stringify(r.errors)}`);
   }
 });
+
+// The command line hands its request over (host/engine-node-core.js handOver) so the spec it parsed is not held beside the engine's:
+// the host empties the caller's input once it is encoded into fresh objects, and the engine reads exactly what it was given. A request
+// that is not handed over, or holds something the encoder passes on as it is, is the caller's still and is left alone.
+test('a handed-over request: the engine lints what it was given, and only a wholly encoded, handed-over input is emptied', async () => {
+  const { createNodeEngine, handOver } = require('../host/engine-node-core.js');
+  const engine = createNodeEngine({ env: {} });
+  const request = (extra) => ({ op: 'spec.lint', input: { spec: good(), profile: 'structural', ...extra } });
+  const kept = request();
+  const given = handOver(request());
+  const input = given.input;
+  const passedOn = handOver(request({ probe: new Set(['x']) }));
+  const [a, b] = await Promise.all([engine.run(kept), engine.run(given)]);
+  assert.strictEqual(a.ok, true, JSON.stringify(a.error));
+  assert.deepStrictEqual(b, a);
+  assert.deepStrictEqual(Object.keys(input), [], 'the handed-over input is emptied');
+  assert.deepStrictEqual(Object.keys(kept.input), ['spec', 'profile'], 'a request not handed over is left as it is');
+  await engine.run(passedOn);
+  assert.ok(passedOn.input.probe instanceof Set && passedOn.input.spec, 'an input the encoder passes on in part is left as it is');
+});

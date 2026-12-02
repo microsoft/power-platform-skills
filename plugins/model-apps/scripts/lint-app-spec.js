@@ -40,7 +40,7 @@ const { VALIDATION_PROFILES, facts } = require('./lib/app-spec.js');
 const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { lintReport } = lazyFunctions(() => require('../engine/features/app/lint-report.js'));
 const { appSourceFileErrors } = lazyFunctions(() => require('./lib/content-hash.js'));
 // The engine's operation is the one entry point; this script parses the command line, runs `spec.lint` and prints the report.
-const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
+const { createNodeEngine, handOver, rethrow } = require('./host/engine-node-core.js');
 
 const USAGE = 'Usage: node lint-app-spec.js --spec @<path-to-app-spec.json> [--profile design|plan|deploy|structural] [--strict] [--json]';
 
@@ -130,10 +130,14 @@ async function main() {
     return usageError(`could not read spec ${specArg}: ${err.message}`);
   }
 
-  const envelope = await createNodeEngine({ env: process.env }).run({
+  // Handed over (host/engine-node-core.js handOver), and `rawSpec` let go of, so the parsed spec is not held beside the engine's own
+  // copy while it lints.
+  const request = handOver({
     op: 'spec.lint',
     input: { spec: rawSpec, profile: flags.profile, appDir: path.dirname(path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg)) },
   });
+  rawSpec = undefined;
+  const envelope = await createNodeEngine({ env: process.env }).run(request);
   if (!envelope.ok) rethrow(envelope);
   const report = envelope.result;
   const strict = isOn(flags.strict);

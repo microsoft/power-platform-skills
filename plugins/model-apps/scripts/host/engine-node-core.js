@@ -228,6 +228,22 @@ function encodeRequest(request) {
   return encode(request).value;
 }
 
+// A request this plugin's own command line hands over (handOver, at the call: `run(handOver({ op, input }))`) is the host's from the
+// call on. Once it is encoded whole into fresh objects (`owned`), the caller's input object is emptied, so the spec the command line
+// parsed is no longer reachable from the call's frames — a caller's temporary keeps the request and its input alive for the whole
+// run, and with them a second copy of the spec beside the engine's (a 220,000-row sample table is ~13 MiB per copy). Only the input's
+// own keys are removed: nothing in the encoded request is the caller's, so the engine reads exactly what it would have. A request
+// that is not handed over, or not owned, is left as it is (the engine's caller isolation, both ways).
+const HANDED_OVER = new WeakSet();
+function handOver(request) {
+  if (request !== null && typeof request === 'object') HANDED_OVER.add(request);
+  return request;
+}
+function releaseInput(request) {
+  const { input } = request;
+  if (input !== null && typeof input === 'object') for (const key of Object.keys(input)) Reflect.deleteProperty(input, key);
+}
+
 /**
  * @param {object} options
  * @param {Record<string, string | undefined>} [options.env] the environment variables rollout flags are read from (pass process.env)
@@ -309,6 +325,7 @@ function composeNodeEngine(options, fill, stockEnvironment) {
     const { value, owned } = encode(request);
     const input = owned && value !== null && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, 'input') ? value.input : null;
     if (input !== null && typeof input === 'object') ownedInputs.add(input);
+    if (HANDED_OVER.delete(request) && input !== null && typeof input === 'object') releaseInput(request);
     // The request is read now, at the call (a caller that changes its object afterwards changes nothing), and the engine starts
     // within the call: it snapshots the input and reads the identity, the hooks and the ports before it first yields
     // (engine/tokens.js), and a host serving several callers names the next one as soon as the call returns.
@@ -330,4 +347,4 @@ function rethrow(envelope) {
   throw failure;
 }
 
-module.exports = { createNodeEngine, createNodeVerifyEngine, encodeRequest, ENCODED_POSITIONS, rolloutFlags, rethrow, NODE_CAPABILITIES };
+module.exports = { createNodeEngine, createNodeVerifyEngine, encodeRequest, ENCODED_POSITIONS, handOver, rolloutFlags, rethrow, NODE_CAPABILITIES };
