@@ -248,10 +248,12 @@ function createWorkflowEffectKit(host) {
   /**
    * The gate the client asks before each request (`deps.workflowEffectGate` of createAzHttpClient). `store` is the
    * managed binding handle (lib/managed-bindings.js) that holds the effects. The context of a request is its scope's
-   * `workflowEffect` facet; `ambient`, when given, is asked for one only when the request carries none.
-   * @param {{ store: object, ambient?: () => object|null }} options
+   * `workflowEffect` facet; `ambient`, when given, is asked for one only when the request carries none. `newToken`, when given,
+   * mints this gate's dispatch tokens instead of the kit's: a caller that shares one kit keeps drawing its tokens from its own
+   * source (engine/transport/run-transport.js mints them from its entropy port, the library's other gates from theirs).
+   * @param {{ store: object, ambient?: () => object|null, newToken?: () => string }} options
    */
-  function createWorkflowEffectGate({ store, ambient = null } = {}) {
+  function createWorkflowEffectGate({ store, ambient = null, newToken = null } = {}) {
     if (!store || typeof store.snapshot !== 'function') throw new TypeError('createWorkflowEffectGate: a managed binding store is required');
 
     function refuseUncertain(rows, what) {
@@ -361,7 +363,7 @@ function createWorkflowEffectKit(host) {
         return {
           // The store's answer is handed back (a store over a remote records port answers a promise), so the client waits for the mark.
           dispatching() {
-            minted = host.newToken();
+            minted = newToken !== null ? newToken() : host.newToken();
             return (ingress || store).markEffectDispatching(effect.token, minted);
           },
           get dispatchToken() { return minted; },

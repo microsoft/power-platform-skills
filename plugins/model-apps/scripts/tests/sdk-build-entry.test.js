@@ -408,18 +408,38 @@ test('the connection inventory\'s refusal brand tells an error it marked from a 
 // Exempt too, by name: the stateless engine modules a feature part read through the library binding of a managed settlement (engine/ports/writer.js WRITER_DEFAULTS), and the
 // bindings it loaded its engine modules through. The part loaded the binding while it was a library module, and the binding the engine
 // module; the engine's part requires that engine module itself and is handed the settlement, so the module now comes with the part, and
-// the command loads the binding just after the part (lib/sdk-build.js, lib/build-writer/steps.js), after the engine module, not before.
+// the command loads the binding just after the part (lib/sdk-build.js, engine/build/writer/steps.js), after the engine module, not before.
 // The dashboards part is exempt the other way: its two bindings load much of the contract, so the command loads them just before the
 // part, which keeps each of those modules in its place and moves the part alone, to just after them.
+// Exempt too, by name, since the writer's steps, entry and run moved into the engine: those three, which loaded library modules while
+// they were library modules, and the page backend's module with the modules it loads first. An engine module loads no library module,
+// so the command loads each of those library modules (lib/sdk-build.js) just after the steps, the page backend's first: the barrier,
+// the command states, the app settings and the configuration runtime keep their places and the entry, its command states and its run
+// move alone, to just after them, with the modules the entry and the command states loaded first (the ports' two contracts, the command
+// states' transport) and the library binding the run's feature state loaded its passthrough through; the page backend's module, which
+// the steps loaded just before the pages part, now comes after every part, with the modules it loads first, and the two of those the
+// pages part requires itself (with the one module the first of them loads first) now come with the part. The backend is still loaded
+// before the barrier, which is still loaded before the command states. Since the engine's operations load at their first run, the
+// input contract (engine/contract/operation-inputs.js) is first loaded by the pages part's solution module, which the page backend's
+// module loaded first while the steps lived in the library: it now comes with the part too.
 test('a help, a dry run and an apply load every module they loaded before, in the same order', async () => {
   const { loadOrders, sharedOrder } = require('./helpers/entry-load-order.js');
   const reference = require('./fixtures/entry-load-order.json');
-  const MOVED_WITH_THE_PAGES_PART = new Set(['writer/pages.js', 'engine/support/left-on-disk.js']);
+  const MOVED_WITH_THE_PAGES_PART = new Set(['writer/pages.js', 'engine/support/left-on-disk.js', 'engine/features/app/form-page-embeds.js',
+    'engine/contract/phase-diff.js', 'engine/features/pages/solution.js']);
   const HANDED_SETTLEMENT_BINDINGS = new Set(['scripts/lib/form-layout-reconcile.js', 'engine/managed/bound-runner.js', 'writer/dashboards.js']);
+  const MOVED_WITH_THE_TAIL = new Set(['writer/entry.js', 'writer/command-states.js', 'writer/run.js', 'scripts/lib/genpage-sdk.js',
+    'engine/transport/workspace-storage-guard.js', 'scripts/lib/app-component-scope.js', 'scripts/lib/page-bindings.js',
+    'engine/support/page-nesting.js', 'engine/features/pages/typed-push.js', 'engine/features/forms/page-reference-guard.js',
+    'engine/managed/systemform-inventory.js', 'scripts/lib/page-turn-intent.js', 'engine/features/pages/page-turn-intent.js',
+    'scripts/lib/page-turn-store.js', 'engine/features/pages/page-turn-store.js', 'engine/read/genpage-view.js',
+    'scripts/lib/genpage-compiler-identity.js', 'engine/features/pages/compiler-identity.js', 'engine/ports/writer.js',
+    'engine/ports/leases.js', 'engine/features/commands/command-state-transport.js', 'scripts/lib/creates-passthrough.js',
+    'engine/contract/operation-inputs.js']);
   const orders = await loadOrders();
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {
-    const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name));
+    const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name) && !MOVED_WITH_THE_TAIL.has(name));
     const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
     assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);
     const at = (name) => names.indexOf(name);
