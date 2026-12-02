@@ -156,7 +156,8 @@ async function runOn(scenarios, name, start, options) {
   const stderr = [];
   child.stdout.on('data', (b) => stdout.push(b));
   child.stderr.on('data', (b) => stderr.push(b));
-  const limit = RUN_LIMIT_MS;
+  // A scenario may name a longer limit of its own (`runLimitMs`) when its run is slow by design (teardown-entry-scenarios.js says why).
+  const limit = scenario.runLimitMs || RUN_LIMIT_MS;
   let killed = false;
   const timer = setTimeout(() => { killed = true; killTree(child); }, limit);
   let ended;
