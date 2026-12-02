@@ -95,7 +95,7 @@ async function transcript(compose, views, c, bytesOf = (bytes) => bytes) {
   const opts = { apply: true, appDir: '/memory/app', workspaceDir: '/memory/ws', env: ENV, sdk, provisionSdk: sdk, warn: () => {}, ...(c.opts || {}) };
   let failure;
   try {
-    await runSdkBuild({ schemaVersion: 2, app: { name: 'Contoso', uniqueName: 'contoso_app' }, pages: TWO_PAGES }, opts);
+    await runSdkBuild({ schemaVersion: 2, app: { name: 'Contoso', uniqueName: 'contoso_app' }, pages: c.pages || TWO_PAGES }, opts);
   } catch (error) {
     failure = failureOf(error);
   }
@@ -240,4 +240,35 @@ test('with no parser, a host that reuses its read buffer after the check cannot 
   const realm = loadBare({ writer: 'ports/writer.js', part: 'build/writer/pages-create.js', views: 'features/pages/typescript-views.js' });
   const BareBytes = vm.runInContext('Uint8Array', realm.context);
   assert.equal(await ownedThrough(realm.exports.part, realm.exports.writer, realm.exports.views, (b) => BareBytes.from(b), (b) => b instanceof BareBytes), node);
+});
+
+// A composition that hands no page backend maker (engine/ports/writer.js WRITER_DEFAULTS_WHEN_USED genpageSdk) is refused at the writer's
+// entry when the build will make one — an apply with the pages phase, declared pages and no `opts.genpage` — typed, naming the member,
+// never retried, before the lease and before any request: not in the pages phase, after the solution, the tables and the app had been
+// written. A build that will not make one (a backend handed, no pages phase, a dry run, no declared page) passes the entry as before.
+// The pages phase still refuses where it would call the maker (pages-phase-bare-v8.test.js), for an existing app whose spec dropped
+// every page, which the entry cannot know of.
+test('a composition that hands no page backend maker is refused at the entry when the build will make one, and only then', async () => {
+  const { retryPolicyFor, RETRY } = require('../../engine/transport/retry-policy.js');
+  const { genpageSdk: _, ...withoutBackend } = nodeWriterDefaults;
+  const compose = (portsOf) => entriesOver(writerBody, { portsOf, defaults: Object.freeze(withoutBackend) }).runSdkBuild;
+  const reader = { readers: () => nodeWriterPorts().pageViews, files: NEEDS_PARSER };
+  const refused = await transcript(compose, { createPageViews }, reader);
+  assert.deepStrictEqual(refused, { failure: { name: 'TypeError', message: 'runSdkBuild: the host must supply genpageSdk', code: 'PORT_MISSING' }, sent: [], leased: [], sourcesKept: true, diagnostics: [] });
+  let thrown;
+  const memory = createMemoryWriterPorts({ root: '/memory' });
+  try { await compose(() => memory.ports)({ schemaVersion: 2, app: { name: 'Contoso' }, pages: TWO_PAGES }, { apply: true, appDir: '/memory/app', env: ENV }); } catch (e) { thrown = e; }
+  assert.deepStrictEqual([[...thrown.ports], thrown.transient, retryPolicyFor(thrown)], [['genpageSdk'], false, RETRY.NEVER]);
+  const passes = {
+    'a backend handed': { ...reader, opts: { genpage: {} } },
+    'no pages phase': { ...reader, opts: { phases: ['solution', 'tables'] } },
+    'a dry run': { ...reader, opts: { apply: false } },
+  };
+  for (const [name, c] of Object.entries(passes)) {
+    const out = await transcript(compose, { createPageViews }, c);
+    if (c.opts.apply === false) assert.ok(out.sent.length > 0 && out.leased.length === 0, `${name}: a dry run goes on to read`);
+    else assert.deepStrictEqual({ failure: out.failure.message, leased: out.leased, sent: out.sent }, { failure: REACHED_LEASE, leased: ['withBuild'], sent: [] }, name);
+  }
+  const pageless = await transcript(compose, { createPageViews }, { ...reader, pages: [] });
+  assert.deepStrictEqual({ failure: pageless.failure.message, leased: pageless.leased }, { failure: REACHED_LEASE, leased: ['withBuild'] }, 'no declared page');
 });

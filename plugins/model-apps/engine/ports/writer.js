@@ -154,15 +154,25 @@ const WRITER_DEFAULTS = Object.freeze({
 
 // The members only some builds use: the page backend's maker (a build whose pages part is handed `opts.genpage`, or runs no pages
 // phase, never calls it) and the theme run (asked only where a declared theme is applied, on the ambient route). A host that hands
-// none still builds what needs none, as it did when the composition handed only the makers it then called; the refusal, typed as any
-// other (PORT_MISSING, naming the member), comes when the member is first called — before the work that needed it sends anything.
+// none still builds what needs none, as it did when the composition handed only the makers it then called. A build that will need one
+// the host did not hand is refused at the writer's entry, before any request (refuseUnhandedDefaults); the member itself refuses,
+// typed as any other (PORT_MISSING, naming it), where it is called — the backstop for a need the entry cannot see from the spec.
 const WRITER_DEFAULTS_WHEN_USED = Object.freeze(['genpageSdk', 'themeRun']);
 
 // What a member handed wrongly is taken as: in its shape, each function throwing the take's refusal, made anew where it is called.
 // `transient: false`: a whole-build retry cannot supply what the host did not hand (engine/transport/retry-policy.js, RETRY.NEVER).
+// The when-used members a taken copy holds in place of what the host did not hand, by that copy: a WeakMap and not a property, so the
+// copy's keys and every read of it stay as they were, and a copy taken again from it (engine/build/entry-pair.js hands the body the
+// pair's copy, which the body takes again) keeps the list although its stand-ins are then the take's bound copies of them.
+const unhandedOf = new WeakMap();
+
+function portMissing(message, ports) {
+  return Object.assign(new TypeError(message), { code: PORT_MISSING, ports: Object.freeze([...ports]), transient: false });
+}
+
 function refusedWhenUsed(refusal, shape) {
   const refuse = () => {
-    throw Object.assign(new TypeError(refusal.message), { code: refusal.code, ports: refusal.ports, transient: false });
+    throw portMissing(refusal.message, refusal.ports);
   };
   return shape === null ? refuse : Object.freeze(Object.fromEntries(shape.map((method) => [method, refuse])));
 }
@@ -178,17 +188,37 @@ function refusedWhenUsed(refusal, shape) {
 function takeWriterDefaults(where, defaults) {
   const taken = {};
   const missing = [];
+  const unhanded = [...(unhandedOf.get(defaults) || [])];
   for (const [name, shape] of Object.entries(WRITER_DEFAULTS)) {
     try {
       Object.assign(taken, takePorts(where, defaults, { [name]: shape }));
     } catch (error) {
       if (!error || error.code !== PORT_MISSING) throw error;
-      if (WRITER_DEFAULTS_WHEN_USED.includes(name)) taken[name] = refusedWhenUsed(error, shape);
+      if (WRITER_DEFAULTS_WHEN_USED.includes(name)) {
+        taken[name] = refusedWhenUsed(error, shape);
+        if (!unhanded.includes(name)) unhanded.push(name);
+      }
       else missing.push(...error.ports);
     }
   }
   if (missing.length > 0) throw Object.assign(new TypeError(`${where}: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
-  return Object.freeze(taken);
+  const frozen = Object.freeze(taken);
+  if (unhanded.length > 0) unhandedOf.set(frozen, Object.freeze(unhanded));
+  return frozen;
 }
 
-module.exports = { WRITER_PORTS, WRITER_INVOCATION, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, takeWriterPorts, takeWriterInvocation, takeWriterDefaults };
+/**
+ * Refuse, before the build sends anything, a build that will call a when-used member its host did not hand: `needed` names the
+ * members the caller knows the build will call (lib/build-writer/entry.js, from the spec, the options and the route). The refusal is
+ * the one the member would throw where it is called (PORT_MISSING, naming each such member in WRITER_DEFAULTS order, never retried).
+ * @param {string} where
+ * @param {object} taken - what takeWriterDefaults answered
+ * @param {string[]} needed
+ */
+function refuseUnhandedDefaults(where, taken, needed) {
+  const unhanded = unhandedOf.get(taken) || [];
+  const names = Object.keys(WRITER_DEFAULTS).filter((name) => unhanded.includes(name) && needed.includes(name));
+  if (names.length > 0) throw portMissing(`${where}: the host must supply ${names.join(', ')}`, names);
+}
+
+module.exports = { WRITER_PORTS, WRITER_INVOCATION, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults };

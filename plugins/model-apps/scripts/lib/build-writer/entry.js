@@ -3,7 +3,7 @@
 // Moved from lib/sdk-build.js unchanged.
 
 // The build lease an apply holds is the lease port's (engine/ports/leases.js; on the local route lib/app-operation-lease.js).
-const { takeWriterPorts, takeWriterInvocation, takeWriterDefaults } = require('../../../engine/ports/writer.js');
+const { takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults } = require('../../../engine/ports/writer.js');
 const { assertConfigurationCreatesClear } = require('../configuration-create-guard.js');
 const { PHASES } = require('../../../engine/support/stages.js');
 // Required for its place in the load order only: the build has always loaded the publication barrier here, before the command states,
@@ -29,7 +29,7 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   const invocation = takeWriterInvocation('runSdkBuild', givenInvocation);
   // The makers of what the attempt uses when its options hand none (engine/ports/writer.js WRITER_DEFAULTS): its publication barrier, the
   // command states' observer, the pages part's page backend and the ambient route's theme run — the composition's, called where the
-  // attempt made its own before, so each is the same object made at the same moment. The last two are refused only where they are called.
+  // attempt made its own before, so each is the same object made at the same moment. The last two a host may leave out (below).
   const defaults = takeWriterDefaults('runSdkBuild', givenDefaults);
   // On the engine route the body reads and sends only through what the lease hands it, so it refuses before anything is read: a command
   // rows' reader of the caller's own (the root puts the lease's client in `commandStateClient`; today's route still takes one, tests inject
@@ -44,6 +44,18 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // choice or any request, so a direct caller gets the same refusal as the CLI and a bad value is never read as absent.
   const commandStateSpecError = commandStateSpecHalt(spec);
   if (commandStateSpecError) throw commandStateSpecError;
+  // A composition that handed no page backend maker or no theme run (engine/ports/writer.js WRITER_DEFAULTS_WHEN_USED), for a build that
+  // will call it, is refused here, typed as the member refuses (PORT_MISSING, never retried), before the lease and before any request —
+  // not in the step that calls it, after the solution, the tables and the app were written. What the build will call is read from the
+  // spec and the options as the steps read them: the pages phase makes a backend for declared pages unless `opts.genpage` hands one
+  // (lib/build-writer/steps.js pagesStep), and the app step asks the theme run for a declared theme on the ambient route only (the engine
+  // route asks its lease's theme port; engine/build/writer/run-notes.js). A dry run calls neither. An existing app whose spec dropped
+  // every page still has its backend made, which the spec cannot show: there the member's own refusal, where it is called, stands.
+  const declares = (read) => { try { return Boolean(read()); } catch { return false; } };
+  refuseUnhandedDefaults('runSdkBuild', defaults, [
+    ...(may('pages') && !opts.genpage && declares(() => (spec.pages || []).length) ? ['genpageSdk'] : []),
+    ...(ops === undefined && may('app-shell') && declares(() => spec.app && spec.app.theme !== undefined) ? ['themeRun'] : []),
+  ]);
   // A host whose page readers say they have no parser (engine/ports/page-views.js `parser` false), with a page the pages phase cannot read
   // without one: refused here, typed as the phase refuses it (pages-parser-unavailable), before the lease and before any request — not
   // after earlier phases have sent and written. Loaded only for such a host, so the command line (whose reader has its parser) loads
