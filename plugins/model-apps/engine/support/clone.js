@@ -69,6 +69,12 @@
 // are skipped (such an object has no slot to find), and a list's keys are not listed (it has no key but its indices and length;
 // a hole is still refused index by index). A value it would copy is never adopted, so nothing a maker could change afterwards is
 // frozen or kept: the engine adopts only what its host has said it made (engine/create-with-profile.js, `ownedInputs`).
+//
+// MADE HERE: a frozen copy this module made (freeze: true, copied or adopted) holds only objects and lists it made or adopted, and
+// none can be changed, so none has a slot to find. Its top value and that value's own members are remembered (a WeakSet, so a few
+// entries per copy, held no longer than the copy), and a later copy OF one of them — an operation's mutable copy of its frozen
+// input, engine/snapshot.js `copy` — skips the brand probes for everything under it: the same walk, the same checks, the same
+// result, without throwing and catching up to thirteen TypeErrors per object (seconds for a spec of a hundred thousand rows).
 
 const { SUPPORT_CODES, supportError } = require('./errors.js');
 const { isBytes, ownedCopy } = require('./bytes.js');
@@ -78,6 +84,8 @@ const MAX_DEPTH_LIMIT = 100000;
 
 const apply = Reflect.apply;
 const getter = (proto, key) => Object.getOwnPropertyDescriptor(proto, key).get;
+// See MADE HERE above.
+const MADE_FROZEN = new WeakSet();
 const objectToString = Object.prototype.toString;
 const isPrototypeOf = Object.prototype.isPrototypeOf;
 // Function.prototype.toString, reached as the prototype of Object (a function). The `Function` global is kept out of engine code,
@@ -159,7 +167,7 @@ function dataDescriptor(source, key, path) {
 
 // The empty copy of the object or array `value` and the keys to fill it with, once `value` is known to be plain at this level.
 // Adopted (see `adopt` below), `value` is its own copy: the same checks of its prototype and keys, then `value` itself, unfilled.
-function shellOf(value, path, ownRealm, nullPrototype, adopt) {
+function shellOf(value, path, ownRealm, nullPrototype, adopt, madeHere) {
   const proto = Object.getPrototypeOf(value);
   if (proto === null && !nullPrototype) {
     throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an object with no prototype cannot be proven to be of this realm, so it is not plain data here', path);
@@ -179,8 +187,9 @@ function shellOf(value, path, ownRealm, nullPrototype, adopt) {
   }
   if (keys.some((key) => typeof key === 'symbol')) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'a symbol key is not plain data', path);
   if (proto !== null && !isObjectPrototype(proto)) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an object that is not a plain object is not plain data', path);
-  // An adopted object was made by its maker as {} or Object.create(null) and has no internal slot to probe for.
-  const brand = adopt ? undefined : exoticBrand(value);
+  // An adopted object was made by its maker as {} or Object.create(null), and one under a frozen copy made here was made here (MADE
+  // HERE above): neither has an internal slot to probe for.
+  const brand = adopt || madeHere ? undefined : exoticBrand(value);
   if (brand !== undefined) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, `${brand} is not plain data, whatever its prototype`, path);
   return { copy: adopt ? value : proto === null ? Object.create(null) : {}, keys, isArray: false };
 }
@@ -233,11 +242,12 @@ function clonePlain(value, options) {
     }
     if (ancestors.has(item)) throw refuse(SUPPORT_CODES.CYCLE, 'the value contains itself', path);
     if (stack.length >= maxDepth) throw refuse(SUPPORT_CODES.TOO_DEEP, `objects and arrays nest more than ${maxDepth} deep`, path);
-    const shell = shellOf(item, path, ownRealm, nullPrototype, adopt);
+    const shell = shellOf(item, path, ownRealm, nullPrototype, adopt, madeHere);
     stack.push({ source: item, copy: shell.copy, keys: shell.keys, isArray: shell.isArray, next: 0 });
     ancestors.add(item);
     return shell.copy;
   };
+  const madeHere = value !== null && typeof value === 'object' && MADE_FROZEN.has(value);
   const root = enter(value);
   while (stack.length) {
     const frame = stack[stack.length - 1];
@@ -267,6 +277,17 @@ function clonePlain(value, options) {
     }
     // A leaf is done at once; an object or array keeps its key on `path` until its own frame is filled.
     if (stack.length === depth) path.pop();
+  }
+  if (freeze && root !== null && typeof root === 'object' && !isBytes(root)) {
+    MADE_FROZEN.add(root);
+    // An object's own members, not a list's entries: an input is an object of a few members, and a list of many would cost an
+    // entry each.
+    if (!Array.isArray(root)) {
+      for (const key of Object.keys(root)) {
+        const member = root[key];
+        if (member !== null && typeof member === 'object' && !isBytes(member)) MADE_FROZEN.add(member);
+      }
+    }
   }
   return root;
 }
