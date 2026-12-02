@@ -31,6 +31,75 @@ test('the declared form settlement is made only from a handed-in contract that h
   assert.deepEqual(Object.keys(made).sort(), ['publishDeclaredFormTable', 'reconcileDeclaredForm']);
 });
 
+// What the factory reads it reads ONCE, when it is called: a null contract, a member whose getter throws or answers null is one
+// typed PORT_MISSING naming that member, before the other member is ever called; and a contract whose getters answer once and then
+// null settles and publishes exactly as a stable one, so nothing read later can split a form's write from its table's publish.
+test('the declared form settlement reads its contract once: null, a throwing getter and a getter that answers once', async () => {
+  const { createFormLayoutSettlement } = require('../../engine/features/forms/form-layout-reconcile.js');
+  const made = () => {
+    const calls = [];
+    const runManagedFeature = async (args, reclaim) => { calls.push(['runManagedFeature', Object.keys(args).sort(), reclaim]); return { group: null, result: { noop: true } }; };
+    const publishManagedScope = async (options) => { calls.push(['publishManagedScope', options.path, options.scope]); return { sent: true, withheld: false, confirmed: true }; };
+    return { calls, runManagedFeature, publishManagedScope };
+  };
+  const refused = (contract, member) => assert.throws(() => createFormLayoutSettlement(contract),
+    (e) => e instanceof TypeError && e.code === 'PORT_MISSING' && e.ports.includes(member) && /createFormLayoutSettlement/.test(e.message));
+  refused(null, 'runManagedFeature');
+  refused(null, 'publishManagedScope');
+  for (const member of ['runManagedFeature', 'publishManagedScope']) {
+    const m = made();
+    const other = member === 'runManagedFeature' ? 'publishManagedScope' : 'runManagedFeature';
+    refused({ [other]: m[other], get [member]() { throw new Error('the host read failed'); } }, member);
+    refused({ [other]: m[other], [member]: null }, member);
+    assert.deepEqual(m.calls, [], `${member}: nothing was called`);
+  }
+
+  const settle = async (contract, m) => {
+    const s = createFormLayoutSettlement(contract);
+    const store = { readGroup: () => ({}), snapshot: () => ({ envelope: { appUniqueName: 'new_formprobe', environmentFingerprint: 'f' }, units: () => [] }) };
+    const input = { form: { entity: 'new_ticket', type: 'Main', name: 'Main', reconcile: 'declared', tabs: [] }, spec: {}, def: { entityLogicalName: 'new_ticket' }, sdk: {} };
+    const settled = await s.reconcileDeclaredForm(input, { halt: (phase, label, code) => new Error(code), ensureMembership: async () => {}, store });
+    const published = await s.publishDeclaredFormTable({ store, sdk: { dataverse: {} }, table: 'new_ticket' });
+    return { settled, published, calls: m.calls };
+  };
+  const stable = made();
+  const expected = await settle({ runManagedFeature: stable.runManagedFeature, publishManagedScope: stable.publishManagedScope }, stable);
+  assert.deepEqual(expected.calls.map(([name]) => name), ['runManagedFeature', 'publishManagedScope']);
+  const m = made();
+  const reads = { runManagedFeature: 0, publishManagedScope: 0 };
+  const onceContract = {
+    get runManagedFeature() { return reads.runManagedFeature++ === 0 ? m.runManagedFeature : null; },
+    get publishManagedScope() { return reads.publishManagedScope++ === 0 ? m.publishManagedScope : null; },
+  };
+  assert.deepEqual(await settle(onceContract, m), expected);
+  assert.deepEqual(reads, { runManagedFeature: 1, publishManagedScope: 1 });
+});
+
+// The old path's call surface is the one it had before the module moved: every export keeps its kind, `.length`, name and
+// constructibility, as recorded by script from scripts/lib/form-layout-reconcile.js before the split (an async function stays
+// non-constructible; an ordinary one stays constructible), in the same order.
+test('every export of the old path keeps the shape it had before the move', () => {
+  const fn = (length, name, constructible) => ({ typeof: 'function', length, name, constructible });
+  const RECORDED = {
+    FAMILY: { typeof: 'string' }, PROOF_SCHEMA: { typeof: 'string' },
+    isDeclaredForm: fn(1, 'isDeclaredForm', true), formLayoutKey: fn(1, 'formLayoutKey', true), formCatalogIntent: fn(1, 'formCatalogIntent', true),
+    declaredOptions: fn(1, 'declaredOptions', true), declaredLayoutOf: fn(2, 'declaredLayoutOf', true), packDeclaredLayout: fn(1, 'packDeclaredLayout', true),
+    declaredSlotRows: fn(2, 'declaredSlotRows', true), formProjection: fn(1, 'formProjection', true), projectFormComposite: fn(1, 'projectFormComposite', true),
+    proveFormComposite: fn(2, 'proveFormComposite', true), planDeclaredFormLayout: fn(1, 'planDeclaredFormLayout', true), declaredHostsOf: fn(2, 'declaredHostsOf', true),
+    reconcileDeclaredForm: fn(1, 'reconcileDeclaredForm', false), publishDeclaredFormTable: fn(0, 'publishDeclaredFormTable', false),
+    verifyDeclaredForm: fn(0, 'verifyDeclaredForm', true), hydrateDeclaredForm: fn(1, 'hydrateDeclaredForm', true),
+  };
+  const shapeOf = (v) => {
+    if (typeof v !== 'function') return { typeof: typeof v };
+    let constructible = true;
+    try { Reflect.construct(String, [], v); } catch { constructible = false; }
+    return { typeof: 'function', length: v.length, name: v.name, constructible };
+  };
+  const lib = require('../lib/form-layout-reconcile.js');
+  assert.deepEqual(Object.fromEntries(Object.entries(lib).map(([k, v]) => [k, shapeOf(v)])), RECORDED);
+  assert.deepEqual(Object.keys(lib), Object.keys(RECORDED));
+});
+
 // The same declared form scenarios over in-memory ports only (engine/tests/helpers/form-layout-vectors.js: a new form, its publish,
 // a rerun, an edit, the refusals and missing ports, the adoption approval, a lost answer and its recovery, a refused publish) on
 // the Node binding over the library's one contract instance, and on the engine's own settlement handed the engine's own contract in
