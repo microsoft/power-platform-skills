@@ -10,9 +10,9 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
-const { createWorkflowDrive } = require('../lib/process-flows/workflow-drive.js');
-const { createRuleSettlement } = require('../lib/process-flows/rule-settlement.js');
-const { createBpfSettlement } = require('../lib/process-flows/bpf-settlement.js');
+const { createWorkflowDrive } = require('../../engine/features/process-flows/workflow-drive.js');
+const { createRuleSettlement } = require('../../engine/features/process-flows/rule-settlement.js');
+const { createBpfSettlement } = require('../../engine/features/process-flows/bpf-settlement.js');
 
 // Every hand-in member, each a spy that fails the test if the factory calls it: refusing a host must do nothing at all.
 function fullHost(calls) {

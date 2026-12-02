@@ -14,7 +14,7 @@ const {
   wholeBodyErrors,
   EDIT_REFUSED_REMEDY,
   PROOF_SCHEMA,
-} = require('./process-flows/bpf-settlement.js');
+} = require('../../engine/features/process-flows/bpf-settlement.js');
 
 const { settleDeclaredBpf } = createBpfSettlement({
   contract: require('./managed-feature-contract.js'),

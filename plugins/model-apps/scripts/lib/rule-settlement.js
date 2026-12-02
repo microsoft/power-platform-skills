@@ -16,7 +16,7 @@ const {
   wholeBodyErrors,
   EDIT_REFUSED_REMEDY,
   PROOF_SCHEMA,
-} = require('./process-flows/rule-settlement.js');
+} = require('../../engine/features/process-flows/rule-settlement.js');
 const { parseUrlFacts } = require('./contract-host.js');
 
 const { settleDeclaredRule, isAvailabilityRefusal } = createRuleSettlement({

@@ -41,17 +41,17 @@
 //
 // Nothing here publishes: a business rule has no PublishXml scope (its activation is the state change above).
 
-const { canonicalJson, intentSha256, normalizeGuid, isApproved } = require('../../../engine/contract/declared-reconcile.js');
-const { identityFor } = require('../../../engine/contract/creates-catalog.js');
-const { CODES, rootCreateAcknowledged } = require('../../../engine/managed/binding-facts.js');
-const { HTTP_SEND_HISTORY } = require('../../../engine/transport/http-client.js');
+const { canonicalJson, intentSha256, normalizeGuid, isApproved } = require('../../contract/declared-reconcile.js');
+const { identityFor } = require('../../contract/creates-catalog.js');
+const { CODES, rootCreateAcknowledged } = require('../../managed/binding-facts.js');
+const { HTTP_SEND_HISTORY } = require('../../transport/http-client.js');
 const { takeUnbound, createCopyGuard, answeredRefusal, causeChain, leavesOutcomeOpen, isTypedFinal, coded, completionBytesFor, completionWithin, HASH_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
-const { privateDraft } = require('../../../engine/features/process-flows/workflow-reclaim-workspace.js');
-const { markFreshTable, isFreshTableReadLag } = require('../../../engine/transport/retry-policy.js');
-const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../../engine/contract/app-spec.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
-const { businessRuleFilter } = require('../../../engine/features/process-flows/business-rule-filter.js');
-const { LOGICS, lc, isDeclaredRule, ruleKey, ruleShapeErrors, validateDeclaredRule } = require('../../../engine/contract/rule-settlement.js');
+const { privateDraft } = require('./workflow-reclaim-workspace.js');
+const { markFreshTable, isFreshTableReadLag } = require('../../transport/retry-policy.js');
+const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../contract/app-spec.js');
+const { takePorts } = require('../../support/required-ports.js');
+const { businessRuleFilter } = require('./business-rule-filter.js');
+const { LOGICS, lc, isDeclaredRule, ruleKey, ruleShapeErrors, validateDeclaredRule } = require('../../contract/rule-settlement.js');
 
 // `valueWorkflowType` in SDK terms: the platform's WorkflowAttributeType as a numeric string. Moved here from
 // sdk-build so the one compiler owns it. A condition literal keeps the type it is sent with (measured: an

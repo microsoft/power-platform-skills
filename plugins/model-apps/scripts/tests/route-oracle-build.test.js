@@ -607,7 +607,7 @@ test('the producers no command reaches stay unreachable — a unit that turns wo
   for (const dir of ['scripts', 'engine', 'hooks']) walk(path.join(PLUGIN, dir));
   const lines = (re) => files.flatMap((f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).map((text, i) => ({ at: `${path.relative(PLUGIN, f).replace(/\\/g, '/')}:${i + 1}`, text })).filter((l) => re.test(l.text) && !/^\s*(\/\/|\*)/.test(l.text)));
   // Settlement reads the switch only as opts.workflowConditionalEdits === true, and its only callers pass `opts: {}`.
-  assert.deepEqual(lines(/opts\.workflowConditionalEdits/).map((l) => l.at.replace(/:\d+$/, '')), ['scripts/lib/process-flows/bpf-settlement.js', 'scripts/lib/process-flows/rule-settlement.js']);
+  assert.deepEqual(lines(/opts\.workflowConditionalEdits/).map((l) => l.at.replace(/:\d+$/, '')), ['engine/features/process-flows/bpf-settlement.js', 'engine/features/process-flows/rule-settlement.js']);
   assert.equal(lines(/workflowConditionalEdits\s*(:\s*true|=[^=])/).length, 0, 'nothing turns the switch on');
   const callers = lines(/await settleDeclared(Rule|Bpf)\(\{/);
   // The two callers are the build writer's rules and flows phases (lib/build-writer/), each read in its own file.

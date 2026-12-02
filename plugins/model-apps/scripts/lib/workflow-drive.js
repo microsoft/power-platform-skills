@@ -25,7 +25,7 @@ const {
   STATE_BODY,
   ACTIVE,
   DRAFT,
-} = require('./process-flows/workflow-drive.js');
+} = require('../../engine/features/process-flows/workflow-drive.js');
 const { parseUrlFacts } = require('./contract-host.js');
 
 const { createWorkflowDriver } = createWorkflowDrive({

@@ -45,22 +45,22 @@
 //
 // Nothing here publishes: activating a flow is a state change, not PublishXml.
 
-const { intentSha256, normalizeGuid, isApproved } = require('../../../engine/contract/declared-reconcile.js');
-const { identityFor, reserveChildren } = require('../../../engine/contract/creates-catalog.js');
-const { CODES, rootCreateAcknowledged } = require('../../../engine/managed/binding-facts.js');
+const { intentSha256, normalizeGuid, isApproved } = require('../../contract/declared-reconcile.js');
+const { identityFor, reserveChildren } = require('../../contract/creates-catalog.js');
+const { CODES, rootCreateAcknowledged } = require('../../managed/binding-facts.js');
 const { takeUnbound, createCopyGuard, answeredRefusal, coded, completionBytesFor, completionWithin, HASH_BOUND, NAME_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
-const { privateDraft } = require('../../../engine/features/process-flows/workflow-reclaim-workspace.js');
-const { markFreshTable, isFreshTableReadLag } = require('../../../engine/transport/retry-policy.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
-const { bpfDef, bpfFilter, bpfBackingFilter } = require('../../../engine/features/process-flows/bpf-def.js');
-const { bpfUniqueName } = require('../../../engine/contract/app-spec.js');
+const { privateDraft } = require('./workflow-reclaim-workspace.js');
+const { markFreshTable, isFreshTableReadLag } = require('../../transport/retry-policy.js');
+const { takePorts } = require('../../support/required-ports.js');
+const { bpfDef, bpfFilter, bpfBackingFilter } = require('./bpf-def.js');
+const { bpfUniqueName } = require('../../contract/app-spec.js');
 
 const FAMILY = 'bpf';
 const ROOT_KIND = 'bpf';
 const ARTIFACT = 'bpf';
 const PROOF_SCHEMA = 'bpf/declared-1';
 const DEFAULT_ORDER = 100;
-const { lc, tableOf, nonempty, validateDeclaredBpf } = require('../../../engine/contract/bpf-settlement.js');
+const { lc, tableOf, nonempty, validateDeclaredBpf } = require('../../contract/bpf-settlement.js');
 // The PATCH body the SDK sends for a Draft flow's push is these fields of the prepared record, when defined (measured
 // with the vendored bundle: GET workflows(<id>)?$select=…, then PATCH workflows(<id>) with exactly these keys).
 const PATCH_FIELDS = ['xaml', 'name', 'description', 'processorder'];

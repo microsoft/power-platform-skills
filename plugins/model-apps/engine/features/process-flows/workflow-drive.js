@@ -23,16 +23,16 @@
 // Pure: the contract and effect context are handed in once (createWorkflowDrive), as the host's single instances (their
 // halt-once memory and pins are per instance), with a URL parser; the library binding hands in the Node route's.
 
-const { normalizeGuid } = require('../../../engine/contract/declared-reconcile.js');
-const { editSwitchRequired, existingRowDispatches, WORKFLOW_EFFECT_FULFILLED } = require('../../../engine/managed/managed-feature-contract.js');
-const { CODES, COMPLETION_MAX_BYTES } = require('../../../engine/managed/binding-facts.js');
-const { hasUnsyncedEdits } = require('../../../engine/support/unsynced-edits.js');
-const { mayHaveWritten } = require('../../../engine/support/push-facts.js');
-const { utf8ByteLength } = require('../../../engine/support/utf8.js');
-const { takePorts, PORT_MISSING } = require('../../../engine/support/required-ports.js');
+const { normalizeGuid } = require('../../contract/declared-reconcile.js');
+const { editSwitchRequired, existingRowDispatches, WORKFLOW_EFFECT_FULFILLED } = require('../../managed/managed-feature-contract.js');
+const { CODES, COMPLETION_MAX_BYTES } = require('../../managed/binding-facts.js');
+const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
+const { mayHaveWritten } = require('../../support/push-facts.js');
+const { utf8ByteLength } = require('../../support/utf8.js');
+const { takePorts, PORT_MISSING } = require('../../support/required-ports.js');
 
-const { ACTIVE, DRAFT } = require('../../../engine/contract/workflow-states.js');
-const { bindWorkflowPort, workflowPortBound } = require('../../../engine/managed/workflow-port-bind.js');
+const { ACTIVE, DRAFT } = require('../../contract/workflow-states.js');
+const { bindWorkflowPort, workflowPortBound } = require('../../managed/workflow-port-bind.js');
 // The state-only body of each workflow state. The effect gate accepts exactly these pairs for a state effect.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/workflow#statecode-choicesoptions
 // The keyed store the lifecycle hands a claimed apply: frozen, each member bound to this attempt (engine/build/managed-lifecycle.js).
