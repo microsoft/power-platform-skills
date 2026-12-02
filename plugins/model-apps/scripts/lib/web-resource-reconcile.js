@@ -12,7 +12,7 @@ const {
   planWebResourceUpdate,
   applyWebResourceUpdate,
   settleWebResourceReceipt,
-} = require('./web-resource-reconcile-core.js');
+} = require('../../engine/features/web-resources/web-resource-reconcile.js');
 
 // One object literal of names, in the order the module had before it was split (Node finds a CommonJS module's named exports for an
 // ESM `import { name }` only in that shape).

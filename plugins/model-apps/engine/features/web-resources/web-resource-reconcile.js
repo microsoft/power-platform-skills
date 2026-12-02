@@ -41,13 +41,13 @@
 // two contents are compared by bytesEqual (Buffer#equals). The answers and the requests are the ones the Buffer version gave
 // (scripts/tests/web-resource-golden.test.js pins every one).
 
-const { sha256 } = require('../../engine/support/hash.js');
-const { decodeBase64 } = require('../../engine/support/base64.js');
-const { encodeUtf8 } = require('../../engine/support/utf8.js');
-const { bytesView, bytesEqual } = require('../../engine/support/bytes.js');
-const { odataLit } = require('../../engine/contract/odata.js');
-const { collectionRows } = require('../../engine/managed/app-components.js');
-const { runManagedCreate } = require('../../engine/managed/create.js');
+const { sha256 } = require('../../support/hash.js');
+const { decodeBase64 } = require('../../support/base64.js');
+const { encodeUtf8 } = require('../../support/utf8.js');
+const { bytesView, bytesEqual } = require('../../support/bytes.js');
+const { odataLit } = require('../../contract/odata.js');
+const { collectionRows } = require('../../managed/app-components.js');
+const { runManagedCreate } = require('../../managed/create.js');
 const {
   emptyResult,
   operation,
@@ -57,7 +57,7 @@ const {
   bindingRecord,
   driftVerdict,
   normalizeGuid,
-} = require('../../engine/contract/declared-reconcile.js');
+} = require('../../contract/declared-reconcile.js');
 
 const KIND = 'web-resource';
 // Solution component type of a web resource: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/solutioncomponent

@@ -1,4 +1,14 @@
 {
+  "moves": [
+    [
+      "scripts/lib/web-resource-reconcile-core.js",
+      "engine/features/web-resources/web-resource-reconcile.js"
+    ],
+    [
+      "scripts/lib/web-resource-content-core.js",
+      "engine/features/web-resources/web-resource-content.js"
+    ]
+  ],
   "splits": {
     "scripts/lib/web-resource-reconcile.js": [
       "scripts/lib/web-resource-reconcile.js",

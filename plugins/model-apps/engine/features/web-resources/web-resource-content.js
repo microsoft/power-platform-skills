@@ -6,10 +6,10 @@
 // UTF-8, as fs.readFileSync(file, 'utf8') did), and bytes are made and compared with the engine's helpers: decodeBase64 is
 // Buffer.from(text, 'base64') exactly, encodeUtf8 is Buffer.from(text, 'utf8') (a lone surrogate is U+FFFD) and bytesEqual is
 // Buffer#equals. scripts/tests/web-resource-golden.test.js pins every answer to the ones the Buffer version gave.
-const { takePorts } = require('../../engine/support/required-ports.js');
-const { decodeBase64 } = require('../../engine/support/base64.js');
-const { encodeUtf8 } = require('../../engine/support/utf8.js');
-const { bytesEqual } = require('../../engine/support/bytes.js');
+const { takePorts } = require('../../support/required-ports.js');
+const { decodeBase64 } = require('../../support/base64.js');
+const { encodeUtf8 } = require('../../support/utf8.js');
+const { bytesEqual } = require('../../support/bytes.js');
 
 /**
  * @param {{ files: { appSource(appDir: string, rel: string): string, readText(file: string): string } }} ports

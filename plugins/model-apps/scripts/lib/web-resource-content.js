@@ -4,7 +4,7 @@
 // file hands it the Node `files` key (a `contentPath` is confined by the app-source resolver and read with fs.readFileSync(file,
 // 'utf8'), the same two calls as before), so every caller keeps the API it had. What is compared, and why, is said there.
 const { filesPort } = require('../host/node/ports/files.js');
-const { createWebResourceContent } = require('./web-resource-content-core.js');
+const { createWebResourceContent } = require('../../engine/features/web-resources/web-resource-content.js');
 
 const { webResourceOpts, webResourceContentState } = createWebResourceContent({ files: filesPort() });
 
