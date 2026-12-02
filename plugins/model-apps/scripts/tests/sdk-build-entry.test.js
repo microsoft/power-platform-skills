@@ -436,10 +436,16 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     'scripts/lib/genpage-compiler-identity.js', 'engine/features/pages/compiler-identity.js', 'engine/ports/writer.js',
     'engine/ports/leases.js', 'engine/features/commands/command-state-transport.js', 'scripts/lib/creates-passthrough.js',
     'engine/contract/operation-inputs.js']);
+  // Exempt too, by name, since the app component limit's logic moved into the engine (engine/features/app/app-component-scope.js): the
+  // Node ports and engine support its library binding (lib/app-component-scope.js) now loads first, when the page backend's module loads
+  // it. They were loaded later, by other modules; the limit's binding, the backend and every other module keep their places.
+  const LOADED_BY_THE_APP_LIMIT = new Set(['scripts/host/node/ports/hostBytes.js', 'scripts/host/node/url.js', 'engine/support/required-ports.js',
+    'engine/support/utf8.js', 'engine/support/errors.js', 'engine/support/bytes.js']);
   const orders = await loadOrders();
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {
-    const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name) && !MOVED_WITH_THE_TAIL.has(name));
+    const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name) && !MOVED_WITH_THE_TAIL.has(name)
+      && !LOADED_BY_THE_APP_LIMIT.has(name));
     const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
     assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);
     const at = (name) => names.indexOf(name);
