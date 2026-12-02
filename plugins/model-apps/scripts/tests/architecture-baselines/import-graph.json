@@ -256,6 +256,8 @@
       "engine/features/views/default-view-holds.js": 0,
       "engine/features/views/quick-find.js": 0,
       "engine/features/views/view-def.js": 0,
+      "engine/features/web-resources/web-resource-content.js": 0,
+      "engine/features/web-resources/web-resource-reconcile.js": 0,
       "engine/gates/barrier-changes.js": 0,
       "engine/gates/build-dispatch.js": 0,
       "engine/gates/build-operations.js": 0,
