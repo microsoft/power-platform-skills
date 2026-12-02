@@ -7,26 +7,26 @@ const {
   formIdentityKey,
   formLayoutNames,
   subgridRelationshipName,
-} = require('../../../engine/contract/app-spec.js');
-const { isDeclaredFormOn, isOwnCustomTable, selectDefaultForm } = require('../../../engine/contract/form-order.js');
-const { requireSuccessfulPush } = require('../../../engine/features/tables/entity-provision.js');
+} = require('../../contract/app-spec.js');
+const { isDeclaredFormOn, isOwnCustomTable, selectDefaultForm } = require('../../contract/form-order.js');
+const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
-const { compileFormIntent, quickViewCellIntent } = require('../../../engine/features/forms/artifact-intent.js');
-const { placementOf, resolvePlacement } = require('../../../engine/contract/form-subgrid-placement.js');
-const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
-const { refusal } = require('../../../engine/transport/retry-policy.js');
+const { compileFormIntent, quickViewCellIntent } = require('../../features/forms/artifact-intent.js');
+const { placementOf, resolvePlacement } = require('../../contract/form-subgrid-placement.js');
+const { ensureSolutionComponent } = require('../../managed/membership.js');
+const { refusal } = require('../../transport/retry-policy.js');
 // isDeclaredFormOn, and the forms the build's default-form promotion and Main Form Set order may write (formOrderForms and
 // formOrderSpecOf: the spec without its declared forms), come from engine/contract/form-order.js: verify reads the same rule.
 // The declared form's reconcile is made over the host's one managed feature contract, so it is handed (callInputs.defaults.formSettlement,
 // engine/ports/writer.js WRITER_DEFAULTS); what it shares with verify and the catalog is stateless and read from its engine home.
-const { declaredHostsOf, formLayoutKey, formCatalogIntent } = require('../../../engine/features/forms/form-layout-reconcile.js');
-const { boundRunner } = require('../../../engine/managed/bound-runner.js');
+const { declaredHostsOf, formLayoutKey, formCatalogIntent } = require('../../features/forms/form-layout-reconcile.js');
+const { boundRunner } = require('../../managed/bound-runner.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
-const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
-const { resolveExistingFormId } = require('../../../engine/features/forms/form-lookup.js');
-const { FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, storeIncarnations } = require('../../../engine/build/writer/common.js');
-const { subgridLabel, subgridViewId } = require('../../../engine/build/writer/view-defs.js');
+const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
+const { resolveExistingFormId } = require('../../features/forms/form-lookup.js');
+const { FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, storeIncarnations } = require('./common.js');
+const { subgridLabel, subgridViewId } = require('./view-defs.js');
 
 // The forms phase.
 async function formsPhase(callInputs, attemptState) {
@@ -118,7 +118,7 @@ async function formsPhase(callInputs, attemptState) {
         // Required here, not at the top: the catalog pulls in the stable-identity modules, which a build with no declared
         // form must not load (tests/creates-port.test.js walks the require graph of a default build).
         if (!formCatalog) {
-          const { createIntentCatalog } = require('../../../engine/contract/creates-catalog.js');
+          const { createIntentCatalog } = require('../../contract/creates-catalog.js');
           formCatalog = createIntentCatalog(declaredDefs.map((x) => formCatalogIntent(x.f, { solution: sol && sol.uniqueName })), { incarnations: storeIncarnations(bindingGroups && bindingGroups.store) });
         }
         const out = await reconcileDeclaredForm({
