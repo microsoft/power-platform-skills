@@ -144,6 +144,8 @@ const SETTINGS_NEVER_LOADS = Object.freeze([
   'scripts/lib/app-spec.js', 'engine/contract/app-spec.js', 'engine/contract/app-spec-host.js', 'engine/native-views.js',
   'engine/read/prior-snapshot.js', 'engine/read/prior-spec.js', 'engine/read/staging-publish.js', 'engine/managed/app-components.js',
   'engine/gates/session-root.js', 'engine/ports/records.js', 'engine/ports/storage.js', 'engine/ports/staging.js', 'engine/ports/sources.js',
+  // The reconcile contracts a spec's feature detection asks (contract/spec-features.js loads them at its first look at a spec).
+  'engine/contract/view-reconcile.js', 'engine/contract/chart-reconcile.js', 'engine/contract/command-reconcile.js', 'engine/contract/reconcile-common.js',
 ]);
 // The Node ports the settings run takes (host/solution-settings-node.js): its scratch folder and the UTF-8 decoder of the engine's
 // owned inputs. Any other file under scripts/host/node/ports/ is a port the run never takes.
