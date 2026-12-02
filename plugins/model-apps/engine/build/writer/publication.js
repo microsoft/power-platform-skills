@@ -2,11 +2,11 @@
 // Publishing the tables and the app a build saved, and what a halted attempt still owes of it.
 // Moved from lib/sdk-build.js unchanged.
 
-const { makeRunner, reportPartialPush } = require('../../../engine/features/tables/entity-provision.js');
-const { publishTablesXml, readSavedNotPublished, describeSavedNotPublished } = require('../../../engine/managed/table-publish.js');
-const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, lockRefusalText } = require('../../../engine/transport/retry-policy.js');
-const { serviceAnswerText, withCheckedDisplay } = require('../../../engine/contract/command-state-contract.js');
-const { BuildHalt } = require('../../../engine/build/writer/common.js');
+const { makeRunner, reportPartialPush } = require('../../features/tables/entity-provision.js');
+const { publishTablesXml, readSavedNotPublished, describeSavedNotPublished } = require('../../managed/table-publish.js');
+const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, lockRefusalText } = require('../../transport/retry-policy.js');
+const { serviceAnswerText, withCheckedDisplay } = require('../../contract/command-state-contract.js');
+const { BuildHalt } = require('./common.js');
 
 // Publish `entityTargets` (one artifact per table, `[type, id]`) and then the app, in ONE PublishXml
 // envelope when the SDK offers `publishArtifacts`. MEASURED by the SDK: a PublishXml costs ~2-2.5 s
@@ -67,7 +67,7 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
   // (engine/managed/publish-answer.js publishAnswerProvesPublication: submitted, verified, unverifiable). `published` also passes `none`,
   // `notApplicable` (a result the real SDK gives with no request sent) and any unknown kind (which proves nothing either way), and stays
   // as it is for appPublished.
-  const { publishAnswerProvesPublication: proves } = require('../../../engine/managed/publish-answer.js');
+  const { publishAnswerProvesPublication: proves } = require('../../managed/publish-answer.js');
   const failed = [];
   const publishedTargets = [];
   const all = appTarget ? [...entityTargets, appTarget] : entityTargets;
@@ -194,7 +194,7 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
   const lc = (value) => String(value || '').toLowerCase();
   const names = (answer, table) => {
     if (!table || !answer || !answer.publishScope) return false;
-    const { publishAnswerProvesPublication: proves } = require('../../../engine/managed/publish-answer.js');
+    const { publishAnswerProvesPublication: proves } = require('../../managed/publish-answer.js');
     return proves(answer) && answer.publishScope.envelope === 'entity' && lc(answer.publishScope.entityLogicalName) === lc(table);
   };
   const sayRefusal = (outcome) => serviceAnswerText({ problem: 'publish-refused', ...((outcome && outcome.facts) || {}) });

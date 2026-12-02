@@ -19,6 +19,14 @@
     [
       "scripts/lib/form-caption-sharing.js",
       "engine/managed/form-caption-sharing.js"
+    ],
+    [
+      "scripts/lib/build-writer/publication.js",
+      "engine/build/writer/publication.js"
+    ],
+    [
+      "scripts/lib/build-writer/run-publish-app.js",
+      "engine/build/writer/run-publish-app.js"
     ]
   ],
   "splits": {
