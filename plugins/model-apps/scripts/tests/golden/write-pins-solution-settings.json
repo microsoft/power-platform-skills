@@ -167,7 +167,7 @@
     "files": {},
     "requests": [
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/StageSolution",
         "headers": {
@@ -180,7 +180,7 @@
         "body": "{\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\"}"
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "DELETE",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/stagesolutionuploads(<guid-1>)",
         "headers": {
@@ -192,7 +192,7 @@
         "body": null
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution",
         "headers": {
@@ -222,7 +222,7 @@
     "files": {},
     "requests": [
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/StageSolution",
         "headers": {
@@ -235,7 +235,7 @@
         "body": "{\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\"}"
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "DELETE",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/stagesolutionuploads(<guid-1>)",
         "headers": {
@@ -247,7 +247,7 @@
         "body": null
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution",
         "headers": {
@@ -260,7 +260,7 @@
         "body": "{\"OverwriteUnmanagedCustomizations\":false,\"PublishWorkflows\":false,\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\",\"ImportJobId\":\"<guid-2>\",\"ComponentParameters\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.environmentvariablevalue\",\"schemaname\":\"new_Url\",\"value\":\"https://fabrikam.example.org/b\"},{\"@odata.type\":\"Microsoft.Dynamics.CRM.connectionreference\",\"connectionreferencelogicalname\":\"new_Dataverse\",\"connectionid\":\"00000000000000000000000000000009\",\"connectorid\":\"/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps\"}]}"
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.2/importjobs(<guid-2>)?$select=data",
         "headers": {
@@ -289,7 +289,7 @@
     "files": {},
     "requests": [
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/StageSolution",
         "headers": {
@@ -302,7 +302,7 @@
         "body": "{\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\"}"
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "DELETE",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/stagesolutionuploads(<guid-1>)",
         "headers": {
@@ -314,7 +314,7 @@
         "body": null
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution",
         "headers": {
@@ -327,7 +327,7 @@
         "body": "{\"OverwriteUnmanagedCustomizations\":false,\"PublishWorkflows\":false,\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\",\"ImportJobId\":\"<guid-2>\",\"ComponentParameters\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.environmentvariablevalue\",\"schemaname\":\"new_Url\",\"value\":\"https://fabrikam.example.org/b\"},{\"@odata.type\":\"Microsoft.Dynamics.CRM.connectionreference\",\"connectionreferencelogicalname\":\"new_Dataverse\",\"connectionid\":\"00000000000000000000000000000009\",\"connectorid\":\"/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps\"}]}"
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.2/importjobs(<guid-2>)?$select=data",
         "headers": {
@@ -404,7 +404,7 @@
     "files": {},
     "requests": [
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/StageSolution",
         "headers": {
@@ -417,7 +417,7 @@
         "body": "{\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\"}"
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "DELETE",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/stagesolutionuploads(<guid-1>)",
         "headers": {
@@ -429,7 +429,7 @@
         "body": null
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution",
         "headers": {
@@ -442,7 +442,7 @@
         "body": "{\"OverwriteUnmanagedCustomizations\":false,\"PublishWorkflows\":false,\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\",\"ImportJobId\":\"<guid-2>\",\"ComponentParameters\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.environmentvariablevalue\",\"schemaname\":\"new_Url\",\"value\":\"https://fabrikam.example.org/b\"},{\"@odata.type\":\"Microsoft.Dynamics.CRM.connectionreference\",\"connectionreferencelogicalname\":\"new_Dataverse\",\"connectionid\":\"00000000000000000000000000000009\",\"connectorid\":\"/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps\"}]}"
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.2/importjobs(<guid-2>)?$select=importjobid",
         "headers": {
@@ -454,7 +454,20 @@
         "body": null
       },
       {
-        "via": "client",
+        "via": "socket",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"OverwriteUnmanagedCustomizations\":false,\"PublishWorkflows\":false,\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\",\"ImportJobId\":\"<guid-3>\",\"ComponentParameters\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.environmentvariablevalue\",\"schemaname\":\"new_Url\",\"value\":\"https://fabrikam.example.org/b\"},{\"@odata.type\":\"Microsoft.Dynamics.CRM.connectionreference\",\"connectionreferencelogicalname\":\"new_Dataverse\",\"connectionid\":\"00000000000000000000000000000009\",\"connectorid\":\"/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps\"}]}"
+      },
+      {
+        "via": "socket",
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.2/importjobs(<guid-3>)?$select=importjobid",
         "headers": {
@@ -466,7 +479,20 @@
         "body": null
       },
       {
-        "via": "client",
+        "via": "socket",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"OverwriteUnmanagedCustomizations\":false,\"PublishWorkflows\":false,\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\",\"ImportJobId\":\"<guid-4>\",\"ComponentParameters\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.environmentvariablevalue\",\"schemaname\":\"new_Url\",\"value\":\"https://fabrikam.example.org/b\"},{\"@odata.type\":\"Microsoft.Dynamics.CRM.connectionreference\",\"connectionreferencelogicalname\":\"new_Dataverse\",\"connectionid\":\"00000000000000000000000000000009\",\"connectorid\":\"/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps\"}]}"
+      },
+      {
+        "via": "socket",
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.2/importjobs(<guid-4>)?$select=importjobid",
         "headers": {
@@ -478,7 +504,20 @@
         "body": null
       },
       {
-        "via": "client",
+        "via": "socket",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"OverwriteUnmanagedCustomizations\":false,\"PublishWorkflows\":false,\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\",\"ImportJobId\":\"<guid-5>\",\"ComponentParameters\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.environmentvariablevalue\",\"schemaname\":\"new_Url\",\"value\":\"https://fabrikam.example.org/b\"},{\"@odata.type\":\"Microsoft.Dynamics.CRM.connectionreference\",\"connectionreferencelogicalname\":\"new_Dataverse\",\"connectionid\":\"00000000000000000000000000000009\",\"connectorid\":\"/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps\"}]}"
+      },
+      {
+        "via": "socket",
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.2/importjobs(<guid-5>)?$select=importjobid",
         "headers": {
@@ -490,7 +529,20 @@
         "body": null
       },
       {
-        "via": "client",
+        "via": "socket",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"OverwriteUnmanagedCustomizations\":false,\"PublishWorkflows\":false,\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\",\"ImportJobId\":\"<guid-6>\",\"ComponentParameters\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.environmentvariablevalue\",\"schemaname\":\"new_Url\",\"value\":\"https://fabrikam.example.org/b\"},{\"@odata.type\":\"Microsoft.Dynamics.CRM.connectionreference\",\"connectionreferencelogicalname\":\"new_Dataverse\",\"connectionid\":\"00000000000000000000000000000009\",\"connectorid\":\"/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps\"}]}"
+      },
+      {
+        "via": "socket",
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.2/importjobs(<guid-6>)?$select=data",
         "headers": {
@@ -519,7 +571,7 @@
     "files": {},
     "requests": [
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/StageSolution",
         "headers": {
@@ -532,7 +584,7 @@
         "body": "{\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\"}"
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "DELETE",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/stagesolutionuploads(<guid-1>)",
         "headers": {
@@ -544,7 +596,7 @@
         "body": null
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution",
         "headers": {
@@ -557,7 +609,7 @@
         "body": "{\"OverwriteUnmanagedCustomizations\":false,\"PublishWorkflows\":false,\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\",\"ImportJobId\":\"<guid-2>\",\"ComponentParameters\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.environmentvariablevalue\",\"schemaname\":\"new_Url\",\"value\":\"https://fabrikam.example.org/b\"},{\"@odata.type\":\"Microsoft.Dynamics.CRM.connectionreference\",\"connectionreferencelogicalname\":\"new_Dataverse\",\"connectionid\":\"00000000000000000000000000000009\",\"connectorid\":\"/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps\"}]}"
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.2/importjobs(<guid-2>)?$select=importjobid",
         "headers": {
@@ -567,6 +619,19 @@
           "odata-version": "4.0"
         },
         "body": null
+      },
+      {
+        "via": "socket",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"OverwriteUnmanagedCustomizations\":false,\"PublishWorkflows\":false,\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\",\"ImportJobId\":\"<guid-3>\",\"ComponentParameters\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.environmentvariablevalue\",\"schemaname\":\"new_Url\",\"value\":\"https://fabrikam.example.org/b\"},{\"@odata.type\":\"Microsoft.Dynamics.CRM.connectionreference\",\"connectionreferencelogicalname\":\"new_Dataverse\",\"connectionid\":\"00000000000000000000000000000009\",\"connectorid\":\"/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps\"}]}"
       }
     ]
   },
@@ -586,7 +651,7 @@
     "files": {},
     "requests": [
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/StageSolution",
         "headers": {
@@ -599,7 +664,7 @@
         "body": "{\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\"}"
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "DELETE",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/stagesolutionuploads(<guid-1>)",
         "headers": {
@@ -628,7 +693,7 @@
     "files": {},
     "requests": [
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution",
         "headers": {
@@ -652,15 +717,13 @@
       "--out",
       "out/settings.json"
     ],
-    "exit": 0,
-    "stdout": "{\"ok\":true,\"source\":\"sdk\",\"out\":\"<RUN>/out/settings.json\",\"environmentVariables\":0,\"connectionReferences\":0}\n",
-    "stderr": "",
-    "files": {
-      "out/settings.json": "a188f583f12730fd59125ad808b2678056223678cde6f584125dc9a86afeb780"
-    },
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution: The solution ContosoCore does not exist.\",\"code\":\"CONNECTION_ERROR\",\"status\":404}\n",
+    "stderr": "HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution: The solution ContosoCore does not exist.\n",
+    "files": {},
     "requests": [
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution",
         "headers": {
@@ -671,31 +734,6 @@
           "odata-version": "4.0"
         },
         "body": "{\"SolutionName\":\"ContosoCore\",\"Managed\":false}"
-      },
-      {
-        "via": "client",
-        "method": "POST",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/StageSolution",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer dataverse-test-token",
-          "content-type": "application/json; charset=utf-8",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": "{\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\"}"
-      },
-      {
-        "via": "client",
-        "method": "DELETE",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/stagesolutionuploads(<guid-1>)",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer dataverse-test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
       }
     ]
   },
@@ -718,7 +756,7 @@
     },
     "requests": [
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution",
         "headers": {
@@ -731,7 +769,7 @@
         "body": "{\"SolutionName\":\"ContosoCore\",\"Managed\":false}"
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/StageSolution",
         "headers": {
@@ -744,7 +782,7 @@
         "body": "{\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\"}"
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "DELETE",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/stagesolutionuploads(<guid-1>)",
         "headers": {
@@ -772,6 +810,63 @@
     "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.\n",
     "files": {},
     "requests": []
+  },
+  "fake/template-no-entries": {
+    "argv": [
+      "template",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore",
+      "--out",
+      "out/settings.json"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"source\":\"sdk\",\"out\":\"<RUN>/out/settings.json\",\"environmentVariables\":0,\"connectionReferences\":0}\n",
+    "stderr": "",
+    "files": {
+      "out/settings.json": "a188f583f12730fd59125ad808b2678056223678cde6f584125dc9a86afeb780"
+    },
+    "requests": [
+      {
+        "via": "socket",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"SolutionName\":\"ContosoCore\",\"Managed\":false}"
+      },
+      {
+        "via": "socket",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/StageSolution",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\"}"
+      },
+      {
+        "via": "socket",
+        "method": "DELETE",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/stagesolutionuploads(<guid-1>)",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
   },
   "fake/template-out-exists": {
     "argv": [
@@ -807,7 +902,7 @@
     },
     "requests": [
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/StageSolution",
         "headers": {
@@ -820,7 +915,7 @@
         "body": "{\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\"}"
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "DELETE",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/stagesolutionuploads(<guid-1>)",
         "headers": {
@@ -851,7 +946,7 @@
     },
     "requests": [
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution",
         "headers": {
@@ -864,7 +959,7 @@
         "body": "{\"SolutionName\":\"ContosoCore\",\"Managed\":false}"
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/StageSolution",
         "headers": {
@@ -877,7 +972,7 @@
         "body": "{\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\"}"
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "DELETE",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/stagesolutionuploads(<guid-1>)",
         "headers": {
@@ -908,7 +1003,7 @@
     },
     "requests": [
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/StageSolution",
         "headers": {
@@ -921,7 +1016,7 @@
         "body": "{\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\"}"
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "DELETE",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/stagesolutionuploads(<guid-1>)",
         "headers": {
@@ -950,7 +1045,7 @@
     "files": {},
     "requests": [
       {
-        "via": "client",
+        "via": "socket",
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/StageSolution",
         "headers": {
@@ -963,7 +1058,7 @@
         "body": "{\"CustomizationFile\":\"UEsDBCBhIHNvbHV0aW9uIHBhY2thZ2U=\"}"
       },
       {
-        "via": "client",
+        "via": "socket",
         "method": "DELETE",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/stagesolutionuploads(<guid-1>)",
         "headers": {

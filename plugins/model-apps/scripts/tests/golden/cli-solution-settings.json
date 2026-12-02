@@ -300,12 +300,10 @@
       "--out",
       "out/settings.json"
     ],
-    "exit": 0,
-    "stdout": "{\"ok\":true,\"source\":\"sdk\",\"out\":\"<RUN>/out/settings.json\",\"environmentVariables\":0,\"connectionReferences\":0}\n",
-    "stderr": "",
-    "files": {
-      "out/settings.json": "a188f583f12730fd59125ad808b2678056223678cde6f584125dc9a86afeb780"
-    }
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution: The solution ContosoCore does not exist.\",\"code\":\"CONNECTION_ERROR\",\"status\":404}\n",
+    "stderr": "HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution: The solution ContosoCore does not exist.\n",
+    "files": {}
   },
   "fake/template-force": {
     "argv": [
@@ -339,6 +337,23 @@
     "stdout": "{\"ok\":false,\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.\",\"code\":\"CONNECTION_ERROR\"}\n",
     "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.\n",
     "files": {}
+  },
+  "fake/template-no-entries": {
+    "argv": [
+      "template",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore",
+      "--out",
+      "out/settings.json"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"source\":\"sdk\",\"out\":\"<RUN>/out/settings.json\",\"environmentVariables\":0,\"connectionReferences\":0}\n",
+    "stderr": "",
+    "files": {
+      "out/settings.json": "a188f583f12730fd59125ad808b2678056223678cde6f584125dc9a86afeb780"
+    }
   },
   "fake/template-out-exists": {
     "argv": [

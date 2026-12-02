@@ -256,7 +256,10 @@ function solutionSettings() {
       ['import-missing-package', ['import', '--env', ENV, '--package', 'missing.zip', '--settings', 'missing.json']],
       ['template-no-az', template],
     ]),
-    platform(script, 'fake/template-export-404', template, {}),
+    // The fake's default solution: the export answers a stand-in package whose staging lists no variables and no references, so the
+    // template is written with no entries (the export is answered 200; the 404 is the case below).
+    platform(script, 'fake/template-no-entries', template, {}),
+    platform(script, 'fake/template-export-404', template, { failures: [{ ...DV_FAILURES['404'], pathIncludes: 'ExportSolution', body: { error: { code: '0x80040217', message: 'The solution ContosoCore does not exist.' } } }] }),
     platform(script, 'fake/template-401', template, { failures: [DV_FAILURES['401']] }),
     platform(script, 'fake/template-no-dataverse-token', template, { noDataverseToken: true }),
     ...solutionSettingsRuns(script, template),
