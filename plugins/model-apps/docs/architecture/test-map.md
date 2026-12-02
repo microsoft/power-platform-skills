@@ -19,11 +19,11 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | build | 93 | 22 | 8 | 8 | 15 | 146 |
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
-| engine-core | 46 | 10 | 3 | 1 | 7 | 67 |
+| engine-core | 47 | 10 | 3 | 1 | 7 | 68 |
 | features | 26 | 3 | 0 | 6 | 2 | 37 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
-| hosts | 51 | 2 | 5 | 3 | 12 | 73 |
+| hosts | 51 | 2 | 6 | 3 | 12 | 74 |
 | support | 19 | 4 | 2 | 0 | 3 | 28 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
 
@@ -316,6 +316,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/support-sdk-errors.test.js`
     - `engine/tests/write-ops-bare-v8.test.js`
     - `scripts/tests/app-command-states-bare-v8.test.js`
+    - `scripts/tests/engine-admission-pins.test.js`
     - `scripts/tests/engine-pages-primitives.test.js`
     - `scripts/tests/engine-profile-agreement.test.js`
     - `scripts/tests/engine-profiles.test.js`
@@ -525,6 +526,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/process-socket.test.js`
   - guard
     - `engine/tests/bundle-engine.test.js`
+    - `scripts/tests/memory-budget.test.js`
     - `scripts/tests/transport-entry-socket.test.js`
 - recorded
   - golden
