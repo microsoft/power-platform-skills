@@ -419,7 +419,9 @@ test('the connection inventory\'s refusal brand tells an error it marked from a 
 // states' transport) and the library binding the run's feature state loaded its passthrough through; the page backend's module, which
 // the steps loaded just before the pages part, now comes after every part, with the modules it loads first, and the two of those the
 // pages part requires itself (with the one module the first of them loads first) now come with the part. The backend is still loaded
-// before the barrier, which is still loaded before the command states.
+// before the barrier, which is still loaded before the command states. Since the engine's operations load at their first run, the
+// input contract (engine/contract/operation-inputs.js) is first loaded by the pages part's solution module, which the page backend's
+// module loaded first while the steps lived in the library: it now comes with the part too.
 test('a help, a dry run and an apply load every module they loaded before, in the same order', async () => {
   const { loadOrders, sharedOrder } = require('./helpers/entry-load-order.js');
   const reference = require('./fixtures/entry-load-order.json');
@@ -432,7 +434,8 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     'engine/managed/systemform-inventory.js', 'scripts/lib/page-turn-intent.js', 'engine/features/pages/page-turn-intent.js',
     'scripts/lib/page-turn-store.js', 'engine/features/pages/page-turn-store.js', 'engine/read/genpage-view.js',
     'scripts/lib/genpage-compiler-identity.js', 'engine/features/pages/compiler-identity.js', 'engine/ports/writer.js',
-    'engine/ports/leases.js', 'engine/features/commands/command-state-transport.js', 'scripts/lib/creates-passthrough.js']);
+    'engine/ports/leases.js', 'engine/features/commands/command-state-transport.js', 'scripts/lib/creates-passthrough.js',
+    'engine/contract/operation-inputs.js']);
   const orders = await loadOrders();
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {
