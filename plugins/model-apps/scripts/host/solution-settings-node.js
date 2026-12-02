@@ -395,20 +395,16 @@ function guardOutput(tokens, streams = [process.stdout, process.stderr]) {
 }
 
 module.exports = {
-  ZIP_SIGNATURE,
   inspectPackage,
   readSettingsBytes,
   checkOutTarget,
-  readOnceClient,
   solutionHttpClient,
-  WORK_FOLDER_PREFIX,
   writeNote,
   inWorkFolder,
   templateThroughPac,
   importThroughPac,
   readImportJobFailure,
   recordingTokens,
-  withLeaving,
   settingsPorts,
   guardOutput,
 };
