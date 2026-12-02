@@ -1834,7 +1834,7 @@ async function main() {
     process.exit(1);
   }
   const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
-  const spec = migrateAppSpec(readJsonArg('@' + specPath));
+  let spec = migrateAppSpec(readJsonArg('@' + specPath));
   const workspaceDir = flags.workspace || path.join(path.dirname(specPath), '.maker-workspace');
   const decided = await require('./lib/dashboard-decision-command.js').recordDashboardDecision(argv, { apply: flags.apply === true, workspaceDir, env, appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution && spec.solution.uniqueName, warn: (m) => process.stderr.write(`⚠ ${m}\n`) }); if (decided) return emitResult(decided.ok, decided.ok ? { ok: true, message: decided.message } : new Error(`✗ ${decided.message}`)); // a dashboard key: record it, then stop
   const authorization = authorizationKeys(argv, spec);
@@ -1957,7 +1957,7 @@ async function main() {
   // --acknowledge-quarantined-configuration: the raw quarantine ids, validated against the workspace inside runBuildCommand (under the
   // lease) and never saved: an acknowledgment is good for this invocation only.
   const acknowledgeQuarantined = typeof flags['acknowledge-quarantined-configuration'] === 'string' ? flags['acknowledge-quarantined-configuration'] : undefined;
-  const command = { env, spec, languageCode, changedOnly, workspaceDir, ...(acknowledgeQuarantined !== undefined ? { acknowledgeQuarantined } : {}) };
+  let command = { env, spec, languageCode, changedOnly, workspaceDir, ...(acknowledgeQuarantined !== undefined ? { acknowledgeQuarantined } : {}) };
   // skill_completed telemetry, for an APPLY only: a dry run changes nothing in the environment. Set before the run so a halt thrown out of
   // it (main().catch) is reported too; reportCompletion awaits at most a short WhoAmI and never throws.
   if (opts.apply) {
@@ -1968,10 +1968,19 @@ async function main() {
     };
   }
   // A dry run is admitted by the engine's `app.plan`, whose implementation is still runBuildCommand (its port). Either way runBuildCommand picks the build host (engine/build/host-select.js): an apply runs on the engine's; a dry run or a --preview-push on the plan host.
-  const outcome = opts.apply
-    ? await withAppBuildLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: (m) => process.stderr.write(`⚠ ${m}\n`) },
-      (buildLease) => runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally }))
-    : await planThroughEngine(command, opts);
+  let outcome;
+  if (opts.apply) {
+    outcome = await withAppBuildLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: (m) => process.stderr.write(`⚠ ${m}\n`) },
+      (buildLease) => runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally }));
+  } else {
+    const planning = planThroughEngine(command, opts);
+    // The engine has its own copy of the spec once run() returns (host/engine-node-core.js encodes the request before it does),
+    // and nothing below reads this one: let go of it, so a large spec is not held twice for the whole plan. An async function
+    // keeps a local alive across an await whether or not it is read again.
+    spec = null;
+    command = null;
+    outcome = await planning;
+  }
   await reportCompletion(completionRun, { ok: outcome.ok, payload: outcome.payload });
   emitResult(outcome.ok, outcome.payload);
 }
@@ -1982,11 +1991,14 @@ let completionRun = null;
 // A dry run through the engine (`app.plan`). The engine checks the request — its shape, the capabilities, the local profile and the
 // rollout flags of every App Spec feature the spec uses — and then calls runBuildCommand exactly as main() did before, so the
 // answer, and everything printed on the way, is unchanged. A thrown error is thrown again, to reach main().catch as before.
-async function planThroughEngine({ env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined }, opts) {
-  const envelope = await createNodeEngine({ env: process.env, legacy: { planBuild: runBuildCommand } })
-    .run({ op: 'app.plan', input: { spec, env, workspaceDir, languageCode, changedOnly, acknowledgeQuarantined, options: opts } });
-  if (!envelope.ok) rethrow(envelope);
-  return envelope.result;
+// Not an async function: one would keep `spec` alive across its await (see main()); the answer and a thrown error reach the caller the same.
+function planThroughEngine({ env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined }, opts) {
+  return createNodeEngine({ env: process.env, legacy: { planBuild: runBuildCommand } })
+    .run({ op: 'app.plan', input: { spec, env, workspaceDir, languageCode, changedOnly, acknowledgeQuarantined, options: opts } })
+    .then((envelope) => {
+      if (!envelope.ok) rethrow(envelope);
+      return envelope.result;
+    });
 }
 
 // What an apply's result says, in the closed vocabulary of lib/telemetry/skill-completed.js — never its messages.
