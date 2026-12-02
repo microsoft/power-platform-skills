@@ -32,12 +32,46 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 // A made-up profile: hosting with one rule switched. decideRequest is pure, so it decides any profile; no host can run one.
 const withRule = (rule, value) => { const p = clone(PROFILES.hosting); p.rules[rule] = value; return p; };
 
-// Hosting does not offer reading an app back, previewing a teardown or applying one yet, nor the general Web API request until an
-// independent probe of its guards passes (their profile cells are off), nor the page base check, which compares a page file with the
-// base marker beside it in the maker's working tree — a tree a hosted run does not have — nor writing an app spec's document, which
-// writes a file in the maker's working tree, nor the solution settings template and import, whose ports are pac, an az token and the
-// local file system. Those are the only refusals, and they are the profile's.
-const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'dataverse.request', 'spec.writeDoc', 'solution.settings']) });
+// Hosting does not offer reading an app back, previewing a teardown or applying one yet, nor the page base check, which compares a
+// page file with the base marker beside it in the maker's working tree — a tree a hosted run does not have — nor writing an app
+// spec's document, which writes a file in the maker's working tree, nor the solution settings template and import, whose ports are
+// pac, an az token and the local file system. Those are the only refusals, and they are the profile's. The general Web API request
+// is on: a host that supplies its capabilities runs it (pinned below).
+const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'spec.writeDoc', 'solution.settings']) });
+
+// The general Web API request is on under hosting for a host that supplies the environment port (its bound origin and its one-attempt
+// Web API transport) and the url service. Without either it is refused by that name before any port is read; with both, its hosted
+// limits are the ones it always had (engine/tests/dataverse-request-guards.test.js holds each guard; a FETCH, a path outside the Web
+// API root or a DELETE without confirm is still refused).
+test('hosting offers dataverse.request to a host that supplies the environment port and the url service, and refuses it by name otherwise', async () => {
+  assert.equal(PROFILES.hosting.operations['dataverse.request'], 'on');
+  assert.equal(PROFILES.hosting.reasons['dataverse.request'], undefined);
+  assert.deepEqual(codes(decide('hosting', 'dataverse.request', spec())), []);
+  const input = { env: 'https://contoso.crm.dynamics.com', method: 'GET', path: '/api/data/v9.2/WhoAmI' };
+  const untouched = () => new Proxy({}, { get: (_, key) => { throw new Error(`a port was read: ${String(key)}`); } });
+  const noEnvironment = await createEngine({ profile: 'hosting', url: SERVICES.url }).run({ op: 'dataverse.request', input });
+  assert.equal(noEnvironment.error.code, CODES.CAPABILITY_UNAVAILABLE);
+  assert.deepEqual(noEnvironment.error.details, { operation: 'dataverse.request', capability: 'environment' });
+  const noUrl = await createEngine({ profile: 'hosting', environment: untouched() }).run({ op: 'dataverse.request', input });
+  assert.equal(noUrl.error.code, CODES.SERVICE_UNAVAILABLE);
+  assert.deepEqual(noUrl.error.details, { operation: 'dataverse.request', service: 'url' });
+  const sent = [];
+  const environment = {
+    origin: () => 'https://contoso.crm.dynamics.com',
+    request: async (method, path) => { sent.push([method, path]); return { status: 200, headers: {}, body: {} }; },
+  };
+  const hosted = createEngine({ profile: 'hosting', environment, url: SERVICES.url });
+  assert.ok(hosted.describe().operations.some((o) => o.id === 'dataverse.request'));
+  for (const [refusedInput, why] of [
+    [{ ...input, method: 'FETCH' }, 'a method outside GET, POST, PATCH, PUT and DELETE'],
+    [{ ...input, path: '/api/data/v9.1/WhoAmI' }, 'a path outside the Web API root'],
+    [{ ...input, method: 'DELETE', path: '/api/data/v9.2/accounts(0f8fad5b-d9cb-469f-a165-70867728950e)' }, 'a DELETE without confirm'],
+  ]) {
+    const answer = await hosted.run({ op: 'dataverse.request', input: refusedInput });
+    assert.equal(answer.ok, false, why);
+  }
+  assert.deepEqual(sent, [], 'a refused request sends nothing');
+});
 
 // The teardown apply is a registered engine operation that changes the environment (it deletes), and hosting does not offer it: its
 // cell is off, so a hosted request is refused by name before any port. The apply has not been verified against a live environment

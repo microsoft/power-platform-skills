@@ -32,7 +32,7 @@
     "spec.writeDoc": "off",
     "promotion.plan": "on",
     "solution.addPage": "on",
-    "dataverse.request": "off",
+    "dataverse.request": "on",
     "solution.settings": "off"
   },
   "features": {
@@ -109,7 +109,6 @@
     "app.plan.changedOnly": "the changed-only fast path compares against a snapshot in the app workspace, which a sandboxed engine does not have",
     "spec.lint.appDir": "checking page source files reads a folder the caller names; a sandboxed engine has no app folder and must not read one a caller chooses",
     "spec.render.envUrl": "the document's app roles are read from an environment the caller names; a sandboxed engine must not call an environment a caller chooses",
-    "dataverse.request": "a general Web API request tool: on once an independent probe of its target, method and redaction guards passes",
     "page.baseCheck": "compares a page file and the base marker beside it in the maker's working tree, which a hosted run does not have",
     "spec.writeDoc": "it reads an App Spec file and writes a document at paths the caller names; a sandboxed engine has no such folder and must not write one a caller chooses (spec.render answers the document's text)",
     "solution.settings": "the environment port is pac and an az token, and the files port reads the package and the settings file and writes the template on the local file system, with work folders removed at the end of the process; no host binds those ports, and offering the import, which changes an environment, is its own reviewed change",
