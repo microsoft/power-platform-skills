@@ -105,7 +105,9 @@ const SUPPLIED = {
 // How each old part called its settlement: on its module (`require(...).createManagedTablePublisher(...)`), else a destructured, bare
 // function, as the parts call what they are handed.
 const CALLED_ON = { createManagedTablePublisher: 'module' };
-// The ones the old parts took at their top, when the writer loaded: handed as the export as it stood then (settlement-capture-moment.test.js).
+// The ones the old parts took at their top, when the writer loaded: handed as the export as it stood then, bound to `undefined` so it is
+// called bare whatever group it is called on (settlement-capture-moment.test.js runs both: a replacement after load is not reached, and a
+// strict export that refuses any receiver settles).
 const TAKEN_AT_LOAD = new Set(['reconcileDeclaredForm', ...Object.keys(SUPPLIED.dashboardSettlement)]);
 
 test('each settlement the Node composition hands is the library binding\'s export as the old part took it: at load, or when called', () => {
@@ -119,7 +121,9 @@ test('each settlement the Node composition hands is the library binding\'s expor
       if (TAKEN_AT_LOAD.has(method)) {
         binding[method] = () => 'replaced';
         try {
-          assert.equal(nodeWriterDefaults[group][method], real, `${group}.${method}: the export as it stood at load`);
+          const settle = nodeWriterDefaults[group][method];
+          assert.notEqual(settle, binding[method], `${group}.${method}: the export as it stood at load`);
+          assert.equal(settle.name, `bound ${real.name}`, `${group}.${method}: the export as it stood at load, bound`);
         } finally {
           binding[method] = real;
         }

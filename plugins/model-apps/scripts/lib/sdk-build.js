@@ -90,7 +90,12 @@ const { createCommandStatePublicationObserver } = require('./command-state-run.j
 // old part took it. One the part required where it used it is a forwarder that looks its module's export up when it is called, so naming
 // one loads nothing (a build that settles no declared rule loads no rule settlement, creates-port.test.js), the module is loaded where
 // the part loaded it before, and a library export replaced before the call is reached. One the part took at its top (the declared form's
-// reconcile, the five dashboard settlements) is the export as it stood when the writer loaded (above).
+// reconcile, the five dashboard settlements) is the export as it stood when the writer loaded (above), called bare as the part called it.
+// The ports helper calls a group's method with its group as `this` (engine/support/required-ports.js); the parts destructured these and
+// called them with `this` undefined, so each is handed bound to `undefined`: a bound function calls its target with the bound `this`
+// whatever it is called on, hands on every argument, and adds no frame of its own (a wrapper function would add one to the call stacks
+// the route recordings witness for a declared dashboard's settle and publish, named by V8 after the group's property that holds it).
+const bare = (fn) => fn.bind(undefined);
 const nodeWriterDefaults = Object.freeze({
   publicationBarrier: createPublicationBarrier,
   commandStateObserver: createCommandStatePublicationObserver,
@@ -102,14 +107,18 @@ const nodeWriterDefaults = Object.freeze({
     confirmUncertainPublication: (...args) => { const confirmUncertainPublication = require('./managed-feature-contract.js').confirmUncertainPublication; return confirmUncertainPublication(...args); },
     createManagedTablePublisher: (...args) => require('./managed-scope-publisher.js').createManagedTablePublisher(...args),
   }),
-  formSettlement: Object.freeze({ reconcileDeclaredForm }),
+  formSettlement: Object.freeze({ reconcileDeclaredForm: bare(reconcileDeclaredForm) }),
   workflowSettlement: Object.freeze({
     settleDeclaredRule: (...args) => { const settleDeclaredRule = require('./rule-settlement.js').settleDeclaredRule; return settleDeclaredRule(...args); },
     settleDeclaredBpf: (...args) => { const settleDeclaredBpf = require('./bpf-settlement.js').settleDeclaredBpf; return settleDeclaredBpf(...args); },
   }),
-  // The bindings' exports themselves, not forwarders: a forwarder would also be one more frame on the call stacks the route
-  // recordings witness for a declared dashboard's settle and publish.
-  dashboardSettlement: Object.freeze({ openPlainDashboardPublication, withDashboardWorkspaceScope, boundCoordinator, settleDeclaredDashboard, publishDeclaredDashboard }),
+  dashboardSettlement: Object.freeze({
+    openPlainDashboardPublication: bare(openPlainDashboardPublication),
+    withDashboardWorkspaceScope: bare(withDashboardWorkspaceScope),
+    boundCoordinator: bare(boundCoordinator),
+    settleDeclaredDashboard: bare(settleDeclaredDashboard),
+    publishDeclaredDashboard: bare(publishDeclaredDashboard),
+  }),
   // The part required the module inside its branch, outside the `try` that classifies the call: a failure to load it is marked so the part
   // passes it on as it is (engine/build/writer/run-form-retirement.js markLoadFailed).
   stableCreates: Object.freeze({

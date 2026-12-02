@@ -8,6 +8,27 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
+// The settlement functions the build takes when the writer loads, each replaced BEFORE the writer loads by a strict function that hands
+// on only a bare call (`this` undefined) and throws for any other: the parts destructured these at their top and called them bare, so
+// the build must still call them so, whatever group it is handed them in.
+const BARE = [
+  ['form-layout-reconcile', 'reconcileDeclaredForm'],
+  ['dashboard-reconcile', 'settleDeclaredDashboard'],
+  ['dashboard-reconcile', 'publishDeclaredDashboard'],
+  ['dashboard-recovery-workspace', 'withDashboardWorkspaceScope'],
+  ['dashboard-recovery-workspace', 'boundCoordinator'],
+  ['dashboard-plain-publication', 'openPlainDashboardPublication'],
+];
+const bareCalls = {};
+for (const [file, name] of BARE) {
+  const binding = require(`../lib/${file}.js`);
+  const real = binding[name];
+  binding[name] = function bareOnly(...args) {
+    if (this !== undefined) throw new Error(`${name} was called with a receiver`);
+    bareCalls[name] = (bareCalls[name] || 0) + 1;
+    return real(...args);
+  };
+}
 const { mainRun, ok } = require('./helpers/engine-entry-route.js');
 const { spec: orgSpec } = require('./helpers/route-oracle-org.js');
 
@@ -46,3 +67,16 @@ for (const c of CASES) {
     });
   }
 }
+
+// Each case's build, with every function above called bare or the build stopped by the throw: the same sends and POSTs as above.
+test('the settlements taken when the writer loads are called bare, as their parts called them', async (t) => {
+  const answer = async (req) => (req.method === 'GET' && /\/RetrieveProvisionedLanguages(\(\))?$/.test(req.url) ? LANGUAGES : null);
+  for (const c of CASES) {
+    const before = bareCalls[c.method] || 0;
+    const run = await mainRun(t, c.app, { answer });
+    ok(run);
+    assert.deepEqual([run.route.wire.length, run.route.wire.filter((w) => w.method === 'POST').length], [c.sends, c.posts], c.name);
+    assert.ok((bareCalls[c.method] || 0) > before, `${c.method} was called`);
+  }
+  assert.ok(bareCalls.publishDeclaredDashboard > 0 && bareCalls.withDashboardWorkspaceScope > 0, JSON.stringify(bareCalls));
+});
