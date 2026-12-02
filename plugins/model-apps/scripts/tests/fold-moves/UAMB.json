@@ -8,6 +8,9 @@
   "splits": {
     "scripts/lib/configuration-transport.js": [
       "scripts/lib/context/configuration-transport.js"
+    ],
+    "scripts/lib/app-theme-reads.js": [
+      "scripts/lib/app/app-theme-reads.js"
     ]
   }
 }

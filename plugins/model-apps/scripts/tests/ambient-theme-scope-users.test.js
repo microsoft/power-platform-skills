@@ -13,7 +13,8 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SOURCES = ['scripts', 'engine'];
-const AMBIENT_MODULE = 'scripts/lib/app-theme-reads.js';
+// The module is its command-line binding and the policy that binding makes its guard from; neither is a caller of the route.
+const AMBIENT_MODULES = new Set(['scripts/lib/app-theme-reads.js', 'scripts/lib/app/app-theme-reads.js']);
 const USE = /\bambientThemeReads\b|\bthemeReads: true\b|require\(['"][^'"]*app-theme-reads(?:\.js)?['"]\)/;
 // Generated or vendored: never a caller of the plugin's own modules.
 const SKIP = new Set(['scripts/lib/sdk-bundle.js']);
@@ -43,7 +44,7 @@ function ambientUses() {
   const uses = {};
   for (const abs of SOURCES.flatMap((dir) => walk(path.join(ROOT, dir), []))) {
     const rel = path.relative(ROOT, abs).split(path.sep).join('/');
-    if (rel === AMBIENT_MODULE || SKIP.has(rel)) continue;
+    if (AMBIENT_MODULES.has(rel) || SKIP.has(rel)) continue;
     const count = fs.readFileSync(abs, 'utf8').split(/\r?\n/).filter((line) => !isComment(line) && USE.test(line)).length;
     if (count) uses[rel] = count;
   }
