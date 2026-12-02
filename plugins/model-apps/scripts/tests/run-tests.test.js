@@ -7,7 +7,7 @@ const path = require('node:path');
 const { execFileSync, spawn } = require('node:child_process');
 const { pluginTestFiles, sdkTestSpec, summarize, runPluginSuite, reportStrayFolders, withTempDir } = require('../run-tests.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { shardOption, filesOfShard } = require('./helpers/test-shard.js');
+const { shardOption, filesOfShard, partsOf, weightsOf } = require('./helpers/test-shard.js');
 const { reportAzCalls, installAzGuard, withCmdInPathext, assertNoPathDelimiter, assertResolves, guardedEnv, shimFor, assertQuotable } = require('./helpers/az-guard.js');
 const { PREVIOUS_RELEASE, BUNDLE_PATH } = require('./helpers/previous-bundle.js');
 const { callSuiteRunner } = require('./helpers/nested-test-run.js');
@@ -67,19 +67,55 @@ test('pluginTestFiles descends into subdirectories (a nested suite must not be s
 
 // CI runs the suite in parts (run-tests.js --shard, helpers/test-shard.js), one job each. The parts of one total must together run
 // every file exactly once: a file dealt to no part, or to two, would be dropped or run twice without any job noticing.
-test('the parts of one total share no file and together hold every file of the real suite, each in the suite\'s order', () => {
-  const files = pluginTestFiles(path.join(__dirname));
-  for (const total of [1, 2, 3, 4, 7]) {
+// The parts are also the same on every system and every run, so the jobs of one run split one list: the real suite is listed with
+// Windows separators on Windows, and the deal names a file with forward slashes.
+const realSuite = () => [...pluginTestFiles(path.join(__dirname)), ...pluginTestFiles(path.join(__dirname, '..', '..', 'engine', 'tests'), path.join('engine', 'tests'))];
+test('the parts of one total share no file and together hold every file of the real suite, each heaviest first, the same on every system', () => {
+  const files = realSuite();
+  for (const total of [1, 2, 3, 4, 5, 7]) {
     const parts = Array.from({ length: total }, (_, at) => filesOfShard(files, { index: at + 1, total }));
     assert.ok(parts.every((part) => part.length > 0), `every part of ${total} has files`);
     assert.strictEqual(parts.flat().length, files.length, `the parts of ${total} hold as many files as the suite`);
     assert.deepStrictEqual([...parts.flat()].sort(), [...files].sort(), `and the same files (${total})`);
-    for (const part of parts) assert.deepStrictEqual(part, files.filter((file) => part.includes(file)));
+    for (const part of parts) {
+      const weights = weightsOf(part);
+      assert.ok(weights.every((weight, at) => at === 0 || weights[at - 1] >= weight), `a part of ${total} starts its heaviest files first`);
+    }
+    assert.deepStrictEqual(partsOf(files, total), parts, `dealt again, the same parts (${total})`);
+    assert.deepStrictEqual(partsOf([...files].reverse(), total), parts, `listed in another order, the same parts (${total})`);
+    const posix = partsOf(files.map((file) => file.replace(/\\/g, '/')), total);
+    assert.deepStrictEqual(posix, parts.map((part) => part.map((file) => file.replace(/\\/g, '/'))), `listed with forward slashes, the same parts (${total})`);
   }
-  // Dealt round-robin, as Node's own --test-shard does: files next to each other land in different parts.
-  assert.deepStrictEqual(filesOfShard(['a', 'b', 'c', 'd', 'e'], { index: 2, total: 2 }), ['b', 'd']);
-  assert.deepStrictEqual(filesOfShard(['a', 'b', 'c', 'd', 'e'], { index: 1, total: 2 }), ['a', 'c', 'e']);
   assert.strictEqual(filesOfShard(files, null), files, 'no part asked for: the whole suite');
+});
+
+// Dealt round-robin, one CI part took 17 to 23 minutes of a 30-minute job while another took 5 to 11: a few files take minutes each.
+test('files are dealt heaviest first to the lightest part, a file the record does not name weighs its median, and equal weights deal round-robin', () => {
+  const seconds = { 'scripts/tests/a.test.js': 10, 'scripts/tests/b.test.js': 4, 'scripts/tests/c.test.js': 3, 'scripts/tests/d.test.js': 2, 'scripts/tests/e.test.js': 1 };
+  const files = Object.keys(seconds);
+  assert.deepStrictEqual(partsOf(files, 2, seconds), [['scripts/tests/a.test.js'], ['scripts/tests/b.test.js', 'scripts/tests/c.test.js', 'scripts/tests/d.test.js', 'scripts/tests/e.test.js']]);
+  assert.deepStrictEqual(partsOf([...files].reverse(), 2, seconds), partsOf(files, 2, seconds), 'a part lists its files heaviest first, however the suite lists them');
+  assert.deepStrictEqual(filesOfShard(files, { index: 2, total: 3 }, seconds), ['scripts/tests/b.test.js', 'scripts/tests/e.test.js']);
+  assert.deepStrictEqual(weightsOf(['scripts\\tests\\b.test.js', 'scripts/tests/new.test.js'], seconds), [4, 3], 'recorded, and a new file at the median');
+  assert.deepStrictEqual(partsOf(['a', 'b', 'c', 'd', 'e'], 2, {}), [['a', 'c', 'e'], ['b', 'd']]);
+});
+
+// The record holds one weight per test file, in seconds, from a CI run (helpers/test-durations.json says how it was made). The bound
+// below is on its own weights: it fails when the files were renamed or have grown so far past the record that the four CI parts would
+// no longer take about as long, and then the record wants refreshing.
+test('the recorded durations name test files with forward slashes, and deal the real suite into four parts within 1.3 times of each other', () => {
+  const record = require('./helpers/test-durations.json');
+  const keys = Object.keys(record.seconds);
+  assert.deepStrictEqual(keys, [...keys].sort(), 'the record is sorted by file');
+  for (const key of keys) {
+    assert.match(key, /^(scripts|engine)\/tests\/[^\\]+\.test\.js$/, key);
+    assert.ok(Number.isFinite(record.seconds[key]) && record.seconds[key] > 0, `${key} weighs some seconds`);
+  }
+  const files = realSuite();
+  const named = files.filter((file) => Object.hasOwn(record.seconds, file.replace(/\\/g, '/'))).length;
+  assert.ok(named >= files.length * 0.9, `the record names most of the suite (${named} of ${files.length})`);
+  const loads = partsOf(files, 4).map((part) => weightsOf(part).reduce((sum, weight) => sum + weight, 0));
+  assert.ok(Math.max(...loads) <= 1.3 * Math.min(...loads), `the parts weigh ${loads.map((load) => load.toFixed(0)).join(', ')} seconds`);
 });
 
 test('--shard takes one <index>/<total> with the index from 1 to the total, and anything else that names it is a usage error', () => {

@@ -5955,6 +5955,11 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   **CI runs this command in four parts per cell (`--shard=<n>/4`)** (`.github/workflows/model-apps-script-tests.yml`) on any PR into `main`
   touching `plugins/model-apps/**`, `evals/model-apps/**`, `shared/telemetry/**`, `shared/skills/**` or the
   workflow itself, across ubuntu × windows × macos and Node 20 × 22.
+  The parts are dealt by the seconds each test file took in CI, recorded in
+  `scripts/tests/helpers/test-durations.json` (`helpers/test-shard.js`): heaviest first, each file to the
+  lightest part, and each part starts its heaviest files first, so the four take about as long. A new
+  file weighs the record's median; when `run-tests.test.js` finds the parts more than 1.3 times apart,
+  take the times again from a CI run of every part.
   Keep `POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"` on any new job that could run a
   telemetry-emitting hook or script.
 - **The build has one route, held by its recordings.** An apply (a build or a data-stage apply) runs on the engine
