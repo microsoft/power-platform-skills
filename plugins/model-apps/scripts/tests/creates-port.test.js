@@ -373,14 +373,14 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   assert.match(part('business-rules.js'), lazyCatalog('ruleCatalog'));
   assert.match(part('business-process-flows.js'), lazyCatalog('bpfCatalog'));
   assert.equal(engine.match(new RegExp(CATALOG_REQUIRE, 'g')).length, 4, 'the catalog is required only where a declared form, dashboard, business rule or process flow settles');
-  // The business-rule helper is required only inside the rules phase's declared branches (its dispatch and the sweep of a stored
-  // attempt whose declaration was removed, both behind the flag) and by the spec gate for a declared rule.
-  // And the facade's forwarder (sdk-build.js nodeWriterDefaults workflowSettlement), which a part calls only for a declared rule.
+  // The business-rule helper is required only by the facade's forwarder (sdk-build.js nodeWriterDefaults workflowSettlement), which the
+  // rules phase calls only in its declared branch (its key, there and in the sweep of a stored attempt whose declaration was removed, is
+  // the pure contract half's), and by the spec gate for a declared rule.
   assert.equal(engine.match(/require\('\.\.?\/rule-settlement\.js'\)/g).length, 1);
   // The spec gate's rule validation is the pure contract half (engine/contract/rule-settlement.js), which loads no runtime module.
   assert.equal(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'contract', 'app-spec.js'), 'utf8').match(/require\('\.\/rule-settlement\.js'\)/g).length, 1);
-  // The process-flow helper likewise: the dispatch and the sweep in the engine, and the spec gate for a declared flow.
-  assert.equal(engine.match(/require\('\.\.?\/bpf-settlement\.js'\)/g).length, 3);
+  // The process-flow helper likewise: the facade's forwarder, which the flows phase calls only in its declared branch, and the spec gate.
+  assert.equal(engine.match(/require\('\.\.?\/bpf-settlement\.js'\)/g).length, 1);
   assert.equal(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'contract', 'app-spec.js'), 'utf8').match(/require\('\.\/bpf-settlement\.js'\)/g).length, 1);
   // The rule reader loads it only through one lazy accessor, which verify and the download call only for a committed rule group.
   assert.match(fs.readFileSync(path.join(SCRIPTS, 'lib', 'declared-rule-io.js'), 'utf8'), /^const settlement = \(\) => require\('\.\/rule-settlement\.js'\);$/m);
