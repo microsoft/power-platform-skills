@@ -323,13 +323,14 @@ test('verify: a sitemap page a form also embeds needs both its navigation entry 
 test('build: the caller\'s TypeScript provider reaches the page backend the build makes, as `typescript`', async () => {
   const sdkBuildPath = require.resolve('../lib/sdk-build.js');
   const backendPath = require.resolve('../lib/genpage-sdk.js');
-  const realExports = require.cache[backendPath].exports;
+  const realExports = require(backendPath);
   const seen = [];
   const stop = Object.assign(new Error('stop after the backend is made'), { code: 'test-stop' });
   try {
     require.cache[backendPath].exports = { ...realExports, makeGenpageSdk: (env, options) => { seen.push(options); throw stop; } };
-    // The factory is bound where the pages phase lives (lib/build-writer/pages.js), at load: the whole writer is loaded again over the stand-in.
-    const fresh = require('./helpers/fresh-writer.js').loadWriterFresh(sdkBuildPath);
+    // The build makes its backend with the composition's maker, which looks the module up each time it makes one (sdk-build.js
+    // nodeWriterDefaults.genpageSdk), so the stand-in reaches the build the test process already loaded.
+    const fresh = require(sdkBuildPath);
     const ts = loadVendoredTypeScript();
     for (const typescript of [ts, () => ts, undefined]) {
       const { sdk } = world([]);

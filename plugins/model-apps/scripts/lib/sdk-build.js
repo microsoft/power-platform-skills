@@ -66,14 +66,16 @@ const typescriptViews = require('./typescript-views.js');
 const managedBindings = require('./managed-bindings.js');
 // The makers of an attempt's publication barrier and command states' observer when its options hand none (engine/ports/writer.js
 // WRITER_DEFAULTS), handed to the body by both entries (engine/build/entry-pair.js entriesOver), which calls one where it made its own before.
-// Both modules are loaded already, by build-writer/entry.js, in the order the build always loaded them. The genpage SDK maker (not yet
-// called: the pages part still makes its own) looks lib/genpage-sdk.js makeGenpageSdk up when it is called, so a test that stubs it reaches it.
+// Both modules are loaded already, by build-writer/entry.js, in the order the build always loaded them. The genpage SDK maker and the
+// ambient theme run look lib/genpage-sdk.js makeGenpageSdk and lib/app-theme-reads.js ambientThemeRunFor up when they are called (each
+// module loaded then, as the pages and theme parts loaded them before), so a test that stubs one reaches it.
 const { createPublicationBarrier } = require('./publication-barrier.js');
 const { createCommandStatePublicationObserver } = require('./command-state-run.js');
 const nodeWriterDefaults = Object.freeze({
   publicationBarrier: createPublicationBarrier,
   commandStateObserver: createCommandStatePublicationObserver,
   genpageSdk: (...args) => require('./genpage-sdk.js').makeGenpageSdk(...args),
+  themeRun: (sdk) => require('./app-theme-reads.js').ambientThemeRunFor(sdk),
 });
 
 // The writer's ports on the local route (engine/ports/writer.js says what each is): the ONE place they are composed for Node. Called once

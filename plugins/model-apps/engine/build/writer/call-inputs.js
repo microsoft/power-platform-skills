@@ -26,9 +26,12 @@ const { typedOutcomesOf } = require('../../contract/typed-outcomes.js');
  * @property {Function} has whether a phase is selected, asked of the list as it is when asked
  * @property {number} concurrency how many artifacts a phase sends at once
  * @property {object} ports the writer's ports (engine/ports/writer.js): the same frozen object as `run.ports`
+ * @property {object} defaults the makers of what a part uses when its options hand none (engine/ports/writer.js WRITER_DEFAULTS): the
+ *   frozen copy the entry took, the same object as `run.defaults`; a part calls one where it made its own before, so the object it
+ *   makes is the same and is made at the same moment
  */
 /** @returns {CallInputs} and `bound`, only when the engine root carries it (its sealer's private record): never on today's route */
-function createCallInputs(spec, opts, bound, barrier, ports) {
+function createCallInputs(spec, opts, bound, barrier, ports, defaults) {
   const { sdk, apply = false, sampleData = false, publish = false } = opts;
   const emit = opts.emit || (() => undefined);
   // Header-less client for solution lifecycle + artifact pushes (Dataverse rejects the
@@ -39,7 +42,7 @@ function createCallInputs(spec, opts, bound, barrier, ports) {
   const phases = opts.phases || PHASES;
   const has = (p) => phases.includes(p);
   const concurrency = opts.concurrency || 4;
-  return { spec, opts, sdk, apply, sampleData, publish, emit, provision, phases, has, concurrency, ports, ...(bound ? { bound } : {}) };
+  return { spec, opts, sdk, apply, sampleData, publish, emit, provision, phases, has, concurrency, ports, defaults, ...(bound ? { bound } : {}) };
 }
 
 module.exports = { createCallInputs };

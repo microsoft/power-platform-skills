@@ -17,7 +17,7 @@ const sdkBuild = require('../lib/sdk-build.js');
 const { entriesOver } = require('../../engine/build/entry-pair.js');
 const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
 const { settleHaltDebts } = require('../../engine/build/writer/halt-debts.js');
-const { WRITER_PORTS, WRITER_DEFAULTS, takeWriterPorts } = require('../../engine/ports/writer.js');
+const { WRITER_PORTS, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, takeWriterPorts } = require('../../engine/ports/writer.js');
 const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
 
 const spec = Object.freeze({
@@ -124,7 +124,7 @@ test('both entries take the writer\'s ports once: a port set that changes after 
 // The pages phase ends in a cleanup that reports a failed disposal beside the halt (engine/support/keep-primary.js): it reports through
 // the diagnostics port the attempt took, so a host's set that changed after it was read cannot replace the halt with a missing port.
 test('the pages phase\'s cleanup reports through the port its attempt took: the halt stays the error, carrying the disposal failure', async () => {
-  const { pagesPhase } = require('../lib/build-writer/pages.js');
+  const { pagesPhase } = require('../../engine/build/writer/pages.js');
   const { ports, reads } = flippingPorts(sdkBuild.nodeWriterPorts());
   const taken = takeWriterPorts('pagesPhase', ports);
   const disposal = new Error('the page backend could not be disposed');
@@ -162,13 +162,50 @@ test('a writer composed without a port, or without its invocation, is refused by
   }
   await assert.rejects(entriesOver(body, { portsOf: () => Object.freeze({ ...full, leases: { ...full.leases, withBuild: undefined } }), defaults: sdkBuild.nodeWriterDefaults }).runSdkBuild(trap('spec'), trap('opts')), (e) => e.code === 'PORT_MISSING' && /withBuild/.test(e.message));
   await assert.rejects(body(trap('spec'), trap('opts'), undefined, undefined, full, undefined, sdkBuild.nodeWriterDefaults), (e) => e.code === 'PORT_MISSING');
-  // Nor without the makers of its defaults (engine/ports/writer.js WRITER_DEFAULTS), each named.
-  for (const missing of Object.keys(WRITER_DEFAULTS)) {
+  // Nor without the makers of its defaults that every build calls (engine/ports/writer.js WRITER_DEFAULTS), each named — however
+  // the composition failed to hand one: no defaults at all, none named, a null member or a member whose getter throws.
+  const required = Object.keys(WRITER_DEFAULTS).filter((name) => !WRITER_DEFAULTS_WHEN_USED.includes(name));
+  assert.deepEqual(required, ['publicationBarrier', 'commandStateObserver']);
+  for (const missing of required) {
     const { [missing]: _, ...partial } = sdkBuild.nodeWriterDefaults;
     await assert.rejects(entriesOver(body, { portsOf: () => full, defaults: partial }).runSdkBuild(trap('spec'), trap('opts')), (e) => e.code === 'PORT_MISSING' && e.message.includes(missing), missing);
+    await assert.rejects(entriesOver(body, { portsOf: () => full, defaults: { ...partial, [missing]: null } }).runSdkBuild(trap('spec'), trap('opts')), (e) => e.code === 'PORT_MISSING' && e.message.includes(missing), `${missing}: null`);
+    const throwing = Object.defineProperty({ ...partial }, missing, { enumerable: true, get() { throw new Error('a getter that throws'); } });
+    await assert.rejects(entriesOver(body, { portsOf: () => full, defaults: throwing }).runSdkBuild(trap('spec'), trap('opts')), (e) => e.code === 'PORT_MISSING' && e.message.includes(missing), `${missing}: a throwing getter`);
   }
-  await assert.rejects(entriesOver(body, { portsOf: () => full }).runSdkBuild(trap('spec'), trap('opts')), (e) => e.code === 'PORT_MISSING' && /publicationBarrier/.test(e.message));
+  for (const defaults of [undefined, null]) {
+    await assert.rejects(entriesOver(body, { portsOf: () => full, defaults }).runSdkBuild(trap('spec'), trap('opts')), (e) => e.code === 'PORT_MISSING' && /publicationBarrier, commandStateObserver$/.test(e.message), String(defaults));
+  }
   assert.deepEqual(reads, []);
+});
+
+// The makers only some builds use (WRITER_DEFAULTS_WHEN_USED: the page backend's and the ambient theme run) are not asked of a
+// composition at its entry: a host that hands only the makers every build calls — as the composition did before these two were
+// handed — builds what needs neither, as it did; each member is still read once, at the entry. A build that comes to need one is
+// refused where it would call it (writer-defaults-reach.test.js, theme-run-default.test.js, pages-phase-bare-v8.test.js).
+test('a composition that hands no page backend or theme maker still builds what needs neither, each member read once', async () => {
+  assert.deepEqual([...WRITER_DEFAULTS_WHEN_USED], ['genpageSdk', 'themeRun']);
+  const { publicationBarrier, commandStateObserver } = sdkBuild.nodeWriterDefaults;
+  const got = [];
+  const throwing = (name) => ({ enumerable: true, get() { got.push(name); throw new Error('a getter that throws'); } });
+  const handed = [
+    { publicationBarrier, commandStateObserver },
+    { publicationBarrier, commandStateObserver, genpageSdk: null, themeRun: null },
+    Object.defineProperties({ publicationBarrier, commandStateObserver }, { genpageSdk: throwing('genpageSdk'), themeRun: throwing('themeRun') }),
+  ];
+  // Each route ends where it ends with the composition's own defaults: the ambient one at its first request, the engine one (whose lease
+  // here carries no configuration) before it.
+  const routes = (pair) => [(opts) => pair.runSdkBuild(spec, opts), engineRun(pair.createEngineEntry())];
+  const stock = [];
+  for (const run of routes(entriesOver(body, { portsOf: sdkBuild.nodeWriterPorts, defaults: sdkBuild.nodeWriterDefaults }))) stock.push(await codeOf(run(optsOf({ workspaceDir: makeTempDir('writer-defaults-used') }))));
+  assert.equal(stock[0], PASSED_GUARD);
+  for (const [i, defaults] of handed.entries()) {
+    const ended = [];
+    for (const run of routes(entriesOver(body, { portsOf: sdkBuild.nodeWriterPorts, defaults }))) ended.push(await codeOf(run(optsOf({ workspaceDir: makeTempDir('writer-defaults-used') }))));
+    assert.deepEqual(ended, stock, `defaults ${i}`);
+  }
+  // Read once by the ambient entry and once by the engine pair, however many attempts each runs (engine/build/entry-pair.js); the body takes the stand-ins as handed.
+  assert.deepEqual(got, ['genpageSdk', 'themeRun', 'genpageSdk', 'themeRun']);
 });
 
 // The publication barrier an attempt uses when its options hand none is made by the composition's maker (engine/ports/writer.js
@@ -198,7 +235,7 @@ test('an attempt\'s default barrier is made by the maker its composition hands, 
 });
 
 // The genpage SDK of a pages part handed none (opts.genpage) is made by the composition too: a maker in the defaults, handed
-// to the body with the others and not yet called (the pages part still makes its own until it is folded). On the local route it is
+// to the body with the others and called by the pages phase where it made its own before (pages-backend-lifetime.test.js). On the local route it is
 // lib/genpage-sdk.js makeGenpageSdk, looked up when called, with the part's arguments and its answer as they are.
 test('the composition hands a genpage SDK maker that forwards to lib/genpage-sdk.js makeGenpageSdk at each call', (t) => {
   assert.ok(Object.hasOwn(WRITER_DEFAULTS, 'genpageSdk'));
