@@ -240,3 +240,42 @@ test('a11y-capture-auth accepts cookie-free SPA sessions stored in localStorage'
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a11y-capture-auth deletes the partial session file on SIGINT and disables Playwright signal exit', async () => {
+  const { EventEmitter } = require('node:events');
+  const fakeProc = new EventEmitter();
+  let launchOpts = null;
+  const removed = [];
+  await assert.rejects(
+    capture({ url: 'https://contoso.powerappsportals.com/', timeoutSec: 30 }, {
+      stderr: { write() {} },
+      proc: fakeProc,
+      loadPw: () => ({ chromium: {} }),
+      launch: async (_ch, opts) => {
+        launchOpts = opts;
+        return {
+          on: () => {},
+          newContext: async () => ({
+            on: () => {},
+            newPage: async () => ({ goto: async () => {} }),
+            storageState: async () => {
+              // Simulate Ctrl+C right after the first session save.
+              setImmediate(() => fakeProc.emit('SIGINT', 'SIGINT'));
+              return { cookies: [{ name: 'sid', value: 'live', domain: 'contoso.powerappsportals.com', path: '/' }], origins: [] };
+            },
+          }),
+          close: async () => {},
+        };
+      },
+      removeState: (f) => {
+        removed.push(f);
+        removeAuthState(f);
+      },
+    }),
+    /interrupted by SIGINT/,
+  );
+  assert.equal(launchOpts.handleSIGINT, false);
+  assert.equal(launchOpts.handleSIGTERM, false);
+  assert.equal(removed.length, 1);
+  assert.equal(fs.existsSync(removed[0]), false, 'partial session file must be deleted on SIGINT');
+});

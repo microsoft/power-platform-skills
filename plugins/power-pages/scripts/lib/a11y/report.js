@@ -165,9 +165,29 @@ function exitCodeFor(report) {
   return EXIT.PASS;
 }
 
+// Maps a finding back to the audit check that produces it so diffReports() never
+// claims a baseline violation is "fixed" when the current run omitted that check.
+function checkForFinding(finding) {
+  if (!finding) return null;
+  if (finding.source === 'axe') return 'axe';
+  const id = finding.id || '';
+  if (id.startsWith('pp-keyboard-') || id.startsWith('pp-focus-')) return 'keyboard';
+  if (id.startsWith('pp-text-clipped-')) return 'zoom';
+  if (id.startsWith('pp-reflow-') || id.startsWith('pp-target-size-')) return 'reflow';
+  if (id.startsWith('pp-motion-') || id.startsWith('pp-autoplay-')) return 'motion';
+  if (id.startsWith('pp-page-title-')) return 'titles';
+  if (id.startsWith('pp-text-spacing-')) return 'text-spacing';
+  if (id.startsWith('pp-forced-colors-')) return 'forced-colors';
+  return null;
+}
+
 // Deterministic diff between a current audit report and a previous baseline report.
 // Matches violations by (rule id, selector target, route, viewport, state) so Phase 7
-// re-audits and CI regression checks get exact Fixed / Remaining / Regressed lists.
+// re-audits and CI regression checks get exact Fixed / Remaining / Regressed / Unverified
+// lists. A missing baseline violation is only classified as "fixed" when the current run
+// actually audited that route/viewport (or state) without errors and ran the producing
+// check; otherwise it is reported as "unverified" so partial or errored re-audits never
+// falsely claim a fix.
 function diffReports(current, baseline) {
   const flatten = (rep) => {
     const map = new Map();
@@ -178,6 +198,7 @@ function diffReports(current, baseline) {
           if (!map.has(key)) {
             map.set(key, {
               id: v.id,
+              source: v.source || null,
               impact: v.impact,
               wcag: v.wcag || [],
               blocking: isBlocking(v),
@@ -193,18 +214,48 @@ function diffReports(current, baseline) {
     return map;
   };
 
+  const curPages = new Map();
+  for (const p of (current && current.pages) || []) {
+    curPages.set(JSON.stringify([p.route, p.viewport]), p);
+  }
+  const curStates = new Map();
+  for (const st of (current && current.states) || []) {
+    curStates.set(JSON.stringify([st.route, st.viewport, st.label]), st);
+  }
+  const curChecks = current && current.config && Array.isArray(current.config.checks)
+    ? new Set(current.config.checks)
+    : null;
+
+  const isVerifiedAbsence = (item) => {
+    const entry = item.state
+      ? curStates.get(JSON.stringify([item.route, item.viewport, item.state]))
+      : curPages.get(JSON.stringify([item.route, item.viewport]));
+    if (!entry || entry.error) return false;
+    const check = checkForFinding(item);
+    if (curChecks && check && !curChecks.has(check)) return false;
+    const errs = entry.checkErrors || [];
+    if (errs.length > 0 && (!check || errs.some((e) => e.check === check))) return false;
+    return true;
+  };
+
   const cur = flatten(current);
   const base = flatten(baseline);
   const fixed = [];
   const remaining = [];
   const regressed = [];
+  const unverified = [];
 
   for (const [k, item] of base.entries()) {
-    if (cur.has(k)) remaining.push(item);
-    else fixed.push(item);
+    const { source: _source, ...publicItem } = item;
+    if (cur.has(k)) remaining.push(publicItem);
+    else if (isVerifiedAbsence(item)) fixed.push(publicItem);
+    else unverified.push(publicItem);
   }
   for (const [k, item] of cur.entries()) {
-    if (!base.has(k)) regressed.push(item);
+    if (!base.has(k)) {
+      const { source: _source, ...publicItem } = item;
+      regressed.push(publicItem);
+    }
   }
 
   return {
@@ -213,10 +264,12 @@ function diffReports(current, baseline) {
       fixed: fixed.length,
       remaining: remaining.length,
       regressed: regressed.length,
+      unverified: unverified.length,
     },
     fixed,
     remaining,
     regressed,
+    unverified,
   };
 }
 
