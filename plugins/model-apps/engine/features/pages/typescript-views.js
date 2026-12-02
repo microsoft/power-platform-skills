@@ -45,7 +45,9 @@ const NO_VIEWS = Object.freeze({ views: null, tooDeep: false });
  * @param {{ defaultLoader?: () => object, parserCheck?: () => boolean }} [options] `defaultLoader`: the loader used where a call names neither `ts` nor
  *   `loadParser` (none: such a call has no parser, PAGE_PARSER_UNAVAILABLE); `parserCheck`: asked before each parse that names no `ts` — false, and the page
  *   has no views and nothing is kept (the host's lexer-alone switch); always on when omitted
- * @returns {{ parseViews: Function, typescriptViews: Function, guessedPageViews: Function }}
+ * @returns {{ parseViews: Function, typescriptViews: Function, guessedPageViews: Function, parser: boolean }} `parser`: whether the set has a loader of its own
+ *   (`defaultLoader`), so a call that names neither `ts` nor `loadParser` can parse — a plain value, so a host can say what its readers can do without
+ *   asking them to read a page (false: a page that needs the parser is refused with PAGE_PARSER_UNAVAILABLE)
  */
 function createPageViews({ defaultLoader = noParser, parserCheck = () => true } = {}) {
   const cacheByCompiler = new WeakMap();
@@ -119,7 +121,7 @@ function createPageViews({ defaultLoader = noParser, parserCheck = () => true } 
     return { keep, frontier, views: parsed.views, tooDeep: parsed.tooDeep };
   };
 
-  return Object.freeze({ parseViews, typescriptViews, guessedPageViews });
+  return Object.freeze({ parseViews, typescriptViews, guessedPageViews, parser: defaultLoader !== noParser });
 }
 
 // The loader of a set of readers made with none: there is no parser to give, which is the caller's to answer (parseViews).
