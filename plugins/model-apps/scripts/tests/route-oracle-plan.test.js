@@ -128,3 +128,34 @@ test('a folder bound to another environment is named on the dry run, which still
   assert.match(stderr, /workspace belongs to: https:\/\/fabrikam\.crm\.dynamics\.com/);
   assert.match(stderr, /dry run — 0 to create, 6 already present/);
 });
+
+// The plugin's version is ONE fact per process: the Node engine host and the App Spec binding (lib/app-spec.js) read the manifest
+// through the same cache (lib/plugin-version.js), so a run reads it at most once. When the engine host kept a cache of its own, a dry
+// run read the manifest twice — once for the engine, once when the spec's minimum version was judged — and a manifest replaced in
+// between (a plugin refresh overlapping the run) turned a stock plan from success into "the running plugin is 1.0.0". The preload
+// answers the first read as the file is, and every later read as the same manifest at version 1.0.0, saying on stderr that it was
+// read again; the recordings were made with one read, so a second read differs from them (stderr, and for a plan its exit).
+test('a plan and a teardown read the plugin manifest at most once, so a manifest replaced mid-run changes nothing', { skip }, (t) => {
+  const work = kit.tempDir(t, 'manifest-once');
+  const preload = path.join(work, 'manifest-replaced.js');
+  const manifests = [path.join(kit.PLUGIN, '.plugin', 'plugin.json'), path.join(kit.PLUGIN, '.claude-plugin', 'plugin.json')].map((p) => p.toLowerCase());
+  fs.writeFileSync(preload, `'use strict';
+const fs = require('node:fs'); const path = require('node:path');
+const manifests = new Set(${JSON.stringify(manifests)});
+const real = fs.readFileSync; let reads = 0;
+fs.readFileSync = function (p, ...rest) {
+  if (typeof p !== 'string' || !manifests.has(path.resolve(p).toLowerCase())) return real.call(this, p, ...rest);
+  reads += 1;
+  const answer = real.call(this, p, ...rest);
+  if (reads === 1) return answer;
+  process.stderr.write('the plugin manifest was read again\\n');
+  const text = JSON.stringify({ ...JSON.parse(String(answer)), version: '1.0.0' });
+  return rest[0] !== undefined && rest[0] !== null ? text : Buffer.from(text);
+};
+`);
+  for (const args of [['--only', 'plan-configuration', '--only', 'plan-declared'], ['--operation', 'teardown']]) {
+    const { status, out } = kit.runner(['--check', ...args, '--preload', preload], { work });
+    assert.strictEqual(status, 0, out);
+    assert.match(out, /route oracle check: \d+ ok, 0 failed/);
+  }
+});

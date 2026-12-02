@@ -20,6 +20,8 @@ const { runScript } = require('./helpers/run-with-fakes.js');
 const { WORK_FOLDER, workFoldersIn, entriesOf, assertMadeByTheMaker } = require('./helpers/solution-settings-work-folder.js');
 
 const SOLUTION_SETTINGS = path.resolve(__dirname, '..', 'solution-settings.js');
+const SETTINGS_HOST = path.resolve(__dirname, '..', 'host', 'solution-settings-node.js');
+const SETTINGS_RUN = path.resolve(__dirname, '..', '..', 'engine', 'features', 'solution', 'settings-run.js');
 const STRAY_OUTPUT_PRELOAD = path.resolve(__dirname, 'helpers', 'fake-stray-output-preload.js');
 
 // Three base64url parts joined by dots, as a bearer token is, each long enough (24 or more) for the scrubber to take it out alone — and short enough for the SDK's quoting (it cuts a text at 120 characters)
@@ -230,28 +232,38 @@ test('the output of a normal run is byte for byte what it was: a result with no 
 // The guard on the streams covers whatever is written there. A file, and a write to a descriptor, are not streams, so the script's own writes of that kind are accounted for here: a new one fails this test, and
 // whoever adds it decides — it is output, and goes through `leaving` — or it is data handed to another program, and is added here with the reason.
 test('every place solution-settings.js writes a file or a descriptor is accounted for — what is output goes through the function that takes the tokens out, and the rest is data for pac', () => {
-  const code = fs.readFileSync(SOLUTION_SETTINGS, 'utf8').split(/\r?\n/).filter((line) => !/^\s*(\/\/|\/\*|\*)/.test(line)).join('\n');
-  const calls = (pattern) => [...code.matchAll(pattern)].map((match) => match[0].trim());
+  // The script is a thin entry over the operation solution.settings: the operation's rules (engine/features/solution/settings-run.js) write through
+  // its ports, and its Node ports (host/solution-settings-node.js) are the only one of the three that touches the file system.
+  const codeOf = (file) => fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => !/^\s*(\/\/|\/\*|\*)/.test(line)).join('\n');
+  const [entry, host, rules] = [SOLUTION_SETTINGS, SETTINGS_HOST, SETTINGS_RUN].map(codeOf);
+  const callsIn = (code, pattern) => [...code.matchAll(pattern)].map((match) => match[0].trim());
+  const writersIn = (code) => [...new Set([...code.matchAll(/\bfs\.(\w+)/g)].map((match) => match[1]).filter((name) => /^(write|append|createWrite|copy|rename|truncate|link|symlink)/.test(name)))].sort();
 
   // Nothing but these two functions of `fs` writes anything: not an append, not a stream, not a copy, a rename or a link — each of those would be a way out that this test has not seen.
-  const writers = new Set([...code.matchAll(/\bfs\.(\w+)/g)].map((match) => match[1]).filter((name) => /^(write|append|createWrite|copy|rename|truncate|link|symlink)/.test(name)));
-  assert.deepStrictEqual([...writers].sort(), ['writeFileSync', 'writeSync']);
-  assert.deepStrictEqual(calls(/\bconsole\.\w+\(/g), [], 'nothing is printed with console: a result goes through emitResult, which writes to the guarded streams');
+  assert.deepStrictEqual(writersIn(host), ['writeFileSync', 'writeSync']);
+  assert.deepStrictEqual([writersIn(entry), writersIn(rules)], [[], []], 'the entry and the operation\u2019s rules write through no fs of their own');
+  for (const code of [entry, host, rules]) assert.deepStrictEqual(callsIn(code, /\bconsole\.\w+\(/g), [], 'nothing is printed with console: a result goes through emitResult, which writes to the guarded streams');
 
-  // OUTPUT: the file `template` writes, and the note a process that is ending leaves on stderr, are cleaned by `leaving` in the very call that writes them.
-  const outputs = [...calls(/\bwriteFileSafe\([^\n]*/g), ...calls(/\bfs\.writeSync\([^\n]*/g)];
-  assert.strictEqual(outputs.length, 2, outputs.join('\n'));
-  for (const output of outputs) assert.match(output, /\bleaving\(/, `an output that does not go through leaving: ${output}`);
+  // OUTPUT: the file `template` writes, and the note a process that is ending leaves on stderr, are cleaned by `leaving` in the very call that writes them: the rules
+  // hand the writeOut port its text through `leaving`, and that port is writeFileSafe and nothing else.
+  const handed = callsIn(rules, /\bdeps\.writeOut\([^\n]*/g);
+  assert.strictEqual(handed.length, 1, handed.join('\n'));
+  assert.match(handed[0], /^deps\.writeOut\(request\.outPath, leaving\(text\),/);
+  assert.deepStrictEqual(callsIn(host, /\bwriteFileSafe\([^\n]*/g), ['writeFileSafe(outPath, text, options),']);
+  assert.match(host, /\bwriteOut: \(outPath, text, options\) => writeFileSafe\(outPath, text, options\),/);
+  const notes = callsIn(host, /\bfs\.writeSync\([^\n]*/g);
+  assert.strictEqual(notes.length, 1, notes.join('\n'));
+  assert.match(notes[0], /\bleaving\(/, `an output that does not go through leaving: ${notes[0]}`);
 
   // DATA for pac, which is not output: emptying the copy of the settings that stays when its folder cannot be removed (it must keep no value), and the package the SDK exported (pac reads the zip).
-  assert.deepStrictEqual(calls(/\bfs\.writeFileSync\([^\n]*/g), ["fs.writeFileSync(path.join(dir, name), '');", 'fs.writeFileSync(zip, packageBytes);']);
+  assert.deepStrictEqual(callsIn(host, /\bfs\.writeFileSync\([^\n]*/g), ["fs.writeFileSync(path.join(dir, name), '');", 'fs.writeFileSync(zip, packageBytes);']);
 
   // Whatever is written to a stream is cleaned by the guard main installs before it reads its arguments, and every call that works for the run is given the function it needs.
-  assert.match(code, /async function main\(\) \{\s*(\/\/[^\n]*\s*)*const tokens = new Set\(\);\s*guardOutput\(tokens\);/);
-  assert.strictEqual(calls(/\binWorkFolder\(/g).length - 1, calls(/\bleaving: deps\.leaving\b/g).length, 'every caller of inWorkFolder gives it `leaving` (the first match is its definition)');
+  assert.match(entry, /async function main\(\) \{\s*(\/\/[^\n]*\s*)*const tokens = new Set\(\);\s*guardOutput\(tokens\);/);
+  assert.strictEqual(callsIn(host, /\binWorkFolder\(/g).length - 1, callsIn(host, /\bleaving: deps\.leaving\b/g).length, 'every caller of inWorkFolder gives it `leaving` (the first match is its definition)');
   // A leftover is output too, in its way: what a folder that cannot be removed keeps on disk. Whoever adds a caller says which of its files hold values (an empty list when none does), so that none is left whole by a caller that
   // did not think of it — pac's template was (see the tests of the folder that stays, below).
-  assert.strictEqual(calls(/\binWorkFolder\(/g).length - 1, calls(/\bempty: \[/g).length, 'every caller of inWorkFolder says which files of its folder hold values (`empty`)');
+  assert.strictEqual(callsIn(host, /\binWorkFolder\(/g).length - 1, callsIn(host, /\bempty: \[/g).length, 'every caller of inWorkFolder says which files of its folder hold values (`empty`)');
 });
 
 // --- the pieces ---------------------------------------------------------------------------------------------------------------------------------

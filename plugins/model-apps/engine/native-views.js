@@ -59,7 +59,7 @@
 const { CODES, engineError, SESSION_FAULT_CODES } = require('./errors.js');
 const { clonePlain } = require('./support/clone.js');
 const { composeHost } = require('./ports/capabilities.js');
-const { CAPABILITY_NAMES, missingAtAdmission, missingLaterAt } = require('./ports/requirements.js');
+const { missingAtAdmission, missingLaterAt } = require('./ports/requirements.js');
 const { composeTokenSource } = require('./ports/credentials.js');
 const { createTokenCache, tokensForCall } = require('./tokens.js');
 const { createSessionDecorator } = require('./transport/sdk-session.js');
@@ -76,13 +76,8 @@ const { RECORD_LIMITS } = require('./contract/page-ownership-names.js');
 const { recordChecks } = require('./gates/record-checks.js');
 const { createMemoryStoragePort } = require('./transport/memory-storage-port.js');
 const { SESSION_CLOSED } = require('./transport/read-only-session.js');
-
-// The views every native run needs that no requirement names as a capability.
-const RUN_VIEWS = Object.freeze(['cancel', 'url']);
-// What a native refusal names when the host's invocation does not say which app the run is for.
-const SELECTION = 'selection';
-// Every capability a native refusal may name: the requirements' capabilities, the run views and the selection.
-const NATIVE_CAPABILITY_NAMES = Object.freeze([...CAPABILITY_NAMES, ...RUN_VIEWS, SELECTION]);
+// The run views, the selection and every capability a native refusal may name, as data an engine reads when it is built.
+const { RUN_VIEWS, SELECTION, NATIVE_CAPABILITY_NAMES } = require('./support/capability-names.js');
 const INVOCATION_KEYS = Object.freeze(['ports', 'target', 'deadlineMs', 'maxResponseBytes', 'app', 'reading', 'recordLimits', 'recordFolder', 'managed']);
 // How long the session root waits, per wait, for work to drain once a run is closed or cancelled.
 const DRAIN_MS = 30000;

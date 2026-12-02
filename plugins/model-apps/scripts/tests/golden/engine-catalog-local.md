@@ -31,6 +31,7 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `promotion.plan` | Plan promoting an app's solution package from a source environment to a target one, read-only: ready, refused (with every refusal) or unknown. Never applies it. | no | `environment`; `files` |
 | `solution.addPage` | Add an app, its generative pages and their connection references to an unmanaged solution. | yes | `environment` |
 | `dataverse.request` | Send one Dataverse Web API request to a path under the Web API root, and answer its status and data. | yes | `environment` |
+| `solution.settings` | Write a solution package's deployment-settings template, or import a package with a settings file applied. | yes | `environment`; `files` |
 
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
 
@@ -305,6 +306,20 @@ Send one Dataverse Web API request to a path under the Web API root, and answer 
 | `includeHeaders` | boolean | no | answer the response headers too |
 | `timeout` | number | no | the request timeout in milliseconds (the port's default when absent) |
 | `confirm` | boolean | no | true to send a DELETE: one is refused without it |
+
+## `solution.settings`
+
+Write a solution package's deployment-settings template, or import a package with a settings file applied.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `command` | `template` \| `import` | yes | template: write the settings file of a package; import: import a package with a settings file |
+| `env` | string | no | the environment's origin (https://<org>.crm.dynamics.com); a template without it is made offline by pac |
+| `solution` | string | no | template: the unique name of the solution to export from env |
+| `packagePath` | string | no | the solution package (.zip): template reads it, import imports it |
+| `outPath` | string | no | template: the file the settings template is written to |
+| `force` | boolean | no | template: replace a file already at outPath |
+| `settingsPath` | string | no | import: the deployment-settings file to apply |
 
 ## App Spec features allowed
 

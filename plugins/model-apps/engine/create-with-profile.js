@@ -75,9 +75,9 @@ const { isObjectPrototype } = require('./support/clone.js');
 const { createSafeProjector, fallbackWithPublication, ownData, DROPPED_WARNINGS, WITHHELD_WARNINGS } = require('./safe-envelope.js');
 const { SERVICES, readServices, serviceRefusal, describeServices, assertServiceDeclarations } = require('./services.js');
 const { pinPorts, usesTokens, operationContext, assertContextDeclarations } = require('./bindings.js');
-const { admitNative, openNative, withPublication, ownedSuccess, faultFailure, NATIVE_CAPABILITY_NAMES } = require('./native-views.js');
+const { admitNative, openNative, withPublication, ownedSuccess, faultFailure } = require('./support/lazy-functions.js').lazyFunctions(() => require('./native-views.js'));
+const { NATIVE_CAPABILITY_NAMES } = require('./support/capability-names.js');
 const PINNED = require('./sdk-safe-codes.json');
-
 const CAPABILITIES = Object.freeze(['files', 'environment', 'external', 'browser', 'compiler', 'journal']);
 
 // What every profile classifies. The operation ids are the policy's one list (contract/request-policy.js) and the variants it decides

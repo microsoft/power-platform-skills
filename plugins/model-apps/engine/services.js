@@ -15,7 +15,7 @@
 // parser must be deterministic, synchronous, bounded, and free of caller state and I/O.
 
 const { CODES, engineError } = require('./errors.js');
-const { isPluginVersion } = require('./contract/app-spec.js');
+const { isPluginVersion } = require('./contract/app-spec-data.js');
 const { takeUrl, contractParse } = require('./ports/url.js');
 
 const SERVICES = Object.freeze(['url', 'facts']);
@@ -41,7 +41,7 @@ function readServices(services) {
   if (facts !== undefined) {
     if (!facts || typeof facts !== 'object') throw new TypeError('createEngine: services.facts must be an object');
     const version = facts.pluginVersion;
-    // The contract's own rule for a version (app-spec.js isPluginVersion), so a version it would compare oddly ('3oops') is refused
+    // The contract's own rule for a version (contract/app-spec-data.js, which app-spec.js judges by), so a version it would compare oddly ('3oops') is refused
     // here rather than judged against a spec's minimum.
     if (version !== undefined && version !== null && !isPluginVersion(version)) {
       throw new TypeError('createEngine: services.facts.pluginVersion must be a plugin version (digits and dots, an optional -/+ suffix)');

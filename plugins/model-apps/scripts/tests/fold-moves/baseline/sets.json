@@ -199,6 +199,12 @@
     "scripts/host/plan-request.js": [
       "path"
     ],
+    "scripts/host/solution-settings-node.js": [
+      "crypto",
+      "fs",
+      "path",
+      "timers"
+    ],
     "scripts/host/teardown-records.js": [
       "path"
     ],
@@ -215,10 +221,6 @@
       "path"
     ],
     "scripts/lib/app-source-path.js": [
-      "fs",
-      "path"
-    ],
-    "scripts/lib/app-spec.js": [
       "fs",
       "path"
     ],
@@ -317,6 +319,10 @@
       "util"
     ],
     "scripts/lib/page-file-targets.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/plugin-version.js": [
       "fs",
       "path"
     ],
@@ -471,10 +477,7 @@
       "path"
     ],
     "scripts/solution-settings.js": [
-      "crypto",
-      "fs",
-      "path",
-      "timers"
+      "path"
     ],
     "scripts/teardown-model-app.js": [
       "fs",
@@ -919,6 +922,16 @@
     ],
     "scripts/host/read-operation.js": [
       "fs"
+    ],
+    "scripts/host/solution-settings-node.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
     ],
     "scripts/host/teardown-apply.js": [
       "async_hooks",
@@ -1371,6 +1384,9 @@
       "vm",
       "zlib"
     ],
+    "scripts/lib/plugin-version.js": [
+      "fs"
+    ],
     "scripts/lib/power-apps-service-client.js": [
       "child_process",
       "fs",
@@ -1820,9 +1836,6 @@
     "scripts/lib/app-source-path.js": [
       "node:fs"
     ],
-    "scripts/lib/app-spec.js": [
-      "node:fs"
-    ],
     "scripts/lib/apply-snapshot-store.js": [
       "node:fs",
       "process.true"
@@ -1891,6 +1904,9 @@
       "process.true"
     ],
     "scripts/lib/page-file-targets.js": [
+      "node:fs"
+    ],
+    "scripts/lib/plugin-version.js": [
       "node:fs"
     ],
     "scripts/lib/private-folder.js": [
