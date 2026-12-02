@@ -13,8 +13,9 @@
 // and the same for a PLAIN dashboard (no `reconcile`), whose create, publish and solution add go through the plain publication's record
 // (dashboard-plain-publication.js openPlainDashboardPublication): plainCreate, plainLost (then the rerun's recovery of the recorded
 // dashboard), plainOtherForm and plainDuplicate.
-// Ids, hashes, tokens and times differ from run to run, so each is replaced by its order of first appearance (G1, H1, K1, T1, …): the record
-// keeps which value recurs where, never the value. `--write <file>` records the answers there.
+// Ids, hashes, tokens and times differ from run to run, so each is replaced by a letter for its kind (G an id, H or K a hash, T a
+// time) and its order of first appearance: the record keeps which value recurs where, never the value. `--write <file>` records the
+// answers there.
 const fs = require('node:fs');
 const path = require('node:path');
 const L = require('./dashboard-lost-create.js');
