@@ -27,6 +27,9 @@ const RELEASED = {
   'scripts/lib/form-layout-reconcile.js': ['FAMILY', 'PROOF_SCHEMA', 'declaredHostsOf', 'declaredLayoutOf', 'declaredOptions', 'declaredSlotRows', 'formCatalogIntent', 'formLayoutKey',
     'formProjection', 'hydrateDeclaredForm', 'isDeclaredForm', 'packDeclaredLayout', 'planDeclaredFormLayout', 'projectFormComposite', 'proveFormComposite', 'publishDeclaredFormTable',
     'reconcileDeclaredForm', 'verifyDeclaredForm'],
+  'scripts/lib/managed-scope-publisher.js': ['createManagedTablePublisher'],
+  'scripts/lib/view-publication-recovery.js': ['visit'],
+  'scripts/lib/creates-stable-build.js': ['PROOF_SCHEMA', 'SHIPPED_KINDS', 'createStableCreates', 'stableIntents', 'stableViewIdentityFor'],
 };
 
 for (const [file, names] of Object.entries(RELEASED)) {
