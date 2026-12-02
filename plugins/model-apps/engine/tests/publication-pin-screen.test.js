@@ -12,6 +12,7 @@ const { makeWithholdAllBatch } = require('../gates/withhold-all-batch.js');
 const { engineHostBytes } = require('../ports/host-bytes.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 const { registerHostBytesConformance } = require('./port-conformance/host-bytes.js');
+const { oddPortRows, ODD_PORT_EXPECTED } = require('./helpers/publication-screen-odd-ports.js');
 
 registerHostBytesConformance('engine', () => ({ port: engineHostBytes(), bytesOf: (numbers) => new Uint8Array(numbers), others: [] }));
 
@@ -80,11 +81,17 @@ test('each screen keeps its own record: a token one screen passed is told only b
 
 test('an address the host\'s parser cannot read, or answers oddly, is unreadable: undefined, and pathnameOf falls back to the text', () => {
   const odd = (answer) => makePublicationPinScreen({ url: { parse: () => answer }, hostBytes: hostBytes() });
-  for (const answer of [null, undefined, {}, { pathname: 5 }, { pathname: null }]) {
+  const publish = 'https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml';
+  for (const answer of [null, undefined, 5, '/x', {}, { pathname: 5 }, { pathname: null }, { pathname: {} }]) {
     const screen = odd(answer);
     assert.equal(screen.pinPathOf('savedqueries'), undefined, JSON.stringify(answer));
     assert.equal(screen.screenPinnedWrite(pinOf(), 'PATCH', screen.pinPathOf('savedqueries'), '{}', false), 'a PATCH whose address could not be read');
+    // The publish screen reads such an address as the text it was handed, as it reads one the parser cannot read: a PublishXml is
+    // still a PublishXml, never a path that is not text and so is no publish at all.
+    assert.equal(screen.pathnameOf(publish), publish, JSON.stringify(answer));
   }
+  // Each row of both screens, as the bare-V8 realm answers them too (scripts/tests/publication-pin-screen-golden.test.js).
+  assert.deepEqual(oddPortRows(), ODD_PORT_EXPECTED);
   const throwing = makePublicationPinScreen({ url: { parse: () => { throw new Error('parser failed'); } }, hostBytes: hostBytes() });
   assert.equal(throwing.pinPathOf('savedqueries'), undefined);
   assert.equal(throwing.pathnameOf('https://contoso.crm.dynamics.com/a'), 'https://contoso.crm.dynamics.com/a');

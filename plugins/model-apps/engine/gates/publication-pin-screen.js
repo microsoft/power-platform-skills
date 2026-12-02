@@ -23,19 +23,26 @@ const PLAIN_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 // the collection), and the path is lowercased (logical names and ids are case-insensitive). A path that still holds an
 // escape after that cannot be read with confidence: undefined, and refused while a pin is held.
 const PIN_RESOLVE_AGAINST = 'https://service-root.invalid/api/data/v9.2/';
+// The gate's refusal of a request it cannot read (engine/context/scope-lineage.js SCOPE_REFUSED, which dispatch-facets.js also
+// throws for a body that is neither text nor bytes). Spelled here rather than required: that module would pull the gate's lineage
+// into every loader of this screen.
+const SCOPE_REFUSED = 'gate-scope-refused';
 
 /**
- * The reader of an address as a pin screens it (see PIN_RESOLVE_AGAINST), over a taken `url` port. The parser's null — where
- * `new URL` threw — is read the same way: `.pathname` of null throws inside the `try`, so the address is unreadable. A parser that
- * answers a pathname that is not text is unreadable too (fail closed), which Node's never does.
+ * The reader of an address as a pin screens it (see PIN_RESOLVE_AGAINST), over a `url` port whose `parse` is checked and read
+ * once, here, as the factories read theirs. The parser's null — where `new URL` threw — is read the same way: `.pathname` of null
+ * throws inside the `try`, so the address is unreadable. A parser that answers a pathname that is not text is unreadable too (fail
+ * closed), which Node's never does.
  * @param {{ parse(text: string, base?: string): object | null }} url
  * @returns {(address: *) => string | undefined}
+ * @throws {TypeError & { code: 'PORT_MISSING' }} when `url.parse` is absent or not callable
  */
 function pinPathReader(url) {
+  const { parse } = takePorts('pinPathReader', { url }, { url: ['parse'] }).url;
   return function pinPathOf(address) {
     let path;
     try {
-      path = url.parse(String(address), PIN_RESOLVE_AGAINST).pathname;
+      path = parse(String(address), PIN_RESOLVE_AGAINST).pathname;
     } catch {
       return undefined;
     }
@@ -197,21 +204,31 @@ function makePublicationPinScreen(ports) {
 
   // A request's path and its body as text, as the barrier reads them (scripts/lib/publication-barrier.js screenPublish, isPublish).
   // The parse and its `.pathname` stay inside the `try`, as `new URL(String(url)).pathname` did: a value whose conversion to text
-  // throws, or one that is no URL (the parser's null), falls back to the text below, whose own conversion is outside it.
+  // throws, or one that is no URL (the parser's null), falls back to the text below, whose own conversion is outside it. A parser
+  // that answers a pathname that is not text (which Node's never does) is read as one that could not parse the address: the text
+  // too, so a PublishXml, a PublishAllXml or a $batch is still recognised and screened — never a value no publish pattern matches.
   function pathnameOf(address) {
+    let path;
     try {
-      return url.parse(String(address)).pathname;
+      path = url.parse(String(address)).pathname;
     } catch {
-      return String(address || '');
+      path = undefined;
     }
+    return typeof path === 'string' ? path : String(address || '');
   }
 
   // A string as it is, the host's bytes as UTF-8 (a malformed sequence replaced, a byte order mark kept: hostBytes.text), no body
   // as '', and anything else — a value the host does not hold as its byte body (on Node a plain Uint8Array) — as null, a body that
-  // cannot be read.
+  // cannot be read. A reader that throws on a body halts the request unsent with the gate's refusal code, the reader's error its
+  // cause: reading it as null instead would pass a $batch the publish screen cannot read. Node's reader never throws here.
   function bodyText(body) {
     if (typeof body === 'string') return body;
-    const text = body == null ? undefined : hostBytes.text(body);
+    let text;
+    try {
+      text = body == null ? undefined : hostBytes.text(body);
+    } catch (err) {
+      throw Object.assign(new Error('a request was not sent: its body could not be read', { cause: err }), { code: SCOPE_REFUSED });
+    }
     if (typeof text === 'string') return text;
     return body == null ? '' : null;
   }

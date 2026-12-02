@@ -32,7 +32,7 @@ test('both screens answer what their goldens hold in a bare-V8 realm, over a han
   const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
   const hosted = createHostedRealm({
     entries: { pin: 'gates/publication-pin-screen.js', withhold: 'gates/withhold-all-batch.js', hostBytes: 'ports/host-bytes.js' },
-    helpers: { pinVectors: 'publication-pin-screen-vectors.js', withholdVectors: 'withhold-all-batch-vectors.js', screens: 'publication-screens-hosted.js' },
+    helpers: { pinVectors: 'publication-pin-screen-vectors.js', withholdVectors: 'withhold-all-batch-vectors.js', screens: 'publication-screens-hosted.js', odd: 'publication-screen-odd-ports.js' },
   });
   const copy = createRealmCopy({ realm: hosted.realm });
   const bare = copy.toHost(hosted.helpers.screens.hostedPublicationScreens)((t, base) => nodeUrlFacts(t, base));
@@ -44,5 +44,7 @@ test('both screens answer what their goldens hold in a bare-V8 realm, over a han
   assert.equal(text({ screen: bare.screen, bodyText: others(bare.bodyText) }), text({ screen: golden.screen, bodyText: others(golden.bodyText) }));
   const withholdGolden = fs.readFileSync(path.join(__dirname, 'golden', 'withhold-all-batch-vectors.json'), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(text(bare.withhold), withholdGolden);
+  // Ports that answer what Node's never do, met the same way in the realm (helpers/publication-screen-odd-ports.js).
+  assert.deepEqual(copy.toHost(hosted.helpers.odd.oddPortRows)(), require('../../engine/tests/helpers/publication-screen-odd-ports.js').ODD_PORT_EXPECTED);
   assert.deepEqual(hosted.trespass(), []);
 });
