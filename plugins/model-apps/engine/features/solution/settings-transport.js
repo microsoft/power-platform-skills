@@ -111,9 +111,14 @@ function importRefusal(error, settings) {
 const lookUpJob = (id) => ` Look up import job ${id} (importjobs(${id}) in the Web API, or the solution history in Maker) before importing again.`;
 
 // The errors whose message the plugin composed itself, from text that was already looked at: a pac failure's message (importThroughPac) and the "got no answer" error of the long-action client
-// (solutionHttpClient). `importFailure` does not give such a message to the sanitizer again: see there.
-const COMPOSED_MESSAGE = new WeakSet();
-
+// (solutionHttpClient). `importFailure` does not give such a message to the sanitizer again: see there. The mark is on the error itself
+// (a non-enumerable symbol property, so it is in no printed or serialised form of the error), not in a table this module keeps: a
+// module-level collection would be state shared by every caller of one engine.
+const COMPOSED = Symbol('composed message');
+const COMPOSED_MESSAGE = Object.freeze({
+  add: (error) => { Object.defineProperty(error, COMPOSED, { value: true }); },
+  has: (error) => error !== null && (typeof error === 'object' || typeof error === 'function') && error[COMPOSED] === true,
+});
 
 // The Dataverse error code of the generic solution-concurrency failure (`SolutionConcurrencyFailure`). It is what the platform was MEASURED to answer an import that meets another import or a publish — never one of
 // LOCK_REFUSAL_CODES — with "Cannot start …" words; see concurrencyRefusalOf for why the words matter and engine/features/solution/import-job-proof.js for what decides.

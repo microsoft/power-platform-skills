@@ -50,8 +50,26 @@ module.exports = {
     },
   },
   async run({ input, ports }) {
-    const run = createSettingsRun(ports);
-    return input.command === 'template' ? run.runTemplate(input) : run.runImport(input);
+    // The run is handed the pinned methods only, as arrows that look each up at call time (the forms engine-crossings allows).
+    const environment = {
+      sdkFirst: (env, plan) => ports.environment.sdkFirst(env, plan),
+      httpClient: (env, observe) => ports.environment.httpClient(env, observe),
+      readJobLogFailure: (env, importJobId) => ports.environment.readJobLogFailure(env, importJobId),
+      readCleanupWarnings: (error) => ports.environment.readCleanupWarnings(error),
+      templateThroughPac: (source, refusal) => ports.environment.templateThroughPac(source, refusal),
+      importThroughPac: (request, sanitize, refusal) => ports.environment.importThroughPac(request, sanitize, refusal),
+      newImportJobId: () => ports.environment.newImportJobId(),
+      tokens: () => ports.environment.tokens(),
+      pathname: (url) => ports.environment.pathname(url),
+    };
+    const files = {
+      checkOutTarget: (outPath, force) => ports.files.checkOutTarget(outPath, force),
+      inspectPackage: (packagePath, options) => ports.files.inspectPackage(packagePath, options),
+      readSettingsBytes: (settingsPath) => ports.files.readSettingsBytes(settingsPath),
+      writeOut: (outPath, text, options) => ports.files.writeOut(outPath, text, options),
+    };
+    const settings = createSettingsRun({ environment, files });
+    return input.command === 'template' ? settings.runTemplate(input) : settings.runImport(input);
   },
   // The answer (result-schema.js): who did the work and where the template went, what the file holds and the import applied, counted, the
   // import job, the SDK's refusal pac answered, the warnings, and the sends of an import the platform refused to start — as present or not.
