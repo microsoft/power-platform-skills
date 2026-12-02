@@ -5,7 +5,8 @@
 // it was read, a write refused, unanswered or answered without the flags, a row that drifts after its write or by the end, a publication not
 // seen, a retry with the same observer. Every case of helpers/command-state-run-cases.js gives the answer recorded in
 // fixtures/command-state-run.json, which was captured from scripts/lib/command-state-run.js over scripts/lib/command-state-transport.js
-// before either moved.
+// before either moved (the helper's 'lib' mode: neither module was handed a port). The transport's library binding is gone; the run's
+// stays, for the build's callers that hand it no url port.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -25,10 +26,6 @@ test('the recording covers a plan, a complete apply, and every refusal and unkno
   const patches = recorded.cases.flatMap((c) => c.steps.flatMap((s) => s.sent.filter((r) => Array.isArray(r))));
   assert.ok(patches.length > 20 && patches.every(([method, , , options]) => method === 'PATCH' && /^W\/"\d+"$/.test(options.headers['If-Match'])), 'every write is a conditional PATCH');
   assert.ok(recorded.cases.every((c) => c.unexpected.length === 0), 'the in-memory org answered every request');
-});
-
-test('scripts/lib/command-state-run.js over the library transport gives every case the recorded answer', async () => {
-  assert.deepEqual(JSON.parse(await runCommandStateRunCases(require('../../scripts/lib/command-state-run.js'), require('../../scripts/lib/command-state-transport.js'), 'lib')), recorded);
 });
 
 // The url port the engine is handed below answers from a table made here, with Node's parser, of every text the cases hand it: an

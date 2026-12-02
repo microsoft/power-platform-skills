@@ -20,7 +20,7 @@ const Module = require('node:module');
 const { blankLiterals, commentRanges } = require('../../engine/features/pages/source-literals.js');
 // The writer's source itself, not the binding that hands it Node's URL parser: the scans below read its text and recompile it.
 const LIB = path.join(__dirname, '..', '..', 'engine', 'features', 'commands', 'command-state-run.js');
-const NODE_PORTS = { url: { parse: require('../lib/contract-host.js').parseUrlFacts } };
+const { NODE_PORTS } = require('./helpers/command-state-node-transport.js');
 const { ROW_OUTCOMES, DRIFT_BEFORE, ROW_MESSAGES, renderRowHistory, checkRowRecord, createCommandStatePublicationObserver } = require(LIB);
 
 const read = (result, phase, attempt = 1) => ({
@@ -203,7 +203,7 @@ const ROW = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 // then — when `drift` — the build's publication answered ok, the row changed, and the final proof.
 async function throughWriter(writer, { hidden = false, patch, drift = false } = {}) {
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { createCommandStateTransport, commandStateSendOnce } = require('../lib/command-state-transport.js');
+  const { createCommandStateTransport, commandStateSendOnce } = require('./helpers/command-state-node-transport.js');
   const { createCommandStateOrg, commandRow, ORIGIN } = require('./helpers/command-state-org.js');
   const spec = { app: { name: 'Support', uniqueName: 'contoso_Support' }, commandStates: [{ entity: T, location: 'MainTab', scope: 'table', rowId: ROW, hidden: true }] };
   const rows = [commandRow(ROW, T, MD, { hidden })];

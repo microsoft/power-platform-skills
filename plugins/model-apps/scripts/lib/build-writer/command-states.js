@@ -2,10 +2,13 @@
 // How a build treats the spec's command states, and a dry run's plan of them. Moved from lib/sdk-build.js unchanged.
 
 const { PHASES } = require('../../../engine/support/stages.js');
-const { commandStateMode } = require('../../../engine/features/commands/command-state-run.js');
-// The run made with Node's URL parser: run.js and entry.js hand this part no url port yet.
-const { createCommandStateRun } = require('../command-state-run.js');
-const { createCommandStateTransport } = require('../command-state-transport.js');
+const { commandStateMode, createCommandStateRun } = require('../../../engine/features/commands/command-state-run.js');
+const { createCommandStateTransport } = require('../../../engine/features/commands/command-state-transport.js');
+const { parseUrlFacts } = require('../contract-host.js');
+
+// The URL parser the transport reads its API root with and the run reads the environment's origin with, for its approval keys: Node's WHATWG
+// parser, the one both were made with before they took it as a port. The build hands this part no url port of its own yet.
+const NODE_PORTS = Object.freeze({ url: Object.freeze({ parse: parseUrlFacts }) });
 
 // How this run treats the spec's commandStates (engine/features/commands/command-state-run.js commandStateMode): the changed-only fast path is never a full apply.
 function commandStateModeOf(spec, opts) {
@@ -18,7 +21,7 @@ function commandStateTransportFor(opts, sdk) {
   if (opts.commandStateTransport) return opts.commandStateTransport;
   if (!opts.commandStateClient) return null;
   try {
-    return createCommandStateTransport({ client: opts.commandStateClient, apiUrl: (path) => sdk.dataverse.apiUrl(path) });
+    return createCommandStateTransport({ client: opts.commandStateClient, apiUrl: (path) => sdk.dataverse.apiUrl(path) }, NODE_PORTS);
   } catch {
     return null;
   }
@@ -32,7 +35,7 @@ async function planCommandStatesForDryRun(spec, opts, sdk, has) {
   if (!has('commands')) return { status: 'skipped', reason: 'the commands phase is not selected: command states are neither read nor applied' };
   const transport = opts.livePlan === false ? null : commandStateTransportFor(opts, sdk);
   if (!transport) return { status: 'unverified', reason: 'the rows were not read (offline plan), so no approval token is printed; run a live dry run for them' };
-  const run = createCommandStateRun({ spec, transport, origin: opts.env, approvals: opts.commandStateApprovals, publish: true });
+  const run = createCommandStateRun({ spec, transport, origin: opts.env, approvals: opts.commandStateApprovals, publish: true }, NODE_PORTS);
   return { status: 'planned', ...(await run.plan()) };
 }
 
