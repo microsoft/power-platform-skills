@@ -12,7 +12,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const callInputsModule = require('../../engine/build/writer/call-inputs.js');
-const notesModule = require('../lib/build-writer/run-notes.js');
+const notesModule = require('../../engine/build/writer/run-notes.js');
 
 const seen = { callInputs: [], runs: [] };
 const { createCallInputs } = callInputsModule;

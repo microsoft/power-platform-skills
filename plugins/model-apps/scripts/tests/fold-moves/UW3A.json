@@ -3,6 +3,10 @@
     [
       "scripts/lib/build-writer/pages.js",
       "engine/build/writer/pages.js"
+    ],
+    [
+      "scripts/lib/build-writer/run-notes.js",
+      "engine/build/writer/run-notes.js"
     ]
   ]
 }

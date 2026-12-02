@@ -2,8 +2,8 @@
 // One attempt's run state, part 4: what is left incomplete, the theme, what was saved or described, and the fresh reads.
 // Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
-const { markFreshTable, isFreshTableReadLag } = require('../../../engine/transport/retry-policy.js');
-const { declaredViewKey } = require('../../../engine/managed/view-reconcile.js');
+const { markFreshTable, isFreshTableReadLag } = require('../../transport/retry-policy.js');
+const { declaredViewKey } = require('../../managed/view-reconcile.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
@@ -42,7 +42,7 @@ function setupNotes(run) {
   const ensureThemeApplied = async (appId) => {
     if (!declaresTheme || run.themeDone || !appId) return;
     await runner.run('app-shell', 'app theme (Preview)', async () => {
-      const { applyDeclaredAppTheme, isComplete, appThemeIncomplete } = require('../../../engine/features/app/app-theme.js');
+      const { applyDeclaredAppTheme, isComplete, appThemeIncomplete } = require('../../features/app/app-theme.js');
       const applied = await applyDeclaredAppTheme(spec, {
         sdk: provision, themeRun: themeRunOf(), appId, publication: appPublication, creates: opts.creates,
         publisherPrefix: spec.solution && spec.solution.publisherPrefix, solution: spec.solution && spec.solution.uniqueName,
