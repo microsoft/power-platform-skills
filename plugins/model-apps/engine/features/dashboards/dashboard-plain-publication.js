@@ -28,15 +28,15 @@
 // apart; the proof and the add are not atomic.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/publishxml
 
-const { dashboardNameKey } = require('../../../engine/contract/app-spec.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
-const { judgeFailure, refusal, serviceFailure } = require('../../../engine/transport/retry-policy.js');
-const { settleDelays } = require('../../../engine/managed/managed-feature-contract.js');
-const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
-const { readSystemFormPublication, readSystemFormRootPresence } = require('../../../engine/managed/systemform-published.js');
-const { sentDashboardDigest, savedDashboardDigest, missingSavedField } = require('../../../engine/features/forms/dashboard-create-projection.js');
-const { postPublishXml } = require('../../../engine/codec/publish-xml.js');
-const { scopedClient } = require('../../../engine/context/request-scope.js');
+const { dashboardNameKey } = require('../../contract/app-spec.js');
+const { takePorts } = require('../../support/required-ports.js');
+const { judgeFailure, refusal, serviceFailure } = require('../../transport/retry-policy.js');
+const { settleDelays } = require('../../managed/managed-feature-contract.js');
+const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
+const { readSystemFormPublication, readSystemFormRootPresence } = require('../../managed/systemform-published.js');
+const { sentDashboardDigest, savedDashboardDigest, missingSavedField } = require('../forms/dashboard-create-projection.js');
+const { postPublishXml } = require('../../codec/publish-xml.js');
+const { scopedClient } = require('../../context/request-scope.js');
 
 // One systemform row read by its id in the SAVED layer, through the SDK's own client:
 //   GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,type

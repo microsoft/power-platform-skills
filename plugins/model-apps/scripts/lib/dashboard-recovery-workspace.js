@@ -8,7 +8,7 @@
 //   makerSdk  lib/maker-sdk.js, required only when an isolate is made
 const fs = require('node:fs');
 const { makeTempWorkspace } = require('./temp-workspace.js');
-const { createDashboardRecoveryWorkspace } = require('./dashboards/dashboard-recovery-workspace.js');
+const { createDashboardRecoveryWorkspace } = require('../../engine/features/dashboards/dashboard-recovery-workspace.js');
 
 const {
   withDashboardWorkspaceScope, readRetainedCopy, runnerOf, boundRunner, boundCoordinator, permitFacet, declaredScope, publisherOf, createWiring,

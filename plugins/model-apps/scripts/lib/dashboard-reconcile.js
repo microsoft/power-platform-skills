@@ -10,7 +10,7 @@
 const recovery = require('./dashboard-recovery-workspace.js');
 const { expectedCreateBody } = require('./create-request-body.js');
 const contract = require('./managed-feature-contract.js');
-const { createDashboardReconcile } = require('./dashboards/dashboard-reconcile.js');
+const { createDashboardReconcile } = require('../../engine/features/dashboards/dashboard-reconcile.js');
 
 const {
   KIND, TILE_KIND, PROOF_SCHEMA, OWNED_PARAMS, isDeclaredDashboard, dashboardKey, validateDeclaredDashboard, liveTile, layoutOf, seedInPlace,

@@ -7,7 +7,7 @@
 //   journal   dashboard-create-journal.js, the record on disk
 const contract = require('./managed-feature-contract.js');
 const journal = require('./dashboard-create-journal.js');
-const { createDashboardPlainPublication } = require('./dashboards/dashboard-plain-publication.js');
+const { createDashboardPlainPublication } = require('../../engine/features/dashboards/dashboard-plain-publication.js');
 
 const { openPlainDashboardPublication, recoverRecordedDashboard, readSavedSystemForm, classifyCreateAnswer, consumeOrdinaryClaim } = createDashboardPlainPublication({ contract, journal });
 

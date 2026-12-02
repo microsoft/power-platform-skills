@@ -76,9 +76,9 @@
 // Tile options are resolved by the build's own dashboardTileOpts and turned into a component by its dashboardComponent
 // (sdk-build.js), injected as `resolveTile` / `toComponent` so that mapping exists once.
 
-const { takePorts } = require('../../../engine/support/required-ports.js');
-const { sha256Hex } = require('../../../engine/support/sha256.js');
-const { utf8ByteLength } = require('../../../engine/support/utf8.js');
+const { takePorts } = require('../../support/required-ports.js');
+const { sha256Hex } = require('../../support/sha256.js');
+const { utf8ByteLength } = require('../../support/utf8.js');
 const {
   canonicalJson,
   isApproved,
@@ -88,21 +88,21 @@ const {
   pushIfChanged,
   normalizeGuid,
   rulesOf, withWriteReceipt,
-} = require('../../../engine/contract/declared-reconcile.js');
-const { hasUnsyncedEdits } = require('../../../engine/support/unsynced-edits.js');
+} = require('../../contract/declared-reconcile.js');
+const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
 // Loaded lazily, by the one accessor below: reseedBag runs only for a declared dashboard's create, and a default build must not
 // load the stable-identity modules (creates-port.test.js walks every require edge of the default build).
-const identity = () => require('../../../engine/contract/creates-identity.js');
-const { rootCreateAcknowledged: storeRootCreateAcknowledged, dashboardCreateAcknowledged } = require('../../../engine/managed/binding-facts.js');
-const { CREATION_RECORD_UNSETTLED, PUBLICATION_UNVERIFIED, PUBLICATION_REFUSED } = require('../../../engine/managed/managed-feature-contract.js');
-const { readSystemFormPublication, readSystemFormRootPresence, systemFormRootLayerSha256 } = require('../../../engine/managed/systemform-published.js');
-const { normalizeLanguageCode } = require('../../../engine/contract/app-spec.js');
-const { LAYER_READERS } = require('../../../engine/managed/layer-readers.js');
+const identity = () => require('../../contract/creates-identity.js');
+const { rootCreateAcknowledged: storeRootCreateAcknowledged, dashboardCreateAcknowledged } = require('../../managed/binding-facts.js');
+const { CREATION_RECORD_UNSETTLED, PUBLICATION_UNVERIFIED, PUBLICATION_REFUSED } = require('../../managed/managed-feature-contract.js');
+const { readSystemFormPublication, readSystemFormRootPresence, systemFormRootLayerSha256 } = require('../../managed/systemform-published.js');
+const { normalizeLanguageCode } = require('../../contract/app-spec.js');
+const { LAYER_READERS } = require('../../managed/layer-readers.js');
 
 const KIND = 'dashboard';
 const TILE_KIND = 'dashboard-tile';
 const PROOF_SCHEMA = 'dashboard-v1';
-const { OWNED_PARAMS, lc, isDeclaredDashboard, dashboardKey, validateDeclaredDashboard } = require('../../../engine/contract/dashboard-reconcile.js');
+const { OWNED_PARAMS, lc, isDeclaredDashboard, dashboardKey, validateDeclaredDashboard } = require('../../contract/dashboard-reconcile.js');
 const GUID_PARAMS = new Set(['ViewId', 'VisualizationId']);
 // Catalog locators of a dashboard's children (creates-capabilities.js CHILD_KINDS).
 const SEED_TAB = 'seed-tab';

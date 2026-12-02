@@ -385,14 +385,14 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   const DASHBOARDS = path.join(SCRIPTS, 'lib', 'dashboards');
   const IDENTITY = String.raw`require\('(?:\.\.\/)+(?:engine\/)?contract\/creates-identity\.js'\)`;
   const LOCAL = String.raw`require\('(?:\.\.\/)+(?:engine\/)?managed\/creates-local\.js'\)`;
-  const dashboardHelper = fs.readFileSync(path.join(DASHBOARDS, 'dashboard-reconcile.js'), 'utf8');
+  const dashboardHelper = fs.readFileSync(path.join(DASHBOARDS, '..', '..', '..', 'engine', 'features', 'dashboards', 'dashboard-reconcile.js'), 'utf8');
   assert.match(dashboardHelper, new RegExp(String.raw`^const identity = \(\) => ${IDENTITY};$`, 'm'));
   assert.equal(dashboardHelper.match(new RegExp(IDENTITY, 'g')).length, 1);
-  const dashboardScope = fs.readFileSync(path.join(DASHBOARDS, 'dashboard-recovery-workspace.js'), 'utf8');
+  const dashboardScope = fs.readFileSync(path.join(DASHBOARDS, '..', '..', '..', 'engine', 'features', 'dashboards', 'dashboard-recovery-workspace.js'), 'utf8');
   assert.match(dashboardScope, new RegExp(String.raw`^const createsLocal = \(\) => ${LOCAL};$`, 'm'));
   assert.equal(dashboardScope.match(new RegExp(LOCAL, 'g')).length, 1);
   // A refused create's continuation reads the copy the same way, only inside the decision that reopens it.
-  const reopen = fs.readFileSync(path.join(DASHBOARDS, 'dashboard-create-reopen.js'), 'utf8');
+  const reopen = fs.readFileSync(path.join(DASHBOARDS, '..', '..', '..', 'engine', 'features', 'dashboards', 'dashboard-create-reopen.js'), 'utf8');
   assert.match(reopen, new RegExp(String.raw`^ {4}local = await ${LOCAL}\.readLocalCreateState\(`, 'm'));
   assert.equal(reopen.match(new RegExp(LOCAL, 'g')).length, 1);
   // The library paths are bindings: none of them reaches a stable-identity module itself.

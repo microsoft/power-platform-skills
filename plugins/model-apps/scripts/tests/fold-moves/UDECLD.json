@@ -1,5 +1,22 @@
 {
-  "moves": [],
+  "moves": [
+    [
+      "scripts/lib/dashboards/dashboard-create-reopen.js",
+      "engine/features/dashboards/dashboard-create-reopen.js"
+    ],
+    [
+      "scripts/lib/dashboards/dashboard-recovery-workspace.js",
+      "engine/features/dashboards/dashboard-recovery-workspace.js"
+    ],
+    [
+      "scripts/lib/dashboards/dashboard-reconcile.js",
+      "engine/features/dashboards/dashboard-reconcile.js"
+    ],
+    [
+      "scripts/lib/dashboards/dashboard-plain-publication.js",
+      "engine/features/dashboards/dashboard-plain-publication.js"
+    ]
+  ],
   "splits": {
     "scripts/lib/dashboard-reconcile.js": [
       "scripts/lib/dashboards/dashboard-reconcile.js"

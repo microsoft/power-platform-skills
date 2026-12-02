@@ -16,16 +16,16 @@
 //     const settled = await settleDeclaredDashboard({ ..., sdk: provision, workspaceScope: scope });
 //     await publishDeclaredDashboard({ ..., sdk: scope.currentSdk });
 //   });
-const { takePorts } = require('../../../engine/support/required-ports.js');
-const { sha256Hex } = require('../../../engine/support/sha256.js');
-const { authorizeFlag } = require('../../../engine/contract/cli-failure.js');
-const { dashboardCreateAcknowledged } = require('../../../engine/managed/binding-facts.js');
-const { disposeSdk } = require('../../../engine/transport/sdk-lifetime.js');
-const { canonicalJson, withWriteReceipt } = require('../../../engine/contract/declared-reconcile.js');
-const { incomplete, refusingRunner, boundRunner } = require('../../../engine/managed/bound-runner.js');
+const { takePorts } = require('../../support/required-ports.js');
+const { sha256Hex } = require('../../support/sha256.js');
+const { authorizeFlag } = require('../../contract/cli-failure.js');
+const { dashboardCreateAcknowledged } = require('../../managed/binding-facts.js');
+const { disposeSdk } = require('../../transport/sdk-lifetime.js');
+const { canonicalJson, withWriteReceipt } = require('../../contract/declared-reconcile.js');
+const { incomplete, refusingRunner, boundRunner } = require('../../managed/bound-runner.js');
 // Loaded lazily, by the one accessor below: only a declared dashboard's retained create copy is read through it, and a
 // default build must not load the stable-identity modules creates-local.js depends on (creates-port.test.js).
-const createsLocal = () => require('../../../engine/managed/creates-local.js');
+const createsLocal = () => require('../../managed/creates-local.js');
 
 const KIND = 'dashboard';
 
@@ -49,7 +49,7 @@ const changedSource = (id) => unsent(`the local copy of dashboard ${id} changed 
 // the grant adopts, never creates again: the copy must still be, whole, that pending create draft (a synced copy with edits is the maker's) and the
 // row must read present. The adoption commit records the draft's digest (dashboard-retained-draft.js), so the next build isolates the same copy.
 // Every refusal keeps the copy, the receipt and the attempt as they are, and sends nothing.
-const retainedDraft = () => require('../../../engine/managed/dashboard-retained-draft.js');
+const retainedDraft = () => require('../../managed/dashboard-retained-draft.js');
 const adoptFlag = (key) => authorizeFlag(`adopt:dashboard:${key}`);
 const sha = (v) => sha256Hex(canonicalJson(v));
 const refused = (key, id, why) => unsent(`the workspace copy of dashboard "${key}" at ${id} ${why}. Nothing was sent, adopted or bound. Keep the workspace copy and check that ID, then save the copy's edits into the spec or discard the copy before running the build again`, id);

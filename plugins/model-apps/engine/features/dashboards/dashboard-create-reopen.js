@@ -11,10 +11,10 @@
 //
 // Required lazily: by dashboard-reconcile.js retainedCreateDraft, only for a copy no acknowledged create explains once a refusal is
 // noted, and by dashboard-recovery-workspace.js unknownWriteMessage, for any dashboard create whose outcome the SDK did not report.
-const { canonicalJson } = require('../../../engine/contract/declared-reconcile.js');
-const { rateLimitedCreate } = require('../../../engine/transport/answer-evidence.js'); const { answerBeneath } = require('../../../engine/support/push-facts.js');
-const { attemptProvenUnsent } = require('../../../engine/managed/binding-facts.js');
-const { sha256Hex } = require('../../../engine/support/sha256.js');
+const { canonicalJson } = require('../../contract/declared-reconcile.js');
+const { rateLimitedCreate } = require('../../transport/answer-evidence.js'); const { answerBeneath } = require('../../support/push-facts.js');
+const { attemptProvenUnsent } = require('../../managed/binding-facts.js');
+const { sha256Hex } = require('../../support/sha256.js');
 
 const KIND = 'dashboard';
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -52,7 +52,7 @@ async function reopenedDraft(s, id, { committed, pending, effects }) {
   let local;
   try {
     // Loaded here, not at the top: a create's failure words need none of the stable-identity modules creates-local.js depends on.
-    local = await require('../../../engine/managed/creates-local.js').readLocalCreateState(scope.sourceSdk, KIND, id);
+    local = await require('../../managed/creates-local.js').readLocalCreateState(scope.sourceSdk, KIND, id);
   } catch {
     return null;
   }
