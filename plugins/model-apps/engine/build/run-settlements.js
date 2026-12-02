@@ -21,16 +21,18 @@
 // The Node host does not use this: it hands the library bindings' single process-wide instances (scripts/lib/sdk-build.js
 // nodeWriterDefaults), so a test's replacement of a library export is still reached there.
 
+// Each factory is reached through its module object when the instances are made, not taken at load, so a proof can stand a recorder
+// in for one and see what each member is handed.
 const contractModule = require('../managed/managed-feature-contract.js');
 const effectGate = require('../context/workflow-effect-gate.js');
 const effectContext = require('../managed/workflow-effect-context.js');
 const { createDashboardCreateAnswers } = require('../managed/dashboard-create-answers.js');
 const { declarationChecker } = require('../managed/binding-facts.js');
-const { managedScopePublisher } = require('../managed/managed-scope-publisher.js');
-const { createFormLayoutSettlement } = require('../features/forms/form-layout-reconcile.js');
-const { createWorkflowDrive } = require('../features/process-flows/workflow-drive.js');
-const { createRuleSettlement } = require('../features/process-flows/rule-settlement.js');
-const { createBpfSettlement } = require('../features/process-flows/bpf-settlement.js');
+const publisherModule = require('../managed/managed-scope-publisher.js');
+const formModule = require('../features/forms/form-layout-reconcile.js');
+const driveModule = require('../features/process-flows/workflow-drive.js');
+const ruleModule = require('../features/process-flows/rule-settlement.js');
+const bpfModule = require('../features/process-flows/bpf-settlement.js');
 const { decodeUtf8, UTF8_MODES } = require('../support/utf8.js');
 const { uuidV4FromBytes } = require('../ports/entropy.js');
 const { PORT_MISSING } = require('../support/required-ports.js');
@@ -86,27 +88,33 @@ function createRunSettlements(host) {
     const workflowEffectContext = effectContext.createWorkflowEffectContext({ kit, ambient });
     const workflowEffect = { withWorkflowEffectView: effectContext.withWorkflowEffectView, requestBodySha256: kit.requestBodySha256 };
     // ONE drive for both settlements, as the Node host shares its one driver (lib/rule-settlement.js, lib/bpf-settlement.js).
-    const drive = createWorkflowDrive({ contract, workflowEffect, url });
+    const drive = driveModule.createWorkflowDrive({ contract, workflowEffect, url });
     made = Object.freeze({
       contract,
       workflowEffectContext,
-      publisher: managedScopePublisher({ contract }),
-      form: createFormLayoutSettlement(contract),
-      rule: createRuleSettlement({ contract, workflowEffect, drive, url }),
-      bpf: createBpfSettlement({ contract, workflowEffect, drive }),
+      publisher: publisherModule.managedScopePublisher({ contract }),
+      form: formModule.createFormLayoutSettlement(contract),
+      rule: ruleModule.createRuleSettlement({ contract, workflowEffect, drive, url }),
+      bpf: bpfModule.createBpfSettlement({ contract, workflowEffect, drive }),
     });
     return made;
   };
+  // A member hands its settlement EVERY argument it is called with, as many as it was given (a part passes the lease's bound runner
+  // second: engine/build/writer/business-rules.js), and calls it as the part's own call of the library export did: a bare function
+  // (`this` undefined) where the part destructured it, a method of its instance where the part called it on its module
+  // (`require('../managed-scope-publisher.js').createManagedTablePublisher(...)`).
+  const bare = (of, name) => function forwarded(...args) { const settle = of()[name]; return settle(...args); };
+  const method = (of, name) => function forwarded(...args) { return of()[name](...args); };
 
   return Object.freeze({
     managedContract: Object.freeze({
-      confirmUncertainPublication: (options) => instances().contract.confirmUncertainPublication(options),
-      createManagedTablePublisher: (...args) => instances().publisher.createManagedTablePublisher(...args),
+      confirmUncertainPublication: bare(() => instances().contract, 'confirmUncertainPublication'),
+      createManagedTablePublisher: method(() => instances().publisher, 'createManagedTablePublisher'),
     }),
-    formSettlement: Object.freeze({ reconcileDeclaredForm: (...args) => instances().form.reconcileDeclaredForm(...args) }),
+    formSettlement: Object.freeze({ reconcileDeclaredForm: bare(() => instances().form, 'reconcileDeclaredForm') }),
     workflowSettlement: Object.freeze({
-      settleDeclaredRule: (args) => instances().rule.settleDeclaredRule(args),
-      settleDeclaredBpf: (args) => instances().bpf.settleDeclaredBpf(args),
+      settleDeclaredRule: bare(() => instances().rule, 'settleDeclaredRule'),
+      settleDeclaredBpf: bare(() => instances().bpf, 'settleDeclaredBpf'),
     }),
     made: () => (made ? Object.freeze({ contract: made.contract, workflowEffectContext: made.workflowEffectContext }) : null),
   });

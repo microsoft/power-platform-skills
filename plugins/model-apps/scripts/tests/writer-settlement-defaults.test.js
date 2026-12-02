@@ -98,6 +98,10 @@ const SUPPLIED = {
   stableCreates: { createStableCreates: 'creates-stable-build' },
 };
 
+// How each old part called its settlement: on its module (`require(...).createManagedTablePublisher(...)`), else a destructured, bare
+// function, as the parts call what they are handed.
+const CALLED_ON = { createManagedTablePublisher: 'module' };
+
 test('each settlement the Node composition hands calls the library binding\'s export as it stands when called', () => {
   const { WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
   const { nodeWriterDefaults } = require('../lib/sdk-build.js');
@@ -107,15 +111,57 @@ test('each settlement the Node composition hands calls the library binding\'s ex
       const binding = require(`../lib/${file}.js`);
       const real = binding[method];
       const seen = [];
-      binding[method] = (...args) => { seen.push(args); return 'answered'; };
+      binding[method] = function recorder(...args) { seen.push({ self: this, args }); return 'answered'; };
       try {
-        assert.equal(nodeWriterDefaults[group][method]('a', 'b', 'c'), 'answered', `${group}.${method}`);
+        const settle = nodeWriterDefaults[group][method];
+        assert.equal(settle('a', 'b', undefined), 'answered', `${group}.${method}`);
       } finally {
         binding[method] = real;
       }
-      assert.deepEqual(seen, [['a', 'b', 'c']], `${group}.${method}: every argument, as handed`);
+      assert.equal(seen.length, 1, `${group}.${method}`);
+      assert.deepEqual(seen[0].args, ['a', 'b', undefined], `${group}.${method}: every argument, as handed`);
+      assert.equal(seen[0].args.length, 3, `${group}.${method}: as many as handed`);
+      assert.equal(seen[0].self, CALLED_ON[method] === 'module' ? binding : undefined, `${group}.${method}: called as the part called it`);
     }
   }
+});
+
+// The other forwarders of the Node composition — its page backend maker, theme run and the ports' lazy stores — each call
+// their module's export on the module, and pass every argument on too.
+const FORWARDERS = [
+  ['defaults', ['genpageSdk'], 'genpage-sdk', 'makeGenpageSdk'],
+  ['defaults', ['themeRun'], 'app-theme-reads', 'ambientThemeRunFor'],
+  ...['defaultViewHolds', 'holdPersistedDefaultViews'].map((m) => ['ports', ['stores', 'defaultViewHolds', m], 'default-view-holds', m]),
+  ...['readRecord', 'amendRecord', 'holdsDraftFile'].map((m) => ['ports', ['stores', 'viewContinuations', m], 'ordinary-view-continuation', m]),
+  ...['placeOf', 'readAt', 'underLease', 'fileOf'].map((m) => ['ports', ['stores', 'refusedViewCreates', m], 'stable-view-refusal', m]),
+];
+
+test('every other forwarder of the Node composition passes every argument on, as many as it was given', () => {
+  const { nodeWriterDefaults, nodeWriterPorts } = require('../lib/sdk-build.js');
+  const of = { defaults: nodeWriterDefaults, ports: nodeWriterPorts() };
+  for (const [where, at, file, name] of FORWARDERS) {
+    const binding = require(`../lib/${file}.js`);
+    const real = binding[name];
+    const seen = [];
+    binding[name] = function recorder(...args) { seen.push({ self: this, args }); return 'answered'; };
+    try {
+      assert.equal(at.reduce((o, k) => o[k], of[where])('a', 'b', undefined), 'answered', at.join('.'));
+    } finally {
+      binding[name] = real;
+    }
+    assert.deepEqual(seen.map((s) => [s.self === binding, s.args.length, ...s.args]), [[true, 3, 'a', 'b', undefined]], at.join('.'));
+  }
+  const scratch = require('../host/node/ports/scratch.js');
+  const real = scratch.scratchPort;
+  const seen = [];
+  scratch.scratchPort = () => ({ make: (...args) => seen.push(['make', ...args]), remove: (...args) => seen.push(['remove', ...args]) });
+  try {
+    of.ports.scratch.make('p', 'q');
+    of.ports.scratch.remove('d', undefined);
+  } finally {
+    scratch.scratchPort = real;
+  }
+  assert.deepEqual(seen, [['make', 'p', 'q'], ['remove', 'd', undefined]]);
 });
 
 test('calling a settlement first loads its binding then, over the process\'s one contract', () => {

@@ -89,15 +89,17 @@ const nodeWriterDefaults = Object.freeze({
   publicationBarrier: createPublicationBarrier,
   commandStateObserver: createCommandStatePublicationObserver,
   genpageSdk: (...args) => require('./genpage-sdk.js').makeGenpageSdk(...args),
-  themeRun: (sdk) => require('./app-theme-reads.js').ambientThemeRunFor(sdk),
+  themeRun: (...args) => require('./app-theme-reads.js').ambientThemeRunFor(...args),
+  // Every forwarder hands on every argument it is given, as many as it was given, and calls the export as the part's own call of it
+  // did: a bare function (`this` undefined) where the part destructured it, a method of its module where the part called it there.
   managedContract: Object.freeze({
-    confirmUncertainPublication: (...args) => require('./managed-feature-contract.js').confirmUncertainPublication(...args),
+    confirmUncertainPublication: (...args) => { const confirmUncertainPublication = require('./managed-feature-contract.js').confirmUncertainPublication; return confirmUncertainPublication(...args); },
     createManagedTablePublisher: (...args) => require('./managed-scope-publisher.js').createManagedTablePublisher(...args),
   }),
-  formSettlement: Object.freeze({ reconcileDeclaredForm: (...args) => require('./form-layout-reconcile.js').reconcileDeclaredForm(...args) }),
+  formSettlement: Object.freeze({ reconcileDeclaredForm: (...args) => { const reconcileDeclaredForm = require('./form-layout-reconcile.js').reconcileDeclaredForm; return reconcileDeclaredForm(...args); } }),
   workflowSettlement: Object.freeze({
-    settleDeclaredRule: (...args) => require('./rule-settlement.js').settleDeclaredRule(...args),
-    settleDeclaredBpf: (...args) => require('./bpf-settlement.js').settleDeclaredBpf(...args),
+    settleDeclaredRule: (...args) => { const settleDeclaredRule = require('./rule-settlement.js').settleDeclaredRule; return settleDeclaredRule(...args); },
+    settleDeclaredBpf: (...args) => { const settleDeclaredBpf = require('./bpf-settlement.js').settleDeclaredBpf; return settleDeclaredBpf(...args); },
   }),
   // The dashboard settlements are the bindings' exports themselves, looked up when the dashboards phase reads them (once, at its top),
   // not forwarders: their bindings are loaded with the writer already (above), and a forwarder would be one more frame on the call
@@ -109,7 +111,7 @@ const nodeWriterDefaults = Object.freeze({
     get settleDeclaredDashboard() { return require('./dashboard-reconcile.js').settleDeclaredDashboard; },
     get publishDeclaredDashboard() { return require('./dashboard-reconcile.js').publishDeclaredDashboard; },
   }),
-  stableCreates: Object.freeze({ createStableCreates: (...args) => require('./creates-stable-build.js').createStableCreates(...args) }),
+  stableCreates: Object.freeze({ createStableCreates: (...args) => { const createStableCreates = require('./creates-stable-build.js').createStableCreates; return createStableCreates(...args); } }),
 });
 
 // The writer's ports on the local route (engine/ports/writer.js says what each is): the ONE place they are composed for Node. Called once
@@ -165,8 +167,8 @@ function nodeWriterPorts() {
     pageViews: Object.freeze({ guessedPageViews: typescriptViews.guessedPageViews, parser: true }),
     makerSdk: Object.freeze({ load: () => require('./maker-sdk.js') }),
     scratch: Object.freeze({
-      make: (prefix) => scratch().make(prefix),
-      remove: (dir) => scratch().remove(dir),
+      make: (...args) => scratch().make(...args),
+      remove: (...args) => scratch().remove(...args),
     }),
     stores: Object.freeze({
       pageOwnership: pageOwnershipRecords,
