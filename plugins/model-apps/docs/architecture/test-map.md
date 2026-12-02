@@ -11,13 +11,13 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-535 stamped files; 488 older files carry no stamp yet.
+540 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
 | build | 104 | 27 | 8 | 9 | 16 | 164 |
-| cli | 3 | 12 | 4 | 1 | 0 | 20 |
+| cli | 7 | 13 | 4 | 1 | 0 | 25 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 47 | 10 | 4 | 1 | 7 | 69 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
@@ -245,6 +245,10 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 ### cli
 
 - unit
+  - behaviour
+    - `scripts/tests/data-fix-op-hosted.test.js`
+    - `scripts/tests/sample-data-memory.test.js`
+    - `scripts/tests/sample-data-op-hosted.test.js`
   - guard
     - `scripts/tests/lazy-functions.test.js`
 - root
@@ -253,6 +257,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - entry
   - behaviour
     - `scripts/tests/dashboard-decision-cli.test.js`
+    - `scripts/tests/data-fix-memory.test.js`
     - `scripts/tests/engine-dispatcher.test.js`
     - `scripts/tests/page-write-pin-preload.test.js`
   - golden
@@ -261,6 +266,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/cli-goldens-env-writes-apps.test.js`
     - `scripts/tests/cli-goldens-env-writes-pages.test.js`
     - `scripts/tests/cli-goldens-page-files.test.js`
+    - `scripts/tests/data-fix-entry-pins.test.js`
     - `scripts/tests/engine-cli-parity.test.js`
     - `scripts/tests/page-write-scripts-pinned.test.js`
     - `scripts/tests/read-scripts-pinned.test.js`
