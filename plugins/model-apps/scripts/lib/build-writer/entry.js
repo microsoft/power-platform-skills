@@ -6,6 +6,9 @@
 const { takeWriterPorts, takeWriterInvocation, takeWriterDefaults } = require('../../../engine/ports/writer.js');
 const { assertConfigurationCreatesClear } = require('../configuration-create-guard.js');
 const { PHASES } = require('../../../engine/support/stages.js');
+// Required for its place in the load order only: the build has always loaded the publication barrier here, before the command states,
+// and keeps that order now its maker is handed in by the composition (lib/sdk-build.js nodeWriterDefaults) rather than called here.
+require('../publication-barrier.js');
 const { commandStateSpecHalt } = require('../command-state-run.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.

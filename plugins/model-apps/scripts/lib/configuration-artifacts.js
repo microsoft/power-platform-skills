@@ -47,7 +47,9 @@
 // See: https://learn.microsoft.com/power-platform/alm/conn-ref-env-variables-build-tools
 
 const { commandArgOrPlaceholder } = require('./cli-failure.js');
-const { isInventoryRefusal } = require('./connection-inventory-refusals.js');
+// Required when an error is tested, not with this module: a build that meets no failed read loads the refusal brand never, as before it
+// had a module of its own (connection-inventory-refusals.js).
+const isInventoryRefusal = (error) => require('./connection-inventory-refusals.js').isInventoryRefusal(error);
 // Whether a spec uses the feature, the build runner's items for it and a teardown's notes are read from the App Spec alone: the
 // engine's half, re-exported below unchanged.
 const {

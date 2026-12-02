@@ -17,7 +17,10 @@ const { createProtectedHookup } = require('./build-protected-hookup.js');
 const { admit, settleBootstrap, BOOTSTRAP_CODES } = require('../../engine/build/root-bootstrap.js');
 const { createRootLeases, FAMILIES } = require('./build-root-leases.js');
 const { createRootEnd, SETTLE_CODES } = require('../../engine/build/root-settle.js');
-const { inventoryRefusal, isInventoryRefusal } = require('../lib/connection-inventory-refusals.js');
+// Required when a refusal is marked or an error tested, not with the root: a build whose connection inventory never fails loads the brand
+// never, as before it had a module of its own (lib/connection-inventory-refusals.js).
+const inventoryRefusal = (error) => require('../lib/connection-inventory-refusals.js').inventoryRefusal(error);
+const isInventoryRefusal = (error) => require('../lib/connection-inventory-refusals.js').isInventoryRefusal(error);
 
 const ROOT_CODES = Object.freeze({ NOT_COMPOSED: 'not-composed', ...BOOTSTRAP_CODES, ...SETTLE_CODES });
 
