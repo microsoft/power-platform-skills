@@ -515,7 +515,7 @@ function hookupBlockRunner(t, events, ctl = {}) {
   };
   // What the engine module keeps at module level for this block is declared once per runner, as the engine module declares it: a lazily
   // kept module (`kept || (kept = require(...))`). The hookups kept by their gate are the invocation's (`run.invocation.protectedHookups`,
-  // made once per invocation by the entry: sdk-build-entry.js), so one runner is one invocation and carries one such latch.
+  // made once per invocation by the entry: engine/build/entry-pair.js), so one runner is one invocation and carries one such latch.
   const memo = [...new Set([...block.matchAll(/(\w+) \|\| \(\1 = require\(/g)].map((m) => m[1]))].map((n) => `let ${n} = null;`);
   // eslint-disable-next-line no-new-func
   // The split moved the build function's `configurationOpts` onto its one `run` object, which the block assigns through.

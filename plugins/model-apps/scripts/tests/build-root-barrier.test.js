@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=root kind=behaviour
 // The engine route's one publication barrier: the write parts' own, which the root binds to the run's transport. The root hands it
-// to the command as `publicationBarrier` (build-root.js) and, through each lease's seal, to the build body (sdk-build-entry.js), so
+// to the command as `publicationBarrier` (build-root.js) and, through each lease's seal, to the build body (engine/build/entry-pair.js), so
 // the command's unchanged deps seam (build-model-app.js buildModelApp) loads the binding store's persisted holds into the very
 // barrier that screens the run's publishes, and reports from it what the run withheld, as the root's own end does.
 require('./helpers/own-temp-folder.js');

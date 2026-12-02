@@ -1,6 +1,6 @@
 'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The plan host's own refusals (host/build-plan-host.js), driven through `planBuildHost.make` as the build command calls it
-// (build-model-app.js runBuildCommand: the invocation's real engine entry pair, lib/sdk-build-entry.js), over an in-memory socket
+// (build-model-app.js runBuildCommand: the invocation's real engine entry pair, engine/build/entry-pair.js), over an in-memory socket
 // (helpers/in-memory-https.js) handed in place of the process socket. What is replaced is only what a maker's machine supplies — the
 // socket and the token — and the two readers of the workspace (host/build-root-bases.js makeBuildBases, lib/workspace-binding.js
 // probeWorkspaceBindingNote), which here hand back the session's client instead of making SDKs over it. The send policy, the session,
@@ -140,7 +140,7 @@ describe('the plan host sends reads only (a)', () => {
 
 test('the lease\'s create port refuses: a body that creates rejects plan-read-only (b)', async () => {
   // The lease's record is private to the entry pair, so the port is read the only way a body can: `run` hands the body the lease's
-  // create port as `opts.creates`. A pair over a body that only asks it to create (sdk-build-entry.js entriesOver, the same factory
+  // create port as `opts.creates`. A pair over a body that only asks it to create (engine/build/entry-pair.js entriesOver, the same factory
   // the build's own pair comes from) keeps the seal and the run the host is handed.
   const { entriesOver } = require('../../engine/build/entry-pair.js');
   const seen = [];

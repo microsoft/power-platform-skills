@@ -48,7 +48,7 @@ function verifyReaders(lease = {}) {
   return Object.freeze({ themeRunFor: typeof lease.themeRunFor === 'function' ? lease.themeRunFor : () => undefined, translationExportClient, isolateOnly });
 }
 
-// The command's per-attempt options without the keys the root hands the body itself (sdk-build-entry.js refuses an option that owns one,
+// The command's per-attempt options without the keys the root hands the body itself (engine/build/entry-pair.js refuses an option that owns one,
 // even an undefined one, so they are left out rather than cleared).
 function withoutRootOwned(opts) {
   const rest = {};
@@ -94,7 +94,7 @@ const owes = ({ owed, tables, lengths, warn }) => (Array.isArray(owed) && owed.s
   || (typeof warn === 'function' && Array.isArray(tables) && tables.length > 0)
   || (Array.isArray(lengths) && lengths.some((d) => d && typeof d === 'object' && typeof d.table === 'string' && d.tried !== true));
 
-// `run` is the invocation's entry pair's (sdk-build-entry.js createEngineEntry), kept in the command's closure; `verifyOver(spec, lease,
+// `run` is the invocation's entry pair's (engine/build/entry-pair.js createEngineEntry), kept in the command's closure; `verifyOver(spec, lease,
 // genpage, verifyOpts, readers)` is the command's own verify over a lease's readers and the run's (verifyReaders); `disposed(result)` reports what a page backend left on disk.
 function engineBuildDeps(built, run, { opts, bootstrap = {}, discoverOpDiffState, verifyOver, disposed, journal, complete }) {
   // Any attempt whose phases include pages may work them, even with no page declared: an existing app's pages phase removes the live

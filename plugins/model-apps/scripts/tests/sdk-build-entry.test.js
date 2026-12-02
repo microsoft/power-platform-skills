@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 
-// The build's two entries (lib/sdk-build-entry.js): the ambient prologue every caller uses today, and the engine pair whose
+// The build's two entries (engine/build/entry-pair.js): the ambient prologue every caller uses today, and the engine pair whose
 // `run` takes only operations its own `seal` saw for a lease that is still ready. Each refusal is decided before anything of the
 // caller's is read, so the traps below count every read of a refused call's arguments: they must stay at zero.
 
@@ -340,4 +340,35 @@ test('the build body keeps what the root carries in its call inputs only when it
   assert.equal(sdkBuild.createCallInputs({}, opts, bound).bound, bound);
   assert.equal(Object.hasOwn(sdkBuild.createCallInputs({}, opts), 'bound'), false);
   assert.equal(Object.hasOwn(sdkBuild.createCallInputs({}, opts, undefined), 'bound'), false);
+});
+// The entry pair is engine code (engine/build/entry-pair.js): it loads in a V8 context with no Node built-in, and there it hands the
+// body its ports taken once, the invocation's latches and the composition's default makers, on both entries; a lib binding at the
+// old path re-exports the same objects.
+test('in a bare V8 context too, both entries hand the body the ports taken once, one invocation\'s latches and the default makers', async () => {
+  const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
+  const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
+  const { exports } = loadBare({ pair: 'build/entry-pair.js', writer: 'ports/writer.js' });
+  const defaults = Object.freeze({ publicationBarrier: () => ({}), commandStateObserver: () => ({}) });
+  const seen = [];
+  const body = async (spec, opts, ops, bound, ports, invocation, given) => {
+    seen.push([ports, invocation, given]);
+    exports.writer.takeWriterDefaults('probe', given);
+    return { ok: true };
+  };
+  const pair = exports.pair.entriesOver(body, { portsOf: () => createMemoryWriterPorts().ports, defaults });
+  await pair.runSdkBuild({}, {});
+  await pair.runSdkBuild({}, {});
+  const entry = pair.createEngineEntry();
+  const sealed = entry.seal(Object.freeze({}), { state: () => 'ready', creates: Object.freeze({ run: async () => ({}) }), bound: {} });
+  await entry.run({}, {}, sealed);
+  assert.equal(seen.length, 3);
+  assert.equal(seen[0][0], seen[1][0], 'the ambient entry\'s ports are taken once');
+  assert.equal(seen[0][1], seen[1][1], 'and its attempts share one invocation');
+  assert.notEqual(seen[2][1], seen[0][1], 'the engine pair is an invocation of its own');
+  assert.ok(seen.every(([, , given]) => given === defaults), 'the default makers are handed as the composition gave them');
+  assert.ok(Object.isFrozen(seen[0][0]) && Object.isFrozen(seen[2][0]));
+  const lib = require('../lib/sdk-build-entry.js');
+  const engine = require('../../engine/build/entry-pair.js');
+  assert.deepEqual(Object.keys(lib), ['entriesOver', 'BUILD_ENTRY_CODES', 'ROOT_OWNED_OPTS']);
+  for (const name of Object.keys(lib)) assert.equal(lib[name], engine[name], name);
 });

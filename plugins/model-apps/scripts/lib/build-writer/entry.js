@@ -1,5 +1,5 @@
 'use strict';
-// The build's body behind sdk-build-entry.js: the build lease around an apply, and one attempt.
+// The build's body behind engine/build/entry-pair.js: the build lease around an apply, and one attempt.
 // Moved from lib/sdk-build.js unchanged.
 
 // The build lease an apply holds is the lease port's (engine/ports/leases.js; on the local route lib/app-operation-lease.js).
@@ -17,7 +17,7 @@ const { runSdkBuildPhases } = require('./run.js');
 // The entry every caller enters by. An APPLY holds the app's build lease for the whole of it (lib/app-operation-lease.js): one taken here when the
 // caller holds none, or the caller's own (`opts.buildLease`, which buildModelApp hands to each attempt), borrowed and left to the caller to let go. A
 // second apply of the same app in the same workspace is refused before anything is read or written, so two builds cannot both find the app's icon,
-// the app or a page missing and both create it. A dry run reads only, and takes no lease. Exported only behind sdk-build-entry.js's prologues.
+// the app or a page missing and both create it. A dry run reads only, and takes no lease. Exported only behind engine/build/entry-pair.js's prologues.
 async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocation, givenDefaults) {
   // Its ports and its invocation's latches first, before the spec or an option is read: a host that composed the writer without one is
   // refused by name, with nothing read, sent or written, and the attempt keeps only what was taken here (engine/ports/writer.js): it is

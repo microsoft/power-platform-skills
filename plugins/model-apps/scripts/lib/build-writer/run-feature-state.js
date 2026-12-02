@@ -210,7 +210,7 @@ function setupFeatureState(run) {
   // opt-in-removed stop run ahead of every write. Without a store nothing is bound and no hookup is made (create-identity-unverified).
   // A hookup the caller handed over (opts.protectedConfiguration) is used as it is. The hookup factory lives with the managed create
   // context (lib/managed-create-context.js); the latch that keeps one hookup per gate across a whole-build retry (`run.invocation.protectedHookups`,
-  // made by the entry once per invocation: sdk-build-entry.js) is read here, ahead of every lookup. The caller's options are copied first and every module is looked up after them, and only past the latch:
+  // made by the entry once per invocation: engine/build/entry-pair.js) is read here, ahead of every lookup. The caller's options are copied first and every module is looked up after them, and only past the latch:
   // a retry over the same gate and store looks up and reads nothing, a new gate looks the context module up again (none is kept across
   // gates), and a build without that gate loads none of these modules.
   run.configurationOpts = opts;

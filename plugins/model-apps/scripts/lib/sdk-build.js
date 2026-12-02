@@ -65,13 +65,13 @@ const dashboardCreationRecords = require('./dashboard-creation-records.js');
 const typescriptViews = require('./typescript-views.js');
 const managedBindings = require('./managed-bindings.js');
 // The makers of an attempt's publication barrier and command states' observer when its options hand none (engine/ports/writer.js
-// WRITER_DEFAULTS), handed to the body by both entries (sdk-build-entry.js entriesOver), which calls one where it made its own before.
+// WRITER_DEFAULTS), handed to the body by both entries (engine/build/entry-pair.js entriesOver), which calls one where it made its own before.
 const { createPublicationBarrier } = require('./publication-barrier.js');
 const { createCommandStatePublicationObserver } = require('./command-state-run.js');
 const nodeWriterDefaults = Object.freeze({ publicationBarrier: createPublicationBarrier, commandStateObserver: createCommandStatePublicationObserver });
 
 // The writer's ports on the local route (engine/ports/writer.js says what each is): the ONE place they are composed for Node. Called once
-// for each engine entry pair and once for the ambient entry, at its first call (sdk-build-entry.js entriesOver).
+// for each engine entry pair and once for the ambient entry, at its first call (engine/build/entry-pair.js entriesOver).
 //
 // `leases` and `stores` are the library bindings' own functions and exported objects, never copies: a build lease is recognised by
 // identity in lib/app-operation-lease.js's private capability map, and each store binding is made once per process over the Node ports,

@@ -12,7 +12,7 @@
 // read-only view of it lib/push-preview.js reads through. The session's send policy admits a bodyless GET and nothing else: a write
 // reaching it is refused unsent with PLAN_READ_ONLY, whatever asked for it.
 //
-// The body runs through the invocation's engine entry (lib/sdk-build-entry.js): the SDKs are sealed for a lease of this host's own,
+// The body runs through the invocation's engine entry (engine/build/entry-pair.js): the SDKs are sealed for a lease of this host's own,
 // ready while the session is open, so a call after the run ended is refused rather than sent on a closed session. The lease's create
 // port refuses: a plan creates nothing. Nothing is asked of the environment, the Azure CLI or the disk until the first read.
 
@@ -57,7 +57,7 @@ const REFUSING_CREATES = Object.freeze({ run: async () => { throw makeError(PLAN
 /**
  * One plan or preview's construction.
  * @param {{ env: string, spec: object, workspaceDir: string, throttle: object, previewPush: boolean, authoringLanguageCode?: number,
- *   seal: Function, run: Function, getToken?: Function }} input `seal` and `run`: the invocation's engine entry pair (lib/sdk-build-entry.js);
+ *   seal: Function, run: Function, getToken?: Function }} input `seal` and `run`: the invocation's engine entry pair (engine/build/entry-pair.js);
  *   `getToken(origin, { fresh })`: the dispatcher's per-operation token source (engine-node-host.js), in place of the process memo
  */
 async function makePlanBuild(input) {
