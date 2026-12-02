@@ -338,7 +338,7 @@ test('page.baseCheck in a bare V8 host reads what it reads on Node and answers t
   await realms.realm.drain();
   assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
 });
-// table.lookupMetadata: the lookup reader is the plugin's (scripts/lib/lookup-metadata.js, over the SDK's table metadata and the
+// table.lookupMetadata: the lookup reader is the plugin's (engine/read/lookup-metadata.js, over the SDK's table metadata and the
 // relationship read), which is not in the engine yet, so its HTTP cannot be set beside the command line's here. The proof is at the
 // port, as page.sharedCheck's: in the bare realm, over an in-memory reader, the operation makes the same port calls and answers the
 // same envelope as on Node for the same input, under both profiles (a refused input too); and it leaves nothing behind in the realm.

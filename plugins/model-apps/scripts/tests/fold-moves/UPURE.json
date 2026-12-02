@@ -1,0 +1,8 @@
+{
+  "moves": [
+    [
+      "scripts/lib/lookup-metadata.js",
+      "engine/read/lookup-metadata.js"
+    ]
+  ]
+}

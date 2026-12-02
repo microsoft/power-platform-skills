@@ -18,9 +18,9 @@
 // complete (no primary id column, or a relationship column it does not list or does not classify), a refused or malformed
 // relationship page — so a caller never receives a shorter candidate list as if it were complete.
 
-const { readRelationshipsOf } = require('../../engine/features/tables/relationship-metadata.js');
-const { missingTableOf } = require('../../engine/features/app/genpage-sdk.js');
-const { takePorts } = require('../../engine/support/required-ports.js');
+const { readRelationshipsOf } = require('../features/tables/relationship-metadata.js');
+const { missingTableOf } = require('../features/app/genpage-sdk.js');
+const { takePorts } = require('../support/required-ports.js');
 
 // The attribute types that are lookups (AttributeTypeCode names, as the SDK projects them).
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/attributetypecode

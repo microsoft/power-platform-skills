@@ -10,7 +10,7 @@ const GOLDEN = require('./fixtures/lookup-metadata-golden.json');
 const { lookupMetadataAnswers } = require('../../engine/tests/helpers/lookup-metadata-vectors.js');
 
 test('lookup discovery answers, refuses and reads exactly as recorded', async () => {
-  const answers = JSON.parse(JSON.stringify(await lookupMetadataAnswers(require('../lib/lookup-metadata.js'))));
+  const answers = JSON.parse(JSON.stringify(await lookupMetadataAnswers(require('../../engine/read/lookup-metadata.js'))));
   for (const part of Object.keys(GOLDEN)) {
     for (const [name, recorded] of Object.entries(GOLDEN[part])) assert.deepEqual(answers[part][name], recorded, `${part} ${name}`);
     assert.deepEqual(Object.keys(answers[part]), Object.keys(GOLDEN[part]));

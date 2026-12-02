@@ -29,7 +29,7 @@ const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { readLookupMetadata } = lazyFunctions(() => require('./lib/lookup-metadata.js'));
+const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { readLookupMetadata } = lazyFunctions(() => require('../engine/read/lookup-metadata.js'));
 // The read is the engine operation table.lookupMetadata (engine/operations/table-lookup-metadata.js), over the plugin's reader bound
 // as its port on the engine's one pipeline. tableNames stays exported from here for the callers that require it by this path.
 const { tableNames, TABLE_LOGICAL_NAME, lookupReadOf } = require('../engine/features/tables/lookup-tables.js');

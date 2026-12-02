@@ -9,7 +9,7 @@ const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const realAuth = require('../lib/dataverse-auth.js');
 const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
-const { readLookupMetadata, tableLookups } = require('../lib/lookup-metadata.js');
+const { readLookupMetadata, tableLookups } = require('../../engine/read/lookup-metadata.js');
 
 const SCRIPT = path.resolve(__dirname, '..', 'get-lookup-metadata.js');
 const ENV = 'https://contoso.crm.dynamics.com';
