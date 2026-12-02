@@ -247,14 +247,7 @@
       "fs",
       "path"
     ],
-    "scripts/lib/dashboard-create-reopen.js": [
-      "crypto"
-    ],
-    "scripts/lib/dashboard-reconcile.js": [
-      "crypto"
-    ],
     "scripts/lib/dashboard-recovery-workspace.js": [
-      "crypto",
       "fs"
     ],
     "scripts/lib/dataverse-auth.js": [
@@ -1203,10 +1196,6 @@
       "zlib"
     ],
     "scripts/lib/dashboard-create-journal.js": [
-      "fs",
-      "os"
-    ],
-    "scripts/lib/dashboard-create-reopen.js": [
       "fs",
       "os"
     ],
