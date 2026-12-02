@@ -47,7 +47,7 @@ const { createCallInputs } = require('../../../engine/build/writer/call-inputs.j
 const { setupFeatureState } = require('./run-feature-state.js');
 const { setupFormRetirement } = require('./run-form-retirement.js');
 const { setupPublishAndApp } = require('../../../engine/build/writer/run-publish-app.js');
-const { setupNotes } = require('./run-notes.js');
+const { setupNotes } = require('../../../engine/build/writer/run-notes.js');
 const { setupFormGrids } = require('../../../engine/build/writer/run-form-grids.js');
 const { setupFormFields } = require('../../../engine/build/writer/run-form-fields.js');
 const { setupFormTopology } = require('../../../engine/build/writer/run-form-topology.js');
@@ -56,11 +56,12 @@ const { setupFormReconcile } = require('../../../engine/build/writer/run-form-re
 const { setupArtifacts } = require('../../../engine/build/writer/run-artifacts.js');
 
 
-async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation) {
+async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation, defaults) {
   // ports: the writer's WriterPorts (engine/ports/writer.js), the same frozen object for the whole attempt and the one callInputs holds;
-  // invocation: the latches that outlive this attempt and end with its invocation (engine/build/entry-pair.js).
-  const run = { spec, opts, owed, ops, bound, ports, invocation };
-  const callInputs = createCallInputs(spec, opts, bound, owed.barrier, ports);
+  // invocation: the latches that outlive this attempt and end with its invocation (engine/build/entry-pair.js); defaults: the makers of
+  // what a part uses when the options hand none (engine/ports/writer.js WRITER_DEFAULTS), the frozen copy the entry took, held as handed.
+  const run = { spec, opts, owed, ops, bound, ports, invocation, defaults };
+  const callInputs = createCallInputs(spec, opts, bound, owed.barrier, ports, defaults);
   const { sdk, apply, sampleData, publish, emit, provision, phases, has, concurrency } = callInputs;
   run.concurrency = concurrency;
   run.has = has;

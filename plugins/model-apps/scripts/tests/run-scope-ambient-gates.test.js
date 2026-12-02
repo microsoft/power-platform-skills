@@ -626,7 +626,7 @@ test('configuration write and managed create set over views: a write through a s
   assert.ok(bare.socket.length > 1);
 });
 
-// The theme run of a build and a verify (build-writer/run-notes.js themeRunOf, verify-model-app.js: lib/app-theme-reads.js
+// The theme run of a build and a verify (engine/build/writer/run-notes.js themeRunOf, verify-model-app.js: lib/app-theme-reads.js
 // ambientThemeRunFor over its `ambientThemeReads` port) opens each theme operation over a theme read view of the guarded SDK,
 // which is solution-bound when the spec names a solution. A write through that view, or any SDK derived from it, is sent
 // through the guarded client and counted on the operation's scope, as the same write through the SDK itself was inside the

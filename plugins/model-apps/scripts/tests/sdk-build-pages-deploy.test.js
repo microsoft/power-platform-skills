@@ -1518,7 +1518,7 @@ test('deploy: an UPDATE that answers with a different page id halts the build �
 
 // The backend the pages phase makes for itself holds a throwaway workspace with every page's source in it, so it is removed when the phase ends — by finishing or by halting. A backend the
 // caller lends is the caller's to dispose, and the build makes no other.
-test('deploy: the backend the pages phase makes for itself is disposed when the phase ends, finishing or halting — and a lent one is left to its owner', async () => {
+test('deploy: the backend the pages phase makes for itself is disposed when the phase ends, finishing or halting — and a lent one is left to its owner', async (t) => {
   const made = [];
   const genpageModule = {
     ...require('../lib/genpage-sdk.js'),
@@ -1529,9 +1529,10 @@ test('deploy: the backend the pages phase makes for itself is disposed when the 
       return backend;
     },
   };
-  // The writer binds the backend factory where the pages phase lives (lib/build-writer/pages.js), so the stand-in is installed at the backend's
-  // own module and the whole writer is loaded again over it.
-  const engine = loadWriterFresh(undefined, { stubs: { [require.resolve('../lib/genpage-sdk.js')]: genpageModule } });
+  // The build makes its backend with the composition's maker, which looks lib/genpage-sdk.js makeGenpageSdk up each time it makes one
+  // (sdk-build.js nodeWriterDefaults.genpageSdk), so the stand-in is put on that module for this test.
+  t.mock.method(require('../lib/genpage-sdk.js'), 'makeGenpageSdk', genpageModule.makeGenpageSdk);
+  const engine = { runSdkBuild: runBuild };
   for (const [what, options] of [['finishes', {}], ['halts', { malformed: true }]]) {
     const { appDir, spec } = makeTwoPageApp(options);
     try {
@@ -1551,7 +1552,7 @@ test('deploy: the backend the pages phase makes for itself is disposed when the 
 });
 
 // dispose() answers `{ left }`: the folders it could not remove, each still holding the page sources. The build dropped the answer and ended as a success with them in the temp directory.
-test('deploy: a workspace the build\'s own page backend could not remove is a warning of the build — finishing or halting — and nothing is said when none is left', async () => {
+test('deploy: a workspace the build\'s own page backend could not remove is a warning of the build — finishing or halting — and nothing is said when none is left', async (t) => {
   const left = ['C:\\temp\\genpage-x1y2z3'];
   const words = `the page workspace could not be removed, so page source may be left on disk: ${left[0]} — delete the folder by hand`;
   let leftOver = left;
@@ -1559,9 +1560,10 @@ test('deploy: a workspace the build\'s own page backend could not remove is a wa
     ...require('../lib/genpage-sdk.js'),
     makeGenpageSdk: () => ({ ...mockGenpageCli(), dispose: async () => ({ left: leftOver }) }),
   };
-  // The writer binds the backend factory where the pages phase lives (lib/build-writer/pages.js), so the stand-in is installed at the backend's
-  // own module and the whole writer is loaded again over it.
-  const engine = loadWriterFresh(undefined, { stubs: { [require.resolve('../lib/genpage-sdk.js')]: genpageModule } });
+  // The build makes its backend with the composition's maker, which looks lib/genpage-sdk.js makeGenpageSdk up each time it makes one
+  // (sdk-build.js nodeWriterDefaults.genpageSdk), so the stand-in is put on that module for this test.
+  t.mock.method(require('../lib/genpage-sdk.js'), 'makeGenpageSdk', genpageModule.makeGenpageSdk);
+  const engine = { runSdkBuild: runBuild };
   for (const [what, options] of [['finishes', {}], ['halts', { malformed: true }]]) {
     const { appDir, spec } = makeTwoPageApp(options);
     const warnings = [];

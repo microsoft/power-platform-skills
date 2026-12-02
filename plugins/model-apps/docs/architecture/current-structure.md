@@ -10,8 +10,8 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 49 | ~15,100 |
-| Library | `scripts/lib/**` | 178 | ~43,700 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 532 | ~123,400 |
+| Library | `scripts/lib/**` | 176 | ~43,000 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 534 | ~124,300 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
 
@@ -33,7 +33,7 @@ orchestration still lives in entry scripts rather than in the library.
 | Previews and document rendering | 0 | ~0 |
 | CLI, process and host plumbing | 7 | ~1,400 |
 | Telemetry (scripts/lib/telemetry/, a copy of the repository's shared library plus routing) | 19 | ~2,300 |
-| Not yet classified | 47 | ~7,500 |
+| Not yet classified | 45 | ~6,700 |
 
 Buckets are assigned by module name in the generator; a module that matches none is listed as not yet
 classified.
@@ -44,7 +44,7 @@ classified.
 |---|---:|---:|---:|
 | `(root files: the facade)` | top | 13 | ~2,600 |
 | `engine/operations/` | 7 | 27 | ~2,800 |
-| `engine/build/` | 6 | 53 | ~11,100 |
+| `engine/build/` | 6 | 55 | ~11,900 |
 | `engine/data/` | 6 | 1 | ~630 |
 | `engine/read/` | 6 | 22 | ~5,200 |
 | `engine/teardown/` | 6 | 14 | ~3,700 |
@@ -70,7 +70,7 @@ classified.
 | `engine/context/` | 1 | 8 | ~1,500 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
 | `engine/contract/` | 0 | 77 | ~15,900 |
-| `engine/ports/` | 0 | 27 | ~4,500 |
+| `engine/ports/` | 0 | 27 | ~4,600 |
 | `engine/support/` | 0 | 41 | ~4,000 |
 | `engine/compat/` | side | 3 | ~1,300 |
 | `engine/pages/` | side | 2 | ~70 |
@@ -91,12 +91,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/lib/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 65 of 836
+- Modules whose require closure reaches the SDK: 64 of 836
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 604 of 836.
+- Modules whose require closure reaches no hard I/O built-in: 606 of 836.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 
