@@ -63,6 +63,10 @@ const { BUILD_STEPS, driveBuildSteps } = require('./build-writer/steps.js');
 const { reconcileDeclaredForm } = require('./form-layout-reconcile.js');
 const { createCallInputs } = require('../../engine/build/writer/call-inputs.js');
 const { runSdkBuild } = require('./build-writer/entry.js');
+// Loaded by the entry and its run already, which took these when they loaded: the configuration receipt guard (the entry), the
+// configuration runtime and its sweep (the run). Taken here, as the writer loads, for the same reason (nodeWriterDefaults configuration).
+const { assertConfigurationCreatesClear } = require('./configuration-create-guard.js');
+const { createConfigurationRuntime, sweepPendingConfiguration } = require('./configuration-build.js');
 // Loaded by the entry already (its run loads the part).
 const { loadFailure } = require('../../engine/build/writer/run-form-retirement.js');
 const { nodePorts } = require('../host/node/ports.js');
@@ -127,6 +131,17 @@ const nodeWriterDefaults = Object.freeze({
       try { createStableCreates = require('./creates-stable-build.js').createStableCreates; } catch (err) { throw loadFailure(err); }
       return createStableCreates(...args);
     },
+  }),
+  // The configuration kinds' host half: what the writer took as it loaded (the guard, the runtime and its sweep) bare, as it called them;
+  // the engine lease's carried view looked up when called, where the run required it. The protected hookup is made over the managed
+  // create context with this host's not-found code and protected maker, each module looked up in the order the build always looked
+  // them up: the context and its factory first, the other two only inside the factory, when it makes a new hookup.
+  configuration: Object.freeze({
+    assertCreatesClear: bare(assertConfigurationCreatesClear),
+    protectedConfigurationFor: (...args) => require('./managed-create-context.js').protectedConfigurationFor(...args, () => { const { NOT_FOUND_CODE } = require('./configuration-create-bindings.js'); const { createProtectedConfiguration } = require('./configuration-protected.js'); return { notFoundCode: NOT_FOUND_CODE, createProtectedConfiguration }; }),
+    createConfigurationRuntime: bare(createConfigurationRuntime),
+    sweepPendingConfiguration: bare(sweepPendingConfiguration),
+    carriedConfiguration: (...args) => { const { carriedConfiguration } = require('./configuration-build.js'); return carriedConfiguration(...args); },
   }),
 });
 

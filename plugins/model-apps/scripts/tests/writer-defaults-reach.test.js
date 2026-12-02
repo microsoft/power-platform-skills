@@ -76,3 +76,40 @@ test('every attempt hands the parts the default makers its entry took: one froze
     for (const [i, runState] of seen.runs.entries()) assert.equal(runState.defaults, seen.callInputs[i].defaults, `${entry}: \`run\` holds the call inputs' copy`);
   }
 });
+
+// The configuration create receipt guard reads the workspace's receipt files, so it is the host's (WRITER_DEFAULTS configuration): the
+// entry calls the host's guard under the lease, before the attempt sends anything, with what it called the library's guard with; a host
+// that hands no guard is refused before the lease when it applies, and a dry run (which runs no guard) is not.
+test('every apply calls the host\'s configuration guard under the lease with the guard\'s arguments; a host that hands none is refused only when it applies', async () => {
+  const { made, defaults } = makers();
+  const calls = [];
+  const guarded = Object.freeze({
+    ...defaults,
+    configuration: Object.freeze({ ...defaults.configuration, assertCreatesClear(...args) { calls.push({ args, requests: requests.length }); return {}; } }),
+  });
+  const requests = [];
+  const sdk = new Proxy({}, { get(_, name) { requests.push(String(name)); return undefined; } });
+  const workspaceDir = makeTempDir('writer-defaults-guard');
+  const opts = { apply: true, workspaceDir, env: 'https://contoso.crm.dynamics.com', sdk, phases: PHASES.filter((p) => p !== 'pages'), preResolvedLanguageCode: 1033 };
+  const pair = entriesOver(body, { portsOf: sdkBuild.nodeWriterPorts, defaults: guarded });
+  await assert.rejects(pair.runSdkBuild(spec, opts), (error) => error.code === 'sdk-error' && error.phase === 'solution');
+  assert.equal(calls.length, 1, 'one guard call for one attempt');
+  const [workspace, args] = calls[0].args;
+  assert.equal(calls[0].requests, 0, 'before the attempt reads its SDK');
+  assert.equal(workspace, workspaceDir, 'over the lease\'s workspace');
+  assert.deepEqual(Object.keys(args), ['spec', 'env', 'languageCode', 'phases', 'quarantineAcknowledgment']);
+  assert.equal(args.spec, spec);
+  assert.equal(args.env, opts.env);
+  assert.equal(args.languageCode, 1033);
+  assert.equal(args.phases, opts.phases);
+  assert.equal(args.quarantineAcknowledgment, undefined);
+  assert.ok(made.configuration, 'control: the makers carry the group');
+
+  const { configuration: _, ...unguarded } = defaults;
+  const bare = entriesOver(body, { portsOf: sdkBuild.nodeWriterPorts, defaults: Object.freeze(unguarded) });
+  requests.length = 0;
+  await assert.rejects(bare.runSdkBuild(spec, { ...opts, workspaceDir: makeTempDir('writer-defaults-unguarded') }),
+    (error) => error.code === 'PORT_MISSING' && /configuration/.test(error.message));
+  assert.deepEqual(requests, [], 'refused before the attempt reads its SDK');
+  await bare.runSdkBuild(spec, { sdk: {}, livePlan: false });
+});

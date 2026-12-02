@@ -4,7 +4,9 @@
 
 // The build lease an apply holds is the lease port's (engine/ports/leases.js; on the local route lib/app-operation-lease.js).
 const { takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults } = require('../../../engine/ports/writer.js');
-const { assertConfigurationCreatesClear } = require('../configuration-create-guard.js');
+// Required for its place in the load order only: the receipt guard is the composition's now (lib/sdk-build.js nodeWriterDefaults
+// configuration), taken as the writer loads, as this module took it.
+require('../configuration-create-guard.js');
 const { PHASES } = require('../../../engine/support/stages.js');
 // Required for its place in the load order only: the build has always loaded the publication barrier here, before the command states,
 // and keeps that order now its maker is handed in by the composition (lib/sdk-build.js nodeWriterDefaults) rather than called here.
@@ -98,6 +100,8 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
       || (may('business-process-flows') && declaredOn(() => declared.businessProcessFlows, () => require('../../../engine/build/writer/common.js').isDeclaredBpfOn)),
     dashboardSettlement: () => may('dashboards'),
     stableCreates: () => Boolean(opts.apply) && declares(() => declared.createIdentity !== undefined),
+    // Every apply runs the receipt guard (below) and the configuration runtime or its sweep (run.js) before its first write.
+    configuration: () => Boolean(opts.apply),
   };
   refuseUnhandedDefaults('runSdkBuild', defaults, (name) => willCall[name]());
   if (checked.size > 0) spec = view;
@@ -115,7 +119,8 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
     // A quarantine acknowledgment lets ONE attempt do configuration work; once spent it is dropped, so an automatic re-run asks again.
     const ack = opts.configurationQuarantineAcknowledgment;
     const attemptOpts = ack && typeof ack === 'object' && invocation.spentAcks.has(ack) ? { ...opts, configurationQuarantineAcknowledgment: undefined } : opts;
-    const cleared = assertConfigurationCreatesClear(ports.leases.workspaceOf(opts), {
+    // The guard reads the workspace's receipt files, so it is the host's (engine/ports/writer.js WRITER_DEFAULTS configuration).
+    const cleared = defaults.configuration.assertCreatesClear(ports.leases.workspaceOf(opts), {
       spec, env: opts.env, languageCode: opts.preResolvedLanguageCode, phases: opts.phases,
       quarantineAcknowledgment: attemptOpts.configurationQuarantineAcknowledgment,
     });

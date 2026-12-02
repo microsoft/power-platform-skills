@@ -25,7 +25,9 @@ const { createCommandStateRun } = require('../command-state-run.js');
 // the helper plans, applies and reads them back; the runtime closes over what only the build has (its create port, BuildHalt and
 // retry policy, the --authorize keys) so this file calls three methods and keeps no configuration state of its own.
 const { usesConfiguration } = require('../../../engine/contract/configuration-artifacts.js');
-const { createConfigurationRuntime, sweepPendingConfiguration } = require('../configuration-build.js');
+// Required for its place in the load order only: the configuration runtime and its sweep are the composition's now (lib/sdk-build.js
+// nodeWriterDefaults configuration), taken as the writer loads, as this module took them.
+require('../configuration-build.js');
 const { dashboardKey: declaredDashboardKey } = require('../dashboard-reconcile.js');
 const { readSystemFormRootPresence } = require('../../../engine/managed/systemform-published.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
@@ -322,14 +324,15 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   run.planStable = planStable;
   // The configuration kinds' runtime (lib/configuration-build.js), or null for a spec that uses none of them; built before the first write. An engine body
   // (`ops` given) first takes its lease's carried view and write scope once, used or not (carriedConfiguration; null on a plain lease); today's call is exact.
-  let cv, scope; if (ops !== undefined) { const { carriedConfiguration } = require('../configuration-build.js'); ({ view: cv, scope } = carriedConfiguration(bound, ops)); }
-  const configurationRun = usesConfiguration(spec) ? (ops === undefined ? createConfigurationRuntime({ spec, sdk, provision, opts: run.configurationOpts, appUniqueName: appUniqueName(spec) }) : createConfigurationRuntime({ spec, sdk, provision, opts: run.configurationOpts, appUniqueName: appUniqueName(spec) }, cv, scope)) : null;
+  const configuration = defaults.configuration;
+  let cv, scope; if (ops !== undefined) ({ view: cv, scope } = configuration.carriedConfiguration(bound, ops));
+  const configurationRun = usesConfiguration(spec) ? (ops === undefined ? configuration.createConfigurationRuntime({ spec, sdk, provision, opts: run.configurationOpts, appUniqueName: appUniqueName(spec) }) : configuration.createConfigurationRuntime({ spec, sdk, provision, opts: run.configurationOpts, appUniqueName: appUniqueName(spec) }, cv, scope)) : null;
   run.configurationRun = configurationRun;
   // Protected configuration ("stable-v1") is checked whole and read-only before the first write (preflight; a no-op without the opt-in). The store's
   // debt is read first either way: an App Spec with no runtime still stops on an attempt an earlier build left unfinished (sweepPendingConfiguration),
   // on an engine body through its lease's view alone (none on a plain lease), never the options' hookup.
   if (configurationRun) await configurationRun.preflight();
-  else sweepPendingConfiguration(spec, cv === undefined ? run.configurationOpts : { warn: opts.warn, protectedConfiguration: cv });
+  else configuration.sweepPendingConfiguration(spec, cv === undefined ? run.configurationOpts : { warn: opts.warn, protectedConfiguration: cv });
   // commandStates (lib/command-state-run.js), before the first write too: every declared row read and judged and every approval present, or
   // the build stops having written nothing. Only a full apply with --publish gets here with a run (commandStateModeOf, above).
   const commandStateRun = commandStateModeOfRun.mode === 'apply'

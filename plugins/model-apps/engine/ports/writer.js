@@ -170,6 +170,14 @@ function takeWriterInvocation(where, invocation) {
 //                       settleDeclaredDashboard(args), publishDeclaredDashboard(args) (engine/features/dashboards: the plain
 //                       publication, the recovery workspace and the reconcile, each made once over the contract)
 //   stableCreates       createStableCreates(args, runner?, creationPort?): the stable create identities (lib/creates-stable-build.js)
+//   configuration       the configuration kinds' host half: assertCreatesClear(workspaceDir, { spec, env, languageCode, phases,
+//                       quarantineAcknowledgment }) → { quarantineIds, acknowledged, deferredUnits }, the create receipt guard an apply
+//                       runs under its build lease before the attempt sends anything (it reads the workspace's receipt files);
+//                       protectedConfigurationFor(gate, store, { env, approvals, retirements }) → the protected configuration hookup
+//                       over a deferred managed-create gate and its binding store, made with the host's not-found code and protected
+//                       maker; createConfigurationRuntime(args, view?, scope?), sweepPendingConfiguration(spec, opts) and
+//                       carriedConfiguration(bound, ops) (lib/configuration-build.js: the runtime of the configuration kinds, the
+//                       sweep of an earlier build's unfinished attempt, and the view and scope an engine lease carries)
 const WRITER_DEFAULTS = Object.freeze({
   publicationBarrier: null,
   commandStateObserver: null,
@@ -180,6 +188,7 @@ const WRITER_DEFAULTS = Object.freeze({
   workflowSettlement: Object.freeze(['settleDeclaredRule', 'settleDeclaredBpf']),
   dashboardSettlement: Object.freeze(['openPlainDashboardPublication', 'withDashboardWorkspaceScope', 'boundCoordinator', 'settleDeclaredDashboard', 'publishDeclaredDashboard']),
   stableCreates: Object.freeze(['createStableCreates']),
+  configuration: Object.freeze(['assertCreatesClear', 'protectedConfigurationFor', 'createConfigurationRuntime', 'sweepPendingConfiguration', 'carriedConfiguration']),
 });
 
 // The members only some builds use: the page backend's maker (a build whose pages part is handed `opts.genpage`, or runs no pages
@@ -187,8 +196,9 @@ const WRITER_DEFAULTS = Object.freeze({
 // none still builds what needs none, as it did when the composition handed only the makers it then called. A build that will need one
 // the host did not hand is refused at the writer's entry, before any request (refuseUnhandedDefaults); the member itself refuses,
 // typed as any other (PORT_MISSING, naming it), where it is called — the backstop for a need the entry cannot see from the spec.
-// So are the managed settlements: only an apply settles, and each only for what its spec declares (lib/build-writer/entry.js).
-const WRITER_DEFAULTS_WHEN_USED = Object.freeze(['genpageSdk', 'themeRun', 'managedContract', 'formSettlement', 'workflowSettlement', 'dashboardSettlement', 'stableCreates']);
+// So are the managed settlements: only an apply settles, and each only for what its spec declares (lib/build-writer/entry.js). And the
+// configuration kinds' host half: only an apply runs the receipt guard and the configuration runtime (a dry run returns its plan first).
+const WRITER_DEFAULTS_WHEN_USED = Object.freeze(['genpageSdk', 'themeRun', 'managedContract', 'formSettlement', 'workflowSettlement', 'dashboardSettlement', 'stableCreates', 'configuration']);
 
 // What a member handed wrongly is taken as: in its shape, each function throwing the take's refusal, made anew where it is called.
 // `transient: false`: a whole-build retry cannot supply what the host did not hand (engine/transport/retry-policy.js, RETRY.NEVER).
@@ -224,8 +234,8 @@ function refusedWhenUsed(refusal, shape) {
  * refused at once (the same refusal, naming `publicationBarrier` or `commandStateObserver`); one only some builds use
  * (WRITER_DEFAULTS_WHEN_USED) is refused when it is called.
  * @param {string} where
- * @param {{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk?: (...args) => object, themeRun?: (sdk) => object, managedContract?: object, formSettlement?: object, workflowSettlement?: object, dashboardSettlement?: object, stableCreates?: object }} defaults
- * @returns {Readonly<{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object, themeRun: (sdk) => object, managedContract: object, formSettlement: object, workflowSettlement: object, dashboardSettlement: object, stableCreates: object }>}
+ * @param {{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk?: (...args) => object, themeRun?: (sdk) => object, managedContract?: object, formSettlement?: object, workflowSettlement?: object, dashboardSettlement?: object, stableCreates?: object, configuration?: object }} defaults
+ * @returns {Readonly<{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object, themeRun: (sdk) => object, managedContract: object, formSettlement: object, workflowSettlement: object, dashboardSettlement: object, stableCreates: object, configuration: object }>}
  */
 function takeWriterDefaults(where, defaults) {
   const taken = {};
