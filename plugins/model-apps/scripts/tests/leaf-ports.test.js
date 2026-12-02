@@ -94,3 +94,69 @@ test('required-ports: takePorts keeps what one read answered and refuses as requ
   assert.deepStrictEqual(refusal(() => takePorts('factory', { files }, spec)), refusal(() => requirePorts('factory', { files }, spec)));
   assert.throws(() => takePorts('factory', null, spec), missingPort('files.unlink', 'files.join', 'url'));
 });
+
+// A port function is taken without reading anything of it but itself: not its `name` or `length` (Function.prototype.bind reads both,
+// so a getter there, or a Proxy's trap, threw its own raw error out of the check). The function taken calls the port with the same
+// `this` (the port set, or the port the method came from) and the same arguments, and answers or throws what it does. A port whose
+// shape cannot be asked (a revoked Proxy, from Array.isArray) is refused by the typed refusal, never by a raw error. The refusals
+// keep their words.
+test('required-ports: takePorts reads nothing of a port function, keeps its receiver and arguments, and refuses only with PORT_MISSING', () => {
+  const { takePorts, requirePorts, PORT_MISSING } = require('../../engine/support/required-ports.js');
+  const metadata = (fn) => Object.defineProperties(fn, {
+    name: { get() { throw new Error('name was read'); } },
+    length: { get() { throw new Error('length was read'); } },
+  });
+  const trapped = [];
+  const proxied = (target) => new Proxy(target, {
+    get(t, k) { trapped.push(`get ${String(k)}`); throw new Error(`${String(k)} was read`); },
+    getOwnPropertyDescriptor(t, k) { trapped.push(`own ${String(k)}`); throw new Error(`${String(k)} was asked`); },
+    has(t, k) { trapped.push(`has ${String(k)}`); throw new Error(`${String(k)} was asked`); },
+  });
+  const seen = [];
+  const ports = { loadMakerSdk: metadata(function loadMakerSdk(...args) { seen.push([this, args]); return 'sdk'; }) };
+  const scratch = { make: proxied(function make(...args) { seen.push([this, args]); return 'made'; }), remove: metadata(function remove() { throw new Error('removal failed'); }) };
+  ports.scratch = scratch;
+  const kept = takePorts('withThrowawaySdk', ports, { scratch: ['make', 'remove'], loadMakerSdk: null });
+  assert.deepStrictEqual(trapped, [], 'nothing of a port function is read when it is taken');
+  assert.strictEqual(kept.loadMakerSdk('a', 2), 'sdk');
+  assert.strictEqual(kept.scratch.make('b'), 'made');
+  assert.throws(() => kept.scratch.remove(), /removal failed/);
+  assert.strictEqual(seen.length, 2);
+  assert.strictEqual(seen[0][0], ports, 'a function port is called on the port set');
+  assert.deepStrictEqual(seen[0][1], ['a', 2]);
+  assert.strictEqual(seen[1][0], scratch, 'a method is called on its port');
+  assert.deepStrictEqual(seen[1][1], ['b']);
+  assert.deepStrictEqual(trapped, [], 'a call reads nothing of the port function either');
+  const optional = takePorts('factory', { files: { unlink() {} }, hash: { sha256Hex: metadata(function sha256Hex(x) { return `${this.tag}:${x}`; }), tag: 'h' } }, { files: ['unlink'] }, { hash: ['sha256Hex'] });
+  assert.strictEqual(optional.hash.sha256Hex('x'), 'h:x', 'an optional port is taken the same way');
+
+  // Each refusal, word for word, and only ever the typed one.
+  const refusal = (fn) => { try { fn(); } catch (e) { return [e instanceof TypeError, e.code, e.message, [...e.ports]]; } return null; };
+  const { proxy: revoked, revoke } = Proxy.revocable({}, {});
+  revoke();
+  let flips = 0;
+  const cases = [
+    [undefined, { scratch: ['make', 'remove'], loadMakerSdk: null }, 'w: the host must supply scratch.make, scratch.remove, loadMakerSdk', ['scratch.make', 'scratch.remove', 'loadMakerSdk']],
+    [{ scratch: null, loadMakerSdk: null }, { scratch: ['make'], loadMakerSdk: null }, 'w: the host must supply scratch.make, loadMakerSdk', ['scratch.make', 'loadMakerSdk']],
+    [{ get scratch() { throw new Error('getter'); }, loadMakerSdk() {} }, { scratch: ['make'], loadMakerSdk: null }, 'w: the host must supply scratch.make', ['scratch.make']],
+    [{ scratch: { get make() { throw new Error('getter'); } } }, { scratch: ['make'] }, 'w: the host must supply scratch.make', ['scratch.make']],
+    [{ get loadMakerSdk() { flips += 1; return flips === 1 ? 'not a function' : () => {}; } }, { loadMakerSdk: null }, 'w: the host must supply loadMakerSdk', ['loadMakerSdk']],
+    [{ stores: { pageOwnership: {} } }, { 'stores.pageOwnership': ['readPageOwnership'], 'stores.lock': null }, 'w: the host must supply stores.pageOwnership.readPageOwnership, stores.lock', ['stores.pageOwnership.readPageOwnership', 'stores.lock']],
+    [{ stores: 'not a group' }, { 'stores.lock': null }, 'w: the host must supply stores.lock', ['stores.lock']],
+    [{ env: () => {} }, { env: [] }, 'w: the host must supply env', ['env']],
+    [{ env: [] }, { env: [] }, 'w: the host must supply env', ['env']],
+    [{ env: revoked }, { env: [] }, 'w: the host must supply env', ['env']],
+    [{ env: revoked }, { env: ['get'] }, 'w: the host must supply env.get', ['env.get']],
+  ];
+  for (const [given, spec, message, missing] of cases) {
+    for (const entry of [takePorts, requirePorts]) {
+      flips = 0;
+      assert.deepStrictEqual(refusal(() => entry('w', given, spec)), [true, PORT_MISSING, message, missing], message);
+      if (given === cases[4][0]) assert.strictEqual(flips, 1, 'a member that changes between reads is read once');
+    }
+  }
+  const env = { A: '1' };
+  assert.strictEqual(takePorts('w', { env }, { env: [] }).env, env, 'a port with no methods is itself');
+  const grouped = takePorts('w', { stores: { lock() { return this; } } }, { 'stores.lock': null });
+  assert.ok(Object.isFrozen(grouped.stores) && typeof grouped.stores.lock === 'function');
+});
