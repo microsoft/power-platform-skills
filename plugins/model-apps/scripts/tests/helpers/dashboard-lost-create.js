@@ -3,6 +3,7 @@
 // them: each build an OS process of its own (helpers/ordinary-view-processes.js) on the engine route or today's, sharing only the app
 // folder on disk and the organisation this process holds. What the stopped create leaves for the next run reaches it through the disk.
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const org = require('./route-oracle-org.js');
 const { appFolder } = require('./build-command-harness.js');
@@ -44,6 +45,33 @@ function answers(orgOf, { lose = false, deliver = true, row = null } = {}) {
 }
 
 const build = (route, { app, folder, orgOf, argv, answer }) => inProcess({ kind: 'build', route, spec: app, folder, argv }, { orgOf, answer: answer || answers(orgOf) });
+
+// How many of a case's sequences run side by side: half the processors, at most four. Each sequence (a pair of routes, a chain) has
+// a folder and an organisation of its own and its builds stay one after the other, each an OS process of its own, so running
+// sequences together changes nothing a build sees; it only stops a case from waiting on each module load and build in turn.
+const SIDE_BY_SIDE = Math.max(1, Math.min(4, Math.floor(os.availableParallelism() / 2)));
+// Runs `run(item)` for every item, SIDE_BY_SIDE at a time, every one to its end; then fails with the failure of the first item, in
+// list order, that failed (as a loop over the items would have), the others named beside it.
+async function each(items, run) {
+  const failed = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const at = next++;
+      try { await run(items[at]); } catch (error) { failed.push([at, error]); }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(SIDE_BY_SIDE, items.length) }, worker));
+  if (!failed.length) return;
+  failed.sort((a, b) => a[0] - b[0]);
+  const [, first] = failed[0];
+  if (failed.length > 1) {
+    const note = `\n(${failed.length - 1} more sequence(s) of this case failed too: ${failed.slice(1).map(([at, e]) => `#${at + 1} ${String(e.message).split('\n')[0]}`).join('; ')})`;
+    first.message += note;
+    if (typeof first.stack === 'string') first.stack += note;
+  }
+  throw first;
+}
 
 // A first build, on `route`, whose dashboard create is cut: answers its run, the reserved id and what the run left on disk.
 async function lostCreate(route, { deliver = true } = {}) {
@@ -118,5 +146,5 @@ async function discardCopy(lost, id) {
   return sent;
 }
 
-module.exports = { KEY, ADOPT, ROUTES, PAIRS, DIGEST, spec, answers, notFound, build, lostCreate, systemformWrites, sentFor, dashboardsOn, localState, bound, owed, bindingStore,
+module.exports = { KEY, ADOPT, ROUTES, PAIRS, DIGEST, spec, answers, notFound, build, each, lostCreate, systemformWrites, sentFor, dashboardsOn, localState, bound, owed, bindingStore,
   storeBytes, editStore, editCopy, refreshAndEdit, discardCopy };
