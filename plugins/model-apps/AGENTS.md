@@ -3171,7 +3171,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
 - **Chart**: chart type, category, series and description; the title only where the stored layout
   already has a title element.
 - **Quick Find**: the find columns of the table's one default Quick Find view (`queryType` 4).
-- **Web resource** (`webResources[].reconcile: "declared"`, `lib/web-resource-reconcile.js`, created through
+- **Web resource** (`webResources[].reconcile: "declared"`, `engine/features/web-resources/web-resource-reconcile.js`, created through
   `engine/managed/create.js`): the content. An unbound existing row is read with its platform-reported
   dependents before anything is written, and is written only with the adoption approval
   (`--authorize adopt:webresource:<name>`, typed and kept in its own set, so a view's or chart's `adopt:<table>/<name>`

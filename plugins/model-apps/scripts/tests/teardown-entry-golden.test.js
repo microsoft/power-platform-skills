@@ -19,10 +19,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const { assertGolden, GOLDEN_DIR } = require('./helpers/golden.js');
+const { assertGolden, GOLDEN_DIR, UPDATE } = require('./helpers/golden.js');
 const { readGoldenText } = require('./helpers/golden-text.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runOn } = require('./helpers/teardown-socket-run.js');
+const { workspaceParent } = require('../lib/temp-workspace.js');
 const { scenarios, ENVIRONMENT } = require('./helpers/teardown-entry-scenarios.js');
 
 const NAME = 'teardown-entry-vectors.json';
@@ -32,17 +33,18 @@ const SCRIPT = path.join(__dirname, '..', 'teardown-model-app.js');
 
 const digest = (value) => crypto.createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex').slice(0, 16);
 // runOn's folders are nested (`{ 'name/': { … } }`, null for a folder that is not there); argumentCases' are flat. Both are written
-// flat, each file's path with forward slashes and its bytes as a digest, a folder as itself.
+// flat, each file's path with forward slashes (the temp workspaces' folder as `<temp-workspaces>`, below) and its bytes as a digest
+// (a process stamp's platform set aside, below), a folder as itself; in the order of the paths as written.
 function files(tree, prefix = '', out = {}) {
   if (tree === null) return '(none)';
-  for (const name of Object.keys(tree).sort()) {
+  const named = Object.keys(tree).map((name) => [prefix + name.split(path.sep).join('/').split(TEMP_PARENT).join('<temp-workspaces>'), name]);
+  for (const [key, name] of named.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     const value = tree[name];
-    const key = prefix + name.split(path.sep).join('/');
     if (name.endsWith('/')) {
       out[key] = '(folder)';
       if (value !== null) files(value, key, out);
     } else {
-      out[key] = value === '(folder)' ? value : digest(Buffer.isBuffer(value) ? value.toString('base64') : value);
+      out[key] = value === '(folder)' ? value : digest(Buffer.isBuffer(value) ? value.toString('base64') : stamped(value));
     }
   }
   return out;
@@ -51,36 +53,73 @@ function files(tree, prefix = '', out = {}) {
 // A run as the golden holds it: runOn's normalised observation, its bulky parts as digests. A run resumed after a cut names the
 // cut run's child — its pid, and the random suffix of the temporary workspace it left (`teardown-47908-4L0LaW (pid 47908)`) — and
 // a path under the run's folder in the platform's separators (`<run>\temp\…`); those are written as `<pid>`, `<random>` and `/`.
+// The folder the temp workspaces are made in is named by the platform: Windows `power-platform-skills-model-apps`, POSIX adds the
+// user's id (`…-1001`; lib/temp-workspace.js workspaceParent) — this machine's name for it is written as `<temp-workspaces>`.
+const TEMP_PARENT = path.basename(workspaceParent());
 function said(text) {
   return String(text)
+    .split(TEMP_PARENT).join('<temp-workspaces>')
     .replace(/\b(teardown-)\d+-[A-Za-z0-9]{6}\b/g, '$1<pid>-<random>')
     .replace(/\(pid \d+/g, '(pid <pid>')
     .replace(/<run>(?:\\\\|\\|\/)[^\s"'`)]*/g, (p) => p.replace(/\\\\|\\/g, '/'));
 }
 
+// What the platform adds to a run's folders and files, set aside (as teardown-socket-scenarios.test.js does):
+//   - an empty folder in home: Windows makes AppData/Roaming under a home it is handed, and nothing is written in it (temp is kept as it
+//     is: the empty folders of a workspace a cut run left there are that run's own);
+//   - the temp workspaces' folder name (above), in a file's path;
+//   - a process stamp's `"platform"` (lib/process-owner.js ownerStamp: a lease lock, a temp workspace's owner file), which runOn keeps
+//     and which is process.platform — its pid, and Linux's `ns`/`start`, runOn already sets aside.
+function pruned(tree) {
+  if (!tree) return tree;
+  const out = {};
+  for (const [name, value] of Object.entries(tree)) {
+    if (!name.endsWith('/') || value === null) { out[name] = value; continue; }
+    const inner = pruned(value);
+    if (Object.keys(inner).length) out[name] = inner;
+  }
+  return out;
+}
+const stamped = (value) => (typeof value === 'string' ? value.replace(/"platform":\s*"[a-z0-9]+"/g, '"platform":"<platform>"') : value);
+
+// A run cut by its scenario (fixtures/route-oracle/teardown/scenarios.js `cancel`) is sent SIGINT with no listener for it, so the platform's
+// default ends it (teardown-socket-child.js cancel): POSIX reports the signal (status null, signal SIGINT); Windows — where Node
+// delivers a signal to itself by terminating the process — exit status 1 and no signal. Either pair, on its own platform, is
+// written as the one fact both mean; any other ending is written as it is.
+function ending(run) {
+  const bySigint = process.platform === 'win32' ? run.status === 1 && run.signal === null : run.status === null && run.signal === 'SIGINT';
+  const unhandled = run.cancel.length === 1 && run.cancel[0].handled === false;
+  return unhandled && bySigint ? { status: '<ended by SIGINT>', signal: '<ended by SIGINT>' } : { status: run.status, signal: run.signal };
+}
+
 function compact(run) {
   return {
-    status: run.status,
-    signal: run.signal,
+    ...ending(run),
     stdout: said(run.stdout),
     stderr: said(run.stderr),
     requests: run.requests.map((req) => `${req.method} ${req.url} #${digest({ rawHeaders: req.rawHeaders, body: req.body })}`),
     calls: run.calls.map((call) => `${call.ev} #${digest(call)}`),
     workspace: files(run.workspace),
     temp: files(run.temp),
-    home: files(run.home),
+    home: files(pruned(run.home)),
     refused: run.refused,
   };
 }
 
 // The folder a command line ran in, in its output, as `<run>` — and a path under it written with forward slashes, so a Windows run
-// (backslashes, doubled inside JSON) reads as a POSIX one.
+// (backslashes, doubled inside JSON) reads as a POSIX one. The longer of the folder's two names goes first: on macOS the folder
+// handed out (/var/…) is a part of its real path (/private/var/…), so the shorter first would leave `/private<run>`.
+// The words JSON.parse gives a spec that is not JSON are the running Node's own (Node 22 adds "(line 1 column 3)" to Node 20's
+// "… at position 2"): they are written as `<JSON.parse: …>` when they are exactly what this Node says for that file's text.
+const NOT_JSON = '{ not json';
+const NOT_JSON_SAID = (() => { try { JSON.parse(NOT_JSON); } catch (e) { return e.message; } return null; })();
 function portable(text, dir) {
   const real = fs.realpathSync(dir);
   let out = String(text);
-  for (const d of [...new Set([dir, real])]) {
+  for (const d of [...new Set([dir, real])].sort((a, b) => b.length - a.length)) {
     out = out.split(JSON.stringify(d).slice(1, -1)).join('<run>').split(d).join('<run>');
   }
+  out = out.split(NOT_JSON_SAID).join(`<JSON.parse: ${JSON.stringify(NOT_JSON)}>`);
   return out.replace(/<run>(?:\\\\|\\|\/)[^\s"'`)]*/g, (p) => p.replace(/\\\\|\\/g, '/'));
 }
 
@@ -108,7 +147,7 @@ function argumentCases(start) {
     'an unknown flag': { argv: ['--env', E, '--spec', '@app-spec.json', '--apply', '--force'] },
     '--workspace with no value': { argv: ['--env', E, '--spec', '@app-spec.json', '--apply', '--workspace'] },
     'a spec file that is not there': { argv: ['--env', E, '--spec', '@missing.json', '--apply', '--allow-destructive'] },
-    'a spec that is not JSON': { argv: ['--env', E, '--spec', '@broken.json', '--apply', '--allow-destructive'], write: { 'broken.json': '{ not json' } },
+    'a spec that is not JSON': { argv: ['--env', E, '--spec', '@broken.json', '--apply', '--allow-destructive'], write: { 'broken.json': NOT_JSON } },
     'a positional spec and an --env that is not https': { argv: ['--env', 'http://contoso.crm.dynamics.com', '@app-spec.json', '--apply', '--allow-destructive'] },
     'an --env with a path': { argv: ['--env', `${E}/main.aspx`, '--spec', '@app-spec.json', '--apply', '--allow-destructive'] },
     'configuration create evidence in the workspace': {
@@ -144,6 +183,25 @@ function argumentCases(start) {
   });
 }
 
+// Where the run and the golden part, each place by its keys with the two values. The golden is some 240,000 characters and a failed
+// assertGolden shows its first 10,000, so a difference past them would otherwise go unnamed — in a CI log that is all there is to read.
+function differences(want, got, at = [], out = []) {
+  const place = at.join(' › ') || '(the whole)';
+  if (want && got && typeof want === 'object' && typeof got === 'object' && Array.isArray(want) === Array.isArray(got)) {
+    for (const key of [...new Set([...Object.keys(want), ...Object.keys(got)])]) {
+      if (!(key in got)) out.push(`${place} › ${key}: in the golden only`);
+      else if (!(key in want)) out.push(`${place} › ${key}: in this run only: ${JSON.stringify(got[key]).slice(0, 2000)}`);
+      else differences(want[key], got[key], [...at, key], out);
+    }
+  } else if (JSON.stringify(want) !== JSON.stringify(got)) {
+    const [a, b] = [String(JSON.stringify(want)), String(JSON.stringify(got))];
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) i += 1;
+    out.push(`${place}: from character ${i}\n  golden:   …${a.slice(Math.max(0, i - 80), i + 400)}\n  this run: …${b.slice(Math.max(0, i - 80), i + 400)}`);
+  }
+  return out;
+}
+
 test('the teardown command line\'s apply matches the golden: its arguments, its confirmation, its workspace, a re-run and a resume', { timeout: 600000 }, async () => {
   const root = makeTempDir('teardown-entry-golden-');
   const start = fs.mkdtempSync(path.join(root, 'start-'));
@@ -169,6 +227,10 @@ test('the teardown command line\'s apply matches the golden: its arguments, its 
   const cut = await runOn(ROLLBACK, 'between-table-deletes', rollbackStart, { root });
   vectors.runs['interrupted between two table deletes'] = compact(cut);
   vectors.runs['resumed'] = compact(await runOn(ROLLBACK, 'complete', rollbackStart, { root, reuse: cut.runDir }));
+  if (!UPDATE) {
+    const found = differences(JSON.parse(readGoldenText(path.join(GOLDEN_DIR, NAME))), JSON.parse(JSON.stringify(vectors)));
+    assert.equal(found.length, 0, `golden mismatch: ${NAME}, at ${found.length} place(s):\n${found.join('\n')}`);
+  }
   assertGolden(NAME, `${JSON.stringify(vectors, null, 2)}\n`);
 });
 

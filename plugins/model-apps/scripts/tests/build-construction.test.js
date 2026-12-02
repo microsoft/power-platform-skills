@@ -30,6 +30,7 @@ const rows = {
   'scripts/lib/managed-create-transport.js': [workflow, managed],
   'scripts/lib/creates-stable-build.js': [],
   'scripts/lib/web-resource-reconcile.js': [],
+  'engine/features/web-resources/web-resource-reconcile.js': [],
   'scripts/lib/create-request-body.js': [],
   'scripts/lib/dashboard-reconcile.js': [workflow],
   'scripts/lib/dashboard-recovery-workspace.js': [],

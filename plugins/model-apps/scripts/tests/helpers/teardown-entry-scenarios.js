@@ -11,8 +11,8 @@
 //                         Infinity, which a JSON copy of the spec would turn into null — so the spec the validation reads and the one
 //                         the deletes read must be the same object; with the quoted string "Infinity" and with null as controls (description-infinity-string, description-null);
 //   large-spec-small-heap one inline web resource of 31 MiB, run under a heap of 80 MB: no second whole copy of the spec;
-//   row-heavy-small-heap  220,000 sample rows of one table (a 5.8 MB file), applied under a heap of 80 MB: the rows are never copied
-//                         through the engine; row-heavy-preview: 128,000 rows, the preview under the same heap;
+//   row-heavy-small-heap  220,000 sample rows of one table (a 5.8 MB file), applied under a heap of 96 MB: the rows are never copied
+//                         through the engine; row-heavy-preview: 128,000 rows, the preview under a heap of 80 MB;
 //   delete-failing-midway the route oracle's `failure-midway`: a delete refused midway, the run stopped there;
 //   nothing-to-delete     every lookup finds nothing: nothing deleted;
 //   held-build-lease      another machine's build holds the app's build lock: refused before any delete;
@@ -114,8 +114,16 @@ const scenarios = {
   'description-null': { setup: specWith(description, 'null'), argv: [...TEARDOWN, '--allow-destructive'], answer: base.answer },
   'large-spec-small-heap': { setup: withLargeResource, argv: [...TEARDOWN, '--allow-destructive'], answer: noNotesResource, execArgv: ['--max-old-space-size=80'] },
   'delete-failing-midway': recorded['failure-midway'],
-  'row-heavy-small-heap': { setup: withSampleRows(220000), argv: [...TEARDOWN, '--allow-destructive'], answer: base.answer, execArgv: ['--max-old-space-size=80'] },
-  'row-heavy-preview': { setup: withSampleRows(128000), argv: ['--env', ENVIRONMENT, '--spec', '@app-spec.json'], answer: base.answer, preview: true, execArgv: ['--max-old-space-size=80'] },
+  // 96 MB, not the 80 of the other two: the apply runs on the engine, whose code the process now also holds (some 7 MB live,
+  // host/engine-node-core.js and what it loads). The run keeps some 65–69 MB live at its peak on Node 20 and 22 — over 80 MB on Node
+  // 20, which ended it out of memory. At 96 MB an apply that handed the engine the rows (the spec as read, not withoutSampleRows) still
+  // runs out of memory before its first request, on both, so this still tells the two apart.
+  'row-heavy-small-heap': { setup: withSampleRows(220000), argv: [...TEARDOWN, '--allow-destructive'], answer: base.answer, execArgv: ['--max-old-space-size=96'] },
+  // The preview hands the plan operation the whole spec, rows and all (host/app-teardown-plan.js planForTeardown, as the command line's
+  // run did before the apply moved into the engine), and the engine copies it object by object on admission and again for the
+  // operation (engine/support/clone.js): under this heap that takes 75–140 s on one machine, the entry before and after the move alike
+  // — past the 90 s every other run is held to on a slower runner. So this run alone is given longer; what it pins is unchanged.
+  'row-heavy-preview': { setup: withSampleRows(128000), argv: ['--env', ENVIRONMENT, '--spec', '@app-spec.json'], answer: base.answer, preview: true, execArgv: ['--max-old-space-size=80'], runLimitMs: 360000 },
   'nothing-to-delete': { setup: base.setup, argv: [...TEARDOWN, '--allow-destructive'], answer: nothingThere },
   'held-build-lease': { setup: withHeldLease, argv: [...TEARDOWN, '--allow-destructive'], answer: base.answer },
   preview: { setup: base.setup, argv: ['--env', ENVIRONMENT, '--spec', '@app-spec.json'], answer: base.answer, preview: true },

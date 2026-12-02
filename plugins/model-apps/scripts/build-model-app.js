@@ -1408,7 +1408,7 @@ const readLanguageFlag = (flags) => readAliasedFlag(flags, 'language-code', 'lan
 // (the untyped adopt:<table>/<name> reads it too when it names nothing else). A rule is never overwritten by an approval.
 // A declared business process flow (businessProcessFlows[].reconcile "declared", lib/bpf-settlement.js) likewise, adopt only:
 //   adopt:bpf:<table>/<name>            binding an existing flow of that name whole, or re-adopting one changed outside the spec
-// and to ONE approval a declared web resource (reconcile: "declared", lib/web-resource-reconcile.js) asks for, by its whole name:
+// and to ONE approval a declared web resource (reconcile: "declared", engine/features/web-resources/web-resource-reconcile.js) asks for, by its whole name:
 //   adopt:webresource:<name>            writing the spec's content to an existing web resource the spec has not managed before
 //   overwrite:webresource:<name>        replacing content changed on the server since the build last wrote it
 // A web resource's approvals are typed too and kept in Sets of their own (opts.authorizedWebResourceAdoption,
@@ -1537,7 +1537,7 @@ function authorizationKeys(argv, spec) {
   for (const e of (spec && Array.isArray(spec.entities) ? spec.entities : [])) {
     if (e && e.quickFind && typeof e.schemaName === 'string') declared.quickfind.add(lower(e.schemaName));
   }
-  // A declared web resource's key is its name, lower-cased, as lib/web-resource-reconcile.js keys it. Validation refuses a declared
+  // A declared web resource's key is its name, lower-cased, as engine/features/web-resources/web-resource-reconcile.js keys it. Validation refuses a declared
   // web resource whose name another entry shares, letter case aside (app-spec.js); each key still counts the declared resources it
   // would name, so this parser is safe on its own.
   const webResourceAdopt = new Set();
