@@ -1926,6 +1926,9 @@
     "scripts/lib/interaction-mode.js": [
       "process.true"
     ],
+    "scripts/lib/lexer-alone.js": [
+      "process.true"
+    ],
     "scripts/lib/maker-sdk.js": [
       "process.true"
     ],
@@ -2019,9 +2022,6 @@
     ],
     "scripts/lib/typescript-compiler.js": [
       "node:fs"
-    ],
-    "scripts/lib/typescript-views.js": [
-      "process.true"
     ],
     "scripts/lib/web-resource-content.js": [
       "node:fs"

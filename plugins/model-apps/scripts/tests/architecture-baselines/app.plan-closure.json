@@ -43,7 +43,6 @@
     "scripts/host/node/clock.js",
     "scripts/host/node/http-headers.js",
     "scripts/host/node/http.js",
-    "scripts/lib/changed-only-flow.js",
     "scripts/lib/dashboard-create-journal.js",
     "scripts/lib/dashboard-creation-records.js",
     "scripts/lib/dataverse-auth.js",
