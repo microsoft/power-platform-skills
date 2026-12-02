@@ -149,26 +149,19 @@ test('a caller cannot make its own port a stock read-only one: however it is pas
   assert.deepEqual(handed, makers.flatMap(() => [['files', false], ['verify', false], ['files', false], ['verify', false]]), 'every call handed the delegate a copy it could write into');
   assert.equal(spec.app.name, 'Memory Review');
 });
-test("the command line's verify host hands its own deployment check the frozen snapshot, and verify-model-app.js exports it before main() runs", async () => {
-  // The host's fixed wrapper loads verify-model-app.js's export at the call; exported only after main() started, the command line's
-  // own check would not be reached through it.
+test("the command line's verify host reaches its own deployment check only as verify-model-app.js, which exports it before main() runs", async () => {
+  // The host's fixed wrapper reads the check off the process's main module at the call; exported only after main() started, the
+  // command line's own check would not be there. Its copy-free path is the command line's alone: the route oracle's verify runs and
+  // the memory probe (verify r128 within 64 MiB) take it. In any other process the wrapper refuses, and calls nothing of a caller's.
   const source = require('node:fs').readFileSync(path.join(__dirname, '..', 'verify-model-app.js'), 'utf8');
   const exported = source.indexOf('module.exports = {');
   assert.ok(exported > 0 && exported < source.indexOf('if (require.main === module)'), 'module.exports precedes the main() call');
+  assert.match(source, /createNodeVerifyEngine\(\{ env: process\.env, pluginVersion: enginePluginVersion\(\) \}\)/, 'the command line injects no deployment check of its own');
   const { createNodeVerifyEngine } = require('../host/engine-node-core.js');
-  const verifyModule = require('../verify-model-app.js');
-  const stock = verifyModule.verifyDeployment;
-  const handed = [];
-  verifyModule.verifyDeployment = ({ spec: s }) => { handed.push(Object.isFrozen(s) && Object.isFrozen(s.app)); return { ok: true, report: { app: s.app } }; };
-  try {
-    const spec = CORPUS.find((c) => c.name === 'page files').spec;
-    const verify = await createNodeVerifyEngine({ env: {} }).run({ op: 'app.verify', input: { spec, env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: 'w' } });
-    assert.equal(verify.ok, true, JSON.stringify(verify.error));
-    verify.result.report.app.callerWrote = true;
-  } finally {
-    verifyModule.verifyDeployment = stock;
-  }
-  assert.deepEqual(handed, [true], 'the stock check read the admitted snapshot itself, with no copy');
+  const spec = CORPUS.find((c) => c.name === 'page files').spec;
+  const verify = await createNodeVerifyEngine({ env: {} }).run({ op: 'app.verify', input: { spec, env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: 'w' } });
+  assert.equal(verify.ok, false);
+  assert.match(verify.error.message, /runs only in verify-model-app\.js/);
 });
 test('the same in a hosted realm (bare V8) as on Node', async () => {
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');

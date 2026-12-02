@@ -39,9 +39,19 @@ const NODE_CAPABILITIES = Object.freeze({
 // The command line's own deployment check, as this host's fixed wrapper beside its page-file check: verify-model-app.js
 // verifyDeployment (verify-spec.js reads the spec to compare it with what is deployed). It is installed only by
 // createNodeVerifyEngine, the command line's verify host, and it is not on NODE_CAPABILITIES, so no other host gains an
-// environment method it did not have. verify-model-app.js is loaded at the call, not here: by then it has run (it is the
-// command that verifies, and assigns its exports before it calls main()), and a host that never verifies loads nothing for it.
-const STOCK_VERIFY_DEPLOYMENT = (args, context) => require('../verify-model-app.js').verifyDeployment(args, context);
+// environment method it did not have. It reaches the check through the process's main module, and only when that is
+// verify-model-app.js itself — the command that verifies, which assigns its exports before it calls main() — never through
+// require(): the engine calls the port while that module's first turn is still running, and a require() of a module still
+// loading hands back its exports marked as a circular dependency (Node then warns on stderr when a missing name is read), and
+// the build route's edge check allows no require of an entry script's loader state (require.cache). In any other process it
+// refuses, and a caller's own verifyDeployment, passed in, is handed a copy of its own as always.
+// This file lives in scripts/host, so its folder minus 'host' is scripts/ with the platform's own separator kept (no path built-in).
+const VERIFY_ENTRY = __dirname.slice(0, -'host'.length) + 'verify-model-app.js';
+const STOCK_VERIFY_DEPLOYMENT = (args, context) => {
+  const main = require.main;
+  if (!main || main.filename !== VERIFY_ENTRY) throw new Error('the command line\'s own deployment check runs only in verify-model-app.js');
+  return main.exports.verifyDeployment(args, context);
+};
 
 // The port methods of `ports` that are this host's own stock implementations, which only read the spec they are handed, by
 // identity with the two fixed wrappers above, which this module alone makes and installs. Nothing this module exports adds to
