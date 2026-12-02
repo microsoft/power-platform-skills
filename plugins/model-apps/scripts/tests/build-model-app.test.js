@@ -602,7 +602,7 @@ test('transient auto-retry: a view rejected for a lookup the build just created 
 });
 
 test('transient auto-retry: an attempt that noted a final push outcome is never run again, even when the error it reports is transient', async () => {
-  // A sibling's write whose outcome is final (lib/final-outcome-veto.js notes it on the invocation's barrier) vetoes the run:
+  // A sibling's write whose outcome is final (engine/managed/final-outcome-veto.js notes it on the invocation's barrier) vetoes the run:
   // running the attempt again would send that write again, whichever error the limiter reported.
   const { noteFinalOutcome } = require('../../engine/support/push-facts.js');
   const publicationBarrier = require('../lib/publication-barrier.js').createPublicationBarrier();

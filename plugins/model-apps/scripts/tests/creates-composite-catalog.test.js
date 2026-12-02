@@ -1,5 +1,5 @@
 'use strict';
-// The composite create port (lib/creates-port.js createCompositeCreatesPort) and its catalog (lib/creates-catalog.js): the shared
+// The composite create port (lib/creates-port.js createCompositeCreatesPort) and its catalog (engine/contract/creates-catalog.js): the shared
 // contract the declared-artifact helpers build on. The real port runs over the REAL bundled SDK and the plugin's REAL HTTP client,
 // against an in-memory Dataverse that holds charts (savedqueryvisualizations), so what is asserted is what reached the wire.
 const test = require('node:test');

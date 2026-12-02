@@ -191,7 +191,7 @@ function answerBeneath(error) {
 // THE INVOCATION'S REGISTRY OF FINAL OUTCOMES. One list per write root — the invocation's publication barrier, which every attempt,
 // publish and clean-up of the invocation already shares — of the pushes whose outcome is final (neverResend), each
 // { type, id, code, scope } with `scope` the publish scope the writer blocked (or null). It is filled at the provisioning SDK's one choke
-// point (lib/final-outcome-veto.js) before the caller sees the answer, and read by the outer retry (build-model-app.js: any entry and
+// point (engine/managed/final-outcome-veto.js) before the caller sees the answer, and read by the outer retry (build-model-app.js: any entry and
 // the attempt is never run again). Kept ON the root, under a registered non-enumerable symbol, so a new invocation (a new root) starts
 // empty and this module holds no state of its own. Today's bundle answers no final outcome, so nothing is ever written.
 const FINAL_OUTCOMES = Symbol.for('power-platform-skills.model-apps.final-outcomes');

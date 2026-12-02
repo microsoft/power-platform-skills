@@ -1,5 +1,5 @@
 'use strict';
-// A run of only the test files whose stamp (line 1, lib/test-stamp.js; AGENTS.md "Test stamps") matches what is asked for:
+// A run of only the test files whose stamp (line 1, test-stamp.js; AGENTS.md "Test stamps") matches what is asked for:
 //
 //   node scripts/run-tests.js --area teardown                          the stamped teardown files
 //   node scripts/run-tests.js --area build,gates --layer root          build or gates files that drive a composed root
@@ -69,7 +69,7 @@ function selectOption(args) {
 }
 
 // What a selected run runs, or why it runs nothing. `files` is the runner's discovery, in its order; `read(file)` the text of one of them;
-// `shard` the runner's --shard (lib/test-shard.js), which deals out the selection, not the whole suite. Answers:
+// `shard` the runner's --shard (test-shard.js), which deals out the selection, not the whole suite. Answers:
 //   null                                    no --area, --layer or --kind: the full run, as it always was, and not one file is read
 //   { exit, stderr, stdout? }               refused (2), or --list (0): print, run nothing, exit with `exit`
 //   { files, report, note }                 run `files`; print `report` before the tests and `note` under the summary
