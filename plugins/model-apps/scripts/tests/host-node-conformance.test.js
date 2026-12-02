@@ -29,7 +29,7 @@ const { makeTestCertificate } = require('./helpers/test-certificate.js');
 const { createNodeClock } = require('../host/node/clock.js');
 const { createNodeEntropy } = require('../host/node/entropy.js');
 const { createNodeLanguages } = require('../host/node/languages.js');
-const { nodeSdkErrors } = require('../host/node/sdk-errors.js');
+const { sdkErrorsOf } = require('../../engine/support/sdk-errors.js');
 const { nodePorts } = require('../host/node/ports.js');
 const { createNodeCancel, cancelFromAbortSignal } = require('../host/node/cancel.js');
 const { createNodeUrl } = require('../host/node/url.js');
@@ -159,23 +159,19 @@ function nodeLanguagesFixture(viaPorts) {
 registerLanguagesConformance('node languages', nodeLanguagesFixture(false));
 registerLanguagesConformance('node languages (through nodePorts)', nodeLanguagesFixture(true));
 
-// The Node sdkErrors port over the vendored bundle lib/maker-sdk.js loads: the class every SDK the plugin makes throws.
-registerSdkErrorsConformance('node sdkErrors (the vendored bundle)', async () => ({ port: nodeSdkErrors(() => require('../lib/maker-sdk.js')) }));
+// The sdkErrors port (engine/support/sdk-errors.js) over the vendored bundle lib/maker-sdk.js loads: the class every SDK the plugin
+// makes throws. Its refusals of a missing loader and of a core without the class are held in engine/tests/support-sdk-errors.test.js.
+registerSdkErrorsConformance('node sdkErrors (the vendored bundle)', async () => ({ port: sdkErrorsOf(() => require('../lib/maker-sdk.js')) }));
 
 test('node sdkErrors: the bundle is loaded at the first error made or classified, each time, and is the class lib/maker-sdk.js exports', () => {
   const makerSdk = require('../lib/maker-sdk.js');
   let loads = 0;
-  const port = nodeSdkErrors(() => { loads += 1; return makerSdk; });
+  const port = sdkErrorsOf(() => { loads += 1; return makerSdk; });
   assert.equal(loads, 0, 'nothing is loaded until an error is made or classified');
   const made = port.make('X_CODE', 'x');
   assert.ok(made instanceof makerSdk.SdkError);
   assert.equal(port.isSdkError(new makerSdk.SdkError('Y', 'y')), true);
   assert.equal(loads, 2);
-  for (const missing of [undefined, null, {}, 'maker-sdk.js']) {
-    assert.throws(() => nodeSdkErrors(missing), { name: 'TypeError', code: 'PORT_MISSING', ports: ['load'] });
-  }
-  // A core without the class is the host's mistake, refused by name at the call, not an instanceof against undefined.
-  assert.throws(() => nodeSdkErrors(() => ({})).isSdkError(made), { code: 'PORT_MISSING', ports: ['core.SdkError'] });
 });
 registerCancelConformance('node cancel', async () => createNodeCancel());
 registerCancelConformance('node cancel (from an AbortSignal)', async () => {
