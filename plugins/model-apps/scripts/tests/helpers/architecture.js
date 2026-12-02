@@ -1193,7 +1193,6 @@ function nodePortsFactoryShape(pluginRoot) {
 const HOST_NODE_FOLD_ALLOWED = Object.freeze([
   ['engine/tests/combined-seven.test.js', ['managed-rows.js', 'managed-batch.js']],
   ['engine/tests/gate-managed-create.test.js', ['managed-rows.js', 'managed-batch.js']],
-  ['engine/tests/hand-off-order.test.js', ['managed-rows.js']],
 ].map(([file, helpers]) => Object.freeze({
   file,
   helpers: Object.freeze(helpers.map((h) => `scripts/tests/helpers/${h}`)),

@@ -8,57 +8,18 @@
 // read keeps the order of an ungated send (the policy, then the observers, and nothing asked again). engine/tests/hand-off-path.test.js derives the same order
 // from the source; this observes it on a real session over the strict in-memory host.
 //
-// The helpers are wrapped BEFORE any module that reads them is loaded (each test file runs in a process of its own), so every
-// module's own binding of them is the logging one.
+// The helpers are wrapped BEFORE any module that reads them is loaded (helpers/hand-off-session.js, required before anything
+// that loads the transport; each test file runs in a process of its own), so every module's own binding of them is the logging
+// one. A create of a managed create set, whose row the real store seals, is pinned the same way beside the store it needs:
+// scripts/tests/hand-off-order-managed-create.test.js.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const log = [];
-const utf8 = require('../support/utf8.js');
-const form = require('../transport/request-form.js');
-for (const [mod, name, as] of [[utf8, 'encodeUtf8', 'encode'], [form, 'requestHeaders', 'headers'], [form, 'requestTarget', 'target']]) {
-  const real = mod[name];
-  mod[name] = function logged(...args) { log.push(as); return Reflect.apply(real, this, args); };
-}
-
-const { createMemoryHost } = require('./helpers/memory-host.js');
-const { createRunTransport } = require('../transport/run-transport.js');
-const { createGateRun } = require('../gates/gate-run.js');
+const { log, gatedSession, refusal, ORIGIN, TOKEN, APPS, ROW, FORMS, FORM_ID, createMemoryHost } = require('./helpers/hand-off-session.js');
 const { createPublicationBarrier } = require('../../scripts/lib/publication-barrier.js');
-const R = require('../../scripts/tests/helpers/managed-rows.js');
-const MCT = require('../../scripts/lib/managed-create-transport.js');
-const MCB = require('../../scripts/lib/managed-create-batch.js');
-const { notStartedAnswer, dataverseErrorCode } = require('../../scripts/lib/managed-feature-contract.js');
-const { apiPath } = require('../../scripts/lib/workflow-effect-context.js');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
 
-const ORIGIN = 'https://contoso.crm.dynamics.com';
-const TOKEN = 'hand-off-order-token-0123456789';
-const APPS = '/api/data/v9.2/appmodules';
-const ROW = '/api/data/v9.2/accounts(11111111-1111-4111-8111-111111111111)';
-const FORMS = '/api/data/v9.2/systemforms';
-const FORM_ID = '22222222-2222-4222-8222-222222222222';
-const refusal = (code, message) => Object.assign(new Error(message), { code });
 const sleeps = (host) => host.events.filter((e) => e.port === 'clock' && e.op === 'sleep');
-
-function gatedSession(host, { admitSend = () => { log.push('policy'); }, observer = () => { log.push('observer'); }, pinned = null, barrier = null, managedCreate = null } = {}) {
-  const http = { ...host.ports.http, send: (call) => { log.push('port'); return host.ports.http.send(call); } };
-  const run = createRunTransport({
-    http, clock: host.ports.clock, entropy: host.ports.entropy, url: host.ports.url, cancel: host.ports.cancel,
-    getToken: (origin, options) => (options && options.fresh ? `${TOKEN}-fresh` : TOKEN),
-    dataverseOrigin: (text) => (text.replace(/\/+$/, '') === ORIGIN ? ORIGIN : null),
-    target: ORIGIN, makeError: refusal, deadlineMs: host.time.now() + 600_000, maxResponseBytes: 1024 * 1024,
-    onDispatch: [observer],
-  });
-  const gateRun = createGateRun({ issue: run.claimGateIssuer(), managedCreate });
-  if (pinned) gateRun.bindPinBarrier({ pinScreen: () => pinned, pinCreate: () => ({ release() {} }), publishScreen: () => ({ watch() { return { open: false }; } }) });
-  if (barrier) gateRun.bindPinBarrier(barrier);
-  const session = run.openSession({ admitSend, report: () => {}, gate: gateRun.connection('dataverse') });
-  return { session, gateRun, root: gateRun.views({ clients: { dataverse: session.client } }) };
-}
 
 // The log of each attempt, from the first step after the previous port call to its own port call.
 function attempts() {
@@ -152,62 +113,4 @@ test('a create pin that releases itself while it answers its stop does not stop 
     session.close();
     host.assertDone();
   }
-});
-
-// A create of a managed create set over a gated session, its row sealed by the set's real store, and a dispatch observer
-// that pins the create while it is told of the attempt (the run's code may install a pin there). The seal is the one mark
-// made before the session's final decision: the client marks the effect possibly sent before it calls the session
-// (http-client.js `dispatching`), and the session's policy, observers and the gate's create pins run inside that call. So
-// after the observer nothing more is marked — no store write, nothing booked, the port never called — and the set reads the
-// row as never handed off: its outcome stays unknown (the seal's "may have been sent"), never "sent". Control: no pin, the
-// create leaves once and is acknowledged.
-test('a dispatch observer that pins a create of a managed create set: the row seal made before the session is the only mark — after the observer nothing is marked, booked or sent; control: no pin, the create leaves once', async () => {
-  const KIT = Object.freeze({
-    apiPath, sentProjection: MCT.sentProjection, answerOf: MCT.answerOf, batchConfig: MCB.batchConfig, parseCustomApiChangeset: MCB.parseCustomApiChangeset,
-    constituentFault: MCB.constituentFault, readChangesetAnswer: MCB.readChangesetAnswer, MAX_BATCH_PARTS: MCB.MAX_BATCH_PARTS, ROLES: MCB.ROLES,
-    notStartedAnswer, dataverseErrorCode,
-  });
-  const r = {};
-  for (const pin of [true, false]) {
-    const host = createMemoryHost({ credentials: 'engine' });
-    if (!pin) host.http.expect({ method: 'POST', path: '/api/data/v9.2/customapis', anyBody: true, reply: { status: 201, body: { customapiid: R.API, CustomAPIRequestParameters: [{ customapirequestparameterid: R.REQ, uniquename: 'p' }] } } });
-    const barrier = createPublicationBarrier();
-    const marks = [];
-    const observer = (attempt) => {
-      marks.push(`observer ${attempt.method}`);
-      if (pin) barrier.pinCreate({ collection: 'customapis', idField: 'customapiid', id: R.API, matches: () => false });
-    };
-    const { session, gateRun, root } = gatedSession(host, { admitSend: () => {}, observer, barrier, managedCreate: KIT });
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hand-off-order-'));
-    try {
-      const real = R.open(dir);
-      const [token] = real.prepareAttemptSet([R.apiPlan()]);
-      const [entry] = real.markAttemptSetSending([{ token, expected: R.apiExpected() }]);
-      // Every store write, in order with the observer (its reads are not marks), and the hold of the row's epoch the hand-off
-      // takes under the store's lease (holdEpoch, last, around the send — never on the pinned run).
-      const store = new Proxy(real, {
-        get(target, key) {
-          const value = Reflect.get(target, key);
-          if (typeof value !== 'function' || key === 'snapshot' || key === 'refresh') return value;
-          return (...args) => { marks.push(String(key)); return Reflect.apply(value, target, args); };
-        },
-      });
-      gateRun.bindManagedCreateStore(store);
-      const window = gateRun.openWindow();
-      log.length = 0;
-      const set = { store, entries: [entry], classify: R.apiClassifier(token), deleteCode: 'configuration-protected-removal-unsupported' };
-      const out = await gateRun.runManagedCreateSet(root, set, async (v) => v.dataverse.post(R.URL_API, R.apiBody()).then((res) => res.status, (e) => e.code));
-      const sealed = real.snapshot().envelope.attempts[0].rowProtocol.rows.filter((row) => row.dispatched).length;
-      r[pin ? 'pinned' : 'control'] = [out.value, marks, log.filter((s) => s === 'port').length, window.count, sealed,
-        out.facts.map((f) => [f.outcome, 'handedOff' in f ? f.handedOff : 'handed off'])];
-      session.close();
-      host.assertDone();
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
-  }
-  assert.deepEqual(r, {
-    pinned: [409, ['sealRowDispatch', 'observer POST'], 0, 0, 2, [['unknown', false], ['unknown', false]]],
-    control: [201, ['sealRowDispatch', 'observer POST', 'holdEpoch'], 1, 1, 2, [['acknowledged', 'handed off'], ['acknowledged', 'handed off']]],
-  });
 });
