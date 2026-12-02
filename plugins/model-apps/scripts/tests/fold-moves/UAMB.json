@@ -1,0 +1,8 @@
+{
+  "moves": [],
+  "splits": {
+    "scripts/lib/configuration-transport.js": [
+      "scripts/lib/context/configuration-transport.js"
+    ]
+  }
+}
