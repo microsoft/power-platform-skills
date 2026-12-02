@@ -45,7 +45,7 @@ const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('../../../en
 const { genpageCommand, detachAdvice } = require('../../../engine/build/writer/page-commands.js');
 const { setupPageIdentity } = require('../../../engine/build/writer/pages-identity.js');
 const { setupSharedPageScan } = require('../../../engine/build/writer/pages-shared-scan.js');
-const { setupPageCreation } = require('../../../engine/build/writer/pages-create.js');
+const { setupPageCreation, takePageReader, refuseParserlessReader } = require('../../../engine/build/writer/pages-create.js');
 const { setupPageDeployment } = require('../../../engine/build/writer/pages-deployment.js');
 const { setupWritesInPlace } = require('../../../engine/build/writer/pages-write-in-place.js');
 
@@ -57,8 +57,10 @@ async function pagesPhase(callInputs, attemptState) {
   // two files (one keyed without regard to case, one spelled as every earlier release spells it), each taken through the snapshot lease's
   // exclusive create-and-reclaim and reclaimed only from a build that is provably gone. The diagnostics line the cleanup reports through is read here too,
   // and the `files` and `hash` ports: on Node `files.join` / `files.resolve` are path.join / path.resolve (which reads the process's working folder,
-  // as the halts that name the pending records always did) and `hash.sha256Hex` the library's sha256; `pageViews` is the page readers the navigation resolve reads pages by.
-  const { leases, stores: { pageOwnership }, diagnostics: { line: reportLine }, files, hash, pageViews } = callInputs.ports;
+  // as the halts that name the pending records always did) and `hash.sha256Hex` the library's sha256. `pageViews`, the page readers every read of a page asks, is taken first and once
+  // (pages-create.js takePageReader): a port that is not a reader is refused, typed, before anything is made or read.
+  const pageViews = takePageReader(pagesRun);
+  const { leases, stores: { pageOwnership }, diagnostics: { line: reportLine }, files, hash } = callInputs.ports;
   pagesRun.phases = phases;
   pagesRun.provision = provision;
   pagesRun.opts = opts;
@@ -95,6 +97,9 @@ async function pagesPhase(callInputs, attemptState) {
     // (e.g. --from pages), there is nothing to upload against — HALT and require a FULL rerun. An app the app step left to this
     // phase to create has no id yet, by design: it is made below, once the pages exist.
     if (!result.created.app && !attemptState.createAppWithPages) throw new BuildHalt('pages phase requires the app (app-shell) in the same run — the app id is not carried across invocations. Re-run a FULL build (do not use --from pages).', { phase: 'pages', code: 'pages-requires-app', recoverable: false, retry: RETRY.NEVER });
+    // A host whose page reader has no parser, with a page it cannot read without one, is refused here — before the lease, so nothing of this
+    // phase is written (pages-create.js refuseParserlessReader).
+    refuseParserlessReader(pagesRun);
     const wsDir = leases.workspaceOf(opts);
     // Advisory lease: acquired OUTSIDE the try so a failed acquire (pages-locked HALT) never triggers the
     // finally that would release a lease we never held. Correctness rests on the convergence spine, not this.

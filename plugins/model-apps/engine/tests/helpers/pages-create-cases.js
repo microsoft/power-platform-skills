@@ -5,6 +5,8 @@
 // the same cases run against the copy Node loads and a copy loaded in a bare V8 context, and their transcripts compare as JSON.
 //
 //   pagesCreateTranscript({ setupPageCreation, sha256Hex, pageViews })
+//   readerPortTranscript({ setupPageCreation, sha256Hex, pageViews })       the page readers port as hosts may hand it (READER_PORTS)
+//   parserlessTranscript({ refuseParserlessReader, sha256Hex, pageViews })  page readers with no parser, before the pages phase writes (PARSERLESS_CASES)
 //     sha256Hex(bytes) -> hex   the hash port's one member, as the realm has it
 //     pageViews                 the page readers port (engine/ports/page-views.js), as the realm has it
 
@@ -126,7 +128,7 @@ function runOf(c, { setupPageCreation, sha256Hex, pageViews }, extra = {}) {
     resumeIds: new Map(Object.entries(extra.resumeIds || {})),
     resumeSent: new Map(Object.entries(extra.resumeSent || {})),
     keyToId,
-    callInputs: { ports: { stores: { pageOwnership: ownershipStore(calls, extra.fail) }, files, hash, pageViews } },
+    callInputs: { ports: extra.ports ? extra.ports({ stores: { pageOwnership: ownershipStore(calls, extra.fail) }, files, hash }) : { stores: { pageOwnership: ownershipStore(calls, extra.fail) }, files, hash, pageViews } },
   };
   let failure;
   try { setupPageCreation(pagesRun); } catch (error) { failure = failureOf(error); }
@@ -218,4 +220,52 @@ async function pagesCreateTranscript(api) {
   return out;
 }
 
-module.exports = { pagesCreateTranscript, SCAN_CASES };
+// The page readers port as a host may hand it, each made fresh for its case from the realm's good reader: the getter that answers the reader
+// once and null after (read twice, the part would read and hash the source, then fail untyped), and the ports that are no reader at all —
+// each refused, typed, before any source is read or hashed (pages-create.js takePageReader).
+const READER_PORTS = {
+  'a getter that answers the reader once, then null': (good) => (rest) => {
+    let reads = 0;
+    return { ...rest, pageViews: { get guessedPageViews() { reads += 1; return reads === 1 ? good.guessedPageViews : null; } } };
+  },
+  'no page readers': () => (rest) => ({ ...rest }),
+  'page readers null': () => (rest) => ({ ...rest, pageViews: null }),
+  'a reader that is no function': () => (rest) => ({ ...rest, pageViews: { guessedPageViews: 42 } }),
+  'a reader whose getter throws': () => (rest) => ({ ...rest, pageViews: { get guessedPageViews() { throw new Error('the host could not hand its reader'); } } }),
+  'page readers whose getter throws': () => (rest) => Object.defineProperty({ ...rest }, 'pageViews', { enumerable: true, get() { throw new Error('the host could not hand its readers'); } }),
+};
+
+function readerPortTranscript(api) {
+  const out = {};
+  for (const [name, make] of Object.entries(READER_PORTS)) {
+    const { pagesRun, calls, failure } = runOf(SCAN_CASES['two pages, one navigating to the other, pass the scan'](), api, { ports: make(api.pageViews) });
+    out[name] = { calls, ...(failure ? { failure } : { sourceByKey: [...pagesRun.sourceByKey] }) };
+  }
+  return out;
+}
+
+// The pages a reader with no parser cannot read (typescript-views.js createPageViews with no loader): a construct only the parser settles
+// (a generic call signature) before a navigation call, and one with the same construct after its only call; and the pages it reads.
+const UNSETTLED = 'interface Api { <U>(x: U): U; }';
+const PARSERLESS_CASES = {
+  'a construct before the navigation call': () => ({
+    pages: [pageSpec('overview', 'Overview', { navigatesTo: [{ targetKey: 'detail' }] }), pageSpec('detail', 'Detail')],
+    files: { 'overview.tsx': `${UNSETTLED}\n${page('Overview')}\nfunction go() { ${NAV('detail')} }\n`, 'detail.tsx': page('Detail') },
+  }),
+  'a page with no navigation holds the construct': () => ({ pages: [pageSpec('detail', 'Detail')], files: { 'detail.tsx': `${UNSETTLED}\n${page('Detail')}\n` } }),
+  'pages that need no parser pass': SCAN_CASES['two pages, one navigating to the other, pass the scan'],
+  'a source that cannot be read is left to the scan': () => ({ pages: [pageSpec('detail', 'Detail')], files: {} }),
+};
+
+function parserlessTranscript({ refuseParserlessReader, sha256Hex, pageViews }) {
+  const out = {};
+  for (const [name, make] of Object.entries(PARSERLESS_CASES)) {
+    const { pagesRun, calls } = runOf(make(), { setupPageCreation: () => {}, sha256Hex, pageViews });
+    let failure;
+    try { refuseParserlessReader(pagesRun); } catch (error) { failure = failureOf(error); }
+    out[name] = { calls, ...(failure ? { failure } : {}) };
+  }
+  return out;
+}
+
+module.exports = { pagesCreateTranscript, readerPortTranscript, parserlessTranscript, SCAN_CASES, PARSERLESS_CASES };
