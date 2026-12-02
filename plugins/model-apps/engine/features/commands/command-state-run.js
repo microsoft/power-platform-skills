@@ -21,11 +21,11 @@
 
 const {
   usesCommandStates, normalizeCommandStates, diffCommandFlags, codeForReasons, CommandStateError, validateCommandStates, serviceAnswerText, SPEC_FLAG,
-} = require('../../../engine/contract/command-state-contract.js');
-const approvalKeys = require('../../../engine/contract/command-state-approvals.js');
-const { resolveCommandStateContext, readCommandStateRow, decodeCommandStateRow, errorCode, NOT_FOUND, readFailureText } = require('../../../engine/features/commands/command-state-read.js');
-const { PHASES, STAGES } = require('../../../engine/support/stages.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
+} = require('../../contract/command-state-contract.js');
+const approvalKeys = require('../../contract/command-state-approvals.js');
+const { resolveCommandStateContext, readCommandStateRow, decodeCommandStateRow, errorCode, NOT_FOUND, readFailureText } = require('./command-state-read.js');
+const { PHASES, STAGES } = require('../../support/stages.js');
+const { takePorts } = require('../../support/required-ports.js');
 
 const CODES = Object.freeze({
   transport: 'command-state-transport-unavailable',
@@ -354,8 +354,8 @@ function commandStateHalt(error, phase) {
   if (!(error instanceof CommandStateError)) return error;
   // Loaded only when a halt is made, so a dry run or a run that succeeds never loads them (the transport's halt and retry policy, which
   // lib/entity-provision.js and lib/retry-policy.js re-export as these very values).
-  const { BuildHalt } = require('../../../engine/transport/halt.js');
-  const { RETRY } = require('../../../engine/transport/retry-policy.js');
+  const { BuildHalt } = require('../../transport/halt.js');
+  const { RETRY } = require('../../transport/retry-policy.js');
   const halt = new BuildHalt(`${error.code}: ${error.message}`, { phase, code: error.code, recoverable: false, retry: RETRY.NEVER, cause: error });
   if (error.approvalDisplay) withApprovalDisplay(halt, error.approvalDisplay);
   return halt;

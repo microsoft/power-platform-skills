@@ -19,7 +19,7 @@ const path = require('node:path');
 const Module = require('node:module');
 const { blankLiterals, commentRanges } = require('../../engine/features/pages/source-literals.js');
 // The writer's source itself, not the binding that hands it Node's URL parser: the scans below read its text and recompile it.
-const LIB = path.join(__dirname, '..', 'lib', 'commands', 'command-state-run.js');
+const LIB = path.join(__dirname, '..', '..', 'engine', 'features', 'commands', 'command-state-run.js');
 const NODE_PORTS = { url: { parse: require('../lib/contract-host.js').parseUrlFacts } };
 const { ROW_OUTCOMES, DRIFT_BEFORE, ROW_MESSAGES, renderRowHistory, checkRowRecord, createCommandStatePublicationObserver } = require(LIB);
 

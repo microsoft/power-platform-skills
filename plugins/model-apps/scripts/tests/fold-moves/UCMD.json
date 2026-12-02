@@ -1,0 +1,8 @@
+{
+  "moves": [
+    [
+      "scripts/lib/commands/command-state-run.js",
+      "engine/features/commands/command-state-run.js"
+    ]
+  ]
+}
