@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const kit = require('./helpers/route-oracle-kit.js');
 const reach = require('./helpers/build-reach.js');
+const fold = require('./helpers/fold-switch.js');
 const { readFixture } = require('./record-route-oracle.js');
 const { recordingsSkip } = require('./helpers/recordings-dir.js');
 
@@ -455,7 +456,7 @@ const REACH = [
   { id: 'web-resource.ordinary.receipt-update', producer: 'engine/build/writer/web-resource-writes.js:90', code: /provision\.updateWebResource\(recordedId/, scenario: 'build/web-resource-receipt-rewrite', witness: { scope: { at: 'sdk.updateWebResource', by: ['engine/build/writer/web-resource-writes.js#writeOwnedWebResource', 'engine/build/writer/web-resources.js#webResourcesPhase'] } }, send: /^PATCH \/webresourceset\([0-9a-f-]{36}\)$/, outcome: 204, body: /^\{"content":"/, ifMatch: false },
   { id: 'dashboard.settle.receipted-create', scenario: 'build/dashboard-declared-published', witness: { wire: true }, send: /^POST \/systemforms\?/, outcome: 201 },
   { id: 'dashboard.settle.unsent-copy-refused', producer: 'scripts/lib/dashboard-reconcile.js:1021', code: /throw stop\('create-completion-required'/, scenario: 'build/dashboard-declared-unacknowledged-rerun', witness: { halt: 'create-completion-required', scope: { at: 'scripts/lib/dashboard-reconcile.js#settleDeclaredDashboard' } }, absent: [/^POST \/systemforms/, /^PATCH \/systemforms/] },
-  { id: 'publish.managed-scope.table', producer: 'scripts/lib/managed-scope-publisher.js:116', code: /publishTablesXml\(client, \[table\]/, scenario: 'build/form-declared-published', witness: { scope: { at: 'scripts/lib/managed-scope-publisher.js#createManagedTablePublisher.flush' } }, send: /^POST \/PublishXml$/, count: 2, outcome: 204, body: /<entities><entity>contoso_project<\/entity><\/entities>/ },
+  { id: 'publish.managed-scope.table', producer: 'engine/managed/managed-scope-publisher.js:122', code: /publishTablesXml\(client, \[table\]/, scenario: 'build/form-declared-published', witness: { scope: { at: 'engine/managed/managed-scope-publisher.js#createManagedTablePublisher.flush' } }, send: /^POST \/PublishXml$/, count: 2, outcome: 204, body: /<entities><entity>contoso_project<\/entity><\/entities>/ },
   { id: 'form.declared.layout-edit', producer: 'scripts/lib/form-layout-reconcile.js:1927', code: /return pushChecked\(sdk, ARTIFACT, formId\)/, scenario: 'build/form-declared-edited', witness: { scope: { at: 'sdk.pushArtifact', by: ['scripts/lib/form-layout-reconcile.js#sendUpdate', 'scripts/lib/form-layout-reconcile.js#reconcileDeclaredForm'] } }, send: /^PATCH \/systemforms\([0-9a-f-]{36}\)\?/, outcome: 200, ifMatch: true, body: /datafieldname=\\"contoso_note\\"/, absent: [/^POST \/systemforms/] },
   { id: 'configuration.data-stage.definition-create', scenario: 'data/stage-protected-configuration', witness: { wire: true }, send: /^POST \/environmentvariabledefinitions\?/, outcome: 201 },
   { id: 'configuration.data-stage.value-create', scenario: 'data/stage-protected-configuration', witness: { wire: true }, send: /^POST \/environmentvariablevalues\?/, outcome: 201, body: /"value":"https:\/\/value\.contoso\.example"/, absent: DATA_STAGE_ABSENT },
@@ -589,7 +590,9 @@ test('a page build creates, keeps and updates its page through the page backend,
 test('the declared form edit is published by the table publisher after the edit', { skip }, () => {
   const lines = linesOf('build', 'form-declared-edited');
   const [edit] = proveMarker(REACH.find((m) => m.id === 'form.declared.layout-edit'));
-  const flush = [...new Map(lines.filter((l) => l.ev === 'reach' && l.at === 'scripts/lib/managed-scope-publisher.js#createManagedTablePublisher.flush').map((l) => [l.n, l])).keys()];
+  // While folding, the recording names the flush by its split ('<split:scripts/lib/managed-scope-publisher.js>#...'), so fold the engine path alike.
+  const flushAt = `${fold.foldPath('engine/managed/managed-scope-publisher.js')}#createManagedTablePublisher.flush`;
+  const flush = [...new Map(lines.filter((l) => l.ev === 'reach' && l.at === flushAt).map((l) => [l.n, l])).keys()];
   const published = lines.filter((l, i) => i > edit.at && l.ev === 'send' && route(l) === 'POST /PublishXml' && (l.reach || []).some((n) => flush.includes(n)));
   assert.ok(published.length > 0 && published.every((l) => /<entity>contoso_project<\/entity>/.test(l.body.text)), 'the table is published after its form edit');
   assert.match(stderrOf('build', 'form-declared-edited'), /✓ declared form "contoso_project\/main\/project"/);
