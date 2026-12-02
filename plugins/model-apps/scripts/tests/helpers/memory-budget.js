@@ -246,10 +246,13 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
     const result = await spawnRun({ ...common, script: spec.script, args: spec.args(run), budget, traceGc });
     const temp = listTree(path.join(run, 'tmp')).filter((p) => !before.has(p) && path.dirname(p) === path.join(run, 'tmp'));
     const locks = listTree(run).filter((p) => p.endsWith('.lock') && !p.startsWith(path.join(run, 'home')));
+    // The run's folder is random, so it is named <run> wherever it is printed: as it is, and inside a JSON string (where a Windows
+    // path's backslashes are doubled).
+    const named = (text) => text.split(JSON.stringify(run).slice(1, -1)).join('<run>').split(run).join('<run>');
     return {
       ...result,
-      stdout: result.stdout.split(run).join('<run>'),
-      stderr: result.stderr.split(run).join('<run>'),
+      stdout: named(result.stdout),
+      stderr: named(result.stderr),
       requests: service.received.count - sentBefore,
       foreign: service.received.foreign,
       leftovers: { temp: temp.map((p) => path.basename(p)), locks: locks.map((p) => path.relative(run, p)) },
