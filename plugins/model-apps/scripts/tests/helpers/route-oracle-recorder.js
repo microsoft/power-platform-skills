@@ -666,12 +666,16 @@ function installReach({ emit, pluginDir, fold, Module, spec }) {
     return transport.some((prefix) => rel.startsWith(prefix) || (origin !== undefined && origin.startsWith(prefix)));
   };
   const depth = spec.depth || 12;
+  // A port function taken by engine/support/required-ports.js takePorts is called through an arrow of that module, which reads
+  // nothing and decides nothing: its frames are never a producer's, so a producer handed in as a port (a writer default) is witnessed
+  // by the frames that called it, as when its caller required it itself.
+  const portTaking = 'engine/support/required-ports.js';
   const producers = (fn) => {
     const out = [];
     for (const { file, name } of framesOf(fn, 60)) {
       if (out.length === depth) break;
       const rel = own(file);
-      if (!rel || isTransport(rel)) continue;
+      if (!rel || rel === portTaking || isTransport(rel)) continue;
       const last = out[out.length - 1];
       if (!last || last[0] !== rel || last[1] !== name) out.push([rel, name]);
     }
