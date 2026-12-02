@@ -11,21 +11,21 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-504 stamped files; 488 older files carry no stamp yet.
+503 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 94 | 23 | 8 | 9 | 15 | 149 |
+| build | 93 | 22 | 8 | 8 | 15 | 146 |
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
-| engine-core | 45 | 10 | 3 | 1 | 7 | 66 |
+| engine-core | 46 | 10 | 3 | 1 | 7 | 67 |
 | features | 26 | 3 | 0 | 6 | 2 | 37 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
 | hosts | 51 | 2 | 5 | 3 | 12 | 73 |
 | support | 19 | 4 | 2 | 0 | 3 | 28 |
-| teardown | 18 | 7 | 4 | 2 | 4 | 35 |
+| teardown | 18 | 7 | 5 | 2 | 4 | 36 |
 
 ## By area
 
@@ -100,9 +100,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/engine-answer.test.js`
     - `scripts/tests/final-outcome-veto-decisions.test.js`
     - `scripts/tests/final-outcome-veto.test.js`
-    - `scripts/tests/form-page-embeds-bare.test.js`
     - `scripts/tests/old-workspaces.test.js`
-    - `scripts/tests/pages-create-bare.test.js`
     - `scripts/tests/reach-cli-guards.test.js`
     - `scripts/tests/sdk-build-entry.test.js`
     - `scripts/tests/stable-create-ack-facet.test.js`
@@ -119,6 +117,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/writer-tables-bare-v8.test.js`
     - `scripts/tests/writer-tables-ports.test.js`
     - `scripts/tests/writer-views-bare-v8.test.js`
+    - `scripts/tests/writer-web-resources-bare-v8.test.js`
   - golden
     - `scripts/tests/configuration-create-recovery-goldens.test.js`
     - `scripts/tests/configuration-create-state-goldens.test.js`
@@ -139,7 +138,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-command-order.test.js`
     - `scripts/tests/build-phase-table.test.js`
     - `scripts/tests/build-step-decisions.test.js`
-    - `scripts/tests/pages-backend-lifetime.test.js`
 - root
   - behaviour
     - `engine/tests/build-host-scenarios.test.js`
@@ -219,8 +217,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/create-gaps-golden.test.js`
     - `scripts/tests/create-request-body-golden.test.js`
     - `scripts/tests/creates-catalog-golden.test.js`
-    - `scripts/tests/form-page-embeds-decisions-golden.test.js`
-    - `scripts/tests/pages-create-decisions-golden.test.js`
+    - `scripts/tests/managed-feature-contract-golden.test.js`
     - `scripts/tests/push-outcome-golden.test.js`
     - `scripts/tests/route-oracle-build.test.js`
     - `scripts/tests/route-oracle-plan.test.js`
@@ -304,6 +301,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/dataverse-request-guards.test.js`
     - `engine/tests/engine-services.test.js`
     - `engine/tests/environment-port-conformance.test.js`
+    - `engine/tests/managed-contract-ports.test.js`
     - `engine/tests/page-write-ops-bare-v8.test.js`
     - `engine/tests/plan-options.test.js`
     - `engine/tests/push-facts.test.js`
@@ -611,6 +609,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/teardown-entry-golden.test.js`
   - guard
     - `scripts/tests/teardown-entry-arguments.test.js`
+    - `scripts/tests/teardown-row-heavy.test.js`
 - recorded
   - golden
     - `scripts/tests/route-oracle.test.js`

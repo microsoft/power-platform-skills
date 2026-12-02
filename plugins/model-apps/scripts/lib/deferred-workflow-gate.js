@@ -16,7 +16,7 @@
 // effect (an earlier run's write whose outcome must still be screened), so every other build sends what it always sent.
 
 const { MISMATCH, currentWorkflowContext, createWorkflowEffectGate } = require('./workflow-effect-context.js');
-const { gateFacet, missingScope } = require('./run-scope-gates.js');
+const { gateFacet, missingScope } = require('../../engine/context/run-scope-gates.js');
 
 function createDeferredWorkflowGate() {
   let store = null;
@@ -25,7 +25,7 @@ function createDeferredWorkflowGate() {
     screen(req) {
       if (gate) return gate.screen(req);
       const method = String((req && req.method) || 'GET').toUpperCase();
-      // Strict precedence (lib/run-scope-gates.js): a request that carries a scope is judged by its own context only, read as
+      // Strict precedence (engine/context/run-scope-gates.js): a request that carries a scope is judged by its own context only, read as
       // an own property as the bound gate reads it; the ambient context is read only for one that carries none. A scoped
       // write that names none inside an ambient context is refused unsent, as the bound gate refuses it.
       const { value: context, missing } = gateFacet(req ? req.scope : null, 'workflowEffect', currentWorkflowContext() || undefined);

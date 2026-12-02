@@ -1,17 +1,20 @@
 'use strict';
 // The web resources phase. Moved from lib/sdk-build.js unchanged.
 
-const { odataLit } = require('../../../engine/contract/odata.js');
-const { isDeclaredWebResource, webResourceReads, readWebResourceDependents, planWebResourceUpdate, applyWebResourceUpdate, settleWebResourceReceipt } = require('../web-resource-reconcile.js');
+const { odataLit } = require('../../contract/odata.js');
+const { isDeclaredWebResource, webResourceReads, readWebResourceDependents, planWebResourceUpdate, applyWebResourceUpdate, settleWebResourceReceipt } = require('../../features/web-resources/web-resource-reconcile.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
-const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
-const { webResourceOpts, webResourceContentState } = require('../web-resource-content.js');
-const { keepRowOf, writeOwnedWebResource } = require('../../../engine/build/writer/web-resource-writes.js');
+const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
+const { createWebResourceContent } = require('../../features/web-resources/web-resource-content.js');
+const { keepRowOf, writeOwnedWebResource } = require('./web-resource-writes.js');
 
 // The web-resources phase.
 async function webResourcesPhase(callInputs, attemptState) {
   const { spec, opts, provision } = callInputs;
+  // The spec's contentPath is confined and read through the captured files port (appSource, then readText as fs.readFileSync(file,
+  // 'utf8') answers it), the two calls the library binding (lib/web-resource-content.js) makes over the same Node helpers.
+  const { webResourceOpts, webResourceContentState } = createWebResourceContent({ files: callInputs.ports.files });
   const { sol, runner, result, featureCtx, unconfirmedWebResources, settleManagedResult } = attemptState;
 
   // 3b. Web resources (opt-in via spec.webResources) — JS/HTML/CSS shipped for form logic.
