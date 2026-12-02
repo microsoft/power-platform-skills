@@ -11,15 +11,15 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-499 stamped files; 488 older files carry no stamp yet.
+501 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 92 | 21 | 8 | 8 | 15 | 144 |
+| build | 92 | 22 | 8 | 8 | 15 | 145 |
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
-| engine-core | 45 | 10 | 3 | 1 | 7 | 66 |
+| engine-core | 46 | 10 | 3 | 1 | 7 | 67 |
 | features | 26 | 3 | 0 | 6 | 2 | 37 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
@@ -216,6 +216,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/create-gaps-golden.test.js`
     - `scripts/tests/create-request-body-golden.test.js`
     - `scripts/tests/creates-catalog-golden.test.js`
+    - `scripts/tests/managed-feature-contract-golden.test.js`
     - `scripts/tests/push-outcome-golden.test.js`
     - `scripts/tests/route-oracle-build.test.js`
     - `scripts/tests/route-oracle-plan.test.js`
@@ -299,6 +300,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/dataverse-request-guards.test.js`
     - `engine/tests/engine-services.test.js`
     - `engine/tests/environment-port-conformance.test.js`
+    - `engine/tests/managed-contract-ports.test.js`
     - `engine/tests/page-write-ops-bare-v8.test.js`
     - `engine/tests/plan-options.test.js`
     - `engine/tests/push-facts.test.js`

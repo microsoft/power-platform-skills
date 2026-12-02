@@ -4,7 +4,7 @@
 // stays in the barrier, which reads it through the closure it hands here.
 
 const { refusedAnswer, permitOwn } = require('../../engine/gates/publication-answers.js');
-const { Lifetime, requestFacet, unusable } = require('./run-scope-gates.js');
+const { Lifetime, requestFacet, unusable } = require('../../engine/context/run-scope-gates.js');
 
 // The facet a run's view carries its permit in.
 const PERMIT_FACET = 'publicationSendPermit';
@@ -19,14 +19,14 @@ function permitRecord(barrier, { token, scope, onDispatch, onWithheld, onRefused
 }
 
 /**
- * The permit `req` is sent under, for the gate of `barrier`, under strict precedence (lib/run-scope-gates.js): a request
+ * The permit `req` is sent under, for the gate of `barrier`, under strict precedence (engine/context/run-scope-gates.js): a request
  * that carries a scope by its own permit only, one that carries none by the ambient permit (`ambientPermit`, read by the gate in its own module). A permit of
  * another barrier, or a request that is not a publish (`isPublish`), is none: screened as any request, as always.
  * Answers `{ permit }`, or `{ answer }`: the local refusal of a publish under a permit whose publication has ended.
  */
 function permitFor(req, barrier, ambientPermit, isPublish) {
   const { scoped, value } = requestFacet(req, PERMIT_FACET, ambientPermit);
-  // Missing authority is a refusal on a scoped request (lib/run-scope-gates.js `missing`), checked before the ordinary rule
+  // Missing authority is a refusal on a scoped request (engine/context/run-scope-gates.js `missing`), checked before the ordinary rule
   // that a permit of another barrier is none: a scoped publish whose permit has ended (of any barrier: the publication it was
   // made for is over), or that carries no permit of this barrier while it runs inside this barrier's ambient permit, is
   // answered unsent. The ambient permit only refuses here, it never grants. Without an ambient permit of this barrier a
@@ -48,7 +48,7 @@ function permitFor(req, barrier, ambientPermit, isPublish) {
  * The explicit form of withSendPermit: `facets` a run builds its view with (`maker.withTransport((t) => scopedClient(t,
  * facets))`, engine/context/request-scope.js), so the publish sent through that view runs under this permit exactly as one
  * sent inside withSendPermit's `fn` does, and `end()`, called when that publication settles, by value or by throw
- * (lib/run-scope-gates.js runScoped): a publish sent later through the view is refused unsent, never sent on a permit whose
+ * (engine/context/run-scope-gates.js runScoped): a publish sent later through the view is refused unsent, never sent on a permit whose
  * publication is over.
  */
 function permitFacets(barrier, args) {
