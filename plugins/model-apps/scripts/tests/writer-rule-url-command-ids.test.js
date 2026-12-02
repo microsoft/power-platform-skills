@@ -11,7 +11,7 @@ const assert = require('node:assert');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const { isBusinessRuleMemberUrl } = require('../lib/build-writer/business-rules.js');
+const { isBusinessRuleMemberUrl } = require('../../engine/build/writer/business-rules.js');
 const { createNodeUrl } = require('../host/node/url.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 

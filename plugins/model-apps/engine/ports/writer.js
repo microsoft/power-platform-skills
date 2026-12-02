@@ -24,7 +24,7 @@
 //                scripts/host/node/scratch.js: make answers a fresh folder whose name starts with `prefix`, remove takes it and all it
 //                holds, a folder already gone being no error)
 //   stores       { pageOwnership, pagePublish, webResources, dashboardCreations, defaultViewHolds }   the workspace records the writer
-//                keeps, each the shape its engine/state (or engine/features/views) factory makes; and two host stores with no engine
+//                keeps, each the shape its engine/state (or engine/features/views) factory makes; and three host stores with no engine
 //                factory yet, each the shape its library binding's store half has:
 //                  viewContinuations { readRecord(dir, file), amendRecord(dir, file, change), holdsDraftFile(dir, id) }   the record
 //                  of an ordinary view create that stopped with its outcome unknown (lib/ordinary-view-continuation.js):
@@ -36,10 +36,19 @@
 //                  managedBindings   { open(args), discover(args) }   the binding store of record (lib/managed-bindings.js
 //                  openManagedContext / discoverManagedStore): discover answers { absent: true } or { loaded, debt } and never writes;
 //                  open answers args.existing when given, else { store, debt, absent }, installing the debt on args.barrier
+//                  refusedViewCreates { placeOf(store, token), readAt(at), underLease(at, change), fileOf(at) }   the companion record of
+//                  a stable view create that service protection limits refused before it ran (lib/stable-view-refusal.js):
+//                    placeOf     where attempt `token`'s companion of binding store `store` lives ({ root, base, name, storeSha256 },
+//                                beside the store's `file`), or null for a store kept nowhere or no token
+//                    readAt      the companion at `at`, or null when there is none; throws for one it cannot trust
+//                    underLease  run change(current) under the companion's lease and make what it answers so (null: nothing, false:
+//                                remove, an object: write), read back; throws when the lease is not taken, change throws, or the
+//                                result does not read back as asked
+//                    fileOf      the companion's file, as a message names it
 //
-// Members the writer's parts do not all use yet are in the contract all the same (pageViews, makerSdk, scratch, the two host stores):
+// Members the writer's parts do not all use yet are in the contract all the same (pageViews, makerSdk, scratch, the host stores):
 // every composition hands them, so a part that comes to use one takes it with the rest. One that loads a module the default build
-// must not load (makerSdk, scratch, viewContinuations, defaultViewHolds) is handed as functions that load it when called.
+// must not load (makerSdk, scratch, viewContinuations, defaultViewHolds, refusedViewCreates) is handed as functions that load it when called.
 //
 // Every member is taken, with each method the writer calls, BEFORE the writer reads its spec or options (takeWriterPorts): a host
 // that composes the writer wrongly is refused by name, with nothing read, sent or written, and the writer keeps only what was taken —
@@ -83,6 +92,7 @@ const WRITER_PORTS = Object.freeze({
   'stores.defaultViewHolds': Object.freeze(['defaultViewHolds', 'holdPersistedDefaultViews']),
   'stores.viewContinuations': Object.freeze(['readRecord', 'amendRecord', 'holdsDraftFile']),
   'stores.managedBindings': Object.freeze(['open', 'discover']),
+  'stores.refusedViewCreates': Object.freeze(['placeOf', 'readAt', 'underLease', 'fileOf']),
 });
 
 // One invocation's latches: the protected configuration hookup of each managed create gate, kept across whole-build retries, and the
@@ -145,11 +155,31 @@ function takeWriterInvocation(where, invocation) {
 // engine route asks its lease's theme port instead, and never this.
 // A member is a function (null here) or a group of functions (the list of the methods the writer calls on it, as WRITER_PORTS names a
 // port's), taken as takePorts takes a port: read once, each function bound to what held it, all frozen as handed.
+//
+// The managed settlements of the feature parts are groups made over ONE managed feature contract (engine/managed/
+// managed-feature-contract.js), the one a host keeps for all its runs: its halt-once memory and its confirmation table are that
+// instance's, so every group a host hands is made over the same one (on Node the library bindings' single instances, each looked up
+// when called; scripts/lib/sdk-build.js nodeWriterDefaults).
+//   managedContract     confirmUncertainPublication(options): the contract's read-only confirmation of an uncertain publish
+//                       (the dashboards part, for a stored dashboard the spec no longer declares); createManagedTablePublisher(args,
+//                       wiring?): the run's managed table publisher over that contract (engine/managed/managed-scope-publisher.js)
+//   formSettlement      reconcileDeclaredForm(args, runner?) (engine/features/forms/form-layout-reconcile.js)
+//   workflowSettlement  settleDeclaredRule(args), settleDeclaredBpf(args) (engine/features/process-flows/rule-settlement.js and
+//                       bpf-settlement.js)
+//   dashboardSettlement openPlainDashboardPublication(args), withDashboardWorkspaceScope(args, fn), boundCoordinator(bound, scope),
+//                       settleDeclaredDashboard(args), publishDeclaredDashboard(args) (engine/features/dashboards: the plain
+//                       publication, the recovery workspace and the reconcile, each made once over the contract)
+//   stableCreates       createStableCreates(args, runner?, creationPort?): the stable create identities (lib/creates-stable-build.js)
 const WRITER_DEFAULTS = Object.freeze({
   publicationBarrier: null,
   commandStateObserver: null,
   genpageSdk: null,
   themeRun: null,
+  managedContract: Object.freeze(['confirmUncertainPublication', 'createManagedTablePublisher']),
+  formSettlement: Object.freeze(['reconcileDeclaredForm']),
+  workflowSettlement: Object.freeze(['settleDeclaredRule', 'settleDeclaredBpf']),
+  dashboardSettlement: Object.freeze(['openPlainDashboardPublication', 'withDashboardWorkspaceScope', 'boundCoordinator', 'settleDeclaredDashboard', 'publishDeclaredDashboard']),
+  stableCreates: Object.freeze(['createStableCreates']),
 });
 
 // The members only some builds use: the page backend's maker (a build whose pages part is handed `opts.genpage`, or runs no pages
@@ -157,7 +187,8 @@ const WRITER_DEFAULTS = Object.freeze({
 // none still builds what needs none, as it did when the composition handed only the makers it then called. A build that will need one
 // the host did not hand is refused at the writer's entry, before any request (refuseUnhandedDefaults); the member itself refuses,
 // typed as any other (PORT_MISSING, naming it), where it is called — the backstop for a need the entry cannot see from the spec.
-const WRITER_DEFAULTS_WHEN_USED = Object.freeze(['genpageSdk', 'themeRun']);
+// So are the managed settlements: only an apply settles, and each only for what its spec declares (lib/build-writer/entry.js).
+const WRITER_DEFAULTS_WHEN_USED = Object.freeze(['genpageSdk', 'themeRun', 'managedContract', 'formSettlement', 'workflowSettlement', 'dashboardSettlement', 'stableCreates']);
 
 // What a member handed wrongly is taken as: in its shape, each function throwing the take's refusal, made anew where it is called.
 // `transient: false`: a whole-build retry cannot supply what the host did not hand (engine/transport/retry-policy.js, RETRY.NEVER).
@@ -193,8 +224,8 @@ function refusedWhenUsed(refusal, shape) {
  * refused at once (the same refusal, naming `publicationBarrier` or `commandStateObserver`); one only some builds use
  * (WRITER_DEFAULTS_WHEN_USED) is refused when it is called.
  * @param {string} where
- * @param {{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk?: (...args) => object, themeRun?: (sdk) => object }} defaults
- * @returns {Readonly<{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object, themeRun: (sdk) => object }>}
+ * @param {{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk?: (...args) => object, themeRun?: (sdk) => object, managedContract?: object, formSettlement?: object, workflowSettlement?: object, dashboardSettlement?: object, stableCreates?: object }} defaults
+ * @returns {Readonly<{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object, themeRun: (sdk) => object, managedContract: object, formSettlement: object, workflowSettlement: object, dashboardSettlement: object, stableCreates: object }>}
  */
 function takeWriterDefaults(where, defaults) {
   const taken = {};

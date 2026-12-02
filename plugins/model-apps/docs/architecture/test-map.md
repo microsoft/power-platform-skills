@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-545 stamped files; 488 older files carry no stamp yet.
+550 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 104 | 27 | 8 | 9 | 16 | 164 |
+| build | 107 | 27 | 8 | 9 | 18 | 169 |
 | cli | 3 | 12 | 4 | 1 | 0 | 20 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 48 | 10 | 4 | 1 | 7 | 70 |
@@ -125,6 +125,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/writer-plan-bare.test.js`
     - `scripts/tests/writer-ports.test.js`
     - `scripts/tests/writer-rule-url-command-ids.test.js`
+    - `scripts/tests/writer-settlement-parts-bare-v8.test.js`
     - `scripts/tests/writer-tables-bare-v8.test.js`
     - `scripts/tests/writer-tables-ports.test.js`
     - `scripts/tests/writer-views-bare-v8.test.js`
@@ -200,6 +201,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/managed-publish-once.test.js`
     - `scripts/tests/ordinary-view-proof.test.js`
     - `scripts/tests/route-oracle-paired.test.js`
+    - `scripts/tests/run-settlements.test.js`
     - `scripts/tests/sample-insert-once-real-bundle.test.js`
   - guard
     - `scripts/tests/build-root-containment-scan.test.js`
@@ -222,6 +224,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - pin
     - `scripts/tests/build-entry-switch.test.js`
 - recorded
+  - behaviour
+    - `scripts/tests/route-oracle-reach-frames.test.js`
   - golden
     - `scripts/tests/app-spec-contract-golden.test.js`
     - `scripts/tests/binding-facts-golden.test.js`
@@ -681,6 +685,7 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
   - `scripts/tests/exact-edit-route-lock.test.js`
   - `scripts/tests/hold-route-locks.test.js`
   - `scripts/tests/push-consumers-differential.test.js`
+  - `scripts/tests/settlement-capture-moment.test.js`
   - `scripts/tests/standalone-command-setup.test.js`
   - `scripts/tests/theme-run-default.test.js`
   - `scripts/tests/token-helper-lifetime.test.js`
@@ -689,6 +694,7 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
   - `scripts/tests/verify-theme-spec.test.js`
   - `scripts/tests/verify-translation-root.test.js`
   - `scripts/tests/workspace-upgrade-format.test.js`
+  - `scripts/tests/writer-settlement-defaults.test.js`
 - entry
   - `scripts/tests/build-bootstrap-today.test.js`
   - `scripts/tests/build-entry-cross-route.test.js`

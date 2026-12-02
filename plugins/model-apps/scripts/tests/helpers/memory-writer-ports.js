@@ -5,13 +5,16 @@
 // collected rather than printed. One call is one host: its stores and its leases are made once, so a capability one part takes is
 // recognised by every other part handed the same ports, as one Node process's are.
 //
-//   createMemoryWriterPorts({ root?, seed?, ts?, makerSdk? }) -> { ports, state, lines(), time, pageViews, scratch, continuations, bindings, makerSdkLoads }
+//   createMemoryWriterPorts({ root?, seed?, ts?, makerSdk? }) -> { ports, state, lines(), time, pageViews, scratch, continuations, bindings, refusals, settlements, makerSdkLoads }
 //     `state` is the memory-state-ports fixture (its files, locks and interruptNextWrite); lines() what the diagnostics port was given;
 //     `time` the clock's hand: advance(ms), pendingTimers() — it drives `clock` and `lag` alike; `seed` seeds `lag.random`.
 //     `pageViews` is the memory page readers' fixture (memory-page-views.js: the engine's readers over `ts`, a TypeScript namespace, or
-//     none: no parser to give); `scratch` the memory scratch fixture (memory-transport-ports.js); `continuations` and `bindings` the two
+//     none: no parser to give); `scratch` the memory scratch fixture (memory-transport-ports.js); `continuations`, `bindings` and `refusals` the three
 //     host stores' fixtures (memory-writer-host-stores.js). `makerSdk` is the module `makerSdk.load()` answers — a test's double of
 //     lib/maker-sdk.js — and `makerSdkLoads()` how many times it was asked for; with none handed in, load() throws, naming the option.
+//     `settlements` is the composition's managed settlements (engine/build/run-settlements.js: managedContract, formSettlement,
+//     workflowSettlement, made()), made from these ports as a run host without the Node library bindings makes them: one contract
+//     and one workflow effect context per composition, made at the first call of a member. Handed to a build only as a test hands it.
 
 const { createMemoryStatePorts } = require('./memory-state-ports.js');
 const { createMemoryLeases } = require('../../../engine/tests/helpers/memory-leases.js');
@@ -26,6 +29,8 @@ const { createHostedClock } = require('../../../engine/tests/helpers/hosted-port
 const { createMemoryPageViews } = require('./memory-page-views.js');
 const { createMemoryScratch } = require('./memory-transport-ports.js');
 const { createMemoryWriterHostStores } = require('./memory-writer-host-stores.js');
+const { createRunSettlements } = require('../../../engine/build/run-settlements.js');
+const { redactOutput } = require('../../lib/output-redaction.js');
 
 // The clock is driven by hand (engine/tests/helpers/hosted-ports.js createHostedClock), from the instant the state modules read, and its
 // sleep takes what the Node clock takes (scripts/host/node/clock.js): a finite ms, 0 or more, and a cancel port, or it rejects with a
@@ -73,7 +78,7 @@ function createMemoryWriterPorts({ root = '/memory', seed, ts = null, makerSdk =
   const pageViews = createMemoryPageViews({ ts });
   const scratch = createMemoryScratch();
   const pageOwnership = createPageOwnershipRecords(statePorts);
-  const { viewContinuations: continuations, managedBindings: bindings } = createMemoryWriterHostStores(state, pageOwnership);
+  const { viewContinuations: continuations, managedBindings: bindings, refusedViewCreates: refusals } = createMemoryWriterHostStores(state, pageOwnership);
   let makerSdkLoads = 0;
   const load = () => {
     makerSdkLoads += 1;
@@ -100,9 +105,11 @@ function createMemoryWriterPorts({ root = '/memory', seed, ts = null, makerSdk =
       defaultViewHolds: createDefaultViewHolds(statePorts),
       viewContinuations: continuations.port,
       managedBindings: bindings.port,
+      refusedViewCreates: refusals.port,
     }),
   });
-  return { ports, state, lines: report.lines, time, pageViews, scratch, continuations, bindings, makerSdkLoads: () => makerSdkLoads };
+  const settlements = createRunSettlements({ clock, entropy: ports.entropy, url: ports.url, hash, redact: redactOutput });
+  return { ports, state, lines: report.lines, time, pageViews, scratch, continuations, bindings, refusals, settlements, makerSdkLoads: () => makerSdkLoads };
 }
 
 module.exports = { createMemoryWriterPorts };

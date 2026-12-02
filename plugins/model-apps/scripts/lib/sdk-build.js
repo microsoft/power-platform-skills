@@ -44,13 +44,27 @@ const { collectOwedPublishes, createTablePublication, publishTargets, reconciled
 const { openBuildBindingGroups, protectedConfigurationInPlay } = require('./build-writer/binding-groups.js');
 const { resolveRoleGrantTarget, roleGrantLabel } = require('../../engine/build/writer/security.js');
 const { annotateLivePlan, planFor, previewItemsForPlan, previewTargetOf } = require('../../engine/build/writer/plan.js');
-const { businessRuleDef } = require('./build-writer/business-rules.js');
-const { applyBpfStages, inspectBpfStages } = require('./build-writer/business-process-flows.js');
+const { businessRuleDef } = require('../../engine/build/writer/business-rules.js');
+// The library bindings of the managed settlements a feature part required at its top while it was a library module, each loaded just
+// after the part that loaded it first (the forms part's in lib/build-writer/steps.js). A binding makes its settlement over the process's
+// one managed feature contract when it loads, so the command still makes each here, as the writer loads, before any request. The parts
+// took these functions when they loaded, so they are taken here, as the writer loads: a library export replaced after that does not
+// reach a build, as it did not before (nodeWriterDefaults below hands them to the parts).
+const { withDashboardWorkspaceScope, boundCoordinator } = require('./dashboard-recovery-workspace.js');
+const { applyBpfStages, inspectBpfStages } = require('../../engine/build/writer/business-process-flows.js');
 const { COMMAND_DEFAULT_PARAMETERS, commandDef } = require('../../engine/build/writer/commands.js');
-const { dashboardComponent, dashboardTileOpts } = require('./build-writer/dashboards.js');
+// The dashboards part's two are loaded just BEFORE it, so every module they load (the contract and its engine modules among them)
+// keeps its place; the part itself, which loaded them first, now comes just after them.
+const { openPlainDashboardPublication } = require('./dashboard-plain-publication.js');
+const { settleDeclaredDashboard, publishDeclaredDashboard } = require('./dashboard-reconcile.js');
+const { dashboardComponent, dashboardTileOpts } = require('../../engine/build/writer/dashboards.js');
 const { BUILD_STEPS, driveBuildSteps } = require('./build-writer/steps.js');
+// Loaded by build-writer/steps.js, where it loaded the forms part, which took the function then.
+const { reconcileDeclaredForm } = require('./form-layout-reconcile.js');
 const { createCallInputs } = require('../../engine/build/writer/call-inputs.js');
 const { runSdkBuild } = require('./build-writer/entry.js');
+// Loaded by the entry already (its run loads the part).
+const { loadFailure } = require('../../engine/build/writer/run-form-retirement.js');
 const { nodePorts } = require('../host/node/ports.js');
 const { reportToStderr } = require('../host/keep-primary.js');
 const appOperationLease = require('./app-operation-lease.js');
@@ -71,11 +85,49 @@ const managedBindings = require('./managed-bindings.js');
 // module loaded then, as the pages and theme parts loaded them before), so a test that stubs one reaches it.
 const { createPublicationBarrier } = require('./publication-barrier.js');
 const { createCommandStatePublicationObserver } = require('./command-state-run.js');
+// The managed settlements (WRITER_DEFAULTS managedContract … stableCreates) are the library bindings' own, each made once per process
+// over the one managed feature contract (lib/managed-feature-contract.js) and the one workflow effect context. Each is taken when the
+// old part took it. One the part required where it used it is a forwarder that looks its module's export up when it is called, so naming
+// one loads nothing (a build that settles no declared rule loads no rule settlement, creates-port.test.js), the module is loaded where
+// the part loaded it before, and a library export replaced before the call is reached. One the part took at its top (the declared form's
+// reconcile, the five dashboard settlements) is the export as it stood when the writer loaded (above), called bare as the part called it.
+// The ports helper calls a group's method with its group as `this` (engine/support/required-ports.js); the parts destructured these and
+// called them with `this` undefined, so each is handed bound to `undefined`: a bound function calls its target with the bound `this`
+// whatever it is called on, hands on every argument, and adds no frame of its own (a wrapper function would add one to the call stacks
+// the route recordings witness for a declared dashboard's settle and publish, named by V8 after the group's property that holds it).
+const bare = (fn) => fn.bind(undefined);
 const nodeWriterDefaults = Object.freeze({
   publicationBarrier: createPublicationBarrier,
   commandStateObserver: createCommandStatePublicationObserver,
   genpageSdk: (...args) => require('./genpage-sdk.js').makeGenpageSdk(...args),
-  themeRun: (sdk) => require('./app-theme-reads.js').ambientThemeRunFor(sdk),
+  themeRun: (...args) => require('./app-theme-reads.js').ambientThemeRunFor(...args),
+  // Every forwarder hands on every argument it is given, as many as it was given, and calls the export as the part's own call of it
+  // did: a bare function (`this` undefined) where the part destructured it, a method of its module where the part called it there.
+  managedContract: Object.freeze({
+    confirmUncertainPublication: (...args) => { const confirmUncertainPublication = require('./managed-feature-contract.js').confirmUncertainPublication; return confirmUncertainPublication(...args); },
+    createManagedTablePublisher: (...args) => require('./managed-scope-publisher.js').createManagedTablePublisher(...args),
+  }),
+  formSettlement: Object.freeze({ reconcileDeclaredForm: bare(reconcileDeclaredForm) }),
+  workflowSettlement: Object.freeze({
+    settleDeclaredRule: (...args) => { const settleDeclaredRule = require('./rule-settlement.js').settleDeclaredRule; return settleDeclaredRule(...args); },
+    settleDeclaredBpf: (...args) => { const settleDeclaredBpf = require('./bpf-settlement.js').settleDeclaredBpf; return settleDeclaredBpf(...args); },
+  }),
+  dashboardSettlement: Object.freeze({
+    openPlainDashboardPublication: bare(openPlainDashboardPublication),
+    withDashboardWorkspaceScope: bare(withDashboardWorkspaceScope),
+    boundCoordinator: bare(boundCoordinator),
+    settleDeclaredDashboard: bare(settleDeclaredDashboard),
+    publishDeclaredDashboard: bare(publishDeclaredDashboard),
+  }),
+  // The part required the module inside its branch, outside the `try` that classifies the call: a failure to load it is carried so the part
+  // passes it on as it is (engine/build/writer/run-form-retirement.js loadFailure).
+  stableCreates: Object.freeze({
+    createStableCreates: (...args) => {
+      let createStableCreates;
+      try { createStableCreates = require('./creates-stable-build.js').createStableCreates; } catch (err) { throw loadFailure(err); }
+      return createStableCreates(...args);
+    },
+  }),
 });
 
 // The writer's ports on the local route (engine/ports/writer.js says what each is): the ONE place they are composed for Node. Called once
@@ -92,14 +144,16 @@ const nodeWriterDefaults = Object.freeze({
 // and the default build must not load that module (creates-port.test.js). Its store is a frozen forwarder to the library binding's
 // functions, looked up at each call, rather than the binding's exports object itself, so naming it does not load it. So are the maker
 // SDK (the vendored bundle: lib/maker-sdk.js), the scratch folder (host/node/ports/scratch.js, whose folders come from
-// lib/temp-workspace.js) and the ordinary view create records (lib/ordinary-view-continuation.js, which the build loads only for an
-// ordinary view: lib/run-artifacts.js): each forwards to the module's own function, looked up when called. `pageViews` and the binding
+// lib/temp-workspace.js), the ordinary view create records (lib/ordinary-view-continuation.js, which the build loads only for an
+// ordinary view: lib/run-artifacts.js) and the refused stable view create companions (lib/stable-view-refusal.js, which the build loads
+// only for a stable create): each forwards to the module's own function, looked up when called. `pageViews` and the binding
 // store of record are the library bindings' own functions, by identity: both modules are loaded with the facade already.
 function nodeWriterPorts() {
   const node = nodePorts();
   const files = node.files;
   const viewHolds = () => require('./default-view-holds.js');
   const continuations = () => require('./ordinary-view-continuation.js');
+  const refusals = () => require('./stable-view-refusal.js');
   const scratch = () => require('../host/node/ports/scratch.js').scratchPort();
   return Object.freeze({
     clock: node.clock,
@@ -129,8 +183,8 @@ function nodeWriterPorts() {
     pageViews: Object.freeze({ guessedPageViews: typescriptViews.guessedPageViews, parser: true }),
     makerSdk: Object.freeze({ load: () => require('./maker-sdk.js') }),
     scratch: Object.freeze({
-      make: (prefix) => scratch().make(prefix),
-      remove: (dir) => scratch().remove(dir),
+      make: (...args) => scratch().make(...args),
+      remove: (...args) => scratch().remove(...args),
     }),
     stores: Object.freeze({
       pageOwnership: pageOwnershipRecords,
@@ -147,6 +201,12 @@ function nodeWriterPorts() {
         holdsDraftFile: (...args) => continuations().holdsDraftFile(...args),
       }),
       managedBindings: Object.freeze({ open: managedBindings.openManagedContext, discover: managedBindings.discoverManagedStore }),
+      refusedViewCreates: Object.freeze({
+        placeOf: (...args) => refusals().placeOf(...args),
+        readAt: (...args) => refusals().readAt(...args),
+        underLease: (...args) => refusals().underLease(...args),
+        fileOf: (...args) => refusals().fileOf(...args),
+      }),
     }),
   });
 }
