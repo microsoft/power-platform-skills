@@ -27,8 +27,9 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // `run.ports` and `callInputs.ports` for the whole attempt, and the host's own objects are never read again.
   let ports = takeWriterPorts('runSdkBuild', givenPorts);
   const invocation = takeWriterInvocation('runSdkBuild', givenInvocation);
-  // The makers of the attempt's publication barrier and command states' observer when its options hand none (engine/ports/writer.js
-  // WRITER_DEFAULTS): the composition's, called where the attempt made its own before, so each is the same object made at the same moment.
+  // The makers of what the attempt uses when its options hand none (engine/ports/writer.js WRITER_DEFAULTS): its publication barrier, the
+  // command states' observer, the pages part's page backend and the ambient route's theme run — the composition's, called where the
+  // attempt made its own before, so each is the same object made at the same moment. The last two are refused only where they are called.
   const defaults = takeWriterDefaults('runSdkBuild', givenDefaults);
   // On the engine route the body reads and sends only through what the lease hands it, so it refuses before anything is read: a command
   // rows' reader of the caller's own (the root puts the lease's client in `commandStateClient`; today's route still takes one, tests inject
