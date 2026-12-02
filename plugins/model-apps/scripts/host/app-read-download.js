@@ -120,10 +120,7 @@ async function capturePrior(outDir, { deps } = {}) {
   if (capture.state === 'problem' || (capture.state === 'unsafe' && !declined(seen))) {
     return { refusal: priorRefusal(outDir, (seen && seen.cause) || capture.kind, { unlisted: Boolean(seen && seen.unlisted) }) };
   }
-  // The pin is read with Node's own decoder, which answers what the engine's does (engine/support/utf8.js REPLACE: Buffer#toString)
-  // in one native call and leaves nothing behind: the capture is held to the end of the command, and the engine's decoder would
-  // keep the text it builds as long as the capture.
-  return { answer, capture, seen, pinned: priorPinnedLanguageCode(capture, { decode: nodeText }) };
+  return { answer, capture, seen, pinned: priorPinnedLanguageCode(capture) };
 }
 
 function priorRefusal(outDir, cause, { unlisted = false } = {}) {
@@ -139,8 +136,6 @@ function priorRefusal(outDir, cause, { unlisted = false } = {}) {
         + `Make ${spec} a readable regular file, or move it away, and run the download again.`,
   };
 }
-
-const nodeText = (bytes) => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('utf8');
 
 const replayed = (answer) => Object.freeze({ form: 'files', snapshot: async () => answer });
 

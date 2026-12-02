@@ -210,8 +210,6 @@ function encodeRequest(request) {
  * @param {string} [options.profile] 'local', the default and the only one — this host is the command line
  * @param {string[]} [options.capabilities] which capabilities to supply (default: all a Node host has)
  * @param {string} [options.pluginVersion] the version the engine's 'facts' service is given in place of this plugin's own
- * @param {boolean} [options.startAfterCall] start each run one microtask after the call rather than within it (see run below); for a
- *   command that lets go of its own copy of a large input as soon as the call returns and changes nothing else before the run starts
  * @param {boolean} [options.defaults] fill the ports the caller did not give from `fill` (only host/engine-node-host.js passes one)
  * @param {{ legacy: () => object, environment: () => object, tokens: (env: object) => object }} [fill] the default ports, as factories:
  *   each is called only at the point that needs it, so a capability that is not supplied never has its default made or its port read
@@ -262,14 +260,10 @@ function createNodeEngine(options, fill = null) {
     const { value, owned } = encode(request);
     const input = owned && value !== null && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, 'input') ? value.input : null;
     if (input !== null && typeof input === 'object') ownedInputs.add(input);
-    // The request is read now, at the call (a caller that changes its object afterwards changes nothing). The engine starts within
-    // the call, as it always has: it reads the identity, the hooks and the ports before it first yields (engine/tokens.js), and a
-    // host serving several callers names the next one as soon as the call returns. Only a caller that asks (`startAfterCall`: the
-    // lint and verify commands) has it start one microtask later, by when that caller has let go of its own parsed spec, so the
-    // validation and the operation's copy do not run while the caller's tree, the engine's and the copy are all alive at once
-    // (a 220,000-row spec is ~13 MiB per tree). Such a caller changes nothing in between, and engine.run is async — it never throws,
-    // it rejects — so what it answers is the same.
-    return options.startAfterCall === true ? Promise.resolve().then(() => engine.run(value, hooks)) : engine.run(value, hooks);
+    // The request is read now, at the call (a caller that changes its object afterwards changes nothing), and the engine starts
+    // within the call: it snapshots the input and reads the identity, the hooks and the ports before it first yields
+    // (engine/tokens.js), and a host serving several callers names the next one as soon as the call returns.
+    return engine.run(value, hooks);
   };
   return Object.freeze({ describe: engine.describe, run });
 }

@@ -14,6 +14,7 @@ const vm = require('node:vm');
 
 const PLUGIN = path.resolve(__dirname, '..', '..');
 const { createNodeEngine } = require('../host/engine-node-host.js');
+const { legacyTokenGetter } = require('../host/node/engine-node-tokens.js');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { CASES_SOURCE, describeValue } = require('./helpers/admission-cases.js');
 
@@ -278,6 +279,63 @@ test('the Node host: what the caller changes after the call, synchronously or la
   assert.deepStrictEqual(args.opts.authorizedDestructive, new Set(['contoso_task']));
   assert.deepStrictEqual(args.opts.configurationBindings.environmentVariables, new Map([['contoso_X', { value: '1' }]]));
   assert.ok(!Object.isFrozen(spec) && !Object.isFrozen(spec.probe) && !Object.isFrozen(request), 'the caller\'s objects are left as they were');
+});
+
+// Each kind of operation a command line starts, with the port it reaches: what that port is handed tells which spec, identity and port
+// behaviour the run was bound to.
+const STARTS = Object.freeze([
+  { op: 'spec.lint', input: (spec) => ({ spec, appDir: 'w' }), port: 'files', method: 'appSourceFileErrors', seen: (spec) => [spec], synchronous: true },
+  { op: 'app.verify', input: (spec) => ({ spec, env: ENV, specPath: 's.json', workspaceDir: 'w' }), port: 'environment', method: 'verifyDeployment',
+    seen: (args, options) => [args.spec, options.tokens] },
+  { op: 'spec.render', input: (spec) => ({ spec, view: 'doc', envUrl: ENV }), port: 'environment', method: 'readAppAccess',
+    seen: (env, spec, options) => [spec, options.tokens] },
+  { op: 'app.plan', input: (spec) => ({ spec, env: ENV, workspaceDir: 'w', options: {} }), port: 'legacy', method: 'planBuild',
+    seen: (args, options) => [args.spec, options.tokens] },
+]);
+
+test('every operation starts within the call: its input, identity and ports are bound before run() returns, whatever else the options carry', async () => {
+  for (const start of STARTS) {
+    // A host naming each caller as its request starts, and a port whose behaviour the host changes once the calls have returned: the
+    // first caller's port throws at once, the second's rejects (lint's file check is synchronous: it answers). An option this host does not name — even one whose getter throws — is
+    // never read.
+    const host = { caller: null, phase: 'during the call' };
+    const seen = [];
+    const tokens = {
+      identity: () => host.caller,
+      now: () => Date.UTC(2030, 0, 1),
+      read: ({ identity }) => ({ token: `synthetic.${identity}.not-a-credential`, expiresOn: Date.UTC(2030, 0, 2), identity }),
+    };
+    const method = (...args) => {
+      const [spec, tokenView] = start.seen(...args);
+      const token = tokenView ? legacyTokenGetter(tokenView)(ENV) : null;
+      seen.push(`${start.op} ${spec.app.displayName} ${spec.probe.z} ${token} ${host.phase}`);
+      if (spec.probe.mode === 'throw') throw new Error(`immediate port, ${host.phase}`);
+      return start.synchronous ? [] : Promise.reject(new Error(`rejected port, ${host.phase}`));
+    };
+    const options = { env: {}, defaults: true, tokens, startAfterCall: true, [start.port]: { [start.method]: method } };
+    Object.defineProperty(options, 'startAfterLater', { enumerable: true, get() { throw new Error('an option this host does not name was read'); } });
+    const engine = createNodeEngine(options);
+    const specs = ['A', 'B'].map((caller) => {
+      const spec = foreign(`(${JSON.stringify(sample())})`);
+      spec.app.displayName = caller;
+      spec.probe = foreign(`({ z: 1, mode: '${caller === 'A' ? 'throw' : 'reject'}' })`);
+      return spec;
+    });
+    const runs = specs.map((spec, index) => {
+      host.caller = `caller-${'AB'[index]}`;
+      const run = engine.run({ op: start.op, input: start.input(spec) });
+      spec.probe.z = 2;
+      spec.app.displayName = 'changed after the call';
+      return run;
+    });
+    host.caller = 'caller-after';
+    host.phase = 'after the calls';
+    const envelopes = await Promise.all(runs);
+    const credentialed = start.op !== 'spec.lint';
+    assert.deepStrictEqual(seen, ['A', 'B'].map((caller) => `${start.op} ${caller} 1 ${credentialed ? `synthetic.caller-${caller}.not-a-credential` : null} during the call`), start.op);
+    assert.deepStrictEqual(envelopes.map((envelope) => envelope.ok ? 'ok' : envelope.error.message),
+      ['immediate port, during the call', start.synchronous ? 'ok' : 'rejected port, during the call'], start.op);
+  }
 });
 
 test('the engine\'s snapshot in a bare V8 context: each kind of value is copied or refused as it was, under both profiles\' limits', () => {
