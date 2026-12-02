@@ -8,7 +8,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { createCreatesPort, createCreatesPortForSpec, primaryDispatchEvidence } = require('../lib/creates-port.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
-const { intentFor, capabilityFor, allocates, kindAliasOf, DESCRIPTORS } = require('../lib/creates-capabilities.js');
+const { intentFor, capabilityFor, allocates, kindAliasOf, DESCRIPTORS } = require('../../engine/contract/creates-capabilities.js');
 const { stableCreateIdV1 } = require('../../engine/contract/creates-identity.js');
 const { checkBuildRouteEdges, BUILD_ROUTE_SELECTION } = require('./helpers/architecture.js');
 const fold = require('./helpers/fold-switch.js');
@@ -628,8 +628,8 @@ test('a stable port refuses an unknown kind before anything runs; known unprotec
   }
   assert.deepStrictEqual(['command', 'business-process-flow', 'web-resource', 'dashboard-tile', 'formPageEmbed', 'chrat'].map(kindAliasOf), ['appaction', 'bpf', 'webResource', 'formCell', 'formCell', null]);
   // No alias stands for a kind that is sent with a stable identity: an alias can never route a protected create around its port.
-  for (const [alias, target] of Object.entries(require('../lib/creates-capabilities.js').KIND_ALIASES)) {
-    const known = Object.prototype.hasOwnProperty.call(require('../lib/creates-capabilities.js').NON_ROW_EXCEPTIONS, target) || !allocates(target);
+  for (const [alias, target] of Object.entries(require('../../engine/contract/creates-capabilities.js').KIND_ALIASES)) {
+    const known = Object.prototype.hasOwnProperty.call(require('../../engine/contract/creates-capabilities.js').NON_ROW_EXCEPTIONS, target) || !allocates(target);
     assert.ok(known, `${alias} → ${target}`);
   }
   // The pass-through port stays permissive: it never refuses a kind.

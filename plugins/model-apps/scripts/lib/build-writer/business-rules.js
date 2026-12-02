@@ -314,7 +314,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           });
         }
         if (!ruleCatalog) {
-          const { createIntentCatalog } = require('../creates-catalog.js');
+          const { createIntentCatalog } = require('../../../engine/contract/creates-catalog.js');
           ruleCatalog = createIntentCatalog((spec.businessRules || []).filter(isDeclaredRuleOn).map((r) => ({
             catalogKind: 'businessRule',
             key: ruleKey(r),

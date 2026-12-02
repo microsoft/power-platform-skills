@@ -24,7 +24,7 @@
 
 const {
   createStop, identifierPart, nameKeyPart, stableKeyPart, subtypePart, entityOrEmptyPart, ROOT_KINDS, CHILD_KINDS,
-} = require('../../engine/contract/creates-identity.js');
+} = require('./creates-identity.js');
 
 // An explicit stable key where the declaration has one, else the shared Dataverse name key of its display name.
 const keyOrName = (d) => (d && d.key !== undefined ? stableKeyPart(d.key, 'key') : nameKeyPart(d && d.name, 'name'));

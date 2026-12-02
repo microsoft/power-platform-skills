@@ -174,7 +174,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
           });
         }
         if (!bpfCatalog) {
-          const { createIntentCatalog } = require('../creates-catalog.js');
+          const { createIntentCatalog } = require('../../../engine/contract/creates-catalog.js');
           bpfCatalog = createIntentCatalog((spec.businessProcessFlows || []).filter(isDeclaredBpfOn).map((f) => ({
             catalogKind: 'bpf',
             key: bpfKey(f),

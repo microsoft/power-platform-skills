@@ -12,13 +12,13 @@ const GOLDEN = require('./fixtures/creates-catalog-golden.json');
 const V = require('../../engine/tests/helpers/creates-catalog-vectors.js');
 
 test('the catalog admits, derives, refuses and routes exactly as recorded', () => {
-  assert.deepStrictEqual(V.catalogAnswers(require('../lib/creates-catalog.js')), GOLDEN.catalog);
+  assert.deepStrictEqual(V.catalogAnswers(require('../../engine/contract/creates-catalog.js')), GOLDEN.catalog);
 });
 
 test('the registry of create kinds answers exactly as recorded', () => {
-  assert.deepStrictEqual(V.capabilityAnswers(require('../lib/creates-capabilities.js')), GOLDEN.capabilities);
+  assert.deepStrictEqual(V.capabilityAnswers(require('../../engine/contract/creates-capabilities.js')), GOLDEN.capabilities);
 });
 
 test('one create\'s pin scope releases, records and fences exactly as recorded', async () => {
-  assert.deepStrictEqual(await V.pinScopeAnswers(require('../lib/create-pin-scope.js')), GOLDEN.pinScope);
+  assert.deepStrictEqual(await V.pinScopeAnswers(require('../../engine/managed/create-pin-scope.js')), GOLDEN.pinScope);
 });

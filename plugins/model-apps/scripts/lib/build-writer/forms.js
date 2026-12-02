@@ -115,7 +115,7 @@ async function formsPhase(callInputs, attemptState) {
         // Required here, not at the top: the catalog pulls in the stable-identity modules, which a build with no declared
         // form must not load (tests/creates-port.test.js walks the require graph of a default build).
         if (!formCatalog) {
-          const { createIntentCatalog } = require('../creates-catalog.js');
+          const { createIntentCatalog } = require('../../../engine/contract/creates-catalog.js');
           formCatalog = createIntentCatalog(declaredDefs.map((x) => formCatalogIntent(x.f, { solution: sol && sol.uniqueName })), { incarnations: storeIncarnations(bindingGroups && bindingGroups.store) });
         }
         const out = await reconcileDeclaredForm({
