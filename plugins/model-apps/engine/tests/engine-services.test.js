@@ -98,6 +98,45 @@ test("the running version is checked when the engine is made, with the contract'
   }
 });
 
+test('the services are read as they always were: a key the engine does not name is never read, and a bad services value is refused with the same words', () => {
+  for (const extra of [{ utf8: null }, { utf8: 3 }, { utf8: { decodeReplace: 'x' } }]) {
+    assert.doesNotThrow(() => createEngine({}, { profile: 'local', services: { ...SERVICES, ...extra } }), JSON.stringify(extra));
+  }
+  let read = 0;
+  const watched = Object.defineProperty({ ...SERVICES }, 'utf8', { enumerable: true, get() { read += 1; throw new Error('read'); } });
+  assert.doesNotThrow(() => createEngine({}, { profile: 'local', services: watched }));
+  assert.equal(read, 0, 'a key the engine does not name is never read');
+  for (const services of [null, 3, 'x']) {
+    assert.throws(() => createEngine({}, { profile: 'local', services }), { name: 'TypeError', message: 'createEngine: services must be an object ({ url, facts })' }, JSON.stringify(services));
+  }
+  const { readServices } = require('../services.js');
+  assert.deepEqual(Object.keys(readServices(SERVICES).facts).sort(), ['parseUrl', 'pluginVersion']);
+});
+
+test("the command line host's own extras come only through its set of owned inputs, and change nothing an engine offers", async () => {
+  const { LocalInputs } = require('../support/local-inputs.js');
+  const { runFacts } = require('../snapshot.js');
+  const facts = Object.freeze({ pluginVersion: '2.25.0' });
+  const local = new LocalInputs({ decodeReplace: (bytes) => String(bytes.byteLength), readOnlyPorts: ['files.appSourceFileErrors'] });
+  const given = runFacts(local, facts);
+  assert.equal(given.decodeReplace(new Uint8Array(3)), '3');
+  assert.deepEqual([...given.readOnlyPorts], ['files.appSourceFileErrors']);
+  assert.ok(Object.isFrozen(given) && Object.isFrozen(given.readOnlyPorts));
+  assert.throws(() => runFacts(new LocalInputs({ decodeReplace: () => 7 }), facts).decodeReplace(new Uint8Array(1)), TypeError);
+  // Anything else hands nothing: a plain WeakSet, a look-alike, a Proxy of a LocalInputs, nothing at all.
+  const lookAlike = Object.assign(new WeakSet(), { decodeReplace: () => 'x', readOnlyPorts: ['files.appSourceFileErrors'] });
+  for (const other of [undefined, null, new WeakSet(), lookAlike, new Proxy(local, {})]) {
+    assert.equal(runFacts(other, facts), facts);
+  }
+  for (const bad of [{ decodeReplace: 'x' }, { readOnlyPorts: 'files.appSourceFileErrors' }, { readOnlyPorts: ['files'] }]) {
+    assert.throws(() => new LocalInputs(bad), TypeError, JSON.stringify(bad));
+  }
+  const without = createEngine({}, { profile: 'local', capabilities: [...CAPABILITIES], services: SERVICES }).describe();
+  const withExtras = createEngine({}, { profile: 'local', capabilities: [...CAPABILITIES], services: SERVICES, ownedInputs: local }).describe();
+  assert.deepEqual(withExtras, without);
+  assert.throws(() => createEngine({}, { profile: 'hosting', capabilities: [...CAPABILITIES], services: SERVICES, ownedInputs: local }), TypeError);
+});
+
 test('an operation is handed a frozen context that holds only what its descriptor declares', async () => {
   // Each operation's run is watched by swapping it on its own (unfrozen) module export for the length of the test.
   const seen = {};

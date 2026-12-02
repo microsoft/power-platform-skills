@@ -15,9 +15,11 @@
 //     <budget> is MiB of old space, or D for Node's default. `grid` reports, per command and input, the smallest budget on the
 //     list that completed (exit 0) and the default-heap peak.
 //
-// Commands (COMMANDS): dry, live, sampleplan, cold, again, verify, lint, preview, download. Inputs (INPUTS): r32, r64, r128,
-// r220 (sample rows), wide (300 tables x 100 columns), w16, w31, w48 (one inline web resource of that many MiB), pages (200
-// pages of 200,000-byte sources) and small (the base spec alone).
+// Commands (COMMANDS): dry, live, sampleplan, cold, again, changed (--apply --changed-only after an apply), verify, lint, lintdef, tdplan,
+// preview, download. Inputs (INPUTS): r32, r64, r128, r220 (sample rows), wide (300 tables x 100 columns), w16, w31, w48 (one inline
+// web resource of that many MiB), pages (200 pages of 200,000-byte sources), pages3 (three small pages), pw31, pw48 (pages3 and an
+// SVG web resource of that many MiB of base64; a download of either applies pages3 first, so its earlier spec bears pages) and small
+// (the base spec alone).
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -49,6 +51,9 @@ function baseSpec() {
 const shell = (subAreas) => ({ areas: [{ label: 'Work', groups: [{ label: 'Projects', subAreas }] }] });
 const ROWS = { r32: 32000, r64: 64000, r128: 128000, r220: 220000 };
 const INLINE = { w16: 16, w31: 31, w48: 48 };
+// A page-bearing earlier spec: three small pages (`pages3`, what the download's set-up applies), and with them an SVG web resource
+// whose contentBase64 is that many MiB of valid base64.
+const PAGED = { pw31: 31, pw48: 48 };
 
 // The page source every page file starts with (the lifecycle harness's), then a comment that pads it to exactly 200,000 bytes.
 const PAGE_SOURCE = "import * as React from 'react';\nexport default function KitchenPage() { return <div>Kitchen</div>; }\n";
@@ -75,6 +80,14 @@ function generate(input, dir) {
   } else if (INLINE[input]) {
     const content = `/*${'x'.repeat(INLINE[input] * MIB - 4)}*/`;
     spec.webResources = [{ name: 'contoso_benchmark.js', displayName: 'Benchmark source', type: 'js', content }];
+  } else if (input === 'pages3' || PAGED[input]) {
+    spec.pages = [];
+    for (let i = 0; i < 3; i += 1) {
+      spec.pages.push({ key: `page${i}`, name: `Page ${i}`, purpose: `Review projects ${i}`, dataSources: ['contoso_project'], source: { kind: 'tsx', codeFile: `Page${i}.tsx` } });
+      subAreas.push({ page: `page${i}`, title: `Page ${i}` });
+      fs.writeFileSync(path.join(appDir, `Page${i}.tsx`), PAGE_SOURCE);
+    }
+    if (PAGED[input]) spec.webResources = [{ name: 'contoso_benchmark.svg', displayName: 'Benchmark image', type: 'svg', contentBase64: 'A'.repeat(PAGED[input] * MIB) }];
   } else if (input === 'pages') {
     const pad = PAGE_BYTES - Buffer.byteLength(PAGE_SOURCE) - 4;
     const source = `${PAGE_SOURCE}/*${'x'.repeat(pad)}*/`;
@@ -92,7 +105,7 @@ function generate(input, dir) {
   fs.writeFileSync(file, JSON.stringify(spec));
   return file;
 }
-const INPUTS = Object.fromEntries(['small', ...Object.keys(ROWS), 'wide', ...Object.keys(INLINE), 'pages'].map((k) => [k, true]));
+const INPUTS = Object.fromEntries(['small', ...Object.keys(ROWS), 'wide', ...Object.keys(INLINE), 'pages', 'pages3', ...Object.keys(PAGED)].map((k) => [k, true]));
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // Commands: the script, its arguments (given the run's folder) and what must happen first, at the default heap, on the same
@@ -104,8 +117,12 @@ const COMMANDS = {
   sampleplan: build('--only', 'sample-data', '--sample-data'),
   cold: build('--apply'),
   again: { ...build('--apply'), setup: 'apply-input' },
+  changed: { ...build('--apply', '--changed-only'), setup: 'apply-input' },
   verify: { script: 'verify-model-app.js', args: (run) => ['--env', ENVIRONMENT, '--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--workspace', path.join(run, 'workspace')], setup: 'apply-input' },
   lint: { script: 'lint-app-spec.js', args: (run) => ['--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--profile', 'structural', '--json'] },
+  lintdef: { script: 'lint-app-spec.js', args: (run) => ['--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--json'] },
+  // The teardown preview (no --apply) of an app the fake has never seen: what it reads of the spec is the whole spec all the same.
+  tdplan: { script: 'teardown-model-app.js', args: (run) => ['--env', ENVIRONMENT, '--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--workspace', path.join(run, 'workspace')] },
   preview: { script: 'preview-app.js', args: (run) => ['--spec', `@${path.join(run, 'app', 'app-spec.json')}`] },
   download: { script: 'download-model-app.js', args: () => ['--env', ENVIRONMENT, '--app', APP_NAME, '--out', 'out'], setup: 'apply-small' },
 };
@@ -236,7 +253,7 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
     const common = { plugin, run, port: service.port, ca: path.join(certificate.dir, 'cert.pem'), azDir, azConfig: az.configPath };
     if (spec.setup === 'apply-small' || spec.setup === 'apply-input') {
       const setupDir = spec.setup === 'apply-small' ? path.join(run, 'setup') : run;
-      generate(spec.setup === 'apply-small' ? 'small' : input, setupDir);
+      generate(spec.setup === 'apply-small' ? (PAGED[input] ? 'pages3' : 'small') : input, setupDir);
       const setup = await spawnRun({ ...common, script: 'build-model-app.js', args: COMMANDS.cold.args(setupDir), budget: 'D', setup: true });
       if (setup.status !== 0) throw new Error(`memory-budget: the set-up apply failed (${setup.status}): ${setup.stderr.slice(-2000)}`);
     }

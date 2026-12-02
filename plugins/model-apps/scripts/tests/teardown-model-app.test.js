@@ -437,6 +437,8 @@ function loadTeardownCli({
         },
       };
     }
+    // The entry loads its heavier libraries at their first use through this helper; the requires it makes come back here, so each stub above still answers.
+    if (id === '../engine/support/lazy-functions.js') return require('../../engine/support/lazy-functions.js');
     if (id === '../engine/contract/app-unique-name.js') return require('../../engine/contract/app-unique-name.js');
     if (id === '../engine/teardown/delete-outcomes.js') return require('../../engine/teardown/delete-outcomes.js');
     if (id === './lib/configuration-create-guard.js') {
