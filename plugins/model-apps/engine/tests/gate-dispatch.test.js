@@ -1852,7 +1852,7 @@ test('dispatch hand-off points: negative control — `await still(admission)` or
 // leave if nothing held the epoch through the port call. The run holds it under the store's own hold (epoch-hold.js): the
 // store asked to hold the window's exact epoch refuses, nothing leaves. Control: no claim, the request leaves once, counted on
 // the window, inside the hold. The store here is a memory one; that the file store's lease rereads the file and refuses a
-// claim written to it is scripts/tests/managed-epoch-hold-store.test.js.
+// claim written to it is scripts/tests/managed-epoch-hold.test.js.
 test('dispatch facets: the exact epoch of a window is held through the port call — another run\'s claim after the window\'s dispatch note, and nothing leaves (control: no claim, it leaves once, inside the hold)', async () => {
   for (const claim of [true, false]) {
     const w = world(loaded);

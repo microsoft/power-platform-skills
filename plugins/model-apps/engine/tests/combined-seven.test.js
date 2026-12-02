@@ -274,8 +274,7 @@ test('the wait at the receipt\'s answer note: the answer is noted before the rep
   await realmClean();
 });
 
-test
-('a late answer for the original attempt, after a new attempt began: a 204 is its dispatch\'s answer and changes nothing; a 412 is kept as late evidence and notes nothing — the effect stays dispatching', async () => {
+test('a late answer for the original attempt, after a new attempt began: a 204 is its dispatch\'s answer and changes nothing; a 412 is kept as late evidence and notes nothing — the effect stays dispatching', async () => {
   const got = {};
   for (const status of [204, 412]) {
     const f = S.fakeEffectStore(sha256Of);

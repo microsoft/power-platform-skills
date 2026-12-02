@@ -8,8 +8,8 @@
 // line that made it, and throws there (helpers/strict-realm.js, mode 'throw').
 //
 // Pinned: every operation's descriptor loads (the registry checks each one when the bundle is evaluated) and is described in
-// the realm as on Node, under the hosting profile and the local one with every capability named; one small operation
-// (spec.validate) runs there to the same envelope as on Node; and the realm recorded no reach outside the worker's globals —
+// the realm as on Node, under the hosting profile and the local one with every capability named; the three operations that need
+// no port (spec.validate, spec.lint, spec.render) run there to the same envelopes as on Node; and the realm recorded no reach outside the worker's globals —
 // a failure lists each reach as `<kind> <global> at <engine file>:<line>`. The negative control reads two missing globals
 // in a realm of its own and shows they are reported by name and module.
 
@@ -59,22 +59,31 @@ test('every operation\'s descriptor loads in the worker\'s globals and is descri
   const declared = fs.readdirSync(CATALOG).map((name) => JSON.parse(fs.readFileSync(path.join(CATALOG, name), 'utf8')));
   assert.equal(declared.filter((d) => d.module !== null).length, OPERATIONS.length);
   for (const { id, module } of declared.filter((d) => d.module !== null)) {
-    assert.ok(bundled.has(`operations/${module}`), `: operations/${module} is in the hosted single script`);
+    assert.ok(bundled.has(`operations/${module}`), `${id}: operations/${module} is in the hosted single script`);
   }
   assert.deepEqual(hosted.trespass(), []);
 });
 
-test('one small operation (spec.validate) runs in the worker\'s globals to the envelope it answers on Node', async () => {
-  const spec = {
-    solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' },
-    app: { name: 'Task Tracker' },
-    entities: [{ schemaName: 'contoso_task', displayName: 'Task', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] }],
-  };
-  const request = { op: 'spec.validate', input: { spec } };
-  const inRealm = JSON.parse(await driver.run(JSON.stringify(HOSTING), JSON.stringify(request)));
-  assert.equal(inRealm.ok, true, JSON.stringify(inRealm));
-  assert.deepEqual(inRealm, JSON.parse(JSON.stringify(await onNode(HOSTING).run(request))));
-  assert.deepEqual(hosted.trespass(), []);
+// The operations that need no port and no capability: their whole run path is driven here. Every other operation's run needs files,
+// an environment or the SDK (the report of this change lists them); those are pinned above by their descriptors only.
+const SPEC = {
+  solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' },
+  app: { name: 'Task Tracker' },
+  entities: [{ schemaName: 'contoso_task', displayName: 'Task', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] }],
+};
+const RUNS = [
+  { op: 'spec.validate', input: { spec: SPEC } },
+  { op: 'spec.lint', input: { spec: SPEC } },
+  { op: 'spec.render', input: { spec: SPEC, view: 'app' } },
+];
+
+test('the operations that need no port (spec.validate, spec.lint, spec.render) run in the worker\'s globals to the envelopes they answer on Node', async () => {
+  for (const request of RUNS) {
+    const inRealm = JSON.parse(await driver.run(JSON.stringify(HOSTING), JSON.stringify(request)));
+    assert.equal(inRealm.ok, true, `${request.op}: ${JSON.stringify(inRealm)}`);
+    assert.deepEqual(inRealm, JSON.parse(JSON.stringify(await onNode(HOSTING).run(request))), request.op);
+    assert.deepEqual(hosted.trespass(), [], request.op);
+  }
   // Only the worker's own globals were read, if any.
   for (const name of hosted.globalsRead()) assert.ok(WORKER_GLOBALS.includes(name), name);
 });
