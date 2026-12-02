@@ -218,7 +218,7 @@ test('sameRelationship matches endpoints case-insensitively and rejects a differ
   ), true);
 });
 
-// --- Lookup-details mode (lookup discovery: lib/lookup-metadata.js) ---------------------------------------------------------------
+// --- Lookup-details mode (lookup discovery: engine/read/lookup-metadata.js) ---------------------------------------------------------------
 // The default read above is unchanged; this mode adds two scalars, reads every page, and fails rather than shrinks.
 const DETAILS = 'SchemaName,ReferencedEntity,ReferencingAttribute,ReferencedAttribute,ReferencingEntityNavigationPropertyName';
 const DETAILS_PATH = `/EntityDefinitions(LogicalName='opportunity')/ManyToOneRelationships?$select=${DETAILS}`;

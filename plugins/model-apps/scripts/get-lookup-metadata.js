@@ -3,7 +3,7 @@
 // get-lookup-metadata: the lookup columns of the tables a generative page reads, each with its COMPLETE target set and the concrete
 // paths a page can filter a target through — what the genpage planner records in a page's `#### Lookup metadata` (and saves as
 // `lookup-metadata.json` in its working folder), so neither the planner nor the page builder guesses a lookup's targets or a
-// navigation path. Read-only: it composes the SDK's table metadata with the lookup-details relationship read (lib/lookup-metadata.js
+// navigation path. Read-only: it composes the SDK's table metadata with the lookup-details relationship read (engine/read/lookup-metadata.js
 // says how, and why a shared path such as Owner's `ownerid` is never a target discriminator).
 //
 // Like every script here it emits no telemetry of its own, prints no token and no row data.
