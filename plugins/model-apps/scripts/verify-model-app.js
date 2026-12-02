@@ -901,8 +901,8 @@ async function main() {
   emitResult(ok, { ok, present: r.checks.length - r.missing.length, total: r.checks.length, missing, errors: components ? [...missing, ...componentProblems] : missing, ...(unverified.length ? { unverified } : {}), ...(components ? { components: { ok: components.ok, summary: components.summary, problems: componentProblems, ...(components.note ? { note: components.note } : {}) } } : {}), ...(warnings.length ? { warnings } : {}) }, RESULT_AS_ASCII);
 }
 
+module.exports = { sitemapXmlFor, readerFor, verifyDeployment, appIdFor, appRoleIdsFor, isolatedReaderFor, componentTargetsFor, inspectComponents };
+
 if (require.main === module) {
   main().catch((err) => emitResult(false, err));
 }
-
-module.exports = { sitemapXmlFor, readerFor, verifyDeployment, appIdFor, appRoleIdsFor, isolatedReaderFor, componentTargetsFor, inspectComponents };

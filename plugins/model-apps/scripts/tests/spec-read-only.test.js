@@ -118,6 +118,13 @@ test('the command line host hands a port a caller injects a copy of its own, and
   assert.equal(stockLint.ok, true, JSON.stringify(stockLint.error));
   assert.equal(stockLint.result.errors.filter((e) => /codeFile 'Page\d\.tsx' does not exist/.test(e)).length, 2);
 });
+test('verify-model-app.js exports its deployment check before main() runs, so the host can recognise it as its own stock port', () => {
+  // readOnlyPorts compares the port with this module's export; exported only after main() started, the command line's own check was
+  // not recognised and every verify copied the spec once more (verify r128 needed 80 MiB instead of 64).
+  const source = require('node:fs').readFileSync(path.join(__dirname, '..', 'verify-model-app.js'), 'utf8');
+  const exported = source.indexOf('module.exports = {');
+  assert.ok(exported > 0 && exported < source.indexOf('if (require.main === module)'), 'module.exports precedes the main() call');
+});
 test('the same in a hosted realm (bare V8) as on Node', async () => {
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');

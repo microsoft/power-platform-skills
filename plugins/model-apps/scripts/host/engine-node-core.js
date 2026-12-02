@@ -42,7 +42,8 @@ const NODE_CAPABILITIES = Object.freeze({
 // verify-spec.js reads the spec to compare it with what is deployed). scripts/tests/spec-read-only.test.js runs the page-file check
 // on deeply frozen specs, and the recorders run the command line's lint and verify through both with the engine's frozen snapshot.
 // The deployment check is looked up only if its module is already loaded: a function can be that module's export only once the
-// module has run, so a host that never verifies loads nothing for it, and a caller's own function in its place — whatever it is
+// module has run (verify-model-app.js assigns its exports before it calls main(); spec-read-only.test.js pins that order), so a
+// host that never verifies loads nothing for it, and a caller's own function in its place — whatever it is
 // called — is never it, and is handed a copy of its own.
 function readOnlyPorts(ports) {
   const names = [];
