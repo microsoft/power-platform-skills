@@ -170,20 +170,15 @@ function acquireLease(workspaceDir, deps = {}) {
   try { heldRaw = fs.readFileSync(lp, 'utf8'); } catch (e) { gone = !!e && e.code === 'ENOENT'; }
   if (heldRaw !== null) { try { held = JSON.parse(heldRaw); } catch { held = null; } }
   const heldToken = held && typeof held.at === 'number' ? held : null;
-  // An age is never below 0. A lock's time can be ahead of this process's clock: the file system stamps a file by a clock of
-  // its own, to a fraction of a millisecond, while Date.now() is a whole millisecond rounded down (a file written within the
-  // same millisecond is "-0.338134765625ms" old), and the wall clock can be stepped back between a lock's write and our look
-  // (a machine's time being synced) — by tens or hundreds of milliseconds. Either way the lock was taken just now: age 0.
-  // Clamping changes no staleness (0 is never past the window) and keeps the refusal's words, `(age <n>ms)`, a plain number.
   let age = 0;
   if (heldToken) {
-    age = Math.max(0, now() - heldToken.at);
+    age = now() - heldToken.at;
   } else if (!gone) {
     // No complete token. The 'wx' create makes the file BEFORE it writes the token, so an empty file is
     // usually a holder caught mid-write — and presuming it abandoned let two writers hold the lease at
     // once. Age it by the file itself; with no pid to test, only that age can make it stale. Any other
     // stat failure leaves it held (age 0): fail-closed.
-    try { age = Math.max(0, Date.now() - fs.statSync(lp).mtimeMs); } catch (e) { gone = !!e && e.code === 'ENOENT'; }
+    try { age = Date.now() - fs.statSync(lp).mtimeMs; } catch (e) { gone = !!e && e.code === 'ENOENT'; }
   }
   if (gone) {
     // Released between our create and our look. Free — but free for everyone, so it is taken the same
