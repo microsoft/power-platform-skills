@@ -123,7 +123,7 @@ async function todays() {
 // Modules d2aa9f961bab290a since the sample rows' bulk insert is judged by engine/transport/insert-outcome.js (sent once, an unknown
 // outcome a stop), which joined the loaded set; reads, turns and requests are unchanged.
 // Reads a9076b0a34852fcf, turns 755 (from 639) and modules 089bdc7796dec696 on the newer SDK, whose pushes answer a typed outcome: the
-// build then vetoes a final push of unknown outcome and holds the default views a lost write left (lib/final-outcome-veto.js and
+// build then vetoes a final push of unknown outcome and holds the default views a lost write left (engine/managed/final-outcome-veto.js and
 // lib/default-view-holds.js join the loaded set and read opts.env and opts.workspaceDir); the requests are unchanged.
 // Modules a505c03ceaebcc37 once both of those met: the newer SDK's set with lib/genpage-compiler-identity.js and
 // engine/transport/insert-outcome.js, and engine/transport/unanswered-create.js, which the readers of a create sent once moved to from lib/retry-policy.js;
