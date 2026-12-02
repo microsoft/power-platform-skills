@@ -130,13 +130,23 @@ test('a caller cannot make its own port a stock read-only one: however it is pas
   for (const [name, value] of Object.entries(core)) {
     if (typeof value !== 'function') continue;
     for (const arg of [verifyDeployment, appSourceFileErrors, ports, ports.environment, ports.files]) {
-      try { value(arg); } catch { /* an export that refuses the argument enrols nothing either */ }
+      // Alone, and after this module or the process's main module as the module that hands it (ownVerifyCheck's form).
+      for (const args of [[arg], [module, arg], [require.main, arg]]) {
+        try { value(...args); } catch { /* an export that refuses the argument enrols nothing either */ }
+      }
     }
     assert.ok(name, 'every export was called');
   }
   const makers = [core.createNodeEngine, core.createNodeVerifyEngine].filter((make) => typeof make === 'function');
   // ...and the verify host's own channel for the command's check: a caller's function handed there is not the command line's.
   if (typeof core.createNodeVerifyEngine === 'function') makers.push((p) => core.createNodeVerifyEngine({ env: p.env, files: p.files }, p.environment.verifyDeployment));
+  // ...and through the hand-over the command line makes as it loads, in a process whose main module is not verify-model-app.js.
+  if (typeof core.ownVerifyCheck === 'function') {
+    for (const owner of [module, require.main]) {
+      assert.equal(core.ownVerifyCheck(owner, verifyDeployment), verifyDeployment, 'handed back as it is, unwrapped');
+      makers.push((p) => core.createNodeVerifyEngine({ env: p.env, files: p.files }, core.ownVerifyCheck(owner, p.environment.verifyDeployment)));
+    }
+  }
   for (const make of makers) {
     const engine = make(ports);
     for (let i = 0; i < 2; i++) {
@@ -152,13 +162,15 @@ test('a caller cannot make its own port a stock read-only one: however it is pas
   assert.equal(spec.app.name, 'Memory Review');
 });
 test("the command line's verify host reaches its own deployment check only as verify-model-app.js, which exports it before main() runs", async () => {
-  // The host's fixed wrapper reads the check off the process's main module at the call; exported only after main() started, the
-  // command line's own check would not be there. Its copy-free path is the command line's alone: the route oracle's verify runs and
-  // the memory probe (verify r128 within 64 MiB) take it. In any other process the wrapper refuses, and calls nothing of a caller's.
+  // The command line hands its check to the host once, as it is first evaluated (ownVerifyCheck), and the host calls it from that
+  // binding, never through the export (scripts/tests/verify-host-binding.test.js runs the real command with the export changed).
+  // Its copy-free path is the command line's alone: the route oracle's verify runs and the memory probe (verify r128 within 64 MiB)
+  // take it. With no check, the host refuses, and calls nothing of a caller's.
   const source = require('node:fs').readFileSync(path.join(__dirname, '..', 'verify-model-app.js'), 'utf8');
   const exported = source.indexOf('module.exports = {');
   assert.ok(exported > 0 && exported < source.indexOf('if (require.main === module)'), 'module.exports precedes the main() call');
-  assert.match(source, /createNodeVerifyEngine\(\{ env: process\.env, pluginVersion: enginePluginVersion\(\) \}, verifyDeployment\)/, 'the command line hands the host exactly the check it exports');
+  assert.match(source, /\nconst ownCheck = ownVerifyCheck\(module, verifyDeployment\);\r?\n/, 'the command line hands the host exactly the check it exports, as it loads');
+  assert.match(source, /createNodeVerifyEngine\(\{ env: process\.env, pluginVersion: enginePluginVersion\(\) \}, ownCheck\)/, 'and composes its engine with what it got back');
   assert.match(source, /\nasync function verifyDeployment\(/, 'that check is the module\'s own declaration, the function module.exports names');
   const { createNodeVerifyEngine } = require('../host/engine-node-core.js');
   const spec = CORPUS.find((c) => c.name === 'page files').spec;

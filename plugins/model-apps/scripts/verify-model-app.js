@@ -60,7 +60,10 @@ const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { enginePluginVersion, ownVersionWords } = lazyFunctions(() => require('./lib/app-spec.js'));
 const { readRelationshipsOf, findRelationshipHolder } = require('../engine/features/tables/relationship-metadata.js');
 const { odataLit } = require('../engine/contract/odata.js');
-const { createNodeVerifyEngine, rethrow } = require('./host/engine-node-core.js');
+const { createNodeVerifyEngine, ownVerifyCheck, rethrow } = require('./host/engine-node-core.js');
+// This command's deployment check, as the verify host holds it: handed over once, now, while this module is first evaluated, and
+// called from that binding — the host never reads the export below (engine-node-core.js ownVerifyCheck).
+const ownCheck = ownVerifyCheck(module, verifyDeployment);
 const { makeGenpageSdk } = lazyFunctions(() => require('./lib/genpage-sdk.js'));
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
@@ -855,7 +858,7 @@ async function main() {
   // The engine judges a spec's `minimumPluginVersion` against the version it is handed: this plugin's own as the engine compares it, '0' when
   // the manifest cannot be read (lib/app-spec.js enginePluginVersion), and a refusal made with that stand-in is put back in this plugin's own
   // words (ownVersionWords) — so the command answers a spec as it did when it judged the spec itself.
-  const envelope = await createNodeVerifyEngine({ env: process.env, pluginVersion: enginePluginVersion() }, verifyDeployment)
+  const envelope = await createNodeVerifyEngine({ env: process.env, pluginVersion: enginePluginVersion() }, ownCheck)
     .run({ op: 'app.verify', input }, { onWarning });
   const warnings = envelope.warnings;
   if (!envelope.ok && envelope.error.code === 'SPEC_INVALID') {
