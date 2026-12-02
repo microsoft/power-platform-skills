@@ -114,8 +114,34 @@ function checkArity(childKind, parts) {
 // ---- the catalog ---------------------------------------------------------------------------------------------------------------
 
 // Brands: an entry or a catalog is recognised by identity, never by shape, so a hand-built look-alike is not routed to the port.
-const ENTRIES = new WeakSet();
-const CATALOGS = new WeakMap(); // catalog -> Map(slot -> entry)
+// The brand is a private field this module stamps on the object it made, not a module-level WeakSet / WeakMap: the module
+// keeps no table of its own (the engine's no-module-state rule), and the catalog's own slot table travels on the catalog, with
+// the catalog's lifetime, exactly as the weak table held it. A private field is told apart as a weak table's key is: a copy,
+// a spread, an object inheriting from a branded one or a proxy of one carries no field (`#f in x` reads no trap or getter),
+// so every look-alike is refused or routed to the plain path as before. One brand per loaded copy of this module, as the
+// weak tables were; code that brands through another path to this module must reach this same copy.
+//
+// The stamping idiom (as engine/context/request-scope.js): a base constructor that returns another object makes `this` in the
+// subclass constructor that object, so the subclass's private field is added to it. Each object is stamped while it is still
+// extensible, before it is frozen.
+class Stamp {
+  constructor(target) { return target; }
+}
+// catalog entry -> (identity only)
+class EntryMark extends Stamp {
+  #entry = true;
+  static mark(entry) { new EntryMark(entry); return entry; }
+  // Callers check `typeof x === 'object'` first: `#f in` throws on a primitive, which WeakSet.has did not.
+  static is(entry) { return #entry in entry; }
+}
+// catalog -> Map(slot -> entry)
+class CatalogMark extends Stamp {
+  #slots;
+  constructor(catalog, slots) { super(catalog); this.#slots = slots; }
+  static mark(catalog, slots) { new CatalogMark(catalog, slots); return catalog; }
+  static is(catalog) { return #slots in catalog; }
+  static slots(catalog) { return catalog.#slots; }
+}
 const slotOf = (kind, key) => `${kind}\u0000${key}`;
 
 function normalizeIntent(intent, incarnation) {
@@ -128,7 +154,7 @@ function normalizeIntent(intent, incarnation) {
   const keyParts = DESCRIPTORS[intent.catalogKind].keyParts(intent.declaration || {});
   const stableId = stableCreateIdV1({ scope, kind: cap.rootKind, keyParts });
   const reborn = incarnation(cap.family, key, stableId);
-  const entry = Object.freeze({
+  return Object.freeze(EntryMark.mark({
     catalogKind: intent.catalogKind,
     key,
     bindingKind: cap.bindingKind,
@@ -140,9 +166,7 @@ function normalizeIntent(intent, incarnation) {
     // The plan's incarnation token, handed to the managed binding store's prepareAttempt (`incarnation`): the store
     // selects again under the lease by the same rule and refuses a plan whose epoch or root is not the current one.
     incarnation: Object.freeze({ identity: stableId, epoch: reborn ? reborn.epoch : 0, rootId: reborn ? reborn.rootId : null }),
-  });
-  ENTRIES.add(entry);
-  return entry;
+  }));
 }
 
 // The `incarnations` option of createIntentCatalog: [{ family, key, identity, rootId, epoch }], as the managed binding
@@ -222,20 +246,19 @@ function createIntentCatalog(intents = [], { incarnations } = {}) {
     reserveChildren: (kind, key, opts = {}) => reserveChildren(kind, key, { ...opts, catalog }),
     routeIntent: (intent) => routeIntent(intent, { catalog }),
   };
-  CATALOGS.set(catalog, bySlot);
-  return Object.freeze(catalog);
+  return Object.freeze(CatalogMark.mark(catalog, bySlot));
 }
 
-const isIntentCatalog = (c) => !!c && typeof c === 'object' && CATALOGS.has(c);
+const isIntentCatalog = (c) => !!c && typeof c === 'object' && CatalogMark.is(c);
 
 function entryOf(catalogKind, keyOrEntry, catalog) {
   compositeCapability(catalogKind);
-  if (keyOrEntry && typeof keyOrEntry === 'object' && ENTRIES.has(keyOrEntry)) {
+  if (keyOrEntry && typeof keyOrEntry === 'object' && EntryMark.is(keyOrEntry)) {
     if (keyOrEntry.catalogKind !== catalogKind) throw createStop('create-identity-invalid', `creates: the entry is a ${keyOrEntry.catalogKind}, not a ${catalogKind}`);
     return keyOrEntry;
   }
   if (!isIntentCatalog(catalog)) throw createStop('create-identity-invalid', `creates: ${catalogKind} '${keyOrEntry}' needs its catalog`);
-  const entry = CATALOGS.get(catalog).get(slotOf(catalogKind, keyOrEntry));
+  const entry = CatalogMark.slots(catalog).get(slotOf(catalogKind, keyOrEntry));
   if (!entry) throw createStop('create-identity-invalid', `creates: ${catalogKind} '${keyOrEntry}' is not declared in the plan`, { create: { kind: catalogKind, key: keyOrEntry } });
   return entry;
 }
@@ -322,14 +345,14 @@ function reserveChildren(catalogKind, keyOrEntry, { actualRootId, children = [],
 function routeIntent(intent, { catalog } = {}) {
   try {
     if (!intent || typeof intent !== 'object') return 'legacy';
-    if (ENTRIES.has(intent)) {
+    if (EntryMark.is(intent)) {
       if (catalog === undefined) return 'composite';
-      return isIntentCatalog(catalog) && CATALOGS.get(catalog).get(slotOf(intent.catalogKind, intent.key)) === intent ? 'composite' : 'legacy';
+      return isIntentCatalog(catalog) && CatalogMark.slots(catalog).get(slotOf(intent.catalogKind, intent.key)) === intent ? 'composite' : 'legacy';
     }
     if (!isIntentCatalog(catalog)) return 'legacy';
     const kind = intent.catalogKind !== undefined ? intent.catalogKind : intent.kind;
     if (typeof kind !== 'string' || typeof intent.key !== 'string') return 'legacy';
-    return CATALOGS.get(catalog).has(slotOf(kind, intent.key)) ? 'composite' : 'legacy';
+    return CatalogMark.slots(catalog).has(slotOf(kind, intent.key)) ? 'composite' : 'legacy';
   } catch {
     return 'legacy';
   }
