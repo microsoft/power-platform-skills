@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
+const { childConfigDir } = require('./helpers/temp-dirs.js');
 const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { membershipSpec, membershipSdk, APP } = require('./helpers/app-membership-sdk.js');
@@ -298,10 +299,16 @@ test('the wiring loads the theme modules only for a spec that declares a theme (
       const loaded = Object.keys(require.cache).filter((f) => /[\\\\/](lib[\\\\/]app-theme-reads|features[\\\\/]app[\\\\/]app-theme(-identity)?)\\.js$/.test(f));
       process.stdout.write('\\nLOADED=' + JSON.stringify(loaded) + '\\n');
     })().catch((e) => { process.stderr.write(String(e && e.stack)); process.exit(1); });`;
-  const run = spawnSync(process.execPath, ['-e', script], { cwd: __dirname, encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } });
+  // Without NODE_TEST_CONTEXT: the child loads node:test (helpers/own-app-folder.js → temp-dirs.js), and under this run's context it
+  // would write node:test's binary v8 reporter frames to the stdout the LOADED line is read from. Its config folder is then named
+  // here (temp-dirs.js childConfigDir), so no telemetry log of the child lands in the real home folder.
+  const env = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', POWER_PLATFORM_SKILLS_CONFIG_DIR: childConfigDir() };
+  delete env.NODE_TEST_CONTEXT;
+  const run = spawnSync(process.execPath, ['-e', script], { cwd: __dirname, encoding: 'utf8', env });
   assert.equal(run.status, 0, run.stderr);
   const line = run.stdout.split(/\r?\n/).find((l) => l.startsWith('LOADED='));
   assert.ok(line, run.stdout);
+  assert.doesNotMatch(run.stdout, /[\u0000-\u0008\u000e-\u001f]/, 'no node:test v8 frame on the child\'s stdout');
   assert.deepEqual(JSON.parse(line.slice('LOADED='.length)), []);
   for (const file of [['scripts', 'lib', 'app-theme-reads.js'], ['engine', 'features', 'app', 'app-theme.js'], ['engine', 'features', 'app', 'app-theme-identity.js']]) {
     assert.ok(fs.existsSync(path.join(__dirname, '..', '..', ...file)), file.join('/'));

@@ -107,7 +107,9 @@ function normalize(value, dirs) {
   });
   text = text.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g, '<at>');
   text = text.replace(new RegExp(`\\bpid ${process.pid}\\b`, 'g'), 'pid <pid>');
-  text = text.replace(/\(age \d+(?:\.\d+)?ms\)/g, '(age <ms>)');
+  // A lease's age as the lease store prints it: a whole number for a token's age (`now() - at`), a fraction for an empty lock's
+  // (Date.now() less the file's mtimeMs) — and below zero when that time is ahead of Date.now(), e.g. "-595.29931640625".
+  text = text.replace(/\(age -?\d+(?:\.\d+)?ms\)/g, '(age <ms>)');
   return JSON.parse(text);
 }
 
@@ -120,6 +122,31 @@ async function scenario(name, body) {
 
 const plan = (s) => runner.planDataFix({ ...s.base, request: filterFix });
 const lockFile = (appDir) => path.join(appDir, runner.OPERATIONS_DIR, `data-fix.${sha256(`${ORIGIN}|contoso_ticket`).slice(0, 16)}.lock`);
+
+const LEASE_SCENARIO = 'leases held, and later writes under another lease scope';
+
+// `lockAheadMs` moves the empty lock's file time that far past Date.now(), as a file system clock ahead of this one, or a wall clock
+// stepped back between the write and the look, does: the lease then reports a negative, fractional age.
+function leaseScenario(lockAheadMs = 0) {
+  return scenario(LEASE_SCENARIO, async (s, at) => {
+    const planned = await plan(s);
+    const id = planned.planId;
+    const lock = lockFile(s.appDir);
+    fs.writeFileSync(lock, JSON.stringify({ pid: process.pid, at: Date.now() }));
+    await at('apply while a live writer holds the lease', () => runner.applyApprovedPlan({ ...s.base, planId: id, approve: planned.planDigest }));
+    fs.writeFileSync(lock, '');
+    if (lockAheadMs) { const t = (Date.now() + lockAheadMs) / 1000; fs.utimesSync(lock, t, t); }
+    await at('apply while a writer is caught mid-write (an empty lock)', () => runner.applyApprovedPlan({ ...s.base, planId: id, approve: planned.planDigest }));
+    fs.rmSync(lock);
+    await withAppBuildLease({ workspaceDir: applyWorkspaceOf({ appDir: s.appDir }), appUniqueName: APP }, () => at('apply while a build of the app holds its lease', () => runner.applyApprovedPlan({ ...s.base, appUniqueName: APP, planId: id, approve: planned.planDigest })));
+    await at('apply bound to the app', () => runner.applyApprovedPlan({ ...s.base, appUniqueName: APP, planId: id, approve: planned.planDigest }));
+    await at('resume without the app', () => runner.resumeRemaining({ ...s.base, planId: id, approve: planned.planDigest }));
+    await at('resume in another workspace', () => runner.resumeRemaining({ ...s.base, appUniqueName: APP, workspaceDir: path.join(s.appDir, 'elsewhere'), planId: id, approve: planned.planDigest }));
+    await at('revert review without the app', () => runner.revertApplied({ ...s.base, planId: id }));
+    await at('resume bound to the app, its name in another case', () => runner.resumeRemaining({ ...s.base, appUniqueName: APP.toUpperCase(), planId: id, approve: planned.planDigest }));
+    await at('revert bound to the app, with a wrong digest', () => runner.revertApplied({ ...s.base, appUniqueName: APP, planId: id, approve: 'e'.repeat(64) }));
+  });
+}
 
 async function dataFixVectors() {
   const out = [];
@@ -189,23 +216,7 @@ async function dataFixVectors() {
     await at('resume again', () => runner.resumeRemaining({ ...s.base, planId: planned.planId, approve: planned.planDigest }));
     await at('revert review', () => runner.revertApplied({ ...s.base, planId: planned.planId }));
   }));
-  out.push(await scenario('leases held, and later writes under another lease scope', async (s, at) => {
-    const planned = await plan(s);
-    const id = planned.planId;
-    const lock = lockFile(s.appDir);
-    fs.writeFileSync(lock, JSON.stringify({ pid: process.pid, at: Date.now() }));
-    await at('apply while a live writer holds the lease', () => runner.applyApprovedPlan({ ...s.base, planId: id, approve: planned.planDigest }));
-    fs.writeFileSync(lock, '');
-    await at('apply while a writer is caught mid-write (an empty lock)', () => runner.applyApprovedPlan({ ...s.base, planId: id, approve: planned.planDigest }));
-    fs.rmSync(lock);
-    await withAppBuildLease({ workspaceDir: applyWorkspaceOf({ appDir: s.appDir }), appUniqueName: APP }, () => at('apply while a build of the app holds its lease', () => runner.applyApprovedPlan({ ...s.base, appUniqueName: APP, planId: id, approve: planned.planDigest })));
-    await at('apply bound to the app', () => runner.applyApprovedPlan({ ...s.base, appUniqueName: APP, planId: id, approve: planned.planDigest }));
-    await at('resume without the app', () => runner.resumeRemaining({ ...s.base, planId: id, approve: planned.planDigest }));
-    await at('resume in another workspace', () => runner.resumeRemaining({ ...s.base, appUniqueName: APP, workspaceDir: path.join(s.appDir, 'elsewhere'), planId: id, approve: planned.planDigest }));
-    await at('revert review without the app', () => runner.revertApplied({ ...s.base, planId: id }));
-    await at('resume bound to the app, its name in another case', () => runner.resumeRemaining({ ...s.base, appUniqueName: APP.toUpperCase(), planId: id, approve: planned.planDigest }));
-    await at('revert bound to the app, with a wrong digest', () => runner.revertApplied({ ...s.base, appUniqueName: APP, planId: id, approve: 'e'.repeat(64) }));
-  }));
+  out.push(await leaseScenario());
   out.push(await scenario('rows changed or deleted since the plan', async (s, at) => {
     const planned = await plan(s);
     s.org.touch(TICKETS[1], 'another maker');
@@ -292,6 +303,21 @@ function vectorText(vectors) {
 
 test('the data fix decisions, requests, words and persisted files match the golden (Node)', async () => {
   assertGolden(NAME, vectorText(await dataFixVectors()));
+});
+
+// An empty lock whose file time is ahead of Date.now() is refused with a negative, fractional age (the store's words, as released):
+// the lease scenario still reads as its section of the golden.
+test('the lease scenario matches its golden section when the empty lock\'s file time is ahead of the clock', async () => {
+  const golden = readGoldenText(path.join(GOLDEN_DIR, NAME)).split('\n');
+  const from = golden.indexOf(`# ${LEASE_SCENARIO}`);
+  const to = golden.findIndex((line, i) => i > from && line.startsWith('# '));
+  assert.ok(from >= 0 && to > from, 'the golden has the lease scenario');
+  const section = `${golden.slice(from, to).join('\n')}\n`;
+  for (const aheadMs of [60.3, 600.3]) {
+    const text = vectorText([await leaseScenario(aheadMs)]);
+    assert.match(text, /lease held by pid null \(age <ms>\)/, `${aheadMs}ms ahead`);
+    assert.equal(text, section, `${aheadMs}ms ahead`);
+  }
 });
 
 test('the golden compares the same under a CRLF checkout', () => {
