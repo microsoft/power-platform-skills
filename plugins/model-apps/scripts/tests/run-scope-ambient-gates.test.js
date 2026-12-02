@@ -106,7 +106,7 @@ const view = (R, client, facets) => R.scope.scopedClient(client, facets);
 const throwing = (R, handle, before) => R.gates.runScoped(handle, async () => { await before(); throw Object.assign(new Error('boom'), { code: 'BOOM' }); });
 
 // The gates that still take a store from the ambient carrier; each one that reads only what it is handed leaves this list.
-const STILL_AMBIENT = new Set(['app-theme-reads', 'configuration-transport', 'managed-create-transport', 'publication-barrier']);
+const STILL_AMBIENT = new Set(['app-theme-reads', 'configuration-transport', 'publication-barrier']);
 test('no gate of the seven reaches node:async_hooks itself, and only the listed ones still take a store from the ambient carrier', () => {
   for (const m of ['app-theme-reads', 'configuration-transport', 'creates-stable-build', 'managed-create-transport', 'managed-feature-contract', 'publication-barrier', 'workflow-effect-context']) {
     const source = fs.readFileSync(LIB(m), 'utf8');
@@ -273,22 +273,12 @@ each('managed create set: each run is screened in its own set; a scope without i
   assert.deepEqual(plain(wire).map((r) => r[2]), [latched, 'plain', latched]);
   assert.equal(D.end().localError.code, 'managed-create-request-mismatch', 'the set ended with the refusal of its late DELETE');
 
-  if (realm === 'bare') {
-    let ran = false;
-    const out = await C.runWithManagedCreateSet(setOf('A'), () => { ran = true; });
-    assert.equal(out.error.code, 'RUN_SCOPE_MISSING');
-    assert.equal(ran, false);
-    return;
-  }
+  // The ambient enter: the old code screened its operation's DELETEs in the ambient set. Nothing holds a set beside the
+  // requests now, so the enter refuses before its operation runs, on Node as on a bare host, nothing sent.
   wire.length = 0;
-  await C.runWithManagedCreateSet(setOf('A'), async () => {
-    await del(view(R, client, { other: 1 }), 'scoped-other');
-    await del(view(R, client, { managedCreateSet: null }), 'scoped-null');
-    await del(client, 'ambient');
-  });
-  // The old code screened both scoped DELETEs in the ambient set (refused-A, then the latch); they carry no set of their own
-  // inside one: refused unsent, and the ambient set still screens its own DELETE.
-  assert.deepEqual(plain(wire).map((r) => r[2]), ['refused RUN_SCOPE_MISSING', 'refused RUN_SCOPE_MISSING', 'refused refused-A']);
+  let ran = false;
+  const out = await C.runWithManagedCreateSet(setOf('A'), async () => { ran = true; await del(client, 'ambient'); });
+  assert.deepEqual([out.error.code, ran, wire.length], ['RUN_SCOPE_MISSING', false, 0]);
 });
 
 // ---- dashboard create receipt --------------------------------------------------------------------------------------------
@@ -603,13 +593,18 @@ test('configuration write and managed create set over views: a write through a s
   }
   assert.deepEqual(w.socket, [['PATCH', '/systemforms', 'Contoso'], ['PATCH', '/systemforms', 'Contoso'], ['PATCH', '/systemforms', null], ['PATCH', '/systemforms', 'Contoso'], ['PATCH', '/systemforms', null]], 'each write sent once, no DELETE sent');
   assert.deepEqual(verdicts.filter((v, i) => i % 3 !== 0), Object.keys(derived).flatMap(() => ['refused-A', 'refused-B']), 'each DELETE refused unsent in its own set');
-  // The old code: the same requests through the solution-bound SDK itself, inside the ambient scopes.
+  // The old code: the same requests through the solution-bound SDK itself, inside the ambient scopes, answered 'ok' (sent
+  // once), refused-A and refused-B, and sent the one PATCH. The ambient write still answers so; the ambient set's enter has
+  // nothing to carry its set on and refuses before its operation runs, nothing sent.
   const old = make();
   const was = [];
   await CT.withConfigurationWrite(async () => { was.push(await why(old.sdk.dataverse.patch('/systemforms', {}))); });
-  await M.runWithManagedCreateSet(setOf('A'), () => CT.withConfigurationWrite(async () => { was.push(await why(old.sdk.dataverse.delete('/systemforms'))); }));
-  await CT.withConfigurationWrite(() => M.runWithManagedCreateSet(setOf('B'), async () => { was.push(await why(old.sdk.dataverse.delete('/systemforms'))); }));
-  assert.deepEqual([was, old.socket], [verdicts.slice(0, 3), w.socket.slice(0, 1)], 'the same verdicts and requests as the ambient writes');
+  for (const who of ['A', 'B']) {
+    let ran = false;
+    const out = await CT.withConfigurationWrite(() => M.runWithManagedCreateSet(setOf(who), async () => { ran = true; await old.sdk.dataverse.delete('/systemforms'); }));
+    assert.deepEqual([out.error && out.error.code, ran], ['RUN_SCOPE_MISSING', false]);
+  }
+  assert.deepEqual([verdicts.slice(0, 3), was, old.socket], [['ok', 'refused-A', 'refused-B'], ['ok'], w.socket.slice(0, 1)], 'the same verdicts and requests as the ambient writes');
   // Without the scope the same PATCH is retried: the view, not the client, made it send once.
   const bare = make();
   await why(bare.sdk.dataverse.patch('/systemforms', {}));

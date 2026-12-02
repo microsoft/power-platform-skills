@@ -90,17 +90,19 @@ const COMMAND_LINE_REACH = {
   'app.teardown (command line)': row(),
   // A gated build of protected configuration: the configuration write and the managed create set ride on each request they
   // screen (configuration-transport.js withConfigurationWriteView, managed-create-transport.js withManagedCreateSetView hand
-  // scoped views), so their stores are only read, empty, at each send; the barrier is read, empty (no stable creates, so no permit).
-  'app.build gated, protected configuration': row({ C: 'e', M: 'e', P: 'e' }),
+  // scoped views), so the configuration store is only read, empty, at each send, and the create set has no store; the barrier is
+  // read, empty (no stable creates, so no permit).
+  'app.build gated, protected configuration': row({ C: 'e', P: 'e' }),
   'app.download --include-managed, protected configuration': row(),
   // create-connection-reference.js: the standalone connection reference create, a configuration write sent once through the
   // write scope's view, so the store is only read, empty, at each send.
   'connection-reference.create (command line)': row({ C: 'e' }),
 };
+// The create set rides on the requests its view sends (managed-create-transport.js withManagedCreateSetView): no store.
 const STALE_CREATE_REACH = {
-  'managed create, 503': row({ M: 'EAX' }),
-  'managed create, 429': row({ M: 'EAX' }),
-  'managed create, outside a create set': row({ M: 'e' }),
+  'managed create, 503': row(),
+  'managed create, 429': row(),
+  'managed create, outside a create set': row(),
 };
 const RETRIED_WRITES_REACH = {
   'stable view create, 503': row({ P: 'e' }),
@@ -111,22 +113,22 @@ const RETRIED_WRITES_REACH = {
   'publish under a send permit, service protection 429': row({ P: 'EAX' }),
 };
 
-// Store instances per drive process. The module-level stores are made once per process (the create run, the dashboard receipt and
-// the workflow effect have no store: each create's pin scope, each receipted push and each effect is handed a view or a scope). The op driver's build
+// Store instances per drive process. The module-level stores are made once per process (the create run, the dashboard receipt,
+// the workflow effect and the managed create set have no store: each create's pin scope, each receipted push, each effect and
+// each create set is handed a view or a scope). The op driver's build
 // applies on the engine host, which makes no managed feature contract (its plan runs on the plan host, host/build-plan-host.js, which
 // makes none either) and reads the app's theme through the theme read store (T) once.
 const INSTANCES = {
-  op: { C: 1, M: 1, P: 1, T: 1 },
-  read: { C: 1, M: 1, P: 1 },
-  'command-line': { C: 1, M: 1, P: 1 },
-  'stale-create': { M: 1 },
+  op: { C: 1, P: 1, T: 1 },
+  read: { C: 1, P: 1 },
+  'command-line': { C: 1, P: 1 },
+  'stale-create': {},
   'retried-writes': { P: 1 },
 };
 
 // Where an enforcing read was asked from: the store's module and the transport file that asked (lines are not pinned).
 const SCREENED_FROM = {
   C: ['scripts/lib/configuration-transport.js <- engine/transport/send-hooks.js'],
-  M: ['scripts/lib/managed-create-transport.js <- engine/transport/send-hooks.js'],
   P: ['scripts/lib/publication-barrier.js <- engine/transport/http-client.js'],
 };
 
@@ -271,7 +273,7 @@ async function driveCommandLine(census, dir) {
 
 async function driveStaleCreate(census, dir) {
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { createDeferredManagedCreateGate, runWithManagedCreateSet } = require('../lib/managed-create-transport.js');
+  const { createDeferredManagedCreateGate, withManagedCreateSetView } = require('../lib/managed-create-transport.js');
   const { ENV, URL_API, open, apiPlan, apiExpected, apiBody, apiClassifier } = require('./helpers/managed-rows.js');
   // One sending Custom API attempt, a gate bound to it (as build-model-app.js composes it for a build), and a client
   // whose socket answers `first` to the first send and 204 after.
@@ -299,13 +301,14 @@ async function driveStaleCreate(census, dir) {
     };
     const client = createAzHttpClient(ENV, { getToken: () => TOKEN, request, sleep: async () => {}, workflowEffectGate: gate });
     const set = { store, entries: [entry], classify: apiClassifier(token), deleteCode: 'configuration-protected-removal-unsupported' };
-    const post = () => answered(client.post(URL_API, JSON.stringify(apiBody())));
+    // The set's own sends go through its view of the client (withManagedCreateSetView), which carries the set on each.
+    const post = (view = (c) => c) => answered(view(client).post(URL_API, JSON.stringify(apiBody())));
     return { sent, raced, set, post };
   }
   const out = {};
   for (const first of [{ statusCode: 503, headers: {}, body: '' }, { statusCode: 429, headers: { 'Retry-After': '0' }, body: '' }]) {
     const h = createHarness(first);
-    const [r, again] = await census.operation(`managed create, ${first.statusCode}`, async () => [await runWithManagedCreateSet(h.set, h.post), await runWithManagedCreateSet(h.set, h.post)]);
+    const [r, again] = await census.operation(`managed create, ${first.statusCode}`, async () => [await withManagedCreateSetView(h.set, h.post), await withManagedCreateSetView(h.set, h.post)]);
     out[first.statusCode] = {
       raced: h.raced, sent: h.sent, value: r.value, localError: r.localError ? r.localError.code : null,
       facts: r.facts.map((f) => [f.kind, f.outcome, f.status]), again: again.localError ? again.localError.code : null,

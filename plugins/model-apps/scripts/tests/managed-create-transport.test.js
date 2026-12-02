@@ -11,7 +11,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { CODES } = require('../lib/managed-bindings.js');
 const { apiPath } = require('../lib/workflow-effect-context.js');
-const { MISMATCH, createDeferredManagedCreateGate, runWithManagedCreateSet, composeWriteGates, answerOf } = require('../lib/managed-create-transport.js');
+const { MISMATCH, createDeferredManagedCreateGate, withManagedCreateSetView, managedCreateSetFacets, composeWriteGates, answerOf } = require('../lib/managed-create-transport.js');
 const { ENV, API, REQ, URL_API, URL_MEMBER, open, apiPlan, apiExpected, apiBody, apiClassifier } = require('./helpers/managed-rows.js');
 
 const OTHER = '77777777-7777-4777-8777-777777777777';
@@ -38,6 +38,22 @@ function harness({ answer, bind = true } = {}) {
 // What the store file holds now, read by a fresh handle.
 const diskOf = (dir) => JSON.parse(JSON.stringify(open(dir).snapshot().envelope));
 const swallow = (p) => p.then(() => null, (e) => e);
+// The set rides on each request its operation sends through its view (withManagedCreateSetView), as the build's sends do: while
+// `fn` runs, the harness's client is the view's. Answers { value, error, localError, facts }; the set closes when `fn` settles.
+const inSet = (h, fn, set = h.set) => withManagedCreateSetView(set, async (view) => {
+  const own = h.client;
+  h.client = view(own);
+  try { return await fn(); } finally { h.client = own; }
+});
+// A screen asked directly inside a set: `fn(scope)` stamps the set's facet on the request as the client does (scopeOf), and the
+// set closes when `fn` settles, answered as withManagedCreateSetView answers.
+async function withFacets(set, fn) {
+  const run = managedCreateSetFacets(set);
+  let value;
+  let error = null;
+  try { value = await fn(run.facets); } catch (e) { error = e; }
+  return { value, error, ...run.end() };
+}
 
 test('outside a create set the gate is inert, bound or not: every request is sent as before', async () => {
   const h = harness({ bind: false });
@@ -49,7 +65,7 @@ test('outside a create set the gate is inert, bound or not: every request is sen
 
 test('inside a set an unbound gate refuses every write unsent, and reads still pass', async () => {
   const h = harness({ bind: false });
-  const out = await runWithManagedCreateSet(h.set, async () => {
+  const out = await inSet(h, async () => {
     await h.client.get(URL_API);
     return swallow(h.client.post(URL_API, JSON.stringify(apiBody())));
   });
@@ -60,7 +76,7 @@ test('inside a set an unbound gate refuses every write unsent, and reads still p
 
 test('a DELETE, a $batch and an unclassified write are refused unsent; after one refusal nothing further is sent', async () => {
   const h = harness();
-  const out = await runWithManagedCreateSet(h.set, async () => {
+  const out = await inSet(h, async () => {
     const del = await swallow(h.client.delete(`${URL_API}(${API})`));
     const batch = await swallow(h.client.post(`${ENV}/api/data/v9.2/$batch`, '--b\r\n'));
     const other = await swallow(h.client.patch(`${ENV}/api/data/v9.2/accounts(${OTHER})`, { name: 'x' }));
@@ -74,14 +90,14 @@ test('a DELETE, a $batch and an unclassified write are refused unsent; after one
 
 test('a write the classifier does not recognise is refused even as the first request of the set', async () => {
   const h = harness();
-  const out = await runWithManagedCreateSet(h.set, () => swallow(h.client.patch(`${ENV}/api/data/v9.2/accounts(${OTHER})`, { name: 'x' })));
+  const out = await inSet(h, () => swallow(h.client.patch(`${ENV}/api/data/v9.2/accounts(${OTHER})`, { name: 'x' })));
   assert.equal(out.localError.code, MISMATCH);
   assert.equal(h.sent.length, 0);
 });
 
 test('every row of a request is sealed in the store before it leaves, sent once, and acknowledged in memory only', async () => {
   const h = harness();
-  const out = await runWithManagedCreateSet(h.set, async () => {
+  const out = await inSet(h, async () => {
     await h.client.post(URL_API, JSON.stringify(apiBody()));
     return swallow(h.client.post(URL_API, JSON.stringify(apiBody())));
   });
@@ -98,7 +114,7 @@ test('a row under another id or another parent is refused before anything is wri
   for (const body of [apiBody(API, OTHER), apiBody(API, undefined, OTHER)]) {
     const h = harness();
     const before = JSON.stringify(diskOf(h.dir));
-    const out = await runWithManagedCreateSet(h.set, () => swallow(h.client.post(URL_API, JSON.stringify(body))));
+    const out = await inSet(h, () => swallow(h.client.post(URL_API, JSON.stringify(body))));
     assert.equal(out.localError.code, MISMATCH);
     assert.equal(h.sent.length, 0);
     assert.equal(JSON.stringify(diskOf(h.dir)), before);
@@ -107,10 +123,10 @@ test('a row under another id or another parent is refused before anything is wri
 
 test('an answer naming another id is a conflict; a lost answer is unknown; neither is acknowledged', async () => {
   const conflict = harness({ answer: () => ({ statusCode: 204, headers: { 'odata-entityid': `${URL_API}(${OTHER})` }, body: '' }) });
-  const c = await runWithManagedCreateSet(conflict.set, () => conflict.client.post(URL_API, JSON.stringify(apiBody())));
+  const c = await inSet(conflict, () => conflict.client.post(URL_API, JSON.stringify(apiBody())));
   assert.deepEqual([c.facts[0].outcome, c.facts[0].answeredId], ['conflict', OTHER]);
   const lost = harness({ answer: () => { throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); } });
-  const l = await runWithManagedCreateSet(lost.set, () => swallow(lost.client.post(URL_API, JSON.stringify(apiBody()))));
+  const l = await inSet(lost, () => swallow(lost.client.post(URL_API, JSON.stringify(apiBody()))));
   assert.equal(lost.sent.length, 1, 'a send-once request is not re-sent after a transport failure');
   assert.deepEqual(l.facts.map((f) => f.outcome), ['unknown', 'unknown']);
   assert.equal(l.localError, null, 'a remote failure is not a local one');
@@ -121,7 +137,7 @@ test('an answer naming another id is a conflict; a lost answer is unknown; neith
 test('a run whose attempt was claimed by another since it began is fenced at the store: unsent, and its failure kept even when swallowed', async () => {
   const h = harness();
   open(h.dir).markAttemptSetSending([{ token: h.token, expected: apiExpected() }], { claim: 'continue' });
-  const out = await runWithManagedCreateSet(h.set, async () => { await swallow(h.client.post(URL_API, JSON.stringify(apiBody()))); return 'the SDK reported nothing'; });
+  const out = await inSet(h, async () => { await swallow(h.client.post(URL_API, JSON.stringify(apiBody()))); return 'the SDK reported nothing'; });
   assert.equal(h.sent.length, 0);
   assert.equal(out.value, 'the SDK reported nothing');
   assert.equal(out.localError.code, CODES.pending);
@@ -129,7 +145,7 @@ test('a run whose attempt was claimed by another since it began is fenced at the
 
 test('a completion effect is marked dispatched before it leaves and sent once', async () => {
   const h = harness();
-  const out = await runWithManagedCreateSet(h.set, async () => {
+  const out = await inSet(h, async () => {
     await h.client.post(URL_MEMBER, JSON.stringify({ ComponentId: API, ComponentType: 10134 }));
     return swallow(h.client.post(URL_MEMBER, JSON.stringify({ ComponentId: API, ComponentType: 10134 })));
   });
@@ -142,7 +158,7 @@ test('a completion effect is marked dispatched before it leaves and sent once', 
 test('a request left running after its set ended is refused', async () => {
   const h = harness();
   let late;
-  await runWithManagedCreateSet(h.set, async () => { late = new Promise((resolve) => setImmediate(resolve)).then(() => swallow(h.client.post(URL_API, JSON.stringify(apiBody())))); });
+  await inSet(h, async () => { const own = h.client; late = new Promise((resolve) => setImmediate(resolve)).then(() => swallow(own.post(URL_API, JSON.stringify(apiBody())))); });
   assert.equal((await late).code, MISMATCH);
   assert.equal(h.sent.length, 0);
 });
@@ -154,13 +170,13 @@ test('composed gates: a request one gate owns keeps that gate\'s handle; two own
   const both = composeWriteGates(workflow, null, h.gate);
   assert.equal(both.screen({ method: 'POST', url: `${ENV}/api/data/v9.2/workflows`, body: '{}' }), handle, 'outside a set the workflow gate alone decides');
   assert.equal(both.screen({ method: 'POST', url: URL_API, body: '{}' }), null);
-  const out = await runWithManagedCreateSet(h.set, async () => {
-    const owned = both.screen({ method: 'POST', url: URL_API, body: JSON.stringify(apiBody()), headers: {} });
+  const out = await withFacets(h.set, async (scope) => {
+    const owned = both.screen({ method: 'POST', url: URL_API, body: JSON.stringify(apiBody()), headers: {}, scope });
     return typeof owned.dispatching;
   });
   assert.equal(out.value, 'function');
   const greedy = { screen: () => handle };
-  const two = await runWithManagedCreateSet(harness().set, () => swallow(Promise.resolve().then(() => composeWriteGates(greedy, greedy).screen({ method: 'POST', url: URL_API }))));
+  const two = await withFacets(harness().set, (scope) => swallow(Promise.resolve().then(() => composeWriteGates(greedy, greedy).screen({ method: 'POST', url: URL_API, scope }))));
   assert.equal(two.value.code, MISMATCH);
   assert.equal(two.localError, two.value);
   const refusing = { screen: () => { throw Object.assign(new Error('no'), { code: 'managed-workflow-effect-mismatch' }); } };
@@ -260,7 +276,7 @@ test('a GUID is compared without regard to case, in a header, the body and a chi
 
 test('a deep insert whose answer names another child id is a conflict for every row it carried', async () => {
   const h = harness({ answer: () => ({ statusCode: 201, headers: { 'odata-entityid': at() }, body: JSON.stringify({ customapiid: API, CustomAPIRequestParameters: [child({ customapirequestparameterid: OTHER })] }) }) });
-  const out = await runWithManagedCreateSet(h.set, () => h.client.post(URL_API, JSON.stringify(apiBody()), { headers: { Prefer: 'return=representation' } }));
+  const out = await inSet(h, () => h.client.post(URL_API, JSON.stringify(apiBody()), { headers: { Prefer: 'return=representation' } }));
   assert.equal(h.sent.length, 1);
   assert.deepEqual(out.facts.map((f) => [f.kind, f.outcome]), [['customApi', 'conflict'], ['customApiRequestParameter', 'conflict']]);
 });
@@ -276,14 +292,14 @@ test('a row request that does not say which table and key its answer is read aga
     const base = apiClassifier(h.token);
     h.set.classify = (req) => { const c = base(req); return c && c.type === 'rows' ? change(c) : c; };
     const before = JSON.stringify(diskOf(h.dir));
-    const out = await runWithManagedCreateSet(h.set, () => swallow(h.client.post(URL_API, JSON.stringify(apiBody()))));
+    const out = await inSet(h, () => swallow(h.client.post(URL_API, JSON.stringify(apiBody()))));
     assert.equal(out.localError.code, MISMATCH);
     assert.equal(h.sent.length, 0);
     assert.equal(JSON.stringify(diskOf(h.dir)), before);
   }
   const control = harness();
   control.set.classify = apiClassifier(control.token);
-  const sent = await runWithManagedCreateSet(control.set, () => control.client.post(URL_API, JSON.stringify(apiBody())));
+  const sent = await inSet(control, () => control.client.post(URL_API, JSON.stringify(apiBody())));
   assert.deepEqual([sent.localError, control.sent.length], [null, 1], 'the same request with its descriptor whole is sent');
 });
 
@@ -291,7 +307,7 @@ test('a request still unanswered when its set settles is an unknown fact; its la
   let release;
   const h = harness({ answer: () => new Promise((resolve) => { release = resolve; }) });
   let pending;
-  const out = await runWithManagedCreateSet(h.set, async () => {
+  const out = await inSet(h, async () => {
     pending = swallow(h.client.post(URL_API, JSON.stringify(apiBody())));
     while (h.sent.length === 0) await new Promise((resolve) => setImmediate(resolve));
     return 'the SDK did not wait';
@@ -302,8 +318,8 @@ test('a request still unanswered when its set settles is an unknown fact; its la
   await pending;
   assert.equal(out.facts.length, 2);
   const twice = harness();
-  const t = await runWithManagedCreateSet(twice.set, async () => {
-    const hd = twice.gate.screen({ method: 'POST', url: URL_API, body: JSON.stringify(apiBody()), headers: {} });
+  const t = await withFacets(twice.set, async (scope) => {
+    const hd = twice.gate.screen({ method: 'POST', url: URL_API, body: JSON.stringify(apiBody()), headers: {}, scope });
     hd.dispatching();
     hd.answered({ statusCode: 204, headers: { 'odata-entityid': at() }, body: '' });
     hd.answered({ statusCode: 204, headers: { 'odata-entityid': at(OTHER) }, body: '' });
@@ -316,8 +332,8 @@ test('inside a set, a refusal anywhere in the composed boundary is kept as the l
   const refusing = { screen: () => { throw refusal(); } };
   for (const order of [(g) => [refusing, g], (g) => [g, refusing]]) {
     const h = harness();
-    const out = await runWithManagedCreateSet(h.set, async () => {
-      try { composeWriteGates(...order(h.gate)).screen({ method: 'POST', url: URL_API, body: JSON.stringify(apiBody()), headers: {} }); } catch { /* the SDK swallowed it */ }
+    const out = await withFacets(h.set, async (scope) => {
+      try { composeWriteGates(...order(h.gate)).screen({ method: 'POST', url: URL_API, body: JSON.stringify(apiBody()), headers: {}, scope }); } catch { /* the SDK swallowed it */ }
       return 'saved';
     });
     assert.equal(out.value, 'saved');
@@ -326,8 +342,8 @@ test('inside a set, a refusal anywhere in the composed boundary is kept as the l
   const thrown = refusal();
   const owner = { dispatching() { throw thrown; }, answered() {} };
   const workflow = { screen: () => owner };
-  const out = await runWithManagedCreateSet(harness().set, async () => {
-    const hd = composeWriteGates(workflow).screen({ method: 'POST', url: `${ENV}/api/data/v9.2/workflows`, body: '{}' });
+  const out = await withFacets(harness().set, async (scope) => {
+    const hd = composeWriteGates(workflow).screen({ method: 'POST', url: `${ENV}/api/data/v9.2/workflows`, body: '{}', scope });
     try { hd.dispatching(); } catch { /* the SDK swallowed it */ }
     return 'saved';
   });
