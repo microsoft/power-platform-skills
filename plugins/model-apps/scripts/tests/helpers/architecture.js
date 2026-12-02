@@ -1191,7 +1191,6 @@ function nodePortsFactoryShape(pluginRoot) {
 // their entries; the list must be empty before the fold switch is removed. Shrink-only: a file or helper not listed is
 // reported, an entry whose route is gone is reported as stale, and the strict run (MODEL_APPS_FOLD_STRICT=1) ignores the list.
 const HOST_NODE_FOLD_ALLOWED = Object.freeze([
-  ['engine/tests/combined-seven.test.js', ['managed-rows.js', 'managed-batch.js']],
   ['engine/tests/gate-managed-create.test.js', ['managed-rows.js', 'managed-batch.js']],
 ].map(([file, helpers]) => Object.freeze({
   file,
