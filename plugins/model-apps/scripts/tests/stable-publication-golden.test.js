@@ -65,3 +65,45 @@ test('the publisher and the recovery take the managed feature contract as a port
   assert.deepStrictEqual(told, ['account']);
   assert.match(words.says('account'), /an earlier publish may still complete \(dispatch dispatch-1\)/);
 });
+
+// The same scenarios on the engine's own modules in a bare-V8 realm (helpers/hosted-realm.js: no Node built-in, no Buffer, no URL,
+// no timers of Node's), each handed the engine's own instance of the managed feature contract as a port (helpers/stable-publication-hosted.js),
+// against Node's library route over its one process-wide instance: every request, store receipt, decision and halt text must be
+// the recorded one, and nothing may reach outside the realm.
+test('the stable creates\' intents, completion bound, scope publish and view publication recovery answer exactly as recorded in a bare-V8 realm with the contract handed in', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
+  const hosted = createHostedRealm({
+    entries: {
+      contract: 'managed/managed-feature-contract.js',
+      answers: 'managed/dashboard-create-answers.js',
+      effect: 'managed/workflow-effect-context.js',
+      facts: 'managed/binding-facts.js',
+      sha256: 'support/sha256.js',
+      utf8: 'support/utf8.js',
+      entropy: 'ports/entropy.js',
+      compiler: 'ports/compiler.js',
+      shape: 'ports/shape.js',
+      records: 'ports/records.js',
+      reconcile: 'contract/declared-reconcile.js',
+      scope: 'context/request-scope.js',
+      layers: 'managed/savedquery-published.js',
+      publisher: 'managed/managed-scope-publisher.js',
+      recovery: 'managed/view-publication-recovery.js',
+      stable: 'managed/stable-create-facts.js',
+    },
+    helpers: {
+      ports: 'hosted-ports.js', store: 'memory-managed-store.js', vectors: 'managed-contract-vectors.js', hosted: 'managed-contract-hosted.js',
+      stableVectors: 'stable-publication-vectors.js', stableHosted: 'stable-publication-hosted.js',
+    },
+  });
+  const copy = createRealmCopy({ realm: hosted.realm });
+  const bare = plain(await copy.toHost(hosted.helpers.stableHosted.hostedStablePublication)((text) => nodeUrlFacts(text), GOLDEN.completionBytes));
+  assert.deepStrictEqual(bare.publisher, GOLDEN.publisher);
+  assert.deepStrictEqual(bare.recovery, GOLDEN.recovery);
+  assert.deepStrictEqual(bare.intents, GOLDEN.intents);
+  assert.deepStrictEqual(bare.parts, GOLDEN.parts);
+  assert.deepStrictEqual(bare.bytes, GOLDEN.completionBytes.map((c) => c.bytes));
+  assert.deepStrictEqual(hosted.trespass(), []);
+});
