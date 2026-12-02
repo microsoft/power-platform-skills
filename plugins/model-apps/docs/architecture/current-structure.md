@@ -11,7 +11,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 49 | ~13,800 |
 | Library | `scripts/lib/**` | 162 | ~40,000 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 558 | ~129,400 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 563 | ~129,700 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
 
@@ -43,9 +43,9 @@ classified.
 | Folder | Tier | Modules | Lines |
 |---|---:|---:|---:|
 | `(root files: the facade)` | top | 13 | ~2,600 |
-| `engine/operations/` | 7 | 28 | ~3,000 |
-| `engine/build/` | 6 | 61 | ~14,100 |
-| `engine/data/` | 6 | 1 | ~630 |
+| `engine/operations/` | 7 | 31 | ~3,200 |
+| `engine/build/` | 6 | 62 | ~14,200 |
+| `engine/data/` | 6 | 2 | ~710 |
 | `engine/read/` | 6 | 23 | ~5,500 |
 | `engine/teardown/` | 6 | 14 | ~3,700 |
 | `engine/verify/` | 6 | 3 | ~800 |
@@ -91,12 +91,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/lib/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 58 of 850
+- Modules whose require closure reaches the SDK: 59 of 857
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 626 of 850.
+- Modules whose require closure reaches no hard I/O built-in: 631 of 857.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 
