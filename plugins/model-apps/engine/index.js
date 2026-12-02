@@ -1,18 +1,35 @@
 'use strict';
 // The model-apps engine: one entry point for every host (the CLI shims, the one-process dispatcher, a hosted service).
 //
-//   const engine = createEngine(ports, { profile: 'local', capabilities: ['files'], rollout: { 'declared:forms': true, … }, diagnostics: 'safe' });
+//   const engine = createEngine({ profile: 'hosting', environment, url, pluginVersion, rollout: { 'declared:forms': true, … } });
 //   engine.describe()                         → what this host may do, under this profile, with these capabilities
 //   await engine.run({ op, input }, { onWarning }) → { ok, op, result, warnings, error?, policyNotices? }
 //
-// `capabilities` names the optional capabilities among the ports (CAPABILITIES) the host supplies: inert metadata, so the engine never
-// looks a capability up on the ports themselves. `diagnostics: 'full'` (thrown text and causes as they are) is for the `local` profile
-// only; under any other profile every answer is a safe projection.
+// A host hands the engine ONE capability object. Each member below is read once, by name, in this order, before createEngine returns;
+// a member the engine does not name is never read. Absent is undefined or null:
+//   profile            required: the name of a registered profile (below);
+//   diagnostics        'safe' (the default) or 'full' — thrown text and causes as they are, for the `local` profile only;
+//   rollout            the feature and rollout flags, copied and frozen;
+//   sdk                the maker SDK's { SdkError, toSafeError };
+//   url, pluginVersion the engine services (below): the URL service, and the version that is the `facts` service;
+//   legacy, files, environment, external, browser, compiler, journal
+//                      the scripts-side delegates and the capabilities (CAPABILITIES): an object or a function each;
+//   tokens, redact     the token source and the token scrubber of credentialed runs;
+//   inputs             the local host's LocalInputs (engine/support/local-inputs.js).
+// An operation is offered, and runs, only when the members it declares are present: a run that needs an absent one is refused by
+// name — CAPABILITY_UNAVAILABLE with details.capability, SERVICE_UNAVAILABLE with details.service — before any effect. What is taken is
+// held by the engine, so no run reads the host's object again. A port's methods are pinned inside each run (bindings.js), only those
+// the running operation calls: composing reads, and loads, nothing that an operation which never runs would need.
 //
-// `services` are the ENGINE SERVICES (services.js), given once and shared by every run: `url`, a URL port ({ parse(text) } answering
-// WHATWG facts, engine/ports/url.js), and `facts: { pluginVersion }`, the running plugin's version. An operation that needs one the
-// host did not give is refused by name (SERVICE_UNAVAILABLE) and not offered by describe(); one that needs none (spec.render's app
-// and doc views) runs without them. A misshapen service, or a version the contract would not compare, throws at construction.
+// The two-argument form `createEngine(ports, { profile, capabilities, rollout, diagnostics, sdk, services, ownedInputs })` is the
+// earlier call, adapted here, at the boundary, to the same composition: `capabilities` names the ports the host supplies (inert
+// metadata, so the engine never looks a capability up on them), and its ports are read inside each run, as its pins require.
+//
+// The ENGINE SERVICES (services.js; `services` in the two-argument form) are given once and shared by every run: `url`, a URL port
+// ({ parse(text) } answering WHATWG facts, engine/ports/url.js), and `facts: { pluginVersion }`, the running plugin's version.
+// An operation that needs one the host did not give is refused by name (SERVICE_UNAVAILABLE) and not offered by describe(); one that
+// needs none (spec.render's app and doc views) runs without them. A misshapen service, or a version the contract would not compare,
+// throws at construction.
 // What pinning a service guarantees is METHOD IDENTITY, not behaviour: the `parse` checked at construction is the one every run
 // calls, and each answer is checked to be consistent facts, but whether the answers are right is the host's. Its parser must be
 // deterministic, synchronous, bounded, and free of caller state and I/O — the engine cannot check that, and relies on it.
@@ -27,21 +44,64 @@
 // own. The engine itself is built in create-with-profile.js, which documents the rules engine code keeps and the run order.
 
 const { createEngineWithProfile, CAPABILITIES } = require('./create-with-profile.js');
+const { LEGACY } = require('./policy.js');
 const { CODES } = require('./errors.js');
 const PROFILES = require('./profiles/index.js');
 
-/**
- * @param {object} ports
- * @param {{ profile: string, capabilities?: string[], rollout?: Record<string, boolean>, diagnostics?: 'safe'|'full', sdk?: object,
- *   services?: { url?: { parse: (text: string) => object }, facts?: { pluginVersion?: string|null } } }} options
- */
-function createEngine(ports, options) {
-  const requested = options && options.profile;
+// The capability object's port members, in the order they are read: the delegates, the capabilities, then the credential ports.
+const PORT_MEMBERS = Object.freeze([LEGACY, ...CAPABILITIES, 'tokens', 'redact']);
+const CREDENTIALS = Object.freeze(['tokens', 'redact']);
+const absent = (value) => value === undefined || value === null;
+
+function profileNamed(requested) {
   if (typeof requested !== 'string' || !Object.prototype.hasOwnProperty.call(PROFILES, requested)) {
     throw new TypeError(`createEngine: unknown profile ${JSON.stringify(typeof requested === 'object' && requested !== null ? '(an object)' : requested)} — pass the name of a registered profile (known: ${Object.keys(PROFILES).join(', ')})`);
   }
-  const { profile, ...rest } = options;
-  return createEngineWithProfile(ports, PROFILES[requested], rest);
+  return PROFILES[requested];
+}
+
+// The one object, taken: every member read once, here, by name. The holder the runs read their ports from is the engine's own frozen
+// object, and the capability names are the members present — one source, so the names and the ports cannot disagree.
+function takeCapabilities(host) {
+  const member = (name) => (host !== null && typeof host === 'object' ? host[name] : undefined);
+  const profile = profileNamed(member('profile'));
+  const diagnostics = member('diagnostics');
+  const rollout = member('rollout');
+  const sdk = member('sdk');
+  const url = member('url');
+  const pluginVersion = member('pluginVersion');
+  const held = {};
+  const capabilities = [];
+  for (const name of PORT_MEMBERS) {
+    const port = member(name);
+    if (absent(port)) continue;
+    if (typeof port !== 'object' && typeof port !== 'function') {
+      // The refusal support/required-ports.js gives a port of the wrong kind: the host's programming error, thrown at composition.
+      const code = require('./support/required-ports.js').PORT_MISSING;
+      throw Object.assign(new TypeError(`createEngine: ${name} must be an object or absent`), { code, ports: Object.freeze([name]) });
+    }
+    held[name] = port;
+    if (!CREDENTIALS.includes(name)) capabilities.push(name);
+  }
+  const ownedInputs = member('inputs');
+  const services = { ...(absent(url) ? {} : { url }), ...(pluginVersion === undefined ? {} : { facts: { pluginVersion } }) };
+  return { ports: Object.freeze(held), profile, options: { diagnostics, rollout, sdk, capabilities, services, ownedInputs } };
+}
+
+/**
+ * @param {object} host - the capability object (above); in the two-argument form, the ports
+ * @param {{ profile: string, capabilities?: string[], rollout?: Record<string, boolean>, diagnostics?: 'safe'|'full', sdk?: object,
+ *   services?: { url?: { parse: (text: string) => object }, facts?: { pluginVersion?: string|null } } }} [legacyOptions] - the
+ *   two-argument form's options
+ */
+function createEngine(host, legacyOptions) {
+  if (legacyOptions === undefined) {
+    const taken = takeCapabilities(host);
+    return createEngineWithProfile(taken.ports, taken.profile, taken.options);
+  }
+  const profile = profileNamed(legacyOptions && legacyOptions.profile);
+  const { profile: named, ...rest } = legacyOptions;
+  return createEngineWithProfile(host, profile, rest);
 }
 
 module.exports = { createEngine, CAPABILITIES, CODES, PROFILES };
