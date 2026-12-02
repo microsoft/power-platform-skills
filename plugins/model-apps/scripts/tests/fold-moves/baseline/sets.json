@@ -1439,10 +1439,6 @@
       "https",
       "os"
     ],
-    "scripts/lib/managed-send-ports.js": [
-      "fs",
-      "os"
-    ],
     "scripts/lib/managed-standalone-fence.js": [
       "async_hooks",
       "child_process",
