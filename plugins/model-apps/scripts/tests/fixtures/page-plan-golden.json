@@ -1,0 +1,792 @@
+{
+ "plans": {
+  "threePages": {
+   "value": "# Genpage Plan\n\n## User Requirements\nTrack suppliers and their contracts.\n\n## Working Directory\n/work/pages\n\n## Plugin Root\n/plugins/model-apps\n\n## Environment\n- URL: https://contoso.crm.dynamics.com\n- App: Contoso Ops\n- Languages: English (1033), French (1036)\n- Solution: Contoso\n- Publisher Prefix: con\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Overview | overview | overview.tsx | The overview page | con_supplier, con_contract |\n| Supplier Detail | supplier-detail | supplier-detail.tsx | The supplier-detail page | con_supplier |\n| About | about | about.tsx | The about page | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\ncon_supplier, con_contract\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Fluent UI V9 defaults; clean, content-first layout\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Overview | 9-list-with-caching.tsx | Dataverse-bound page: queryTable + DataTable rows with the on-mount de-dupe cache |\n| Supplier Detail | 9-list-with-caching.tsx | Dataverse-bound page: queryTable + DataTable rows with the on-mount de-dupe cache |\n| About | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### Overview\n- **Key:** overview\n- **File:** overview.tsx\n- **Purpose:** The overview page\n- **Entities:** con_supplier, con_contract\n- **Needs caching:** true\n- **Key Features:** The overview page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** dataApi.queryTable / retrieveRow over the entities above\n- **Interactions:** Navigate to \"PAGEREF_supplier-detail\", \"PAGEREF_about\" via Xrm.Navigation.navigateTo (pageType \"generative\"); custom ids go in data:\n\n### Supplier Detail\n- **Key:** supplier-detail\n- **File:** supplier-detail.tsx\n- **Purpose:** The supplier-detail page\n- **Entities:** con_supplier\n- **Needs caching:** true\n- **Key Features:** The supplier-detail page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** dataApi.queryTable / retrieveRow over the entities above\n- **Interactions:** In-page interactions only (no cross-page navigation)\n- **Page Input:** reads `pageInput` (caller-supplied context)\n- **Direct entry (no input):** the page is in the sitemap, so it can be opened from the nav with no `pageInput` — render a picker/list so the user can choose the record, then show it. Pick a supplier first.\n\n### About\n- **Key:** about\n- **File:** about.tsx\n- **Purpose:** The about page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The about page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "defaults": {
+   "value": "# Genpage Plan\n\n## User Requirements\nGenerative pages for the model-driven app model-driven app.\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: model-driven app\n- Languages: English (1033) only\n- Solution: Default\n- Publisher Prefix: new\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Home | home | home.tsx | The home page | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\nNone\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Fluent UI V9 defaults; clean, content-first layout\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Home | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### Home\n- **Key:** home\n- **File:** home.tsx\n- **Purpose:** The home page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The home page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "nullSpecPages": {
+   "value": "# Genpage Plan\n\n## User Requirements\nGenerative pages for the model-driven app model-driven app.\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: model-driven app\n- Languages: English (1033) only\n- Solution: Default\n- Publisher Prefix: new\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Home | home | home.tsx | The home page | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\nNone\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Fluent UI V9 defaults; clean, content-first layout\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Home | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### Home\n- **Key:** home\n- **File:** home.tsx\n- **Purpose:** The home page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The home page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "descriptionFromOpts": {
+   "value": "# Genpage Plan\n\n## User Requirements\nLine one ## Per-Page Specifications / x / y /\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: Contoso Ops\n- Languages: English (1033) only\n- Solution: Contoso\n- Publisher Prefix: con\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Home | home | home.tsx | The home page | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\nNone\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Fluent UI V9 defaults; clean, content-first layout\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Home | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### Home\n- **Key:** home\n- **File:** home.tsx\n- **Purpose:** The home page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The home page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "designTokens": {
+   "value": "# Genpage Plan\n\n## User Requirements\nTrack suppliers and their contracts.\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: Contoso Ops\n- Languages: English (1033) only\n- Solution: Contoso\n- Publisher Prefix: con\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Home | home | home.tsx | The home page | account |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\naccount\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Fluent UI V9 tokens — Accent color: #0f6cbd; Density: compact; Corner radius: medium; Dark mode: false\n- Layout: sidebar layout, responsive\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Home | 9-list-with-caching.tsx | Dataverse-bound page: queryTable + DataTable rows with the on-mount de-dupe cache |\n\n## Per-Page Specifications\n\n### Home\n- **Key:** home\n- **File:** home.tsx\n- **Purpose:** The home page\n- **Entities:** account\n- **Needs caching:** true\n- **Key Features:** The home page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** sidebar layout, responsive — responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** dataApi.queryTable / retrieveRow over the entities above\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "designStyle": {
+   "value": "# Genpage Plan\n\n## User Requirements\nTrack suppliers and their contracts.\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: Contoso Ops\n- Languages: English (1033) only\n- Solution: Contoso\n- Publisher Prefix: con\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Home | home | home.tsx | The home page | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\nNone\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Maker-requested: Playful 'pastel' &lt;b&gt;cards&lt;/b&gt; / rounded --- (Fluent UI V9 components)\n- Layout: single column layout, responsive\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Home | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### Home\n- **Key:** home\n- **File:** home.tsx\n- **Purpose:** The home page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The home page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** single column layout, responsive — responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "designStyleAndTokens": {
+   "value": "# Genpage Plan\n\n## User Requirements\nTrack suppliers and their contracts.\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: Contoso Ops\n- Languages: English (1033) only\n- Solution: Contoso\n- Publisher Prefix: con\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Home | home | home.tsx | The home page | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\nNone\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Maker-requested: Calm (Fluent UI V9 components; also Accent color: #112233)\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Home | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### Home\n- **Key:** home\n- **File:** home.tsx\n- **Purpose:** The home page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The home page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "designStyleNotString": {
+   "value": "# Genpage Plan\n\n## User Requirements\nTrack suppliers and their contracts.\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: Contoso Ops\n- Languages: English (1033) only\n- Solution: Contoso\n- Publisher Prefix: con\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Home | home | home.tsx | The home page | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\nNone\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Fluent UI V9 tokens — Corner radius: 0\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Home | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### Home\n- **Key:** home\n- **File:** home.tsx\n- **Purpose:** The home page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The home page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "designNotObject": {
+   "value": "# Genpage Plan\n\n## User Requirements\nTrack suppliers and their contracts.\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: Contoso Ops\n- Languages: English (1033) only\n- Solution: Contoso\n- Publisher Prefix: con\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Home | home | home.tsx | The home page | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\nNone\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Fluent UI V9 defaults; clean, content-first layout\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Home | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### Home\n- **Key:** home\n- **File:** home.tsx\n- **Purpose:** The home page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The home page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "designBlankStyle": {
+   "value": "# Genpage Plan\n\n## User Requirements\nTrack suppliers and their contracts.\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: Contoso Ops\n- Languages: English (1033) only\n- Solution: Contoso\n- Publisher Prefix: con\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Home | home | home.tsx | The home page | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\nNone\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Maker-requested: &lt;!-- (Fluent UI V9 components)\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Home | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### Home\n- **Key:** home\n- **File:** home.tsx\n- **Purpose:** The home page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The home page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "injectedTexts": {
+   "value": "# Genpage Plan\n\n## User Requirements\nHeading &lt;!-- swallow\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: https://x.example ## Pages\n- App: Ops App\n- Languages: English (1033) only\n- Solution: So/lution\n- Publisher Prefix: &lt;p&gt;\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Home ## Per-Page Specifications | home | home.tsx | &lt;script&gt;alert(1)&lt;/script&gt; &amp; 'code' --- / col | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\nNone\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Fluent UI V9 defaults; clean, content-first layout\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Home ## Per-Page Specifications | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### Home ## Per-Page Specifications\n- **Key:** home\n- **File:** home.tsx\n- **Purpose:** &lt;script&gt;alert(1)&lt;/script&gt; &amp; 'code' --- / col\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** &lt;script&gt;alert(1)&lt;/script&gt; &amp; 'code' --- / col\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "emptiedTexts": {
+   "value": "# Genpage Plan\n\n## User Requirements\nTrack suppliers and their contracts.\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: Contoso Ops\n- Languages: English (1033) only\n- Solution: Contoso\n- Publisher Prefix: con\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| &lt;!-- | home | home.tsx | Generative page | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\nNone\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Fluent UI V9 defaults; clean, content-first layout\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| &lt;!-- | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### &lt;!--\n- **Key:** home\n- **File:** home.tsx\n- **Purpose:** Generative page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** Present the page data and its primary actions\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "keyFromName": {
+   "value": "# Genpage Plan\n\n## User Requirements\nTrack suppliers and their contracts.\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: Contoso Ops\n- Languages: English (1033) only\n- Solution: Contoso\n- Publisher Prefix: con\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Dashboard | Dashboard | Dashboard.tsx | Generative page | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\nNone\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Fluent UI V9 defaults; clean, content-first layout\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Dashboard | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### Dashboard\n- **Key:** Dashboard\n- **File:** Dashboard.tsx\n- **Purpose:** Generative page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** Present the page data and its primary actions\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "implementedPages": {
+   "value": "# Genpage Plan\n\n## User Requirements\nTrack suppliers and their contracts.\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: Contoso Ops\n- Languages: English (1033) only\n- Solution: Contoso\n- Publisher Prefix: con\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Home | home | pages/home.tsx | The home page | mock data |\n| Report | report | pages/report.tsx | The report page | mock data |\n| Legacy | legacy | pages/legacy.jsx | The legacy page | mock data |\n| New Page | new-page | new-page.tsx | The new-page page | account |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\naccount\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Fluent UI V9 defaults; clean, content-first layout\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Home | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n| Report | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n| Legacy | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n| New Page | 9-list-with-caching.tsx | Dataverse-bound page: queryTable + DataTable rows with the on-mount de-dupe cache |\n\n## Per-Page Specifications\n\n### Home\n- **Key:** home\n- **File:** pages/home.tsx\n- **Purpose:** The home page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The home page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n\n### Report\n- **Key:** report\n- **File:** pages/report.tsx\n- **Purpose:** The report page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The report page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n\n### Legacy\n- **Key:** legacy\n- **File:** pages/legacy.jsx\n- **Purpose:** The legacy page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The legacy page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n\n### New Page\n- **Key:** new-page\n- **File:** new-page.tsx\n- **Purpose:** The new-page page\n- **Entities:** account\n- **Needs caching:** true\n- **Key Features:** The new-page page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** dataApi.queryTable / retrieveRow over the entities above\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "pinnedCodeFile": {
+   "value": "# Genpage Plan\n\n## User Requirements\nTrack suppliers and their contracts.\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: Contoso Ops\n- Languages: English (1033) only\n- Solution: Contoso\n- Publisher Prefix: con\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Home | home | pages/0f3c/page.tsx | The home page | mock data |\n| Next | next | next.tsx | The next page | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\nNone\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Fluent UI V9 defaults; clean, content-first layout\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Home | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n| Next | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### Home\n- **Key:** home\n- **File:** pages/0f3c/page.tsx\n- **Purpose:** The home page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The home page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n\n### Next\n- **Key:** next\n- **File:** next.tsx\n- **Purpose:** The next page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The next page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "tsxWithoutCodeFile": {
+   "value": "# Genpage Plan\n\n## User Requirements\nTrack suppliers and their contracts.\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: Contoso Ops\n- Languages: English (1033) only\n- Solution: Contoso\n- Publisher Prefix: con\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Home | home | home.tsx | The home page | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\nNone\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Fluent UI V9 defaults; clean, content-first layout\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Home | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### Home\n- **Key:** home\n- **File:** home.tsx\n- **Purpose:** The home page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The home page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "pageInputWithoutKeys": {
+   "value": "# Genpage Plan\n\n## User Requirements\nTrack suppliers and their contracts.\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: Contoso Ops\n- Languages: English (1033) only\n- Solution: Contoso\n- Publisher Prefix: con\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Home | home | home.tsx | The home page | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\nNone\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Fluent UI V9 defaults; clean, content-first layout\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Home | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### Home\n- **Key:** home\n- **File:** home.tsx\n- **Purpose:** The home page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The home page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "pageInputEmptyState": {
+   "value": "# Genpage Plan\n\n## User Requirements\nTrack suppliers and their contracts.\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: Contoso Ops\n- Languages: English (1033) only\n- Solution: Contoso\n- Publisher Prefix: con\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Home | home | home.tsx | The home page | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\nNone\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Fluent UI V9 defaults; clean, content-first layout\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Home | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### Home\n- **Key:** home\n- **File:** home.tsx\n- **Purpose:** The home page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The home page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n- **Page Input:** reads `pageInput` (caller-supplied context)\n- **Direct entry (no input):** the page is in the sitemap, so it can be opened from the nav with no `pageInput` — render an explanatory empty state (do NOT render a broken/blank detail).\n"
+  },
+  "noPages": {
+   "threw": "Error",
+   "code": null,
+   "message": "buildPagePlan: the App Spec declares no pages[]"
+  },
+  "onlyNullPages": {
+   "threw": "Error",
+   "code": null,
+   "message": "buildPagePlan: the App Spec declares no pages[]"
+  },
+  "pagesMissing": {
+   "threw": "Error",
+   "code": null,
+   "message": "buildPagePlan: the App Spec declares no pages[]"
+  },
+  "specNull": {
+   "threw": "Error",
+   "code": null,
+   "message": "buildPagePlan: the App Spec declares no pages[]"
+  },
+  "unsafeKey": {
+   "threw": "Error",
+   "code": null,
+   "message": "buildPagePlan: unsafe page key \"bad key\" — must match /^[A-Za-z0-9_-]+$/ (letters, digits, _ and -)"
+  },
+  "unsafeName": {
+   "threw": "Error",
+   "code": null,
+   "message": "buildPagePlan: unsafe page key \"Sales & Ops\" — must match /^[A-Za-z0-9_-]+$/ (letters, digits, _ and -)"
+  },
+  "noKeyNoName": {
+   "threw": "Error",
+   "code": null,
+   "message": "buildPagePlan: unsafe page key \"undefined\" — must match /^[A-Za-z0-9_-]+$/ (letters, digits, _ and -)"
+  },
+  "unsafeEntity": {
+   "threw": "Error",
+   "code": null,
+   "message": "buildPagePlan: unsafe entity logical name \"account; drop\" — must match /^[A-Za-z0-9_-]+$/ (letters, digits, _ and -)"
+  },
+  "unsafeNavTarget": {
+   "threw": "Error",
+   "code": null,
+   "message": "buildPagePlan: unsafe navigatesTo targetKey \"PAGEREF_x\"\" — must match /^[A-Za-z0-9_-]+$/ (letters, digits, _ and -)"
+  },
+  "caseCollision": {
+   "threw": "Error",
+   "code": null,
+   "message": "buildPagePlan: case-insensitive page file collision — \"home.tsx\" and \"Home.tsx\" collide on a case-insensitive filesystem"
+  },
+  "implementedCollision": {
+   "threw": "Error",
+   "code": null,
+   "message": "buildPagePlan: case-insensitive page file collision — \"Home.tsx\" and \"home.tsx\" collide on a case-insensitive filesystem"
+  },
+  "implementedTraversal": {
+   "threw": "Error",
+   "code": null,
+   "message": "buildPagePlan: unsafe page file for \"home\" — \"../outside.tsx\" contains a \"..\" traversal segment"
+  },
+  "implementedAbsolute": {
+   "threw": "Error",
+   "code": null,
+   "message": "buildPagePlan: unsafe page file for \"home\" — \"C:/pages/home.tsx\" is an absolute path; page files are relative to the working directory"
+  },
+  "implementedShellName": {
+   "value": "# Genpage Plan\n\n## User Requirements\nTrack suppliers and their contracts.\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: Contoso Ops\n- Languages: English (1033) only\n- Solution: Contoso\n- Publisher Prefix: con\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Home | home | my page.jsx | The home page | mock data |\n| Next | next | next.tsx | The next page | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\nNone\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Fluent UI V9 defaults; clean, content-first layout\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Home | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n| Next | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### Home\n- **Key:** home\n- **File:** my page.jsx\n- **Purpose:** The home page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The home page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n\n### Next\n- **Key:** next\n- **File:** next.tsx\n- **Purpose:** The next page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The next page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "pinnedUnsafe": {
+   "value": "# Genpage Plan\n\n## User Requirements\nTrack suppliers and their contracts.\n\n## Working Directory\n.\n\n## Plugin Root\n${PLUGIN_ROOT}\n\n## Environment\n- URL: (supplied by /app-builder)\n- App: Contoso Ops\n- Languages: English (1033) only\n- Solution: Contoso\n- Publisher Prefix: con\n- Mode: app-builder\n\n## Pages\n| Page | Key | File | Purpose | Entities |\n|------|-----|------|---------|----------|\n| Home | home | CON.tsx | The home page | mock data |\n\n## Entity Creation Required\nNo entity creation required — all entities already exist.\n\n## Existing Entities\nNone\n\n## Connector Bindings\nNo connector bindings.\n\n## Custom API Bindings\nNo custom API bindings.\n\n## Design Preferences\n- Styling: Fluent UI V9 defaults; clean, content-first layout\n- Features: Search, sorting and filtering where the page lists records\n- Accessibility: WCAG AA (ARIA labels, keyboard navigation, semantic HTML)\n\n## Relevant Samples\n| Page | Sample | Reason |\n|------|--------|--------|\n| Home | 7-responsive-cards.tsx | Mock-data page: inline sample records, card layout |\n\n## Per-Page Specifications\n\n### Home\n- **Key:** home\n- **File:** CON.tsx\n- **Purpose:** The home page\n- **Entities:** mock data\n- **Needs caching:** false\n- **Key Features:** The home page\n- **Components:** Fluent UI V9 (unsized Regular/Filled icons only)\n- **Layout:** Responsive flexbox/grid with relative units (never 100vh/100vw)\n- **Data Binding:** Inline mock arrays\n- **Interactions:** In-page interactions only (no cross-page navigation)\n"
+  },
+  "twoImplementedCollide": {
+   "threw": "Error",
+   "code": null,
+   "message": "buildPagePlan: case-insensitive page file collision — \"p/A.tsx\" and \"p/a.tsx\" collide on a case-insensitive filesystem"
+  }
+ },
+ "helpers": {
+  "REQUIRED_PAGE_FIELDS": [
+   "File",
+   "Purpose",
+   "Entities",
+   "Needs caching",
+   "Key Features",
+   "Components",
+   "Layout",
+   "Data Binding",
+   "Interactions"
+  ],
+  "pageKey": {
+   "intent": {
+    "value": "overview"
+   },
+   "mock": {
+    "value": "about"
+   },
+   "dataSourcesNotArray": {
+    "value": "x"
+   },
+   "implemented": {
+    "value": "home"
+   },
+   "implementedPlain": {
+    "value": "home"
+   },
+   "nameOnly": {
+    "value": "Dashboard"
+   },
+   "unsafeKey": {
+    "threw": "Error",
+    "code": null,
+    "message": "buildPagePlan: unsafe page key \"../x\" — must match /^[A-Za-z0-9_-]+$/ (letters, digits, _ and -)"
+   },
+   "unsafeEntity": {
+    "value": "x"
+   },
+   "navNotArray": {
+    "value": "x"
+   },
+   "unsafeNav": {
+    "value": "x"
+   }
+  },
+  "pageFile": {
+   "intent": {
+    "value": "overview.tsx"
+   },
+   "mock": {
+    "value": "about.tsx"
+   },
+   "dataSourcesNotArray": {
+    "value": "x.tsx"
+   },
+   "implemented": {
+    "value": "pages\\sub\\..\\home.tsx"
+   },
+   "implementedPlain": {
+    "value": "home.tsx"
+   },
+   "nameOnly": {
+    "value": "Dashboard.tsx"
+   },
+   "unsafeKey": {
+    "threw": "Error",
+    "code": null,
+    "message": "buildPagePlan: unsafe page key \"../x\" — must match /^[A-Za-z0-9_-]+$/ (letters, digits, _ and -)"
+   },
+   "unsafeEntity": {
+    "value": "x.tsx"
+   },
+   "navNotArray": {
+    "value": "x.tsx"
+   },
+   "unsafeNav": {
+    "value": "x.tsx"
+   }
+  },
+  "planFile": {
+   "intent": {
+    "value": "overview.tsx"
+   },
+   "mock": {
+    "value": "about.tsx"
+   },
+   "dataSourcesNotArray": {
+    "value": "x.tsx"
+   },
+   "implemented": {
+    "value": "pages/home.tsx"
+   },
+   "implementedPlain": {
+    "value": "home.tsx"
+   },
+   "nameOnly": {
+    "value": "Dashboard.tsx"
+   },
+   "unsafeKey": {
+    "threw": "Error",
+    "code": null,
+    "message": "buildPagePlan: unsafe page key \"../x\" — must match /^[A-Za-z0-9_-]+$/ (letters, digits, _ and -)"
+   },
+   "unsafeEntity": {
+    "value": "x.tsx"
+   },
+   "navNotArray": {
+    "value": "x.tsx"
+   },
+   "unsafeNav": {
+    "value": "x.tsx"
+   }
+  },
+  "pageEntities": {
+   "intent": {
+    "value": "account, con_supplier"
+   },
+   "mock": {
+    "value": "mock data"
+   },
+   "dataSourcesNotArray": {
+    "value": "mock data"
+   },
+   "implemented": {
+    "value": "mock data"
+   },
+   "implementedPlain": {
+    "value": "mock data"
+   },
+   "nameOnly": {
+    "value": "mock data"
+   },
+   "unsafeKey": {
+    "value": "mock data"
+   },
+   "unsafeEntity": {
+    "threw": "Error",
+    "code": null,
+    "message": "buildPagePlan: unsafe entity logical name \"a b\" — must match /^[A-Za-z0-9_-]+$/ (letters, digits, _ and -)"
+   },
+   "navNotArray": {
+    "value": "mock data"
+   },
+   "unsafeNav": {
+    "value": "mock data"
+   }
+  },
+  "pageDataMode": {
+   "intent": {
+    "value": "dataverse"
+   },
+   "mock": {
+    "value": "mock"
+   },
+   "dataSourcesNotArray": {
+    "value": "mock"
+   },
+   "implemented": {
+    "value": "mock"
+   },
+   "implementedPlain": {
+    "value": "mock"
+   },
+   "nameOnly": {
+    "value": "mock"
+   },
+   "unsafeKey": {
+    "value": "mock"
+   },
+   "unsafeEntity": {
+    "threw": "Error",
+    "code": null,
+    "message": "buildPagePlan: unsafe entity logical name \"a b\" — must match /^[A-Za-z0-9_-]+$/ (letters, digits, _ and -)"
+   },
+   "navNotArray": {
+    "value": "mock"
+   },
+   "unsafeNav": {
+    "value": "mock"
+   }
+  },
+  "needsCaching": {
+   "intent": {
+    "value": true
+   },
+   "mock": {
+    "value": false
+   },
+   "dataSourcesNotArray": {
+    "value": false
+   },
+   "implemented": {
+    "value": false
+   },
+   "implementedPlain": {
+    "value": false
+   },
+   "nameOnly": {
+    "value": false
+   },
+   "unsafeKey": {
+    "value": false
+   },
+   "unsafeEntity": {
+    "threw": "Error",
+    "code": null,
+    "message": "buildPagePlan: unsafe entity logical name \"a b\" — must match /^[A-Za-z0-9_-]+$/ (letters, digits, _ and -)"
+   },
+   "navNotArray": {
+    "value": false
+   },
+   "unsafeNav": {
+    "value": false
+   }
+  },
+  "navTargets": {
+   "intent": {
+    "value": [
+     "detail"
+    ]
+   },
+   "mock": {
+    "value": []
+   },
+   "dataSourcesNotArray": {
+    "value": []
+   },
+   "implemented": {
+    "value": []
+   },
+   "implementedPlain": {
+    "value": []
+   },
+   "nameOnly": {
+    "value": []
+   },
+   "unsafeKey": {
+    "value": []
+   },
+   "unsafeEntity": {
+    "value": []
+   },
+   "navNotArray": {
+    "value": []
+   },
+   "unsafeNav": {
+    "threw": "Error",
+    "code": null,
+    "message": "buildPagePlan: unsafe navigatesTo targetKey \"y z\" — must match /^[A-Za-z0-9_-]+$/ (letters, digits, _ and -)"
+   }
+  },
+  "mdText": {
+   "plain": {
+    "value": "Plain text"
+   },
+   "nullValue": {
+    "value": ""
+   },
+   "undefinedFallback": {
+    "value": "fallback"
+   },
+   "number": {
+    "value": "0"
+   },
+   "object": {
+    "value": "[object Object]"
+   },
+   "newlines": {
+    "value": "a b c"
+   },
+   "heading": {
+    "value": "Heading text"
+   },
+   "hashToken": {
+    "value": "#0f6cbd"
+   },
+   "backticks": {
+    "value": "'''js'''"
+   },
+   "tildes": {
+    "value": "---fence"
+   },
+   "html": {
+    "value": "&lt;div&gt;&amp;amp;&lt;/div&gt;"
+   },
+   "comment": {
+    "value": "&lt;!--"
+   },
+   "pipes": {
+    "value": "a / b // c"
+   },
+   "spaces": {
+    "value": "a b"
+   },
+   "emptyFallback": {
+    "value": "fb"
+   },
+   "onlyHash": {
+    "value": "fb"
+   }
+  }
+ },
+ "files": {
+  "safe": {
+   "value": []
+  },
+  "empty": {
+   "value": [
+    {
+     "file": "",
+     "code": "empty",
+     "message": "a page has an empty file name"
+    },
+    {
+     "file": "",
+     "code": "empty",
+     "message": "a page has an empty file name"
+    },
+    {
+     "file": "",
+     "code": "empty",
+     "message": "a page has an empty file name"
+    },
+    {
+     "file": "",
+     "code": "empty",
+     "message": "a page has an empty file name"
+    }
+   ]
+  },
+  "absolute": {
+   "value": [
+    {
+     "file": "/tmp/a.tsx",
+     "code": "absolute",
+     "message": "\"/tmp/a.tsx\" is an absolute path; page files are relative to the working directory"
+    },
+    {
+     "file": "\\a.tsx",
+     "code": "absolute",
+     "message": "\"\\a.tsx\" is an absolute path; page files are relative to the working directory"
+    },
+    {
+     "file": "C:\\pages\\a.tsx",
+     "code": "absolute",
+     "message": "\"C:\\pages\\a.tsx\" is an absolute path; page files are relative to the working directory"
+    },
+    {
+     "file": "C:a.tsx",
+     "code": "absolute",
+     "message": "\"C:a.tsx\" is an absolute path; page files are relative to the working directory"
+    },
+    {
+     "file": "c:/a.tsx",
+     "code": "absolute",
+     "message": "\"c:/a.tsx\" is an absolute path; page files are relative to the working directory"
+    },
+    {
+     "file": "\\\\server\\share\\a.tsx",
+     "code": "absolute",
+     "message": "\"\\\\server\\share\\a.tsx\" is an absolute path; page files are relative to the working directory"
+    },
+    {
+     "file": "z:",
+     "code": "absolute",
+     "message": "\"z:\" is an absolute path; page files are relative to the working directory"
+    }
+   ]
+  },
+  "backslash": {
+   "value": [
+    {
+     "file": "pages\\a.tsx",
+     "code": "backslash",
+     "message": "\"pages\\a.tsx\" uses a backslash separator; use forward-slash relative paths only"
+    }
+   ]
+  },
+  "traversal": {
+   "value": [
+    {
+     "file": "../outside.tsx",
+     "code": "traversal",
+     "message": "\"../outside.tsx\" contains a \"..\" traversal segment"
+    },
+    {
+     "file": "x/../../a.tsx",
+     "code": "traversal",
+     "message": "\"x/../../a.tsx\" contains a \"..\" traversal segment"
+    },
+    {
+     "file": "x/..",
+     "code": "traversal",
+     "message": "\"x/..\" contains a \"..\" traversal segment"
+    },
+    {
+     "file": "..",
+     "code": "traversal",
+     "message": "\"..\" contains a \"..\" traversal segment"
+    }
+   ]
+  },
+  "unportable": {
+   "value": [
+    {
+     "file": "CON.tsx",
+     "code": "unportable",
+     "message": "\"CON.tsx\" has a Windows device name in \"CON.tsx\", which Windows cannot store as a file name"
+    },
+    {
+     "file": "com¹.tsx",
+     "code": "unportable",
+     "message": "\"com¹.tsx\" has a Windows device name in \"com¹.tsx\", which Windows cannot store as a file name"
+    },
+    {
+     "file": "lpt9.json.tsx",
+     "code": "unportable",
+     "message": "\"lpt9.json.tsx\" has a Windows device name in \"lpt9.json.tsx\", which Windows cannot store as a file name"
+    },
+    {
+     "file": "page:alt.tsx",
+     "code": "unportable",
+     "message": "\"page:alt.tsx\" has a character Windows reserves in \"page:alt.tsx\", which Windows cannot store as a file name"
+    },
+    {
+     "file": "x./a.tsx",
+     "code": "unportable",
+     "message": "\"x./a.tsx\" has a trailing dot or space in \"x.\", which Windows cannot store as a file name"
+    },
+    {
+     "file": "a .tsx",
+     "code": "shell",
+     "message": "\"a .tsx\" has a space in \"a .tsx\", which a shell command line would expand or split on; page file names use letters, digits, \".\", \"-\" and \"_\" only"
+    },
+    {
+     "file": "a?.tsx",
+     "code": "unportable",
+     "message": "\"a?.tsx\" has a character Windows reserves in \"a?.tsx\", which Windows cannot store as a file name"
+    },
+    {
+     "file": "a\u0007.tsx",
+     "code": "unportable",
+     "message": "\"a\u0007.tsx\" has a character Windows reserves in \"a\u0007.tsx\", which Windows cannot store as a file name"
+    },
+    {
+     "file": "REPORT~1.tsx",
+     "code": "unportable",
+     "message": "\"REPORT~1.tsx\" has a Windows short-name form (`~1`) in \"REPORT~1.tsx\", which on Windows can be the short name of another file"
+    },
+    {
+     "file": "pages/nul/a.tsx",
+     "code": "unportable",
+     "message": "\"pages/nul/a.tsx\" has a Windows device name in \"nul\", which Windows cannot store as a file name"
+    }
+   ]
+  },
+  "shell": {
+   "value": [
+    {
+     "file": "$(x).tsx",
+     "code": "shell",
+     "message": "\"$(x).tsx\" has \"$\" in \"$(x).tsx\", which a shell command line would expand or split on; page file names use letters, digits, \".\", \"-\" and \"_\" only"
+    },
+    {
+     "file": "a;b.tsx",
+     "code": "shell",
+     "message": "\"a;b.tsx\" has \";\" in \"a;b.tsx\", which a shell command line would expand or split on; page file names use letters, digits, \".\", \"-\" and \"_\" only"
+    },
+    {
+     "file": "my page.tsx",
+     "code": "shell",
+     "message": "\"my page.tsx\" has a space in \"my page.tsx\", which a shell command line would expand or split on; page file names use letters, digits, \".\", \"-\" and \"_\" only"
+    },
+    {
+     "file": "a’b.tsx",
+     "code": "shell",
+     "message": "\"a’b.tsx\" has \"’\" in \"a’b.tsx\", which a shell command line would expand or split on; page file names use letters, digits, \".\", \"-\" and \"_\" only"
+    },
+    {
+     "file": "a–b.tsx",
+     "code": "shell",
+     "message": "\"a–b.tsx\" has \"–\" in \"a–b.tsx\", which a shell command line would expand or split on; page file names use letters, digits, \".\", \"-\" and \"_\" only"
+    },
+    {
+     "file": "a+b.tsx",
+     "code": "shell",
+     "message": "\"a+b.tsx\" has \"+\" in \"a+b.tsx\", which a shell command line would expand or split on; page file names use letters, digits, \".\", \"-\" and \"_\" only"
+    }
+   ]
+  },
+  "extension": {
+   "value": [
+    {
+     "file": "package.json",
+     "code": "extension",
+     "message": "\"package.json\" is not a .tsx page file; the plan's File column names pages only"
+    },
+    {
+     "file": "RuntimeTypes.ts",
+     "code": "extension",
+     "message": "\"RuntimeTypes.ts\" is not a .tsx page file; the plan's File column names pages only"
+    },
+    {
+     "file": ".tsx",
+     "code": "extension",
+     "message": "\".tsx\" is not a .tsx page file; the plan's File column names pages only"
+    },
+    {
+     "file": "pages/.tsx",
+     "code": "extension",
+     "message": "\"pages/.tsx\" is not a .tsx page file; the plan's File column names pages only"
+    },
+    {
+     "file": "a.tsx.bak",
+     "code": "extension",
+     "message": "\"a.tsx.bak\" is not a .tsx page file; the plan's File column names pages only"
+    }
+   ]
+  },
+  "collision": {
+   "value": [
+    {
+     "file": "page.tsx",
+     "code": "collision",
+     "message": "\"Page.tsx\" and \"page.tsx\" collide on a case-insensitive filesystem"
+    },
+    {
+     "file": "PAGE.tsx",
+     "code": "collision",
+     "message": "\"Page.tsx\" and \"PAGE.tsx\" collide on a case-insensitive filesystem"
+    },
+    {
+     "file": "./page.tsx",
+     "code": "collision",
+     "message": "\"Page.tsx\" and \"./page.tsx\" collide on a case-insensitive filesystem"
+    },
+    {
+     "file": "a/b.tsx",
+     "code": "collision",
+     "message": "\"a/./b.tsx\" and \"a/b.tsx\" collide on a case-insensitive filesystem"
+    },
+    {
+     "file": "a//b.tsx",
+     "code": "collision",
+     "message": "\"a/./b.tsx\" and \"a//b.tsx\" collide on a case-insensitive filesystem"
+    }
+   ]
+  },
+  "unicodeCollision": {
+   "value": [
+    {
+     "file": "café.tsx",
+     "code": "collision",
+     "message": "\"café.tsx\" and \"café.tsx\" collide on a case-insensitive filesystem"
+    },
+    {
+     "file": "CAFÉ.tsx",
+     "code": "collision",
+     "message": "\"café.tsx\" and \"CAFÉ.tsx\" collide on a case-insensitive filesystem"
+    }
+   ]
+  },
+  "firstProblemOnly": {
+   "value": [
+    {
+     "file": "C:../a b.json",
+     "code": "absolute",
+     "message": "\"C:../a b.json\" is an absolute path; page files are relative to the working directory"
+    }
+   ]
+  },
+  "trimmed": {
+   "value": [
+    {
+     "file": "a.tsx",
+     "code": "collision",
+     "message": "\"a.tsx\" and \"a.tsx\" collide on a case-insensitive filesystem"
+    }
+   ]
+  },
+  "notStrings": {
+   "value": [
+    {
+     "file": "7",
+     "code": "extension",
+     "message": "\"7\" is not a .tsx page file; the plan's File column names pages only"
+    },
+    {
+     "file": "true",
+     "code": "extension",
+     "message": "\"true\" is not a .tsx page file; the plan's File column names pages only"
+    }
+   ]
+  },
+  "filesNull": {
+   "value": []
+  },
+  "builtLexicalOnly": {
+   "value": [
+    {
+     "file": "pages\\home.tsx",
+     "code": "backslash",
+     "message": "\"pages\\home.tsx\" uses a backslash separator; use forward-slash relative paths only"
+    },
+    {
+     "file": "../x.tsx",
+     "code": "traversal",
+     "message": "\"../x.tsx\" contains a \"..\" traversal segment"
+    },
+    {
+     "file": "",
+     "code": "empty",
+     "message": "a page has an empty file name"
+    }
+   ]
+  },
+  "builtCollide": {
+   "value": [
+    {
+     "file": "pages/./Home.tsx",
+     "code": "collision",
+     "message": "\"pages/home.tsx\" and \"pages/./Home.tsx\" collide on a case-insensitive filesystem"
+    },
+    {
+     "file": "Home.jsx",
+     "code": "extension",
+     "message": "\"Home.jsx\" is not a .tsx page file; the plan's File column names pages only"
+    },
+    {
+     "file": "pages/HOME.tsx",
+     "code": "collision",
+     "message": "\"pages/home.tsx\" and \"pages/HOME.tsx\" collide on a case-insensitive filesystem"
+    }
+   ]
+  },
+  "builtOnly": {
+   "value": [
+    {
+     "file": "A.tsx",
+     "code": "collision",
+     "message": "\"a.tsx\" and \"A.tsx\" collide on a case-insensitive filesystem"
+    }
+   ]
+  },
+  "builtNull": {
+   "value": []
+  },
+  "optsUndefined": {
+   "value": [
+    {
+     "file": "A.tsx",
+     "code": "collision",
+     "message": "\"a.tsx\" and \"A.tsx\" collide on a case-insensitive filesystem"
+    }
+   ]
+  }
+ }
+}
