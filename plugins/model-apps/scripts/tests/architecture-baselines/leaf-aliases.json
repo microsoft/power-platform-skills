@@ -87,6 +87,7 @@
       "scripts/lib/typescript-views.js <- scripts/host/download-read.js :: loadVendoredParser": 1,
       "scripts/lib/typescript-views.js <- scripts/host/download-read.js :: parserCheckEnabled": 1,
       "scripts/lib/typescript-views.js <- scripts/lib/page-structure.js :: guessedPageViews": 1,
+      "scripts/lib/typescript-views.js <- scripts/lib/sdk-build.js :: guessedPageViews": 1,
       "scripts/lib/zip-read.js <- scripts/lib/translation-labels.js :: ZLIB_CODEC": 1
     }
   }
