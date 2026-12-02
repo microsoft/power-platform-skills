@@ -76,8 +76,8 @@ const CALL_SITES = [
   },
   { script: SETTINGS_RUN, fn: 'importThroughPac', lines: ['fromPac: async (refusal) => deps.importThroughPac(request, sanitize, refusal),'] },
   // In the host each is called once: by the port member of the same name, which binds the host's own deps.
-  { script: SETTINGS_HOST, fn: 'templateThroughPac', lines: ["templateThroughPac: (source, refusal) => templateThroughPac(source.packageBase64 === undefined ? { packagePath: source.packagePath } : { packageBytes: Buffer.from(source.packageBase64, 'base64') }, refusal, deps),"] },
-  { script: SETTINGS_HOST, fn: 'importThroughPac', lines: ['importThroughPac: (request, sanitize, refusal) => importThroughPac(request, sanitize, refusal, deps),'] },
+  { script: SETTINGS_HOST, fn: 'templateThroughPac', lines: ["templateThroughPac: (source, refusal) => templateThroughPac(source.packageBase64 === undefined ? { packagePath: source.packagePath } : { packageBytes: Buffer.from(source.packageBase64, 'base64') }, refusal, seams()),"] },
+  { script: SETTINGS_HOST, fn: 'importThroughPac', lines: ['importThroughPac: (request, sanitize, refusal) => importThroughPac(request, sanitize, refusal, seams()),'] },
 ];
 const PAC_STARTS = [
   { script: 'list-connections.js', pattern: /\bspawnResultTree\s*\(\s*['"`]pac['"`]/, holders: ['listConnectionsWithPac'] },
