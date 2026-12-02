@@ -50,7 +50,7 @@ const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { standaloneClient } = require('./host/standalone-read.js');
 const { readTranslationLabels, isTranslationExport } = require('./lib/translation-labels.js');
-const { lazyFunctions } = require('./lib/lazy-functions.js'); const { verifySpec } = lazyFunctions(() => require('./lib/verify-spec.js'));
+const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { verifySpec } = lazyFunctions(() => require('./lib/verify-spec.js'));
 const { readBaseline } = lazyFunctions(() => require('./lib/deployed-baseline.js'));
 const { readVerifyManifest, readLiveForm } = lazyFunctions(() => require('./lib/declared-form-io.js'));
 const { readLiveDashboard } = lazyFunctions(() => require('./lib/declared-dashboard-io.js'));

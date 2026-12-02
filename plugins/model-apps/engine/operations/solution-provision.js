@@ -11,10 +11,7 @@
 // reads only), each naming its input field as a finding — what the safe envelope keeps of an INVALID_INPUT, whose text it drops.
 // A failed request is the thrown error, which the dispatcher reports as OPERATION_FAILED with its text.
 const { R } = require('../contract/result-schema.js');
-const uniqueNameProblem = (...args) => require('../features/solution/provision.js').uniqueNameProblem(...args);
-const findPublisher = (...args) => require('../features/solution/provision.js').findPublisher(...args);
-const noPublisher = (...args) => require('../features/solution/provision.js').noPublisher(...args);
-const solutionRequest = (...args) => require('../features/solution/provision.js').solutionRequest(...args);
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { uniqueNameProblem, findPublisher, noPublisher, solutionRequest } = lazyFunctions(() => require('../features/solution/provision.js'));
 
 module.exports = {
   id: 'solution.provision',

@@ -12,7 +12,7 @@
 // command line prints the reader's own code and words) — never an empty listing.
 const { R } = require('../contract/result-schema.js');
 const { BARS, listCommands } = require('../features/commands/command-list.js');
-const createCommandStateTransport = (...args) => require('../features/commands/command-state-transport.js').createCommandStateTransport(...args);
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { createCommandStateTransport } = lazyFunctions(() => require('../features/commands/command-state-transport.js'));
 const { TABLE_NAME } = require('../managed/app-components.js');
 
 module.exports = {

@@ -14,10 +14,10 @@
 const { R } = require('../contract/result-schema.js');
 const { APP_ACCESS_STATES } = require('../contract/result-registries.js');
 const { migrateAppSpec, validateAppSpec } = require('../contract/app-spec.js');
-const renderAppPreview = (...args) => require('../features/app/preview.js').renderAppPreview(...args);
-const renderForms = (...args) => require('../features/forms/preview.js').renderForms(...args);
-const renderAppSpecDoc = (...args) => require('../features/app/spec-doc.js').renderAppSpecDoc(...args);
-const designGaps = (...args) => require('../features/app/design-gaps.js').designGaps(...args);
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { renderAppPreview } = lazyFunctions(() => require('../features/app/preview.js'));
+const { renderForms } = lazyFunctions(() => require('../features/forms/preview.js'));
+const { renderAppSpecDoc } = lazyFunctions(() => require('../features/app/spec-doc.js'));
+const { designGaps } = lazyFunctions(() => require('../features/app/design-gaps.js'));
 
 const VIEWS = Object.freeze(['app', 'form', 'doc']);
 

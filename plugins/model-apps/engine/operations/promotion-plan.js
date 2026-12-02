@@ -14,7 +14,7 @@
 // any read. A file it cannot read, and an input the planner refuses, is INVALID_INPUT in the plugin's own words (the thrown error is
 // the cause, kept under 'full' only, so the command line prints what it always printed).
 const { R } = require('../contract/result-schema.js');
-const planAppPromotion = (...args) => require('../read/promotion-plan.js').planAppPromotion(...args);
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { planAppPromotion } = lazyFunctions(() => require('../read/promotion-plan.js'));
 const { publicError } = require('../support/readonly-operations.js');
 
 const INPUT_INVALID = 'PROMOTION_PLAN_INPUT_INVALID';

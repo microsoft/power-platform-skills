@@ -6,7 +6,7 @@
 // CAPABILITY_UNAVAILABLE naming the port before any read. A failed scan is the thrown error (OPERATION_FAILED, kept whole under full
 // diagnostics, so the command line prints the backend's own code and the apps it could not read).
 const { R } = require('../contract/result-schema.js');
-const checkPageShared = (...args) => require('../features/app/page-shared-check.js').checkPageShared(...args);
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { checkPageShared } = lazyFunctions(() => require('../features/app/page-shared-check.js'));
 // The id rule the command line holds its flags to: a hosted caller's ids are held to the same one before anything is read.
 const { GUID_RE } = require('../read/genpage-view.js');
 

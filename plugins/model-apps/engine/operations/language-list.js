@@ -11,7 +11,7 @@
 // read, or an answer that is no list of languages (ENVIRONMENT_LANGUAGES_UNREADABLE), is the thrown error, reported as
 // OPERATION_FAILED and kept whole under full diagnostics, so the command line prints its own words and code.
 const { R } = require('../contract/result-schema.js');
-const describeEnvironmentLanguages = (...args) => require('../support/lcid-cultures.js').describeEnvironmentLanguages(...args);
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { describeEnvironmentLanguages } = lazyFunctions(() => require('../support/lcid-cultures.js'));
 
 module.exports = {
   id: 'language.list',

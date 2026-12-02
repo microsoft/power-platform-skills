@@ -21,11 +21,10 @@ const { TEARDOWN_PHASES } = require('../contract/result-registries.js');
 const { migrateAppSpec, validateAppSpec } = require('../contract/app-spec.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
 const { configurationTeardownNotes } = require('../contract/configuration-artifacts.js');
-const fieldSecurityTeardownNotes = (...args) => require('../contract/field-security-notes.js').fieldSecurityTeardownNotes(...args);
-const pageNamesOf = (...args) => require('../teardown/page-readers.js').pageNamesOf(...args);
-const createPageReaders = (...args) => require('../teardown/page-readers.js').createPageReaders(...args);
-const previewTeardown = (...args) => require('../teardown/preview.js').previewTeardown(...args);
-const guardedFlags = (...args) => require('../teardown/run-guard.js').guardedFlags(...args);
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { fieldSecurityTeardownNotes } = lazyFunctions(() => require('../contract/field-security-notes.js'));
+const { pageNamesOf, createPageReaders } = lazyFunctions(() => require('../teardown/page-readers.js'));
+const { previewTeardown } = lazyFunctions(() => require('../teardown/preview.js'));
+const { guardedFlags } = lazyFunctions(() => require('../teardown/run-guard.js'));
 
 module.exports = {
   id: 'app.teardown.plan',

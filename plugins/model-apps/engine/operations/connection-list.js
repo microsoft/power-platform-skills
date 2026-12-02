@@ -12,8 +12,7 @@
 // hands it in (a hosted host binds its own, compare-text.js's code-unit order for one). A failed read is the thrown error with its code (and, for a pac that failed, the reason pac was asked),
 // reported as OPERATION_FAILED and kept whole under full diagnostics, so the command line prints its own words.
 const { R } = require('../contract/result-schema.js');
-const sortReadyToBindFirst = (...args) => require('../features/app/connection-list.js').sortReadyToBindFirst(...args);
-const referenceRows = (...args) => require('../features/app/connection-list.js').referenceRows(...args);
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { sortReadyToBindFirst, referenceRows } = lazyFunctions(() => require('../features/app/connection-list.js'));
 
 module.exports = {
   id: 'connection.list',

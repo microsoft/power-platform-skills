@@ -18,7 +18,7 @@
 //   closing summary says so in one line.
 const fs = require('node:fs');
 const path = require('node:path');
-const { lazyFunctions } = require('./lib/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, usablePluginVersion, comparablePluginVersion } = lazyFunctions(() => require('./lib/app-spec.js'));
+const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, usablePluginVersion, comparablePluginVersion } = lazyFunctions(() => require('./lib/app-spec.js'));
 const { runTeardown } = lazyFunctions(() => require('./lib/sdk-teardown.js'));
 const { checkWorkspaceClearable } = require('./lib/workspace-paths.js');
 const { processSocket } = require('./host/node-transport.js');
@@ -83,7 +83,7 @@ function sdkOver(env, client, keep) {
 }
 
 // The --clear-workspace step (engine/teardown/apply-end.js), with the entry's own collaborators.
-const CLEAR_PARTS = Object.freeze({ snapStore, assertTeardownClear, checkWorkspaceClearable, checkPageOwnershipClearable, assertDashboardRecordsClear: (...args) => require('./lib/dashboard-create-journal.js').assertDashboardRecordsClear(...args), assertOrdinaryViewsClear: (dir) => require('./lib/ordinary-view-continuation.js').assertClear(dir) });
+const CLEAR_PARTS = Object.freeze({ snapStore, assertTeardownClear, checkWorkspaceClearable, checkPageOwnershipClearable, assertDashboardRecordsClear: lazyFunctions(() => require('./lib/dashboard-create-journal.js')).assertDashboardRecordsClear, assertOrdinaryViewsClear: (dir) => require('./lib/ordinary-view-continuation.js').assertClear(dir) });
 
 // --apply runs on the engine route over the process socket (host/node-transport.js processSocket: Node's global https agent, so
 // keep-alive, the shared pool and the proxy settings are as before); a preview ignores it.

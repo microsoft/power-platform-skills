@@ -158,7 +158,7 @@ const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { lazyFunctions } = require('./lib/lazy-functions.js'); const { pushFailed } = lazyFunctions(() => require('./lib/entity-provision.js'));
+const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { pushFailed } = lazyFunctions(() => require('./lib/entity-provision.js'));
 const { collectionRows, currentLayerRow, savedPageRows } = require('../engine/managed/app-components.js');
 const { isRestrictedSolution } = require('../engine/managed/system-solutions.js');
 const { readTargetSolution, readPageComponentType, pageComponent } = require('../engine/features/pages/solution.js');

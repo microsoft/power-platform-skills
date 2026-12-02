@@ -24,7 +24,7 @@
 // environment) is reported in the document and in `warnings` as "not checked", and the command still writes it and exits 0.
 
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const designGaps = (...args) => require('../engine/features/app/design-gaps.js').designGaps(...args);
+const { lazyExport } = require('../engine/support/lazy-functions.js');
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { appRolesOf } = require('../engine/features/app/app-roles.js');
@@ -112,4 +112,4 @@ async function main() {
 
 if (require.main === module) main().catch((err) => emitResult(false, err instanceof Error ? err : new Error(String(err))));
 
-module.exports = { main, designGaps, discoverAppAccess };
+module.exports = { main, designGaps: undefined, discoverAppAccess }; lazyExport(module.exports, 'designGaps', () => require('../engine/features/app/design-gaps.js').designGaps);
