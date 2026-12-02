@@ -95,7 +95,7 @@ const ROW_FAMILIES = Object.freeze(['environmentVariable', 'connectionReference'
 
 const ROW_PROOF_SCHEMA = 'configuration-rows-v1';
 
-// The binding kind of each family's root record. It is the kind the create catalog (lib/creates-catalog.js) hands a
+// The binding kind of each family's root record. It is the kind the create catalog (contract/creates-catalog.js) hands a
 // feature, so a feature records its root under the same spelling it was given: a business rule's group family is the
 // short `rule`, but its root is a `business-rule` binding, never a `rule` one.
 const ROOT_KIND = Object.freeze({

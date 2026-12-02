@@ -7220,7 +7220,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   a record it cannot write and read back stops with "Do not rerun or reset this workspace"), and the maker's next build reads
   that one path before a name hit or a mint: an unchanged definition and kept draft are sent once more through the SDK's prepared
   push at the same id (absent: created; there: its 412 and exact judge); a clean synced copy at that id is instead confirmed by
-  reads alone (`lib/ordinary-view-proof.js`: the SDK's create judge over a private in-memory draft, never a write), and anything
+  reads alone (`engine/features/views/ordinary-view-proof.js`: the SDK's create judge over a private in-memory draft, never a write), and anything
   else stops with the id. The record then turns `proved` (a confirmation it cannot save stops, and the next build checks the id
   by reads); a later build retires it only on a name hit at that id or two genuine "Does Not Exist" answers (saved, unpublished-inclusive, and
   published layers), then takes the fresh-create path. `--clear-workspace` clears past `proved` silently and keeps a workspace that

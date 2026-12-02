@@ -2,8 +2,7 @@
 // engine/support/sdk-errors.js (the `sdkErrors` port over the host's SDK core): every way the host's class cannot be had or used is
 // the one typed refusal a core without the class gets (a TypeError whose code is PORT_MISSING, naming core.SdkError), with the
 // host's own exception as its cause; never a stray TypeError or the host's raw Error, which a caller classifying a failure would
-// read as the failure it is classifying. The Node binding's own refusal of a missing loader is held in scripts/tests/host-node-conformance.test.js
-// (an engine test may not reach a Node host adapter).
+// read as the failure it is classifying. The port over the vendored bundle itself is held in scripts/tests/host-node-conformance.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { sdkErrorsOf } = require('../support/sdk-errors.js');

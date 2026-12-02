@@ -21,10 +21,6 @@ test('under Node the veto decides every row as the golden recorded', async () =>
   assert.equal(text(await nodeVectors()), readGoldenText(GOLDEN));
 });
 
-test('the library path binds the engine\'s veto: the same function', () => {
-  assert.equal(require('../lib/final-outcome-veto.js').vetoFinalPushes, require('../../engine/managed/final-outcome-veto.js').vetoFinalPushes);
-});
-
 test('in a hosted realm the veto decides every row as under Node, and reaches for nothing the hosting worker lacks', async () => {
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
