@@ -10,8 +10,8 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 49 | ~15,100 |
-| Library | `scripts/lib/**` | 191 | ~58,900 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 487 | ~106,400 |
+| Library | `scripts/lib/**` | 188 | ~57,800 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 490 | ~107,400 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
 
@@ -33,7 +33,7 @@ orchestration still lives in entry scripts rather than in the library.
 | Previews and document rendering | 0 | ~0 |
 | CLI, process and host plumbing | 7 | ~1,400 |
 | Telemetry (scripts/lib/telemetry/, a copy of the repository's shared library plus routing) | 19 | ~2,300 |
-| Not yet classified | 57 | ~11,400 |
+| Not yet classified | 54 | ~10,300 |
 
 Buckets are assigned by module name in the generator; a module that matches none is listed as not yet
 classified.
@@ -44,7 +44,7 @@ classified.
 |---|---:|---:|---:|
 | `(root files: the facade)` | top | 13 | ~2,500 |
 | `engine/operations/` | 7 | 27 | ~2,700 |
-| `engine/build/` | 6 | 41 | ~8,500 |
+| `engine/build/` | 6 | 44 | ~9,500 |
 | `engine/data/` | 6 | 1 | ~630 |
 | `engine/read/` | 6 | 22 | ~5,300 |
 | `engine/teardown/` | 6 | 14 | ~3,700 |
