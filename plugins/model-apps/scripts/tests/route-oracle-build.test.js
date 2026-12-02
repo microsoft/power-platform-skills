@@ -514,9 +514,14 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   // The ordinary receipt rewrite is not the declared update, and the icon's create is not the declared create.
   assert.throws(() => proveMarker({ ...marker('web-resource.ordinary.receipt-update'), scenario: 'build/web-resource-declared-update' }), /0 witnessed sends/);
   assert.throws(() => proveMarker({ ...marker('web-resource.declared.create'), count: 2 }), /1 witnessed sends/);
-  // An anonymous frame is matched by its file alone: another file's anonymous frame is not the declared create's.
+  // An anonymous frame is matched by its file, never by its empty name alone: the create's stack holds anonymous frames of other
+  // files (engine/managed/create.js, engine/contract/declared-reconcile.js), but none of web-resource-content.js, so naming that
+  // file's anonymous frame after the producer's witnesses nothing. Another file's anonymous frame in the producer's place is refused
+  // before any send is counted.
   const declaredCreate = marker('web-resource.declared.create');
-  assert.throws(() => proveMarker({ ...declaredCreate, witness: { scope: { ...declaredCreate.witness.scope, by: ['engine/build/writer/web-resource-writes.js#'] } } }), /0 witnessed sends/);
+  const anonymousBy = (by) => ({ ...declaredCreate, witness: { scope: { ...declaredCreate.witness.scope, by } } });
+  assert.throws(() => proveMarker(anonymousBy([declaredCreate.witness.scope.by[0], 'engine/features/web-resources/web-resource-content.js#'])), /0 witnessed sends/);
+  assert.throws(() => proveMarker(anonymousBy(['engine/build/writer/web-resource-writes.js#'])), /the witness is in engine\/build\/writer\/web-resource-writes\.js, not the producer/);
   // The form edit is the update branch, not the create.
   const formEdit = marker('form.declared.layout-edit');
   assert.throws(() => proveMarker({ ...formEdit, witness: { scope: { ...formEdit.witness.scope, by: ['scripts/lib/form-layout-reconcile.js#sendCreate'] } } }), /0 witnessed sends/);
