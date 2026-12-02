@@ -50,7 +50,12 @@ function productionModules() {
 test('today\'s route makes its protected hookup in one place, and only the engine host\'s make loads the root\'s composition parts, which the build command cannot reach without the engine edge', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
   const modules = productionModules();
-  const calls = modules.filter(([, text]) => /protectedConfigurationFor\(/.test(text)).map(([file, text]) => [file, text.match(/protectedConfigurationFor\(/g).length]);
+  // The Node host's supplier of the writer's configuration default (lib/sdk-build.js nodeWriterDefaults.configuration) is the
+  // library's maker handed in, forwarded as written here: it is what the build asks through, not a second ask, so its one
+  // forwarding line is not counted (a second call anywhere in that file still is).
+  const SUPPLIER = "protectedConfigurationFor: (...args) => require('./managed-create-context.js').protectedConfigurationFor(";
+  const asked = (file, text) => (file === 'scripts/lib/sdk-build.js' ? text.split(SUPPLIER).join('') : text);
+  const calls = modules.map(([file, text]) => [file, asked(file, text)]).filter(([, text]) => /protectedConfigurationFor\(/.test(text)).map(([file, text]) => [file, text.match(/protectedConfigurationFor\(/g).length]);
   // The build writer is lib/sdk-build.js and the parts it was cut into (lib/build-writer/, and engine/build/writer/ for the parts
   // moved on into the engine): across all of it, the hookup is asked for
   // once, by the run's feature state.

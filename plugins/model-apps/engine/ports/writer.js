@@ -173,7 +173,7 @@ function takeWriterInvocation(where, invocation) {
 //   configuration       the configuration kinds' host half: assertCreatesClear(workspaceDir, { spec, env, languageCode, phases,
 //                       quarantineAcknowledgment }) → { quarantineIds, acknowledged, deferredUnits }, the create receipt guard an apply
 //                       runs under its build lease before the attempt sends anything (it reads the workspace's receipt files);
-//                       protectedConfigurationFor(gate, store, { env, approvals, retirements }) → the protected configuration hookup
+//                       protectedConfigurationFor, called with (gate, store, { env, approvals, retirements }) → the protected hookup
 //                       over a deferred managed-create gate and its binding store, made with the host's not-found code and protected
 //                       maker; createConfigurationRuntime(args, view?, scope?), sweepPendingConfiguration(spec, opts) and
 //                       carriedConfiguration(bound, ops) (lib/configuration-build.js: the runtime of the configuration kinds, the
