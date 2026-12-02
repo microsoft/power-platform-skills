@@ -10,9 +10,9 @@ const crypto = require('node:crypto');
 const vm = require('node:vm');
 const { loadBare } = require('./helpers/bare-vm.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
-const { dataverseOrigin } = require('../../scripts/lib/dataverse-origin.js');
-const S = require('../../scripts/tests/helpers/request-scope-scenarios.js');
-const { D_KIT, publishOf } = require('../../scripts/tests/helpers/gate-pairs-dispatch.js');
+const { dataverseOrigin } = require('../contract/dataverse-origin.js');
+const S = require('./helpers/scope-fixtures.js');
+const { D_KIT, publishOf } = require('./helpers/dispatch-fixtures.js');
 const { createPublicationBarrier } = require('../../scripts/lib/publication-barrier.js');
 
 const ENTRIES = {

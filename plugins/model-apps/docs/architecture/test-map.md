@@ -21,10 +21,10 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 47 | 10 | 4 | 1 | 7 | 69 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
-| gates | 15 | 1 | 1 | 1 | 9 | 27 |
+| gates | 17 | 1 | 1 | 2 | 9 | 30 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
-| hosts | 51 | 2 | 6 | 3 | 12 | 74 |
-| support | 20 | 4 | 2 | 0 | 3 | 29 |
+| hosts | 52 | 2 | 6 | 3 | 12 | 75 |
+| support | 21 | 4 | 2 | 0 | 3 | 30 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
 
 ## By area
@@ -454,10 +454,11 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - unit
   - behaviour
     - `engine/tests/gate-claim-ownership.test.js`
+    - `engine/tests/gate-create-run.test.js`
     - `engine/tests/gate-dispatch.test.js`
-    - `engine/tests/gate-managed-create.test.js`
     - `engine/tests/gate-run.test.js`
     - `engine/tests/scope-lineage.test.js`
+    - `scripts/tests/gate-managed-create.test.js`
     - `scripts/tests/run-scope-ambient-gates.test.js`
     - `scripts/tests/workflow-effect-batch-reading.test.js`
     - `scripts/tests/workflow-effect-late-412.test.js`
@@ -465,12 +466,14 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/workflow-refused-effect-compat.test.js`
   - pin
     - `engine/tests/hand-off-order.test.js`
+    - `scripts/tests/hand-off-order-managed-create.test.js`
 - root
   - behaviour
     - `engine/tests/combined-seven.test.js`
     - `engine/tests/decided-dispatch.test.js`
     - `engine/tests/teardown-root.test.js`
     - `engine/tests/write-root.test.js`
+    - `scripts/tests/combined-seven-managed.test.js`
     - `scripts/tests/gate-replay.test.js`
   - guard
     - `scripts/tests/read-only-surface.test.js`
@@ -551,6 +554,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/session-root.test.js`
     - `engine/tests/strict-sdk.test.js`
     - `engine/tests/strict-sessions.test.js`
+    - `engine/tests/worker-globals-conformance.test.js`
     - `scripts/tests/build-write-root.test.js`
     - `scripts/tests/engine-auth-isolation.test.js`
     - `scripts/tests/engine-route-parts.test.js`
@@ -579,6 +583,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - unit
   - behaviour
     - `engine/tests/port-conformance.test.js`
+    - `engine/tests/required-ports-revoked.test.js`
     - `engine/tests/row-store-semantics.test.js`
     - `engine/tests/strict-web-api.test.js`
     - `engine/tests/support-base64.test.js`

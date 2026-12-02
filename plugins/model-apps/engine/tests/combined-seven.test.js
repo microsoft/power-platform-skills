@@ -1,5 +1,5 @@
 'use strict'; // @test area=gates layer=root kind=behaviour
-// The seven write facets TOGETHER through the write root (engine/gates/write-root.js), in the strict bundle: the root and the
+// The write facets TOGETHER through the write root (engine/gates/write-root.js), in the strict bundle: the root and the
 // request scope module bundled by the engine's own bundler into ONE bundle (one copy of every module, as in the host's), the
 // bundle scanned with no finding allowed, and evaluated in a strict realm of mode 'throw' (helpers/strict-realm.js) — every
 // ambient lookup refused — whose only reach to the host is the bridge (helpers/realm-bridge.js). The host's pieces cross it:
@@ -10,16 +10,20 @@
 // The realm's denial is checked before anything runs in it: a canary's read of a host global and of the clock must be
 // refused and recorded, and they stay the realm's only record (a realm with its denial switched off fails every test).
 //
-// Built here: configuration (the root's command), a workflow effect nested beneath it, a theme read, a create run's pin and
-// push, a managed create set, a dashboard receipt and a publish permit in one run on the Dataverse audience, with the compat
-// audience beside it; two runs with equal ids over isolated stores and barriers, one barrier holding the table back — the
-// held run's publish withheld, the other's sent (and, as the control, one shared barrier holding both back); a ticket lifted
-// from one run refused by the other, both ways; nested and sibling scopes, a sibling's row refused before the scope's own
-// effect is spent; a $batch — malformed, a duplicate, missing or non-numeric Content-ID and a wrong inner If-Match refused
-// whole with no row sealed, and a reads-only batch counted as ONE outer POST by an attempt window; normal, failed, cancelled
-// and closed at the port's wait, at a managed create set's seal (the store's own seal held) and at the receipt's answer note
-// (and closed while that note is held); the receipt saved before its answer is delivered; a late success and a late 412 for
-// the original attempt kept as evidence. Codes and the exact bytes sent are asserted, not statuses alone.
+// Built here: two runs with equal ids over isolated stores and barriers, one barrier holding the table back — the held run's
+// publish withheld, the other's sent (and, as the control, one shared barrier holding both back); a ticket lifted from one run
+// refused by the other, both ways; nested and sibling scopes, a sibling's row refused before the scope's own effect is spent;
+// a reads-only batch counted as ONE outer POST by an attempt window; normal, failed, cancelled and closed at the port's wait
+// and at the receipt's answer note (and closed while that note is held); the receipt saved before its answer is delivered; a
+// late success and a late 412 for the original attempt kept as evidence. Codes and the exact bytes sent are asserted, not
+// statuses alone.
+//
+// Built beside the managed binding store and the library's content kit of a managed create set, until both have engine
+// homes (scripts/tests/combined-seven-managed.test.js, on this file's root, helpers/combined-root.js): all seven facets in one
+// run — configuration (the root's command), a workflow effect nested beneath it, a theme read, a create run's pin and push, a
+// managed create set, a dashboard receipt and a publish permit on the Dataverse audience, with the compat audience beside
+// them; a managed create set's $batch — malformed, a duplicate, missing or non-numeric Content-ID and a wrong inner If-Match
+// refused whole with no row sealed; and the wait at a managed create set's seal (the store's own seal held).
 //
 // OPTIONS: no role of the root admits it and no client of the root has a method that sends it, so it cannot reach a counter
 // through the root; that is pinned at the root (write-root.test.js, every role's rule refuses it) and below it, where the
@@ -32,210 +36,24 @@
 //   - the receipt's dispatch note (noteDashboardCreateDispatch): gate-dispatch.test.js (a rejected note);
 //   - a workflow effect's dispatching mark (the effect store's): gate-run.test.js, below the root;
 //   - a managed completion effect's seal (markRowEffectDispatch) and a held seal rechecked at the hand-off:
-//     gate-managed-create.test.js, below the root;
-//   - a create run's draft prepare: gate-managed-create.test.js, below the root;
+//     scripts/tests/gate-managed-create.test.js, below the root;
+//   - a create run's draft prepare: engine/tests/gate-create-run.test.js (its hand-off rows:
+//     scripts/tests/gate-managed-create.test.js), below the root;
 //   - the permit's dispatch journal (onDispatch) is answered synchronously at the send by contract (scripts/lib/publication-barrier.js).
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { bundleEngine } = require('../../scripts/host/bundle-engine.js');
-const { scanBundle, createStrictRealm } = require('./helpers/strict-realm.js');
-const { createBridge } = require('./helpers/realm-bridge.js');
-const { createMemoryHost } = require('./helpers/memory-host.js');
-const { offerBinding } = require('./helpers/offer-binding.js');
-const { canonicalJson } = require('../contract/canonical.js');
-const { sha256Hex } = require('../support/sha256.js');
 const { createPublicationBarrier } = require('../../scripts/lib/publication-barrier.js');
-const S = require('../../scripts/tests/helpers/request-scope-scenarios.js');
-const D = require('../../scripts/tests/helpers/gate-pairs-dispatch.js');
-const R = require('../../scripts/tests/helpers/managed-rows.js');
-const B = require('../../scripts/tests/helpers/managed-batch.js');
-const MCT = require('../../scripts/lib/managed-create-transport.js');
-const MCB = require('../../scripts/lib/managed-create-batch.js');
-const { notStartedAnswer, dataverseErrorCode } = require('../../scripts/lib/managed-feature-contract.js');
-const { apiPath } = require('../../scripts/lib/workflow-effect-context.js');
-
-const ORIGIN = S.ORG;
-const API = '/api/data/v9.2';
-const TOKEN = 'combined-seven-token-0123456789abcdef';
-const APP = '11111111-1111-4111-8111-111111111111';
-const VIEW_ID = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
-const ENV_VALUE = `${API}/environmentvariablevalues(c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3)`;
-const PUBLISHERS = `${API}/publishers?$select=publisherid&$filter=${encodeURIComponent("customizationprefix eq 'x'")}`;
-const ACCOUNT = Object.freeze({ type: 'table', table: 'account' });
-const sha256Of = (body) => sha256Hex(canonicalJson(body));
-// The managed create set's content kit, as scripts/tests/helpers/gate-pairs.js hands it to its explicit side.
-const KIT = Object.freeze({
-  apiPath, sentProjection: MCT.sentProjection, answerOf: MCT.answerOf, batchConfig: MCB.batchConfig, parseCustomApiChangeset: MCB.parseCustomApiChangeset,
-  constituentFault: MCB.constituentFault, readChangesetAnswer: MCB.readChangesetAnswer, MAX_BATCH_PARTS: MCB.MAX_BATCH_PARTS, ROLES: MCB.ROLES,
-  notStartedAnswer, dataverseErrorCode,
-});
-
-const dirs = [];
-test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
-const newDir = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'combined-seven-')); dirs.push(d); return d; };
-const refusal = (code, message) => Object.assign(new Error(message), { code });
-const codeOf = (e) => (e !== null && typeof e === 'object' && typeof e.code === 'string' ? e.code : `${e && e.name}: ${e && e.message}`);
-const settle = (p) => Promise.resolve(p).then((res) => res.status, codeOf);
-const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
-
-// THE STRICT BUNDLE: built once for the file.
-let built = null;
-function strict() {
-  if (built) return built;
-  const bundle = bundleEngine({ entries: { writeRoot: 'gates/write-root.js', scope: 'context/request-scope.js' } });
-  const findings = scanBundle(bundle);
-  assert.deepEqual(findings.map((f) => `${f.file}:${f.line} ${f.kind} ${f.name}`), [], 'the bundle holds no code the engine may not run');
-  const realm = createStrictRealm({ mode: 'throw' });
-  const bridge = createBridge({ inner: realm });
-  const X = bridge.toOuter(realm.evaluate(bundle.code, { filename: 'combined-seven.bundle.js', owner: 'engine', modules: bundle.modules }));
-  // The negative control: the realm the bundle runs in really refuses an ambient reach — a read of a host global and a
-  // read of the clock — and records it. A realm whose denial or record were switched off would run every test below just
-  // as green, so the proof stops here instead. The two canary lines stay the realm's only record: realmClean holds every
-  // test to exactly them.
-  const canary = (code) => { try { realm.evaluate(code, { filename: 'combined-seven.canary.js', owner: 'canary' }); return 'not refused'; } catch (e) { return String(e && e.message); } };
-  assert.deepEqual([canary('process.version'), canary('Date.now()')], [
-    "strict realm: a read of the global 'process' at combined-seven.canary.js:1",
-    "strict realm: a call of 'Date.now' at combined-seven.canary.js:1",
-  ], 'the realm refuses an ambient read');
-  const canaries = realm.leaks();
-  assert.equal(canaries.length, 2, 'the realm recorded each refusal');
-  built = { realm, X, canaries, modules: bundle.modules.map((m) => m.path) };
-  return built;
-}
-
-// One write operation: the memory host (its http port the strict fake Web API), the port's evidence beside it — each port call
-// recorded as accepted and flushed, as the Node adapter's evidenced port records them — and a root made by the
-// bundle's createWriteRoot. `hold(call)` answers a promise the call's reply waits for after it arrived (a reply held on the
-// wire), or nothing.
-function operation({ effects = S.emptyEffectStore(), barrier = null, compat = null, hold = () => null, admitSend } = {}) {
-  const { X } = strict();
-  const host = createMemoryHost({ credentials: 'engine' });
-  const attempts = [];
-  const binding = offerBinding();
-  const http = host.ports.http;
-  const port = {
-    ...http,
-    send: (call) => {
-      const offer = binding.offerOf(call);
-      const out = http.send(call);
-      attempts.push(Object.freeze({ method: call.method, offer, accepted: true, delivery: 'flushed' }));
-      const held = hold(call);
-      return held ? out.then((o) => held.then(() => o)) : out;
-    },
-  };
-  const evidence = { covers: (h) => h === port, attempts: () => attempts.slice(), offers: binding.offers };
-  const root = X.writeRoot.createWriteRoot({
-    transport: {
-      http: port, clock: host.ports.clock, entropy: host.ports.entropy, url: host.ports.url, cancel: host.ports.cancel,
-      dataverseOrigin: (text) => (text.replace(/\/+$/, '') === ORIGIN ? ORIGIN : null),
-      target: ORIGIN, makeError: refusal, deadlineMs: host.time.now() + 600_000, maxResponseBytes: 1024 * 1024,
-    },
-    evidence, effects, dispatch: D.D_KIT, managedCreate: KIT, barrier, ...(admitSend ? { admitSend } : {}),
-    sources: { dataverse: { audience: 'dataverse', getToken: () => TOKEN }, ...(compat ? { powerapps: { audience: 'powerapps', ...compat } } : {}) },
-  });
-  // Every request the port sent, as `METHOD path body-text`, in order: the bytes, not a summary of them.
-  const sent = () => host.http.sent.map((r) => `${r.method} ${r.url.slice(ORIGIN.length)}${r.body ? ` ${r.body.toString('utf8')}` : ''}`);
-  return { host, root, attempts, sent };
-}
-
-// The engine realm touched nothing outside its allow-list, after its microtasks have drained.
-async function realmClean() {
-  const { realm, canaries } = strict();
-  await realm.drain();
-  assert.deepEqual(realm.leaks(), canaries);
-}
-
-// A managed binding store with one attempt prepared and marked sending, and the create set over it (gate-managed-create.test.js).
-function storeWithSet(dir = newDir()) {
-  const store = R.open(dir);
-  const [token] = store.prepareAttemptSet([R.apiPlan()]);
-  const [entry] = store.markAttemptSetSending([{ token, expected: R.apiExpected() }]);
-  return { store, token, set: { store, entries: [entry], classify: R.apiClassifier(token), deleteCode: 'configuration-protected-removal-unsupported' } };
-}
-const CREATED = () => ({ status: 201, body: { customapiid: R.API, CustomAPIRequestParameters: [{ customapirequestparameterid: R.REQ, uniquename: 'p' }] } });
-const VIEW_FAMILIES = Object.freeze({ view: { collection: 'savedqueries', idField: 'savedqueryid' } });
-const viewDraft = (id) => ({ savedqueryid: id, name: 'Active Accounts' });
-
-const msg = (p) => Promise.resolve().then(() => p()).then((r) => r.status, (e) => `${e.code || e.name}: ${e.message}`);
-const PUBLISH = `${S.API}/PublishXml`;
-const twice = async (p) => [await settle(p.dataverse.post(PUBLISH, D.publishOf(['account']))), await settle(p.dataverse.post(PUBLISH, D.publishOf(['account'])))];
+const S = require('./helpers/scope-fixtures.js');
+const D = require('./helpers/dispatch-fixtures.js');
+const {
+  ORIGIN, API, APP, ENV_VALUE, PUBLISHERS, ACCOUNT, sha256Of, codeOf, settle, deferred, strict, operation, realmClean, msg, PUBLISH, twice,
+} = require('./helpers/combined-root.js');
 
 test('the strict bundle: the root and the request scope module in one bundle — one copy of each module, nothing the engine may not run', async () => {
   const { modules } = strict();
   assert.equal(new Set(modules).size, modules.length);
   for (const m of ['gates/write-root.js', 'gates/gate-run.js', 'gates/dispatch-facets.js', 'gates/create-facets.js', 'gates/theme-facets.js', 'context/request-scope.js', 'transport/run-transport.js']) assert.ok(modules.includes(m), m);
-  await realmClean();
-});
-
-test('one write operation runs the seven facets beneath its command: configuration, a workflow effect, a theme read, a create run, a managed create set, a dashboard receipt and a publish permit on the Dataverse audience, the compat audience beside them — each request sent once, with its exact bytes', async () => {
-  const f = S.fakeEffectStore(sha256Of);
-  f.effect.expectedVersion = 'W/"1"';
-  const compatCalls = [];
-  const w = operation({ effects: f.store, barrier: createPublicationBarrier(), compat: { get: async (url) => { compatCalls.push(url); return { status: 200, body: {} }; } } });
-  const { host, root } = w;
-  const run = root.run;
-  host.http.expect({ method: 'PATCH', path: ENV_VALUE, body: { value: 'x' }, reply: { status: 204 } });
-  host.http.expect({ method: 'PATCH', path: `${API}/workflows(${S.ROW_A})`, headers: { 'If-Match': 'W/"1"' }, body: f.body, reply: { status: 204 } });
-  host.http.expect({ method: 'GET', path: PUBLISHERS, reply: { status: 200, body: { value: [{ publisherid: 'd4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4' }] } } });
-  host.http.expect({ method: 'PATCH', path: ENV_VALUE, body: { value: 'y' }, reply: { status: 204 } });
-  host.http.expect({ method: 'POST', path: `${API}/savedqueries`, body: viewDraft(VIEW_ID), reply: { status: 204 } });
-  host.http.expect({ method: 'POST', path: `${API}/customapis`, anyBody: true, reply: CREATED() });
-  host.http.expect({ method: 'POST', path: `${API}/systemforms`, body: D.FORM, reply: { status: 204 } });
-  host.http.expect({ method: 'POST', path: `${API}/PublishXml`, body: D.publishOf(['account']), reply: { status: 204 } });
-  root.connect('dataverse');
-  const compat = root.connect('compat');
-  const trace = [];
-  const { store: mcStore, set } = storeWithSet();
-  run.bindManagedCreateStore(mcStore);
-  const hook = run.materialisedHook({ store: {}, families: VIEW_FAMILIES, prepare: async ({ id }) => viewDraft(id) });
-  const out = await root.command(root.views(), async (s) => ({
-    configuration: await settle(s.dataverse.patch(`${ORIGIN}${ENV_VALUE}`, { value: 'x' })),
-    workflow: await s.withScope(run.workflowEffect(f.effect), (e) => settle(e.dataverse.patch(`${S.API}/workflows(${S.ROW_A})`, f.body, { headers: { 'If-Match': 'W/"1"' } }))),
-    // The theme operation's scope counts what it sends: its read, and a write of its own.
-    theme: await s.withScope(run.themeRead({ appId: APP }), async (t) => [await settle(t.dataverse.get(`${ORIGIN}${PUBLISHERS}`)), await settle(t.dataverse.patch(`${ORIGIN}${ENV_VALUE}`, { value: 'y' })), t.themeRead.reads, t.themeRead.writes, t.themeRead.incomplete]),
-    // The create's pin: a create of the pinned row whose content is not the draft is refused unsent; the draft itself leaves.
-    create: await s.withScope(run.createRun(), async (c) => {
-      await hook(c, { kind: 'view', id: VIEW_ID });
-      return [c.createRun.pinned, await settle(c.dataverse.post(`${S.API}/savedqueries`, { ...viewDraft(VIEW_ID), name: 'Other' })), await settle(c.dataverse.post(`${S.API}/savedqueries`, viewDraft(VIEW_ID)))];
-    }),
-    managed: await run.runManagedCreateSet(s, set, (m) => settle(m.dataverse.post(`${S.API}/customapis`, R.apiBody()))),
-    receipt: await run.runDashboardReceipt(s, D.receiptOf(D.fakeStore(trace)), (x) => settle(x.dataverse.post(D.FORMS, D.FORM))),
-    permit: await run.runPublishPermit(s, D.permitOf(trace, 'p1', ACCOUNT), twice),
-    compat: [await settle(compat.get('https://api.powerapps.com/providers/Microsoft.PowerApps/connections')), await settle(compat.patch('https://api.powerapps.com/providers/x', {}))],
-  }));
-  assert.deepEqual(JSON.parse(JSON.stringify({ ...out, managed: [out.managed.value, out.managed.error, out.managed.localError, Array.from(out.managed.facts, (x) => [x.kind, x.outcome, x.status])] })), {
-    configuration: 204,
-    workflow: 204,
-    theme: [200, 204, 1, 1, null],
-    create: [1, 409, 204],
-    managed: [201, null, null, [['customApi', 'acknowledged', 201], ['customApiRequestParameter', 'acknowledged', 201]]],
-    receipt: 204,
-    permit: [204, 409],
-    compat: [200, 'WRITE_METHOD_REFUSED'],
-  });
-  assert.deepEqual(w.sent(), [
-    `PATCH ${ENV_VALUE} {"value":"x"}`,
-    `PATCH ${API}/workflows(${S.ROW_A}) {"name":"rule","clientdata":"{}"}`,
-    `GET ${PUBLISHERS}`,
-    `PATCH ${ENV_VALUE} {"value":"y"}`,
-    `POST ${API}/savedqueries {"savedqueryid":"${VIEW_ID}","name":"Active Accounts"}`,
-    `POST ${API}/customapis {"uniquename":"contoso_api","customapiid":"${R.API}","CustomAPIRequestParameters":[{"uniquename":"p","customapirequestparameterid":"${R.REQ}","parent":"${R.API}"}]}`,
-    `POST ${API}/systemforms ${JSON.stringify(D.FORM)}`,
-    `POST ${API}/PublishXml {"ParameterXml":"<importexportxml><entities><entity>account</entity></entities></importexportxml>"}`,
-  ]);
-  assert.equal(w.attempts.length, 8, 'each request one physical attempt, its acceptance and bytes on the evidence');
-  assert.deepEqual([f.marks, f.effect.state], [['dispatching effect-1'], 'dispatching']);
-  assert.deepEqual(trace, ['note receipt-dispatch attempt-1', 'note receipt-answer attempt-1 dt-1', 'permit dispatch']);
-  assert.deepEqual(mcStore.snapshot().envelope.attempts[0].rowProtocol.rows.map((r) => [r.kind, r.dispatched]), [['customApi', true], ['customApiRequestParameter', true]]);
-  assert.deepEqual(compatCalls, ['https://api.powerapps.com/providers/Microsoft.PowerApps/connections']);
-  assert.deepEqual([...run.draftRefusals().keys()], [`view\u0000${VIEW_ID}`], 'the refused push is the draft\'s refusal');
-  const end = await root.end();
-  assert.deepEqual([end.status, end.cleanup.length], ['ok', 0]);
-  host.assertDone();
   await realmClean();
 });
 
@@ -353,45 +171,6 @@ const readsBatch = () => [
   `--${READS_BATCH}`, 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', '', `GET ${S.API}/contacts?$select=fullname HTTP/1.1`, 'Accept: application/json', '',
   `--${READS_BATCH}--`, '',
 ].join('\r\n');
-const batchReply = (a) => ({ status: a.statusCode, headers: { 'Content-Type': a.headers['content-type'] }, body: a.body });
-
-test('a $batch of a managed create set: the change set the set prepared leaves once, every row sealed; a preamble, a missing closing delimiter, a duplicate, a missing and a non-numeric Content-ID and a stale inner If-Match are each refused whole — no row sealed, nothing sent', async () => {
-  const ok = B.changeset([B.rootOp(), B.reqOp(), B.respOp()]);
-  const cases = {
-    ok,
-    'a preamble': `preamble\r\n${ok}`,
-    'no closing delimiter': ok.replace(/--changeset_[^\r]*--\r\n/, ''),
-    'a duplicate Content-ID': B.changeset([B.rootOp(), B.reqOp(B.reqBody(), { contentId: 1 }), B.respOp()]),
-    'a missing Content-ID': B.changeset([B.rootOp(), B.reqOp(B.reqBody(), { mime: ['Content-Type: application/http', 'Content-Transfer-Encoding: binary'] }), B.respOp()]),
-    'a non-numeric Content-ID': B.changeset([B.rootOp(), B.reqOp(B.reqBody(), { contentId: 'two' }), B.respOp()]),
-    'a stale inner If-Match': B.changeset([B.rootOp(B.rootBody(), { etag: 'W/"14860001"' }), B.reqOp(), B.respOp()]),
-  };
-  const got = {};
-  for (const [name, body] of Object.entries(cases)) {
-    const w = operation();
-    if (name === 'ok') w.host.http.expect({ method: 'POST', path: '/api/data/v9.0/$batch', body, reply: batchReply(B.answer(200, [B.rootPart(1), B.reqPart(2), B.respPart(3)])) });
-    w.root.connect('dataverse');
-    const { store, attempts, token } = await B.boundEdit(newDir());
-    w.root.run.bindManagedCreateStore(store);
-    const set = { store, entries: attempts.map(({ token: t, epoch }) => ({ token: t, epoch })), classify: B.driver(token), batch: { apiBase: B.API9, solution: R.SOL } };
-    const out = await w.root.run.runManagedCreateSet(w.root.views(), set, (m) => settle(m.dataverse.postRaw(B.BATCH_URL, body, { headers: { 'Content-Type': `multipart/mixed;boundary=${B.BATCH_ID}` } })));
-    const sealed = store.snapshot().envelope.attempts.filter((a) => a.token === token).flatMap((a) => a.rowProtocol.rows.filter((r) => r.dispatched)).length;
-    got[name] = [out.value, out.localError && out.localError.message, sealed, w.sent().length, w.attempts.length];
-    await w.root.end();
-    w.host.assertDone();
-  }
-  const refused = (why) => ['managed-create-request-mismatch', `a $batch was not sent: ${why}`, 0, 0, 0];
-  assert.deepEqual(got, {
-    ok: [200, null, 3, 1, 1],
-    'a preamble': refused('its framing is not one change set as the SDK writes it (it does not open with its batch boundary)'),
-    'no closing delimiter': refused('its framing is not one change set as the SDK writes it (a body holds a boundary)'),
-    'a duplicate Content-ID': refused('its framing is not one change set as the SDK writes it (its Content-IDs are not 1..N in order)'),
-    'a missing Content-ID': refused('its framing is not one change set as the SDK writes it (a part does not have exactly the MIME headers of one HTTP operation)'),
-    'a non-numeric Content-ID': refused('its framing is not one change set as the SDK writes it (a part does not have exactly the MIME headers of one HTTP operation)'),
-    'a stale inner If-Match': refused('its part 1 is not conditional on the version the set holds'),
-  });
-  await realmClean();
-});
 
 test('a reads-only $batch in an open attempt window is ONE outer POST: one dispatch noted, one mutation counted, one request sent', async () => {
   const w = operation();
@@ -420,48 +199,6 @@ test('OPTIONS: no client of the root has a method that sends it, so it reaches n
 });
 
 // ---- waits: normal, failed, cancelled and closed, at the port's reply and at the receipt's answer note ----
-
-test('the wait at a managed create set\'s seal: the store\'s own seal held under the root — normal (it records, then the create leaves), rejected (ambiguous: nothing sent, counted unknown), the run cancelled while it is held, or the set\'s function returned first (the close counts it unknown; once the seal settles nothing is sent)', async () => {
-  const got = {};
-  for (const mode of ['normal', 'rejected', 'cancelled', 'closed']) {
-    const gate = deferred();
-    const entered = deferred();
-    const w = operation();
-    if (mode === 'normal') w.host.http.expect({ method: 'POST', path: `${API}/customapis`, body: R.apiBody(), reply: CREATED() });
-    w.root.connect('dataverse');
-    const { store, set } = storeWithSet();
-    const held = Object.create(store);
-    held.sealRowDispatch = (a) => {
-      store.sealRowDispatch(a);
-      entered.resolve();
-      return gate.promise.then(() => { if (mode === 'rejected') throw new Error('the seal\'s save failed'); });
-    };
-    w.root.run.bindManagedCreateStore(held);
-    let pending;
-    const out = w.root.run.runManagedCreateSet(w.root.views(), { ...set, store: held }, (m) => {
-      pending = msg(() => m.dataverse.post(`${S.API}/customapis`, R.apiBody()));
-      return mode === 'closed' ? 'returned' : pending;
-    });
-    await entered.promise;
-    if (mode === 'cancelled') w.root.run.cancel();
-    const early = mode === 'closed' ? await out : null;
-    gate.resolve();
-    const o = early || await out;
-    const sealed = store.snapshot().envelope.attempts[0].rowProtocol.rows.map((r) => r.dispatched);
-    got[mode] = [await pending, o.value, o.localError && o.localError.message, Array.from(o.facts, (x) => x.outcome), sealed, w.sent().length, w.attempts.length, (await w.root.end()).status];
-    w.host.assertDone();
-  }
-  // The seal wrote the rows before it answered, so the store holds them dispatched in every mode: what did not leave after
-  // that is unknown (as the store will read it), never unsent — a seal may be durable whatever it answered.
-  const unsent = (why, value = why, failure = null) => [why, value, failure, ['unknown', 'unknown'], [true, true], 0, 0, 'ok'];
-  assert.deepEqual(JSON.parse(JSON.stringify(got)), {
-    normal: [201, 201, null, ['acknowledged', 'acknowledged'], [true, true], 1, 1, 'ok'],
-    rejected: unsent('Error: the seal\'s save failed', 'Error: the seal\'s save failed', 'the seal\'s save failed'),
-    cancelled: unsent('gate-scope-refused: a request was not handed off: its scope closed before it left'),
-    closed: unsent('managed-create-request-mismatch: a row request was sent after its create set ended; it was not sent', 'returned'),
-  });
-  await realmClean();
-});
 
 test('the wait at the port: a reply held on the wire is the caller\'s once it comes — normal, failed (a 500), the run cancelled while it waits (what left is not settled by the cancel), or its scope returned first', async () => {
   const got = {};

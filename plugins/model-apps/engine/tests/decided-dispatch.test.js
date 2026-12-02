@@ -12,7 +12,7 @@ const { createMemoryHost } = require('./helpers/memory-host.js');
 const { createRunTransport } = require('../transport/run-transport.js');
 const { createGateRun } = require('../gates/gate-run.js');
 const { createPublicationBarrier } = require('../../scripts/lib/publication-barrier.js');
-const D = require('../../scripts/tests/helpers/gate-pairs-dispatch.js');
+const D = require('./helpers/dispatch-fixtures.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const TOKEN = 'decided-dispatch-token-0123456789';

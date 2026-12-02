@@ -289,13 +289,12 @@ test('the fold\'s host-node list allows only the routes it names, reports a stal
   assert.deepEqual(found(false, []), ['engine/tests/listed.test.js:1 host-node', 'engine/tests/ninth.test.js:1 host-node', 'scripts/lib/binding.js:1 host-node']);
 });
 
-test('the fold\'s host-node list names at most the eight engine tests it started with, and the strict run reports every one of them', () => {
-  const eight = ['combined-seven', 'decided-dispatch', 'gate-claim-ownership', 'gate-dispatch', 'gate-managed-create', 'gate-run', 'hand-off-order', 'write-root']
-    .map((n) => `engine/tests/${n}.test.js`);
-  const listed = HOST_NODE_FOLD_ALLOWED.map((e) => e.file);
-  assert.ok(listed.every((f) => eight.includes(f)), `the list only shrinks: ${listed.filter((f) => !eight.includes(f)).join(', ')}`);
-  const strict = new Set(checkHostNodeImports(undefined, { folding: false }).filter((v) => v.file.startsWith('engine/tests/')).map((v) => v.file));
-  for (const file of listed) assert.ok(strict.has(file), `strict reports ${file}`);
+// The list started with eight engine tests and shrank to none: it stays empty, and the strict run, which ignores it, finds no
+// engine test that reaches the Node ports.
+test('the fold\'s host-node list is empty, and the strict run reports no engine test reaching the Node ports', () => {
+  assert.deepEqual(HOST_NODE_FOLD_ALLOWED.map((e) => e.file), [], 'the list only shrinks, and it is empty');
+  const strict = checkHostNodeImports(undefined, { folding: false }).filter((v) => v.file.startsWith('engine/tests/'));
+  assert.deepEqual(strict.map((v) => `${v.file}:${v.line} ${v.rule}`), []);
 });
 
 // Every unit of the fold that splits a module binds it through this one factory, so its shape is what they share: one export, and
