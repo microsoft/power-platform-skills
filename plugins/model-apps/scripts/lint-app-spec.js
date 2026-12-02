@@ -40,7 +40,7 @@ const { VALIDATION_PROFILES, facts } = require('./lib/app-spec.js');
 const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { lintReport } = lazyFunctions(() => require('../engine/features/app/lint-report.js'));
 const { appSourceFileErrors } = lazyFunctions(() => require('./lib/content-hash.js'));
 // The engine's operation is the one entry point; this script parses the command line, runs `spec.lint` and prints the report.
-const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
+const { createNodeEngine, heldRequest, rethrow } = require('./host/engine-node-core.js');
 
 const USAGE = 'Usage: node lint-app-spec.js --spec @<path-to-app-spec.json> [--profile design|plan|deploy|structural] [--strict] [--json]';
 
@@ -119,9 +119,11 @@ async function main() {
   const specArg = flags.spec;
   if (specArg === undefined) return usageError(USAGE);
 
-  let rawSpec;
+  // Parsed into a request held in a holder the host opens at the call (host/engine-node-core.js heldRequest): no frame here holds a copy beside the engine's.
+  let request;
   try {
-    rawSpec = readJsonArg(specArg.startsWith('@') ? specArg : '@' + specArg);
+    request = heldRequest({ op: 'spec.lint', input: { spec: readJsonArg(specArg.startsWith('@') ? specArg : '@' + specArg),
+      profile: flags.profile, appDir: path.dirname(path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg)) } });
   } catch (err) {
     // A spec that is not readable/parseable is the single most common "why did nothing happen"
     // failure, so name the file and the parser's own message rather than a generic gate error.
@@ -130,10 +132,7 @@ async function main() {
     return usageError(`could not read spec ${specArg}: ${err.message}`);
   }
 
-  const envelope = await createNodeEngine({ env: process.env }).run({
-    op: 'spec.lint',
-    input: { spec: rawSpec, profile: flags.profile, appDir: path.dirname(path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg)) },
-  });
+  const envelope = await createNodeEngine({ env: process.env }).run(request);
   if (!envelope.ok) rethrow(envelope);
   const report = envelope.result;
   const strict = isOn(flags.strict);

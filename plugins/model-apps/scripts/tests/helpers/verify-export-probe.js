@@ -65,6 +65,9 @@ module.exports = function install(scenario, outFile) {
           };
         }
         if (scenario === 'second') {
+          // The command hands its request in a holder the host opens once, at the call (heldRequest): each run here is handed the request
+          // as the host encodes it, the spec in its place, so the command's own run below reads what it would have.
+          request = core.encodeRequest(request);
           const own = ({ spec }) => {
             record.secondFrozen.push(Object.isFrozen(spec) || Object.isFrozen(spec.app));
             save();

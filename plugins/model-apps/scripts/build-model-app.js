@@ -57,7 +57,7 @@ const { openJournal } = lazyFunctions(() => require('./lib/build-journal.js'));
 const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, assertWorkspaceDir } = require('./lib/safe-fs.js');
 const { diffPhases, summarizeDiff } = require('../engine/contract/phase-diff.js');
 const { annotateContentHashes, appSourceFileErrors } = lazyFunctions(() => require('./lib/content-hash.js'));
-const { baselinePath, confinedReader, writeBaseline, readBaseline } = lazyFunctions(() => require('./lib/deployed-baseline.js'));
+const { baselinePath, confinedReader, writeBaseline, readBaseline, baselineForBuild } = lazyFunctions(() => require('./lib/deployed-baseline.js'));
 const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('./lib/changed-only-flow.js')); const protectedConfigurationFull = () => require('./lib/changed-only-flow.js').PROTECTED_CONFIGURATION_FULL;
 const applySnapshotStore = require('./lib/apply-snapshot-store.js');
 const { classifyOps, sitemapTargets } = lazyFunctions(() => require('../engine/features/app/op-diff.js'));
@@ -2165,9 +2165,9 @@ async function runBuildCommand(input) {
     if (journal && journal.statusPath) {
       process.stderr.write(`▸ live progress: read "${journal.statusPath}" for the current step (or tail "${journal.path}").\n`);
     }
-    // AB#6726727: the same snapshot is the sitemap rewrite's baseline. Read BEFORE the apply, which
-    // replaces it on success; a missing or mismatched one just means the spec wins and the build says so.
-    if (opts.apply) opts.baselineSpec = readBaseline(workspaceDir, baselineIdentity) || undefined;
+    // AB#6726727: the same snapshot is the sitemap rewrite's baseline. Read BEFORE the apply, which replaces it on success; a missing or
+    // mismatched one just means the spec wins and the build says so. Only what the build reads of it is held (baselineForBuild).
+    if (opts.apply) opts.baselineSpec = baselineForBuild(readBaseline(workspaceDir, baselineIdentity)) || undefined;
     if (!opts.apply) {
       try {
         if (fs.existsSync(lastAppliedPath)) {
