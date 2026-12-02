@@ -72,31 +72,36 @@ function tablesOf(units) {
  * on: one confirmation pass each, then the publisher is told the outcome. Answers null when there is none, else the words.
  * @param {{ store: object, barrier: object, client: object, units: object[], publisher: { visit: Function } }} args
  */
-async function visit({ confirmUncertainPublication }, { store, barrier, client, units, publisher }) {
-  const tables = tablesOf(units);
-  if (!tables.length) return null;
-  const visited = new Map();
-  for (const table of tables) {
-    const scope = { type: 'table', table };
-    const before = dispatchesOn(store, table);
-    try { await confirmUncertainPublication({ store, barrier, scope, client, once: true }); } catch { /* proved nothing: what stays uncertain is said unproved */ }
-    const after = dispatchesOn(store, table);
-    // Proved only where every group the dispatch covered now reads confirmed under it (managed-bindings.js confirmPublished): a
-    // dispatch that left the uncertain states any other way (a group gone unreadable, say) proved nothing and is said unproved.
-    const confirmed = dispatchesOn(store, table, CONFIRMED);
-    const settled = (token) => before.get(token).groups.every((g) => ((confirmed.get(token) || {}).groups || []).some((c) => c.family === g.family && c.key === g.key));
-    const proved = [...before.keys()].filter((token) => !after.has(token) && settled(token));
-    const blocked = [...after.entries(), ...[...before.entries()].filter(([token]) => !after.has(token) && !settled(token))].map(([token, d]) => ({ groups: d.groups, sent: d.state === 'unconfirmed', ...blockedPublication(d.scope, token) }));
-    const names = [...before.values(), ...after.values()].flatMap((d) => d.groups.map((g) => `managed ${g.family} "${g.key}"`));
-    const text = blocked.length
-      ? blocked.map((b) => `an earlier publish may still complete (dispatch ${b.dispatchToken}); no publish was sent by this attempt; ${b.remedy}`).join('; ')
-      : `previous publish verified (dispatch ${proved.join(', ')}); no publish sent here; rerun for withheld work`;
-    visited.set(table, { text, blocked, ownLabel: (label) => typeof label === 'string' && label.includes(DISPATCH_LABEL) && names.some((n) => label.startsWith(n)) });
-    publisher.visit(table, blocked.length
-      ? () => { throw Object.assign(new Error(`an earlier publish of table ${table} may still complete; no publish was sent by this attempt; ${blocked[0].remedy}`), { code: PUBLICATION_UNCONFIRMED, dispatchToken: blocked[0].dispatchToken, approval: blocked[0].approval, remedy: blocked[0].remedy, sent: blocked[0].sent }); }
-      : () => ({ withheld: true }));
-  }
-  return words(visited);
+// The recovery's `visit` over one contract: an async function closed over it (not a bound one), so the old path exports what it
+// always did, an async function `visit` of arity 1 that `util.types.isAsyncFunction` recognises.
+function visitOver(contract) {
+  return async function visit({ store, barrier, client, units, publisher }) {
+    const { confirmUncertainPublication } = contract;
+    const tables = tablesOf(units);
+    if (!tables.length) return null;
+    const visited = new Map();
+    for (const table of tables) {
+      const scope = { type: 'table', table };
+      const before = dispatchesOn(store, table);
+      try { await confirmUncertainPublication({ store, barrier, scope, client, once: true }); } catch { /* proved nothing: what stays uncertain is said unproved */ }
+      const after = dispatchesOn(store, table);
+      // Proved only where every group the dispatch covered now reads confirmed under it (managed-bindings.js confirmPublished): a
+      // dispatch that left the uncertain states any other way (a group gone unreadable, say) proved nothing and is said unproved.
+      const confirmed = dispatchesOn(store, table, CONFIRMED);
+      const settled = (token) => before.get(token).groups.every((g) => ((confirmed.get(token) || {}).groups || []).some((c) => c.family === g.family && c.key === g.key));
+      const proved = [...before.keys()].filter((token) => !after.has(token) && settled(token));
+      const blocked = [...after.entries(), ...[...before.entries()].filter(([token]) => !after.has(token) && !settled(token))].map(([token, d]) => ({ groups: d.groups, sent: d.state === 'unconfirmed', ...blockedPublication(d.scope, token) }));
+      const names = [...before.values(), ...after.values()].flatMap((d) => d.groups.map((g) => `managed ${g.family} "${g.key}"`));
+      const text = blocked.length
+        ? blocked.map((b) => `an earlier publish may still complete (dispatch ${b.dispatchToken}); no publish was sent by this attempt; ${b.remedy}`).join('; ')
+        : `previous publish verified (dispatch ${proved.join(', ')}); no publish sent here; rerun for withheld work`;
+      visited.set(table, { text, blocked, ownLabel: (label) => typeof label === 'string' && label.includes(DISPATCH_LABEL) && names.some((n) => label.startsWith(n)) });
+      publisher.visit(table, blocked.length
+        ? () => { throw Object.assign(new Error(`an earlier publish of table ${table} may still complete; no publish was sent by this attempt; ${blocked[0].remedy}`), { code: PUBLICATION_UNCONFIRMED, dispatchToken: blocked[0].dispatchToken, approval: blocked[0].approval, remedy: blocked[0].remedy, sent: blocked[0].sent }); }
+        : () => ({ withheld: true }));
+    }
+    return words(visited);
+  };
 }
 
 // The words for what the visit settled, in place of the generic ones for the visited tables only.
@@ -149,11 +154,7 @@ function words(visited) {
  */
 function viewPublicationRecovery(ports) {
   const { contract } = takePorts('viewPublicationRecovery', ports, { contract: ['confirmUncertainPublication'] });
-  // The old path (scripts/lib/view-publication-recovery.js) exports this as it is, and its released shape was an async function
-  // declaration: arity 1, named `visit`, not constructible, tagged AsyncFunction. The module's own async `visit` bound to the
-  // captured contract keeps every one of those (a bound function takes its target's prototype, so its tag, and refuses `new` as
-  // its target does), adds no frame and no turn to the promise the caller awaits; only its name is restored.
-  return Object.freeze({ visit: Object.defineProperty(visit.bind(null, contract), 'name', { value: 'visit' }) });
+  return Object.freeze({ visit: visitOver(contract) });
 }
 
 module.exports = { viewPublicationRecovery };

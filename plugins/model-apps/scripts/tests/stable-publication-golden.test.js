@@ -88,6 +88,21 @@ test('the old-path publisher constructed with `new` publishes, refuses and recov
   assert.deepStrictEqual(plain(answers), GOLDEN.recovery);
 });
 
+// The old-path recovery's `visit` was an async function declaration, and `util.types.isAsyncFunction` (which a bound function does
+// not pass, whatever its target) tells it apart from a function that returns a promise: it stays a real async function, closed over
+// the contract its factory was handed, with the name, arity, tag and refusal of `new` it had.
+test('the recovery\'s `visit` is a real async function, on the old path and from the factory', () => {
+  const { types } = require('node:util');
+  const { viewPublicationRecovery } = require('../../engine/managed/view-publication-recovery.js');
+  const contract = { confirmUncertainPublication: async () => {} };
+  for (const visit of [require('../lib/view-publication-recovery.js').visit, viewPublicationRecovery({ contract }).visit]) {
+    assert.strictEqual(types.isAsyncFunction(visit), true);
+    assert.deepStrictEqual([visit.name, visit.length, Object.prototype.toString.call(visit)], ['visit', 1, '[object AsyncFunction]']);
+    assert.throws(() => new visit({}), TypeError);
+    assert.strictEqual(Object.prototype.hasOwnProperty.call(visit, 'prototype'), false);
+  }
+});
+
 test('the publisher\'s and the recovery\'s edges answer as recorded: a lost or worded PublishXml, a carried group, the wired route, an unsent dispatch, pending words', async () => {
   const lib = { ...require('../lib/managed-scope-publisher.js'), ...require('../lib/view-publication-recovery.js') };
   assert.deepStrictEqual(plain(await V.publisherEdgeAnswers(lib)), EDGES.publisher);
