@@ -145,11 +145,31 @@ function takeWriterInvocation(where, invocation) {
 // engine route asks its lease's theme port instead, and never this.
 // A member is a function (null here) or a group of functions (the list of the methods the writer calls on it, as WRITER_PORTS names a
 // port's), taken as takePorts takes a port: read once, each function bound to what held it, all frozen as handed.
+//
+// The managed settlements of the feature parts are groups made over ONE managed feature contract (engine/managed/
+// managed-feature-contract.js), the one a host keeps for all its runs: its halt-once memory and its confirmation table are that
+// instance's, so every group a host hands is made over the same one (on Node the library bindings' single instances, each looked up
+// when called; scripts/lib/sdk-build.js nodeWriterDefaults).
+//   managedContract     confirmUncertainPublication(options): the contract's read-only confirmation of an uncertain publish
+//                       (the dashboards part, for a stored dashboard the spec no longer declares); createManagedTablePublisher(args,
+//                       wiring?): the run's managed table publisher over that contract (engine/managed/managed-scope-publisher.js)
+//   formSettlement      reconcileDeclaredForm(args, runner?) (engine/features/forms/form-layout-reconcile.js)
+//   workflowSettlement  settleDeclaredRule(args), settleDeclaredBpf(args) (engine/features/process-flows/rule-settlement.js and
+//                       bpf-settlement.js)
+//   dashboardSettlement openPlainDashboardPublication(args), withDashboardWorkspaceScope(args, fn), boundCoordinator(bound, scope),
+//                       settleDeclaredDashboard(args), publishDeclaredDashboard(args) (engine/features/dashboards: the plain
+//                       publication, the recovery workspace and the reconcile, each made once over the contract)
+//   stableCreates       createStableCreates(args, runner?, creationPort?): the stable create identities (lib/creates-stable-build.js)
 const WRITER_DEFAULTS = Object.freeze({
   publicationBarrier: null,
   commandStateObserver: null,
   genpageSdk: null,
   themeRun: null,
+  managedContract: Object.freeze(['confirmUncertainPublication', 'createManagedTablePublisher']),
+  formSettlement: Object.freeze(['reconcileDeclaredForm']),
+  workflowSettlement: Object.freeze(['settleDeclaredRule', 'settleDeclaredBpf']),
+  dashboardSettlement: Object.freeze(['openPlainDashboardPublication', 'withDashboardWorkspaceScope', 'boundCoordinator', 'settleDeclaredDashboard', 'publishDeclaredDashboard']),
+  stableCreates: Object.freeze(['createStableCreates']),
 });
 
 // The members only some builds use: the page backend's maker (a build whose pages part is handed `opts.genpage`, or runs no pages
@@ -157,7 +177,8 @@ const WRITER_DEFAULTS = Object.freeze({
 // none still builds what needs none, as it did when the composition handed only the makers it then called. A build that will need one
 // the host did not hand is refused at the writer's entry, before any request (refuseUnhandedDefaults); the member itself refuses,
 // typed as any other (PORT_MISSING, naming it), where it is called — the backstop for a need the entry cannot see from the spec.
-const WRITER_DEFAULTS_WHEN_USED = Object.freeze(['genpageSdk', 'themeRun']);
+// So are the managed settlements: only an apply settles, and each only for what its spec declares (lib/build-writer/entry.js).
+const WRITER_DEFAULTS_WHEN_USED = Object.freeze(['genpageSdk', 'themeRun', 'managedContract', 'formSettlement', 'workflowSettlement', 'dashboardSettlement', 'stableCreates']);
 
 // What a member handed wrongly is taken as: in its shape, each function throwing the take's refusal, made anew where it is called.
 // `transient: false`: a whole-build retry cannot supply what the host did not hand (engine/transport/retry-policy.js, RETRY.NEVER).
@@ -193,8 +214,8 @@ function refusedWhenUsed(refusal, shape) {
  * refused at once (the same refusal, naming `publicationBarrier` or `commandStateObserver`); one only some builds use
  * (WRITER_DEFAULTS_WHEN_USED) is refused when it is called.
  * @param {string} where
- * @param {{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk?: (...args) => object, themeRun?: (sdk) => object }} defaults
- * @returns {Readonly<{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object, themeRun: (sdk) => object }>}
+ * @param {{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk?: (...args) => object, themeRun?: (sdk) => object, managedContract?: object, formSettlement?: object, workflowSettlement?: object, dashboardSettlement?: object, stableCreates?: object }} defaults
+ * @returns {Readonly<{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object, themeRun: (sdk) => object, managedContract: object, formSettlement: object, workflowSettlement: object, dashboardSettlement: object, stableCreates: object }>}
  */
 function takeWriterDefaults(where, defaults) {
   const taken = {};

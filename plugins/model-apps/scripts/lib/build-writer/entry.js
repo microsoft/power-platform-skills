@@ -53,9 +53,20 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // every page still has its backend made, which the spec cannot show: there the member's own refusal, where it is called, stands.
   // Asked only of a member the host did not hand: the command line hands them all, so nothing more of its spec or options is read.
   const declares = (read) => { try { return Boolean(read()); } catch { return false; } };
+  // The managed settlements (WRITER_DEFAULTS managedContract … stableCreates) are used by an apply only (a dry run returns its plan
+  // before any part settles). The run's managed table publisher is made whenever the apply opens a binding store, which the entry
+  // cannot see before the lease, so every apply needs the contract's group; each other group only for what the spec declares, read as
+  // its part reads it. Their tests are loaded only when asked, for a host that did not hand the group.
+  const declaredOn = (list, test) => declares(() => (list() || []).some(test()));
   const willCall = {
     genpageSdk: () => may('pages') && !opts.genpage && declares(() => (spec.pages || []).length),
     themeRun: () => ops === undefined && may('app-shell') && declares(() => spec.app && spec.app.theme !== undefined),
+    managedContract: () => Boolean(opts.apply),
+    formSettlement: () => may('forms') && declaredOn(() => spec.forms, () => require('../../../engine/contract/form-order.js').isDeclaredFormOn),
+    workflowSettlement: () => (may('business-rules') && declaredOn(() => spec.businessRules, () => require('../../../engine/build/writer/common.js').isDeclaredRuleOn))
+      || (may('business-process-flows') && declaredOn(() => spec.businessProcessFlows, () => require('../../../engine/build/writer/common.js').isDeclaredBpfOn)),
+    dashboardSettlement: () => may('dashboards'),
+    stableCreates: () => Boolean(opts.apply) && declares(() => spec.createIdentity !== undefined),
   };
   refuseUnhandedDefaults('runSdkBuild', defaults, (name) => willCall[name]());
   // A host whose page readers say they have no parser (engine/ports/page-views.js `parser` false), with a page the pages phase cannot read

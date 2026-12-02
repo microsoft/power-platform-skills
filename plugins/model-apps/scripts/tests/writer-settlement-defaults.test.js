@@ -55,3 +55,95 @@ test('both entries keep the process\'s one contract and one effect context: load
   `);
   assert.deepEqual(out.made, { contract: 1, effectContext: 1 });
 });
+
+// The Node composition hands each settlement as a forwarder to the library binding's export, looked up when it is called: the process
+// keeps its one contract, a forwarder made at load makes nothing (the binding loads where it is first called, as a part's own require
+// did), and a test that replaces a library export reaches the build through the default.
+const SUPPLIED = {
+  managedContract: { confirmUncertainPublication: 'managed-feature-contract', createManagedTablePublisher: 'managed-scope-publisher' },
+  formSettlement: { reconcileDeclaredForm: 'form-layout-reconcile' },
+  workflowSettlement: { settleDeclaredRule: 'rule-settlement', settleDeclaredBpf: 'bpf-settlement' },
+  dashboardSettlement: {
+    openPlainDashboardPublication: 'dashboard-plain-publication', withDashboardWorkspaceScope: 'dashboard-recovery-workspace',
+    boundCoordinator: 'dashboard-recovery-workspace', settleDeclaredDashboard: 'dashboard-reconcile', publishDeclaredDashboard: 'dashboard-reconcile',
+  },
+  stableCreates: { createStableCreates: 'creates-stable-build' },
+};
+
+test('each settlement the Node composition hands calls the library binding\'s export as it stands when called', () => {
+  const { WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
+  const { nodeWriterDefaults } = require('../lib/sdk-build.js');
+  for (const [group, methods] of Object.entries(SUPPLIED)) {
+    assert.deepEqual(Object.keys(methods), [...WRITER_DEFAULTS[group]], group);
+    for (const [method, file] of Object.entries(methods)) {
+      const binding = require(`../lib/${file}.js`);
+      const real = binding[method];
+      const seen = [];
+      binding[method] = (...args) => { seen.push(args); return 'answered'; };
+      try {
+        assert.equal(nodeWriterDefaults[group][method]('a', 'b', 'c'), 'answered', `${group}.${method}`);
+      } finally {
+        binding[method] = real;
+      }
+      assert.deepEqual(seen, [['a', 'b', 'c']], `${group}.${method}: every argument, as handed`);
+    }
+  }
+});
+
+test('calling a settlement first loads its binding then, over the process\'s one contract', () => {
+  const out = inFreshProcess(`
+    const { nodeWriterDefaults } = require('./scripts/lib/sdk-build.js');
+    const at = (m) => loaded().includes('scripts/lib/' + m + '.js');
+    const before = ['rule-settlement', 'bpf-settlement', 'managed-scope-publisher'].map(at);
+    const rule = require('./scripts/lib/rule-settlement.js');
+    const real = rule.settleDeclaredRule;
+    rule.settleDeclaredRule = () => 'answered';
+    const answered = nodeWriterDefaults.workflowSettlement.settleDeclaredRule({});
+    rule.settleDeclaredRule = real;
+    return { made, before, answered };
+  `);
+  assert.deepEqual(out, { made: { contract: 1, effectContext: 1 }, before: [false, false, false], answered: 'answered' });
+});
+
+// Only an apply settles, and each settlement only what its spec declares (lib/build-writer/entry.js willCall): a host that does not
+// hand one builds what does not use it, as before; a build that will use one is refused at the entry, typed and naming it, never
+// retried, before its first request — here an SDK that answers nothing, so any request would end the build at the solution step.
+test('a composition that does not hand a settlement builds what does not use it, and refuses at the entry, before any request, what will', async () => {
+  const { entriesOver } = require('../../engine/build/entry-pair.js');
+  const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
+  const { PHASES } = require('../../engine/support/stages.js');
+  const { RETRY, retryPolicyFor } = require('../../engine/transport/retry-policy.js');
+  const { makeTempDir } = require('./helpers/temp-dirs.js');
+  require('./helpers/own-temp-folder.js');
+  const base = {
+    schemaVersion: 2, minimumPluginVersion: '2.21.0', solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' }, app: { name: 'Defaults Probe' },
+    entities: [{ schemaName: 'contoso_order', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] }],
+    appShell: { areas: [{ label: 'Main', groups: [{ label: 'Main', subAreas: [] }] }] },
+  };
+  const declared = {
+    formSettlement: { forms: [{ entity: 'contoso_order', type: 'main', name: 'Order', reconcile: 'declared' }] },
+    workflowSettlement: { businessRules: [{ entity: 'contoso_order', name: 'Rule', reconcile: 'declared' }] },
+    dashboardSettlement: {},
+    stableCreates: { createIdentity: {} },
+    managedContract: {},
+  };
+  const apply = () => ({ apply: true, workspaceDir: makeTempDir('writer-settlement-defaults'), env: 'https://contoso.crm.dynamics.com', sdk: {}, phases: PHASES.filter((p) => p !== 'pages') });
+  const endOf = (promise) => promise.then(() => 'built', (error) => (error.code === 'PORT_MISSING'
+    ? [error instanceof TypeError, error.code, [...error.ports], error.message, retryPolicyFor(error) === RETRY.NEVER]
+    : `${error.code}@${error.phase}`));
+  for (const name of Object.keys(declared)) {
+    const { [name]: _, ...without } = nodeWriterDefaults;
+    const { runSdkBuild } = entriesOver(body, { portsOf: nodeWriterPorts, defaults: Object.freeze(without) });
+    const spec = Object.freeze({ ...base, ...declared[name] });
+    assert.deepEqual(await endOf(runSdkBuild(spec, apply())), [true, 'PORT_MISSING', [name], `runSdkBuild: the host must supply ${name}`, true], `${name}: refused at the entry`);
+    assert.equal(await endOf(runSdkBuild(spec, { sdk: {}, livePlan: false })), 'built', `${name}: a dry run settles nothing`);
+    if (name !== 'managedContract' && name !== 'dashboardSettlement') {
+      assert.equal(await endOf(runSdkBuild(Object.freeze(base), apply())), 'sdk-error@solution', `${name}: an apply that declares nothing of it builds as before, to its first request`);
+    }
+  }
+  // A dashboards phase may confirm a stored dashboard the spec no longer declares, so an apply that runs it needs that group whatever it declares; one that runs no dashboards phase does not.
+  const { dashboardSettlement: _, ...without } = nodeWriterDefaults;
+  const { runSdkBuild } = entriesOver(body, { portsOf: nodeWriterPorts, defaults: Object.freeze(without) });
+  assert.equal(await endOf(runSdkBuild(Object.freeze(base), { ...apply(), phases: PHASES.filter((p) => p !== 'pages' && p !== 'dashboards') })), 'sdk-error@solution');
+});

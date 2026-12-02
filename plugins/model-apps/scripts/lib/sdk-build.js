@@ -71,11 +71,33 @@ const managedBindings = require('./managed-bindings.js');
 // module loaded then, as the pages and theme parts loaded them before), so a test that stubs one reaches it.
 const { createPublicationBarrier } = require('./publication-barrier.js');
 const { createCommandStatePublicationObserver } = require('./command-state-run.js');
+// The managed settlements (WRITER_DEFAULTS managedContract … stableCreates) are the library bindings' own, each made once per process
+// over the one managed feature contract (lib/managed-feature-contract.js) and the one workflow effect context: every function here
+// looks its module's export up when it is called, so naming one loads nothing (a build that settles no declared rule loads no rule
+// settlement, creates-port.test.js), the module is loaded where the part loaded it before (or, for those the parts loaded at their top,
+// by build-writer/steps.js where it loaded the part), and a test that replaces a library export is reached.
 const nodeWriterDefaults = Object.freeze({
   publicationBarrier: createPublicationBarrier,
   commandStateObserver: createCommandStatePublicationObserver,
   genpageSdk: (...args) => require('./genpage-sdk.js').makeGenpageSdk(...args),
   themeRun: (sdk) => require('./app-theme-reads.js').ambientThemeRunFor(sdk),
+  managedContract: Object.freeze({
+    confirmUncertainPublication: (...args) => require('./managed-feature-contract.js').confirmUncertainPublication(...args),
+    createManagedTablePublisher: (...args) => require('./managed-scope-publisher.js').createManagedTablePublisher(...args),
+  }),
+  formSettlement: Object.freeze({ reconcileDeclaredForm: (...args) => require('./form-layout-reconcile.js').reconcileDeclaredForm(...args) }),
+  workflowSettlement: Object.freeze({
+    settleDeclaredRule: (...args) => require('./rule-settlement.js').settleDeclaredRule(...args),
+    settleDeclaredBpf: (...args) => require('./bpf-settlement.js').settleDeclaredBpf(...args),
+  }),
+  dashboardSettlement: Object.freeze({
+    openPlainDashboardPublication: (...args) => require('./dashboard-plain-publication.js').openPlainDashboardPublication(...args),
+    withDashboardWorkspaceScope: (...args) => require('./dashboard-recovery-workspace.js').withDashboardWorkspaceScope(...args),
+    boundCoordinator: (...args) => require('./dashboard-recovery-workspace.js').boundCoordinator(...args),
+    settleDeclaredDashboard: (...args) => require('./dashboard-reconcile.js').settleDeclaredDashboard(...args),
+    publishDeclaredDashboard: (...args) => require('./dashboard-reconcile.js').publishDeclaredDashboard(...args),
+  }),
+  stableCreates: Object.freeze({ createStableCreates: (...args) => require('./creates-stable-build.js').createStableCreates(...args) }),
 });
 
 // The writer's ports on the local route (engine/ports/writer.js says what each is): the ONE place they are composed for Node. Called once

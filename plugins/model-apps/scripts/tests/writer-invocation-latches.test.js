@@ -184,14 +184,16 @@ test('a writer composed without a port, or without its invocation, is refused by
 // handed — builds what needs neither, as it did; each member is still read once, at the entry. A build that comes to need one is
 // refused where it would call it (writer-defaults-reach.test.js, theme-run-default.test.js, pages-phase-bare-v8.test.js).
 test('a composition that hands no page backend or theme maker still builds what needs neither, each member read once', async () => {
-  assert.deepEqual([...WRITER_DEFAULTS_WHEN_USED], ['genpageSdk', 'themeRun']);
-  const { publicationBarrier, commandStateObserver } = sdkBuild.nodeWriterDefaults;
+  assert.deepEqual([...WRITER_DEFAULTS_WHEN_USED].slice(0, 2), ['genpageSdk', 'themeRun']);
+  // The managed settlements are handed as the composition hands them: every apply needs the contract's group
+  // (writer-settlement-defaults.test.js), and this host is about the other two.
+  const { publicationBarrier, commandStateObserver, genpageSdk: _genpage, themeRun: _theme, ...settlements } = sdkBuild.nodeWriterDefaults;
   const got = [];
   const throwing = (name) => ({ enumerable: true, get() { got.push(name); throw new Error('a getter that throws'); } });
   const handed = [
-    { publicationBarrier, commandStateObserver },
-    { publicationBarrier, commandStateObserver, genpageSdk: null, themeRun: null },
-    Object.defineProperties({ publicationBarrier, commandStateObserver }, { genpageSdk: throwing('genpageSdk'), themeRun: throwing('themeRun') }),
+    { publicationBarrier, commandStateObserver, ...settlements },
+    { publicationBarrier, commandStateObserver, ...settlements, genpageSdk: null, themeRun: null },
+    Object.defineProperties({ publicationBarrier, commandStateObserver, ...settlements }, { genpageSdk: throwing('genpageSdk'), themeRun: throwing('themeRun') }),
   ];
   // Each route ends where it ends with the composition's own defaults: the ambient one at its first request, the engine one (whose lease
   // here carries no configuration) before it.
