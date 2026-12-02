@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-546 stamped files; 488 older files carry no stamp yet.
+550 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -21,8 +21,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 48 | 10 | 4 | 1 | 7 | 70 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
-| gates | 17 | 1 | 1 | 2 | 9 | 30 |
-| genpage | 9 | 1 | 0 | 1 | 0 | 11 |
+| gates | 18 | 2 | 1 | 2 | 9 | 32 |
+| genpage | 9 | 3 | 0 | 1 | 0 | 13 |
 | hosts | 52 | 2 | 6 | 3 | 12 | 75 |
 | support | 21 | 4 | 2 | 0 | 3 | 30 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
@@ -456,6 +456,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/gate-create-run.test.js`
     - `engine/tests/gate-dispatch.test.js`
     - `engine/tests/gate-run.test.js`
+    - `engine/tests/publication-pin-screen.test.js`
     - `engine/tests/scope-lineage.test.js`
     - `scripts/tests/gate-managed-create.test.js`
     - `scripts/tests/run-scope-ambient-gates.test.js`
@@ -463,6 +464,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/workflow-effect-late-412.test.js`
     - `scripts/tests/workflow-keyed-facet.test.js`
     - `scripts/tests/workflow-refused-effect-compat.test.js`
+  - golden
+    - `scripts/tests/withhold-all-batch-golden.test.js`
   - pin
     - `engine/tests/hand-off-order.test.js`
     - `scripts/tests/hand-off-order-managed-create.test.js`
@@ -499,6 +502,10 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/command-state-run-refusals.test.js`
     - `scripts/tests/genpage-compiler-refresh-upload.test.js`
     - `scripts/tests/genpage-upload-name-taken.test.js`
+- recorded
+  - golden
+    - `scripts/tests/lookup-metadata-golden.test.js`
+    - `scripts/tests/page-plan-golden.test.js`
 
 ### hosts
 

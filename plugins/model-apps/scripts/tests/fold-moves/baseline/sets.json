@@ -983,47 +983,7 @@
       "fs",
       "os"
     ],
-    "scripts/lib/build-writer/business-process-flows.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/build-writer/business-rules.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/build-writer/dashboards.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
     "scripts/lib/build-writer/entry.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/build-writer/forms.js": [
       "async_hooks",
       "child_process",
       "fs",
@@ -1040,16 +1000,6 @@
       "http",
       "https",
       "os"
-    ],
-    "scripts/lib/build-writer/run-form-retirement.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
     ],
     "scripts/lib/build-writer/run.js": [
       "async_hooks",
