@@ -3414,3 +3414,30 @@ test('the file checks come before the run\'s seams are read: a missing out folde
   const { request } = importFiles();
   await assert.rejects(ss.runImport({ ...request, settingsPath: path.join(dir, 'missing.json') }, given), (err) => err.code === 'SETTINGS_UNREADABLE');
 });
+
+test('the file a command checks first is read and checked before the request\'s other keys: a missing out folder, an unreadable or invalid settings file, are refused with the rest unread', async () => {
+  const dir = tempDir();
+  const missingOut = countedRequest({ outPath: path.join(dir, 'missing', 'settings.json'), force: false }, ['env', 'solution', 'packagePath']);
+  await assert.rejects(ss.runTemplate(missingOut.request), (err) => err.code === 'UNSAFE_OUTPUT');
+  assert.deepStrictEqual(missingOut.reads, { outPath: 1, force: 1 });
+  const { request } = importFiles();
+  const unreadable = countedRequest({ settingsPath: path.join(dir, 'missing.json') }, ['env', 'packagePath']);
+  await assert.rejects(ss.runImport(unreadable.request), (err) => err.code === 'SETTINGS_UNREADABLE');
+  assert.deepStrictEqual(unreadable.reads, { settingsPath: 1 });
+  const invalidPath = path.join(dir, 'invalid.json');
+  fs.writeFileSync(invalidPath, '{ not json');
+  const invalid = countedRequest({ settingsPath: invalidPath }, ['env', 'packagePath']);
+  await assert.rejects(ss.runImport(invalid.request), (err) => err.code === 'SETTINGS_INVALID');
+  // Once the file passed, the rest is read once each, and the settings file is read once, not again by the run.
+  const passed = countedRequest(request);
+  const readFileSync = fs.readFileSync;
+  let fileReads = 0;
+  fs.readFileSync = function (file, ...rest) { if (file === request.settingsPath) fileReads++; return readFileSync.call(this, file, ...rest); };
+  try {
+    assert.strictEqual((await ss.runImport(passed.request, { sdkFirst: stubSdkFirst(sdkStub().sdk) })).source, 'sdk');
+  } finally {
+    fs.readFileSync = readFileSync;
+  }
+  assert.deepStrictEqual(passed.reads, { env: 1, packagePath: 1, settingsPath: 1 });
+  assert.strictEqual(fileReads, 1);
+});

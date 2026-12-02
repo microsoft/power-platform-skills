@@ -122,7 +122,7 @@
 const path = require('node:path');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { settingsProblem, parseSettings, filledNames, sanitizer, decodedViews, secrecyOf, recordStagedTypes, sdkLead, MAX_PACKAGE_BYTES, MAX_SETTINGS_BYTES, MAX_SANITIZED_CHARS, MIN_HIDDEN_LENGTH, SECRET_TYPE_ID } = require('../engine/features/solution/settings-file.js');
+const { settingsProblem, parseSettings, settingsOf, filledNames, sanitizer, decodedViews, secrecyOf, recordStagedTypes, sdkLead, MAX_PACKAGE_BYTES, MAX_SETTINGS_BYTES, MAX_SANITIZED_CHARS, MIN_HIDDEN_LENGTH, SECRET_TYPE_ID } = require('../engine/features/solution/settings-file.js');
 const { templateRefusal, importRefusal, pacOnlyFeatureMessages, lockRefusalOf, concurrencyRefusalOf, LOCK_REFUSAL_CODES, IMPORT_MAX_SENDS, IMPORT_RESEND_WAITS_MS, IMPORT_RETRY_BUDGET_MS, lookUpJob } = require('../engine/features/solution/settings-transport.js');
 const { describeFailure, jobLogFailure, oneLine } = require('../engine/features/solution/settings-run.js');
 const { inspectPackage, solutionHttpClient, readImportJobFailure, guardOutput, writeNote, settingsPorts } = require('./host/solution-settings-node.js');
@@ -204,22 +204,62 @@ function readRequest(argv) {
  * (COMMAND_INPUTS), each read once — a property the command never used is never touched, a getter included — and one that is null
  * or undefined is absent, as the run's own truthiness tests read it; `force` is a yes or no, as `!request.force` read it. The seams
  * in `given` are read when the run first needs them (settingsPorts), after the file preflights, as they were.
+ *
+ * The file a command checks first is read from the request and checked BEFORE its other keys, as the script did: a template's out
+ * file (outPath and force, checkOutTarget), an import's settings file (settingsPath, read and parsed). A refusal there is thrown with
+ * the rest of the request unread; a file that passed is handed to the run as already checked (preflightedFiles), so it is checked and
+ * read once, as it was.
  */
 async function runThroughEngine(command, request, given) {
   const { COMMAND_INPUTS } = require('../engine/contract/solution-settings-request.js');
   const input = { command };
-  for (const key of COMMAND_INPUTS[command]) {
+  const take = (key) => {
     const value = request[key];
     if (value !== undefined && value !== null) input[key] = key === 'force' ? Boolean(value) : value;
-  }
-  const { createNodeEngine } = require('./host/engine-node-core.js');
+  };
+  const first = PREFLIGHT_KEYS[command];
+  first.forEach(take);
   const { environment, files } = settingsPorts(given);
-  const engine = createNodeEngine({ env: process.env, capabilities: ['environment', 'files'], environment, files });
+  const checked = await preflightedFiles(command, input, files);
+  for (const key of COMMAND_INPUTS[command]) if (!first.includes(key)) take(key);
+  const { createNodeEngine } = require('./host/engine-node-core.js');
+  const engine = createNodeEngine({ env: process.env, capabilities: ['environment', 'files'], environment, files: checked });
   const answer = await engine.run({ op: 'solution.settings', input });
   if (answer.ok) return answer.result;
   const { error } = answer;
   if ('cause' in error) throw error.cause;
   throw Object.assign(new Error(error.message), { code: error.code });
+}
+
+// The keys of the file each command checks first, in the order the script read them (runTemplate: checkOutTarget(outPath, force);
+// runImport: the settings file).
+const PREFLIGHT_KEYS = Object.freeze({ template: Object.freeze(['outPath', 'force']), import: Object.freeze(['settingsPath']) });
+
+/**
+ * The command's first file check, run now; and the `files` port the run is then handed, whose first call of that check — the run's
+ * own, with the same arguments — answers what this one found instead of checking again. A value that is not a path the run takes (none,
+ * blank, not a string) is not checked here: the operation refuses the request (INVALID_INPUT) before any port is called.
+ */
+async function preflightedFiles(command, input, files) {
+  const file = command === 'template' ? input.outPath : input.settingsPath;
+  if (typeof file !== 'string' || file.trim() === '') return files;
+  if (command === 'template') {
+    const force = input.force === true;
+    await files.checkOutTarget(file, force);
+    let pending = true;
+    return { ...files, checkOutTarget: (outPath, again) => {
+      if (pending && outPath === file && again === force) { pending = false; return undefined; }
+      return files.checkOutTarget(outPath, again);
+    } };
+  }
+  let read = await files.readSettingsBytes(file);
+  // Parsed here too, so a file that is not a deployment-settings file is refused (SETTINGS_INVALID) before the request's other keys
+  // are read; the run parses the same reading again.
+  settingsOf(read, file);
+  return { ...files, readSettingsBytes: (settingsPath) => {
+    if (read !== null && settingsPath === file) { const answer = read; read = null; return answer; }
+    return files.readSettingsBytes(settingsPath);
+  } };
 }
 
 /** `template`: the settings file for a package, written to `--out`. `given` are the run's test seams (host/solution-settings-node.js). */
