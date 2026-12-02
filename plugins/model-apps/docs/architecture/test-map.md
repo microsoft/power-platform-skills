@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-511 stamped files; 488 older files carry no stamp yet.
+512 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -19,7 +19,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | build | 96 | 24 | 8 | 9 | 15 | 152 |
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
-| engine-core | 47 | 10 | 3 | 1 | 7 | 68 |
+| engine-core | 47 | 10 | 4 | 1 | 7 | 69 |
 | features | 26 | 3 | 0 | 6 | 2 | 37 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
@@ -343,6 +343,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/zip-read-corpus.test.js`
   - guard
     - `engine/tests/port-types.test.js`
+    - `scripts/tests/engine-lazy-operations.test.js`
     - `scripts/tests/result-registries.test.js`
     - `scripts/tests/sdk-codes-real-bundle.test.js`
   - pin

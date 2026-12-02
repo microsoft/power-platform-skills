@@ -4,7 +4,7 @@
 
 const { VALIDATION_PROFILES } = require('./spec-validate.js');
 const { R } = require('../contract/result-schema.js');
-const { lintReport } = require('../features/app/lint-report.js');
+const lintReport = (...args) => require('../features/app/lint-report.js').lintReport(...args);
 
 module.exports = {
   id: 'spec.lint',

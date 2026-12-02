@@ -12,7 +12,7 @@
 // Local only: the file and its marker are the maker's working tree, which a hosted run does not have (the marker is a sibling dotfile
 // committed with the page), so the hosting profile has it off.
 const { R } = require('../contract/result-schema.js');
-const { checkPageBase } = require('../features/pages/base-check.js');
+const checkPageBase = (...args) => require('../features/pages/base-check.js').checkPageBase(...args);
 
 const FILE_METHODS = ['resolve', 'join', 'dirname', 'basename', 'lstat', 'readText'];
 

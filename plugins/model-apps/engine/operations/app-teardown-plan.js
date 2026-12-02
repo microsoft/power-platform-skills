@@ -21,10 +21,11 @@ const { TEARDOWN_PHASES } = require('../contract/result-registries.js');
 const { migrateAppSpec, validateAppSpec } = require('../contract/app-spec.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
 const { configurationTeardownNotes } = require('../contract/configuration-artifacts.js');
-const { fieldSecurityTeardownNotes } = require('../contract/field-security-notes.js');
-const { pageNamesOf, createPageReaders } = require('../teardown/page-readers.js');
-const { previewTeardown } = require('../teardown/preview.js');
-const { guardedFlags } = require('../teardown/run-guard.js');
+const fieldSecurityTeardownNotes = (...args) => require('../contract/field-security-notes.js').fieldSecurityTeardownNotes(...args);
+const pageNamesOf = (...args) => require('../teardown/page-readers.js').pageNamesOf(...args);
+const createPageReaders = (...args) => require('../teardown/page-readers.js').createPageReaders(...args);
+const previewTeardown = (...args) => require('../teardown/preview.js').previewTeardown(...args);
+const guardedFlags = (...args) => require('../teardown/run-guard.js').guardedFlags(...args);
 
 module.exports = {
   id: 'app.teardown.plan',

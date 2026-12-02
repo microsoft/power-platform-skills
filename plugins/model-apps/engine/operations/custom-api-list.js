@@ -11,7 +11,7 @@
 // CAPABILITY_UNAVAILABLE naming the port before any read. A failed read, or metadata the listing cannot trust, is the thrown error,
 // reported as OPERATION_FAILED and kept whole under full diagnostics, so the command line prints its own words.
 const { R } = require('../contract/result-schema.js');
-const { listCustomApis } = require('../read/custom-apis.js');
+const listCustomApis = (...args) => require('../read/custom-apis.js').listCustomApis(...args);
 
 module.exports = {
   id: 'customApi.list',
