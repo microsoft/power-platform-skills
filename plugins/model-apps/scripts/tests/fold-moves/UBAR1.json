@@ -1,5 +1,14 @@
 {
-  "moves": [],
+  "moves": [
+    [
+      "scripts/lib/publication-pin-screen-core.js",
+      "engine/gates/publication-pin-screen.js"
+    ],
+    [
+      "scripts/lib/withhold-all-batch-core.js",
+      "engine/gates/withhold-all-batch.js"
+    ]
+  ],
   "splits": {
     "scripts/lib/publication-pin-screen.js": [
       "scripts/lib/publication-pin-screen.js",

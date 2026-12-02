@@ -22,11 +22,11 @@
 // POST publishes nothing. A POST part is read by its address: another `$batch` inside, an address that cannot be read or a
 // PublishAllXml (`$1/PublishAllXml` included) is unread; a PublishXml is read as above, its body the part's JSON.
 
-const { readBatchRequest } = require('../../engine/codec/batch.js');
-const { parameterTargets, withinBudget, textOf } = require('../../engine/gates/publish-request.js');
-const { withheldAnswer } = require('../../engine/gates/publication-answers.js');
-const { pinPathReader, isBatchPath, headerValue } = require('./publication-pin-screen-core.js');
-const { takePorts } = require('../../engine/support/required-ports.js');
+const { readBatchRequest } = require('../codec/batch.js');
+const { parameterTargets, withinBudget, textOf } = require('./publish-request.js');
+const { withheldAnswer } = require('./publication-answers.js');
+const { pinPathReader, isBatchPath, headerValue } = require('./publication-pin-screen.js');
+const { takePorts } = require('../support/required-ports.js');
 
 // The most text a withhold-all barrier reads as a batch, in UTF-16 code units, checked before the text is split into lines.
 // A budget for the batches a teardown sends (the largest in the committed teardown recordings is under 20,000), not a limit

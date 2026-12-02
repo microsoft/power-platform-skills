@@ -498,7 +498,7 @@ test('a barrier that withholds everything walks at most its element bound per sc
 test('a barrier that withholds everything stops reading a nested publish at its fourth level: the strict reader refuses it there, not after reading it whole', () => {
   const strict = require.cache[require.resolve('../codec/strict-xml.js')];
   // The screen's own module too, kept apart from its Node binding: it holds the reference to publish-request.js the spy replaces.
-  const fresh = [require.resolve('../gates/publish-request.js'), require.resolve('../../scripts/lib/withhold-all-batch-core.js'), require.resolve('../../scripts/lib/withhold-all-batch.js')];
+  const fresh = [require.resolve('../gates/publish-request.js'), require.resolve('../gates/withhold-all-batch.js'), require.resolve('../../scripts/lib/withhold-all-batch.js')];
   const kept = fresh.map((p) => require.cache[p]);
   const real = strict.exports;
   const reads = [];

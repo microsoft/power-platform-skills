@@ -7,7 +7,7 @@
 // is said there.
 const { urlPort } = require('../host/node/ports/url.js');
 const { hostBytesPort } = require('../host/node/ports/hostBytes.js');
-const { makePublicationPinScreen } = require('./publication-pin-screen-core.js');
+const { makePublicationPinScreen } = require('../../engine/gates/publication-pin-screen.js');
 
 const screen = makePublicationPinScreen({ url: urlPort(), hostBytes: hostBytesPort() });
 const { isReadMethod, isBatchPath, pinPathOf, headerValue, screenPinnedWrite, screenPinnedBatch, answerTo, pathnameOf, bodyText } = screen;

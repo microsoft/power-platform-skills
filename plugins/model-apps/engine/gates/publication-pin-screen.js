@@ -7,9 +7,9 @@
 // scripts/lib/publication-pin-screen.js makes ONE screen over Node's parser and Buffer, which every caller of that module shares,
 // as they shared the module's own record before it was split.
 
-const { readBatchRequest } = require('../../engine/codec/batch.js');
-const { dashboardKey } = require('../../engine/gates/publication-answers.js');
-const { takePorts } = require('../../engine/support/required-ports.js');
+const { readBatchRequest } = require('../codec/batch.js');
+const { dashboardKey } = require('./publication-answers.js');
+const { takePorts } = require('../support/required-ports.js');
 
 /** A row id as a pinned create names it: lowercased, without braces, or '' (dashboardKey's rule). */
 const guidKey = dashboardKey;

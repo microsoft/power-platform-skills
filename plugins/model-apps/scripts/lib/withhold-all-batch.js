@@ -3,7 +3,7 @@
 // This file makes ONE screen when it loads, over Node's parser (scripts/host/node/ports/url.js), as the module read every batch part's
 // address with Node's URL before it was split. What the screen does, and why, is said there.
 const { urlPort } = require('../host/node/ports/url.js');
-const { makeWithholdAllBatch, MAX_BATCH_TEXT, MAX_BATCH_PARTS, MAX_XML_ELEMENTS } = require('./withhold-all-batch-core.js');
+const { makeWithholdAllBatch, MAX_BATCH_TEXT, MAX_BATCH_PARTS, MAX_XML_ELEMENTS } = require('../../engine/gates/withhold-all-batch.js');
 
 const { screenWithheldAll } = makeWithholdAllBatch({ url: urlPort() });
 
