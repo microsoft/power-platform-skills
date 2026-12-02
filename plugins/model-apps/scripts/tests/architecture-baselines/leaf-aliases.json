@@ -2,7 +2,6 @@
   "description": "Leaf aliases left at the old scripts/lib path of a module that moved into the engine, and the named wrappers; 1 = present. uses: '<old path> <- <importer> :: <member>' for every first-party importer that is not a test (this plugin, PCF, and their evaluation code); '*' means the importer uses the whole object. Every list may only shrink; an alias or wrapper with no use left is deleted unless keep names it with the reason.",
   "lower": "node scripts/tests/helpers/architecture.js --lower",
   "wrappers": {
-    "scripts/lib/op-diff.js": "Node host wrapper of engine/features/app/op-diff.js: in teardown mode it builds the plan with sdk-teardown.js planTeardown, which the engine module may not require, and hands its steps in; teardown-model-app.js requires this path.",
     "scripts/lib/app-components.js": "Node host wrapper of engine/managed/app-components.js: appComponentEntities writes each note to stderr when its caller hands no warn (the download's export), which the engine module may not do; genpage-sdk.js and sdk-build.js also still require this path.",
     "scripts/lib/sdk-http-client.js": "Node host wrapper of engine/transport/http-client.js: it makes the client with the socket, Azure CLI token and redaction note of lib/dataverse-auth.js and lib/output-redaction.js, Node's URL parser, clock, randomness, timers and Date.parse, and returns Buffers, so every request and answer is as before.",
     "scripts/lib/page-bindings.js": "Node host wrapper of engine/contract/page-bindings.js: it passes Node's URL parser (contract-host.js) to the functions that check a URL, so they decide exactly as before.",
@@ -15,7 +14,6 @@
     "aliases": {},
     "wrappers": {
       "scripts/lib/app-components.js -> engine/managed/app-components.js": 1,
-      "scripts/lib/op-diff.js -> engine/features/app/op-diff.js": 1,
       "scripts/lib/page-bindings.js -> engine/contract/page-bindings.js": 1,
       "scripts/lib/pageref-resolver.js -> engine/features/pages/pageref-resolver.js": 1,
       "scripts/lib/sdk-http-client.js -> engine/transport/http-client.js": 1,
@@ -28,7 +26,6 @@
       "scripts/lib/app-components.js <- scripts/lib/genpage-sdk.js :: appComponentRows": 1,
       "scripts/lib/app-components.js <- scripts/lib/genpage-sdk.js :: collectionRows": 1,
       "scripts/lib/app-components.js <- scripts/lib/genpage-sdk.js :: currentAppLayer": 1,
-      "scripts/lib/op-diff.js <- scripts/teardown-model-app.js :: classifyOps": 1,
       "scripts/lib/page-bindings.js <- scripts/create-connection-reference.js :: tokenLike": 1,
       "scripts/lib/page-bindings.js <- scripts/lib/configuration-create-guard.js :: PAGE_BINDINGS": 1,
       "scripts/lib/page-bindings.js <- scripts/lib/genpage-sdk.js :: mergeBindings": 1,

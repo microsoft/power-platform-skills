@@ -226,9 +226,6 @@
       "fs",
       "path"
     ],
-    "scripts/lib/build-writer/commands.js": [
-      "crypto"
-    ],
     "scripts/lib/configuration-create-bindings.js": [
       "crypto"
     ],
@@ -1498,14 +1495,6 @@
     ],
     "scripts/lib/modelapps-hook-utils.js": [
       "fs"
-    ],
-    "scripts/lib/op-diff.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
     ],
     "scripts/lib/ordinary-view-continuation.js": [
       "fs",
