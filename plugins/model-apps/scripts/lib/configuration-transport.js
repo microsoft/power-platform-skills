@@ -5,6 +5,6 @@
 // this path is its binding for the Node host's importers, with nothing of its own to supply (there is no ambient scope).
 
 // Every export is a local name written out below, so an ES-module importer finds all five (old-path-esm-exports.test.js).
-const { withConfigurationWrite, withConfigurationWriteView, configurationSendOnce, inConfigurationWrite, configurationWriteFacets } = require('./context/configuration-transport.js');
+const { withConfigurationWrite, withConfigurationWriteView, configurationSendOnce, inConfigurationWrite, configurationWriteFacets } = require('../../engine/context/configuration-transport.js');
 
 module.exports = { withConfigurationWrite, withConfigurationWriteView, configurationSendOnce, inConfigurationWrite, configurationWriteFacets };

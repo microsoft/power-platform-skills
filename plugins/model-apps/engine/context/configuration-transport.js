@@ -33,8 +33,8 @@
 // Precedence is strict (engine/context/run-scope-gates.js): a request that carries a scope is judged by that scope alone; with no
 // ambient scope a request that carries none is judged outside every scope.
 
-const engine = require('../../../engine/context/configuration-scope.js');
-const { Lifetime, gateFacet, missingScope, scopedView, NO_AMBIENT_SLOT } = require('../../../engine/context/run-scope-gates.js');
+const engine = require('./configuration-scope.js');
+const { Lifetime, gateFacet, missingScope, scopedView, NO_AMBIENT_SLOT } = require('./run-scope-gates.js');
 
 const scope = NO_AMBIENT_SLOT;
 
