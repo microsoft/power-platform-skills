@@ -30,4 +30,49 @@ test('the library\'s Node sources answer each input kind exactly as recorded', (
   assert.deepStrictEqual(nodeSources(), GOLDEN.nodeSources);
 });
 
+// The same scenarios on the engine's own instance of the contract in a bare-V8 realm (helpers/hosted-realm.js: no Node built-in,
+// no Buffer, no URL, no timers of Node's), handed in-memory receipts, the hosted clock and entropy, and a url parse from outside
+// (helpers/managed-contract-hosted.js): every request, decision and store receipt must be the recorded one, and nothing may
+// reach outside the realm. The one thing that host cannot do, open a receipt around a push with no view, is refused unsent.
+test('a managed create, a lost answer and its rerun on the engine\'s own instance in a bare-V8 realm send, decide and record exactly as recorded', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
+  const hosted = createHostedRealm({
+    entries: {
+      contract: 'managed/managed-feature-contract.js',
+      answers: 'managed/dashboard-create-answers.js',
+      effect: 'managed/workflow-effect-context.js',
+      facts: 'managed/binding-facts.js',
+      sha256: 'support/sha256.js',
+      utf8: 'support/utf8.js',
+      entropy: 'ports/entropy.js',
+      compiler: 'ports/compiler.js',
+      shape: 'ports/shape.js',
+      records: 'ports/records.js',
+      reconcile: 'contract/declared-reconcile.js',
+      scope: 'context/request-scope.js',
+    },
+    helpers: { ports: 'hosted-ports.js', store: 'memory-managed-store.js', vectors: 'managed-contract-vectors.js', hosted: 'managed-contract-hosted.js' },
+  });
+  const copy = createRealmCopy({ realm: hosted.realm });
+  const run = copy.toHost(hosted.helpers.hosted.hostedAnswers);
+  const answers = JSON.parse(JSON.stringify(await run((text) => nodeUrlFacts(text))));
+  for (const [name, recorded] of Object.entries(GOLDEN.contract)) assert.deepStrictEqual(answers.contract[name], recorded, name);
+  assert.deepStrictEqual(Object.keys(answers.contract), Object.keys(GOLDEN.contract));
+  assert.strictEqual(answers.ambient, 'RUN_SCOPE_MISSING');
+  assert.deepStrictEqual(hosted.trespass(), []);
+});
+
+// The library binding hands on the engine's own pure members, so a caller of either gets the same function or value.
+test('the library contract re-exports the engine module\'s pure members as they are', () => {
+  const lib = require('../lib/managed-feature-contract.js');
+  const engine = require('../../engine/managed/managed-feature-contract.js');
+  for (const name of ['PUBLICATION_UNVERIFIED', 'publishAnswerProvesPublication', 'PUBLICATION_UNCONFIRMED', 'PUBLICATION_REFUSED', 'LAYER_READER_MISSING',
+    'CREATION_RECORD_UNSETTLED', 'attemptProvenUnsent', 'rowsCreatedByAttempt', 'existingRowDispatches', 'editSwitchRequired', 'WORKFLOW_EDIT_REFUSED',
+    'WORKFLOW_EFFECT_FULFILLED', 'settleDelays', 'PUBLICATION_SETTLE_DELAYS_MS']) {
+    assert.strictEqual(lib[name], engine[name], name);
+  }
+});
+
 module.exports = { nodeSources };
