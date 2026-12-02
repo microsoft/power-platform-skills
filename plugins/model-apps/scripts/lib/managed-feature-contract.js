@@ -37,7 +37,7 @@ const { Lifetime, requestFacet, unusable, scopedView } = require('./run-scope-ga
 const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, dashboardCreateResumable, checkDeclaration, checkCompletionBytes, rootCreateAcknowledged, publicationRiskApproval, publicationRemedy, blockedPublication } = require('./managed-bindings.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { LAYER_READERS } = require('../../engine/managed/layer-readers.js');
-const { PUBLISH_ANSWERED, publishAnswerProvesPublication } = require('./managed/publish-answer.js');
+const { PUBLISH_ANSWERED, publishAnswerProvesPublication } = require('../../engine/managed/publish-answer.js');
 
 const PUBLICATION_UNVERIFIED = 'managed-publication-unverified';
 const PUBLICATION_UNCONFIRMED = 'managed-publication-unconfirmed';
@@ -98,7 +98,7 @@ function captionSharingContext(client, scope) {
     async observe(entries, presentation) {
       if (!Array.isArray(entries) || !entries.some((o) => o && o.family === 'form')) return null;
       try {
-        if (ctx === undefined) ctx = require('./form-caption-sharing.js').createFormCaptionSharingContext({ client, scope });
+        if (ctx === undefined) ctx = require('../../engine/managed/form-caption-sharing.js').createFormCaptionSharingContext({ client, scope });
         return await ctx.observe(entries, presentation);
       } catch {
         return null;
@@ -129,7 +129,7 @@ async function explainCaptionSharing(ctx, gate, scope, entries, presentation, er
 
 function attachCaptionSharing(error, text) {
   if (typeof text !== 'string' || !text) return error;
-  try { require('./form-caption-sharing.js').attachFormCaptionSharing(error, text); } catch { /* the stop stays as it is */ }
+  try { require('../../engine/managed/form-caption-sharing.js').attachFormCaptionSharing(error, text); } catch { /* the stop stays as it is */ }
   return error;
 }
 

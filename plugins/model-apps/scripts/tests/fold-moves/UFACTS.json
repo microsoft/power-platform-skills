@@ -1,0 +1,24 @@
+{
+  "moves": [
+    [
+      "scripts/lib/managed/binding-facts.js",
+      "engine/managed/binding-facts.js"
+    ],
+    [
+      "scripts/lib/managed/publish-answer.js",
+      "engine/managed/publish-answer.js"
+    ],
+    [
+      "scripts/lib/managed/bound-runner.js",
+      "engine/managed/bound-runner.js"
+    ],
+    [
+      "scripts/lib/managed/workflow-port-bind.js",
+      "engine/managed/workflow-port-bind.js"
+    ],
+    [
+      "scripts/lib/form-caption-sharing.js",
+      "engine/managed/form-caption-sharing.js"
+    ]
+  ]
+}

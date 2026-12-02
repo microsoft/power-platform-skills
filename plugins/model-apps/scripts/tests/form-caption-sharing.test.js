@@ -9,7 +9,7 @@ const { readSystemFormLayers, readSystemFormPublication, systemFormLayerSha256, 
 const { readFormCaptionCells, captionPairDifferences, cellCaptionDifferences } = require('../../engine/managed/caption-diagnostics.js');
 const {
   readFormCaptionSharing, renderFormCaptionSharing, createFormCaptionSharingContext, attachFormCaptionSharing, eligibleRoots, sharingLabel,
-} = require('../lib/form-caption-sharing.js');
+} = require('../../engine/managed/form-caption-sharing.js');
 
 const ACCOUNT = { type: 'table', table: 'account' };
 const TAB = '0a0a0a0a-0000-4000-8000-0000000000a1';

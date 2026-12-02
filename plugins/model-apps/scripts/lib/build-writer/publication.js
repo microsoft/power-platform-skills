@@ -67,7 +67,7 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
   // (managed/publish-answer.js publishAnswerProvesPublication: submitted, verified, unverifiable). `published` also passes `none`,
   // `notApplicable` (a result the real SDK gives with no request sent) and any unknown kind (which proves nothing either way), and stays
   // as it is for appPublished.
-  const { publishAnswerProvesPublication: proves } = require('../managed/publish-answer.js');
+  const { publishAnswerProvesPublication: proves } = require('../../../engine/managed/publish-answer.js');
   const failed = [];
   const publishedTargets = [];
   const all = appTarget ? [...entityTargets, appTarget] : entityTargets;
@@ -194,7 +194,7 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
   const lc = (value) => String(value || '').toLowerCase();
   const names = (answer, table) => {
     if (!table || !answer || !answer.publishScope) return false;
-    const { publishAnswerProvesPublication: proves } = require('../managed/publish-answer.js');
+    const { publishAnswerProvesPublication: proves } = require('../../../engine/managed/publish-answer.js');
     return proves(answer) && answer.publishScope.envelope === 'entity' && lc(answer.publishScope.entityLogicalName) === lc(table);
   };
   const sayRefusal = (outcome) => serviceAnswerText({ problem: 'publish-refused', ...((outcome && outcome.facts) || {}) });

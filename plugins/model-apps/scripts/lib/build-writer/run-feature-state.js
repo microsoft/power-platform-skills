@@ -7,7 +7,7 @@ const { RESET_WORKSPACE } = require('../entity-provision.js');
 const { RETRY, isFreshTableReadLag, freshTableLagAnswer } = require('../../../engine/transport/retry-policy.js');
 const { createFeatureSettlement, refusal: featureRefusal, isAuthorized, approvalKey } = require('../../../engine/contract/declared-reconcile.js');
 const { createPassthroughCreates } = require('../creates-passthrough.js');
-const { captionSharingNoteOf, attachFormCaptionSharing } = require('../form-caption-sharing.js');
+const { captionSharingNoteOf, attachFormCaptionSharing } = require('../../../engine/managed/form-caption-sharing.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');

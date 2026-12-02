@@ -3,8 +3,8 @@
 // The bind of the lease's workflow port, as a declared rule's or flow's build opens with it and as each phase asks it again
 // (scripts/lib/workflow-drive.js keeps the workflow writes). It reads nothing but the port it is handed.
 
-const { BuildHalt } = require('../../../engine/transport/halt.js');
-const { RETRY } = require('../../../engine/support/retry.js');
+const { BuildHalt } = require('../transport/halt.js');
+const { RETRY } = require('../support/retry.js');
 
 // On the engine route the lease's workflow port binds the store its owner latched (`bindStore` takes no store) and answers
 // whether it did: `false` is the family switched off, an answer the build goes on from unbound, as it does with no gate. A

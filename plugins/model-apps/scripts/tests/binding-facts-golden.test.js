@@ -37,6 +37,6 @@ test('the workflow port\'s bind and its check are exactly as recorded', () => {
 });
 
 test('the shared-form-cells note counts its budget in UTF-8 bytes exactly as recorded', () => {
-  const { renderFormCaptionSharing } = require('../lib/form-caption-sharing.js');
+  const { renderFormCaptionSharing } = require('../../engine/managed/form-caption-sharing.js');
   assert.deepStrictEqual(V.captionSharingAnswers(renderFormCaptionSharing), GOLDEN.captionSharing);
 });

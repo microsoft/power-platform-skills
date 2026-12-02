@@ -46,7 +46,7 @@ const {
   isObj, storeError, invalid, scopeKey, validateDeclaration, declarationChecker, checkCompletionBytes, classifyPersisted,
   attemptProvenUnsent, resumableCreate, rootCreateAcknowledged, dashboardCreateAcknowledged, dashboardCreateResumable,
   publicationRiskApproval, publicationRemedy, blockedPublication,
-} = require('./managed/binding-facts.js');
+} = require('../../engine/managed/binding-facts.js');
 // The declaration check, bound once to this process's output redaction: the tokens it obtained are refused in a declaration.
 const checkDeclaration = declarationChecker(redactOutput);
 

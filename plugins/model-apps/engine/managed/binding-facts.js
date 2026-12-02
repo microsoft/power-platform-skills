@@ -13,8 +13,8 @@
 // handed in as a function (declarationChecker). A declaration's size is counted in UTF-8 bytes by engine/support/utf8.js, the same
 // count as Buffer.byteLength(text, 'utf8') (a lone surrogate counts the three bytes of U+FFFD); the text counted is canonical JSON,
 // which escapes a lone surrogate, so none reaches the count.
-const { canonicalJson } = require('../../../engine/contract/declared-reconcile.js');
-const { utf8ByteLength } = require('../../../engine/support/utf8.js');
+const { canonicalJson } = require('../contract/declared-reconcile.js');
+const { utf8ByteLength } = require('../support/utf8.js');
 
 // What each pending attempt keeps reserved, from its prepareAttempt until its commit or retirement removes it, for the
 // writes from its send on (the expected proof, the counted dispatches, noteSaved, its workflow effects, and the commit
