@@ -11,6 +11,7 @@ const { track, waitForDetached } = require('./detached-children.js');
 const CHILD = path.join(__dirname, 'ordinary-view-process.js');
 // A body the organisation answers as bytes crosses the channel as base64.
 const sendable = (res) => (res && Buffer.isBuffer(res.body) ? { ...res, body: undefined, b64: res.body.toString('base64') } : res);
+let runs = 0;
 
 function inProcess(job, { orgOf, answer = null }) {
   return new Promise((resolve, reject) => {
@@ -20,7 +21,12 @@ function inProcess(job, { orgOf, answer = null }) {
     // and is waited for before the run answers: a sender still running at the file's end would make that folder again after its removal.
     delete env.NODE_TEST_CONTEXT;
     env.POWER_PLATFORM_SKILLS_CONFIG_DIR = childConfigDir();
-    const pids = path.join(env.POWER_PLATFORM_SKILLS_CONFIG_DIR, 'detached.pids');
+    // A pid file of this run's own, as helpers/cli-characterization.js keeps one per run: the config folder is one for the whole test
+    // process, and a file shared by every run made each build wait for the sender of every build before it. Windows hands an ended
+    // sender's pid to the next process within seconds (detached-children.js), so one of those pids alive again held each later build
+    // for the whole 20 s limit: a file of a few dozen builds then took many minutes.
+    runs += 1;
+    const pids = path.join(env.POWER_PLATFORM_SKILLS_CONFIG_DIR, `detached-${process.pid}-${runs}.pids`);
     const tracked = track(env, pids);
     const child = fork(CHILD, [], { env: tracked.env, execArgv: [...process.execArgv, ...tracked.args], stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     let log = '';
