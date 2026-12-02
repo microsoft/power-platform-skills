@@ -199,7 +199,6 @@ function createEngineWithProfile(ports, profile, options) {
   // Copied once: a host that mutates its flags object afterwards does not change this engine's answers half-way through.
   const rollout = Object.freeze({ ...((options && options.rollout) || {}) });
   const { diagnostics, sdk, ownedInputs, capabilities, declared, services } = readOptions(options || {}, profile);
-  const facts = runFacts(ownedInputs, services.facts);
   const full = diagnostics === 'full';
   // The projector names a missing capability or service from the closed list, which the host's own list by definition lacks.
   const projector = createSafeProjector({ profile, capabilities: [...new Set([...CAPABILITIES, LEGACY, ...NATIVE_CAPABILITY_NAMES])], services: SERVICES, operations: OPERATIONS });
@@ -537,7 +536,7 @@ function createEngineWithProfile(ports, profile, options) {
       }
     }
     try {
-      answer = await op.run(operationContext(op, { input, copy, ports: nativePorts || bindings.ports, facts, tokens: native ? null : tokens, warn, failure, CODES, safe: !full }));
+      answer = await op.run(operationContext(op, { input, copy, ports: nativePorts || bindings.ports, facts: runFacts(ownedInputs, services.facts), tokens: native ? null : tokens, warn, failure, CODES, safe: !full }));
     } catch (cause) {
       const changed = identityChanged() || faulted();
       if (changed) return changed;
