@@ -240,3 +240,32 @@ test('the commands phase draws a new command bar\'s ids from the writer\'s entro
   assert.strictEqual(counter.draws, 0);
   assert.strictEqual(result.created.commands.new_t, 'cmd-1');
 });
+
+// The part runs where the hosting worker runs the engine: in a hosted realm (engine/tests/helpers/hosted-realm.js, the worker's
+// globals only, no Node built-in) the definition is the one Node makes from the same fixed id sequence, the refusal is the same
+// after the same draws, and the ids come from the entropy port alone — the realm's `crypto` global is never read.
+test('in a hosted realm a command\'s definition is Node\'s from the same id sequence, and no crypto global is read', () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const { commands } = loadCommandsWithCounter();
+  const hosted = createHostedRealm({ entries: { commands: 'build/writer/commands.js' } });
+  const commandDef = createRealmCopy({ realm: hosted.realm }).toHost(hosted.engine.commands.commandDef);
+  const answers = (def) => {
+    const sequence = counterPorts();
+    const made = def('new_t', COMMANDS, { 'x.js': 'wr-1' }, sequence.ports);
+    const draws = sequence.draws;
+    sequence.draws = 0;
+    let refused;
+    try { def('new_t', MISSING, {}, sequence.ports); } catch (err) { refused = [err.name, err.message]; }
+    let missing;
+    try { def('new_t', COMMANDS, {}, {}); } catch (err) { missing = [err.name, err.code, err.ports]; }
+    return { made, draws, refused, refusedDraws: sequence.draws, missing };
+  };
+  const inRealm = answers(commandDef);
+  assert.deepStrictEqual(inRealm, answers(commands.commandDef));
+  assert.deepStrictEqual(inRealm.made, COMMANDS_DEF);
+  assert.deepStrictEqual([inRealm.draws, inRealm.refusedDraws], [10, 2]);
+  assert.deepStrictEqual(inRealm.refused, ['Error', MISSING_WORDS]);
+  assert.deepStrictEqual(hosted.trespass(), [], 'the part reached for nothing the hosting worker lacks');
+  assert.ok(!hosted.globalsRead().includes('crypto'), `globals read: ${hosted.globalsRead().join(', ')}`);
+});
