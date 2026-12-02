@@ -47,6 +47,7 @@ test('the engine\'s dashboard modules in a bare-V8 realm, handed memory ports an
       effect: 'managed/workflow-effect-context.js',
       facts: 'managed/binding-facts.js',
       flags: 'contract/cli-failure.js',
+      layers: 'managed/systemform-published.js',
       sha256: 'support/sha256.js',
       utf8: 'support/utf8.js',
       entropy: 'ports/entropy.js',

@@ -13,6 +13,7 @@
 const { sha256Hex } = require('../../support/sha256.js');
 const { canonicalJson } = require('../../contract/declared-reconcile.js');
 const { createMemoryManagedStore } = require('./memory-managed-store.js');
+const { systemFormRootLayerSha256 } = require('../../managed/systemform-published.js');
 
 const DASH = '0d0d0d0d-1111-4111-8111-111111111111';
 const OTHER = '0d0d0d0d-2222-4222-8222-222222222222';
@@ -368,6 +369,48 @@ async function reconcileAnswers(D) {
     const w = world(committed);
     const res = await outcome(() => D.publishDeclaredDashboard({ store: w.store, sdk: w.sdk, key: 'status board', id: DASH, newToken: () => 'publish-1', settle: { delaysMs: [1], sleep: async () => { w.reads.push('sleep'); } } }));
     publish[name] = { res, reads: w.reads, store: w.store.trace };
+  }
+
+  // Publishes that SEND, over an organisation holding the dashboard's two layers: the saved layer (RetrieveUnpublished) is the declared
+  // one, the published layer an older one until the SDK's publish copies the saved layer over it. Each request, sleep and store write in
+  // order: a publish read back as confirmed; one whose read-back never changes (unconfirmed); one the SDK answers as failed by value;
+  // one whose publish throws; a publication an earlier run left sent and unconfirmed, confirmed by the read first and not resent; and
+  // one whose saved layer no longer hashes to the desired one (refused before the send).
+  const savedRow = { formid: DASH, name: 'Status board', description: null, formxml: '<form><tabs/></form>', type: 0, objecttypecode: null };
+  const desired = systemFormRootLayerSha256(savedRow);
+  const sending = (name, { publication = { ...owed, desiredSha256: desired }, copies = true, answer = { publish: { kind: 'submitted' } }, throws = null, saved = savedRow } = {}) => ({ name, publication, copies, answer, throws, saved });
+  const sends = [
+    sending('confirmed'),
+    sending('unconfirmed', { copies: false }),
+    sending('failedByValue', { answer: { publish: { kind: 'failed', error: { message: 'PublishXml answered 500' } } } }),
+    sending('publishThrows', { throws: Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }) }),
+    sending('earlierSentConfirmedByRead', { publication: { ...owed, desiredSha256: desired, state: 'sent', dispatchToken: 'publish-0' }, copies: true }),
+    sending('savedDrifted', { saved: { ...savedRow, formxml: '<form><tabs><tab/></tabs></form>' } }),
+  ];
+  for (const c of sends) {
+    const store = createMemoryManagedStore();
+    store.seed('dashboard', 'status board', group(c.publication));
+    const reads = [];
+    let published = c.publication.state === 'sent' ? { ...c.saved } : { ...savedRow, formxml: '<form/>' };
+    const client = {
+      get: async (url) => {
+        reads.push(`client.get ${url}`);
+        const row = /RetrieveUnpublished/.test(url) ? c.saved : published;
+        return { status: 200, headers: {}, body: JSON.stringify(row) };
+      },
+    };
+    const sdk = {
+      dataverse: client,
+      async fetchArtifact(t, id) { reads.push(`fetch ${t} ${id}`); },
+      async publishArtifact(t, id) {
+        reads.push(`publish ${t} ${id}`);
+        if (c.throws) throw c.throws;
+        if (c.copies) published = { ...c.saved };
+        return c.answer;
+      },
+    };
+    const res = await outcome(() => D.publishDeclaredDashboard({ store, sdk, key: 'status board', id: DASH, newToken: () => 'publish-1', settle: { delaysMs: [1, 2], sleep: async (ms) => { reads.push(`sleep ${ms}`); } } }));
+    publish[c.name] = { res, reads, store: store.trace };
   }
   return { pure, publish };
 }

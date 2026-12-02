@@ -820,6 +820,163 @@
           "store.blockScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"why\":\"managed dashboard \\\"status board\\\" (its layers could not be read before the publish)\"}",
           "store.blockScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"why\":\"declared dashboard \\\"status board\\\" (its saved and published layers could not be read)\"}"
         ]
+      },
+      "confirmed": {
+        "res": {
+          "value": {
+            "sent": true,
+            "withheld": false,
+            "confirmed": [
+              {
+                "family": "dashboard",
+                "key": "status board"
+              }
+            ],
+            "held": false
+          }
+        },
+        "reads": [
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode",
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)?$select=formid,name,description,formxml,type,objecttypecode",
+          "fetch dashboard 0d0d0d0d-1111-4111-8111-111111111111",
+          "publish dashboard 0d0d0d0d-1111-4111-8111-111111111111",
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode",
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)?$select=formid,name,description,formxml,type,objecttypecode"
+        ],
+        "store": [
+          "store.readGroup \"dashboard/status board\"",
+          "store.snapshot",
+          "store.readGroup \"dashboard/status board\"",
+          "store.snapshot",
+          "store.allowScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"path\":\"declared dashboard \\\"status board\\\"\"}",
+          "store.hold {\"token\":\"publish-1\",\"ids\":[\"0d0d0d0d-1111-4111-8111-111111111111\"],\"why\":\"managed dashboard \\\"status board\\\" (its publish is being sent)\"}",
+          "store.withSendPermit {\"token\":\"publish-1\"}",
+          "store.markPublishDispatch {\"covered\":[\"status board\"],\"carried\":[],\"scope\":\"0d0d0d0d-1111-4111-8111-111111111111\",\"token\":\"publish-1\"}",
+          "store.confirmPublished {\"groups\":[[\"status board\",\"0285bad02805ba8921c87b8eac90089462a51b22f96632925699aa60e00ef5b9\",null]],\"token\":\"publish-1\",\"answered\":true}",
+          "store.release {\"token\":\"publish-1\"}"
+        ]
+      },
+      "unconfirmed": {
+        "res": {
+          "threw": "managed-publication-unconfirmed",
+          "message": "the publish was sent and the published layer does not show what it shipped: managed dashboard \"status board\" its saved layer is still the one the publish shipped, yet the published layer reads differently: either the publish did not put it live, or the platform reads this artifact's saved and published layers apart (seen on an adopted form whose sub-grid caption in the base language reads one way saved and another published), and no read can tell which. In the maker, compare what is published with the spec: if it matches, accept the risk with the publication-risk approval this build prints; a later publish of it can stop the same way while its two layers read apart"
+        },
+        "reads": [
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode",
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)?$select=formid,name,description,formxml,type,objecttypecode",
+          "fetch dashboard 0d0d0d0d-1111-4111-8111-111111111111",
+          "publish dashboard 0d0d0d0d-1111-4111-8111-111111111111",
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode",
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)?$select=formid,name,description,formxml,type,objecttypecode",
+          "sleep 1",
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode",
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)?$select=formid,name,description,formxml,type,objecttypecode",
+          "sleep 2",
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode",
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)?$select=formid,name,description,formxml,type,objecttypecode"
+        ],
+        "store": [
+          "store.readGroup \"dashboard/status board\"",
+          "store.snapshot",
+          "store.readGroup \"dashboard/status board\"",
+          "store.snapshot",
+          "store.allowScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"path\":\"declared dashboard \\\"status board\\\"\"}",
+          "store.hold {\"token\":\"publish-1\",\"ids\":[\"0d0d0d0d-1111-4111-8111-111111111111\"],\"why\":\"managed dashboard \\\"status board\\\" (its publish is being sent)\"}",
+          "store.withSendPermit {\"token\":\"publish-1\"}",
+          "store.markPublishDispatch {\"covered\":[\"status board\"],\"carried\":[],\"scope\":\"0d0d0d0d-1111-4111-8111-111111111111\",\"token\":\"publish-1\"}",
+          "store.blockScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"why\":\"managed dashboard \\\"status board\\\" (its publish was sent and the published layer does not show it)\"}",
+          "store.notePublishOutcome {\"token\":\"publish-1\",\"outcome\":\"unconfirmed\"}",
+          "store.blockScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"why\":\"managed dashboard \\\"status board\\\" (its publish was sent and its outcome is not recorded)\"}",
+          "store.release {\"token\":\"publish-1\"}",
+          "store.blockScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"why\":\"declared dashboard \\\"status board\\\" (its publish did not settle)\"}"
+        ]
+      },
+      "failedByValue": {
+        "res": {
+          "threw": "managed-publication-unconfirmed",
+          "message": "the publish of managed dashboard \"status board\" failed and may still complete; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on dashboard:0d0d0d0d-1111-4111-8111-111111111111 and accept the risk of dispatch publish-1 with the approval \"publication-risk:dashboard:0d0d0d0d-1111-4111-8111-111111111111/publish-1\" (acceptUncertainPublication)",
+          "cause": "dashboard-publish-failed"
+        },
+        "reads": [
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode",
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)?$select=formid,name,description,formxml,type,objecttypecode",
+          "fetch dashboard 0d0d0d0d-1111-4111-8111-111111111111",
+          "publish dashboard 0d0d0d0d-1111-4111-8111-111111111111"
+        ],
+        "store": [
+          "store.readGroup \"dashboard/status board\"",
+          "store.snapshot",
+          "store.readGroup \"dashboard/status board\"",
+          "store.snapshot",
+          "store.allowScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"path\":\"declared dashboard \\\"status board\\\"\"}",
+          "store.hold {\"token\":\"publish-1\",\"ids\":[\"0d0d0d0d-1111-4111-8111-111111111111\"],\"why\":\"managed dashboard \\\"status board\\\" (its publish is being sent)\"}",
+          "store.withSendPermit {\"token\":\"publish-1\"}",
+          "store.markPublishDispatch {\"covered\":[\"status board\"],\"carried\":[],\"scope\":\"0d0d0d0d-1111-4111-8111-111111111111\",\"token\":\"publish-1\"}",
+          "store.blockScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"why\":\"managed dashboard \\\"status board\\\" (its publish may have been sent and is not confirmed)\"}",
+          "store.notePublishOutcome {\"token\":\"publish-1\",\"outcome\":\"unconfirmed\"}",
+          "store.blockScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"why\":\"managed dashboard \\\"status board\\\" (its publish was sent and its outcome is not recorded)\"}",
+          "store.release {\"token\":\"publish-1\"}",
+          "store.blockScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"why\":\"declared dashboard \\\"status board\\\" (its publish did not settle)\"}"
+        ]
+      },
+      "publishThrows": {
+        "res": {
+          "threw": "managed-publication-unconfirmed",
+          "message": "the publish of managed dashboard \"status board\" failed and may still complete; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on dashboard:0d0d0d0d-1111-4111-8111-111111111111 and accept the risk of dispatch publish-1 with the approval \"publication-risk:dashboard:0d0d0d0d-1111-4111-8111-111111111111/publish-1\" (acceptUncertainPublication)",
+          "cause": "ECONNRESET"
+        },
+        "reads": [
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode",
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)?$select=formid,name,description,formxml,type,objecttypecode",
+          "fetch dashboard 0d0d0d0d-1111-4111-8111-111111111111",
+          "publish dashboard 0d0d0d0d-1111-4111-8111-111111111111"
+        ],
+        "store": [
+          "store.readGroup \"dashboard/status board\"",
+          "store.snapshot",
+          "store.readGroup \"dashboard/status board\"",
+          "store.snapshot",
+          "store.allowScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"path\":\"declared dashboard \\\"status board\\\"\"}",
+          "store.hold {\"token\":\"publish-1\",\"ids\":[\"0d0d0d0d-1111-4111-8111-111111111111\"],\"why\":\"managed dashboard \\\"status board\\\" (its publish is being sent)\"}",
+          "store.withSendPermit {\"token\":\"publish-1\"}",
+          "store.markPublishDispatch {\"covered\":[\"status board\"],\"carried\":[],\"scope\":\"0d0d0d0d-1111-4111-8111-111111111111\",\"token\":\"publish-1\"}",
+          "store.blockScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"why\":\"managed dashboard \\\"status board\\\" (its publish may have been sent and is not confirmed)\"}",
+          "store.notePublishOutcome {\"token\":\"publish-1\",\"outcome\":\"unconfirmed\"}",
+          "store.blockScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"why\":\"managed dashboard \\\"status board\\\" (its publish was sent and its outcome is not recorded)\"}",
+          "store.release {\"token\":\"publish-1\"}",
+          "store.blockScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"why\":\"declared dashboard \\\"status board\\\" (its publish did not settle)\"}"
+        ]
+      },
+      "earlierSentConfirmedByRead": {
+        "res": {
+          "threw": "managed-publication-unconfirmed",
+          "message": "the publish of managed dashboard \"status board\" may have been sent and is not confirmed; it is not sent again"
+        },
+        "reads": [],
+        "store": [
+          "store.readGroup \"dashboard/status board\"",
+          "store.snapshot",
+          "store.readGroup \"dashboard/status board\"",
+          "store.blockScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"why\":\"declared dashboard \\\"status board\\\" (its publish did not settle)\"}"
+        ]
+      },
+      "savedDrifted": {
+        "res": {
+          "threw": "create-completion-required",
+          "message": "managed dashboard \"status board\" has a saved change this build did not make and that is not published (its saved layer is not the one its managed group proved), so the publish of its dashboard 0d0d0d0d-1111-4111-8111-111111111111 was not sent: it would put that change live. In the maker, publish that change if it should be kept, or undo it there and save, then run the build again"
+        },
+        "reads": [
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode",
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)?$select=formid,name,description,formxml,type,objecttypecode"
+        ],
+        "store": [
+          "store.readGroup \"dashboard/status board\"",
+          "store.snapshot",
+          "store.readGroup \"dashboard/status board\"",
+          "store.snapshot",
+          "store.blockScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"why\":\"managed dashboard \\\"status board\\\" (its saved layer is not the one the store proved)\"}",
+          "store.blockScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"why\":\"declared dashboard \\\"status board\\\" (its publish did not settle)\"}"
+        ]
       }
     }
   }
