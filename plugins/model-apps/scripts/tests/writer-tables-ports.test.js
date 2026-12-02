@@ -74,3 +74,68 @@ test('sample data: with no diagnostics port the phase is refused by name, before
     assert.deepEqual(memory.lines(), []);
   }
 });
+
+// The data-model phase waits for a table just made with the writer's `lag` port (engine/ports/writer.js): its clock, its plain timer and
+// its jitter reach the table provisioning as `now`, `sleep` and `random`, not Date.now, setTimeout and Math.random read ambiently. A caller
+// that hands the phase no `lag` port is refused by name before the phase sends anything.
+const { dataModelPhase } = require('../../engine/build/writer/data-model.js');
+const { environment, serviceError, ticketSpec } = require('../../engine/tests/helpers/entity-provision-vectors.js');
+
+// The columns' change set refused once with the lag of the table just made (as entity-provision-vectors.js's lagBatch, but once): the
+// phase reads the table, waits, and resends. The change set's answer, as the service sends it (the batch response with the one refusal):
+const CHANGE_SET_REFUSED = '--batchresponse_1\r\nContent-Type: multipart/mixed; boundary=changesetresponse_1\r\n\r\n--changesetresponse_1\r\nContent-Type: application/http\r\n'
+  + 'Content-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nHTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\n\r\n'
+  + '{"error":{"code":"0x80040216","message":"An unexpected error occurred."}}\r\n--changesetresponse_1--\r\n--batchresponse_1--';
+const lagOnce = () => environment({
+  fail: { createColumns: (args, n) => (n === 1 ? Object.assign(serviceError(400, '0x80040216', 'An unexpected error occurred.'), { cause: CHANGE_SET_REFUSED }) : undefined) },
+});
+
+function dataModelInputs(ports, env) {
+  const callInputs = { spec: ticketSpec(), opts: { preResolvedLanguageCode: 1033, provisionedLanguages: async () => [1033], warn: () => {} }, sdk: env.sdk, apply: true, provision: env.provision, ports };
+  const attemptState = {
+    createdTables: new Set(), owed: { lengths: new Map(), barrier: undefined }, runner: makeRunner({ emit: () => {}, total: 9 }),
+    checkLabelLanguagesEarly: false, result: { created: { entities: {} } },
+  };
+  return { callInputs, attemptState };
+}
+
+test('data model: the phase waits and draws its jitter through the lag port, and reads no Date.now or Math.random of its own', async () => {
+  const memory = createMemoryWriterPorts();
+  const reads = { now: 0, sleep: 0, random: 0 };
+  const lag = Object.freeze({
+    now: () => { reads.now += 1; return memory.ports.lag.now(); },
+    sleep: async () => { reads.sleep += 1; },
+    random: () => { reads.random += 1; return 0.5; },
+  });
+  const env = lagOnce();
+  const { callInputs, attemptState } = dataModelInputs(Object.freeze({ ...memory.ports, lag }), env);
+  const saved = { now: Date.now, random: Math.random };
+  const ambient = { now: 0, random: 0 };
+  Date.now = () => { ambient.now += 1; return saved.now(); };
+  Math.random = () => { ambient.random += 1; return saved.random(); };
+  try {
+    await dataModelPhase(callInputs, attemptState);
+  } finally {
+    Date.now = saved.now;
+    Math.random = saved.random;
+  }
+  assert.deepEqual(env.log.filter((c) => c[0] === 'createColumns').length, 2, 'the refused change set was sent again');
+  assert.ok(reads.now > 0 && reads.sleep > 0 && reads.random > 0, `the waits for the table just made went through the port: ${JSON.stringify(reads)}`);
+  assert.deepEqual(ambient, { now: 0, random: 0 });
+  assert.deepEqual(Object.keys(attemptState.result.created.entities), ['contoso_ticket']);
+});
+
+test('data model: with no lag port the phase is refused by name, before it sends anything', async () => {
+  const memory = createMemoryWriterPorts();
+  const { lag, ...withoutLag } = memory.ports;
+  assert.ok(lag, 'control: the memory composition has the port this case takes away');
+  for (const [ports, missing] of [[undefined, ['lag.now', 'lag.sleep', 'lag.random']], [Object.freeze(withoutLag), ['lag.now', 'lag.sleep', 'lag.random']], [Object.freeze({ ...memory.ports, lag: Object.freeze({ now: lag.now }) }), ['lag.sleep', 'lag.random']]]) {
+    const env = environment();
+    const { callInputs, attemptState } = dataModelInputs(ports, env);
+    const err = await dataModelPhase(callInputs, attemptState).then(() => null, (e) => e);
+    assert.ok(err, 'refused');
+    assert.equal(err.code, 'PORT_MISSING');
+    assert.deepEqual(err.ports, missing);
+    assert.deepEqual(env.log, []);
+  }
+});

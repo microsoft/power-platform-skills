@@ -23,6 +23,14 @@
     [
       "scripts/lib/build-writer/publish.js",
       "engine/build/writer/publish.js"
+    ],
+    [
+      "scripts/lib/build-writer/data-model.js",
+      "engine/build/writer/data-model.js"
+    ],
+    [
+      "scripts/lib/build-writer/run-form-reconcile.js",
+      "engine/build/writer/run-form-reconcile.js"
     ]
   ]
 }
