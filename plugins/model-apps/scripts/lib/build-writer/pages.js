@@ -38,7 +38,7 @@ const {
   haltOnPageBindingConflicts,
   judgePageBindings,
   scheduledByConfiguration,
-} = require('./page-checks.js');
+} = require('../../../engine/build/writer/page-checks.js');
 const { appDef, applyAppHeader } = require('../../../engine/build/writer/app-header.js');
 const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('../../../engine/build/writer/sitemap-fence.js');
 const { genpageCommand, detachAdvice } = require('../../../engine/build/writer/page-commands.js');

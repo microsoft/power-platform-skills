@@ -1067,14 +1067,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/build-writer/publication.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
     "scripts/lib/build-writer/run-artifacts.js": [
       "async_hooks",
       "child_process",
@@ -1105,16 +1097,6 @@
     ],
     "scripts/lib/build-writer/run-notes.js": [
       "async_hooks"
-    ],
-    "scripts/lib/build-writer/run-publish-app.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
     ],
     "scripts/lib/build-writer/run.js": [
       "async_hooks",

@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-489 stamped files; 488 older files carry no stamp yet.
+495 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 87 | 17 | 8 | 8 | 15 | 135 |
+| build | 91 | 19 | 8 | 8 | 15 | 141 |
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 45 | 10 | 3 | 1 | 7 | 66 |
@@ -98,6 +98,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/create-request-body.test.js`
     - `scripts/tests/default-view-hold-durable.test.js`
     - `scripts/tests/engine-answer.test.js`
+    - `scripts/tests/final-outcome-veto-decisions.test.js`
     - `scripts/tests/final-outcome-veto.test.js`
     - `scripts/tests/old-workspaces.test.js`
     - `scripts/tests/reach-cli-guards.test.js`
@@ -105,13 +106,16 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/stable-create-ack-facet.test.js`
     - `scripts/tests/stable-create-lane.test.js`
     - `scripts/tests/stable-create-runner.test.js`
+    - `scripts/tests/typed-outcomes-home.test.js`
     - `scripts/tests/writer-invocation-latches.test.js`
     - `scripts/tests/writer-leaf-waits.test.js`
     - `scripts/tests/writer-phase-ports-once.test.js`
+    - `scripts/tests/writer-plan-bare.test.js`
     - `scripts/tests/writer-ports.test.js`
     - `scripts/tests/writer-rule-url-command-ids.test.js`
     - `scripts/tests/writer-tables-bare-v8.test.js`
     - `scripts/tests/writer-tables-ports.test.js`
+    - `scripts/tests/writer-views-bare-v8.test.js`
   - golden
     - `scripts/tests/configuration-create-recovery-goldens.test.js`
     - `scripts/tests/configuration-create-state-goldens.test.js`
@@ -122,6 +126,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/push-preview-golden.test.js`
     - `scripts/tests/temp-workspace-default-path.test.js`
     - `scripts/tests/translation-labels-golden.test.js`
+    - `scripts/tests/writer-plan-golden.test.js`
   - guard
     - `scripts/tests/build-bind-reach.test.js`
     - `scripts/tests/build-engine-borrowers.test.js`
@@ -204,6 +209,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - recorded
   - golden
     - `scripts/tests/app-spec-contract-golden.test.js`
+    - `scripts/tests/binding-facts-golden.test.js`
     - `scripts/tests/create-decisions-golden.test.js`
     - `scripts/tests/create-gaps-golden.test.js`
     - `scripts/tests/create-request-body-golden.test.js`
