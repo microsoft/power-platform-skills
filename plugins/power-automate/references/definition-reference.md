@@ -17,10 +17,22 @@
 
 ## Common Triggers
 
-**Manual (Button)**
+**Manual (Button)** - instant flows and child flows called by "Run a Child Flow"
 ```json
-{ "type": "Request", "kind": "Button", "inputs": { "schema": { "type": "object" } } }
+{ "type": "Request", "kind": "Button", "inputs": { "schema": { "type": "object", "properties": { "name": { "type": "string", "title": "Name" } }, "required": ["name"] } } }
 ```
+
+**Power Apps (V2)** - canvas and model-driven apps
+```json
+{ "type": "Request", "kind": "PowerAppV2", "inputs": { "schema": { "type": "object", "properties": { "recordId": { "type": "string", "title": "RecordId" } }, "required": ["recordId"] } } }
+```
+
+Trigger inputs are declared only under `inputs.schema.properties`; there is no
+`inputs.parameters`. An action can read `triggerBody()?['name']` only when
+`name` is declared there. To return a value to a parent flow or an app, end with
+`{ "type": "Response", "kind": "PowerApp", "inputs": { "statusCode": 200, "body": { ... }, "schema": { ... } } }`.
+`PowerAppV2` is a trigger kind only; the legacy `PowerApp` trigger kind is for
+existing flows an app already calls.
 
 **Recurrence (Scheduled)**
 ```json
@@ -31,6 +43,49 @@
 ```json
 { "type": "Request", "kind": "Http", "inputs": { "schema": { "type": "object", "properties": { ... } } } }
 ```
+
+**Dataverse row added, modified or deleted** (`shared_commondataserviceforapps`, `SubscribeWebhookTrigger`)
+```json
+{
+  "type": "OpenApiConnectionWebhook",
+  "inputs": {
+    "host": { "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps", "operationId": "SubscribeWebhookTrigger", "connectionName": "shared_commondataserviceforapps" },
+    "parameters": {
+      "subscriptionRequest/message": 7,
+      "subscriptionRequest/entityname": "account",
+      "subscriptionRequest/scope": 4
+    }
+  }
+}
+```
+This is a webhook trigger: the type is `OpenApiConnectionWebhook` (not
+`OpenApiConnection` or `OpenApiConnectionNotification`) and the fields are
+flattened `subscriptionRequest/<field>` keys, not a nested object. `message`,
+`entityname` and `scope` are required (`validate_flow` reports each missing one).
+`message` and `scope` are integers from system option sets on the Callback Registration table,
+so they are the same in every environment:
+
+| `subscriptionRequest/message` (Change type) | `subscriptionRequest/scope` |
+| --- | --- |
+| 1 Added, 2 Deleted, 3 Modified, 4 Added or Modified, 5 Added or Deleted, 6 Modified or Deleted, 7 Added or Modified or Deleted | 1 User, 2 Business Unit, 3 Parent: Child Business Unit, 4 Organization |
+
+Use these numbers directly. The designer lists the same values through `invoke_operation`
+`GetOptionSetMetadata` with `{"entityName": "callbackregistration", "attributeMetadataId":
+"58bac6af-4394-424f-bbc8-e64843941942", "type": "Picklist"}` (message) and `GetScopeFilters`
+with `{"entityName": "<table logical name>"}` (scope); other parameters fail.
+
+- Read the change type with `triggerOutputs()?['body/SdkMessage']` (`Create`, `Update` or `Delete`).
+  The other trigger outputs depend on the table.
+- `subscriptionRequest/filteringattributes` (comma-separated column names) applies to
+  updates only; lookup columns are not supported, and an always-present column such as the
+  primary key makes it fire on every update. `subscriptionRequest/filterexpression`
+  (OData, e.g. `statecode eq 0`) is evaluated after the save.
+- One row updated several times can run the flow once per update, even when no value changed.
+- Registering the trigger needs create, read, write and delete rights on the Callback
+  Registration table, and `subscriptionRequest/runas` needs the act-on-behalf-of privilege.
+  1:N and N:N relationship changes do not trigger it.
+- A saved and enabled flow does not prove the trigger fires. Say the event is unverified until a
+  real row change starts a run.
 
 ## Action Template (OpenApiConnection)
 
@@ -49,11 +104,28 @@
 }
 ```
 
-**Nested parameters use slash-path keys.** Fields inside an operation's body (or
-other object parameters) are written as flat keys joined with `/`, e.g.
-`"parameters": { "body/recipient": "user@contoso.com", "body/messageBody": "Hi" }`.
-Do not nest them as `"body": { "recipient": ... }`; `validate_flow` warns
-(`nested-body-parameter`). `get_operation_details` returns the exact key names.
+**Nested parameters use slash-path keys, flattened at every level.** Fields
+inside an operation's body (or other object parameters) are written as flat keys
+joined with `/`, each holding a string or scalar, e.g.
+`"parameters": { "body/recipient": "@triggerBody()?['email']", "body/messageBody": "Hi" }`
+for a chat, or `"body/recipient/groupId"` and `"body/recipient/channelId"` for a
+Teams channel post. Do not nest them as `"body": { "recipient": ... }`
+(`nested-body-parameter`) or put an object under a slash key
+(`slash-path-object-value`); `validate_flow` warns on both.
+`get_operation_details` lists `flattenedKeys` when the schema is static and sets
+`dynamicSchema` when the fields depend on other parameter values.
+
+For dynamic parameters, `get_operation_details` also returns `dynamicResolvers`,
+keyed by the original `x-ms-dynamic-values`, `x-ms-dynamic-list`,
+`x-ms-dynamic-tree`, `x-ms-dynamic-schema` or `x-ms-dynamic-properties` extension.
+These retain the resolver operation IDs, dependency mappings, result paths and
+tree open/browse contracts. The existing `dynamicValues`, `dynamicTree` and
+`dynamicSchema` fields remain boolean capability flags; they are not resolver
+instructions. List-only pickers also set `dynamicValues`. Use the declared
+resolver metadata rather than guessing an operation name, and resolve its
+required dependencies first. `invoke_operation` accepts only operations declared
+by these dynamic extensions in the connector's Swagger, including
+`x-ms-dynamic-properties`; arbitrary connector actions remain blocked.
 
 ## Other Action Types
 

@@ -73,6 +73,34 @@ change its path. The core log is not automatically pruned. See
 [`references/telemetry.md`](references/telemetry.md) for collection and routing
 details. Both guides ship inside the plugin.
 
+## Mutation confirmation
+
+Creating, editing, deleting, enabling/disabling or running flows, changing
+connections, and resetting credentials require approval through the MCP client's
+native confirmation form. Each form authorizes only the displayed operation and
+arguments, not later repairs or runs. Diagnosis, previews (`edit_flow dryRun:true`),
+connection `find-only`, and session selection remain available without approval.
+
+**Compatibility change:** even an explicit edit/run request requires the native
+form. A client without form support cannot mutate; an unattended client that
+declines forms remains read-only. Model-supplied `confirmed`, `confirmBulk`,
+`forceManaged`, preview tokens, and chat claims of approval cannot substitute.
+Decline, cancel, malformed responses, and protocol errors make no changes.
+Do not retry through another tool or shell command after refusal. After a
+decline, agents don't re-preview or re-call the tool for the same change unless
+the user asks again.
+
+The form is the single confirmation: agents state what they are about to change
+(names, counts, the diff) and call the tool, without asking "are you sure?" in
+chat first, and every form ends with a final-confirmation line. Agents settle
+broad or ambiguous scope ("delete all flows") with read-only calls and wait for
+the user's choice before any gated call.
+Only when a client cannot show forms (`ConfirmationRequired`) does the agent
+tell the user nothing changed; chat approval still cannot substitute.
+
+See [the confirmation contract](references/mcp-confirmation.md) for operation
+coverage, client requirements and machine-readable policy metadata.
+
 ## Local flow backups
 
 Before every update or delete, the engine saves the flow's current definition
