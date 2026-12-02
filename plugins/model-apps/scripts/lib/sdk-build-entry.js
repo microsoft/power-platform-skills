@@ -80,7 +80,8 @@ function createsOf(lease) {
 // The run's publication barrier, the one the root's write parts bind to the run (build-root.js), kept by the seal as it was given: an
 // own data property of the lease holding an object, so the body publishes, settles and reports through the very barrier the root
 // screens the run's transport with and reports from when it ends. A lease that names none seals without one (a root whose write
-// parts carry none, as a fixture's may); the body then makes its own, as today's route does.
+// parts carry none, as a fixture's may); the body then has one made by the composition's maker (engine/ports/writer.js
+// WRITER_DEFAULTS), as today's route does.
 function barrierOf(lease) {
   const d = Object.getOwnPropertyDescriptor(lease, 'publicationBarrier');
   if (d === undefined || (('value' in d) && d.value === null)) return undefined;
@@ -105,12 +106,14 @@ function connectionsOf(lease) {
 const createInvocation = () => Object.freeze({ protectedHookups: new WeakMap(), spentAcks: new WeakSet() });
 
 /**
- * @param {(spec: object, opts: object, ops?: object, bound?: object, ports?: object, invocation?: object) => Promise<object>} body - the build's private body
- * @param {{ portsOf?: () => object }} [composition] - makes the writer's ports (sdk-build.js nodeWriterPorts on the local route); a body that
- *   takes none (a test's) is handed `undefined`
+ * @param {(spec: object, opts: object, ops?: object, bound?: object, ports?: object, invocation?: object, defaults?: object) => Promise<object>} body - the build's private body
+ * @param {{ portsOf?: () => object, defaults?: object }} [composition] - `portsOf` makes the writer's ports (sdk-build.js nodeWriterPorts on the
+ *   local route); `defaults` are the makers of what an attempt uses when its options hand none (engine/ports/writer.js WRITER_DEFAULTS;
+ *   sdk-build.js nodeWriterDefaults), handed to the body beside its ports as they were given. A body that takes no ports (a test's) is
+ *   handed neither.
  * @returns {{runSdkBuild: Function, createEngineEntry: Function}}
  */
-function entriesOver(body, { portsOf } = {}) {
+function entriesOver(body, { portsOf, defaults } = {}) {
   if (typeof body !== 'function') throw new TypeError('entriesOver: the build body is required');
   if (portsOf !== undefined && typeof portsOf !== 'function') throw new TypeError('entriesOver: portsOf must be a function');
   // Taken as they are made, so every attempt of the invocation runs on what was read then: a host's set that changed between attempts
@@ -129,7 +132,7 @@ function entriesOver(body, { portsOf } = {}) {
     if (isObject(opts) && owns(opts, 'operations')) throw refused('`operations` is not an option of the build entry; operations reach the build only through an engine entry');
     if (portsOf === undefined) return body(spec, opts);
     if (portsOfAmbient === undefined) portsOfAmbient = portsNow();
-    return body(spec, opts, undefined, undefined, portsOfAmbient, ambientInvocation);
+    return body(spec, opts, undefined, undefined, portsOfAmbient, ambientInvocation, defaults);
   }
 
   function createEngineEntry() {
@@ -172,7 +175,7 @@ function entriesOver(body, { portsOf } = {}) {
       const frozenOpts = Object.freeze({ ...opts, sdk: record.sdk, provisionSdk: record.provisionSdk, creates: record.creates, ...barrier, ...inventory });
       if (portsOf === undefined) return body(spec, frozenOpts, record.ops, record.bound);
       if (ports === undefined) ports = portsNow();
-      return body(spec, frozenOpts, record.ops, record.bound, ports, invocation);
+      return body(spec, frozenOpts, record.ops, record.bound, ports, invocation, defaults);
     }
     return Object.freeze({ seal, run });
   }

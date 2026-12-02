@@ -44,7 +44,13 @@
 // nodeWriterPorts; the in-memory one, scripts/tests/helpers/memory-writer-ports.js.
 //
 // The writer's latches that outlive one attempt and end with the invocation (`run.invocation`) are not ports: they are made by the
-// entry that runs the attempts (scripts/lib/sdk-build-entry.js) and taken here too (takeWriterInvocation).
+// entry that runs the attempts (engine/build/entry-pair.js) and taken here too (takeWriterInvocation).
+//
+// Nor are the makers of what an attempt uses when its options hand none (WRITER_DEFAULTS, takeWriterDefaults): the publication barrier
+// (`opts.publicationBarrier`) and the command states' publication observer (`opts.commandStateObserver`). The composition hands them
+// (scripts/lib/sdk-build.js nodeWriterDefaults: lib/publication-barrier.js createPublicationBarrier and lib/command-state-run.js
+// createCommandStatePublicationObserver), and the attempt calls one exactly where it made its own before — so the object is the same
+// and is made at the same moment — and the writer requires neither module.
 
 const { takePorts } = require('../support/required-ports.js');
 const { LEASE_METHODS } = require('./leases.js');
@@ -101,4 +107,21 @@ function takeWriterInvocation(where, invocation) {
   return takePorts(where, invocation, WRITER_INVOCATION);
 }
 
-module.exports = { WRITER_PORTS, WRITER_INVOCATION, takeWriterPorts, takeWriterInvocation };
+// Each a function of no arguments that makes a new one: publicationBarrier → the attempt's publication barrier, commandStateObserver →
+// the command states' publication observer of an attempt that applies command states.
+const WRITER_DEFAULTS = Object.freeze({
+  publicationBarrier: null,
+  commandStateObserver: null,
+});
+
+/**
+ * Take the makers of an attempt's defaults once (the same refusal, naming `publicationBarrier` or `commandStateObserver`).
+ * @param {string} where
+ * @param {{ publicationBarrier: () => object, commandStateObserver: () => object }} defaults
+ * @returns {Readonly<{ publicationBarrier: () => object, commandStateObserver: () => object }>}
+ */
+function takeWriterDefaults(where, defaults) {
+  return takePorts(where, defaults, WRITER_DEFAULTS);
+}
+
+module.exports = { WRITER_PORTS, WRITER_INVOCATION, WRITER_DEFAULTS, takeWriterPorts, takeWriterInvocation, takeWriterDefaults };

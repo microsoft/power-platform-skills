@@ -98,7 +98,7 @@ test('one protected configuration hookup per invocation: its retry reuses it, an
   assert.deepEqual([made.length, binds.length], [1, 2], 'ambient: the gate is bound by each attempt, the hookup made by the first only');
 
   const gated = (s, opts, ...rest) => body(s, withGate(opts), ...rest);
-  const [a, b] = [0, 1].map(() => engineRun(entriesOver(gated, { portsOf: sdkBuild.nodeWriterPorts }).createEngineEntry()));
+  const [a, b] = [0, 1].map(() => engineRun(entriesOver(gated, { portsOf: sdkBuild.nodeWriterPorts, defaults: sdkBuild.nodeWriterDefaults }).createEngineEntry()));
   for (const run of [a, b, a, b]) assert.equal(await codeOf(run(optsOf(ws))), 'configuration-carrier-missing');
   assert.deepEqual([made.length, binds.length], [3, 6], 'engine: each pair makes its own hookup once, over the same gate and store');
   assert.ok(made.every((h) => h.gate === gate && h.store === store));
@@ -111,7 +111,7 @@ test('both entries take the writer\'s ports once: a port set that changes after 
   for (const entry of ['ambient', 'engine']) {
     const ws = quarantined();
     const { ports, reads } = flippingPorts(sdkBuild.nodeWriterPorts());
-    const pair = entriesOver(body, { portsOf: () => ports });
+    const pair = entriesOver(body, { portsOf: () => ports, defaults: sdkBuild.nodeWriterDefaults });
     const run = entry === 'ambient' ? (opts) => pair.runSdkBuild(spec, opts) : engineRun(pair.createEngineEntry());
     // Each first attempt passes the receipt guard and stops where the same entry stops over the plain set (the engine one, on the
     // configuration carrier its lease here does not hand it).
@@ -157,10 +157,42 @@ test('a writer composed without a port, or without its invocation, is refused by
   assert.deepEqual(Object.keys(full).sort(), [...new Set(Object.keys(WRITER_PORTS).map((k) => k.split('.')[0]))].sort(), 'the Node composition makes every member');
   for (const missing of Object.keys(full)) {
     const { [missing]: _, ...partial } = full;
-    const { runSdkBuild } = entriesOver(body, { portsOf: () => Object.freeze(partial) });
+    const { runSdkBuild } = entriesOver(body, { portsOf: () => Object.freeze(partial), defaults: sdkBuild.nodeWriterDefaults });
     await assert.rejects(runSdkBuild(trap('spec'), trap('opts')), (e) => e.code === 'PORT_MISSING' && e.message.includes(missing), missing);
   }
-  await assert.rejects(entriesOver(body, { portsOf: () => Object.freeze({ ...full, leases: { ...full.leases, withBuild: undefined } }) }).runSdkBuild(trap('spec'), trap('opts')), (e) => e.code === 'PORT_MISSING' && /withBuild/.test(e.message));
-  await assert.rejects(body(trap('spec'), trap('opts'), undefined, undefined, full, undefined), (e) => e.code === 'PORT_MISSING');
+  await assert.rejects(entriesOver(body, { portsOf: () => Object.freeze({ ...full, leases: { ...full.leases, withBuild: undefined } }), defaults: sdkBuild.nodeWriterDefaults }).runSdkBuild(trap('spec'), trap('opts')), (e) => e.code === 'PORT_MISSING' && /withBuild/.test(e.message));
+  await assert.rejects(body(trap('spec'), trap('opts'), undefined, undefined, full, undefined, sdkBuild.nodeWriterDefaults), (e) => e.code === 'PORT_MISSING');
+  // Nor without the makers of its defaults (engine/ports/writer.js WRITER_DEFAULTS), each named.
+  for (const missing of ['publicationBarrier', 'commandStateObserver']) {
+    const { [missing]: _, ...partial } = sdkBuild.nodeWriterDefaults;
+    await assert.rejects(entriesOver(body, { portsOf: () => full, defaults: partial }).runSdkBuild(trap('spec'), trap('opts')), (e) => e.code === 'PORT_MISSING' && e.message.includes(missing), missing);
+  }
+  await assert.rejects(entriesOver(body, { portsOf: () => full }).runSdkBuild(trap('spec'), trap('opts')), (e) => e.code === 'PORT_MISSING' && /publicationBarrier/.test(e.message));
   assert.deepEqual(reads, []);
+});
+
+// The publication barrier an attempt uses when its options hand none is made by the composition's maker (engine/ports/writer.js
+// WRITER_DEFAULTS; on the local route lib/publication-barrier.js's own), called by each attempt where it made its own before: once per
+// attempt, on both entries, and never when the options hand one. The command states' observer is made the same way, by an attempt that
+// applies command states (a full published build, pages and all), which this lease-less fixture cannot run: the Node makers are held
+// to the library's own functions here, and the observer's own use to the command states' tests.
+test('an attempt\'s default barrier is made by the maker its composition hands, once per attempt, and only when the options hand none', async () => {
+  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createCommandStatePublicationObserver } = require('../lib/command-state-run.js');
+  assert.deepEqual([sdkBuild.nodeWriterDefaults.publicationBarrier, sdkBuild.nodeWriterDefaults.commandStateObserver], [createPublicationBarrier, createCommandStatePublicationObserver]);
+  assert.ok(Object.isFrozen(sdkBuild.nodeWriterDefaults));
+  for (const entry of ['ambient', 'engine']) {
+    const made = [];
+    const defaults = { publicationBarrier: () => { made.push('barrier'); return createPublicationBarrier(); }, commandStateObserver: () => { made.push('observer'); return createCommandStatePublicationObserver(); } };
+    const pair = entriesOver(body, { portsOf: sdkBuild.nodeWriterPorts, defaults });
+    const run = entry === 'ambient' ? (opts) => pair.runSdkBuild(spec, opts) : engineRun(pair.createEngineEntry());
+    const ws = { workspaceDir: makeTempDir('writer-defaults') };
+    await codeOf(run(optsOf(ws)));
+    await codeOf(run(optsOf(ws)));
+    assert.deepEqual(made, ['barrier', 'barrier'], `${entry}: one barrier per attempt, and no observer without command states`);
+  }
+  const made = [];
+  const pair = entriesOver(body, { portsOf: sdkBuild.nodeWriterPorts, defaults: { publicationBarrier: () => made.push('barrier'), commandStateObserver: () => made.push('observer') } });
+  assert.equal(await codeOf(pair.runSdkBuild(spec, { ...optsOf({ workspaceDir: makeTempDir('writer-defaults') }), publicationBarrier: createPublicationBarrier() })), PASSED_GUARD);
+  assert.deepEqual(made, [], 'the barrier the options hand is used, and none is made');
 });

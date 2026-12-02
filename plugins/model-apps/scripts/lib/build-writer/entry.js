@@ -3,11 +3,10 @@
 // Moved from lib/sdk-build.js unchanged.
 
 // The build lease an apply holds is the lease port's (engine/ports/leases.js; on the local route lib/app-operation-lease.js).
-const { takeWriterPorts, takeWriterInvocation } = require('../../../engine/ports/writer.js');
+const { takeWriterPorts, takeWriterInvocation, takeWriterDefaults } = require('../../../engine/ports/writer.js');
 const { assertConfigurationCreatesClear } = require('../configuration-create-guard.js');
 const { PHASES } = require('../../../engine/support/stages.js');
-const { createPublicationBarrier } = require('../publication-barrier.js');
-const { commandStateSpecHalt, createCommandStatePublicationObserver } = require('../command-state-run.js');
+const { commandStateSpecHalt } = require('../command-state-run.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
@@ -19,12 +18,15 @@ const { runSdkBuildPhases } = require('./run.js');
 // caller holds none, or the caller's own (`opts.buildLease`, which buildModelApp hands to each attempt), borrowed and left to the caller to let go. A
 // second apply of the same app in the same workspace is refused before anything is read or written, so two builds cannot both find the app's icon,
 // the app or a page missing and both create it. A dry run reads only, and takes no lease. Exported only behind sdk-build-entry.js's prologues.
-async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocation) {
+async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocation, givenDefaults) {
   // Its ports and its invocation's latches first, before the spec or an option is read: a host that composed the writer without one is
   // refused by name, with nothing read, sent or written, and the attempt keeps only what was taken here (engine/ports/writer.js): it is
   // `run.ports` and `callInputs.ports` for the whole attempt, and the host's own objects are never read again.
   const ports = takeWriterPorts('runSdkBuild', givenPorts);
   const invocation = takeWriterInvocation('runSdkBuild', givenInvocation);
+  // The makers of the attempt's publication barrier and command states' observer when its options hand none (engine/ports/writer.js
+  // WRITER_DEFAULTS): the composition's, called where the attempt made its own before, so each is the same object made at the same moment.
+  const defaults = takeWriterDefaults('runSdkBuild', givenDefaults);
   // On the engine route the body reads and sends only through what the lease hands it, so it refuses before anything is read: a command
   // rows' reader of the caller's own (the root puts the lease's client in `commandStateClient`; today's route still takes one, tests inject
   // a fake), or an apply that may work pages with no page backend (pagesPhase would make one over the environment, even to remove pages).
@@ -38,7 +40,7 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // choice or any request, so a direct caller gets the same refusal as the CLI and a bad value is never read as absent.
   const commandStateSpecError = commandStateSpecHalt(spec);
   if (commandStateSpecError) throw commandStateSpecError;
-  if (!opts.apply) return runSdkBuildAttempt(spec, opts, undefined, ops, bound, ports, invocation);
+  if (!opts.apply) return runSdkBuildAttempt(spec, opts, undefined, ops, bound, ports, invocation, defaults);
   return ports.leases.withBuild({ workspaceDir: ports.leases.workspaceOf(opts), appUniqueName: appUniqueName(spec), buildLease: opts.buildLease, warn: opts.warn }, (buildLease) => {
     // #807: the configuration create receipt guard at the engine's own entry, under the lease and before the attempt sends anything, so a
     // direct caller (a test harness, the changed-only flow, another script) cannot pass an open unit, an unreadable receipt or an
@@ -52,7 +54,7 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
     });
     if (cleared.acknowledged) invocation.spentAcks.add(ack);
     // The lease goes beside the options, not into a copy of them: a copy would read every option at a point no apply ever read them.
-    return runSdkBuildAttempt(spec, attemptOpts, buildLease, ops, bound, ports, invocation); // the dashboard record writes only under this lease
+    return runSdkBuildAttempt(spec, attemptOpts, buildLease, ops, bound, ports, invocation, defaults); // the dashboard record writes only under this lease
   });
 }
 
@@ -67,15 +69,15 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
 //    next attempt as `opts.owedLengths` and which that attempt pays at the end of its own data-model phase, to the
 //    table it was recorded for. What is on the halt is everything still owed: what the attempt was handed and did
 //    not pay, and what it created.
-async function runSdkBuildAttempt(spec, opts, buildLease, ops, bound, ports, invocation) {
+async function runSdkBuildAttempt(spec, opts, buildLease, ops, bound, ports, invocation, defaults) {
   // tables: entity logical -> [type, id, names] of a saved view or form that owes its publish, and the names of
   // what is deferred onto that table: its reconciled views and forms, and its enriched default views
   // (oweTablePublish). lengths: table logical -> { table, column, asked, tried, tableId, columnId? } of a name column whose
   // length is owed.
-  const owed = { tables: new Map(), paid: false, lengths: new Map(), barrier: opts.publicationBarrier || createPublicationBarrier(), buildLease, debtsSettled: false };
+  const owed = { tables: new Map(), paid: false, lengths: new Map(), barrier: opts.publicationBarrier || defaults.publicationBarrier(), buildLease, debtsSettled: false };
   // commandStates (lib/command-state-run.js): whether this invocation's table publication covered each table a command row was written on is
-  // recorded by one observer for the whole invocation — build-model-app.js hands every attempt the same one; a direct caller's attempt makes its own.
-  owed.commandStateObserver = commandStateModeOf(spec, opts).mode === 'apply' ? (opts.commandStateObserver || createCommandStatePublicationObserver()) : null;
+  // recorded by one observer for the whole invocation — build-model-app.js hands every attempt the same one; a direct caller's attempt has one made by the composition's maker.
+  owed.commandStateObserver = commandStateModeOf(spec, opts).mode === 'apply' ? (opts.commandStateObserver || defaults.commandStateObserver()) : null;
   // A record this attempt was handed is a debt it has not tried to pay yet, whatever an earlier attempt did with it.
   owed.carriedIn = 0;
   for (const debt of Array.isArray(opts.owedLengths) ? opts.owedLengths : []) {
