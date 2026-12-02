@@ -84,22 +84,27 @@ const { ownedCopy } = require('../../support/bytes.js');
 
 const PORTS = Object.freeze({ hostBytes: Object.freeze(['owns', 'adopt']), url: Object.freeze(['parse']), sdkErrors: Object.freeze(['make']), addressText: null, uuid: null });
 
-// `value` when it is an ArrayBuffer or a SharedArrayBuffer, told by the intrinsic `byteLength` getter, which reads the internal slot and throws for anything else (a detached
-// buffer answers 0, and the view over it is refused when it is made); otherwise a TypeError, which reads the body as unreadable.
-// See: https://tc39.es/ecma262/#sec-get-arraybuffer.prototype.bytelength
+// `value` (what the view said its `buffer` is) when it is memory a view can be made over — an ArrayBuffer or a SharedArrayBuffer, the two
+// Buffer.from took — otherwise a TypeError, which reads the body as unreadable. An ArrayBuffer is told by the intrinsic `byteLength` getter,
+// which reads the internal slot and throws for anything else (a detached buffer answers 0, and the view over it is refused when it is made).
+// A SharedArrayBuffer is a global a host may lack, and engine code names no such global (engine/support/clone.js), so shared memory is told
+// by the DataView constructor instead: it takes either kind by the internal slot and throws a TypeError for anything else; an empty view
+// at 0 reads no property of the caller's and runs none of its code.
+// See: https://tc39.es/ecma262/#sec-get-arraybuffer.prototype.bytelength, https://tc39.es/ecma262/#sec-dataview-buffer-byteoffset-bytelength
 const arrayBufferLength = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength').get;
-const sharedBufferLength = typeof SharedArrayBuffer === 'function' ? Object.getOwnPropertyDescriptor(SharedArrayBuffer.prototype, 'byteLength').get : undefined;
 function arrayBufferOf(value) {
-  for (const getter of [arrayBufferLength, sharedBufferLength]) {
-    if (getter === undefined) continue;
-    try {
-      Reflect.apply(getter, value, []);
-      return value;
-    } catch {
-      // Not this kind of buffer.
-    }
+  try {
+    Reflect.apply(arrayBufferLength, value, []);
+    return value;
+  } catch {
+    // Not an ArrayBuffer: it may still be shared memory.
   }
-  throw new TypeError('the bytes say their memory is not an ArrayBuffer');
+  try {
+    new DataView(value, 0, 0);
+    return value;
+  } catch {
+    throw new TypeError('the bytes say their memory is not an ArrayBuffer');
+  }
 }
 
 // The text of bytes as UTF-8 when they are UTF-8 — a byte order mark kept as U+FEFF, as Buffer#toString('utf8') kept it — or null when they are not (Node's `isUtf8`).

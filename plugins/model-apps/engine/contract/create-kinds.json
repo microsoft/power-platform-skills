@@ -57,7 +57,7 @@
       "sites": [{ "file": "engine/features/tables/field-security.js", "call": "createArtifact", "count": 1 }] },
 
     { "kind": "genPage", "path": "generative page", "idSource": "client-random, recorded as a pending page-ownership record before the send", "uniqueKey": null, "unknownOutcomeToday": "the pending record's id is read before anything is sent again; a page present there is taken over only with recorded intent", "recoveryClass": "journal",
-      "sites": [{ "file": "scripts/lib/genpage-sdk.js", "call": "createArtifact", "count": 1 }] },
+      "sites": [{ "file": "engine/features/app/genpage-backend.js", "call": "createArtifact", "count": 1 }] },
 
     { "kind": "webResource", "path": "spec web resources, app icon, page manifest, declared web resources", "idSource": "server-minted", "uniqueKey": "webresource name", "unknownOutcomeToday": "WEB_RESOURCE_UNVERIFIED: the id is recorded in the workspace (web-resource-records.js) and written again by id; an unknown create is found by its unique name", "recoveryClass": "environment",
       "sites": [{ "file": "engine/build/writer/app-artifacts.js", "call": "createWebResource", "count": 1 }, { "file": "engine/build/writer/web-resource-writes.js", "call": "createWebResource", "count": 1 }, { "file": "engine/features/web-resources/web-resource-reconcile.js", "call": "createWebResource", "count": 1 }] },

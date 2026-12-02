@@ -52,9 +52,17 @@ const backend = createGenpageBackend({
   compiler: { vendoredCompiler: () => require('./genpage-compiler-identity.js').vendoredCompiler(readVendorJson) },
   modules: {
     makerSdk: () => require('./maker-sdk.js'),
-    httpClient: () => require('./sdk-http-client.js'),
+    // These two paths are bindings of moved modules: each member is named where it is required (the leaf-alias ratchet counts the uses
+    // of such a path member by member), and still read from the module when the backend asks for it, as before.
+    httpClient: () => {
+      const { retryAfterMs, batchRetryAfterMs, isBatchThrottled, completeBatchStatus, createAzHttpClient, throttleBackoffMs, RETRY_AFTER_CAP_MS } = require('./sdk-http-client.js');
+      return { retryAfterMs, batchRetryAfterMs, isBatchThrottled, completeBatchStatus, createAzHttpClient, throttleBackoffMs, RETRY_AFTER_CAP_MS };
+    },
     cliFailure: () => require('./cli-failure.js'),
-    appComponents: () => require('./app-components.js'),
+    appComponents: () => {
+      const { currentAppLayer, appComponentRows, collectionRows } = require('./app-components.js');
+      return { currentAppLayer, appComponentRows, collectionRows };
+    },
   },
   ambient: {
     randomUUID: () => crypto.randomUUID(),

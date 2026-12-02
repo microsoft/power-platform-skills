@@ -8,13 +8,13 @@
 //   addressText  a URL is its `href` and anything else String() of it, the text Node's transport (lib/sdk-http-client.js) sends
 //   uuid         node:crypto's randomUUID, taken from the module when each boundary is made and called with no receiver
 const { hostBytesPort } = require('../host/node/ports/hostBytes.js');
-const { createNodeUrl } = require('../host/node/url.js');
+const { urlPort } = require('../host/node/ports/url.js');
 const { sdkErrorsOf } = require('../../engine/support/sdk-errors.js');
 const engine = require('../../engine/features/app/app-component-scope.js');
 
 const PORTS = Object.freeze({
   hostBytes: hostBytesPort(),
-  url: createNodeUrl(),
+  url: urlPort(),
   sdkErrors: sdkErrorsOf(() => require('./maker-sdk.js')),
   addressText: (address) => (address instanceof URL ? address.href : String(address)),
   uuid: () => {

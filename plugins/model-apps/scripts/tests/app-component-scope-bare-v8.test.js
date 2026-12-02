@@ -43,6 +43,8 @@ const LENGTH = { headers: { 'Content-Length': '999', 'content-length': '998' } }
 const CASES = {
   'action, text': ['postRaw', `${API}/AddAppComponents`, LIMITED_TEXT, LENGTH],
   'action, UTF-8 bytes': ['postRaw', `${API}/AddAppComponents`, { bytes: utf8(LIMITED_TEXT) }, LENGTH],
+  // Shared memory: the engine tells it without naming SharedArrayBuffer, a global a host may lack.
+  'action, UTF-8 bytes in shared memory': ['postRaw', `${API}/AddAppComponents`, { bytes: utf8(LIMITED_TEXT), shared: true }, LENGTH],
   'action, bytes with a BOM': ['postRaw', `${API}/AddAppComponents`, { bytes: [0xef, 0xbb, 0xbf, ...utf8(LIMITED_TEXT)] }, undefined],
   'action, latin1 bytes': ['postRaw', `${API}/AddAppComponents`, { bytes: [...Buffer.from(LIMITED_TEXT, 'latin1')] }, undefined],
   'action, invalid UTF-8': ['postRaw', `${API}/AddAppComponents`, { bytes: [0x7b, 0xc3, 0x28, 0x7d] }, undefined],
@@ -57,6 +59,12 @@ const CASES = {
 
 // What happened to one request, as data both realms can be compared by: what reached the client, or the refusal, and the answer.
 const bytesOfSent = (body) => (body !== null && typeof body === 'object' && typeof body.byteLength === 'number' ? { bytes: Array.from(body) } : body);
+// A Uint8Array over a SharedArrayBuffer holding `numbers`; its source is also evaluated in the bare realm, so the bytes are that realm's own.
+function sharedBytes(numbers) {
+  const view = new Uint8Array(new SharedArrayBuffer(numbers.length));
+  view.set(numbers);
+  return view;
+}
 async function runCases(scope, makeBytes) {
   const seen = {};
   for (const [name, [method, address, body, options]] of Object.entries(CASES)) {
@@ -66,7 +74,7 @@ async function runCases(scope, makeBytes) {
       postRaw: async (url, data, opts) => { sent.push(JSON.parse(JSON.stringify(['postRaw', url, bytesOfSent(data) ?? null, opts ?? null]))); return { status: 204, body: '' }; },
     };
     const wrapped = scope.wrap(client);
-    const handed = typeof body === 'string' ? body : makeBytes(body.bytes);
+    const handed = typeof body === 'string' ? body : makeBytes(body.bytes, body.shared === true);
     let outcome;
     try {
       outcome = { answer: JSON.parse(JSON.stringify(await scope.limit(APP, { views: [VIEW] }, () => wrapped[method](address, handed, options)))) };
@@ -95,7 +103,7 @@ function bareScope(readFile) {
     addressText: (address) => String(address),
     uuid: () => UUID,
   });
-  const makeBytes = (numbers) => require('node:vm').runInContext(`new Uint8Array(${JSON.stringify(numbers)})`, context);
+  const makeBytes = (numbers, shared) => require('node:vm').runInContext(shared ? `(${sharedBytes})(${JSON.stringify(numbers)})` : `new Uint8Array(${JSON.stringify(numbers)})`, context);
   return { scope, makeBytes };
 }
 
@@ -103,7 +111,7 @@ async function nodeRun() {
   const saved = crypto.randomUUID;
   crypto.randomUUID = () => UUID;
   try {
-    return await runCases(makeAppComponentScope(), (numbers) => Buffer.from(numbers));
+    return await runCases(makeAppComponentScope(), (numbers, shared) => (shared ? sharedBytes(numbers) : Buffer.from(numbers)));
   } finally {
     crypto.randomUUID = saved;
   }
@@ -116,6 +124,7 @@ test('the app component limit in a bare V8 realm sends, answers and refuses as t
   assert.deepEqual(bare, onNode);
   // Control: the cases cover a limited send, an answer with nothing sent, a refusal and a pass-through.
   assert.equal(onNode['action, UTF-8 bytes'].sent.length, 1);
+  assert.deepEqual(onNode['action, UTF-8 bytes in shared memory'].sent, onNode['action, UTF-8 bytes'].sent);
   assert.equal(onNode['action, nothing owned left'].sent.length, 0);
   assert.equal(onNode['action, invalid UTF-8'].refused, 'APP_COMPONENTS_NOT_LIMITED');
   assert.deepEqual(onNode['other address, bytes'].sent[0][2], { bytes: utf8('{"name":"é"}') });
