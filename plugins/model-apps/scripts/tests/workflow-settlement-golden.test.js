@@ -170,29 +170,14 @@ const SCENARIOS = {
   },
 };
 
-// The two answers that read text the engine has no host parser for: the completion reservation counts UTF-8 bytes (each
-// non-ASCII and astral character, and a lone surrogate JSON writes escaped), and the availability refusal of a rule create is
-// recognised by the path of the URL it answered (absolute, relative, with a query, another member, junk, not a string).
-const BYTE_VECTORS = [[{ a: 'plain' }], [{ a: 'café — ✓' }], [{ a: '😀'.repeat(3) }], [{ a: '\ud800x' }], [undefined, 'x', [1, { b: null }]], [{ deep: { er: { est: ['ü'] } } }]];
-const MEMBER = 'Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';
-const URL_VECTORS = [
-  `${ORIGIN}/api/data/v9.2/workflows(00000000-0000-0000-0000-000000000000)/${MEMBER}`, `/api/data/v9.2/workflows(00000000-0000-0000-0000-000000000000)/${MEMBER}`,
-  `${MEMBER}`, `${ORIGIN}/api/data/v9.2/workflows/${MEMBER}?x=1#f`, `${ORIGIN}/api/data/v9.2/workflows/Microsoft.Dynamics.CRM.UpdateProcessWithWfomJson`,
-  `${ORIGIN}/api/data/v9.2/workflows/${MEMBER}/`, 'http://[bad', 'https://maker:secret@contoso.crm.dynamics.com/x/' + MEMBER, '', null, undefined, 42, `  /${MEMBER}  `,
-  `${ORIGIN}/api/data/v9.2/workflows/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson%2F`, `${ORIGIN}/a/../${MEMBER}`, `${ORIGIN}/a/%2e%2e/${MEMBER}`,
-];
+// The two answers that read text the engine has no host parser for: the completion reservation counts UTF-8 bytes, and the
+// availability refusal of a rule create is recognised by the path of the URL it answered (the vectors: process-flow-vectors.js).
+const V = require('../../engine/tests/helpers/process-flow-vectors.js');
 const { HTTP_SEND_HISTORY } = require('../lib/sdk-http-client.js');
 function vectors() {
   const { completionBytesFor } = require('../lib/workflow-drive.js');
   const { isAvailabilityRefusal } = require('../lib/rule-settlement.js');
-  const refusal = (url) => Object.assign(new Error('HTTP 400'), {
-    code: 'CONNECTION_ERROR', statusCode: 400, url,
-    cause: { error: { code: '0x80040216', message: 'off' }, [HTTP_SEND_HISTORY]: { sends: 1, earlierAmbiguous: false } },
-  });
-  return {
-    completionBytes: BYTE_VECTORS.map((parts) => completionBytesFor(parts)),
-    availability: URL_VECTORS.map((url) => [String(url), isAvailabilityRefusal(refusal(url))]),
-  };
+  return V.pureAnswers({ completionBytesFor, isAvailabilityRefusal, HTTP_SEND_HISTORY });
 }
 
 async function transcript() {
@@ -212,4 +197,48 @@ test('every declared rule and process flow decision sends, records and halts exa
   const golden = JSON.parse(fs.readFileSync(GOLDEN_FILE, 'utf8'));
   assert.deepEqual(Object.keys(actual), Object.keys(golden));
   for (const name of Object.keys(golden)) assert.deepEqual(actual[name], golden[name], name);
+});
+
+// The same settlements made from the engine's own factories in a bare-V8 realm (helpers/hosted-realm.js: no Node built-in, no
+// Buffer, no URL), handed the engine's own contract and workflow effect members and a url parse from outside
+// (helpers/process-flow-hosted.js), against the library bindings on Node over the same in-memory store and scripted SDK
+// (helpers/process-flow-vectors.js): the same decisions, SDK calls in order, store calls and halt texts, the pure answers as
+// recorded, and nothing reached outside the realm.
+test('the engine settlements in a bare-V8 realm decide, read, record and halt exactly as the library bindings on Node', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
+  const { createIntentCatalog: nodeCatalog } = require('../../engine/contract/creates-catalog.js');
+  const { createMemoryManagedStore } = require('../../engine/tests/helpers/memory-managed-store.js');
+  const hosted = createHostedRealm({
+    entries: {
+      drive: 'features/process-flows/workflow-drive.js',
+      rule: 'features/process-flows/rule-settlement.js',
+      bpf: 'features/process-flows/bpf-settlement.js',
+      contract: 'managed/managed-feature-contract.js',
+      answers: 'managed/dashboard-create-answers.js',
+      effect: 'managed/workflow-effect-context.js',
+      kit: 'context/workflow-effect-gate.js',
+      facts: 'managed/binding-facts.js',
+      sha256: 'support/sha256.js',
+      utf8: 'support/utf8.js',
+      entropy: 'ports/entropy.js',
+      http: 'transport/http-client.js',
+      catalog: 'contract/creates-catalog.js',
+      compiler: 'ports/compiler.js',
+      shape: 'ports/shape.js',
+      records: 'ports/records.js',
+      reconcile: 'contract/declared-reconcile.js',
+      scope: 'context/request-scope.js',
+    },
+    helpers: { ports: 'hosted-ports.js', store: 'memory-managed-store.js', vectors: 'process-flow-vectors.js', hosted: 'process-flow-hosted.js' },
+  });
+  const run = createRealmCopy({ realm: hosted.realm }).toHost(hosted.helpers.hosted.hostedAnswers);
+  const realm = JSON.parse(JSON.stringify(await run((text, base) => nodeUrlFacts(text, base))));
+  const node = JSON.parse(JSON.stringify(await V.settleAnswers({ settleDeclaredRule, settleDeclaredBpf, createIntentCatalog: nodeCatalog, createMemoryManagedStore })));
+  const golden = JSON.parse(fs.readFileSync(GOLDEN_FILE, 'utf8'));
+  assert.deepStrictEqual(realm.pure, golden.vectors);
+  assert.deepStrictEqual(Object.keys(realm.settle), Object.keys(node));
+  for (const name of Object.keys(node)) assert.deepStrictEqual(realm.settle[name], node[name], name);
+  assert.deepStrictEqual(hosted.trespass(), []);
 });
