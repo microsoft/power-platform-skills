@@ -303,4 +303,18 @@ function fallbackEnvelope(opId) {
   };
 }
 
-module.exports = { createSafeProjector, fallbackEnvelope, ownData, MAX_FINDINGS, MAX_TEXT, DROPPED_WARNINGS, WITHHELD_WARNINGS };
+// The fixed envelope with what the run's staging publication is known to have done (published, the engine's own reader —
+// native-views.js), when it knows anything: a reader that throws adds nothing.
+function fallbackWithPublication(opId, published) {
+  const envelope = fallbackEnvelope(opId);
+  let facts = null;
+  try {
+    facts = published();
+  } catch {
+    facts = null;
+  }
+  if (facts) envelope.error.publication = facts;
+  return envelope;
+}
+
+module.exports = { createSafeProjector, fallbackEnvelope, fallbackWithPublication, ownData, MAX_FINDINGS, MAX_TEXT, DROPPED_WARNINGS, WITHHELD_WARNINGS };
