@@ -169,7 +169,7 @@ test("the command line's verify host reaches its own deployment check only as ve
   const source = require('node:fs').readFileSync(path.join(__dirname, '..', 'verify-model-app.js'), 'utf8');
   const exported = source.indexOf('module.exports = {');
   assert.ok(exported > 0 && exported < source.indexOf('if (require.main === module)'), 'module.exports precedes the main() call');
-  assert.match(source, /\nconst ownCheck = ownVerifyCheck\(module, verifyDeployment\);\r?\n/, 'the command line hands the host exactly the check it exports, as it loads');
+  assert.match(source, /\nconst \{ createNodeVerifyEngine, ownVerifyCheck, rethrow \} = require\('\.\/host\/engine-node-core\.js'\);[^\n]* const ownCheck = ownVerifyCheck\(module, verifyDeployment\);\r?\n/, 'the command line hands the host exactly the check it exports, as it loads');
   assert.match(source, /createNodeVerifyEngine\(\{ env: process\.env, pluginVersion: enginePluginVersion\(\) \}, ownCheck\)/, 'and composes its engine with what it got back');
   assert.match(source, /\nasync function verifyDeployment\(/, 'that check is the module\'s own declaration, the function module.exports names');
   const { createNodeVerifyEngine } = require('../host/engine-node-core.js');

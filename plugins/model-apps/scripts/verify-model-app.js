@@ -60,10 +60,7 @@ const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { enginePluginVersion, ownVersionWords } = lazyFunctions(() => require('./lib/app-spec.js'));
 const { readRelationshipsOf, findRelationshipHolder } = require('../engine/features/tables/relationship-metadata.js');
 const { odataLit } = require('../engine/contract/odata.js');
-const { createNodeVerifyEngine, ownVerifyCheck, rethrow } = require('./host/engine-node-core.js');
-// This command's deployment check, as the verify host holds it: handed over once, now, while this module is first evaluated, and
-// called from that binding — the host never reads the export below (engine-node-core.js ownVerifyCheck).
-const ownCheck = ownVerifyCheck(module, verifyDeployment);
+const { createNodeVerifyEngine, ownVerifyCheck, rethrow } = require('./host/engine-node-core.js'); /* this command's check, handed to the host once as this entry is first evaluated; the host calls that binding, never the export (ownVerifyCheck) */ const ownCheck = ownVerifyCheck(module, verifyDeployment);
 const { makeGenpageSdk } = lazyFunctions(() => require('./lib/genpage-sdk.js'));
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
