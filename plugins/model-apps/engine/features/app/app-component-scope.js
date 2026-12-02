@@ -78,9 +78,9 @@
 //   uuid        () a random UUID, for the boundaries of an answer to a guarded pin that was not sent
 // The Node binding at scripts/lib/app-component-scope.js hands Node's in. Bytes are read with the engine's own decoder (engine/support/utf8.js),
 // which refuses what Node's `isUtf8` refuses — a sequence that is not UTF-8 — and keeps a byte order mark as U+FEFF, as Buffer#toString does.
-const { takePorts } = require('../../engine/support/required-ports.js');
-const { decodeUtf8, utf8ByteLength, UTF8_MODES } = require('../../engine/support/utf8.js');
-const { ownedCopy } = require('../../engine/support/bytes.js');
+const { takePorts } = require('../../support/required-ports.js');
+const { decodeUtf8, utf8ByteLength, UTF8_MODES } = require('../../support/utf8.js');
+const { ownedCopy } = require('../../support/bytes.js');
 
 const PORTS = Object.freeze({ hostBytes: Object.freeze(['owns', 'adopt']), url: Object.freeze(['parse']), sdkErrors: Object.freeze(['make']), addressText: null, uuid: null });
 

@@ -1,5 +1,5 @@
 'use strict';
-// The Node binding of the app component limit: its logic is scripts/lib/app-component-scope-core.js, which reads no host API and
+// The Node binding of the app component limit: its logic is engine/features/app/app-component-scope.js, which reads no host API and
 // takes what it needs as ports; this file hands it Node's, so every caller keeps the API it had. What the limit does, and why, is said
 // there. Each port looks its Node API up when it runs, as the library code it replaces did:
 //   hostBytes    a Buffer is Node's byte body (Buffer.isBuffer), and a copy the engine made of one goes on as a Buffer
@@ -10,7 +10,7 @@
 const { hostBytesPort } = require('../host/node/ports/hostBytes.js');
 const { createNodeUrl } = require('../host/node/url.js');
 const { sdkErrorsOf } = require('../../engine/support/sdk-errors.js');
-const engine = require('./app-component-scope-core.js');
+const engine = require('../../engine/features/app/app-component-scope.js');
 
 const PORTS = Object.freeze({
   hostBytes: hostBytesPort(),
