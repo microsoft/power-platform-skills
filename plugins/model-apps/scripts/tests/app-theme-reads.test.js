@@ -6,9 +6,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  guardAppThemeReads, markThemeReadGuarded, isThemeReadGuarded, assertThemeReadGuard, withThemeReadScope, isReadIncomplete,
+  guardAppThemeReads, markThemeReadGuarded, isThemeReadGuarded, assertThemeReadGuard, withThemeReadScope, ambientThemeReads, isReadIncomplete,
   assertThemeIdentityConstraint, readThemeSettingIdentity, READ_INCOMPLETE, IDENTITY_UNPROVEN, MAX_PAGES, KEY_ATTRIBUTES,
+  themeReadFacets,
 } = require('../lib/app-theme-reads.js');
+const { scopedClient } = require('../../engine/context/request-scope.js');
+const { runScoped } = require('../../engine/context/run-scope-gates.js');
 
 const ROOT = 'https://contoso.crm.dynamics.com/api/data/v9.2';
 const APP = '11111111-1111-4111-8111-111111111111';
@@ -43,8 +46,10 @@ function transport(answers) {
 function guarded(answers) {
   const client = transport(answers);
   const guard = guardAppThemeReads(client);
-  const sdk = markThemeReadGuarded({}, guard);
-  const inScope = (work) => withThemeReadScope(sdk, { appId: APP }, work);
+  const sdk = markThemeReadGuarded({ withTransport: (wrap) => ({ dataverse: wrap(guard) }) }, guard);
+  // A read is judged only when it carries a theme operation's scope: the operation sends through its theme read view
+  // (ambientThemeReads.open), and `work(scope, dataverse, view)` reads through that view's client.
+  const inScope = (work) => ambientThemeReads.open(sdk, { appId: APP }, (scope, view) => work(scope, view.dataverse, view));
   return { client, guard, sdk, inScope };
 }
 
@@ -68,16 +73,16 @@ test('outside every theme scope the client is used as it is; inside, an unplacea
   const { guard, inScope } = guarded(routes([[PLAIN, bad]]));
   assert.equal(await guard.get(PLAIN), bad, 'another feature\'s read through the same client is untouched');
   let seen;
-  await refused(inScope(async (scope) => { seen = scope; return guard.get(PLAIN); }), /published theme setting read answered a setting row with no id/);
+  await refused(inScope(async (scope, dv) => { seen = scope; return dv.get(PLAIN); }), /published theme setting read answered a setting row with no id/);
   assert.deepEqual(seen.incomplete, { operation: 'published theme setting' });
   const other = ok([{ name: 'x' }]);
   const { guard: g2, inScope: s2 } = guarded(routes([[OTHER_READ, other]]));
-  assert.equal(await s2(() => g2.get(OTHER_READ)), other, 'a read the theme code does not send is never judged');
+  assert.equal(await s2((_, dv) => dv.get(OTHER_READ)), other, 'a read the theme code does not send is never judged');
 });
 
 test('a non-2xx answer stays the SDK\'s to report', async () => {
   const { guard, inScope } = guarded(routes([]));
-  assert.equal((await inScope(() => guard.get(PLAIN))).status, 404);
+  assert.equal((await inScope((_, dv) => dv.get(PLAIN))).status, 404);
 });
 
 test('definitions: a duplicate, an id-less or an unasked definition is refused; placed ones are recorded on the scope', async () => {
@@ -89,10 +94,10 @@ test('definitions: a duplicate, an id-less or an unasked definition is refused; 
   ];
   for (const [rows, words] of cases) {
     const { guard, inScope } = guarded(routes([[DEFINITIONS, ok(rows)]]));
-    await refused(inScope(() => guard.get(DEFINITIONS)), words);
+    await refused(inScope((_, dv) => dv.get(DEFINITIONS)), words);
   }
   const { guard, inScope } = guarded(routes([[DEFINITIONS, ok([{ settingdefinitionid: THEME_DEF.toUpperCase(), uniquename: 'CustomThemeDefinition' }, { settingdefinitionid: HEADER_DEF, uniquename: 'OverrideAppHeaderColor' }])]]));
-  const definitions = await inScope(async (scope) => { await guard.get(DEFINITIONS); return Object.fromEntries(scope.definitions); });
+  const definitions = await inScope(async (scope, dv) => { await dv.get(DEFINITIONS); return Object.fromEntries(scope.definitions); });
   assert.deepEqual(definitions, { CustomThemeDefinition: THEME_DEF, OverrideAppHeaderColor: HEADER_DEF });
 });
 
@@ -108,14 +113,14 @@ test('setting rows: each row must be one placed row of the app and a definition 
   ];
   for (const [at, rows, words] of cases) {
     const { guard, inScope } = guarded(routes([[at, ok(rows)]]));
-    await refused(inScope(() => guard.get(at)), words);
+    await refused(inScope((_, dv) => dv.get(at)), words);
   }
 });
 
 test('the two projections of one setting are judged as a pair: only the layer shapes Dataverse keeps are placed', async () => {
   const pair = async (plainRows, unpublishedRows) => {
     const { guard, inScope } = guarded(routes([[PLAIN, ok(plainRows)], [UNPUBLISHED, ok(unpublishedRows)]]));
-    return inScope(async () => { await guard.get(PLAIN); return guard.get(UNPUBLISHED); });
+    return inScope(async (_, dv) => { await dv.get(PLAIN); return dv.get(UNPUBLISHED); });
   };
   const p = (value, id = ROW) => ({ appsettingid: id, value, _settingdefinitionid_value: THEME_DEF });
   const u = (value, componentstate, id = ROW) => ({ ...p(value, id), componentstate });
@@ -138,16 +143,16 @@ test('a web resource lookup by name is placed only as one row of that name with 
   ];
   for (const [rows, words] of cases) {
     const { guard, inScope } = guarded(routes([[RESOURCE, ok(rows)]]));
-    await refused(inScope(() => guard.get(RESOURCE)), words);
+    await refused(inScope((_, dv) => dv.get(RESOURCE)), words);
   }
   const { guard, inScope } = guarded(routes([[RESOURCE, ok([row({ name: 'CONTOSO_/apptheme/a.xml' })])]]));
-  assert.equal((await inScope(() => guard.get(RESOURCE))).body.value.length, 1, 'a name matches ignoring case');
+  assert.equal((await inScope((_, dv) => dv.get(RESOURCE))).body.value.length, 1, 'a name matches ignoring case');
 });
 
 test('solution members: only the asked-for objects, each with a component type', async () => {
   for (const [rows, words] of [[[{ objectid: OTHER, componenttype: 61 }], /did not ask for/], [[{ objectid: ROW }], /no component type/]]) {
     const { guard, inScope } = guarded(routes([[MEMBERS, ok(rows)]]));
-    await refused(inScope(() => guard.get(MEMBERS)), words);
+    await refused(inScope((_, dv) => dv.get(MEMBERS)), words);
   }
 });
 
@@ -155,12 +160,12 @@ test('pages: every page is read and handed to the SDK as one answer with no cont
   const link = (n) => `${ROOT}/appsettings?$skiptoken=${n}`;
   const row = (id) => ({ appsettingid: id, value: 'v', _settingdefinitionid_value: THEME_DEF });
   const { guard, client, inScope } = guarded(routes([[PLAIN, ok([], { '@odata.nextLink': link(2) })], [link(2), ok([row(ROW)], { '@odata.nextLink': link(3) })], [link(3), ok([])]]));
-  const answer = await inScope(() => guard.get(PLAIN));
+  const answer = await inScope((_, dv) => dv.get(PLAIN));
   assert.deepEqual(answer.body, { value: [row(ROW)] });
   assert.equal(client.log.length, 3);
   // A no-id row on page 2 is refused like one on page 1.
   const second = guarded(routes([[PLAIN, ok([], { '@odata.nextLink': link(2) })], [link(2), ok([row(null)])]]));
-  await refused(second.inScope(() => second.guard.get(PLAIN)), /no id/);
+  await refused(second.inScope((_, dv) => dv.get(PLAIN)), /no id/);
 });
 
 test('pages: a cycle, a foreign or other-API link, too many pages, a hidden remainder or a page with no rows is refused', async () => {
@@ -175,14 +180,14 @@ test('pages: a cycle, a foreign or other-API link, too many pages, a hidden rema
   ];
   for (const [table, words] of cases) {
     const { guard, inScope } = guarded((at) => table[at] || { status: 404, headers: {}, body: {} });
-    await refused(inScope(() => guard.get(PLAIN)), words);
+    await refused(inScope((_, dv) => dv.get(PLAIN)), words);
   }
   // An endless chain stops at the page budget, having read exactly that many pages.
   const { guard, client, inScope } = guarded((at) => {
     const n = at === PLAIN ? 1 : Number(new URL(at).searchParams.get('p'));
     return ok([], { '@odata.nextLink': `${ROOT}/x?p=${n + 1}` });
   });
-  await refused(inScope(() => guard.get(PLAIN)), new RegExp(`more than ${MAX_PAGES} pages`));
+  await refused(inScope((_, dv) => dv.get(PLAIN)), new RegExp(`more than ${MAX_PAGES} pages`));
   assert.equal(client.log.length, MAX_PAGES);
 });
 
@@ -192,9 +197,13 @@ test('pages: every continuation GET is sent with the options object the caller g
   const answers = routes([[PLAIN, ok([], { '@odata.nextLink': link(2) })], [link(2), ok([], { '@odata.nextLink': link(3) })], [link(3), ok([])]]);
   const sent = [];
   const guard = guardAppThemeReads({ async get(at, given) { sent.push([at, given]); return answers(at); } });
-  await withThemeReadScope(markThemeReadGuarded({}, guard), { appId: APP }, () => guard.get(PLAIN, options));
+  const { scope, facets, end } = themeReadFacets(markThemeReadGuarded({}, guard), { appId: APP });
+  await runScoped({ end }, () => scopedClient(guard, facets).get(PLAIN, options));
   assert.deepEqual(sent.map(([at]) => at), [PLAIN, link(2), link(3)]);
-  assert.ok(sent.every(([, given]) => given === options), 'each page is asked with the caller\'s own options');
+  // The view stamps the scope on the options it sends (engine/context/request-scope.js); every page carries the same object.
+  assert.ok(sent.every(([, given]) => given === sent[0][1]), 'each page is asked with the first request\'s own options');
+  assert.equal(sent[0][1].headers, options.headers, 'the caller\'s options are what the view sent');
+  assert.equal(scope.reads, 1);
 });
 
 test('a caller\'s error factory is called on the guard: its receiver is the guard of the client it was given', async () => {
@@ -205,7 +214,8 @@ test('a caller\'s error factory is called on the guard: its receiver is the guar
     return Object.assign(new Error(message), { code });
   };
   const guard = guardAppThemeReads(client, makeError);
-  const error = await withThemeReadScope(markThemeReadGuarded({}, guard), { appId: APP }, () => guard.get(PLAIN)).then(() => null, (e) => e);
+  const { facets, end } = themeReadFacets(markThemeReadGuarded({}, guard), { appId: APP });
+  const error = await runScoped({ end }, () => scopedClient(guard, facets).get(PLAIN)).then(() => null, (e) => e);
   assert.equal(error && error.code, READ_INCOMPLETE);
   assert.ok(receiver && receiver.client === client && receiver.makeError === makeError, 'the factory reads its receiver as the guard');
 });
@@ -213,10 +223,10 @@ test('a caller\'s error factory is called on the guard: its receiver is the guar
 test('the resolved setting answer must carry a text value and a data type', async () => {
   for (const body of [{}, { SettingDetail: { Value: 1, DataType: 1 } }, { SettingDetail: { Value: '""' } }]) {
     const { guard, inScope } = guarded(routes([[SETTING, { status: 200, headers: {}, body }]]));
-    await refused(inScope(() => guard.get(SETTING)));
+    await refused(inScope((_, dv) => dv.get(SETTING)));
   }
   const { guard, inScope } = guarded(routes([[SETTING, { status: 200, headers: {}, body: { SettingDetail: { Name: 'CustomThemeDefinition', Value: '""', DataType: 1 } } }]]));
-  assert.equal((await inScope(() => guard.get(SETTING))).status, 200);
+  assert.equal((await inScope((_, dv) => dv.get(SETTING))).status, 200);
 });
 
 test('the resolved setting answer must be the setting asked for, and a theme setting must hold text (DataType 1)', async () => {
@@ -230,15 +240,15 @@ test('the resolved setting answer must be the setting asked for, and a theme set
   ];
   for (const [detail, words] of cases) {
     const { guard, inScope } = answer(SETTING, detail);
-    await refused(inScope(() => guard.get(SETTING)), words);
+    await refused(inScope((_, dv) => dv.get(SETTING)), words);
   }
   // Neighbours: a Name left out, or one in another case, is still the answer to this path.
   for (const Name of [undefined, 'customthemedefinition']) {
     const { guard, inScope } = answer(SETTING, { Name, Value: '""', DataType: 1 });
-    assert.equal((await inScope(() => guard.get(SETTING))).status, 200, String(Name));
+    assert.equal((await inScope((_, dv) => dv.get(SETTING))).status, 200, String(Name));
   }
   const header = `${ROOT}/RetrieveSetting(SettingName='OverrideAppHeaderColor',AppUniqueName='contoso_app')`;
-  await refused((() => { const { guard, inScope } = answer(header, { Name: 'OverrideAppHeaderColor', Value: 'true', DataType: 2 }); return inScope(() => guard.get(header)); })(), /does not hold text/);
+  await refused((() => { const { guard, inScope } = answer(header, { Name: 'OverrideAppHeaderColor', Value: 'true', DataType: 2 }); return inScope((_, dv) => dv.get(header)); })(), /does not hold text/);
 });
 
 test('a solution lookup is placed only as one row, with an id, of the solution asked for', async () => {
@@ -254,24 +264,29 @@ test('a solution lookup is placed only as one row, with an id, of the solution a
   ];
   for (const [path, rows, words] of cases) {
     const { guard, inScope } = guarded(routes([[path, ok(rows)]]));
-    await refused(inScope(() => guard.get(path)), words);
+    await refused(inScope((_, dv) => dv.get(path)), words);
   }
   // Neighbours: the name matches ignoring case; no row is an answer (the SDK reports a missing solution itself).
   for (const rows of [[row({ uniquename: 'contosocore' })], []]) {
     const { guard, inScope } = guarded(routes([[BY_NAME, ok(rows)]]));
-    assert.equal((await inScope(() => guard.get(BY_NAME))).body.value.length, rows.length);
+    assert.equal((await inScope((_, dv) => dv.get(BY_NAME))).body.value.length, rows.length);
   }
 });
 
 test('writes are counted only inside a scope, once, and a nested scope is the same scope', async () => {
   const { guard, sdk, inScope } = guarded(routes([]));
   await guard.post(`${ROOT}/x`);
-  const counts = await inScope(async (outer) => {
-    await guard.post(`${ROOT}/a`);
-    await withThemeReadScope(sdk, { appId: APP }, async (inner) => { assert.equal(inner, outer); await guard.delete(`${ROOT}/b`); });
+  const counts = await inScope(async (outer, dv, view) => {
+    await dv.post(`${ROOT}/a`);
+    await guard.post(`${ROOT}/y`);
+    await withThemeReadScope(view, { appId: APP }, async (inner) => { assert.equal(inner, outer); await dv.delete(`${ROOT}/b`); });
     return outer.writes;
   });
   assert.equal(counts, 2);
+  // Outside a view there is no scope to open: the enter refuses before its work runs (no ambient scope is ever kept).
+  let ran = false;
+  assert.throws(() => withThemeReadScope(sdk, { appId: APP }, () => { ran = true; }), (error) => error.code === 'RUN_SCOPE_MISSING');
+  assert.equal(ran, false);
 });
 
 test('an SDK not made over a guarded client is refused before anything is read', () => {

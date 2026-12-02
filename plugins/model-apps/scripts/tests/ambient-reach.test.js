@@ -3,7 +3,7 @@
 //
 // Seven stores in scripts/lib once carried a gate's context through AsyncLocalStorage: C configuration-transport.js,
 // W workflow-effect-context.js, T app-theme-reads.js, R creates-stable-build.js, M managed-create-transport.js,
-// D managed-feature-contract.js and P publication-barrier.js; W, R, M, D and P keep none now, their scope handed on a view.
+// D managed-feature-contract.js and P publication-barrier.js; none of them keeps one now, its scope handed on a view.
 // Before a store can be replaced by an explicit route, every operation that enters or reads it has to be known, and so has every
 // path no drive here reaches. This file pins both:
 //
@@ -119,9 +119,9 @@ const RETRIED_WRITES_REACH = {
 // the workflow effect and the managed create set have no store: each create's pin scope, each receipted push, each effect and
 // each create set is handed a view or a scope; the publication barrier reads a permit from the request). The op driver's build
 // applies on the engine host, which makes no managed feature contract (its plan runs on the plan host, host/build-plan-host.js, which
-// makes none either) and reads the app's theme through the theme read store (T) once.
+// makes none either); the theme reads judge each request by the scope it carries, so no drive makes any store.
 const INSTANCES = {
-  op: { T: 1 },
+  op: {},
   read: {},
   'command-line': {},
   'stale-create': {},
@@ -392,9 +392,15 @@ async function driveSelfCheck() {
   const before = new hooks.AsyncLocalStorage();
   const a = installAlsCensus();
   const second = codeOf(() => installAlsCensus()) || 'installed twice';
-  // A module loaded under the install has its store seen made (T); a store made before the install and used after it
-  // is not named after where it was used, but `unattributed`.
-  require('../lib/app-theme-reads.js');
+  // A module of the plugin loaded under the install has its store seen made, named by that module (no gate module makes one
+  // any more, so the drive compiles a stand-in under a path no file has: a new store there is what the census exists to
+  // catch); a store made before the install and used after it is not named after where it was used, but `unattributed`.
+  const Module = require('node:module');
+  const standIn = path.join(__dirname, '..', 'lib', 'census-stand-in.js');
+  const made = new Module(standIn, module);
+  made.filename = standIn;
+  made.paths = Module._nodeModulePaths(path.dirname(standIn));
+  made._compile("'use strict';\nmodule.exports = new (require('node:async_hooks').AsyncLocalStorage)();\n", standIn);
   before.run({}, () => before.getStore());
   const preInstall = Object.keys(a.report().stores);
   const first = a.uninstall();
@@ -591,7 +597,7 @@ function defineTests() {
   test('the census installs once per process, uninstalls idempotently, never undoes a later install, and names no store it did not see made', opts, async () => {
     const { result } = await measured('self-check');
     assert.deepEqual(result, {
-      second: 'Error', preInstall: ['T', 'unattributed'], first: true, again: false, stale: false, bActive: true, restored: true,
+      second: 'Error', preInstall: ['other:scripts/lib/census-stand-in.js', 'unattributed'], first: true, again: false, stale: false, bActive: true, restored: true,
     });
   });
 }

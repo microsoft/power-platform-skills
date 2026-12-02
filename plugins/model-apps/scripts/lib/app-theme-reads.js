@@ -38,13 +38,10 @@
 // Paging: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/page-results
 
 const { scopedClient } = require('../../engine/context/request-scope.js');
-const { Lifetime, ViewMark, requestFacet, refuseUnusable, coded, missingScope, runScoped } = require('../../engine/context/run-scope-gates.js');
-// The command line's theme operations send through a view that carries their scope (ambientThemeReads: themeReadView). The
-// ambient store is the compatibility path of withThemeReadScope, which no production caller enters any more
-// (scripts/host/ambient-context.js). Precedence is strict (engine/context/run-scope-gates.js): a request that
-// carries a scope is judged by its own theme scope alone (none: used as it is), and the ambient one only decides a
-// request that carries no scope.
-const { ambient } = require('../host/ambient-context.js');
+const { Lifetime, ViewMark, requestFacet, refuseUnusable, coded, runScoped, NO_AMBIENT_SLOT } = require('../../engine/context/run-scope-gates.js');
+// The command line's theme operations send through a view that carries their scope (ambientThemeReads: themeReadView). There
+// is NO ambient scope (engine/context/run-scope-gates.js NO_AMBIENT_SLOT): a request is judged by the theme scope it carries
+// alone (none: used as it is), and withThemeReadScope outside a view refuses before its work runs, nothing sent.
 
 // The rules — the read shapes, how each shape's rows are placed, the page checks, the failure's words — are the engine's
 // (engine/gates/theme-read.js), shared with the explicit `themeRead` facet of the gate run; this module is the ambient
@@ -60,7 +57,7 @@ const GUARD_TOKEN = Symbol.for('model-apps.app-theme-read-guard');
 const SDK_GUARD = Symbol.for('model-apps.app-theme-read-guarded-sdk');
 const WRITE_METHODS = new Set(['post', 'patch', 'put', 'delete', 'postRaw', 'patchRaw']);
 
-const storage = new ambient.Store();
+const storage = NO_AMBIENT_SLOT;
 // The facet a run's view carries its theme read scope in (themeReadFacets).
 const THEME_SCOPE_FACET = 'appThemeReadScope';
 const defaultError = (code, message) => Object.assign(new Error(message), { code });
@@ -115,13 +112,10 @@ function guardAppThemeReads(httpClient, makeError = defaultError) {
   const guard = { client: httpClient, makeError };
   // A scoped request: its own theme scope, which must be this guard's and still open, else it is refused unsent (a scope
   // of another guard would leave its reads unjudged, an ended one would count them on an operation that has decided).
-  // An unscoped request: the ambient scope, answering only for THIS guard, as always.
+  // An unscoped request is used as it is: no ambient scope is ever open (`storage.read()` is always undefined, so `missing`
+  // never holds either).
   const active = (options) => {
-    const open = storage.getStore();
-    const { scoped, value, missing } = requestFacet(options, THEME_SCOPE_FACET, open);
-    // A scoped request with no theme scope of its own inside this guard's ambient one would be read unjudged inside an
-    // operation that judges every read: refused unsent (engine/context/run-scope-gates.js `missing`).
-    if (missing && open.token === token) throw missingScope('app.theme: a request', 'theme read scope');
+    const { scoped, value } = requestFacet(options, THEME_SCOPE_FACET, storage.read());
     if (scoped && value !== undefined) refuseUnusable(value, (s) => s.token === token, 'app.theme: a request');
     return value && value.token === token ? value : null;
   };
@@ -142,7 +136,7 @@ function guardAppThemeReads(httpClient, makeError = defaultError) {
     const response = await httpClient.get(url, options);
     if (!scope) return response;
     // A run's scope (themeReadFacets) may end while its read is in flight: its answer is then not judged or counted on an
-    // operation that has decided. An ambient scope has no end of its own and is judged as it always was.
+    // operation that has decided.
     refuseUnusable(scope, () => true, 'app.theme: the answer of a read');
     const parts = partsOf(url);
     const shape = parts ? shapeOf(parts.path, parts.select) : null;
@@ -213,10 +207,8 @@ function withThemeReadScope(sdk, descriptor, work) {
     if (Lifetime.ended(own)) throw coded('RUN_SCOPE_ENDED', 'app.theme: nothing was sent: the theme read scope of this view has ended');
     return work(own);
   }
-  const open = storage.getStore();
-  if (open && open.token === token) return work(open);
-  const scope = openThemeScope(token, descriptor);
-  return storage.run(scope, () => work(scope));
+  // Outside a view there is no scope to open: refused (RUN_SCOPE_MISSING) before `work` runs.
+  return storage.run();
 }
 
 // A theme read scope of the guard `token` (withThemeReadScope, themeReadFacets).

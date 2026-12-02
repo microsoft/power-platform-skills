@@ -106,7 +106,7 @@ const view = (R, client, facets) => R.scope.scopedClient(client, facets);
 const throwing = (R, handle, before) => R.gates.runScoped(handle, async () => { await before(); throw Object.assign(new Error('boom'), { code: 'BOOM' }); });
 
 // The gates that still take a store from the ambient carrier; each one that reads only what it is handed leaves this list.
-const STILL_AMBIENT = new Set(['app-theme-reads']);
+const STILL_AMBIENT = new Set([]);
 test('no gate of the seven reaches node:async_hooks itself, and only the listed ones still take a store from the ambient carrier', () => {
   for (const m of ['app-theme-reads', 'configuration-transport', 'creates-stable-build', 'managed-create-transport', 'managed-feature-contract', 'publication-barrier', 'workflow-effect-context']) {
     const source = fs.readFileSync(LIB(m), 'utf8');
@@ -227,19 +227,17 @@ each('theme reads: each run counts on its own scope; a scope without the facet i
   made.end();
   assert.equal(await settled(Promise.resolve().then(() => T.withThemeReadScope(made.sdk, { appId: APP }, () => {}))), 'RUN_SCOPE_ENDED');
 
-  if (realm === 'bare') {
-    assert.equal(await settled(Promise.resolve().then(() => T.withThemeReadScope(sdk, { appId: APP }, () => {}))), 'RUN_SCOPE_MISSING');
-    return;
-  }
-  let ambientScope;
-  await T.withThemeReadScope(sdk, { appId: APP }, async (s) => {
-    ambientScope = s;
-    await guard.post(`${API}/ambient`, {});
-    assert.equal(await settled(view(R, guard, { other: 1 }).post(`${API}/scoped-other`, {})), 'RUN_SCOPE_MISSING');
-    await views.B.post(`${API}/scoped-b`, {});
-  });
-  // The old code counted the scoped request without the facet on the ambient scope (2); now it is refused unsent.
-  assert.equal(ambientScope.writes, 1);
+  // No realm keeps an ambient theme scope: an enter outside a view refuses before its work runs, nothing sent. (The base, on
+  // Node, opened one that counted `/ambient` on itself (1), refused a scoped request without the facet, and let `/scoped-b`
+  // count on B (2).) A request without the facet, or with no scope, is the client's own: sent, counted on no scope.
+  let ran = false;
+  assert.equal(await settled(Promise.resolve().then(() => T.withThemeReadScope(sdk, { appId: APP }, () => { ran = true; }))), 'RUN_SCOPE_MISSING');
+  assert.equal(ran, false);
+  wire.length = 0;
+  await guard.post(`${API}/ambient`, {});
+  await view(R, guard, { other: 1 }).post(`${API}/scoped-other`, {});
+  await views.B.post(`${API}/scoped-b`, {});
+  assert.deepEqual(plain(wire).map((r) => r[1]), ['/ambient', '/scoped-other', '/scoped-b']);
   assert.equal(runs.B.scope.writes, 2);
 });
 
@@ -645,16 +643,12 @@ test('theme read over a view: a write through a guarded, solution-bound SDK, and
   assert.equal(await why(kept.post('/webresourceset', {})), 'RUN_SCOPE_ENDED', 'the scope ended with its operation: a later write through its view is refused unsent');
   assert.equal(w.socket.length, 4);
   assert.equal(outer.writes, 4);
-  // The old code: the same writes through the solution-bound SDK itself, inside the ambient scope.
+  // The base answered the same writes through the solution-bound SDK itself, inside its ambient scope, with the count and the
+  // requests asserted above (4; Contoso, Contoso, null, Contoso). That enter now refuses before its work runs, nothing sent.
   const old = make();
-  const was = await themeReads.withThemeReadScope(old.sdk, { appId: APP }, async (scope) => {
-    await old.sdk.dataverse.post('/webresourceset', {});
-    await old.sdk.withTransport((t) => t).dataverse.post('/webresourceset', {});
-    await old.sdk.dataverse.withoutSolution().post('/webresourceset', {});
-    await themeReads.withThemeReadScope(old.sdk, { appId: APP }, () => old.sdk.dataverse.post('/webresourceset', {}));
-    return scope.writes;
-  });
-  assert.deepEqual([was, old.socket], [counted, w.socket], 'the same count and requests as the ambient writes');
+  let ran = false;
+  assert.equal(await why(Promise.resolve().then(() => themeReads.withThemeReadScope(old.sdk, { appId: APP }, async () => { ran = true; await old.sdk.dataverse.post('/webresourceset', {}); }))), 'RUN_SCOPE_MISSING');
+  assert.deepEqual([ran, old.socket], [false, []]);
 });
 
 test('the ambient carrier keeps two interleaved runs apart on Node, and refuses an enter on a host without one', async () => {
@@ -902,17 +896,14 @@ each('theme reads: a read in flight when its scope ends sends no later page and 
   assert.throws(() => T.themeReadView(made.sdk, { appId: APP }), (e) => e.code === 'RUN_SCOPE_ENDED');
   assert.equal(made.scope.writes, 2);
 
-  if (realm === 'bare') return;
-  // The command line's ambient scope has no end of its own: a read it left in flight is judged as it always was.
+  // No realm keeps an ambient scope to leave a read in flight in. (The base, on Node, judged such a read to its end: 3 pages
+  // sent, 1 read counted.) The enter refuses before its work runs, and an unscoped read is the client's own: one page, unjudged.
   log.length = 0;
-  held.clear();
-  held.set(PAGE, deferred());
-  let inflight;
-  let ambientScope;
-  await T.withThemeReadScope(sdk, { appId: APP }, async (s) => { ambientScope = s; inflight = settled(guard.get(PAGE)); });
-  held.get(PAGE).release();
-  assert.equal(await inflight, 'ok');
-  assert.deepEqual([log.length, ambientScope.reads], [3, 1]);
+  let ran = false;
+  assert.equal(await settled(Promise.resolve().then(() => T.withThemeReadScope(sdk, { appId: APP }, () => { ran = true; }))), 'RUN_SCOPE_MISSING');
+  assert.equal(ran, false);
+  assert.equal(await settled(guard.get(PAGE)), 'ok');
+  assert.deepEqual(log, [PAGE]);
 });
 
 // ---- a protected operation's descendants keep its authority ------------------------------------------------------------

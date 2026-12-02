@@ -37,7 +37,7 @@ const rows = {
   'scripts/lib/managed-scope-publisher.js': [],
   'scripts/lib/form-layout-reconcile.js': [],
   'scripts/lib/publication-barrier.js': [],
-  'scripts/lib/app-theme-reads.js': ['app-theme-reads'],
+  'scripts/lib/app-theme-reads.js': [],
   'scripts/lib/genpage-sdk.js': [],
   'scripts/lib/command-state-run.js': [],
   'scripts/lib/sdk-first.js': [],
