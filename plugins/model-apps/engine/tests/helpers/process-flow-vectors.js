@@ -38,15 +38,30 @@ const URL_VECTORS = [
   `${ORIGIN}/api/data/v9.2/workflows/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson%2F`, `${ORIGIN}/a/../${MEMBER}`, `${ORIGIN}/a/%2e%2e/${MEMBER}`,
 ];
 
+// A URL no string conversion reads (a direct caller's error may carry one): the released check answered false for each.
+const UNREADABLE_URLS = [
+  ['no prototype', () => Object.create(null)],
+  ['a toString that throws', () => ({ toString() { throw new Error('no text'); } })],
+  ['no toString or valueOf', () => ({ toString: null, valueOf: null })],
+];
+
 // `S`: { completionBytesFor, isAvailabilityRefusal, HTTP_SEND_HISTORY } of the host under test.
 function pureAnswers(S) {
   const refusal = (url) => Object.assign(new Error('HTTP 400'), {
     code: 'CONNECTION_ERROR', statusCode: 400, url,
     cause: { error: { code: '0x80040216', message: 'off' }, [S.HTTP_SEND_HISTORY]: { sends: 1, earlierAmbiguous: false } },
   });
+  const answer = (make) => {
+    try {
+      return S.isAvailabilityRefusal(refusal(make()));
+    } catch (err) {
+      return { threw: String(err && err.name) };
+    }
+  };
   return {
     completionBytes: BYTE_VECTORS.map((parts) => S.completionBytesFor(parts)),
     availability: URL_VECTORS.map((url) => [String(url), S.isAvailabilityRefusal(refusal(url))]),
+    unreadableUrls: UNREADABLE_URLS.map(([name, make]) => [name, answer(make)]),
   };
 }
 
@@ -122,4 +137,50 @@ async function settleAnswers(S) {
   return out;
 }
 
-module.exports = { ORIGIN, RULE, FLOW, pureAnswers, settleAnswers };
+// The call surface of the three factories (`S`: { createWorkflowDrive, createRuleSettlement, createBpfSettlement, contract,
+// workflowEffect, url } of the host under test, each hand-in group whole). Answers, as data:
+//   refusals  each host a factory must refuse, with the members its ONE refusal names (all of them, in one pass) and the calls it
+//             made (none): `contract.withWorkflowEffect` left out, null, or read through a getter that throws;
+//   reads     how often the driver factory reads the contract's withWorkflowEffect (once, at the factory, never at a send);
+//   receiver  the `this` each settlement calls the handed driver factory with (none: the released modules called it bare).
+async function handInAnswers(S) {
+  const calls = [];
+  const spy = (name) => function spied() { calls.push(name); };
+  const refuse = (factory, host) => {
+    try {
+      factory(host);
+      return 'accepted';
+    } catch (err) {
+      return { name: String(err && err.name), code: err && err.code, ports: err && err.ports ? [...err.ports] : null, message: String(err && err.message) };
+    }
+  };
+  const effectAs = (holder) => ({ contract: holder, workflowEffect: S.workflowEffect, url: S.url });
+  const refusals = {
+    'drive: withWorkflowEffect left out': refuse(S.createWorkflowDrive, effectAs({ runManagedFeature: spy('runManagedFeature') })),
+    'drive: withWorkflowEffect null': refuse(S.createWorkflowDrive, effectAs({ withWorkflowEffect: null })),
+    'drive: withWorkflowEffect a getter that throws': refuse(S.createWorkflowDrive, effectAs({ get withWorkflowEffect() { throw new Error('no member'); } })),
+    'drive: every group unusable': refuse(S.createWorkflowDrive, { contract: null, workflowEffect: {}, url: [] }),
+    'rule: every group unusable': refuse(S.createRuleSettlement, { contract: null, workflowEffect: {}, drive: {}, url: {} }),
+    'bpf: every group unusable': refuse(S.createBpfSettlement, { contract: undefined, workflowEffect: {}, drive: { createWorkflowDriver: 1 } }),
+  };
+  let reads = 0;
+  S.createWorkflowDrive(effectAs({ get withWorkflowEffect() { reads += 1; return spy('withWorkflowEffect'); } }));
+  const receiver = {};
+  for (const [family, make, settle, input] of [
+    ['rule', S.createRuleSettlement, 'settleDeclaredRule', { rule: RULE }], ['bpf', S.createBpfSettlement, 'settleDeclaredBpf', { flow: FLOW }],
+  ]) {
+    const seen = [];
+    const stop = new Error('the driver factory was reached');
+    const drive = { createWorkflowDriver() { seen.push(this === undefined ? 'undefined' : typeof this); throw stop; } };
+    const settlement = make({ contract: S.contract, workflowEffect: S.workflowEffect, drive, url: S.url });
+    let rejected;
+    try {
+      await settlement[settle]({ ...input, store: { snapshot: () => ({ envelope: {} }) } });
+    } catch (err) {
+      rejected = err === stop ? 'the stop' : String(err && err.message);
+    }
+    receiver[family] = { seen, rejected };
+  }
+  return { refusals, calls, reads, receiver };
+}
+module.exports = { ORIGIN, RULE, FLOW, pureAnswers, settleAnswers, handInAnswers };

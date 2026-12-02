@@ -29,7 +29,7 @@ const { CODES, COMPLETION_MAX_BYTES } = require('../../managed/binding-facts.js'
 const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
 const { mayHaveWritten } = require('../../support/push-facts.js');
 const { utf8ByteLength } = require('../../support/utf8.js');
-const { takePorts, PORT_MISSING } = require('../../support/required-ports.js');
+const { PORT_MISSING } = require('../../support/required-ports.js');
 
 const { ACTIVE, DRAFT } = require('../../contract/workflow-states.js');
 const { bindWorkflowPort, workflowPortBound } = require('../../managed/workflow-port-bind.js');
@@ -324,9 +324,9 @@ function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = nu
     });
     try {
       const via = portNow();
-      const res = via ? await (stored ? via.workflow.effect(stored, viaPort) : hands.contract.withWorkflowEffect(fresh({ ops: via }), (_record, child) => viaPort(child)))
+      const res = via ? await (stored ? via.workflow.effect(stored, viaPort) : Reflect.apply(hands.withWorkflowEffect, hands.contract, [fresh({ ops: via }), (_record, child) => viaPort(child)]))
         : stored ? await (0, hands.withWorkflowEffectView)(stored, dispatch) // called bare, as the released module called it
-          : await hands.contract.withWorkflowEffect(fresh(), (_record, _child, view) => dispatch(view));
+          : await Reflect.apply(hands.withWorkflowEffect, hands.contract, [fresh(), (_record, _child, view) => dispatch(view)]);
       if (res && res.saved === false) return res.error || coded(CODES.notSettled, 'the SDK reported the write as not saved');
       if (res && Number.isInteger(res.status) && (res.status < 200 || res.status >= 300)) return Object.assign(new Error(`HTTP ${res.status}`), { statusCode: res.status, cause: res.body });
       return null;
@@ -552,49 +552,38 @@ function workflowLifecycleRunner({ runFeature, workflowEffect, halt, phase, labe
   return null;
 }
 
-// Each named member of each group, read ONCE and kept unbound: the released modules called them bare (a destructured import).
-// Every member missing, not a function or whose read throws is named in one PORT_MISSING refusal (engine/support/required-ports.js).
-function takeUnbound(where, taken, spec) {
+// Every hand-in in one pass: each group read once and each member in `spec` read once, kept unbound (the released modules called
+// them bare, or through the module object now handed as the group, which is answered too). Every group or member missing, not a
+// function or whose read throws is named in ONE PORT_MISSING refusal (engine/support/required-ports.js), before anything is called.
+function takeUnbound(where, host, spec) {
+  const read = (get) => { try { return get(); } catch { return undefined; } };
   const members = {}; const missing = [];
   for (const [group, names] of Object.entries(spec)) {
+    const holder = host === null || host === undefined ? undefined : read(() => host[group]);
+    const usable = holder !== null && (typeof holder === 'object' || typeof holder === 'function') && !Array.isArray(holder);
+    if (usable) members[group] = holder;
     for (const name of names) {
-      let fn; try { fn = taken[group][name]; } catch { fn = undefined; }
+      const fn = usable ? read(() => holder[name]) : undefined;
       if (typeof fn === 'function') members[name] = fn; else missing.push(`${group}.${name}`);
     }
   }
   if (missing.length) throw Object.assign(new TypeError(`${where}: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
   return Object.freeze(members);
 }
+// The URL port `{ parse }` as taken: its parse read once and called through the port, as a port is called.
+const urlPort = ({ url, parse }) => Object.freeze({ parse: (...args) => Reflect.apply(parse, url, args) });
 
-// The driver factory: `contract`'s `withWorkflowEffect` is read at each send, as the old module read it through its module
-// object (a wrap of it is seen); `workflowEffect`'s `withWorkflowEffectView` is taken once, unbound; `url` is `{ parse }`, for the
-// origin a port's state change is sent to. Each is read and checked once; one missing: PORT_MISSING.
+// The driver factory. `contract`'s `withWorkflowEffect` is taken once, here, so a contract that answers once and then nothing cannot
+// split a create from its activation; each send calls it through the contract, as the released module did through its module
+// object. `url` is `{ parse }`, for the origin a port's state change is sent to. Every missing one: one PORT_MISSING, before any request.
 function createWorkflowDrive(host) {
-  const taken = takePorts('createWorkflowDrive', host, { contract: [], workflowEffect: [], url: ['parse'] });
-  const { withWorkflowEffectView } = takeUnbound('createWorkflowDrive', taken, { workflowEffect: ['withWorkflowEffectView'] });
-  const hands = Object.freeze({ contract: taken.contract, withWorkflowEffectView, url: taken.url });
-  return Object.freeze({ createWorkflowDriver: (args) => workflowDriver(hands, args) });
+  const hands = takeUnbound('createWorkflowDrive', host, { contract: ['withWorkflowEffect'], workflowEffect: ['withWorkflowEffectView'], url: ['parse'] });
+  const taken = Object.freeze({ ...hands, url: urlPort(hands) });
+  return Object.freeze({ createWorkflowDriver: function createWorkflowDriver(args) { return workflowDriver(taken, args); } }); // a function, as released
 }
 
 module.exports = {
-  createWorkflowDrive,
-  takeUnbound,
-  bindWorkflowPort,
-  workflowPortBound,
-  workflowLifecycleRunner,
-  activationDraftAt,
-  completionBytesFor,
-  completionWithin,
-  COMPLETION_TOO_LARGE,
-  HASH_BOUND,
-  NAME_BOUND,
-  createCopyGuard,
-  answeredRefusal,
-  causeChain,
-  leavesOutcomeOpen,
-  isTypedFinal,
-  coded,
-  STATE_BODY,
-  ACTIVE,
-  DRAFT,
+  createWorkflowDrive, takeUnbound, urlPort, bindWorkflowPort, workflowPortBound, workflowLifecycleRunner, activationDraftAt,
+  completionBytesFor, completionWithin, COMPLETION_TOO_LARGE, HASH_BOUND, NAME_BOUND, createCopyGuard, answeredRefusal,
+  causeChain, leavesOutcomeOpen, isTypedFinal, coded, STATE_BODY, ACTIVE, DRAFT,
 };

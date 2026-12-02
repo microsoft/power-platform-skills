@@ -51,7 +51,6 @@ const { CODES, rootCreateAcknowledged } = require('../../managed/binding-facts.j
 const { takeUnbound, createCopyGuard, answeredRefusal, coded, completionBytesFor, completionWithin, HASH_BOUND, NAME_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
 const { privateDraft } = require('./workflow-reclaim-workspace.js');
 const { markFreshTable, isFreshTableReadLag } = require('../../transport/retry-policy.js');
-const { takePorts } = require('../../support/required-ports.js');
 const { bpfDef, bpfFilter, bpfBackingFilter } = require('./bpf-def.js');
 const { bpfUniqueName } = require('../../contract/app-spec.js');
 
@@ -453,7 +452,7 @@ async function settleBpf(hands, input, runFeature = null) {
     kind, key: k, id, intentSha256: declarationSha256, origin, ...(parentKey ? { parentKey } : {}),
   });
   const run = { token: null, committed: null };
-  const { readVersion, versionUnmoved, attemptOf, effectOf, sendOnce, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = hands.createWorkflowDriver({
+  const { readVersion, versionUnmoved, attemptOf, effectOf, sendOnce, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = (0, hands.createWorkflowDriver)({ // called bare, as the released module called it
     store, sdk, httpClient, instanceUrl, family: FAMILY, key, label, noun: 'process flow', driftCode: 'bpf-drift',
     conditionalEdits: switchOn, editRefusedRemedy: EDIT_REFUSED_REMEDY, effect: workflowEffect, claimed: Boolean(runFeature),
   });
@@ -1138,10 +1137,9 @@ async function settleBpf(hands, input, runFeature = null) {
 }
 
 // The settlement over the host's single instances (createRuleSettlement's, less the URL port), each member taken once, unbound.
-// One missing: PORT_MISSING. Answers { settleDeclaredBpf(input, runFeature) }.
+// Every missing one: one PORT_MISSING. Answers { settleDeclaredBpf(input, runFeature) }.
 function createBpfSettlement(host) {
-  const taken = takePorts('createBpfSettlement', host, { contract: [], workflowEffect: [], drive: [] });
-  const hands = takeUnbound('createBpfSettlement', taken, {
+  const hands = takeUnbound('createBpfSettlement', host, {
     contract: ['runManagedFeature'], workflowEffect: ['requestBodySha256'], drive: ['createWorkflowDriver'],
   });
   return Object.freeze({ settleDeclaredBpf: (input, runFeature = null) => settleBpf(hands, input, runFeature) });

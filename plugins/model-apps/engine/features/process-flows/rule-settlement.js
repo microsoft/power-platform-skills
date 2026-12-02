@@ -45,11 +45,10 @@ const { canonicalJson, intentSha256, normalizeGuid, isApproved } = require('../.
 const { identityFor } = require('../../contract/creates-catalog.js');
 const { CODES, rootCreateAcknowledged } = require('../../managed/binding-facts.js');
 const { HTTP_SEND_HISTORY } = require('../../transport/http-client.js');
-const { takeUnbound, createCopyGuard, answeredRefusal, causeChain, leavesOutcomeOpen, isTypedFinal, coded, completionBytesFor, completionWithin, HASH_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
+const { takeUnbound, urlPort, createCopyGuard, answeredRefusal, causeChain, leavesOutcomeOpen, isTypedFinal, coded, completionBytesFor, completionWithin, HASH_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
 const { privateDraft } = require('./workflow-reclaim-workspace.js');
 const { markFreshTable, isFreshTableReadLag } = require('../../transport/retry-policy.js');
 const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../contract/app-spec.js');
-const { takePorts } = require('../../support/required-ports.js');
 const { businessRuleFilter } = require('./business-rule-filter.js');
 const { LOGICS, lc, isDeclaredRule, ruleKey, ruleShapeErrors, validateDeclaredRule } = require('../../contract/rule-settlement.js');
 
@@ -458,9 +457,12 @@ function lengthsBefore(editedRoot, slotsBefore, rule) {
 //   Error 'HTTP 400 from <url>: …' { code: 'CONNECTION_ERROR', statusCode: 400, url, cause: <the response body> }
 // and the plugin's client marks that body with HTTP_SEND_HISTORY ({ sends, earlierAmbiguous }).
 
-// `url` is the host's URL port (engine/ports/url.js): null where `new URL(text, base)` threw before.
+// `url` is the host's URL port (engine/ports/url.js): null where `new URL(text, base)` threw before. The `try` covers the string
+// conversion as the released one did: a `url` no conversion reads (no prototype, a throwing toString) answers false, and on a failed
+// create that keeps the create's own failure rather than replacing it with the conversion's.
 function isBusinessRuleMemberUrl(url, { parse }) {
-  const parsed = parse(String(url), 'https://placeholder.invalid');
+  let parsed;
+  try { parsed = parse(String(url), 'https://placeholder.invalid'); } catch { return false; }
   if (!parsed) return false;
   return parsed.pathname.endsWith(`/${BUSINESS_RULE_MEMBER}`);
 }
@@ -478,7 +480,7 @@ function isConfirmedBusinessRuleRefusal(err, url) {
 }
 
 /** The missing-member answer (BUSINESS_RULE_API_UNAVAILABLE), or the confirmed switched-off 400 — never on a typed final error (isTypedFinal: the rule may stand). */
-function isAvailabilityRefusal(err, url) {
+function isRefusedAvailability(err, url) {
   const chain = causeChain(err);
   if (chain.some((e) => e.code === 'BUSINESS_RULE_LEFT_DEACTIVATED') || isTypedFinal(chain)) return false;
   return chain.some((e) => e.code === 'BUSINESS_RULE_API_UNAVAILABLE') || isConfirmedBusinessRuleRefusal(err, url);
@@ -526,7 +528,7 @@ async function settleRule(hands, input, runFeature = null) {
 
   // ----- reads and writes (./workflow-drive.js): the version is read before the body, every write is sent once inside
   // its persisted effect, and an unproved write is proved by reading, never sent again.
-  const { readVersion, versionUnmoved, attemptOf, effectOf, sendOnce, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = hands.createWorkflowDriver({
+  const { readVersion, versionUnmoved, attemptOf, effectOf, sendOnce, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = (0, hands.createWorkflowDriver)({ // called bare, as the released module called it
     store, sdk, httpClient, instanceUrl, family: FAMILY, key, label, noun: 'rule', driftCode: 'rule-drift',
     conditionalEdits: switchOn, editRefusedRemedy: EDIT_REFUSED_REMEDY, effect: workflowEffect, claimed: Boolean(runFeature),
   });
@@ -615,10 +617,10 @@ async function settleRule(hands, input, runFeature = null) {
       }, (w, view) => (w ? w.provision : view(sdk)).pushPrepared(s.prep));
       create = effectOf(token, (e) => e.effect === 'create');
       if (!failure) writer().noteSaved(token, { proof: null, acknowledgedRoot: true, phase: 'state-pending' });
-      // The documented availability answer to a create (see isAvailabilityRefusal), with a fresh read that finds no
+      // The documented availability answer to a create (see isRefusedAvailability), with a fresh read that finds no
       // row and no rule of the name, is the one refusal recorded as never started: it is what lets the next run resume
       // the same create (resumeCreate) once the environment can host business rules.
-      if (failure && isAvailabilityRefusal(failure, hands.url) && await nothingCreated(id)) {
+      if (failure && isRefusedAvailability(failure, hands.url) && await nothingCreated(id)) {
         noteNoStart(create);
         throw Object.assign(new Error(`${label}: this environment cannot host business rules`), { [SKIP]: true, cause: failure });
       }
@@ -1054,16 +1056,18 @@ async function settleRule(hands, input, runFeature = null) {
 // The settlement over the host's single instances, each member taken once, unbound, as the old module took it when it loaded:
 // the contract's `runManagedFeature`, the effect context's `requestBodySha256`, the host's ONE driver's `createWorkflowDriver`
 // (createWorkflowDrive, shared with the process flows as before), and a URL port `{ parse }` the availability answer is
-// recognised by. One missing: PORT_MISSING. Answers { settleDeclaredRule(input, runFeature), isAvailabilityRefusal(err) }.
+// recognised by. Every missing one: one PORT_MISSING. Answers { settleDeclaredRule(input, runFeature), isAvailabilityRefusal(err) },
+// each the kind the released export was (an async function, and an ordinary one).
 function createRuleSettlement(host) {
-  const taken = takePorts('createRuleSettlement', host, { contract: [], workflowEffect: [], drive: [], url: ['parse'] });
-  const { runManagedFeature, requestBodySha256, createWorkflowDriver } = takeUnbound('createRuleSettlement', taken, {
-    contract: ['runManagedFeature'], workflowEffect: ['requestBodySha256'], drive: ['createWorkflowDriver'],
+  const taken = takeUnbound('createRuleSettlement', host, {
+    contract: ['runManagedFeature'], workflowEffect: ['requestBodySha256'], drive: ['createWorkflowDriver'], url: ['parse'],
   });
-  const hands = Object.freeze({ createWorkflowDriver, url: taken.url, runManagedFeature, requestBodySha256 });
+  const { runManagedFeature, requestBodySha256, createWorkflowDriver } = taken;
+  const url = urlPort(taken);
+  const hands = Object.freeze({ createWorkflowDriver, url, runManagedFeature, requestBodySha256 });
   return Object.freeze({
     settleDeclaredRule: (input, runFeature = null) => settleRule(hands, input, runFeature),
-    isAvailabilityRefusal: (err) => isAvailabilityRefusal(err, taken.url),
+    isAvailabilityRefusal: function isAvailabilityRefusal(err) { return isRefusedAvailability(err, url); },
   });
 }
 

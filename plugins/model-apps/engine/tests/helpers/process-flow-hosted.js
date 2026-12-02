@@ -63,15 +63,16 @@ function hostedSettlements(parse) {
   const drive = createWorkflowDrive({ contract, workflowEffect, url });
   const rule = createRuleSettlement({ contract, workflowEffect, drive, url });
   const bpf = createBpfSettlement({ contract, workflowEffect, drive });
-  return { rule, bpf };
+  return { rule, bpf, contract, workflowEffect, url };
 }
 
 // `parse(text)` → the url-facts of an absolute URL, or null (helpers/node-url-facts.js, handed in through realm-copy).
 async function hostedAnswers(parse) {
-  const { rule, bpf } = hostedSettlements(parse);
+  const { rule, bpf, contract, workflowEffect, url } = hostedSettlements(parse);
   return {
     pure: V.pureAnswers({ completionBytesFor, isAvailabilityRefusal: rule.isAvailabilityRefusal, HTTP_SEND_HISTORY }),
     settle: await V.settleAnswers({ settleDeclaredRule: rule.settleDeclaredRule, settleDeclaredBpf: bpf.settleDeclaredBpf, createIntentCatalog, createMemoryManagedStore }),
+    handIns: await V.handInAnswers({ createWorkflowDrive, createRuleSettlement, createBpfSettlement, contract, workflowEffect, url }),
   };
 }
 

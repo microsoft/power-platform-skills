@@ -1,14 +1,13 @@
 'use strict'; // @test area=features layer=root kind=pin
 // The declared rule and process flow settlements, and the workflow driver they share, take the managed feature contract, the
 // workflow effect context and the URL parser as hand-ins; the Node bindings at the old paths hand in the single process-wide
-// instances. Two promises are pinned here:
-//   - a host that leaves out a hand-in is refused at the factory, by name, before anything is called;
-//   - an ES-module importer of an old path finds the named exports it found before the move (the lists were read the same way from
-//     each released module), so the bindings write their exports out rather than spreading the pure half's.
+// instances. Pinned here: a host that leaves out a hand-in (or hands null, or a getter that throws) is refused at the factory, ALL
+// of the missing members named in one refusal, before anything is called; each member is read once, there; and the settlements
+// call the driver factory bare, as the released modules did. The bare-V8 realm answers the same (workflow-settlement-golden.test.js);
+// the old paths' exports are pinned by old-path-esm-exports.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { pathToFileURL } = require('node:url');
 
 const { createWorkflowDrive } = require('../../engine/features/process-flows/workflow-drive.js');
 const { createRuleSettlement } = require('../../engine/features/process-flows/rule-settlement.js');
@@ -37,8 +36,7 @@ function without(host, dotted) {
 }
 
 const FACTORIES = [
-  // The driver reads the contract's withWorkflowEffect at each send, as the released module did, so it is not refused here.
-  ['createWorkflowDrive', createWorkflowDrive, ['contract', 'workflowEffect', 'workflowEffect.withWorkflowEffectView', 'url', 'url.parse']],
+  ['createWorkflowDrive', createWorkflowDrive, ['contract', 'contract.withWorkflowEffect', 'workflowEffect', 'workflowEffect.withWorkflowEffectView', 'url', 'url.parse']],
   ['createRuleSettlement', createRuleSettlement, ['contract', 'contract.runManagedFeature', 'workflowEffect', 'workflowEffect.requestBodySha256',
     'drive', 'drive.createWorkflowDriver', 'url', 'url.parse']],
   ['createBpfSettlement', createBpfSettlement, ['contract', 'contract.runManagedFeature', 'workflowEffect', 'workflowEffect.requestBodySha256',
@@ -82,20 +80,48 @@ test('the rule settlement reads the refused URL through the handed-in parser', (
   }
 });
 
-const RELEASED = {
-  'scripts/lib/workflow-drive.js': ['ACTIVE', 'COMPLETION_TOO_LARGE', 'DRAFT', 'HASH_BOUND', 'NAME_BOUND', 'STATE_BODY', 'activationDraftAt', 'answeredRefusal',
-    'bindWorkflowPort', 'causeChain', 'coded', 'completionBytesFor', 'completionWithin', 'createCopyGuard', 'createWorkflowDriver', 'isTypedFinal', 'leavesOutcomeOpen',
-    'workflowLifecycleRunner', 'workflowPortBound'],
-  'scripts/lib/rule-settlement.js': ['EDIT_REFUSED_REMEDY', 'PROOF_SCHEMA', 'compileRuleIntent', 'editsOf', 'isAvailabilityRefusal', 'isDeclaredRule', 'projectRule',
-    'ruleKey', 'ruleShapeErrors', 'settleDeclaredRule', 'validateDeclaredRule', 'wholeBodyErrors'],
-  'scripts/lib/bpf-settlement.js': ['EDIT_REFUSED_REMEDY', 'PROOF_SCHEMA', 'bpfKey', 'editsOf', 'isDeclaredBpf', 'projectBpf', 'settleDeclaredBpf', 'structureErrors',
-    'validateDeclaredBpf', 'wholeBodyErrors'],
-};
-
-for (const [file, names] of Object.entries(RELEASED)) {
-  test(`an ES-module importer of ${file} finds the named exports it found before the move`, async () => {
-    const namespace = await import(pathToFileURL(path.join(__dirname, '..', '..', file)).href);
-    assert.deepEqual(Object.keys(namespace).filter((k) => k !== 'default' && k !== 'module.exports').sort(), names);
-    assert.deepEqual(Object.keys(require(path.join(__dirname, '..', '..', file))).sort(), names);
+// Node's answer of process-flow-vectors.js handInAnswers on the engine's factories, handed the library's single instances.
+test('one refusal names every missing member, each member is read once, and the driver factory is called bare', async () => {
+  const V = require('../../engine/tests/helpers/process-flow-vectors.js');
+  const answers = await V.handInAnswers({
+    createWorkflowDrive, createRuleSettlement, createBpfSettlement,
+    contract: require('../lib/managed-feature-contract.js'), workflowEffect: require('../lib/workflow-effect-context.js'), url: { parse: require('../lib/contract-host.js').parseUrlFacts },
   });
-}
+  const refused = (where, ports) => ({ name: 'TypeError', code: 'PORT_MISSING', ports, message: `${where}: the host must supply ${ports.join(', ')}` });
+  assert.deepEqual(answers, {
+    refusals: {
+      'drive: withWorkflowEffect left out': refused('createWorkflowDrive', ['contract.withWorkflowEffect']),
+      'drive: withWorkflowEffect null': refused('createWorkflowDrive', ['contract.withWorkflowEffect']),
+      'drive: withWorkflowEffect a getter that throws': refused('createWorkflowDrive', ['contract.withWorkflowEffect']),
+      'drive: every group unusable': refused('createWorkflowDrive', ['contract.withWorkflowEffect', 'workflowEffect.withWorkflowEffectView', 'url.parse']),
+      'rule: every group unusable': refused('createRuleSettlement', ['contract.runManagedFeature', 'workflowEffect.requestBodySha256', 'drive.createWorkflowDriver', 'url.parse']),
+      'bpf: every group unusable': refused('createBpfSettlement', ['contract.runManagedFeature', 'workflowEffect.requestBodySha256', 'drive.createWorkflowDriver']),
+    },
+    calls: [],
+    reads: 1,
+    receiver: { rule: { seen: ['undefined'], rejected: 'the stop' }, bpf: { seen: ['undefined'], rejected: 'the stop' } },
+  });
+});
+
+// Through the old paths: the released settlements took the driver module's createWorkflowDriver when they loaded and called it
+// bare, so a strict double installed on that export first sees no receiver.
+test('the settlements at the old paths call the driver module\'s createWorkflowDriver bare', async () => {
+  const lib = (name) => path.join(__dirname, '..', 'lib', `${name}.js`);
+  const drive = require(lib('workflow-drive'));
+  const original = drive.createWorkflowDriver;
+  const fresh = () => { delete require.cache[lib('rule-settlement')]; delete require.cache[lib('bpf-settlement')]; };
+  const seen = [];
+  const stop = new Error('the driver factory was reached');
+  drive.createWorkflowDriver = function strictDouble() { 'use strict'; seen.push(this === undefined ? 'undefined' : typeof this); throw stop; };
+  try {
+    fresh();
+    const { RULE, FLOW } = require('../../engine/tests/helpers/process-flow-vectors.js');
+    const store = { snapshot: () => ({ envelope: {} }) };
+    await assert.rejects(require(lib('rule-settlement')).settleDeclaredRule({ rule: RULE, store }), (err) => err === stop);
+    await assert.rejects(require(lib('bpf-settlement')).settleDeclaredBpf({ flow: FLOW, store }), (err) => err === stop);
+    assert.deepEqual(seen, ['undefined', 'undefined']);
+  } finally {
+    drive.createWorkflowDriver = original;
+    fresh();
+  }
+});
