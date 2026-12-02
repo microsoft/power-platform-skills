@@ -836,7 +836,7 @@ async function main() {
     process.exit(1);
   }
   const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
-  const rawSpec = readJsonArg('@' + specPath);
+  let rawSpec = readJsonArg('@' + specPath);
   const workspaceDir = workspaceArg || path.join(path.dirname(specPath), '.maker-workspace');
   // A verification is the engine's `app.verify`: it migrates the spec, validates it the way verification does (engine/operations/app-verify.js
   // VERIFY_LENIENCY) and then reads the environment (verifyDeployment). A warning is printed for a person as it is found and kept for the result
@@ -847,7 +847,7 @@ async function main() {
     makeWritesBlocking(process.stdout, process.stderr);
     process.stderr.write(`WARNING: ${message}\n`);
   };
-  const input = {
+  let input = {
     spec: rawSpec, env, specPath, workspaceDir,
     ...(languageCode !== undefined ? { languageCode } : {}),
     ...(flags['inspect-components'] === true ? { inspectComponents: true } : {}),
@@ -855,8 +855,14 @@ async function main() {
   // The engine judges a spec's `minimumPluginVersion` against the version it is handed: this plugin's own as the engine compares it, '0' when
   // the manifest cannot be read (lib/app-spec.js enginePluginVersion), and a refusal made with that stand-in is put back in this plugin's own
   // words (ownVersionWords) — so the command answers a spec as it did when it judged the spec itself.
-  const envelope = await createNodeEngine({ env: process.env, environment: { verifyDeployment }, pluginVersion: enginePluginVersion() })
+  const verifying = createNodeEngine({ env: process.env, environment: { verifyDeployment }, pluginVersion: enginePluginVersion() })
     .run({ op: 'app.verify', input }, { onWarning });
+  // The engine has its own copy of the spec once run() returns (host/engine-node-core.js encodes the request before it does), and
+  // nothing below reads this one: let go of it, so a large spec is not held twice for the whole run. An async function keeps a
+  // local alive across an await whether or not it is read again.
+  rawSpec = null;
+  input = null;
+  const envelope = await verifying;
   const warnings = envelope.warnings;
   if (!envelope.ok && envelope.error.code === 'SPEC_INVALID') {
     emitResult(false, { ok: false, errors: ownVersionWords(envelope.error.details.errors), ...(warnings.length ? { warnings } : {}) }, RESULT_AS_ASCII);

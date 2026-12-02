@@ -130,10 +130,15 @@ async function main() {
     return usageError(`could not read spec ${specArg}: ${err.message}`);
   }
 
-  const envelope = await createNodeEngine({ env: process.env, files: { appSourceFileErrors } }).run({
+  const linting = createNodeEngine({ env: process.env, files: { appSourceFileErrors } }).run({
     op: 'spec.lint',
     input: { spec: rawSpec, profile: flags.profile, appDir: path.dirname(path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg)) },
   });
+  // The engine has its own copy of the spec once run() returns (host/engine-node-core.js encodes the request before it does), and
+  // nothing below reads this one: let go of it, so a large spec is not held twice for the whole run. An async function keeps a
+  // local alive across an await whether or not it is read again.
+  rawSpec = null;
+  const envelope = await linting;
   if (!envelope.ok) rethrow(envelope);
   const report = envelope.result;
   const strict = isOn(flags.strict);

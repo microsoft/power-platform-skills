@@ -260,7 +260,12 @@ function createNodeEngine(options, fill = null) {
     const { value, owned } = encode(request);
     const input = owned && value !== null && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, 'input') ? value.input : null;
     if (input !== null && typeof input === 'object') ownedInputs.add(input);
-    return engine.run(value, hooks);
+    // The request is read now, at the call (a caller that changes its object afterwards changes nothing), and the engine starts
+    // one microtask later: by then a caller that awaits this run has let go of its own parsed spec (lint-app-spec.js,
+    // verify-model-app.js) or returned (preview-app.js), so the validation and the operation's copy do not run while the caller's
+    // tree, the engine's and the copy are all alive at once. engine.run is async — it never throws, it rejects — so the answer and
+    // its timing to a caller that awaits it are the same.
+    return Promise.resolve().then(() => engine.run(value, hooks));
   };
   return Object.freeze({ describe: engine.describe, run });
 }
