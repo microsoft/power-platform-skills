@@ -37,6 +37,7 @@ const { Lifetime, requestFacet, unusable, scopedView } = require('./run-scope-ga
 const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, dashboardCreateResumable, checkDeclaration, checkCompletionBytes, rootCreateAcknowledged, publicationRiskApproval, publicationRemedy, blockedPublication } = require('./managed-bindings.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { LAYER_READERS } = require('../../engine/managed/layer-readers.js');
+const { PUBLISH_ANSWERED, publishAnswerProvesPublication } = require('./managed/publish-answer.js');
 
 const PUBLICATION_UNVERIFIED = 'managed-publication-unverified';
 const PUBLICATION_UNCONFIRMED = 'managed-publication-unconfirmed';
@@ -1040,12 +1041,7 @@ async function confirmUncertainPublication({ store, barrier, scope, client, read
 // beside a request that DID pass the permit, an unknown kind, or `shipped: false` with no kind at all cannot be told
 // apart from a lost answer, so each fails closed as unknown. Any other answer (none, or one without `publish`) is a
 // success, as before. Returns the failure to raise, or null.
-const PUBLISH_ANSWERED = new Set(['submitted', 'verified', 'unverifiable']);
 const PUBLISH_NOT_REQUESTED = new Set(['none', 'notApplicable', 'notRequested']);
-// Whether a publishArtifact answer is positive proof that its publish request was sent and answered success: only the kinds above that
-// say so. A no-request kind (the real SDK answers `notApplicable` for an artifact it has nothing to publish for, sending nothing), a
-// failure, an unknown kind and an answer with no kind prove nothing. `shipped` is not read: a `submitted` answer has `shipped: false`.
-const publishAnswerProvesPublication = (answer) => !!(answer && answer.publish && typeof answer.publish === 'object' && PUBLISH_ANSWERED.has(answer.publish.kind));
 
 // How long publishManagedScope waits before each repeated read-back of a publish whose first read does not show it yet:
 // 45 s in all, as the live reads that first agreed came 42 s after the publish answered (see the read-back below).

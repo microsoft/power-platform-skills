@@ -21,6 +21,7 @@ const crypto = require('node:crypto');
 const { makeTempWorkspace } = require('./temp-workspace.js');
 const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
 const { canonicalJson, withWriteReceipt } = require('../../engine/contract/declared-reconcile.js');
+const { incomplete, refusingRunner, boundRunner } = require('./managed/bound-runner.js');
 // Loaded lazily, by the one accessor below: only a declared dashboard's retained create copy is read through it, and a
 // default build must not load the stable-identity modules creates-local.js depends on (creates-port.test.js).
 const createsLocal = () => require('../../engine/managed/creates-local.js');
@@ -239,43 +240,9 @@ const runnerOf = (scope) => runners.get(scope);
 // the ambient contract (runManagedFeature: unwindowed and unobserved) or to the family's own sends: a carrier that cannot answer
 // what the site needs is an incomplete composition, and the site gets a runner that refuses every attempt through the family's
 // own halt factory, coded, before anything is prepared, marked or sent. Sites call these only when a carrier is handed, so
-// today's route (no carrier) never reaches them. They live beside the workspace scope because a dashboard scope's coordinator
-// is one of them; a declared form's base runner (no scope of its own) is the other.
-
-// The composition's own refusal code: the same string as engine/gates/build-ports.js TERMINAL_CODES.NOT_COMPOSED, which a lib
-// module does not import (the refusal tests of both sites, form-layout-runner.test.js and publication-selection.test.js, pin the
-// two equal). The build's halt types it as the stop's own code.
-const CARRIER_INCOMPLETE = 'not-composed';
-
-const incomplete = (why, cause) => Object.assign(new Error(`the build's managed lifecycle is incomplete: ${why}`, cause ? { cause } : undefined), { code: CARRIER_INCOMPLETE });
-
-/**
- * A runner that refuses every attempt it is handed: it calls the attempt's own halt factory, as the managed contract's stop does,
- * so the build prints the family's typed stop; without a halt factory it throws the coded error itself.
- * @param {Error} err - the coded cause
- * @returns {(args: {phase?: string, label?: string, halt?: Function}) => Promise<never>}
- */
-const refusingRunner = (err) => Object.freeze(async (args) => {
-  const halted = args && typeof args.halt === 'function' ? args.halt(args.phase, args.label, CARRIER_INCOMPLETE, { cause: err }) : null;
-  throw halted instanceof Error ? halted : err;
-});
-
-/**
- * The bound runner of one lease base, as the carrier answers it, or a refusing runner when it answers none.
- * @param {object} bound - the engine route's carrier
- * @param {string} base
- * @returns {Function}
- */
-function boundRunner(bound, base) {
-  if (typeof bound.runners !== 'function') return refusingRunner(incomplete('it hands no managed runners'));
-  let runner;
-  try {
-    runner = bound.runners(base);
-  } catch (err) {
-    return refusingRunner(incomplete(`it answers no managed runner for the '${base}' base`, err));
-  }
-  return typeof runner === 'function' ? runner : refusingRunner(incomplete(`it answers no managed runner for the '${base}' base`));
-}
+// today's route (no carrier) never reaches them. A lease base's bound runner and the refusing runner read nothing but the carrier,
+// so they are in managed/bound-runner.js (a declared form's base runner, no scope of its own, is one); the coordinator stays beside
+// the workspace scope because a dashboard scope's coordinator is one of them.
 
 /**
  * A workspace scope's coordinator, as the carrier answers it, or a stand-in whose runner refuses when the carrier answers no
