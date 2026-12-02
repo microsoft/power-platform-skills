@@ -12,6 +12,7 @@ const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { commandStateModeOf } = require('./command-states.js');
 const { settleHaltDebts } = require('./halt-debts.js');
 const { runSdkBuildPhases } = require('./run.js');
+const { managesTables, reachesViews, callsConfigurationRuntime, callsProtectedHookup } = require('./when-used.js');
 
 // The entry every caller enters by. An APPLY holds the app's build lease for the whole of it (lib/app-operation-lease.js): one taken here when the
 // caller holds none, or the caller's own (`opts.buildLease`, which buildModelApp hands to each attempt), borrowed and left to the caller to let go. A
@@ -94,11 +95,16 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
       || (may('business-process-flows') && declaredOn(() => declared.businessProcessFlows, () => require('./common.js').isDeclaredBpfOn)),
     dashboardSettlement: () => may('dashboards'),
     stableCreates: () => Boolean(opts.apply) && declares(() => declared.createIdentity !== undefined),
-    // Every apply runs the receipt guard (below) and the configuration runtime or its sweep (run.js) before its first write.
+    // Every apply runs the receipt guard (below), the sweep of an earlier attempt's debt where it makes no runtime, and on the engine
+    // route the lease's carrier (run.js), before its first write, a spec that declares no configuration included. The runtime and the
+    // protected hookup are asked by their own rule (engine/build/writer/when-used.js), as their parts ask it.
     configuration: () => Boolean(opts.apply),
-    provisioning: () => Boolean(opts.apply) && may('solution'),
-    // Asked by an apply whose managed table publisher has a stored publish that may have been sent: the managed contract's own test.
-    viewRecovery: () => Boolean(opts.apply) && (declares(() => (opts.provisionSdk || opts.sdk).dataverse) || may('dashboards')) && mayStore(),
+    'configuration.createConfigurationRuntime': () => Boolean(opts.apply) && declares(() => callsConfigurationRuntime(declared)),
+    'configuration.protectedConfigurationFor': () => Boolean(opts.apply) && declares(() => callsProtectedHookup(opts, mayStore())),
+    provisioning: () => may('solution'),
+    // Asked by an apply whose managed table publisher (a store and a dataverse client) has a stored publish that may have been sent, and
+    // only where it runs a phase from `views` onward (run.js).
+    viewRecovery: () => Boolean(opts.apply) && reachesViews(may) && declares(() => managesTables(mayStore(), (opts.provisionSdk || opts.sdk).dataverse)),
   };
   refuseUnhandedDefaults('runSdkBuild', defaults, (name) => willCall[name]());
   if (checked.size > 0) spec = view;

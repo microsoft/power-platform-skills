@@ -13,6 +13,7 @@ const { captionSharingNoteOf, attachFormCaptionSharing } = require('../../manage
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { BuildHalt, isDeclaredBpfOn, isDeclaredRuleOn } = require('./common.js');
+const { callsProtectedHookup } = require('./when-used.js');
 const { createBindingGroupOpeners } = require('./binding-groups.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
@@ -216,7 +217,7 @@ function setupFeatureState(run) {
   // a retry over the same gate and store looks up and reads nothing, a new gate looks the context module up again (none is kept across
   // gates), and a build without that gate loads none of these modules.
   run.configurationOpts = opts;
-  if (opts.managedCreateGate && workflowStore && !opts.protectedConfiguration) {
+  if (callsProtectedHookup(opts, workflowStore)) {
     opts.managedCreateGate.bind(workflowStore);
     const { ...given } = opts;
     const hookupArgs = [opts.managedCreateGate, workflowStore, { env: opts.env, approvals: opts.configurationApprovals, retirements: opts.configurationRetirements }];
