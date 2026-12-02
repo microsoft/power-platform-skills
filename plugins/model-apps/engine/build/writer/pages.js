@@ -1,37 +1,37 @@
 'use strict';
 // The pages phase. Moved from lib/sdk-build.js unchanged.
 
-const { leftOnDiskWarning } = require('../../../engine/support/left-on-disk.js');
+const { leftOnDiskWarning } = require('../../support/left-on-disk.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
-const { formIdentityKey, statedPageBindings } = require('../../../engine/contract/app-spec.js');
-const { pagesStatingBindings } = require('../../../engine/features/pages/page-binding-targets.js');
-const { requireSuccessfulPush, reportPartialPush } = require('../../../engine/features/tables/entity-provision.js');
+const { formIdentityKey, statedPageBindings } = require('../../contract/app-spec.js');
+const { pagesStatingBindings } = require('../../features/pages/page-binding-targets.js');
+const { requireSuccessfulPush, reportPartialPush } = require('../../features/tables/entity-provision.js');
 // The page backend stays on the host: the engine route hands it as opts.genpage, else the phase makes one with the composition's maker
 // (`callInputs.defaults.genpageSdk`, lib/genpage-sdk.js makeGenpageSdk on Node). Its pure helpers are the engine's, which lib/genpage-sdk.js re-exports.
-const { unescapePacName, holdsWhatWasSent, describeDivergence } = require('../../../engine/features/app/genpage-sdk.js');
-const { hasFormPageEmbeds } = require('../../../engine/contract/form-page-embeds.js');
-const { runFormPageEmbeds } = require('../../../engine/features/app/form-page-embeds.js');
-const { typescriptProviderOptions } = require('../../../engine/features/pages/typescript-provider.js');
-const { manifestResourceName, reconcilePageIds } = require('../../../engine/features/pages/manifest.js');
+const { unescapePacName, holdsWhatWasSent, describeDivergence } = require('../../features/app/genpage-sdk.js');
+const { hasFormPageEmbeds } = require('../../contract/form-page-embeds.js');
+const { runFormPageEmbeds } = require('../../features/app/form-page-embeds.js');
+const { typescriptProviderOptions } = require('../../features/pages/typescript-provider.js');
+const { manifestResourceName, reconcilePageIds } = require('../../features/pages/manifest.js');
 // MEMBERSHIP authority (the app's live sitemap) + the cross-app shared-page scan. fetchSitemap is
 // fail-closed & discriminated; fetchAppsForPages is the only way to prove a generative page is not
 // shared, since a genpage has no appmodulecomponent row (grounded live probe).
-const { fetchSitemap, navigationProof } = require('../../../engine/features/app/sitemap-pages.js');
+const { fetchSitemap, navigationProof } = require('../../features/app/sitemap-pages.js');
 // Structural nav oracle — used in the §9 PAGEREF_ scan/parity/resolve pipeline. `extractNavTargets`
 // classifies every generative navigateTo pageId at a REAL call site (never a decoy string / comment GUID). The engine's oracle: the resolve is
 // handed the page readers from the writer's `pageViews` port, the set lib/pageref-resolver.js injected before (lib/typescript-views.js on Node).
-const { resolvePageRefs, describePageRefLocations, pageRefAdvice } = require('../../../engine/features/pages/pageref-resolver.js');
-const { isRestrictedSolution } = require('../../../engine/managed/system-solutions.js');
-const { noteAppPublishLock } = require('../../../engine/features/app/app-publication-policy.js');
-const { createSolutionMembership } = require('../../../engine/managed/membership.js');
-const { readPageComponentType } = require('../../../engine/features/pages/solution.js');
-const { RETRY, judgeFailure, retryFrom } = require('../../../engine/transport/retry-policy.js');
+const { resolvePageRefs, describePageRefLocations, pageRefAdvice } = require('../../features/pages/pageref-resolver.js');
+const { isRestrictedSolution } = require('../../managed/system-solutions.js');
+const { noteAppPublishLock } = require('../../features/app/app-publication-policy.js');
+const { createSolutionMembership } = require('../../managed/membership.js');
+const { readPageComponentType } = require('../../features/pages/solution.js');
+const { RETRY, judgeFailure, retryFrom } = require('../../transport/retry-policy.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
-const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { BuildHalt } = require('../../../engine/build/writer/common.js');
-const { assertUnconfirmedWebResourceIdentity, checkRecordedWebResourceName } = require('../../../engine/build/writer/web-resource-writes.js');
-const { readPageManifest } = require('../../../engine/build/writer/app-artifacts.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
+const { BuildHalt } = require('./common.js');
+const { assertUnconfirmedWebResourceIdentity, checkRecordedWebResourceName } = require('./web-resource-writes.js');
+const { readPageManifest } = require('./app-artifacts.js');
 const {
   appHasCrossPageNav,
   appHasPageSubareas,
@@ -39,15 +39,15 @@ const {
   haltOnPageBindingConflicts,
   judgePageBindings,
   scheduledByConfiguration,
-} = require('../../../engine/build/writer/page-checks.js');
-const { appDef, applyAppHeader } = require('../../../engine/build/writer/app-header.js');
-const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('../../../engine/build/writer/sitemap-fence.js');
-const { genpageCommand, detachAdvice } = require('../../../engine/build/writer/page-commands.js');
-const { setupPageIdentity } = require('../../../engine/build/writer/pages-identity.js');
-const { setupSharedPageScan } = require('../../../engine/build/writer/pages-shared-scan.js');
-const { setupPageCreation, takePageReader, refuseParserlessReader } = require('../../../engine/build/writer/pages-create.js');
-const { setupPageDeployment } = require('../../../engine/build/writer/pages-deployment.js');
-const { setupWritesInPlace } = require('../../../engine/build/writer/pages-write-in-place.js');
+} = require('./page-checks.js');
+const { appDef, applyAppHeader } = require('./app-header.js');
+const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('./sitemap-fence.js');
+const { genpageCommand, detachAdvice } = require('./page-commands.js');
+const { setupPageIdentity } = require('./pages-identity.js');
+const { setupSharedPageScan } = require('./pages-shared-scan.js');
+const { setupPageCreation, takePageReader, refuseParserlessReader } = require('./pages-create.js');
+const { setupPageDeployment } = require('./pages-deployment.js');
+const { setupWritesInPlace } = require('./pages-write-in-place.js');
 
 // The pages phase.
 async function pagesPhase(callInputs, attemptState) {
@@ -582,7 +582,7 @@ async function pagesPhase(callInputs, attemptState) {
       const unDisposed = callInputs.bound && !ownGenpage ? await Promise.resolve().then(() => genpage.dispose()).then(() => null, (error) => ({ error })) : null;
       lease.release();
       if (unDisposed && !halted) throw unDisposed.error;
-      if (unDisposed) require('../../../engine/support/keep-primary.js').keepPrimary(halted.error, 'disposeFailure', unDisposed.error, reportLine);
+      if (unDisposed) require('../../support/keep-primary.js').keepPrimary(halted.error, 'disposeFailure', unDisposed.error, reportLine);
     }
   }
 }

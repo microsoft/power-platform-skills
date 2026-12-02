@@ -124,7 +124,7 @@ test('both entries take the writer\'s ports once: a port set that changes after 
 // The pages phase ends in a cleanup that reports a failed disposal beside the halt (engine/support/keep-primary.js): it reports through
 // the diagnostics port the attempt took, so a host's set that changed after it was read cannot replace the halt with a missing port.
 test('the pages phase\'s cleanup reports through the port its attempt took: the halt stays the error, carrying the disposal failure', async () => {
-  const { pagesPhase } = require('../lib/build-writer/pages.js');
+  const { pagesPhase } = require('../../engine/build/writer/pages.js');
   const { ports, reads } = flippingPorts(sdkBuild.nodeWriterPorts());
   const taken = takeWriterPorts('pagesPhase', ports);
   const disposal = new Error('the page backend could not be disposed');
