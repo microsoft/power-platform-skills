@@ -52,9 +52,9 @@ const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const SCRIPTS_DIR = path.resolve(__dirname, '..');
 const ENGINE_WRITER_DIR = path.resolve(__dirname, '..', '..', 'engine', 'build', 'writer');
-// The SDK calls the scan finds in engine/build/writer when the leaf parts (forms grids, site map fence, …) had moved in; see the
-// floor assertion in the scan test.
-const WRITER_CALLS_FLOOR = 67;
+// The SDK calls the scan finds in engine/build/writer once the leaf parts (forms grids, site map fence, …) and the table parts
+// (view-defs, security, publish, …) had moved in; see the floor assertion in the scan test. Raise it as parts move in; never lower it.
+const WRITER_CALLS_FLOOR = 77;
 
 // The generic-surface methods that became async. Keep in sync with the dynamic check below — that
 // test fails if the bundle disagrees with this list, in either direction.
