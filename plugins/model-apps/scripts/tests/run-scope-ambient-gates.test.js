@@ -26,7 +26,7 @@ const API = 'https://contoso.crm.dynamics.com/api/data/v9.2';
 const ORDER = ['A', 'B', 'A', 'B'];
 const LIB = (m) => path.join(PLUGIN, 'scripts', 'lib', `${m}.js`);
 const RS = path.join(PLUGIN, 'engine', 'context', 'request-scope.js');
-const GATES = LIB('run-scope-gates');
+const GATES = path.join(PLUGIN, 'engine', 'context', 'run-scope-gates.js');
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 // One gate module in a realm: Node's own require, or a bare V8 realm with no async context. `scope` and `gates` are that
