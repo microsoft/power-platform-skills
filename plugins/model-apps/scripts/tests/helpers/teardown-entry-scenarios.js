@@ -11,6 +11,8 @@
 //                         Infinity, which a JSON copy of the spec would turn into null — so the spec the validation reads and the one
 //                         the deletes read must be the same object; with the quoted string "Infinity" and with null as controls (description-infinity-string, description-null);
 //   large-spec-small-heap one inline web resource of 31 MiB, run under a heap of 80 MB: no second whole copy of the spec;
+//   row-heavy-small-heap  220,000 sample rows of one table (a 5.8 MB file), applied under a heap of 80 MB: the rows are never copied
+//                         through the engine; row-heavy-preview: 128,000 rows, the preview under the same heap;
 //   delete-failing-midway the route oracle's `failure-midway`: a delete refused midway, the run stopped there;
 //   nothing-to-delete     every lookup finds nothing: nothing deleted;
 //   held-build-lease      another machine's build holds the app's build lock: refused before any delete;
@@ -57,6 +59,18 @@ function withLargeResource({ runDir }) {
   fs.writeFileSync(file, JSON.stringify(spec));
 }
 
+// The recorded spec with `count` distinct sample rows of contoso_project, written unformatted.
+function withSampleRows(count) {
+  return ({ runDir }) => {
+    base.setup({ runDir });
+    const file = path.join(runDir, 'app', 'app-spec.json');
+    const spec = JSON.parse(fs.readFileSync(file, 'utf8'));
+    spec.schemaVersion = 2;
+    spec.sampleData = { contoso_project: Array.from({ length: count }, (_, i) => ({ contoso_name: `P${i}` })) };
+    fs.writeFileSync(file, JSON.stringify(spec));
+  };
+}
+
 // The recorded environment holds no web resource of that name: its lookup finds none.
 function noNotesResource(req, shared) {
   if (req.method === 'GET' && /^\/webresourceset\?.*name eq 'contoso_notes\.js'/.test(req.path)) return EMPTY;
@@ -100,6 +114,8 @@ const scenarios = {
   'description-null': { setup: specWith(description, 'null'), argv: [...TEARDOWN, '--allow-destructive'], answer: base.answer },
   'large-spec-small-heap': { setup: withLargeResource, argv: [...TEARDOWN, '--allow-destructive'], answer: noNotesResource, execArgv: ['--max-old-space-size=80'] },
   'delete-failing-midway': recorded['failure-midway'],
+  'row-heavy-small-heap': { setup: withSampleRows(220000), argv: [...TEARDOWN, '--allow-destructive'], answer: base.answer, execArgv: ['--max-old-space-size=80'] },
+  'row-heavy-preview': { setup: withSampleRows(128000), argv: ['--env', ENVIRONMENT, '--spec', '@app-spec.json'], answer: base.answer, preview: true, execArgv: ['--max-old-space-size=80'] },
   'nothing-to-delete': { setup: base.setup, argv: [...TEARDOWN, '--allow-destructive'], answer: nothingThere },
   'held-build-lease': { setup: withHeldLease, argv: [...TEARDOWN, '--allow-destructive'], answer: base.answer },
   preview: { setup: base.setup, argv: ['--env', ENVIRONMENT, '--spec', '@app-spec.json'], answer: base.answer, preview: true },

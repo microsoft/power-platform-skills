@@ -11,7 +11,8 @@
 //   await teardownOpVectors(urlText) → [{ name, answer, sdk, journal, printed }]
 //   teardownOpCase(url, how) → { input, ports, ... }: one scenario's request and in-memory ports, for a test that runs it its own way
 //     (the answer-completeness and safe-projection tests); `how.failMessage` words the scripted failure, `how.worldOver` sets
-//     the fresh workspace's state (`{ evidence: true }`, `{ tombstoneRefused: true }`, `{ othersRunning: true }`).
+//     the fresh workspace's state (`{ evidence: true }`, `{ tombstoneRefused: true }`, `{ othersRunning: true }`), and `how.applyReads` answers the
+//     caller's `apply` read by read (the last one repeated; each read noted in the journal), as a caller that withdraws it mid-run would.
 
 const { createEngine } = require('../../index.js');
 const { createTeardownApply } = require('../../teardown/apply.js');
@@ -154,20 +155,27 @@ const plain = (v) => (v === undefined ? '<undefined>' : JSON.parse(JSON.stringif
 
 const freshWorld = () => ({ live: ['webResource:new_supportdesk_icon', 'solution:SupportDesk'], leaseHeld: false, folderMade: false, evidence: false, tombstoneRefused: false, generation: 0, snapshot: null, createdOnce: false });
 
-function teardownOpCase(url, { failAt = 0, failMessage, options = {}, drop = null, world = freshWorld(), worldOver = {} } = {}) {
+function teardownOpCase(url, { failAt = 0, failMessage, options = {}, drop = null, world = freshWorld(), worldOver = {}, applyReads = null } = {}) {
   Object.assign(world, worldOver);
   const { sdk, calls } = recordingSdk(failAt, world.live, failMessage);
   const journalLog = [];
   const { environment, printed } = environmentOf(sdk, journalLog, url);
   const journal = memoryJournal(world, journalLog);
   const ports = { environment, journal };
+  // An input is plain data, so an option a scenario takes away is left out, not set to undefined.
+  const given = Object.fromEntries(Object.entries({ apply: true, allowDestructive: true, workspaceDir: WORKSPACE, env: ENV, tally: true, ...options }).filter(([, v]) => v !== undefined));
+  const reads = applyReads ? [...applyReads] : null;
+  environment.applying = () => {
+    if (!reads) return given.apply;
+    const value = reads.length > 1 ? reads.shift() : reads[0];
+    journalLog.push(['applying', value]);
+    return value;
+  };
   // A method taken away, or the whole port: left out, or handed as null.
   if (drop && drop.method) delete ports[drop.port][drop.method];
   else if (drop && drop.asNull) ports[drop.port] = null;
   else if (drop) delete ports[drop.port];
-  // An input is plain data, so an option a scenario takes away is left out, not set to undefined.
-  const given = Object.entries({ apply: true, allowDestructive: true, workspaceDir: WORKSPACE, env: ENV, tally: true, ...options }).filter(([, v]) => v !== undefined);
-  return { input: { spec: spec(), options: Object.fromEntries(given) }, ports, calls, journalLog, printed, world };
+  return { input: { spec: spec(), options: given }, ports, calls, journalLog, printed, world };
 }
 
 async function runOnce(services, world, how = {}) {
@@ -201,6 +209,11 @@ async function teardownOpVectors(urlText) {
   // A host that lacks a port the operation declares is refused by name before anything is read or changed.
   await scenario('no rereadFence on the environment port', freshWorld(), { drop: { port: 'environment', method: 'rereadFence' } });
   await scenario('no release on the journal port', freshWorld(), { drop: { port: 'journal', method: 'release' } });
+  // The caller withdraws `apply` after the authorization: the run is a preview from there on, nothing fenced or deleted. A run admitted
+  // as a preview stays one when a later read says apply.
+  await scenario('apply withdrawn after the authorization: a preview', freshWorld(), { applyReads: [true, false] });
+  await scenario('apply withdrawn under the lease, before the steps: a preview', freshWorld(), { applyReads: [true, true, false] });
+  await scenario('a preview that a later read says apply: still a preview', freshWorld(), { options: { apply: false }, applyReads: [false, true] });
   await scenario('no journal port', freshWorld(), { drop: { port: 'journal' } });
   await scenario('a null environment port', freshWorld(), { drop: { port: 'environment', asNull: true } });
   // A clean teardown on the engine route whose release keeps the snapshot: another teardown of the workspace is still listed.

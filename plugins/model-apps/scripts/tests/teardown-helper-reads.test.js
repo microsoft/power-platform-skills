@@ -3,6 +3,8 @@
 // always read it: the spec first, validated as the caller's own object, and nothing of the options or the deps before a refusal — an
 // invalid spec, a teardown not authorized by allowDestructive. A caller's SDK getter that throws (no SDK in this process) is therefore
 // never reached on a refusal, and a spec that is not an object, or that the engine cannot take as plain data, is answered, not thrown.
+// Its `apply` option is read at each moment the command line's run read it — the printer, the authorization, the lease, the fence, the
+// steps and the summary — so a caller that withdraws it before the steps start gets a preview, and nothing is deleted.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -41,4 +43,51 @@ test('a spec holding a cycle is answered as a refusal, not thrown, and nothing i
   const r = await teardownModelApp(spec, { apply: true, allowDestructive: true }, noSdk());
   assert.equal(r.ok, false);
   assert.ok(Array.isArray(r.errors) && r.errors.length === 1, JSON.stringify(r));
+});
+
+// An SDK that finds one of everything it is asked to resolve, so an apply deletes; every call recorded.
+function presentSdk() {
+  const calls = [];
+  const sdk = new Proxy({}, {
+    get(_target, method) {
+      if (method === 'then' || typeof method !== 'string') return undefined;
+      return async (...args) => {
+        calls.push(method);
+        if (method === 'resolveArtifact') return [{ id: `id-${args[0]}`, name: String(args[0]), appModuleIdUnique: 'unique-id', entity: args[1] && args[1].entity }];
+        if (method === 'queryRecords') return [];
+        return undefined;
+      };
+    },
+  });
+  return { sdk, calls, deletes: () => calls.filter((m) => /^(delete|remove)/i.test(m)) };
+}
+const ENV = 'https://contoso.crm.dynamics.com';
+
+test('an apply its caller withdraws while a warning is told runs as a preview: nothing deleted', async () => {
+  const spec = sample();
+  spec.environmentVariables = [{ schemaName: 'new_office', name: 'Office', type: 'string' }];
+  const opts = { env: ENV, apply: true, allowDestructive: true };
+  const { sdk, deletes } = presentSdk();
+  const r = await teardownModelApp(spec, opts, { sdk, warn: () => { opts.apply = false; } });
+  assert.equal(r.ok, true);
+  assert.equal(r.dryRun, true);
+  assert.deepEqual(deletes(), []);
+});
+
+test('an apply read as withdrawn after the authorization runs as a preview, the option read where the command line read it', async () => {
+  let reads = 0;
+  const opts = { env: ENV, allowDestructive: true, get apply() { reads += 1; return reads <= 2; } };
+  const { sdk, deletes } = presentSdk();
+  const r = await teardownModelApp(sample(), opts, { sdk });
+  assert.equal(r.ok, true);
+  assert.equal(r.dryRun, true);
+  assert.deepEqual(deletes(), []);
+  assert.equal(reads, 6, 'the printer, the authorization, the lease, the fence, the steps and the summary');
+});
+
+test('the same apply not withdrawn deletes (the control)', async () => {
+  const { sdk, deletes } = presentSdk();
+  const r = await teardownModelApp(sample(), { env: ENV, apply: true, allowDestructive: true }, { sdk });
+  assert.equal(r.dryRun, false);
+  assert.ok(deletes().length > 0);
 });

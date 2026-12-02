@@ -17,6 +17,24 @@
 // teardown-model-app.js requires them and hands them here), so a test that answers one of the entry's requires with a stand-in is heard
 // by the run, as it was when the run was the entry's, and this module reaches no Node built-in of its own.
 
+// What the operation is handed of the caller's spec: every member but its sample rows. The rows are the one member a spec can make
+// wide (a table's sample records, row by row), and the engine copies its request object by object (host/engine-node-core.js
+// encodeRequest, then the request snapshot), so a row-heavy spec copied whole exhausts a heap the command line's run fit in. No part of
+// the teardown the operation runs reads them: the authorization's plan (engine/teardown/apply.js planTeardown, op-diff), the kept
+// configuration and field security notes, the app's unique name and the summary read the app, the solution, the tables and what the
+// app holds — a table's delete takes its rows with it —, and the steps themselves run here, over the caller's own spec (environmentOf).
+// The caller's own spec was validated whole above, as the command line's run did, rows and all; the operation validates what it is
+// handed again, and a spec without its rows is held to fewer rules, never more, so it answers alike. The members are copied as own
+// data properties in the caller's order (an own `__proto__` key stays a key, as JSON.parse made it); a spec without rows is handed as it is.
+function withoutSampleRows(spec) {
+  if (!Object.prototype.hasOwnProperty.call(spec, 'sampleData')) return spec;
+  const handed = {};
+  for (const key of Object.keys(spec)) {
+    if (key !== 'sampleData') Object.defineProperty(handed, key, { value: spec[key], enumerable: true, writable: true, configurable: true });
+  }
+  return handed;
+}
+
 // A version the contract compares by its digits is handed on as that (comparablePluginVersion), never as this.
 const VERSION_NEVER_COMPARED = '0.0.0';
 
@@ -47,6 +65,8 @@ function environmentOf(spec, opts, deps, ending, { runTeardown, openStandaloneMa
   const givenEmit = deps.emit;
   let held = opts;
   return {
+    // The caller's `apply` as it stands now, from the options the fence reread left (as the command line's run read `opts.apply`).
+    applying: () => held.apply,
     runTeardown: (_spec, run, { emit, warn: told }) => runTeardown(spec, {
       apply: run.apply, workspaceDir: run.workspaceDir, env: run.env,
       ...(held.publicationBarrier ? { publicationBarrier: held.publicationBarrier } : {}),
@@ -101,10 +121,10 @@ function teardownHostOver(node) {
       engineRoute: ending !== null, tally: !printsItself,
     }).filter(([, value]) => value !== undefined));
     const engine = createNodeEngine({ env: process.env, capabilities: ['environment', 'journal'], environment, journal, pluginVersion });
-    // The spec is handed on as the caller's object: the engine copies it once (host/engine-node-core.js encodeRequest), sharing its
-    // strings, so a large inline asset is never held twice. A spec the engine cannot take as plain data (a cycle, an accessor — never
+    // The spec is handed on as the caller's object, its sample rows left out (withoutSampleRows): the engine copies it once
+    // (host/engine-node-core.js encodeRequest), sharing its strings, so a large inline asset is never held twice. A spec the engine cannot take as plain data (a cycle, an accessor — never
     // one the command line read from a file) is answered as a refusal, never thrown, as an invalid spec is.
-    const envelope = await engine.run({ op: 'app.teardown', input: { spec, options } });
+    const envelope = await engine.run({ op: 'app.teardown', input: { spec: withoutSampleRows(spec), options } });
     if (!envelope.ok && envelope.error && envelope.error.code === 'INVALID_INPUT') return { ok: false, errors: [envelope.error.message] };
     if (!envelope.ok) rethrow(envelope);
     return envelope.result;
