@@ -10,6 +10,9 @@
 //                  (bindings.js pinPorts): a host that lacks it is refused CAPABILITY_UNAVAILABLE, naming it.
 
 const { R } = require('../contract/result-schema.js');
+const { lazyFunctions } = require('../support/lazy-functions.js');
+// What only the run needs loads at its first call (lazy-functions.js): creating the engine loads the descriptor alone.
+const { sampleSteps, withRows } = lazyFunctions(() => require('../build/sample-rows.js'));
 
 module.exports = {
   id: 'data.plan',
@@ -31,7 +34,6 @@ module.exports = {
     },
   },
   run({ input, ports }) {
-    const { sampleSteps, withRows } = require('../build/sample-rows.js');
     const spec = withRows(input.spec, ports.environment.sampleRows());
     return { steps: sampleSteps(spec, input.dataModelInRun === true).map(({ phase, label }) => ({ phase, label })) };
   },

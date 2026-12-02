@@ -23,6 +23,11 @@
 //   line(text)        — a warning line (a group with no idempotency key), as the build writes it to stderr.
 
 const { R } = require('../contract/result-schema.js');
+const { lazyFunctions } = require('../support/lazy-functions.js');
+// What only the run needs loads at its first call (lazy-functions.js): creating the engine loads the descriptor alone.
+const { makeRunner } = lazyFunctions(() => require('../features/tables/entity-provision.js'));
+const { sampleDataPhase } = lazyFunctions(() => require('../build/writer/sample-data.js'));
+const { phaseCall, sampleSteps, withRows } = lazyFunctions(() => require('../build/sample-rows.js'));
 
 module.exports = {
   id: 'data.add',
@@ -44,9 +49,6 @@ module.exports = {
     },
   },
   async run({ input, ports }) {
-    const { makeRunner } = require('../features/tables/entity-provision.js');
-    const { sampleDataPhase } = require('../build/writer/sample-data.js');
-    const { phaseCall, sampleSteps, withRows } = require('../build/sample-rows.js');
     const spec = withRows(input.spec, ports.environment.sampleRows());
     const dataModelInRun = input.dataModelInRun === true;
     return ports.environment.withSampleRun(async ({ origin, sdk, provision, dataModel, seeded, records, runner }) => {

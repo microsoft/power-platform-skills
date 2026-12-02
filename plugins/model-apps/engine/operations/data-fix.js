@@ -22,6 +22,9 @@
 // envelope's OPERATION_FAILED as its cause, so the command line prints it exactly as it did before there was an operation.
 
 const { R } = require('../contract/result-schema.js');
+const { lazyFunctions } = require('../support/lazy-functions.js');
+// The runner (and what it requires) is loaded when a data fix runs, not with the engine (lazy-functions.js).
+const { createDataFixRunner } = lazyFunctions(() => require('../data/fix-runner.js'));
 
 const FILES = ['join', 'resolve', 'basename', 'dirname', 'readText', 'readdir', 'mkdirp'];
 const JOURNAL = ['exists', 'mkdirNew', 'createPrivate', 'acquireLease', 'releaseLease', 'withAppBuildLease', 'applyWorkspaceOf', 'platform', 'now'];
@@ -74,10 +77,7 @@ module.exports = {
       applyWorkspaceOf: (...a) => ports.journal.applyWorkspaceOf(...a),
       platform: (...a) => ports.journal.platform(...a),
     };
-    // The runner (and what it requires) is loaded when a data fix runs, not with the engine: every operation of the engine is loaded
-    // with it, and in the command line's own process the bytes of each module's source stay on the heap — a data fix of 50,000 rows
-    // has none to spare.
-    const runner = require('../data/fix-runner.js').createDataFixRunner({ files, clock: { now: (...a) => ports.journal.now(...a) }, operations });
+    const runner = createDataFixRunner({ files, clock: { now: (...a) => ports.journal.now(...a) }, operations });
     const { verb, appDir } = input;
     return ports.environment.withSession(async ({ origin, httpClient, makeSdk }) => {
       const base = { origin, httpClient, makeSdk, appDir };
