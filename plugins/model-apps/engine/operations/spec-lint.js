@@ -30,11 +30,12 @@ module.exports = {
       appDir: { type: 'string', description: 'the app folder; when given, page source files are checked to exist' },
     },
   },
-  // `input` is the engine's frozen snapshot: the migration is handed a copy it may change. `ports.files` is pinned only when an
+  // `input` is the engine's frozen snapshot, read as it is: the report, the migration, the validator, the lint and the files port only
+  // read a spec, so a second copy of a large spec would only double what the run holds. `ports.files` is pinned only when an
   // appDir is given (the conditional capability), and only then does the report ask it which page source files are missing.
-  async run({ input, ports, facts, copy }) {
+  async run({ input, ports, facts }) {
     const appSourceFileErrors = input.appDir !== undefined ? (spec, appDir) => ports.files.appSourceFileErrors(spec, appDir) : undefined;
-    return lintReport(copy(input.spec), { profile: input.profile, appDir: input.appDir }, { facts, appSourceFileErrors });
+    return lintReport(input.spec, { profile: input.profile, appDir: input.appDir }, { facts, appSourceFileErrors });
   },
   // The answer (result-schema.js): the verdict, and each line of the report as a finding of the gate that found it (SPEC_ for the
   // validator's 'schema:' lines, LINT_ for the guardrails' 'lint:' ones), never its text. The profile and the schema version are the

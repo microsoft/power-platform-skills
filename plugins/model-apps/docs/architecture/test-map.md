@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-503 stamped files; 488 older files carry no stamp yet.
+506 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -19,7 +19,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | build | 93 | 22 | 8 | 8 | 15 | 146 |
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
-| engine-core | 47 | 10 | 3 | 1 | 7 | 68 |
+| engine-core | 48 | 10 | 3 | 1 | 7 | 69 |
 | features | 26 | 3 | 0 | 6 | 2 | 37 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
@@ -327,6 +327,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/result-schema-answers.test.js`
     - `scripts/tests/result-schema-markers.test.js`
     - `scripts/tests/sdk-code-enumeration.test.js`
+    - `scripts/tests/spec-read-only.test.js`
     - `scripts/tests/support-sha1.test.js`
   - golden
     - `scripts/tests/data-fix-runner-golden.test.js`

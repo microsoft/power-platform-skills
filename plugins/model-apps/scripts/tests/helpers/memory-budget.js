@@ -15,7 +15,7 @@
 //     <budget> is MiB of old space, or D for Node's default. `grid` reports, per command and input, the smallest budget on the
 //     list that completed (exit 0) and the default-heap peak.
 //
-// Commands (COMMANDS): dry, live, sampleplan, cold, again, verify, lint, preview, download. Inputs (INPUTS): r32, r64, r128,
+// Commands (COMMANDS): dry, live, sampleplan, cold, again, verify, lint, lintdef, tdplan, preview, download. Inputs (INPUTS): r32, r64, r128,
 // r220 (sample rows), wide (300 tables x 100 columns), w16, w31, w48 (one inline web resource of that many MiB), pages (200
 // pages of 200,000-byte sources) and small (the base spec alone).
 const fs = require('node:fs');
@@ -106,6 +106,9 @@ const COMMANDS = {
   again: { ...build('--apply'), setup: 'apply-input' },
   verify: { script: 'verify-model-app.js', args: (run) => ['--env', ENVIRONMENT, '--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--workspace', path.join(run, 'workspace')], setup: 'apply-input' },
   lint: { script: 'lint-app-spec.js', args: (run) => ['--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--profile', 'structural', '--json'] },
+  lintdef: { script: 'lint-app-spec.js', args: (run) => ['--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--json'] },
+  // The teardown preview (no --apply) of an app the fake has never seen: what it reads of the spec is the whole spec all the same.
+  tdplan: { script: 'teardown-model-app.js', args: (run) => ['--env', ENVIRONMENT, '--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--workspace', path.join(run, 'workspace')] },
   preview: { script: 'preview-app.js', args: (run) => ['--spec', `@${path.join(run, 'app', 'app-spec.json')}`] },
   download: { script: 'download-model-app.js', args: () => ['--env', ENVIRONMENT, '--app', APP_NAME, '--out', 'out'], setup: 'apply-small' },
 };

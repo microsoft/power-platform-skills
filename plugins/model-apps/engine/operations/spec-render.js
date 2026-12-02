@@ -137,10 +137,11 @@ module.exports = {
     if (input.view !== 'doc' && input.envUrl !== undefined) return { message: `'envUrl' applies to the doc view only`, findings: [{ code: 'not-applicable', path: ['envUrl'] }] };
     return [];
   },
-  // `input` is the engine's frozen snapshot: the migration is handed a copy it may change. `facts` are the engine services' (the
+  // `input` is the engine's frozen snapshot, read as it is: the migration, the validator, the renderers and the environment port only
+  // read a spec, so a second copy of a large spec would only double what the run holds. `facts` are the engine services' (the
   // structural gate before the wireframes judges URLs with the host's parser).
-  async run({ input, ports, facts, failure, CODES, tokens, copy, safe = false }) {
-    const spec = migrateAppSpec(copy(input.spec));
+  async run({ input, ports, facts, failure, CODES, tokens, safe = false }) {
+    const spec = migrateAppSpec(input.spec);
     if (input.view === 'app') return { view: 'app', text: renderAppPreview(spec) };
     if (input.view === 'form') {
       const validation = validateAppSpec(spec, { profile: 'structural' }, facts);

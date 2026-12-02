@@ -19,6 +19,8 @@ const assert = require('node:assert/strict');
 const { createEngine, CAPABILITIES, CODES } = require('../index.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 
+const deepFreeze = (value) => { if (value && typeof value === 'object') { Object.values(value).forEach(deepFreeze); Object.freeze(value); } return value; };
+
 const ENV = 'https://contoso.crm.dynamics.com';
 const spec = (over = {}) => ({
   solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' },
@@ -113,20 +115,26 @@ test('the hosting budget admits its last input and refuses the next: depth 128 a
   }
 });
 
-test('verify copies the admitted spec once: the operation migrates its own copy, and the rest of the input is copied without it', async () => {
+test('verify reads the admitted spec as it is: the spec is never copied, and the rest of the input is copied without it', async () => {
   const verifyOp = require('../operations/app-verify.js');
-  const { migrateAppSpec } = require('../contract/app-spec.js');
   const { facts } = require('../services.js').readServices(SERVICES);
-  const admitted = Object.freeze({ spec: Object.freeze(spec()), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' });
+  const frozenSpec = deepFreeze({ ...spec(), schemaVersion: 2 });
+  const admitted = Object.freeze({ spec: frozenSpec, env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' });
   const copied = [];
   const copy = (value) => { copied.push(value); return JSON.parse(JSON.stringify(value)); };
   let handed;
   const ports = { environment: { verifyDeployment: (input) => { handed = input; return { report: {} }; } } };
   await verifyOp.run({ input: admitted, ports, warn: () => {}, failure: () => null, CODES, copy, facts });
-  assert.equal(copied.filter((v) => v === admitted.spec || (v && v.spec === admitted.spec)).length, 1, 'the spec is copied once');
-  assert.deepEqual(handed.spec, migrateAppSpec(spec()));
-  assert.ok(!Object.isFrozen(handed) && !Object.isFrozen(handed.spec), 'the delegate owns what it is handed');
+  assert.equal(copied.filter((v) => v === admitted.spec || (v && v.spec === admitted.spec)).length, 0, 'the spec is not copied');
+  assert.equal(handed.spec, frozenSpec, 'a current spec is handed on as the admitted one, read-only');
+  assert.ok(!Object.isFrozen(handed), 'the delegate owns the input it is handed');
   assert.equal(handed.specPath, 'app-spec.json');
+  // A legacy (version 1) spec is migrated into a new object, so its delegate is handed that object and the snapshot stays as it was.
+  const legacy = deepFreeze({ ...spec(), schemaVersion: 1 });
+  await verifyOp.run({ input: Object.freeze({ ...admitted, spec: legacy }), ports, warn: () => {}, failure: () => null, CODES, copy, facts });
+  assert.notEqual(handed.spec, legacy);
+  assert.equal(handed.spec.schemaVersion, 2);
+  assert.equal(legacy.schemaVersion, 1);
 });
 
 test('an inherited section never counts, for admission or for the operation', async () => {
@@ -164,15 +172,21 @@ test('values that are not plain data are refused as invalid input, under both pr
   }
 });
 
-test('the operation is handed a copy it may change, and changing it changes neither the caller nor a later run', async () => {
+test('the operation is handed the frozen snapshot, read-only: a write throws, and changes neither the caller nor a later run', async () => {
+  const handed = [];
   const mutating = {
-    legacy: { planBuild: ({ spec: s }) => { s.app.name = 'changed by the operation'; return { ok: true, payload: {} }; } },
+    legacy: { planBuild: ({ spec: s }) => { handed.push(s); s.app.name = 'changed by the operation'; return { ok: true, payload: {} }; } },
     files: {},
   };
   const original = spec();
-  const envelope = await engineOf(mutating).run(plan(original, { options: { livePlan: false } }));
-  assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
+  const engine = engineOf(mutating);
+  const envelope = await engine.run(plan(original, { options: { livePlan: false } }));
+  assert.equal(envelope.ok, false, 'the write to a frozen spec fails the run');
   assert.equal(original.app.name, 'Task Tracker');
+  assert.ok(handed[0] !== original && Object.isFrozen(handed[0]) && Object.isFrozen(handed[0].app), 'the delegate is handed the snapshot');
+  const again = await engine.run(plan(spec(), { options: { livePlan: false } }));
+  assert.equal(handed[1].app.name, 'Task Tracker', 'a later run sees its own input');
+  assert.equal(again.ok, false);
 });
 
 test('admission order: the operation name, then the input snapshot and its shape, then the operation cell, then any feature', async () => {
@@ -935,7 +949,7 @@ test('an input the local host made and handed over is frozen in place, once; any
   assert.equal((await engine.run(handed)).ok, true);
   assert.ok(Object.isFrozen(handed.input) && Object.isFrozen(handed.input.spec.entities[0]), 'adopted: frozen where it is');
   assert.ok(!ownedInputs.has(handed.input), 'taken out of the set as it is admitted');
-  assert.notEqual(seen[0].spec, handed.input.spec, 'the operation still changes a copy of its own');
+  assert.equal(seen[0].spec, handed.input.spec, 'the operation reads the adopted spec where it is, never a second copy');
   assert.deepEqual(seen[0].spec, spec());
   const kept = plan(spec());
   assert.equal((await engine.run(kept)).ok, true);

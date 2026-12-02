@@ -19,10 +19,12 @@
 // frozen in place rather than copied, so a large spec is held once, not twice. Only the local profile's Node host does
 // (create-with-profile.js, `ownedInputs`); whatever else reaches the engine is copied.
 //
-// An operation that hands part of the input to code that may change it (the legacy implementations migrate a spec in place) passes
-// `copy(value)`, a mutable copy of its own, never the frozen snapshot. A snapshot answers its own `copy`, which knows the frozen
-// values that snapshot made (clone.js MADE HERE) and so copies them without the brand probes; the set it keeps is the snapshot's,
-// made with it and dropped with it, so nothing one run admits is known to another.
+// An operation that hands part of the input to code that may change it passes `copy(value)`, a mutable copy of its own, never the
+// frozen snapshot (the build plan rebuilds its options in one; app.verify copies the input around the spec). Code that only reads
+// is handed the snapshot itself: the spec operations read the spec as it is, since a second copy of a large spec doubles what a run
+// holds. A snapshot answers its own `copy`, which knows the frozen values that snapshot made (clone.js MADE HERE) and so copies them
+// without the brand probes; the set it keeps is the snapshot's, made with it and dropped with it, so nothing one run admits is known
+// to another.
 
 const { clonePlain } = require('./support/clone.js');
 

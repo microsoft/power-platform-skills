@@ -60,15 +60,17 @@ module.exports = {
       inspectComponents: { type: 'boolean', description: 'also inspect command-bar controls' },
     },
   },
-  // `input` is the engine's frozen snapshot: the implementation is handed copies it may change.
+  // `input` is the engine's frozen snapshot. The spec is read as it is — the migration, the validator and the implementation only
+  // read it, so a second copy of a large spec would only double what the run holds — and the implementation is handed a copy of
+  // the rest of the input, which it owns.
   async run({ input, ports, warn, failure, CODES, tokens, copy, facts }) {
-    const spec = migrateAppSpec(copy(input.spec));
+    const spec = migrateAppSpec(input.spec);
     const validation = validateAppSpec(spec, VERIFY_LENIENCY, facts);
     for (const message of validation.warnings || []) warn(message);
     if (!validation.ok) {
       return failure(CODES.SPEC_INVALID, 'the App Spec is not valid for verification', { details: { errors: validation.errors } });
     }
-    // The rest of the input is copied without the spec, which was copied once above: the delegate owns every part of what it is handed.
+    // The rest of the input is copied without the spec, which is handed on read-only (frozen, or a migrated legacy spec's new object).
     const { spec: admitted, ...rest } = input;
     // The run's tokens go along only when the host gave the engine a token source (the dispatcher); a CLI shim's call is unchanged.
     return ports.environment.verifyDeployment({ ...copy(rest), spec }, { warn, ...(tokens ? { tokens } : {}) });
