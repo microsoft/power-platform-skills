@@ -6,7 +6,7 @@ const { nodePorts } = require('../host/node/ports.js');
 const { annotateContentHashes, recordedContentSha } = require('./content-hash.js');
 const pure = require('../../engine/state/deployed-baseline.js');
 
-const { deployedIdsFor } = pure;
+const { deployedIdsFor, baselineForBuild } = pure;
 // The spread reads every key of the set, so this binding loads every composed adapter when it loads, as it did before the factory
 // made its keys lazily: accepted, because the set is handed to the baseline's logic whole and narrowing it to the keys that logic
 // reads is a change of its own, with its own proof.
@@ -18,4 +18,4 @@ const readBaseline = (workspaceDir, options) => pure.readBaseline(workspaceDir, 
 
 // The names are exported as one object literal of names, in the order the module had before it was split: Node finds a CommonJS
 // module's named exports for an ESM `import { name }` only in that shape (a spread or a computed value hides them).
-module.exports = { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline };
+module.exports = { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline, baselineForBuild };

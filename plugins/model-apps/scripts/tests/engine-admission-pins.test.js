@@ -353,3 +353,11 @@ test('the engine\'s snapshot in a bare V8 context: each kind of value is copied 
   assert.strictEqual(counter.reads, 0, 'no getter ran');
   compare(actual, EXPECTED_BARE, 'EXPECTED_BARE');
 });
+
+// The engine's run is the async function it was (util.types.isAsyncFunction, length 1, name run): a caller that tells an async
+// function from a plain one that returns a promise sees no change from the engine letting go of the request it admitted.
+test('the engine\'s run is a native async function of length 1 named run', () => {
+  const { createEngine } = require('../../engine/index.js');
+  const { run } = createEngine({}, { profile: 'local' });
+  assert.deepStrictEqual([require('node:util').types.isAsyncFunction(run), run.length, run.name], [true, 1, 'run']);
+});

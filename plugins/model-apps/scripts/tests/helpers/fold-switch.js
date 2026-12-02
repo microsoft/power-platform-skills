@@ -177,7 +177,13 @@ function resolveSplits(dir) {
   const moves = readMoves(dir);
   for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
     for (const [source, products] of Object.entries(JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')).splits || {})) {
-      for (const p of [source, moves.get(source) || source, ...products]) out.set(moves.get(p) || p, source);
+      for (const p of [source, moves.get(source) || source, ...products]) {
+        out.set(moves.get(p) || p, source);
+        // A product that moved on may leave a binding at its old path (scripts/lib/build-writer/steps.js after its
+        // body went to engine/build/writer/steps.js). That file is still part of the split: it shares the source's
+        // budget. A recording's frame is renamed through the moves before it is looked up, so this adds no provenance.
+        if (moves.has(p) && !out.has(p)) out.set(p, source);
+      }
     }
   }
   return out;
