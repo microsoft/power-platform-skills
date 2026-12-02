@@ -68,15 +68,19 @@ const { createCallInputs } = require('../../engine/build/writer/call-inputs.js')
 // here, as the writer loads, for the same reason (nodeWriterDefaults configuration).
 const { reconcileDeclaredForm } = require('./form-layout-reconcile.js');
 require('./genpage-sdk.js');
-const { assertConfigurationCreatesClear } = require('./configuration-create-guard.js');
+// Taken where the writer's retained paths take them too (build-writer/taken-at-load.js): the first to load decides for the process.
+const { takeAtLoad } = require('./build-writer/taken-at-load.js');
+const assertConfigurationCreatesClear = takeAtLoad('assertConfigurationCreatesClear', require('./configuration-create-guard.js').assertConfigurationCreatesClear);
 require('./publication-barrier.js');
 require('./command-state-run.js');
 require('./ai-app-settings.js');
-const { createConfigurationRuntime, sweepPendingConfiguration } = require('./configuration-build.js');
+const configurationBuild = require('./configuration-build.js');
+const createConfigurationRuntime = takeAtLoad('createConfigurationRuntime', configurationBuild.createConfigurationRuntime);
+const sweepPendingConfiguration = takeAtLoad('sweepPendingConfiguration', configurationBuild.sweepPendingConfiguration);
 const { runSdkBuild } = require('../../engine/build/writer/entry.js');
 // Loaded with the facade already (above); the solution step took it when the writer loaded, so it is taken here (nodeWriterDefaults
 // provisioning): a library export replaced before the writer loads is the one a build calls, as before (build-phase-table.test.js).
-const { provisionSolution } = require('./entity-provision.js');
+const provisionSolution = takeAtLoad('provisionSolution', require('./entity-provision.js').provisionSolution);
 // Loaded by the entry already (its run loads the part).
 const { loadFailure } = require('../../engine/build/writer/run-form-retirement.js');
 const { nodePorts } = require('../host/node/ports.js');
