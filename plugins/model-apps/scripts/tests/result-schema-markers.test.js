@@ -30,7 +30,7 @@ const { securedApp, recordDownload, hostAnswering, runInNode } = require('./help
 const { recordPlan, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
 const { teardownOpCase } = require('../../engine/tests/helpers/teardown-op-vectors.js');
 const { dataFixVerbCase } = require('../../engine/tests/helpers/data-fix-op-vectors.js');
-const { createSafeProjector } = require('../../engine/safe-envelope.js');
+const { createSafeProjector, fallbackEnvelope } = require('../../engine/safe-envelope.js');
 
 const MARK = 'zqdiag';
 const mark = (where) => `${MARK}-${where}`;
@@ -48,17 +48,29 @@ function readCase(op, label, sources, make) {
   return { op, label, sources, request: { op, input }, ports, planted: () => read };
 }
 // A fixture of the operation's answer shape, projected by the engine's own safe projector, for what a run cannot carry a marker in.
+// A fixture is planted only when it holds the marker AND the safe projector reads it as the answer's shape: a fixture of
+// another shape projects to null, so no marker could reach the safe envelope whatever the schema said, and the case would prove nothing.
+// A value outside an engine field's registry breaks the answer's contract: the projector throws RESULT_CONTRACT, and the engine's
+// boundary (create-with-profile.js run) answers the fixed fallback envelope in its place — what such a case's safe run answers here.
 function projectedCase(op, sources, raw) {
+  const project = () => createSafeProjector({ profile: 'local', capabilities: [...CAPABILITIES], services, operations: OPERATIONS }).result(op, raw);
+  const projected = () => {
+    try {
+      return { ok: true, op, result: project() };
+    } catch (error) {
+      if (error && error.code === 'RESULT_CONTRACT') return fallbackEnvelope(op);
+      throw error;
+    }
+  };
   return {
     op,
     label: "an answer of the operation's shape, the computed values planted",
     sources,
-    run: async (diagnostics) => {
-      if (diagnostics === 'full') return { ok: true, op, result: raw };
-      const projector = createSafeProjector({ profile: 'local', capabilities: [...CAPABILITIES], services, operations: OPERATIONS });
-      return { ok: true, op, result: projector.result(op, raw) };
+    run: async (diagnostics) => (diagnostics === 'full' ? { ok: true, op, result: raw } : projected()),
+    planted: () => {
+      const safe = projected();
+      return JSON.stringify(raw).includes(MARK) && (safe.ok ? safe.result !== null && typeof safe.result === 'object' : true);
     },
-    planted: () => true,
   };
 }
 
@@ -359,7 +371,7 @@ function cases() {
     // data.plan and data.add answer plan lines, table names and counts with no diagnostic field (their run over a stand-in environment
     // is engine/tests/helpers/sample-data-op-vectors.js, and result-schema-answers.test.js's): the values they compute — a step's phase,
     // a table's row count — are planted in a fixture of the answer's shape and projected by the engine's own safe projector.
-    projectedCase('data.plan', ['[].phase'], [{ phase: mark('phase'), label: 'Customers (2 rows)' }]),
+    projectedCase('data.plan', ['steps[].phase'], { steps: [{ phase: mark('phase'), label: '2 sample record(s) -> contoso_customer' }] }),
     projectedCase('data.add', ['tables[].rows'], { tables: [{ table: 'contoso_customer', rows: mark('rows') }] }),
     // The read operations, through the engine's own features over in-memory ports in the shapes the command line's bindings answer
     // (helpers/read-op-ports.js), every text the environment or the maker's files say marked.
@@ -461,7 +473,8 @@ test("no marker from a diagnostic source reaches a safe envelope, for every oper
     const label = `${c.op}${c.label ? ` (${c.label})` : ''}`;
     const run = (diagnostics) => (c.run ? c.run(diagnostics) : createEngine(c.ports(), { profile: 'local', capabilities: [...CAPABILITIES], ...(diagnostics ? { diagnostics } : {}), services }).run(c.request));
     const safe = await run();
-    assert.equal(safe.ok, true, `${label}: ${JSON.stringify(safe.error)}`);
+    // A marked value outside an engine field's registry is a broken contract: the engine answers its fixed envelope (projectedCase).
+    if (!(safe.ok === false && c.run && JSON.stringify(safe) === JSON.stringify(fallbackEnvelope(c.op)))) assert.equal(safe.ok, true, `${label}: ${JSON.stringify(safe.error)}`);
     assert.ok(c.planted(), `${label}: the marker was not planted in the producer's answer, so the case proves nothing`);
     const serialized = JSON.stringify(safe);
     assert.ok(!serialized.includes(MARK), `${label}: a marker reached the safe envelope: ${serialized.slice(Math.max(0, serialized.indexOf(MARK) - 200), serialized.indexOf(MARK) + 80)}`);
