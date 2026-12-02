@@ -198,12 +198,12 @@ test('calling a settlement first loads its binding then, over the process\'s one
   assert.deepEqual(out, { made: { contract: 1, effectContext: 1 }, before: [false, false, false], answered: 'answered' });
 });
 
-// Only an apply settles, and each settlement only what its spec declares (lib/build-writer/entry.js willCall): a host that does not
+// Only an apply settles, and each settlement only what its spec declares (engine/build/writer/entry.js willCall): a host that does not
 // hand one builds what does not use it, as before; a build that will use one is refused at the entry, typed and naming it, never
 // retried, before its first request — here an SDK that answers nothing, so any request would end the build at the solution step.
 test('a composition that does not hand a settlement builds what does not use it, and refuses at the entry, before any request, what will', async () => {
   const { entriesOver } = require('../../engine/build/entry-pair.js');
-  const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
+  const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
   const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
   const { PHASES } = require('../../engine/support/stages.js');
   const { RETRY, retryPolicyFor } = require('../../engine/transport/retry-policy.js');
@@ -254,11 +254,11 @@ test('a composition that does not hand a settlement builds what does not use it,
 });
 
 // The entry checks what the phases build: the declarations it reads to decide a missing settlement are read once, and the phases are
-// handed what was checked (lib/build-writer/entry.js) — so a family that answered nothing at the check is built as nothing, never
+// handed what was checked (engine/build/writer/entry.js) — so a family that answered nothing at the check is built as nothing, never
 // refused after the build's first writes because a later read of the same spec answered entries.
 test('the entry and the phases read the declarations through one view: a family that answers nothing at the check is built as nothing', async () => {
   const { entriesOver } = require('../../engine/build/entry-pair.js');
-  const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
+  const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
   const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
   const { AS, SPEC, chain, engineBuild } = require('./helpers/workflow-reclaim-cut.js');
   const { workflowSettlement: _, ...without } = nodeWriterDefaults;
@@ -276,7 +276,7 @@ test('the entry and the phases read the declarations through one view: a family 
 test('the stable creates\' refusal of a createIdentity is the making\'s own: a missing port or a failed load passes on as it is', async (t) => {
   const Module = require('node:module');
   const { entriesOver } = require('../../engine/build/entry-pair.js');
-  const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
+  const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
   const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
   const { PHASES } = require('../../engine/support/stages.js');
   const spec = Object.freeze({
@@ -314,4 +314,80 @@ test('the stable creates\' refusal of a createIdentity is the making\'s own: a m
     frozenLoad: [true, 'MODULE_NOT_FOUND', 'cannot load stable', ['code']],
     own: [false, 'create-identity-invalid', 'createIdentity: createStableCreates: basePort must be a create port; the build stopped before writing anything', ['transient', 'code']],
   });
+});
+// What a host must hand is what this build will call, by the same rule its part calls it by (engine/build/writer/when-used.js): the
+// view publication recovery only for an apply with a dataverse client, a binding store and a phase from `views` onward; of the
+// configuration group, the runtime only for a spec that uses configuration and the protected hookup only for an apply handed a
+// managed-create gate. The receipt guard, the pending-debt sweep and the lease's carrier stay required by every apply, a spec that
+// declares no configuration included. Each input ends as the full composition ends it, with as many SDK calls — or is refused at the
+// entry, naming what is missing, with none.
+test('an apply needs the view recovery, the configuration runtime and the protected hookup only where their parts will call them', async () => {
+  const { entriesOver } = require('../../engine/build/entry-pair.js');
+  const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
+  const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
+  const base = {
+    schemaVersion: 2, minimumPluginVersion: '2.21.0', solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' }, app: { name: 'Defaults Probe' },
+    entities: [{ schemaName: 'contoso_order', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] }],
+    appShell: { areas: [{ label: 'Main', groups: [{ label: 'Main', subAreas: [] }] }] },
+  };
+  const versioned = Object.freeze({ ...base, solution: { ...base.solution, version: '1.0.0.0' } });
+  // Every SDK call counted, the dataverse client's included.
+  const sdkOf = (dataverse) => {
+    const seen = [];
+    const count = (target, prefix) => new Proxy(target, { get(t, k) { const v = t[k]; if (k === 'dataverse' && v) return count(v, 'dataverse.'); return typeof v === 'function' ? (...a) => { seen.push(prefix + String(k)); return v.apply(t, a); } : v; } });
+    const { sdk } = makeSimpleMockSdk();
+    return { sdk: count(dataverse ? { ...sdk, dataverse: { get: async () => ({ value: [] }) } } : sdk, ''), seen };
+  };
+  const endOf = (promise) => promise.then(() => 'built', (error) => (error.code === 'PORT_MISSING' ? ['PORT_MISSING', [...error.ports], error.message] : `${error.code}@${error.phase}`));
+  const build = async (defaults, spec, { dataverse = false, ...opts }) => {
+    const { sdk, seen } = sdkOf(dataverse);
+    const { runSdkBuild } = entriesOver(body, { portsOf: nodeWriterPorts, defaults: Object.freeze(defaults) });
+    const end = await endOf(runSdkBuild(spec, { apply: true, workspaceDir: makeTempDir('writer-settlement-defaults'), env: 'https://contoso.crm.dynamics.com', sdk, ...opts }));
+    return [end, seen.length];
+  };
+  const missing = (group, member) => [
+    (() => { const { [member]: _, ...rest } = group; return rest; })(),
+    { ...group, [member]: null },
+    Object.defineProperty({ ...group }, member, { enumerable: true, get() { throw new Error('a getter that throws'); } }),
+  ];
+  // The view recovery: a solution-only apply with a dataverse client and a store, and a dashboards-only apply without a dataverse client,
+  // never reach it; an intact counting maker is never called by either.
+  const recoveries = [];
+  const counting = { ...nodeWriterDefaults, viewRecovery: () => { recoveries.push('made'); return nodeWriterDefaults.viewRecovery(); } };
+  const { viewRecovery: _, ...noRecovery } = nodeWriterDefaults;
+  for (const opts of [{ dataverse: true, phases: ['solution'] }, { phases: ['dashboards'] }]) {
+    const stock = await build(counting, Object.freeze(base), opts);
+    assert.equal(typeof stock[1], 'number');
+    for (const defaults of [noRecovery, { ...nodeWriterDefaults, viewRecovery: null }]) assert.deepEqual(await build(defaults, Object.freeze(base), opts), stock, JSON.stringify(opts));
+  }
+  assert.deepEqual(recoveries, []);
+  // One that runs the views phase with both is refused, before any call.
+  assert.deepEqual(await build(noRecovery, Object.freeze(base), { dataverse: true, phases: ['solution', 'views'] }), [['PORT_MISSING', ['viewRecovery'], 'runSdkBuild: the host must supply viewRecovery'], 0]);
+  // The configuration group: the runtime and the hookup only where called.
+  const configuration = nodeWriterDefaults.configuration;
+  const solutionOnly = { phases: ['solution'] };
+  const stock = await build(nodeWriterDefaults, Object.freeze(base), solutionOnly);
+  for (const member of ['createConfigurationRuntime', 'protectedConfigurationFor']) {
+    for (const [i, group] of missing(configuration, member).entries()) {
+      assert.deepEqual(await build({ ...nodeWriterDefaults, configuration: group }, Object.freeze(base), solutionOnly), stock, `${member} ${i}: not used, not asked`);
+    }
+  }
+  const needs = (member) => [['PORT_MISSING', [`configuration.${member}`], `runSdkBuild: the host must supply configuration.${member}`], 0];
+  for (const [i, group] of missing(configuration, 'createConfigurationRuntime').entries()) {
+    assert.deepEqual(await build({ ...nodeWriterDefaults, configuration: group }, versioned, solutionOnly), needs('createConfigurationRuntime'), `runtime ${i}: used, refused`);
+  }
+  const gate = { bind() {} };
+  for (const [i, group] of missing(configuration, 'protectedConfigurationFor').entries()) {
+    assert.deepEqual(await build({ ...nodeWriterDefaults, configuration: group }, Object.freeze(base), { ...solutionOnly, managedCreateGate: gate }), needs('protectedConfigurationFor'), `hookup ${i}: used, refused`);
+  }
+  // The guard, the sweep and the carrier: every apply, and the whole group with them.
+  const whole = [['PORT_MISSING', ['configuration'], 'runSdkBuild: the host must supply configuration'], 0];
+  for (const member of ['assertCreatesClear', 'sweepPendingConfiguration', 'carriedConfiguration']) {
+    for (const [i, group] of missing(configuration, member).entries()) {
+      assert.deepEqual(await build({ ...nodeWriterDefaults, configuration: group }, Object.freeze(base), solutionOnly), whole, `${member} ${i}`);
+    }
+  }
+  const { configuration: __, ...noConfiguration } = nodeWriterDefaults;
+  assert.deepEqual(await build(noConfiguration, Object.freeze(base), solutionOnly), whole, 'no group');
 });

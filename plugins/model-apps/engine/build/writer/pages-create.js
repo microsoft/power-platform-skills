@@ -66,7 +66,7 @@ function refuseParserlessReader(pagesRun) {
 // spec (its own preflight reads), so this speaks for the writer, not for the whole command.
 const WRITER_DID_NOTHING = 'the build\'s writer has sent nothing and written nothing';
 
-// The same refusal at the writer's entry (lib/build-writer/entry.js runSdkBuild), before the build lease and before ANY request of the
+// The same refusal at the writer's entry (engine/build/writer/entry.js runSdkBuild), before the build lease and before ANY request of the
 // build: earlier phases send, and five of them write, before the pages phase is reached. Only an apply whose phases include the pages
 // phase is asked, and only when the host's page readers say they have no parser (engine/ports/page-views.js `parser` exactly false, carried
 // on the taken ports by engine/ports/writer.js takeWriterPorts): a reader that has its parser, or says nothing, is left to the phase as

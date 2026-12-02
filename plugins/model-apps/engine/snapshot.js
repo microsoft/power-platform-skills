@@ -161,4 +161,14 @@ function readOwnedInputs(ownedInputs, profileName) {
 const takeOwned = (ownedInputs, input) => ownedInputs !== null && input !== null && typeof input === 'object'
   && Reflect.apply(WEAK_SET_DELETE, ownedInputs, [input]);
 
-module.exports = { snapshot, copy, copyWithoutSnapshot, readOwnedInputs, takeOwned, runFacts };
+// The snapshot handed on to the operation's context, and the admission's own reference to it dropped as it is (create-with-profile.js
+// dispatch). The operation's context is then what holds the snapshot, for as long as the operation keeps it: an app.plan run, for
+// one, ends as its delegate starts, so the delegate's mutable copy is the only spec live while it plans. No engine code reads the
+// input after the operation is called, so nothing it does changes.
+function handOver(admitted) {
+  const { input } = admitted;
+  admitted.input = null;
+  return input;
+}
+
+module.exports = { snapshot, copy, copyWithoutSnapshot, readOwnedInputs, takeOwned, runFacts, handOver };

@@ -70,14 +70,14 @@ const { SPEC_FEATURES } = require('./contract/spec-features.js');
 const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, decideOperation, decideVariants } = require('./contract/request-policy.js');
 const { createTokenCache, tokensForCall, IDENTITY_CHANGED_MESSAGE } = require('./tokens.js');
 const { createRedactionScope } = require('./redaction.js');
-const { snapshot, copyWithoutSnapshot, readOwnedInputs, takeOwned, runFacts } = require('./snapshot.js');
+const { snapshot, copyWithoutSnapshot, readOwnedInputs, takeOwned, runFacts, handOver } = require('./snapshot.js');
 const { isObjectPrototype } = require('./support/clone.js');
-const { createSafeProjector, fallbackEnvelope, ownData, DROPPED_WARNINGS, WITHHELD_WARNINGS } = require('./safe-envelope.js');
+const { createSafeProjector, fallbackWithPublication, ownData, DROPPED_WARNINGS, WITHHELD_WARNINGS } = require('./safe-envelope.js');
 const { SERVICES, readServices, serviceRefusal, describeServices, assertServiceDeclarations } = require('./services.js');
 const { pinPorts, usesTokens, operationContext, assertContextDeclarations } = require('./bindings.js');
-const { admitNative, openNative, withPublication, ownedSuccess, faultFailure, NATIVE_CAPABILITY_NAMES } = require('./native-views.js');
+const { admitNative, openNative, withPublication, ownedSuccess, faultFailure } = require('./support/lazy-functions.js').lazyFunctions(() => require('./native-views.js'));
+const { NATIVE_CAPABILITY_NAMES } = require('./support/capability-names.js');
 const PINNED = require('./sdk-safe-codes.json');
-
 const CAPABILITIES = Object.freeze(['files', 'environment', 'external', 'browser', 'compiler', 'journal']);
 
 // What every profile classifies. The operation ids are the policy's one list (contract/request-policy.js) and the variants it decides
@@ -374,9 +374,10 @@ function createEngineWithProfile(ports, profile, options) {
 
   // Step 7 and the settlement. `evidence.published()` is what the run's staging publication is known to have done (native-views.js),
   // null until a native run opened one and while nothing was published; dispatch points it at the run's views once they are open.
-  async function dispatch({ op, input, copy, hooks, notices, native }, evidence) {
+  async function dispatch(admitted, evidence) {
+    const { op, copy, hooks, notices, native } = admitted;
     loadImplementation(op); // first, before any host port is read: a load failure throws as it did at creation (registry.js)
-    const bindings = pinPorts(ports, op, input, profile.name !== 'local');
+    const bindings = pinPorts(ports, op, admitted.input, profile.name !== 'local');
     if (bindings.refusal) return refuse(op, bindings.refusal);
     // Admitted in full (shape, profile and variants, services, declared capabilities, the bound methods' shapes): the warning
     // listener is read once, now.
@@ -384,7 +385,7 @@ function createEngineWithProfile(ports, profile, options) {
     const onWarning = typeof listener === 'function' ? listener : null;
     // Only a run that does credential work reads the host's redactor and token source and names an identity (bindings.js usesTokens):
     // a run that can obtain no token has no secret to scrub, so its scope is the plain-data check alone.
-    const credentialed = usesTokens(op, input);
+    const credentialed = usesTokens(op, admitted.input);
     const scope = createRedactionScope(credentialed ? ports.redact : undefined);
     const cache = credentialed ? tokenPort() : null;
     let tokens = null;
@@ -525,7 +526,7 @@ function createEngineWithProfile(ports, profile, options) {
     let nativePorts = null;
     if (native) {
       try {
-        const opened = openNative({ op, native, input, scope, parseUrl: services.facts.parseUrl, warn });
+        const opened = openNative({ op, native, input: admitted.input, scope, parseUrl: services.facts.parseUrl, warn });
         nativePorts = opened.ports;
         tokens = opened.tokens;
         evidence.published = opened.published;
@@ -536,7 +537,7 @@ function createEngineWithProfile(ports, profile, options) {
       }
     }
     try {
-      answer = await op.run(operationContext(op, { input, copy, ports: nativePorts || bindings.ports, facts: runFacts(ownedInputs, services.facts), tokens: native ? null : tokens, warn, failure, CODES, safe: !full }));
+      answer = await op.run(operationContext(op, { input: handOver(admitted), copy, ports: nativePorts || bindings.ports, facts: runFacts(ownedInputs, services.facts), tokens: native ? null : tokens, warn, failure, CODES, safe: !full }));
     } catch (cause) {
       const changed = identityChanged() || faulted();
       if (changed) return changed;
@@ -570,30 +571,28 @@ function createEngineWithProfile(ports, profile, options) {
    * @param {{ op: string, input: object }} request
    * @param {{ onWarning?: (message: string) => void, enabledKinds?: string[] }} [hooks]
    */
-  async function run(request, hooks = {}) {
+  async function run(request, hooks) {
     let opId = null;
     const evidence = { published: () => null, fault: () => null };
     try {
-      const admitted = admit(request, hooks);
+      let admitted = admit(request, hooks);
+      request = null; // the snapshot is admitted's now, and admitted's is handed on (dispatch)
       if (admitted.refusal) return admitted.refusal;
       opId = admitted.op.id;
-      return await dispatch(admitted, evidence);
+      const settled = dispatch(admitted, evidence);
+      admitted = null;
+      return await settled;
     } catch (thrown) {
       if (full) throw thrown;
       // The fixed envelope already says the effect is not known; a publication the run dispatched adds its facts, which are the
       // engine's own (staging-publish.js), so reading them calls nothing a host or an operation supplied.
-      const envelope = fallbackEnvelope(opId);
-      let facts = null;
-      try {
-        facts = evidence.published();
-      } catch {
-        facts = null;
-      }
-      if (facts) envelope.error.publication = facts;
-      return envelope;
+      return fallbackWithPublication(opId, () => evidence.published());
     }
   }
 
+  // run's parameters stay simple: a default or rest parameter keeps the argument as it was given, so the request — and the snapshot it
+  // is adopted as — would stay live for as long as the operation runs. Its length is still the 1 that `hooks = {}` gave it.
+  Object.defineProperty(run, 'length', { value: 1 });
   return Object.freeze({ describe, run });
 }
 

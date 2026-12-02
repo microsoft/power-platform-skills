@@ -114,10 +114,10 @@ function createWorkflowEffectContext(host) {
   /**
    * The gate a gate run's client is made with (engine/gates/gate-run.js `decisions`): the same screen over `store`, with NO
    * ambient fallback. A run's requests carry their context on their tickets, so an effect opened by runWithWorkflowEffect around
-   * a call of such a client must not reach its screen.
+   * a call of such a client must not reach its screen. A caller's own `newToken` is handed on as given (the kit's gate).
    */
-  function createRunWorkflowEffectGate({ store } = {}) {
-    return createKitGate({ store });
+  function createRunWorkflowEffectGate({ store, newToken } = {}) {
+    return createKitGate(newToken === undefined ? { store } : { store, newToken });
   }
 
   return Object.freeze({ currentWorkflowEffect, currentWorkflowContext, runWithWorkflowEffect, createWorkflowEffectGate, createRunWorkflowEffectGate });

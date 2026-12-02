@@ -37,6 +37,8 @@ const { MISMATCH, WORKFLOW_STATES, headerValue } = engine;
 
 const kit = engine.createWorkflowEffectKit({
   sha256Hex: (text) => crypto.createHash('sha256').update(text, 'utf8').digest('hex'),
+  // The kit's own dispatch token, for the gates of the library's callers. A build's run transport, which is handed this kit
+  // (host/build-write-parts.js `effectGates`), asks its gates to mint with its own entropy port instead, as when it made a kit of its own.
   newToken: () => crypto.randomUUID(),
   decodeText: (raw) => (Buffer.isBuffer(raw) ? raw.toString('utf8') : String(raw)),
   pathnameOf: (url) => {

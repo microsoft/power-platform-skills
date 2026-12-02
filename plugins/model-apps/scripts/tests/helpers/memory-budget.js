@@ -26,6 +26,7 @@ const path = require('node:path');
 const https = require('node:https');
 const { spawn } = require('node:child_process');
 const { installFakePac, envWithOnlyOnPath } = require('./fake-pac.js');
+const { removeTreeSync } = require('./remove-tree.js');
 // test-certificate.js (through temp-dirs.js) registers a node:test hook, and the fake org loads much of the plugin: both are
 // required by a measured run only, so `gen` stays a plain script.
 const makeTestCertificate = (options) => require('./test-certificate.js').makeTestCertificate(options);
@@ -118,6 +119,11 @@ const COMMANDS = {
   cold: build('--apply'),
   again: { ...build('--apply'), setup: 'apply-input' },
   changed: { ...build('--apply', '--changed-only'), setup: 'apply-input' },
+  // The same apply as `again` over an app deployed from the small spec: the same update, with a small previous deployed spec.
+  over: { ...build('--apply'), setup: 'apply-small-here' },
+  // A changed-only apply after a changed-only apply of the same spec: the first one certifies its baseline, so the measured run is a
+  // genuine no-op (decision "noop", no write). measure() fails the run if it is not, so the row cannot measure a full fallback.
+  noop: { ...build('--apply', '--changed-only'), setup: 'apply-certified' },
   verify: { script: 'verify-model-app.js', args: (run) => ['--env', ENVIRONMENT, '--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--workspace', path.join(run, 'workspace')], setup: 'apply-input' },
   lint: { script: 'lint-app-spec.js', args: (run) => ['--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--profile', 'structural', '--json'] },
   lintdef: { script: 'lint-app-spec.js', args: (run) => ['--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--json'] },
@@ -130,12 +136,13 @@ const COMMANDS = {
 // ---------------------------------------------------------------------------------------------------------------------------
 // The fake service: the lifecycle org behind a loopback TLS server. A request for any other host is answered 404 and counted.
 async function startService(org, certificate) {
-  const received = { count: 0, foreign: [] };
+  const received = { count: 0, writes: 0, foreign: [] };
   const server = https.createServer({ key: certificate.key, cert: certificate.cert }, (req, res) => {
     const chunks = [];
     req.on('data', (c) => chunks.push(c));
     req.on('end', async () => {
       received.count += 1;
+      if (req.method !== 'GET' && req.method !== 'HEAD') received.writes += 1;
       const host = String(req.headers.host || '').replace(/:\d+$/, '');
       if (`https://${host}` !== ENVIRONMENT) {
         received.foreign.push(`${req.method} https://${host}${req.url}`);
@@ -203,7 +210,8 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
     const timer = setTimeout(() => child.kill(), 600000);
     child.on('close', (code, signal) => {
       clearTimeout(timer);
-      const lines = Buffer.concat(out).toString('utf8').split(/\r?\n/);
+      const text = Buffer.concat(out).toString('utf8');
+      const lines = text.split(/\r?\n/);
       let tracePeak = 0;
       // The most a full (mark-compact) collection left alive: the live set at that moment, without the garbage a peak includes.
       let retained = 0;
@@ -223,6 +231,9 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
       resolve({
         status: code === null ? signal : code,
         stdout: kept.join('\n'),
+        // V8 prints a trace line through a buffer of its own, so one can be cut in two around the program's own write: the program's
+        // output is whole in `text`, but its line can start with a trace's first half (and so be left out of `stdout`).
+        text,
         stderr: Buffer.concat(err).toString('utf8'),
         peakMiB: Math.round(Math.max(sampled, tracePeak) * 10) / 10,
         retainedMiB: retained,
@@ -234,7 +245,7 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
 }
 
 /**
- * One measured run. Returns { status, requests, foreign, stdout, stderr, peakMiB, retainedMiB, youngCollections, seconds,
+ * One measured run. Returns { status, requests, writes (requests other than GET / HEAD), foreign, stdout, stderr, peakMiB, retainedMiB, youngCollections, seconds,
  * leftovers: { temp, locks }, run }. `retainedMiB` and `youngCollections` need `traceGc` (the default). `nodeFlags` are more Node
  * flags for the measured run only (e.g. ['--max-semi-space-size=1', '--min-semi-space-size=1'] to make the young count a measure
  * of the bytes allocated). `keep` leaves the run folder (its path is in `run`); otherwise it is removed.
@@ -251,10 +262,13 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
     fs.mkdirSync(azDir);
     const az = installFakePac(azDir, { name: 'az', responses: [{ match: ['account', 'get-access-token'], status: 0, stdout: `${TOKEN}\n` }, { match: ['account', 'show'], status: 0, stdout: '{"user":{"name":"maker@contoso.onmicrosoft.com"}}\n' }] });
     const common = { plugin, run, port: service.port, ca: path.join(certificate.dir, 'cert.pem'), azDir, azConfig: az.configPath };
-    if (spec.setup === 'apply-small' || spec.setup === 'apply-input') {
+    if (spec.setup === 'apply-small' || spec.setup === 'apply-small-here' || spec.setup === 'apply-input' || spec.setup === 'apply-certified') {
       const setupDir = spec.setup === 'apply-small' ? path.join(run, 'setup') : run;
-      generate(spec.setup === 'apply-small' ? (PAGED[input] ? 'pages3' : 'small') : input, setupDir);
-      const setup = await spawnRun({ ...common, script: 'build-model-app.js', args: COMMANDS.cold.args(setupDir), budget: 'D', setup: true });
+      generate(spec.setup === 'apply-small' ? (PAGED[input] ? 'pages3' : 'small') : spec.setup === 'apply-small-here' ? 'small' : input, setupDir);
+      // A plain apply leaves no changed-only baseline, so a changed-only run after it is ineligible and falls back to a full build;
+      // `noop` therefore deploys the fresh app with a changed-only apply, which certifies the baseline the measured run checks.
+      const first = spec.setup === 'apply-certified' ? COMMANDS.changed : COMMANDS.cold;
+      const setup = await spawnRun({ ...common, script: 'build-model-app.js', args: first.args(setupDir), budget: 'D', setup: true });
       if (setup.status !== 0) throw new Error(`memory-budget: the set-up apply failed (${setup.status}): ${setup.stderr.slice(-2000)}`);
     }
     if (spec.setup === 'apply-small') {
@@ -262,22 +276,33 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
       fs.mkdirSync(out);
       generate(input, path.join(run, 'input'));
       fs.copyFileSync(path.join(run, 'input', 'app', 'app-spec.json'), path.join(out, 'app-spec.json'));
-    } else if (spec.setup !== 'apply-input') {
+    } else if (spec.setup !== 'apply-input' && spec.setup !== 'apply-certified') {
       generate(input, run);
     }
     const before = new Set(listTree(path.join(run, 'tmp')));
     const sentBefore = service.received.count;
+    const writesBefore = service.received.writes;
     const result = await spawnRun({ ...common, script: spec.script, args: spec.args(run), budget, traceGc, nodeFlags });
+    const writes = service.received.writes - writesBefore;
+    if (command === 'noop') {
+      // The row is a genuine no-op or it is nothing: a run that finished must report `"changedOnly":{"decision":"noop",...}`, and
+      // no run (finished or aborted) may write.
+      const decision = (/"changedOnly":\{"decision":"(\w+)"/.exec(result.text) || [])[1];
+      if (writes !== 0 || (result.status === 0 && decision !== 'noop')) throw new Error(`memory-budget: the noop run was not a no-op (decision ${decision}, ${writes} writes): ${result.stdout.slice(-600)}`);
+    }
     const temp = listTree(path.join(run, 'tmp')).filter((p) => !before.has(p) && path.dirname(p) === path.join(run, 'tmp'));
     const locks = listTree(run).filter((p) => p.endsWith('.lock') && !p.startsWith(path.join(run, 'home')));
     // The run's folder is random, so it is named <run> wherever it is printed: as it is, and inside a JSON string (where a Windows
     // path's backslashes are doubled).
     const named = (text) => text.split(JSON.stringify(run).slice(1, -1)).join('<run>').split(run).join('<run>');
+    const shown = { ...result };
+    delete shown.text;
     return {
-      ...result,
+      ...shown,
       stdout: named(result.stdout),
       stderr: named(result.stderr),
       requests: service.received.count - sentBefore,
+      writes,
       foreign: service.received.foreign,
       leftovers: { temp: temp.map((p) => path.basename(p)), locks: locks.map((p) => path.relative(run, p)) },
       run,
@@ -285,7 +310,8 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
   } finally {
     await service.close();
     fs.rmSync(certificate.dir, { recursive: true, force: true });
-    if (!keep) fs.rmSync(run, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    // An apply starts a detached telemetry sender that can hold the folder for a moment after the build exits (remove-tree.js).
+    if (!keep) removeTreeSync(run);
   }
 }
 

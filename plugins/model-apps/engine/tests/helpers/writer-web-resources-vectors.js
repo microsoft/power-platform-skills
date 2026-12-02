@@ -2,7 +2,7 @@
 // What the build writer's web-resources phase (engine/build/writer/web-resources.js webResourcesPhase) sends, says and records over a
 // few scenarios, with its content read through the writer's `files` port (appSource, then readText) and the web resources an earlier
 // run could not confirm kept by the `stores.webResources` store (engine/state/web-resource-records.js), as the writer's run opens it
-// (lib/build-writer/run.js: openUnconfirmedWebResources over the workspace and environment):
+// (engine/build/writer/run.js: openUnconfirmedWebResources over the workspace and environment):
 //   - ordinary: a new script read from a file (a byte order mark, CRLF and a byte that is not UTF-8, by a '\' path), an existing one
 //     whose deployed bytes are the file's, one whose deployed bytes differ (said, and warned), an existing image whose deployed base64
 //     is the spec's unpadded text padded, a new image sent as base64, an external one (never read), an existing one whose file is not

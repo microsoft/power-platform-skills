@@ -6,7 +6,9 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline } = require('../lib/deployed-baseline.js');
+const { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline, baselineForBuild } = require('../lib/deployed-baseline.js');
+const { chromeByTargetKey } = require('../../engine/features/app/sitemap-merge.js');
+const { recordedContentSha } = require('../lib/content-hash.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const spec = () => ({ solution: { uniqueName: 'S', publisherPrefix: 'new' }, app: { name: 'A', uniqueName: 'new_a' }, pages: [{ key: 'home', name: 'Home', source: { kind: 'tsx', codeFile: 'pages/home.tsx' } }] });
@@ -228,6 +230,41 @@ test('a page the apply did not send keeps the record it had, and without one is 
     const damaged = { ...earlier, pages: earlier.pages.map((p) => (p.key === 'about' ? { ...p, __contentSha: 42 } : p)) };
     writeBaseline(ws, twoPages(), { ...identity, created: { pageSourceShas: { home: sentHome } }, previous: damaged });
     assert.strictEqual(shaOf(readBaseline(ws, { environment: ENV, appUniqueName: 'new_a' }), 'about'), sha256('export default () => "about v2, saved but never sent";'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the build holds only what it reads of a baseline: each reader answers as it does from the whole one, and the next baseline is the same file', () => {
+  const dir = tmp();
+  try {
+    const ws = path.join(dir, '.maker-workspace');
+    fs.mkdirSync(path.join(dir, 'pages'));
+    fs.writeFileSync(path.join(dir, 'pages', 'home.tsx'), 'export default () => null;');
+    const deployed = {
+      ...spec(),
+      appShell: { areas: [{ title: 'Main', groups: [{ title: 'Work', subAreas: [{ page: 'home', title: 'Home', icon: 'home.svg' }, { entity: 'new_project', title: 'Projects' }] }] }] },
+      sampleData: { new_project: Array.from({ length: 50 }, (_, i) => ({ new_name: `P${i}` })) },
+      webResources: [{ name: 'new_script.js', type: 'js', content: '/* long */' }],
+    };
+    writeBaseline(ws, deployed, { appDir: dir, environment: ENV, appUniqueName: 'new_a', created: { pages: { home: 'p-1' } } });
+    const whole = readBaseline(ws, { environment: ENV, appUniqueName: 'new_a' });
+    assert.ok(whole && whole.sampleData && whole.webResources, 'the snapshot itself still records the whole spec');
+    const held = baselineForBuild(whole);
+    assert.deepStrictEqual(Object.keys(held).sort(), ['__deployedIds', 'appShell', 'pages']);
+    assert.strictEqual(held.pages, whole.pages, 'the same objects, not copies');
+    assert.deepStrictEqual([...chromeByTargetKey(held, {})], [...chromeByTargetKey(whole, {})]);
+    assert.ok(chromeByTargetKey(held, {}).size > 0, 'the chrome is found through the recorded page id');
+    assert.strictEqual(recordedContentSha(held, 'home'), recordedContentSha(whole, 'home'));
+    assert.match(recordedContentSha(held, 'home'), /^[0-9a-f]{64}$/);
+    assert.deepStrictEqual(deployedIdsFor(deployed, { previous: held }), deployedIdsFor(deployed, { previous: whole }));
+    // The baseline an apply writes takes from the previous one only its ids and page hashes, so it is the same bytes either way.
+    const next = (previous) => {
+      writeBaseline(ws, deployed, { appDir: dir, environment: ENV, appUniqueName: 'new_a', created: { pageSourceShas: {} }, previous });
+      return fs.readFileSync(baselinePath(ws), 'utf8');
+    };
+    assert.strictEqual(next(held), next(whole));
+    assert.strictEqual(baselineForBuild(null), null, 'no baseline stays none');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

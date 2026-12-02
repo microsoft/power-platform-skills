@@ -15,6 +15,7 @@
     "scripts/lib/managed-bindings.js",
     "scripts/lib/managed-standalone-fence.js",
     "scripts/lib/output-redaction.js",
+    "scripts/lib/plugin-version.js",
     "scripts/lib/process-owner.js",
     "scripts/lib/publication-barrier.js",
     "scripts/lib/rename-retry.js",

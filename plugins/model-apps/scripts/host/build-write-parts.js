@@ -8,7 +8,7 @@
 //              evidenced port (host/node-transport.js `evidencedEngineHttp`) over the socket the host was handed (taken once by
 //              host/injected-socket.js; the process socket, Node's global agent, when none was), the Node clock, entropy, URL
 //              reader and cancel signal, no deadline a clock reaches, the socket's byte limit and reading, the --env check and
-//              the token failure kinds — and the input's shared throttle budget, so this root waits a throttled service out
+//              the token failure kinds, the process's one workflow effect kit's store gates — and the input's shared throttle budget, so this root waits a throttled service out
 //              inside the one budget the command's other clients draw from. The port signs nothing: the run signs each send.
 //   evidence   the adapter's record of each physical attempt, made beside that very port (`covers` answers only for it).
 //   sources    the Dataverse credential (lib/dataverse-auth.js getAuthToken: the process memo, the 401 re-read and the note that
@@ -45,7 +45,9 @@ const { onProcessEnd } = require('./node/exit-cleanup.js');
 const MFC = require('../lib/managed-feature-contract.js');
 const MCT = require('../lib/managed-create-transport.js');
 const MCB = require('../lib/managed-create-batch.js');
-const { apiPath } = require('../lib/workflow-effect-context.js');
+const workflowEffectContext = require('../lib/workflow-effect-context.js');
+
+const { apiPath } = workflowEffectContext;
 
 // The 'engine' credential shape needs a tokens port; this one answers no token, because the write root's run signs each send with
 // the Dataverse source and never asks the port's (as host/teardown-apply.js).
@@ -65,6 +67,13 @@ const MANAGED_CREATE = Object.freeze({
   constituentFault: MCB.constituentFault, readChangesetAnswer: MCB.readChangesetAnswer, MAX_BATCH_PARTS: MCB.MAX_BATCH_PARTS, ROLES: MCB.ROLES,
   notStartedAnswer: MFC.notStartedAnswer, dataverseErrorCode: MFC.dataverseErrorCode,
 });
+
+// The process's ONE workflow effect kit (lib/workflow-effect-context.js), whose store gates the transport's gated sessions are
+// screened with (engine/transport/run-transport.js `effectGates`), so the transport makes no second kit of its own. Its gate maker
+// is looked up at each call on the module, as a test watching it sees each gate made. The library's kit reads a body and a path as
+// the transport's own did for every body and address a build hands it: text, a Buffer, an absolute or relative URL
+// (workflow-effect-kit-once.test.js).
+const EFFECT_GATES = Object.freeze({ createRunWorkflowEffectGate: (options) => workflowEffectContext.createRunWorkflowEffectGate(options) });
 
 const reservesCompat = (input) => {
   const roles = input.roles;
@@ -102,6 +111,7 @@ function writeRootOver(host) {
       reading: SOCKET_READING,
       tokenFailure: (origin) => auth.tokenFailureKind(origin),
       throttle: input.throttle,
+      effectGates: EFFECT_GATES,
     });
     const dataverse = Object.freeze({ audience: 'dataverse', getToken: (origin, options) => auth.getAuthToken(origin, options) });
     const parts = { transport, evidence, sources: Object.freeze({ dataverse }), barrier: publicationBarrier.createPublicationBarrier(), dispatch: DISPATCH, managedCreate: MANAGED_CREATE };

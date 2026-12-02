@@ -256,9 +256,53 @@ function solutionSettings() {
       ['import-missing-package', ['import', '--env', ENV, '--package', 'missing.zip', '--settings', 'missing.json']],
       ['template-no-az', template],
     ]),
-    platform(script, 'fake/template-export-404', template, {}),
+    // The fake's default solution: the export answers a stand-in package whose staging lists no variables and no references, so the
+    // template is written with no entries (the export is answered 200; the 404 is the case below).
+    platform(script, 'fake/template-no-entries', template, {}),
+    platform(script, 'fake/template-export-404', template, { failures: [{ ...DV_FAILURES['404'], pathIncludes: 'ExportSolution', body: { error: { code: '0x80040217', message: 'The solution ContosoCore does not exist.' } } }] }),
     platform(script, 'fake/template-401', template, { failures: [DV_FAILURES['401']] }),
     platform(script, 'fake/template-no-dataverse-token', template, { noDataverseToken: true }),
+    ...solutionSettingsRuns(script, template),
+  ];
+}
+
+// Runs of solution-settings.js that reach the platform and finish: a template from an exported solution and from a package (the package's
+// bytes are what StageSolution is sent, and the file written is pinned by its hash), an import, an import the platform refuses to start
+// then takes, one whose answer is lost, one it fails, and the refusals of the files the run is handed. The import job id is minted at random
+// (randomUUID), so every GUID is replaced in what is printed.
+const SS_STAGE = {
+  variables: [{ schemaName: 'new_Url', defaultValue: 'https://example.org/a' }, { schemaName: 'new_Secret', type: '100000005', defaultValue: '' }],
+  references: [{ logicalName: 'new_Dataverse', connectorId: '/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps' }],
+};
+const SS_SETTINGS = JSON.stringify({
+  EnvironmentVariables: [{ SchemaName: 'new_Url', Value: 'https://fabrikam.example.org/b' }, { SchemaName: 'new_Secret', Value: '' }],
+  ConnectionReferences: [{ LogicalName: 'new_Dataverse', ConnectionId: ID(9), ConnectorId: '/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps' }],
+}, null, 2);
+const SS_GUIDS = [[/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g, '<guid>']];
+const SS_LOCK = { status: 429, code: '0x8004F064', message: 'Cannot start the requested operation [Import] because there is another [Publish] running at this moment. Use Solution History for more details.' };
+const SS_DV = 'contoso.crm.dynamics.com';
+function solutionSettingsRuns(script, template) {
+  const files = (settings = SS_SETTINGS, pkg = 'PK\u0003\u0004 a solution package') => (ctx) => { write(ctx, 'pkg.zip', pkg); write(ctx, 'settings.json', settings); };
+  const run = (id, argv, solution, extra = {}) => platform(script, id, argv, { solution, ...(extra.config || {}) }, { setup: extra.setup || files(), normalize: SS_GUIDS });
+  const fromPackage = ['template', '--package', 'pkg.zip', '--out', 'out/settings.json', '--env', ENV];
+  const imp = ['import', '--env', ENV, '--package', 'pkg.zip', '--settings', 'settings.json'];
+  const old = (ctx) => { files()(ctx); write(ctx, 'out/settings.json', '{"EnvironmentVariables":[]}'); };
+  return [
+    run('fake/template-solution', template, { stage: SS_STAGE }),
+    run('fake/template-package', fromPackage, { stage: SS_STAGE }),
+    run('fake/template-out-exists', template, { stage: SS_STAGE }, { setup: old }),
+    run('fake/template-force', [...template, '--force'], { stage: SS_STAGE }, { setup: old }),
+    run('fake/template-staging-delete-fails', fromPackage, { stage: SS_STAGE, deleteStagingAnswer: { statusCode: 500, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040216', message: 'An unexpected error occurred.' } }) } }),
+    run('fake/template-staging-failed', fromPackage, { stage: { ...SS_STAGE, status: 'Failed', missingDependencies: [{ RequiredComponentSchemaName: 'new_other' }] } }),
+    run('fake/import', imp, { stage: SS_STAGE }),
+    run('fake/import-throttled-then-taken', imp, { stage: SS_STAGE, importRefusals: [SS_LOCK] }, { config: { instantWaits: true } }),
+    run('fake/import-throttled-out', imp, { stage: SS_STAGE, importRefusals: [SS_LOCK, SS_LOCK, SS_LOCK, SS_LOCK, SS_LOCK] }, { config: { instantWaits: true } }),
+    run('fake/import-lost-answer', imp, { stage: SS_STAGE }, { config: { failures: [{ host: SS_DV, pathIncludes: 'ImportSolution', error: 'socket hang up' }] } }),
+    run('fake/import-error', imp, { stage: SS_STAGE }, { config: { failures: [{ host: SS_DV, pathIncludes: 'ImportSolution', status: 400, body: { error: { code: '0x80048060', message: 'The import of new_Url failed.' } } }] } }),
+    run('fake/import-unknown-entry', imp, { stage: SS_STAGE }, { setup: files(JSON.stringify({ EnvironmentVariables: [{ SchemaName: 'new_Missing', Value: 'x1234567' }] })) }),
+    run('fake/import-pac-only-feature', imp, { stage: SS_STAGE }, { setup: files(JSON.stringify({ EnvironmentVariables: [], Workflows: [{ WorkflowId: 'w' }] })) }),
+    run('fake/import-settings-not-json', imp, { stage: SS_STAGE }, { setup: files('{ not json') }),
+    run('fake/import-not-a-zip', imp, { stage: SS_STAGE }, { setup: files(SS_SETTINGS, 'hello') }),
   ];
 }
 

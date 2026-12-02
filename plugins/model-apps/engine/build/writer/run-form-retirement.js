@@ -14,6 +14,7 @@ const { formLayoutKey } = require('../../contract/form-layout-reconcile.js');
 const { boundRunner } = require('../../managed/bound-runner.js');
 const { readSystemFormRootPresence } = require('../../managed/systemform-published.js');
 const { createTablePublication } = require('./publication.js');
+const { managesTables } = require('./when-used.js');
 
 // A default that loads what it forwards to only when it is first called (scripts/lib/sdk-build.js nodeWriterDefaults stableCreates) throws
 // a failure to LOAD it wrapped in a frozen carrier of its own (loadFailure), so the classifying `try` below takes it out and throws it
@@ -191,7 +192,7 @@ function setupFormRetirement(run) {
   // are routed now, a declared view's or chart's when it commits, and each is paid through the managed coverage protocol at
   // the points below where the build would have published it. With no store file nothing is routed, and every request is the
   // one the build always sent.
-  const managedTables = bindingGroups && bindingGroups.store && provision.dataverse
+  const managedTables = bindingGroups && managesTables(bindingGroups.store, provision.dataverse)
     ? managedContract.createManagedTablePublisher({ store: bindingGroups.store, barrier: owed.barrier, client: provision.dataverse, halt: managedStop, settle: opts.publicationSettle }, ...(ops === undefined ? [] : [{ publication: ops.publication, workspaces: bound && bound.workspaces, provision, barrier: opts.publicationBarrier }]))
     : null;
   run.managedTables = managedTables;

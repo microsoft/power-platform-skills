@@ -28,9 +28,12 @@
 //              feature refuses it by name whatever the value is).
 // `detectFeatures` never throws and never coerces: it runs before validation, on whatever the caller sent.
 
-const { isDeclaredView } = require('./view-reconcile.js');
-const { isDeclaredChart } = require('./chart-reconcile.js');
-const { isManagedEntity } = require('./command-reconcile.js');
+// The three reconcile contracts are asked only when a spec is looked at (detectFeatures). Every engine loads this module for the
+// feature list, so they load at that first look: an engine that runs only no-spec operations never loads them (~70 KiB of code).
+const { lazyFunctions } = require('../support/lazy-functions.js');
+const { isDeclaredView } = lazyFunctions(() => require('./view-reconcile.js'));
+const { isDeclaredChart } = lazyFunctions(() => require('./chart-reconcile.js'));
+const { isManagedEntity } = lazyFunctions(() => require('./command-reconcile.js'));
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);

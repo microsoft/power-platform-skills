@@ -57,7 +57,8 @@ function applyRolesWrite(stored, opts) {
 function seedForm(id, created) { return { id, tabs: [{ columns: [{ sections: [{ name: 'section_general', columns: 1, rows: [] }] }] }], bag: { a: [], c: created ? [newFormDisplayConditions()] : [] } }; }
 
 // `dashboardGuids`: a dashboard takes a GUID, as a real one does, for a build whose dashboard create goes through the gate (helpers/gated-dashboards.js).
-function makeSimpleMockSdk({ dashboardGuids = false } = {}) {
+// `guids`: every artifact the mock creates gets a GUID id, as the environment's do (the app theme reads the app's id as one).
+function makeSimpleMockSdk({ dashboardGuids = false, guids = false } = {}) {
   const calls = [];
   let idc = 0;
   const store = {};
@@ -91,7 +92,7 @@ function makeSimpleMockSdk({ dashboardGuids = false } = {}) {
     enrichDefaultViews: async (logical, cols, opts) => { calls.push(['enrichDefaultViews', logical, cols, opts]); return { updated: [`defview-${logical}`] }; },
     createArtifact: (t, def) => {
       calls.push(['createArtifact', t]);
-      const id = t === 'dashboard' && dashboardGuids ? `dd000000-0000-4000-8000-${String(++idc).padStart(12, '0')}` : `${t}-${++idc}`;
+      const id = (t === 'dashboard' && dashboardGuids) || guids ? `dd000000-0000-4000-8000-${String(++idc).padStart(12, '0')}` : `${t}-${++idc}`;
       const art = t === 'form' ? Object.assign(seedForm(id, true), { name: def.name, entityLogicalName: def.entityLogicalName, formType: def.formType, status: def.status })
         : t === 'dashboard' ? Object.assign({ id, components: [] }, def) : Object.assign({ id }, def);
       art.id = id; store[`${t}:${id}`] = art;
