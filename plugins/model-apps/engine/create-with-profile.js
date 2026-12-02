@@ -571,7 +571,7 @@ function createEngineWithProfile(ports, profile, options) {
    * @param {{ op: string, input: object }} request
    * @param {{ onWarning?: (message: string) => void, enabledKinds?: string[] }} [hooks]
    */
-  async function runRequest(request, hooks) {
+  async function run(request, hooks) {
     let opId = null;
     const evidence = { published: () => null, fault: () => null };
     try {
@@ -590,9 +590,10 @@ function createEngineWithProfile(ports, profile, options) {
     }
   }
 
-  // run's own frame ends as the call returns: a default parameter keeps the argument as it was given, so an async run would hold the
-  // request — and the snapshot it is adopted as — for as long as the operation runs.
-  return Object.freeze({ describe, run: (request, hooks = {}) => runRequest(request, hooks) });
+  // The returned run's own frame ends as the call returns: a default parameter keeps the argument as it was given, so an async run with
+  // one would hold the request — and the snapshot it is adopted as — for as long as the operation runs. The async one keeps the name
+  // run, which is the frame stack-derived provenance records.
+  return Object.freeze({ describe, run: (request, hooks = {}) => run(request, hooks) });
 }
 
 module.exports = { createEngineWithProfile, projectFailure, CAPABILITIES, KNOWN };
