@@ -122,7 +122,8 @@ function killTree(child) {
  * @param {string} scenarios the scenario module's file
  * @param {string} name
  * @param {string} start the scenario's starting folder (made once, copied to each run's)
- * @param {{ root: string, reuse?: string }} options `reuse`: restart in a run whose child exited
+ * @param {{ root: string, reuse?: string, execArgv?: string[] }} options `reuse`: restart in a run whose child exited;
+ *   `execArgv`: Node's own arguments for the child, in place of the scenario's
  */
 async function runOn(scenarios, name, start, options) {
   const scenario = require(scenarios).scenarios[name];
@@ -148,15 +149,16 @@ async function runOn(scenarios, name, start, options) {
   };
   const failure = (what, detail = '') => new Error(`${name} on the engine route: ${what}${detail ? `\n${detail}` : ''}`);
   // Its own process group off Windows, so the run limit can end the whole tree (killTree).
-  // A scenario's `execArgv` (a smaller heap, --max-old-space-size) goes to Node ahead of the child's script.
-  const child = spawn(process.execPath, [...(scenario.execArgv || []), CHILD, configFile, '--', ...scenario.argv], {
+  // A scenario's `execArgv` (a smaller heap, --max-old-space-size) goes to Node ahead of the child's script; the caller's
+  // (`options.execArgv`) replaces it, so one scenario can run under two heaps with the same name and so the same seed.
+  const child = spawn(process.execPath, [...(options.execArgv || scenario.execArgv || []), CHILD, configFile, '--', ...scenario.argv], {
     cwd: path.join(run, 'app'), env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32',
   });
   const stdout = [];
   const stderr = [];
   child.stdout.on('data', (b) => stdout.push(b));
   child.stderr.on('data', (b) => stderr.push(b));
-  // A scenario may name a longer limit of its own (`runLimitMs`) when its run is slow by design (teardown-entry-scenarios.js says why).
+  // A scenario may name a longer limit of its own (`runLimitMs`) when its run is slow by design (teardown-row-heavy-scenarios.js says why).
   const limit = scenario.runLimitMs || RUN_LIMIT_MS;
   let killed = false;
   const timer = setTimeout(() => { killed = true; killTree(child); }, limit);
