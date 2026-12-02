@@ -16,7 +16,7 @@ const assert = require('node:assert/strict');
 const { createEngine, CAPABILITIES, CODES } = require('../index.js');
 const { OPERATIONS } = require('../operations/registry.js');
 const PROFILES = require('../profiles/index.js');
-const { createNodeUrl } = require('../../scripts/host/node/url.js');
+const { SERVICES } = require('./helpers/node-url-facts.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const PAGE = '0f8fad5b-d9cb-469f-a165-70867728950e';
@@ -79,7 +79,7 @@ function memoryHost(profile) {
       return () => { throw new Error(`memory host: ${name}.${key} ends the run`); };
     },
   });
-  const members = { profile, url: createNodeUrl(), pluginVersion: '1.0.0' };
+  const members = { profile, url: SERVICES.url, pluginVersion: '1.0.0' };
   for (const name of ['legacy', ...CAPABILITIES]) members[name] = port(name);
   return { members, trail };
 }
