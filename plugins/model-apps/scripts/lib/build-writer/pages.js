@@ -10,7 +10,7 @@ const { requireSuccessfulPush, reportPartialPush } = require('../../../engine/fe
 const { makeGenpageSdk } = require('../genpage-sdk.js');
 const { unescapePacName, holdsWhatWasSent, describeDivergence } = require('../../../engine/features/app/genpage-sdk.js');
 const { hasFormPageEmbeds } = require('../../../engine/contract/form-page-embeds.js');
-const { runFormPageEmbeds } = require('../form-page-embeds.js');
+const { runFormPageEmbeds } = require('../../../engine/features/app/form-page-embeds.js');
 const { typescriptProviderOptions } = require('../../../engine/features/pages/typescript-provider.js');
 const { manifestResourceName, reconcilePageIds } = require('../../../engine/features/pages/manifest.js');
 // MEMBERSHIP authority (the app's live sitemap) + the cross-app shared-page scan. fetchSitemap is

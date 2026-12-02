@@ -18,19 +18,19 @@
 // The plan runs after the pages phase has created the pages, because an embed names a page by its id. Ownership of the PAGE stays with
 // the page's own create receipt; an embed is a reference to it, which is why deleting an embedded page is refused (page-reference-guard.js).
 // A result names keys, ids and codes only — never a value, a token or a raw error.
-const { sha256Hex: sha256 } = require('../../engine/support/sha256.js');
-const { stableStringify } = require('../../engine/contract/phase-diff.js');
-const { isPlainJson } = require('../../engine/features/pages/content.js');
-const { rowOccupancy, fitsGrid } = require('../../engine/contract/form-occupancy.js');
+const { sha256Hex: sha256 } = require('../../support/sha256.js');
+const { stableStringify } = require('../../contract/phase-diff.js');
+const { isPlainJson } = require('../pages/content.js');
+const { rowOccupancy, fitsGrid } = require('../../contract/form-occupancy.js');
 // Which forms embed which page, and whether a run's phases leave an embed out, are read from the App Spec alone: the engine's half,
 // re-exported below unchanged. The plan, the write, the halt and the FormXML check stay here.
 const {
   EMBED_KEYS, PLACEMENTS, lower, isText, isObject, sitemapPageRefs, validateFormPageEmbeds,
   OPERATION_KIND, hasFormPageEmbeds, pagesPhaseMissingForEmbeds, formEmbedsOfPage,
-} = require('../../engine/contract/form-page-embeds.js');
+} = require('../../contract/form-page-embeds.js');
 // The engine's app-spec.js is asked lazily, as the library's was (its spec gate calls validateFormPageEmbeds, which was then a cycle):
 // the modules load in the order they always did.
-const appSpec = () => require('../../engine/contract/app-spec.js');
+const appSpec = () => require('../../contract/app-spec.js');
 
 // Every cell of a form artifact (tabs[].columns[].sections[].rows[].cells[]) with its JSON pointer.
 function* cellsOf(artifact) {
@@ -287,7 +287,7 @@ async function applyFormPageEmbeds(plan, ctx) {
     try {
       const pushed = await level(0);
       if (!sent.pushed) continue;
-      const { requireSuccessfulPush } = require('../../engine/managed/push-outcome.js');
+      const { requireSuccessfulPush } = require('../../managed/push-outcome.js');
       requireSuccessfulPush(pushed, `form ${ops[0].target.formKey} page embeds`, ctx.warn);
     } catch (error) {
       for (const op of [...updates, ...adds]) result.unknown.push({ key: op.key, kind: op.kind, reason: 'form-push-failed' });
@@ -328,8 +328,8 @@ function withEmbeds(error, result) {
 function requireEmbedsApplied(result, phase = 'pages') {
   const missing = [...((result && result.refused) || []).map((r) => ({ ...r, outcome: 'refused' })), ...((result && result.unknown) || []).map((u) => ({ ...u, outcome: 'unknown' }))];
   if (!missing.length) return result;
-  const { BuildHalt } = require('../../engine/transport/halt.js');
-  const { RETRY } = require('../../engine/transport/retry-policy.js');
+  const { BuildHalt } = require('../../transport/halt.js');
+  const { RETRY } = require('../../transport/retry-policy.js');
   const words = missing.map((m) => `${m.key} (${m.outcome}: ${m.reason})`).join(', ');
   const halt = new BuildHalt(`the generative pages requested on forms were not all embedded: ${words}`, { phase, code: 'form-page-embeds-incomplete', recoverable: false, retry: RETRY.NEVER });
   halt.notApplied = missing.map(({ key, kind, reason, outcome }) => ({ key, kind, reason, outcome }));
@@ -351,8 +351,8 @@ function pageIdFrom(keyToId, ref) {
 function requirePagesPhaseForEmbeds(spec, phases) {
   const missing = pagesPhaseMissingForEmbeds(spec, phases);
   if (!missing) return undefined;
-  const { BuildHalt } = require('../../engine/transport/halt.js');
-  const { RETRY } = require('../../engine/transport/retry-policy.js');
+  const { BuildHalt } = require('../../transport/halt.js');
+  const { RETRY } = require('../../transport/retry-policy.js');
   const halt = new BuildHalt(`${missing.why}. The build stopped before writing anything; run it with the pages phase (a full build).`,
     { phase: 'preflight', code: 'form-page-embeds-incomplete', recoverable: false, retry: RETRY.NEVER });
   halt.notApplied = missing.notApplied;
@@ -425,9 +425,9 @@ const sdkLineEnds = (xml) => xml.replace(/\r[\n\u0085]/g, '\n').replace(/[\r\u00
 function verifyFormPageEmbed(written, embed, pageId) {
   const formxml = typeof written === 'string' ? sdkLineEnds(written) : written;
   // Lazy for the same reason as appSpec(): page-reference-guard.js and sitemap-pages.js reach app-spec.js, which requires this file.
-  const { readXmlElements } = require('../../engine/codec/strict-xml.js');
-  const { elementText } = require('../../engine/features/forms/page-reference-guard.js');
-  const { decodeXmlEntities } = require('../../engine/features/app/sitemap-pages.js');
+  const { readXmlElements } = require('../../codec/strict-xml.js');
+  const { elementText } = require('../forms/page-reference-guard.js');
+  const { decodeXmlEntities } = require('./sitemap-pages.js');
   const want = idIn(pageId);
   const read = typeof formxml === 'string' && formxml ? readXmlElements(formxml, (name) => EMBED_XML.has(name), { spans: true }) : { ok: false };
   if (!want || !read.ok) return { ok: false, reason: 'form-xml-unreadable' };

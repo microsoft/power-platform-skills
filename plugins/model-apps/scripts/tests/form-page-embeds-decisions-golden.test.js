@@ -9,7 +9,7 @@ const GOLDEN = require('./fixtures/form-page-embeds-decisions.golden.json');
 const { formPageEmbedsTranscript } = require('../../engine/tests/helpers/form-page-embeds-cases.js');
 
 test('form page embeds: validate, plan, apply, step, phase rule and FormXML check answer exactly as recorded', async () => {
-  const transcript = await formPageEmbedsTranscript(require('../lib/form-page-embeds.js'));
+  const transcript = await formPageEmbedsTranscript(require('../../engine/features/app/form-page-embeds.js'));
   for (const part of Object.keys(GOLDEN)) assert.deepStrictEqual(transcript[part], GOLDEN[part], part);
   assert.deepStrictEqual(Object.keys(transcript), Object.keys(GOLDEN));
 });
