@@ -44,9 +44,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-// The name a case-insensitive filesystem stores: NFC first, so a precomposed and a decomposed spelling
-// of one name are one identity too.
-const identityOf = (name) => name.normalize('NFC').toLowerCase();
+// The lexical half of the rule, and the identity a case-insensitive filesystem stores a name under, are the engine's plain
+// JavaScript (the page plan runs them without a disk); this module adds the checks that read one.
+const { pageTargetProblems, identityOf } = require('../../engine/features/pages/page-file-rules.js');
 
 // "Nothing there" is only ever ENOENT, or ENOTDIR (a parent is a file, so nothing can be below it). Any
 // other error — EACCES, EPERM, EIO — is not an answer: it propagates, and the file is refused as
@@ -56,35 +56,6 @@ const isAbsent = (e) => !!e && (e.code === 'ENOENT' || e.code === 'ENOTDIR');
 function entryAt(p) {
   try { return fs.lstatSync(p); } catch (e) { if (isAbsent(e)) return null; throw e; }
 }
-
-// Windows cannot store these as a file or folder name — a device name (with any extension), a reserved
-// character, or a trailing dot or space — and `:` is worse than refused: `page:alt.tsx` writes an NTFS
-// alternate data stream `alt.tsx` on a file `page`, so the page lands where no one looks. Checked on
-// every platform, for the same reason as backslashes: one plan must mean the same files everywhere.
-// See: https://learn.microsoft.com/windows/win32/fileio/naming-a-file#naming-conventions
-const WINDOWS_DEVICE = /^(?:con|prn|aux|nul|com[0-9\u00b9\u00b2\u00b3]|lpt[0-9\u00b9\u00b2\u00b3])(?:\..*)?$/i;
-// [what the segment has, why that is refused], or null.
-function unportableSegment(segment) {
-  const unstorable = 'which Windows cannot store as a file name';
-  if (/[<>:"|?*\u0000-\u001f]/.test(segment)) return ['a character Windows reserves', unstorable];
-  if (/[. ]$/.test(segment)) return ['a trailing dot or space', unstorable];
-  if (WINDOWS_DEVICE.test(segment)) return ['a Windows device name', unstorable];
-  // An 8.3 short-name form. On a drive that keeps short names (the system drive, by default)
-  // `REPORT~1.TSX` can BE `report-dashboard-a.tsx`, so two planned pages would be one file — and whether
-  // they are depends on which was written first. No page name needs one. Windows stores the name fine;
-  // the problem is what it can refer to.
-  if (/~\d/.test(segment)) return ['a Windows short-name form (`~1`)', 'which on Windows can be the short name of another file'];
-  return null;
-}
-
-// A character of a page file name that a shell leaves alone. The skill's commands put page paths in double
-// quotes (`--file "<working-dir>/<file>"`) and some in none (`--code-file <working-dir>/<file>.tsx`), and the
-// orchestrator substitutes the name as text: `$(Join-Path .. outside).tsx` passed every other rule, and
-// PowerShell expanded it inside the quotes, so the dispatch stamp was written outside the working directory; a
-// `;` or a space in an unquoted argument ends it, and the rest runs as another command. A page name needs none of
-// that, so only letters and digits (any script, with their combining marks), `.`, `-` and `_` are accepted.
-// PowerShell also reads the typographic quotes and dashes as syntax; they are punctuation, not letters.
-const SHELL_SAFE = /[\p{L}\p{N}\p{M}._-]/u;
 
 // The first component on the way to a target — a folder or the file itself — that is ALREADY on disk
 // under another spelling of the same name (case, or Unicode normalization), as its relative path, or
@@ -125,8 +96,6 @@ function differentlySpelledOnDisk(root, segments, listings) {
  * @returns {{ file: string, code: string, message: string }[]}
  */
 function pageFileProblems(files, opts = {}) {
-  const problems = [];
-  const add = (file, code, message) => problems.push({ file, code, message });
   const root = opts.workingDir ? path.resolve(opts.workingDir) : null;
   let rootReal = null;
   let rootError = null;
@@ -148,13 +117,12 @@ function pageFileProblems(files, opts = {}) {
       try { rootReal = fs.realpathSync.native(root); } catch (e) { rootError = e; }
     }
   }
-  const seen = new Map();
   // The same file reached under two names — through a link or junction INSIDE the working directory
   // (`alias -> sub` makes `alias/a.tsx` and `sub/a.tsx` one file) — keyed by where it really resolves.
   const seenReal = new Map();
   const listings = new Map();
-  // The checks that read the disk. Returns true when it added a problem.
-  const onDisk = (file) => {
+  // The checks that read the disk. Reports through the rule's `add`; returns true when it added a problem.
+  const onDisk = (file, add) => {
     const target = path.resolve(root, file);
     const at = entryAt(target);
     if (at && at.isSymbolicLink()) {
@@ -206,73 +174,34 @@ function pageFileProblems(files, opts = {}) {
     seenReal.set(resolved, file);
     return false;
   };
-  const check = (raw, written) => {
-    const file = String(raw == null ? '' : raw).trim();
-    if (!file) { add(file, 'empty', 'a page has an empty file name'); return; }
-    if (path.win32.isAbsolute(file) || path.posix.isAbsolute(file) || /^[A-Za-z]:/.test(file)) {
-      // `C:page.tsx` is DRIVE-relative, not absolute to path.win32.isAbsolute, yet on Windows it
-      // resolves against that drive's current directory — anywhere on the machine.
-      add(file, 'absolute', `"${file}" is an absolute path; page files are relative to the working directory`);
-      return;
-    }
-    if (file.includes('\\')) {
-      add(file, 'backslash', `"${file}" uses a backslash separator; use forward-slash relative paths only`);
-      return;
-    }
-    // Only `..` can climb out; a lone `.` segment (`./overview.tsx`) cannot, and refusing it would force
-    // a full re-plan over a harmless spelling. Its identity is normalized below, so `./a.tsx` and
-    // `a.tsx` still collide.
-    if (file.split('/').some((segment) => segment === '..')) {
-      add(file, 'traversal', `"${file}" contains a ".." traversal segment`);
-      return;
-    }
-    if (written) {
-      for (const segment of file.split('/')) {
-        const why = segment && segment !== '.' ? unportableSegment(segment) : null;
-        if (why) {
-          add(file, 'unportable', `"${file}" has ${why[0]} in "${segment}", ${why[1]}`);
-          return;
-        }
-      }
-      for (const segment of file.split('/')) {
-        const ch = segment && segment !== '.' ? [...segment].find((c) => !SHELL_SAFE.test(c)) : undefined;
-        if (ch !== undefined) {
-          add(file, 'shell', `"${file}" has ${ch === ' ' ? 'a space' : `"${ch}"`} in "${segment}", which a shell command line would expand or split on; page file names use letters, digits, ".", "-" and "_" only`);
-          return;
-        }
-      }
-      if (!/[^/]\.tsx$/i.test(file)) {
-        add(file, 'extension', `"${file}" is not a .tsx page file; the plan's File column names pages only`);
-        return;
-      }
+  // The checks that read the disk, handed to the one lexical rule (engine/features/pages/page-file-rules.js), which runs them where
+  // they always ran: after a written name's lexical checks, before the collision check of the plan's own names, and after a built
+  // name's collision check. Without a working directory there are none, and only the lexical checks run.
+  const disk = root ? {
+    written: (file, add) => {
       if (rootError) {
         add(file, 'unresolvable', `"${file}" cannot be checked: the working directory cannot be resolved (${rootError.code || rootError.message})`);
-        return;
+        return true;
       }
       if (rootLink) {
         add(file, 'link', `"${file}" would be written through the working directory, which is itself a symbolic link or junction; pass the directory it points to`);
-        return;
+        return true;
       }
       if (rootReal) {
         try {
-          if (onDisk(file)) return;
+          if (onDisk(file, add)) return true;
         } catch (e) {
           add(file, 'unresolvable', `"${file}" cannot be checked on disk (${(e && e.code) || e}); fix its folder's permissions or pick another name`);
-          return;
+          return true;
         }
       }
-    }
-    const identity = identityOf(path.posix.normalize(file));
-    const prior = seen.get(identity);
-    if (prior !== undefined) {
-      add(file, 'collision', `"${prior}" and "${file}" collide on a case-insensitive filesystem`);
-      return;
-    }
-    seen.set(identity, file);
+      return false;
+    },
     // A built page is not refused for its disk state — no worker writes it — but it is still a file a new
     // page must not reach through a link or junction: `alias/a.tsx`, with `alias -> sub`, IS `sub/a.tsx`,
     // and without its real path on record a worker writing `sub/a.tsx` overwrote the built page.
-    if (!written && rootReal && !rootError) {
+    built: (file) => {
+      if (!rootReal || rootError) return;
       try {
         const target = path.resolve(root, file);
         let probe = target;
@@ -280,11 +209,9 @@ function pageFileProblems(files, opts = {}) {
         const resolved = identityOf(path.join(fs.realpathSync.native(probe), path.relative(probe, target)));
         if (!seenReal.has(resolved)) seenReal.set(resolved, file);
       } catch { /* unresolvable: it simply cannot be matched through a link */ }
-    }
-  };
-  for (const raw of opts.built || []) check(raw, false);
-  for (const raw of files || []) check(raw, true);
-  return problems;
+    },
+  } : null;
+  return pageTargetProblems(files, opts, disk);
 }
 
 /**
