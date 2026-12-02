@@ -428,7 +428,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // The hookup factory is the host's (engine/ports/writer.js WRITER_DEFAULTS configuration): on Node the facade's forwarder looks the
   // context up and, inside the factory, the not-found code and the protected maker.
   const facadeText = fs.readFileSync(path.join(SCRIPTS, 'lib', 'sdk-build.js'), 'utf8').replace(/\r\n/g, '\n');
-  assert.match(facadeText, /\n {4}protectedConfigurationFor: \(\.\.\.args\) => require\('\.\/managed-create-context\.js'\)\.protectedConfigurationFor\(\.\.\.args, \(\) => \{ const \{ NOT_FOUND_CODE \} = require\('\.\/configuration-create-bindings\.js'\); const \{ createProtectedConfiguration \} = require\('\.\/configuration-protected\.js'\); return /);
+  assert.match(facadeText, /\n {4}protectedConfigurationFor: \(\.\.\.args\) => require\('\.\/managed-create-context\.js'\)\.protectedConfigurationFor\(\.\.\.args, \(\) => \{ const notFoundCode = require\('\.\/configuration-create-bindings\.js'\)\.NOT_FOUND_CODE; const \{ createProtectedConfiguration \} = require\('\.\/configuration-protected\.js'\); return /);
   // The latch lives as long as the invocation: the entry makes it once per engine pair (and once for the ambient entry), and no part keeps one.
   assert.match(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'build', 'entry-pair.js'), 'utf8'), /^const createInvocation = \(\) => Object\.freeze\(\{ protectedHookups: new WeakMap\(\), spentAcks: new WeakSet\(\) \}\);/m);
   assert.equal(engine.match(/^const \w+ = new Weak(?:Map|Set)\(/gm), null, 'no writer module keeps a latch of its own (the hookups, the spent acknowledgments, the settled ledgers)');

@@ -47,9 +47,14 @@ const spec = Object.freeze({
 
 // Makers that answer an object of their own, one per member of the contract in its shape (helpers/writer-defaults-of.js), so what a
 // part would make through the copy can be told from anything else; the barrier is a real one, which every apply uses.
+// The solution's provisioner is the composition's own too, so an apply reaches its first request; called with no argument (as
+// assertMakes calls each member) it answers its own object, like every other maker here.
 function makers() {
   const made = { ...madeFor(WRITER_DEFAULTS), publicationBarrier: sdkBuild.nodeWriterDefaults.publicationBarrier() };
-  return { made, defaults: defaultsFor(WRITER_DEFAULTS, made) };
+  const defaults = defaultsFor(WRITER_DEFAULTS, made);
+  const { provisionSolution } = sdkBuild.nodeWriterDefaults.provisioning;
+  const provisioning = Object.freeze({ provisionSolution: (...args) => (args.length === 0 ? made.provisioning.provisionSolution : provisionSolution(...args)) });
+  return { made, defaults: Object.freeze({ ...defaults, provisioning }) };
 }
 
 test('every attempt hands the parts the default makers its entry took: one frozen copy, on `run` and in the call inputs', async () => {

@@ -3,10 +3,11 @@
 // the managed stop. Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
 const { authorizeFlag } = require('../../../engine/contract/cli-failure.js');
-const { RESET_WORKSPACE } = require('../entity-provision.js');
+const { RESET_WORKSPACE } = require('../../../engine/features/tables/entity-provision.js');
 const { RETRY, isFreshTableReadLag, freshTableLagAnswer } = require('../../../engine/transport/retry-policy.js');
 const { createFeatureSettlement, refusal: featureRefusal, isAuthorized, approvalKey } = require('../../../engine/contract/declared-reconcile.js');
-const { createPassthroughCreates } = require('../creates-passthrough.js');
+const { createPassthroughCreates } = require('../../../engine/managed/creates-passthrough.js');
+const { bindWorkflowPort } = require('../../../engine/features/process-flows/workflow-drive.js');
 const { captionSharingNoteOf, attachFormCaptionSharing } = require('../../../engine/managed/form-caption-sharing.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
@@ -84,7 +85,8 @@ function setupFeatureState(run) {
   // caller brings none): fresh ids for this call, execute exactly once, nothing kept between calls. That port answers 'created'
   // whenever execute returned, but a declared artifact's execute answers the checked push ({ outcome: 'saved'|'refused'|'unknown',
   // code }, pushChecked), so a 'created' is read through that answer: only a saved push made the row.
-  const basePort = opts.creates || createPassthroughCreates();
+  // Its fresh ids are the writer's entropy port's (on Node crypto.randomUUID, looked up when called, as the library binding's default).
+  const basePort = opts.creates || createPassthroughCreates({ newId: run.ports.entropy.uuid });
   const createPort = {
     async run(request, execute) {
       let checked;
@@ -202,7 +204,7 @@ function setupFeatureState(run) {
   if ((ops ? ops.workflow : opts.workflowEffectGate) && workflowStore
     && ((spec.businessRules || []).some(isDeclaredRuleOn) || (spec.businessProcessFlows || []).some(isDeclaredBpfOn)
       || (workflowStore.snapshot().envelope.workflowEffects || []).length > 0)) {
-    if (ops) require('../workflow-drive.js').bindWorkflowPort(ops.workflow); else opts.workflowEffectGate.bind(workflowStore);
+    if (ops) bindWorkflowPort(ops.workflow); else opts.workflowEffectGate.bind(workflowStore);
   }
   // Protected configuration's deferred managed-create gate (lib/managed-create-transport.js), made only while protected configuration is
   // in play (protectedConfigurationInPlay) and installed on the shared HTTP client with the workflow gate. It is bound here, once, to the

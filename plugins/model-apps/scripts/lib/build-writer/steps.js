@@ -3,7 +3,7 @@
 // does anything. Moved from lib/sdk-build.js unchanged.
 
 const { formOrderSpecOf } = require('../../../engine/contract/form-order.js');
-const { makeEntitySetResolver, provisionSolution } = require('../entity-provision.js');
+const { makeEntitySetResolver } = require('../../../engine/features/tables/entity-provision.js');
 const { specOptsIntoAi } = require('../../../engine/contract/ai-app-settings.js');
 // The configuration kinds (environment variables, connection references, Custom APIs, duplicate rules) and the solution's version:
 // the helper plans, applies and reads them back; the runtime closes over what only the build has (its create port, BuildHalt and
@@ -17,20 +17,11 @@ const { webResourcesPhase } = require('../../../engine/build/writer/web-resource
 const { defaultViewEnrichmentPhase, quickFindPhase, recoverUndeclaredViewsAndCharts, viewsPhase } = require('../../../engine/build/writer/views.js');
 const { chartsPhase } = require('../../../engine/build/writer/charts.js');
 const { formsPhase } = require('../../../engine/build/writer/forms.js');
-// Required for its place in the load order only (as genpage-sdk.js below): the library binding of the declared form's reconcile, which
-// the forms part loaded while it was a library module (lib/sdk-build.js, where the other settlement bindings are loaded, says why). When
-// this file moves to the engine, this line moves to lib/sdk-build.js.
-require('../form-layout-reconcile.js');
 const { businessRulesPhase } = require('../../../engine/build/writer/business-rules.js');
 const { businessProcessFlowsPhase } = require('../../../engine/build/writer/business-process-flows.js');
 const { commandsPhase } = require('../../../engine/build/writer/commands.js');
 const { dashboardsPhase } = require('../../../engine/build/writer/dashboards.js');
 const { appShellPhase } = require('../../../engine/build/writer/app-shell.js');
-// Required for its place in the load order only: the page backend's module (lib/genpage-sdk.js, whose makeGenpageSdk is the
-// composition's genpageSdk maker: lib/sdk-build.js nodeWriterDefaults) was loaded by the pages part while that part was a library
-// module. The engine's pages part loads no Node module, so the command loads it here, as the pages part is loaded, and keeps the order
-// it loaded its modules in before (sdk-build-entry.test.js). When this file moves to the engine, this line moves to lib/sdk-build.js.
-require('../genpage-sdk.js');
 const { pagesPhase } = require('../../../engine/build/writer/pages.js');
 const { appHeaderNavigationRefreshPhase, appNewLookPhase } = require('../../../engine/build/writer/app-settings.js');
 const { aiFeaturesPhase } = require('../../../engine/build/writer/ai-features.js');
@@ -102,7 +93,8 @@ async function driveBuildSteps(steps, callInputs, attemptState) {
 function solutionStep(callInputs, attemptState) {
   const { sdk, provision, has } = callInputs;
   const { sol, runner } = attemptState;
-  if (has('solution')) return provisionSolution({ sdk, provision, runner, solution: sol });
+  // The provisioner is the host's (engine/ports/writer.js WRITER_DEFAULTS provisioning), read only when the step does work.
+  if (has('solution')) return callInputs.defaults.provisioning.provisionSolution({ sdk, provision, runner, solution: sol });
   return undefined;
 }
 

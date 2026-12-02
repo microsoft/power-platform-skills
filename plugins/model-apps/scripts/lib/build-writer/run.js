@@ -4,7 +4,7 @@
 
 const { PHASES } = require('../../../engine/support/stages.js');
 const { bindingReads } = require('../../../engine/features/pages/page-binding-targets.js');
-const { makeRunner, reportPartialPush, checkLocalizedLabelLanguages } = require('../entity-provision.js');
+const { makeRunner, reportPartialPush, checkLocalizedLabelLanguages } = require('../../../engine/features/tables/entity-provision.js');
 const { requirePagesPhaseForEmbeds } = require('../../../engine/features/app/form-page-embeds.js');
 const {
   AI_APP_SETTING,
@@ -15,20 +15,17 @@ const {
   sameSettingValue,
   proofBudget,
 } = require('../../../engine/contract/ai-app-settings.js');
-const { resolveAppModuleId, proveAppOverride } = require('../ai-app-settings.js');
+const { resolveAppModuleId, proveAppOverride } = require('../../../engine/features/app/ai-app-settings.js');
 const { noteAppPublishLock } = require('../../../engine/features/app/app-publication-policy.js');
 const { RETRY, refusal } = require('../../../engine/transport/retry-policy.js');
-const { describeWithheld } = require('../publication-barrier.js');
+const { describeWithheld } = require('../../../engine/support/publication-withheld-text.js');
 const { createFeatureSettlement, refusal: featureRefusal } = require('../../../engine/contract/declared-reconcile.js');
-const { createCommandStateRun } = require('../command-state-run.js');
+const { createCommandStateRun } = require('../../../engine/features/commands/command-state-run.js');
 // The configuration kinds (environment variables, connection references, Custom APIs, duplicate rules) and the solution's version:
 // the helper plans, applies and reads them back; the runtime closes over what only the build has (its create port, BuildHalt and
 // retry policy, the --authorize keys) so this file calls three methods and keeps no configuration state of its own.
 const { usesConfiguration } = require('../../../engine/contract/configuration-artifacts.js');
-// Required for its place in the load order only: the configuration runtime and its sweep are the composition's now (lib/sdk-build.js
-// nodeWriterDefaults configuration), taken as the writer loads, as this module took them.
-require('../configuration-build.js');
-const { dashboardKey: declaredDashboardKey } = require('../dashboard-reconcile.js');
+const { dashboardKey: declaredDashboardKey } = require('../../../engine/contract/dashboard-reconcile.js');
 const { readSystemFormRootPresence } = require('../../../engine/managed/systemform-published.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
@@ -122,7 +119,9 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     // neither module and sends nothing more.
     let preview;
     if (opts.previewPush === true && canProbe) {
-      const { runPushPreview, previewItemsFromPlan } = require('../push-preview.js');
+      // Over the writer's scratch folder and maker SDK ports (on Node the ones lib/push-preview.js hands the same core).
+      const { createPushPreview, previewItemsFromPlan } = require('../../../engine/build/push-preview.js');
+      const { runPushPreview } = createPushPreview({ scratch: run.ports.scratch, loadMakerSdk: run.ports.makerSdk.load });
       const { findingOf } = require('../../../engine/support/readonly-operations.js');
       // A preview failure never fails the dry run: it is reported, and the plan stands. It is reported by its code,
       // HTTP status and fixed words only — a service's or the SDK's own text can quote a record value.
@@ -299,7 +298,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     Object.defineProperty(halt, 'stopsServiceWrites', { value: true, enumerable: false, configurable: true });
     throw halt;
   }
-  const storedUncertain = managedTables ? managedTables.routeStored() : null, pubRecovery = storedUncertain && PHASES.slice(PHASES.indexOf('views')).some(has) ? await require('../view-publication-recovery.js').visit({ store: bindingGroups.store, barrier: owed.barrier, client: provision.dataverse, units: storedUncertain, publisher: managedTables }) : null;
+  const storedUncertain = managedTables ? managedTables.routeStored() : null, pubRecovery = storedUncertain && PHASES.slice(PHASES.indexOf('views')).some(has) ? await defaults.viewRecovery()({ store: bindingGroups.store, barrier: owed.barrier, client: provision.dataverse, units: storedUncertain, publisher: managedTables }) : null;
   run.pubRecovery = pubRecovery;
   const isRouted = (logical) => !!managedTables && managedTables.routed(logical);
   run.isRouted = isRouted;
@@ -336,7 +335,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   // commandStates (lib/command-state-run.js), before the first write too: every declared row read and judged and every approval present, or
   // the build stops having written nothing. Only a full apply with --publish gets here with a run (commandStateModeOf, above).
   const commandStateRun = commandStateModeOfRun.mode === 'apply'
-    ? createCommandStateRun({ spec, transport: commandStateTransportFor(opts, provision, run.ports), origin: opts.env, approvals: opts.commandStateApprovals, publish: true, observer: owed.commandStateObserver })
+    ? createCommandStateRun({ spec, transport: commandStateTransportFor(opts, provision, run.ports), origin: opts.env, approvals: opts.commandStateApprovals, publish: true, observer: owed.commandStateObserver }, { url: run.ports.url })
     : null;
   run.commandStateRun = commandStateRun;
   if (commandStateRun) await commandStateRun.preflight();
@@ -463,7 +462,9 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
       let proof = { error: app.error };
       // The same reads, as many and as far apart, as `--verify` makes (proofBudget): the publish can answer before the
       // published row is readable, and a single read reported that lag as NOT YET PUBLISHED in a run whose own verify passed.
-      if (!app.error && setting) proof = await proveAppOverride(provision, app.appModuleId, setting, proofBudget(opts));
+      // Between its reads the proof waits on the writer's lag sleep (on Node a plain setTimeout looked up when the wait starts, as the
+      // library binding's wait port).
+      if (!app.error && setting) proof = await proveAppOverride(provision, app.appModuleId, setting, proofBudget(opts), run.ports.lag.sleep);
       if (!proof.error && proof.exists && sameSettingValue(proof.value, featureWantValue(flags && flags[p.feature], p.feature), p.feature)) {
         reproven.push(p.feature);
         reprovenBy.set(p.feature, 'confirmed present after publish by the build\u2019s own override-row proof');

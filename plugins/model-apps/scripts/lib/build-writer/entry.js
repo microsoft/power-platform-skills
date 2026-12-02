@@ -4,14 +4,8 @@
 
 // The build lease an apply holds is the lease port's (engine/ports/leases.js; on the local route lib/app-operation-lease.js).
 const { takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults } = require('../../../engine/ports/writer.js');
-// Required for its place in the load order only: the receipt guard is the composition's now (lib/sdk-build.js nodeWriterDefaults
-// configuration), taken as the writer loads, as this module took it.
-require('../configuration-create-guard.js');
 const { PHASES } = require('../../../engine/support/stages.js');
-// Required for its place in the load order only: the build has always loaded the publication barrier here, before the command states,
-// and keeps that order now its maker is handed in by the composition (lib/sdk-build.js nodeWriterDefaults) rather than called here.
-require('../publication-barrier.js');
-const { commandStateSpecHalt } = require('../command-state-run.js');
+const { commandStateSpecHalt } = require('../../../engine/features/commands/command-state-run.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
@@ -102,6 +96,9 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
     stableCreates: () => Boolean(opts.apply) && declares(() => declared.createIdentity !== undefined),
     // Every apply runs the receipt guard (below) and the configuration runtime or its sweep (run.js) before its first write.
     configuration: () => Boolean(opts.apply),
+    provisioning: () => Boolean(opts.apply) && may('solution'),
+    // Asked by an apply whose managed table publisher has a stored publish that may have been sent: the managed contract's own test.
+    viewRecovery: () => Boolean(opts.apply) && (declares(() => (opts.provisionSdk || opts.sdk).dataverse) || may('dashboards')) && mayStore(),
   };
   refuseUnhandedDefaults('runSdkBuild', defaults, (name) => willCall[name]());
   if (checked.size > 0) spec = view;
