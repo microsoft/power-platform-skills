@@ -11,8 +11,10 @@ const workflow = 'workflow-effect-context';
 const managed = 'managed-create-transport';
 const publication = 'publication-barrier';
 const rows = {
-  'scripts/build-model-app.js': [publication, workflow, configuration],
-  'scripts/verify-model-app.js': [workflow],
+  // The two entries require the barrier and the workflow-effect readers where a build or a verify uses them, so requiring an entry
+  // constructs neither store: each is constructed once, by its module's first require, as before.
+  'scripts/build-model-app.js': [configuration],
+  'scripts/verify-model-app.js': [],
   'scripts/lib/sdk-build.js': [publication, workflow],
   'scripts/lib/configuration-build.js': [],
   'scripts/lib/configuration-create-bridge.js': [],

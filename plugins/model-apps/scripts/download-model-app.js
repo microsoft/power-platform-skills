@@ -87,7 +87,7 @@ const { notRoundTrippedSummary, roundTrippedAware, notRoundTrippedReport, notRou
 const { iconWebResources, droppedSubareaCount, recoverAppSolution } = require('../engine/read/app-assets.js');
 const { readModelApp } = require('../engine/read/model-app.js');
 const { resolveAppId } = require('../engine/read/app-identity.js');
-const { engineRoutePrior, signInCheck, downloadThroughEngine } = require('./host/app-read-download.js');
+const { lazyFunctions } = require('./lib/lazy-functions.js'); const { engineRoutePrior, signInCheck, downloadThroughEngine } = lazyFunctions(() => require('./host/app-read-download.js'));
 
 // The page keys an earlier download of this app left in the output folder: { keys, conflicts, problem, unidentified }, read from the app-spec.json this
 // download is about to replace (the working folder of an edit session holds it). A key is a page's identity in a rebuild — a copy of that spec deployed to

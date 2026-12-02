@@ -158,13 +158,13 @@ const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { pushFailed } = require('./lib/entity-provision.js');
+const { lazyFunctions } = require('./lib/lazy-functions.js'); const { pushFailed } = lazyFunctions(() => require('./lib/entity-provision.js'));
 const { collectionRows, currentLayerRow, savedPageRows } = require('../engine/managed/app-components.js');
 const { isRestrictedSolution } = require('../engine/managed/system-solutions.js');
 const { readTargetSolution, readPageComponentType, pageComponent } = require('../engine/features/pages/solution.js');
 const { odataLit } = require('../engine/contract/odata.js');
 const { genPageSubArea } = require('../engine/features/app/genpage-subarea.js');
-const { makeGenpageSdk, unescapePacName } = require('./lib/genpage-sdk.js');
+const { makeGenpageSdk, unescapePacName } = lazyFunctions(() => require('./lib/genpage-sdk.js'));
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { GUID, lower, readSavedApps, readPublishedIds, describeApp, deletedBetweenReads } = require('../engine/features/app/app-list.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');

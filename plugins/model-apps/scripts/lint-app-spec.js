@@ -37,8 +37,8 @@
 const path = require('node:path');
 const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./lib/dataverse-auth.js');
 const { VALIDATION_PROFILES, facts } = require('./lib/app-spec.js');
-const { lintReport } = require('../engine/features/app/lint-report.js');
-const { appSourceFileErrors } = require('./lib/content-hash.js');
+const lintReport = (...args) => require('../engine/features/app/lint-report.js').lintReport(...args);
+const appSourceFileErrors = (...args) => require('./lib/content-hash.js').appSourceFileErrors(...args);
 // The engine's operation is the one entry point; this script parses the command line, runs `spec.lint` and prints the report.
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
 

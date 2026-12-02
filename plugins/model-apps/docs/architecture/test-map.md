@@ -11,13 +11,13 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-513 stamped files; 488 older files carry no stamp yet.
+515 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
 | build | 96 | 24 | 8 | 9 | 15 | 152 |
-| cli | 3 | 12 | 1 | 1 | 0 | 17 |
+| cli | 3 | 12 | 3 | 1 | 0 | 19 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 47 | 10 | 4 | 1 | 7 | 69 |
 | features | 26 | 3 | 0 | 6 | 2 | 37 |
@@ -233,6 +233,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 
 ### cli
 
+- unit
+  - guard
+    - `scripts/tests/lazy-functions.test.js`
 - root
   - guard
     - `scripts/tests/cli-goldens-host-tools.test.js`
@@ -253,6 +256,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/reads-exports-pinned.test.js`
     - `scripts/tests/reads-pinned.test.js`
     - `scripts/tests/write-scripts-pinned.test.js`
+  - guard
+    - `scripts/tests/entry-help-lazy.test.js`
   - pin
     - `scripts/tests/entry-effect-order.test.js`
 - recorded

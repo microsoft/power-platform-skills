@@ -18,18 +18,18 @@
 //   closing summary says so in one line.
 const fs = require('node:fs');
 const path = require('node:path');
-const { validateAppSpec, migrateAppSpec, usablePluginVersion, comparablePluginVersion } = require('./lib/app-spec.js');
-const { runTeardown } = require('./lib/sdk-teardown.js');
+const { lazyFunctions } = require('./lib/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, usablePluginVersion, comparablePluginVersion } = lazyFunctions(() => require('./lib/app-spec.js'));
+const { runTeardown } = lazyFunctions(() => require('./lib/sdk-teardown.js'));
 const { checkWorkspaceClearable } = require('./lib/workspace-paths.js');
 const { processSocket } = require('./host/node-transport.js');
-const { openStandaloneManagedFence, rereadManagedFence } = require('./lib/managed-standalone-fence.js');
+const { openStandaloneManagedFence, rereadManagedFence } = lazyFunctions(() => require('./lib/managed-standalone-fence.js'));
 const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./lib/dataverse-auth.js');
 const snapStore = require('./lib/apply-snapshot-store.js');
 const { checkPageOwnershipClearable } = require('./lib/page-ownership-records.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { withAppBuildLease } = require('./lib/app-operation-lease.js');
-const { assertTeardownClear } = require('./lib/configuration-create-guard.js');
+const { assertTeardownClear } = lazyFunctions(() => require('./lib/configuration-create-guard.js'));
 const { applyOnEngine } = require('./host/teardown-apply-end.js');
 const { TEARDOWN_FLAGS, teardownArguments } = require('./lib/teardown-arguments.js');
 // The teardown itself is the engine's app.teardown (engine/operations/app-teardown.js), run over this machine's ports
@@ -83,7 +83,7 @@ function sdkOver(env, client, keep) {
 }
 
 // The --clear-workspace step (engine/teardown/apply-end.js), with the entry's own collaborators.
-const CLEAR_PARTS = Object.freeze({ snapStore, assertTeardownClear, checkWorkspaceClearable, checkPageOwnershipClearable, assertDashboardRecordsClear: require('./lib/dashboard-create-journal.js').assertDashboardRecordsClear, assertOrdinaryViewsClear: (dir) => require('./lib/ordinary-view-continuation.js').assertClear(dir) });
+const CLEAR_PARTS = Object.freeze({ snapStore, assertTeardownClear, checkWorkspaceClearable, checkPageOwnershipClearable, assertDashboardRecordsClear: (...args) => require('./lib/dashboard-create-journal.js').assertDashboardRecordsClear(...args), assertOrdinaryViewsClear: (dir) => require('./lib/ordinary-view-continuation.js').assertClear(dir) });
 
 // --apply runs on the engine route over the process socket (host/node-transport.js processSocket: Node's global https agent, so
 // keep-alive, the shared pool and the proxy settings are as before); a preview ignores it.

@@ -397,8 +397,9 @@ test('the legacy path lib/sdk-build-entry.js answers every name it had, the refu
 // What a command loads at start, and in what order, is what it loaded before the pair moved: the refusal brand only when a refusal is
 // marked or told (none is, here), and the publication barrier before the command states, where the writer's entry required it. Each
 // command runs in an OS process of its own, its loaded modules listed at exit (helpers/loaded-modules-preload.js), in the order Node
-// loaded them (require.cache keeps insertion order).
-test('a help, a dry run and an apply load the modules they loaded before, in the same order: no refusal brand, the barrier first', async () => {
+// loaded them (require.cache keeps insertion order). A help loads none of them: the entry requires the writer, the barrier and the
+// engine where a build uses them, so usage prints before any of them loads (entry-help-lazy.test.js guards every entry).
+test('a help loads no writer; a dry run and an apply load the modules they loaded before, in the same order: no refusal brand, the barrier first', async () => {
   const path = require('node:path');
   const fs = require('node:fs');
   const { spawnSync } = require('node:child_process');
@@ -411,6 +412,13 @@ test('a help, a dry run and an apply load the modules they loaded before, in the
   const check = (what, list) => {
     const keys = fs.readFileSync(list, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)).at(-1);
     const at = (rel) => keys.indexOf(path.join(LIB, rel));
+    if (what === 'help') {
+      const writer = keys.filter((k) => k.includes(path.join('build-writer', '')) || k.includes(path.join('engine', 'build', 'writer', '')));
+      assert.deepEqual(writer, [], 'help: no writer module was loaded');
+      assert.equal(at('publication-barrier.js'), -1, 'help: the barrier was not loaded');
+      assert.equal(at('connection-inventory-refusals.js'), -1, 'help: the refusal brand was not loaded');
+      return;
+    }
     // The command states part is a writer part: it lives in the engine's writer folder once it has moved, in lib/build-writer
     // before. The control and the order check follow it to wherever it is loaded from, so a later move does not turn them stale.
     const ENGINE_WRITER = path.join(__dirname, '..', '..', 'engine', 'build', 'writer');

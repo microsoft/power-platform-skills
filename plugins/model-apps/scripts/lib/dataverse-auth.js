@@ -5,8 +5,9 @@
 // All operation scripts (provision-entities.js, provision-solution.js, etc.) import from this module.
 
 // Shared with the App Spec + CLI so the provisioned-language probe and the validator cannot disagree
-// about what counts as an LCID. app-spec.js does not require this module, so there is no cycle.
-const { normalizeLanguageCode } = require('./app-spec.js');
+// about what counts as an LCID. app-spec.js does not require this module, so there is no cycle. Required at the call: app-spec.js
+// and the contract it loads are some 35 modules, and a script's `--help` and argument refusals, which load this module, never use it.
+const normalizeLanguageCode = (raw) => require('./app-spec.js').normalizeLanguageCode(raw);
 const { nearestName } = require('../../engine/contract/nearest-name.js');
 const { execFileAsync, runSync, endCall } = require('./process-runner.js');
 const { azTimeoutMs, azTimeoutAdvice, cliFailureKind } = require('./cli-failure.js');

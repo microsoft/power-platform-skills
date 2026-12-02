@@ -24,7 +24,7 @@
 // environment) is reported in the document and in `warnings` as "not checked", and the command still writes it and exits 0.
 
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { designGaps } = require('../engine/features/app/design-gaps.js');
+const designGaps = (...args) => require('../engine/features/app/design-gaps.js').designGaps(...args);
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { appRolesOf } = require('../engine/features/app/app-roles.js');
