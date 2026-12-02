@@ -13,13 +13,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { loadBare } = require('./helpers/bare-vm.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
-const { dataverseOrigin } = require('../../scripts/lib/dataverse-origin.js');
-const S = require('../../scripts/tests/helpers/request-scope-scenarios.js');
-const D = require('../../scripts/tests/helpers/gate-pairs-dispatch.js');
+const { dataverseOrigin } = require('../contract/dataverse-origin.js');
+const S = require('./helpers/scope-fixtures.js');
+const D = require('./helpers/dispatch-fixtures.js');
 const { createPublicationBarrier } = require('../../scripts/lib/publication-barrier.js');
 const crypto = require('node:crypto');
 const HP = require('./helpers/hand-off-points.js');
-const G = require('../../scripts/tests/helpers/gate-pairs.js');
 const PT = require('../gates/publish-trim.js');
 
 const ENTRIES = {
@@ -438,7 +437,7 @@ for (const [where, E] of [['node', loaded], ['bare vm', bare.exports]]) {
       real.hold('h-contact', [CONTACT], [], 'a held contact');
       if (lie) state.lie = (s, out) => (last(out.url) === 'systemforms' ? { req: PT.applyTrim(out, { tables: new Set(['contact']), dashboards: new Set() }) } : s);
       const store = plainStore(w.log);
-      const result = await refusal(w.run.runDashboardReceipt(w.root, D.receiptOf(store, { bodySha256: G.sha256Of(form) }), (v) => v.dataverse.post(D.FORMS, form)));
+      const result = await refusal(w.run.runDashboardReceipt(w.root, D.receiptOf(store, { bodySha256: D.sha256Of(form) }), (v) => v.dataverse.post(D.FORMS, form)));
       const receiptNotes = w.log.filter((l) => l.startsWith('note receipt'));
       if (lie) {
         assert.match(result, /not a trim of the one it screened/);
@@ -1390,7 +1389,7 @@ for (const [where, E] of [['node', loaded], ['bare vm', bare.exports]]) {
       ['a prefixed root', (v) => v.dataverse.post(`${new URL(S.API).origin}/x/api/data/v9.2/systemforms`, D.FORM), {}],
       ['a version no client of the engine sends', (v) => v.dataverse.post(`${new URL(S.API).origin}/api/data/v99.99/systemforms`, D.FORM), {}],
       ['another digest at the collection', (v) => v.dataverse.post(D.FORMS, { ...D.FORM, name: 'Another' }), {}],
-      ['the receipt\'s digest of another formid', (v) => v.dataverse.post(D.FORMS, OTHER), { bodySha256: G.sha256Of(OTHER) }],
+      ['the receipt\'s digest of another formid', (v) => v.dataverse.post(D.FORMS, OTHER), { bodySha256: D.sha256Of(OTHER) }],
       ['control: the SDK\'s query', (v) => v.dataverse.post(`${D.FORMS}?$select=formid`, D.FORM), {}],
       ['control: the SDK\'s version', (v) => v.dataverse.post(`${new URL(S.API).origin}/api/data/v9.0/systemforms`, D.FORM), {}],
     ]) {
@@ -1719,7 +1718,7 @@ test('dispatch facets: the known gaps are exactly the listed ones, and the list 
 });
 // ---- the hand-off table covers every hand-off point the dispatch facets' source has ----
 
-// The points no row needs, each with its kind and its reason (the kinds of engine/tests/gate-managed-create.test.js):
+// The points no row needs, each with its kind and its reason (the kinds of scripts/tests/gate-managed-create.test.js):
 //   engine     engine code over engine values that calls nothing it is given: no host code runs;
 //   checked    may run host code (a coercion, a getter), but only where the next effect is preceded by the full check;
 //   delegated  gate-run.js's code, whose own checks follow;
@@ -1849,30 +1848,36 @@ test('dispatch hand-off points: negative control — `await still(admission)` or
 });
 
 // The window's dispatch note is the store's last word on its epoch before the socket, and a pre-check of what follows:
-// another run writing the store file after it (here the attempt's window moved to another epoch) would still see the write
-// leave if nothing held the epoch through the port call. The run holds it under the store's lease (epoch-hold.js): the file
-// reread there refuses, nothing leaves. Control: no write to the file, the request leaves once, counted on the window.
-test('dispatch facets: the exact epoch of a window is held through the port call — another run\'s claim written to the store file after the window\'s dispatch note, and nothing leaves (control: no claim, it leaves once)', async () => {
-  const { openManagedBindings } = require('../../scripts/lib/managed-bindings.js');
-  const R = require('../../scripts/tests/helpers/managed-rows.js');
-  const { makeTempDir } = require('../../scripts/tests/helpers/temp-dirs.js');
+// another run claiming the attempt after it (here the attempt's window moved to another epoch) would still see the write
+// leave if nothing held the epoch through the port call. The run holds it under the store's own hold (epoch-hold.js): the
+// store asked to hold the window's exact epoch refuses, nothing leaves. Control: no claim, the request leaves once, counted on
+// the window, inside the hold. The store here is a memory one; that the file store's lease rereads the file and refuses a
+// claim written to it is scripts/tests/managed-epoch-hold.test.js.
+test('dispatch facets: the exact epoch of a window is held through the port call — another run\'s claim after the window\'s dispatch note, and nothing leaves (control: no claim, it leaves once, inside the hold)', async () => {
   for (const claim of [true, false]) {
-    const real = openManagedBindings({ workspaceDir: makeTempDir('gate-dispatch-epoch-'), environment: R.ENV, appUniqueName: R.APP, solutionUniqueName: R.SOL });
-    const [token] = real.prepareAttemptSet([R.apiPlan()]);
-    const [{ epoch }] = real.markAttemptSetSending([{ token, expected: R.apiExpected() }]);
     const w = world(loaded);
-    const store = Object.create(real);
-    store.noteAttemptDispatch = (t, e) => {
-      real.noteAttemptDispatch(t, e);
-      if (!claim) return;
-      const raw = JSON.parse(fs.readFileSync(real.file, 'utf8'));
-      raw.attempts[0].sendWindow.epoch += 1;
-      fs.writeFileSync(real.file, JSON.stringify(raw, null, 2));
+    const held = { epoch: 1, possible: 0 };
+    const store = {
+      noteAttemptDispatch: (token, epoch) => {
+        held.possible += 1;
+        w.log.push(`note dispatch ${token} ${epoch}`);
+        if (claim) held.epoch += 1;
+      },
+      noteAttemptNotStarted: () => { held.possible -= 1; },
+      holdEpoch: (token, epoch, handOff) => {
+        w.log.push(`hold ${token} ${epoch}`);
+        if (held.epoch !== epoch) throw new Error(`the attempt ${token} is sending in epoch ${held.epoch}, not ${epoch}`);
+        handOff();
+        w.log.push('let go');
+      },
     };
-    w.run.openAttemptWindow(store, token, epoch);
+    w.run.openAttemptWindow(store, 'attempt-1', 1);
     const out = await refusal(w.root.dataverse.post(ROWS, { name: 'a' }));
-    assert.deepEqual(w.log.filter((l) => l.startsWith('handoff ')), claim ? [] : ['handoff POST accounts'], `${claim ? 'claimed' : 'control'}: ${out}`);
-    if (claim) assert.match(out, /no longer holds its attempt in the epoch it was marked under/);
-    assert.equal(real.refresh().envelope.attempts[0].sendWindow.possible, 1, 'counted before the hold: the write may have left');
+    assert.deepEqual(w.log, claim
+      ? ['note dispatch attempt-1 1', 'hold attempt-1 1']
+      : ['note dispatch attempt-1 1', 'hold attempt-1 1', 'handoff POST accounts', 'let go'], `${claim ? 'claimed' : 'control'}: ${out}`);
+    if (claim) assert.match(out, /no longer holds its attempt in the epoch it was marked under \(the attempt attempt-1 is sending in epoch 2, not 1\)/);
+    else assert.equal(out, 'ok');
+    assert.equal(held.possible, 1, 'counted before the hold: the write may have left');
   }
 });
