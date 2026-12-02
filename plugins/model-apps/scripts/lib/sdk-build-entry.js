@@ -37,18 +37,6 @@ const owns = (o, key) => Object.prototype.hasOwnProperty.call(o, key);
 const isObject = (o) => o !== null && (typeof o === 'object' || typeof o === 'function');
 const refused = (message) => Object.assign(new TypeError(`the build was not run: ${message}`), { code: BUILD_ENTRY_CODES.REFUSED });
 
-// The connection inventory's own refusals (build-root.js marks them): its lease was not ready, ended, was cancelled, or the root has
-// no part, role or client to read with. Such a refusal is no read at all, so the body fails the step on it rather than keep a
-// binding 'unknown' (lib/configuration-artifacts.js connectionInventory); any other failure of the read stays advisory, whatever
-// its message or code says, as a service's error body can spell a lease's code. Told by identity: a WeakSet private to this module.
-const INVENTORY_REFUSALS = new WeakSet();
-function inventoryRefusal(error) {
-  const refusal = isObject(error) ? error : new Error(`the connection inventory was refused: ${String(error)}`, { cause: error });
-  INVENTORY_REFUSALS.add(refusal);
-  return refusal;
-}
-const isInventoryRefusal = (error) => INVENTORY_REFUSALS.has(error);
-
 // The seal's own copy of what the root carries: each member an own data property naming a function, read once here (a getter is
 // refused unrun, as one could answer differently later), so a carrier the root still holds cannot be swapped after the seal. The
 // copy lives only in the pair's private record; the operations, which the body hands to families, never hold it.
@@ -183,4 +171,4 @@ function entriesOver(body, { portsOf, defaults } = {}) {
   return { runSdkBuild, createEngineEntry };
 }
 
-module.exports = { entriesOver, BUILD_ENTRY_CODES, ROOT_OWNED_OPTS, inventoryRefusal, isInventoryRefusal };
+module.exports = { entriesOver, BUILD_ENTRY_CODES, ROOT_OWNED_OPTS };

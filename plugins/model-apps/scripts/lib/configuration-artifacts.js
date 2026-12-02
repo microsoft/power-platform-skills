@@ -47,7 +47,7 @@
 // See: https://learn.microsoft.com/power-platform/alm/conn-ref-env-variables-build-tools
 
 const { commandArgOrPlaceholder } = require('./cli-failure.js');
-const { isInventoryRefusal } = require('./sdk-build-entry.js');
+const { isInventoryRefusal } = require('./connection-inventory-refusals.js');
 // Whether a spec uses the feature, the build runner's items for it and a teardown's notes are read from the App Spec alone: the
 // engine's half, re-exported below unchanged.
 const {
@@ -1251,7 +1251,7 @@ function referenceBinding(row, entry, inventory) {
 // The connections a binding can be proven against: a Map of lower-cased connection id -> connector name (null when the row does not
 // say), read once per run through `ctx.connections()` (rows as list-connections.js answers them: { connectionId, connectorId }). No
 // reader, or a failed read, proves no bound reference (binding 'unknown'): a connection id in a row, or in the settings, is a wish.
-// But the build root's refusal of its own lease (sdk-build-entry.js isInventoryRefusal) is no read at all: it fails the step.
+// But the build root's refusal of its own lease (connection-inventory-refusals.js isInventoryRefusal) is no read at all: it fails the step.
 function connectionInventory(ctx) {
   if (!ctx || typeof ctx.connections !== 'function') return async () => null;
   let pending;

@@ -17,7 +17,7 @@ const { createProtectedHookup } = require('./build-protected-hookup.js');
 const { admit, settleBootstrap, BOOTSTRAP_CODES } = require('../../engine/build/root-bootstrap.js');
 const { createRootLeases, FAMILIES } = require('./build-root-leases.js');
 const { createRootEnd, SETTLE_CODES } = require('../../engine/build/root-settle.js');
-const { inventoryRefusal, isInventoryRefusal } = require('../lib/sdk-build-entry.js');
+const { inventoryRefusal, isInventoryRefusal } = require('../lib/connection-inventory-refusals.js');
 
 const ROOT_CODES = Object.freeze({ NOT_COMPOSED: 'not-composed', ...BOOTSTRAP_CODES, ...SETTLE_CODES });
 
