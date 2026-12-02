@@ -32,7 +32,7 @@ const { declaredFeatureOn } = require('./declared-features.js');
 
 const lower = (s) => String(s === undefined || s === null ? '' : s).toLowerCase();
 
-// A form the build manages whole (forms[].reconcile "declared", lib/form-layout-reconcile.js), while its feature flag is on
+// A form the build manages whole (forms[].reconcile "declared", engine/features/forms/form-layout-reconcile.js), while its feature flag is on
 // (engine/contract/declared-features.js). With the flag off validation refuses `reconcile` on a form, so every form is plain.
 const isDeclaredFormOn = (f) => declaredFeatureOn('forms') && !!f && f.reconcile === 'declared';
 // The forms the default-form promotion and the Main Form Set order apply to, for the build that writes them and for verify that

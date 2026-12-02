@@ -58,7 +58,6 @@
       "scripts/lib/sdk-http-client.js <- scripts/lib/genpage-sdk.js :: isBatchThrottled": 1,
       "scripts/lib/sdk-http-client.js <- scripts/lib/genpage-sdk.js :: retryAfterMs": 1,
       "scripts/lib/sdk-http-client.js <- scripts/lib/genpage-sdk.js :: throttleBackoffMs": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/lib/rule-settlement.js :: HTTP_SEND_HISTORY": 1,
       "scripts/lib/sdk-http-client.js <- scripts/lib/sdk-first.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/lib/throwaway-sdk.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/list-command-states.js :: createAzHttpClient": 1,

@@ -97,7 +97,7 @@ const viewsSpec = () => ({
 });
 
 // The views phase over the declared calls: each view is built through the attempt's buildArtifact, which the writer's run hands it
-// (lib/build-writer/run-artifacts.js); here it sends one declared `buildView` with the definition and what the phase says of the view.
+// (engine/build/writer/run-artifacts.js); here it sends one declared `buildView` with the definition and what the phase says of the view.
 async function createdRun({ views, makeRunner }) {
   const out = io();
   const client = declaredClient(out);

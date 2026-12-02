@@ -11,17 +11,17 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-515 stamped files; 488 older files carry no stamp yet.
+523 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 96 | 24 | 8 | 9 | 15 | 152 |
+| build | 99 | 26 | 8 | 9 | 15 | 157 |
 | cli | 3 | 12 | 3 | 1 | 0 | 19 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 47 | 10 | 4 | 1 | 7 | 69 |
-| features | 26 | 3 | 0 | 6 | 2 | 37 |
-| gates | 15 | 0 | 1 | 1 | 9 | 26 |
+| features | 26 | 4 | 0 | 7 | 2 | 39 |
+| gates | 15 | 1 | 1 | 1 | 9 | 27 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
 | hosts | 51 | 2 | 6 | 3 | 12 | 74 |
 | support | 19 | 4 | 2 | 0 | 3 | 28 |
@@ -82,6 +82,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/keep-primary.test.js`
     - `scripts/tests/app-header-bare.test.js`
     - `scripts/tests/app-spec-contract-purity.test.js`
+    - `scripts/tests/artifact-writer-ports.test.js`
+    - `scripts/tests/binding-groups-bare-v8.test.js`
     - `scripts/tests/build-create-drivers-sets.test.js`
     - `scripts/tests/build-create-drivers.test.js`
     - `scripts/tests/build-family-projection.test.js`
@@ -110,6 +112,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/stable-create-lane.test.js`
     - `scripts/tests/stable-create-runner.test.js`
     - `scripts/tests/typed-outcomes-home.test.js`
+    - `scripts/tests/view-continuation-bare-v8.test.js`
     - `scripts/tests/writer-host-ports.test.js`
     - `scripts/tests/writer-invocation-latches.test.js`
     - `scripts/tests/writer-leaf-waits.test.js`
@@ -227,6 +230,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/push-outcome-golden.test.js`
     - `scripts/tests/route-oracle-build.test.js`
     - `scripts/tests/route-oracle-plan.test.js`
+    - `scripts/tests/stable-publication-golden.test.js`
+    - `scripts/tests/view-continuation-golden.test.js`
     - `scripts/tests/writer-leaves-golden.test.js`
   - guard
     - `scripts/tests/route-oracle-dashboard-sends.test.js`
@@ -414,6 +419,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/configuration-sdk-writes-lock.test.js`
     - `scripts/tests/dashboard-plain-today-lock.test.js`
     - `scripts/tests/dashboard-route-lock.test.js`
+    - `scripts/tests/process-flow-hand-ins.test.js`
     - `scripts/tests/workflow-engine-locks.test.js`
 - entry
   - behaviour
@@ -424,6 +430,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/command-state-checked-text-golden.test.js`
     - `engine/tests/command-state-run-golden.test.js`
     - `engine/tests/command-state-transport-golden.test.js`
+    - `scripts/tests/form-layout-reconcile-golden.test.js`
 
 ### gates
 
@@ -450,6 +457,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/gate-replay.test.js`
   - guard
     - `scripts/tests/read-only-surface.test.js`
+- recorded
+  - golden
+    - `scripts/tests/workflow-settlement-golden.test.js`
 
 ### genpage
 

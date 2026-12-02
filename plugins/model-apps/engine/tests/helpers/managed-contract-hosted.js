@@ -83,4 +83,6 @@ async function hostedCoverage(parse) {
   return { publication: await V.publicationAnswers(M, (ms) => clock.advance(ms)), workflowEffect: await V.workflowEffectAnswers(M) };
 }
 
-module.exports = { hostedAnswers, hostedBytes, hostedCoverage };
+// `hostedContract` is also the contract instance other bare-V8 proofs hand in to an engine module that takes it as a port
+// (helpers/stable-publication-hosted.js, helpers/form-layout-hosted.js).
+module.exports = { hostedContract, hostedAnswers, hostedBytes, hostedCoverage };

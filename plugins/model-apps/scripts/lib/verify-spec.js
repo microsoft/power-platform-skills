@@ -387,7 +387,7 @@ async function verifySpec(spec, read, opts = {}) {
     return pin ? { key, id: pin, by: `the view its viewId pins (${pin})`, source: 'viewId' } : null;
   };
   // Which row is a DECLARED form (forms[].reconcile "declared", while the declared form build is on). The build takes the row its
-  // managed binding records before any pin or name (lib/form-layout-reconcile.js), so verify must too: a name read cannot tell the
+  // managed binding records before any pin or name (engine/features/forms/form-layout-reconcile.js), so verify must too: a name read cannot tell the
   // bound row from a namesake made since, and a binding that is pending, not usable, or in a store that cannot be read at all
   // (openBindingIn) proves nothing about which row is the form. Answers, without any request:
   //   null                 not declared, or nothing in the store for it: the caller's own route (pin, then name) stands, as it always did;
@@ -2966,7 +2966,7 @@ async function verifySpec(spec, read, opts = {}) {
   // unverified, never as a pass or a failure. Verify only reads: nothing here writes, binds, clears a debt or publishes.
   //
   // A committed FORM group the spec still declares (forms[].reconcile "declared") is held to its declaration and its last proof by the
-  // form helper's own oracle (lib/form-layout-reconcile.js verifyDeclaredForm): a fresh read of the form by the bound id through a
+  // form helper's own oracle (engine/features/forms/form-layout-reconcile.js verifyDeclaredForm): a fresh read of the form by the bound id through a
   // throwaway workspace (`read.declaredForm`, never the build's local copy), every declared field, section, span, flag, handler and host,
   // and every child the group proved still what and where it was proved. It needs the group's consumer state, which the manifest view
   // leaves out: lib/declared-form-io.js readVerifyManifest adds it from the same discovery. One the spec no longer declares is held to

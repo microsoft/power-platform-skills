@@ -1050,16 +1050,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/build-writer/run-artifacts.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
     "scripts/lib/build-writer/run-feature-state.js": [
       "async_hooks",
       "child_process",
