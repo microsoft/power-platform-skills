@@ -13,27 +13,33 @@
 // the same one code unit either way, so the text is the same, but Node 20 and 22 build a UTF-8 decode on the JavaScript heap and a
 // large latin1 one outside it, so a spec of many megabytes is not held on the heap the run is limited by.
 
-// Whether every byte is below 0x80, read four at a time over the aligned middle. Node's own buffer.isAscii would do, but this port
-// keeps to the globals: the host's ports do not reach for the `buffer` module.
-function allAscii(bytes) {
-  const { buffer, byteOffset, byteLength } = bytes;
-  const end = byteOffset + byteLength;
-  const head = Math.min(end, (byteOffset + 3) & ~3);
-  const tail = Math.max(head, end & ~3);
-  const all = new Uint8Array(buffer);
-  for (let i = byteOffset; i < head; i++) if (all[i] & 0x80) return false;
-  const words = new Uint32Array(buffer, head, (tail - head) / 4);
-  for (let i = 0; i < words.length; i++) if (words[i] & 0x80808080) return false;
-  for (let i = tail; i < end; i++) if (all[i] & 0x80) return false;
+// The bytes are taken through engine/support/bytes.js bytesView, as the engine's decoder takes them: a Uint8Array of any realm, a
+// Buffer, any view of any buffer, refused with the same coded error when they are not bytes or cannot be read; and read by the length
+// it read, not the view's own.
+const { bytesView } = require('../../../../engine/support/bytes.js');
+
+// Whether every byte is below 0x80, read four at a time over the words that lie wholly inside the view (Uint32Array needs a start
+// that is a multiple of four), and byte by byte before and after them. A view with no whole word in it is read byte by byte. The
+// bounds are plain arithmetic on safe integers (no `&`, which would cut an offset to 32 signed bits). Node's own buffer.isAscii
+// would do, but this port keeps to the globals: the host's ports do not reach for the `buffer` module.
+function allAscii(view, length) {
+  const offset = view.byteOffset;
+  const head = Math.min(length, (4 - (offset % 4)) % 4);
+  const words = Math.floor((length - head) / 4);
+  for (let i = 0; i < head; i++) if (view[i] & 0x80) return false;
+  if (words > 0) {
+    const middle = new Uint32Array(view.buffer, offset + head, words);
+    for (let i = 0; i < words; i++) if (middle[i] & 0x80808080) return false;
+  }
+  for (let i = head + words * 4; i < length; i++) if (view[i] & 0x80) return false;
   return true;
 }
 
 function decodeReplace(bytes) {
-  if (!(bytes instanceof Uint8Array)) throw new TypeError('decodeReplace: bytes must be a Uint8Array');
-  const view = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  return allAscii(bytes) ? view.toString('latin1') : view.toString('utf8');
-}
-function utf8Port() {
+  const { view, length } = bytesView(bytes, 'the bytes to decode');
+  const text = Buffer.from(view.buffer, view.byteOffset, length);
+  return allAscii(view, length) ? text.toString('latin1') : text.toString('utf8');
+}function utf8Port() {
   return Object.freeze({
     decodeReplace,
     decodeFatal(bytes) {

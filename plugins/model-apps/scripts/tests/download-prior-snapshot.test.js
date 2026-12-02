@@ -160,6 +160,40 @@ test('a host decoder gives the text the engine decodes, and the pin from the rea
   assert.deepStrictEqual(calls, [21, 21]);
 });
 
+test('the host decoder takes every view the engine decoder takes: any offset and length, another realm, a far offset', () => {
+  const { decodeReplace } = utf8Port();
+  const { decodeUtf8, UTF8_MODES } = require('../../engine/support/utf8.js');
+  const vm = require('node:vm');
+  const same = (bytes, what) => assert.strictEqual(decodeReplace(bytes), decodeUtf8(bytes, UTF8_MODES.REPLACE), what);
+  // Lengths 0-3 at offsets 0-3 of a buffer longer than the view and of one that ends with it: no word lies wholly inside these.
+  for (const size of [16, 4, 7]) {
+    const pool = new Uint8Array(size).map((_, i) => (i % 3 === 0 ? 0x41 : 0xC3));
+    for (let offset = 0; offset <= 3; offset++) {
+      for (let length = 0; length <= 3 && offset + length <= size; length++) same(new Uint8Array(pool.buffer, offset, length), `size ${size}, offset ${offset}, length ${length}`);
+    }
+  }
+  // A Uint8Array made in another realm, ASCII and not.
+  same(vm.runInNewContext('new Uint8Array([0x7B, 0x41, 0x7D, 0x0A, 0x41])'), 'another realm, ASCII');
+  same(vm.runInNewContext('new Uint8Array([0x41, 0xC3, 0xA9, 0xFF, 0x41, 0x41, 0x41, 0x41, 0x41])'), 'another realm, not ASCII');
+  // A view far into a large buffer (an offset beyond what a signed 32-bit word holds of a 2 GiB one is out of a test's reach; this
+  // one is beyond 16 bits, unaligned, and ends unaligned).
+  const far = Buffer.alloc(3 * 65536 + 11, 0x61);
+  far[far.length - 2] = 0xE9;
+  same(new Uint8Array(far.buffer, far.byteOffset + 2 * 65536 + 1, 65536 + 9), 'a far, unaligned view');
+  // The invalid UTF-8 vectors, each at every offset 0-3 into a larger buffer.
+  for (const vector of [[0xE2, 0x82, 0x41], [0xC0, 0xAF], [0xED, 0xA0, 0x80], [0xF4, 0x90, 0x80, 0x80], [0xF0, 0x9F], [0xFF], [0x80, 0x41, 0x41, 0x41, 0x41]]) {
+    for (let offset = 0; offset <= 3; offset++) {
+      const pool = new Uint8Array(offset + vector.length + 5).fill(0x41);
+      pool.set(vector, offset);
+      same(new Uint8Array(pool.buffer, offset, vector.length), `${JSON.stringify(vector)} at ${offset}`);
+    }
+  }
+  // Not bytes at all is refused, with the code the engine decoder refuses it with.
+  const refusal = (decode) => { try { decode([0x41]); } catch (error) { return error.code; } return 'decoded'; };
+  assert.strictEqual(refusal(decodeReplace), refusal((bytes) => decodeUtf8(bytes, UTF8_MODES.REPLACE)));
+  assert.notStrictEqual(refusal(decodeReplace), 'decoded');
+});
+
 // One download of the app with pages and a hidden table (so the authored options are read late, and app.tables is written), with
 // `prior` as the earlier spec's readers.
 async function download(prior, { pages = true } = {}) {
