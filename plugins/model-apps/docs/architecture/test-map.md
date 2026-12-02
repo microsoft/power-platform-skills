@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-518 stamped files; 488 older files carry no stamp yet.
+520 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -20,8 +20,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 48 | 10 | 3 | 1 | 7 | 69 |
-| features | 26 | 4 | 0 | 6 | 2 | 38 |
-| gates | 15 | 0 | 1 | 1 | 9 | 26 |
+| features | 26 | 4 | 0 | 7 | 2 | 39 |
+| gates | 15 | 1 | 1 | 1 | 9 | 27 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
 | hosts | 51 | 2 | 6 | 3 | 12 | 74 |
 | support | 19 | 4 | 2 | 0 | 3 | 28 |
@@ -412,6 +412,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/configuration-sdk-writes-lock.test.js`
     - `scripts/tests/dashboard-plain-today-lock.test.js`
     - `scripts/tests/dashboard-route-lock.test.js`
+    - `scripts/tests/process-flow-hand-ins.test.js`
     - `scripts/tests/workflow-engine-locks.test.js`
 - entry
   - behaviour
@@ -449,6 +450,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/gate-replay.test.js`
   - guard
     - `scripts/tests/read-only-surface.test.js`
+- recorded
+  - golden
+    - `scripts/tests/workflow-settlement-golden.test.js`
 
 ### genpage
 

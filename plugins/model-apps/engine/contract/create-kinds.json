@@ -21,7 +21,7 @@
       "sites": [{ "file": "engine/build/writer/run-artifacts.js", "call": "createArtifact", "count": 1, "where": "id = (await provision.createArtifact(type, def)).id" }] },
 
     { "kind": "form", "path": "declared layout (catalog)", "idSource": "client-deterministic", "uniqueKey": null, "unknownOutcomeToday": "form-layout-write-unknown: the next run proves it from a fresh read by id", "recoveryClass": "journal",
-      "sites": [{ "file": "scripts/lib/form-layout-reconcile.js", "call": "createArtifact", "count": 1 }] },
+      "sites": [{ "file": "engine/features/forms/form-layout-reconcile.js", "call": "createArtifact", "count": 1 }] },
     { "kind": "form", "path": "legacy form shell", "idSource": "client-random", "uniqueKey": null, "unknownOutcomeToday": "halt; the next run finds by name and type and reuses", "recoveryClass": "hold-only",
       "sites": [{ "file": "engine/build/writer/run-form-grids.js", "call": "createArtifact", "count": 1, "where": "createFormShell" }] },
 
@@ -31,12 +31,12 @@
       "sites": [{ "file": "scripts/lib/sdk-build.js", "call": "createArtifact", "count": 1, "where": "dashboards phase" }] },
 
     { "kind": "businessRule", "path": "declared (catalog)", "idSource": "client-deterministic", "uniqueKey": null, "unknownOutcomeToday": "staged under the catalog id; settlement reads by id", "recoveryClass": "journal",
-      "sites": [{ "file": "scripts/lib/rule-settlement.js", "call": "createArtifact", "count": 1 }] },
+      "sites": [{ "file": "engine/features/process-flows/rule-settlement.js", "call": "createArtifact", "count": 1 }] },
     { "kind": "businessRule", "path": "legacy build step", "idSource": "client-random", "uniqueKey": null, "unknownOutcomeToday": "halt; the next run finds by name and reuses", "recoveryClass": "hold-only",
       "sites": [{ "file": "scripts/lib/sdk-build.js", "call": "createArtifact", "count": 1, "where": "business-rules phase" }] },
 
     { "kind": "bpf", "path": "declared (catalog)", "idSource": "client-deterministic", "uniqueKey": "the derived process table unique name", "unknownOutcomeToday": "staged under the catalog id; settlement reads by id", "recoveryClass": "journal",
-      "sites": [{ "file": "scripts/lib/bpf-settlement.js", "call": "createArtifact", "count": 1 }] },
+      "sites": [{ "file": "engine/features/process-flows/bpf-settlement.js", "call": "createArtifact", "count": 1 }] },
     { "kind": "bpf", "path": "legacy build step", "idSource": "client-random", "uniqueKey": "the derived process table unique name", "unknownOutcomeToday": "a second create collides on the unique name (bpf-unique-name-conflict halt)", "recoveryClass": "environment",
       "sites": [{ "file": "scripts/lib/sdk-build.js", "call": "createArtifact", "count": 1, "where": "business-process-flows phase" }] },
 
