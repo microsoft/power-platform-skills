@@ -2,20 +2,20 @@
 // One attempt's run state, part 10: building each artifact, what is owed, the removed workflows held, and the attempt state the steps
 // receive. Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
-const { createAttemptState } = require('../../../engine/state/attempt-state.js');
-const { requireSuccessfulPush } = require('../../../engine/features/tables/entity-provision.js');
-const { resolveMainForms } = require('../../../engine/managed/app-components.js');
-const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
-const { approvalKey } = require('../../../engine/contract/declared-reconcile.js');
-const { declaredViewKey, planViewReconcile, applyViewReconcile } = require('../../../engine/managed/view-reconcile.js');
-const { attemptProvenUnsent } = require('../../../engine/managed/binding-facts.js');
+const { createAttemptState } = require('../../state/attempt-state.js');
+const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
+const { resolveMainForms } = require('../../managed/app-components.js');
+const { ensureSolutionComponent } = require('../../managed/membership.js');
+const { approvalKey } = require('../../contract/declared-reconcile.js');
+const { declaredViewKey, planViewReconcile, applyViewReconcile } = require('../../managed/view-reconcile.js');
+const { attemptProvenUnsent } = require('../../managed/binding-facts.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
-const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
-const { resolveExistingFormId, normalizeFormId } = require('../../../engine/features/forms/form-lookup.js');
+const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
+const { resolveExistingFormId, normalizeFormId } = require('../../features/forms/form-lookup.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
-const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
 
 // One workflow row read by its EXACT id, through the plugin's client (the one every state change of a declared workflow goes through):
 //   GET <envUrl>/api/data/v9.2/workflows(<id>)?$select=workflowid
@@ -116,7 +116,7 @@ function setupArtifacts(run) {
     createInPlace,
   } = run;
   // An ordinary view create an earlier run stopped with its outcome unknown is sent again at its own id, never minted afresh (engine/features/views/ordinary-view-continuation.js, its records the writer's stores.viewContinuations; the proof's SDK the writer's makerSdk). Made on an ordinary view's first lookup, so a build with none loads, reads and writes nothing more; the language is read by a proof alone.
-  let views = null; const viewCreates = { resolve: (...a) => (views = views || require('../../../engine/managed/push-outcome.js').createPushOutcomeReaders({ url: run.ports.url }).viewCreatesIn({ dir: run.ports.leases.workspaceOf(opts), env: opts.env, app: appUniqueName(spec), solution: sol.uniqueName, sdk: provision, prove: (job) => require('../../../engine/features/views/ordinary-view-proof.js').proveViewCreate({ ...job, language: opts.preResolvedLanguageCode || opts.languageCode || undefined, makerSdk: run.ports.makerSdk }) }, (scope) => require('../../../engine/features/views/ordinary-view-continuation.js').createViewContinuations(run.ports).forBuild(scope))).resolve(...a), kept: (d) => views && views.kept(d), drafted: (d, made) => (views ? views.drafted(d, made) : made), push: (d, send, what) => (views ? views.push(d, send, what) : send()), lost: (d, error, what) => (views ? views.lost(d, error, what) : require('../../../engine/managed/push-outcome.js').createPushOutcomeReaders({ url: run.ports.url }).unansweredCreateHalt(error, what) || error) };
+  let views = null; const viewCreates = { resolve: (...a) => (views = views || require('../../managed/push-outcome.js').createPushOutcomeReaders({ url: run.ports.url }).viewCreatesIn({ dir: run.ports.leases.workspaceOf(opts), env: opts.env, app: appUniqueName(spec), solution: sol.uniqueName, sdk: provision, prove: (job) => require('../../features/views/ordinary-view-proof.js').proveViewCreate({ ...job, language: opts.preResolvedLanguageCode || opts.languageCode || undefined, makerSdk: run.ports.makerSdk }) }, (scope) => require('../../features/views/ordinary-view-continuation.js').createViewContinuations(run.ports).forBuild(scope))).resolve(...a), kept: (d) => views && views.kept(d), drafted: (d, made) => (views ? views.drafted(d, made) : made), push: (d, send, what) => (views ? views.push(d, send, what) : send()), lost: (d, error, what) => (views ? views.lost(d, error, what) : require('../../managed/push-outcome.js').createPushOutcomeReaders({ url: run.ports.url }).unansweredCreateHalt(error, what) || error) };
   const buildArtifact = (type, def, meta) => runner.run(`${type}s`, `${type} "${def.name}"`, async () => {
     // Update-in-place: editing a deployed spec must land, so a form is reconciled (fields +
     // sub-grids) and a view has its columns reconciled, instead of the artifact being reused

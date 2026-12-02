@@ -7,6 +7,10 @@
     [
       "scripts/lib/views/ordinary-view-continuation.js",
       "engine/features/views/ordinary-view-continuation.js"
+    ],
+    [
+      "scripts/lib/build-writer/run-artifacts.js",
+      "engine/build/writer/run-artifacts.js"
     ]
   ],
   "splits": {
