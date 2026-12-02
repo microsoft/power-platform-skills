@@ -5958,8 +5958,13 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   The parts are dealt by the seconds each test file took in CI, recorded in
   `scripts/tests/helpers/test-durations.json` (`helpers/test-shard.js`): heaviest first, each file to the
   lightest part, and each part starts its heaviest files first, so the four take about as long. A new
-  file weighs the record's median; when `run-tests.test.js` finds the parts more than 1.3 times apart,
-  take the times again from a CI run of every part.
+  file weighs the record's median. A malformed record (not an object of test file → seconds, 0 or more)
+  stops the launcher before any test starts, and no part may come out empty.
+  **Refresh the record** when `run-tests.test.js` says it is due: over 5% of the test files unrecorded or
+  over 5% of its names gone, one file predicted over 15 minutes, or the slowest part predicted over 20 on the
+  slowest cell (Windows, Node 20). Download the job logs of one CI run of every part of every cell and run
+  `node scripts/tests/helpers/test-durations-refresh.js <log>...` from `plugins/model-apps`, newest logs
+  first; `--check` prints each part's predicted minutes. Commit the rewritten file as it comes out.
   Keep `POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"` on any new job that could run a
   telemetry-emitting hook or script.
 - **The build has one route, held by its recordings.** An apply (a build or a data-stage apply) runs on the engine
