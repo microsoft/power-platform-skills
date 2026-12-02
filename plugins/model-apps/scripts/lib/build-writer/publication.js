@@ -64,7 +64,7 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
   const published = (result) => !!(result && result.publish && result.publish.kind && result.publish.kind !== 'failed' && result.publish.kind !== 'notRequested');
   const refused = (result) => !!(result && result.publish && result.publish.kind === 'failed');
   // The proof publishedTargets collects, which is NOT `published` above: only a kind that says the request was sent and answered success
-  // (managed/publish-answer.js publishAnswerProvesPublication: submitted, verified, unverifiable). `published` also passes `none`,
+  // (engine/managed/publish-answer.js publishAnswerProvesPublication: submitted, verified, unverifiable). `published` also passes `none`,
   // `notApplicable` (a result the real SDK gives with no request sent) and any unknown kind (which proves nothing either way), and stays
   // as it is for appPublished.
   const { publishAnswerProvesPublication: proves } = require('../../../engine/managed/publish-answer.js');
@@ -175,7 +175,7 @@ function reportTablePush(result, label, warn, checked) {
 //   sdk      publishTargets: one artifact per table, in one envelope when the SDK offers it, and the app
 //   one      the SDK's publish of one artifact (a reconcile, the app publication's table scope, when no publish phase follows)
 // Only a publication whose request named the table confirms it (the design: a real publication of the table after its latest row write).
-// For the SDK that is an answer of a kind that proves the request was sent and answered (managed/publish-answer.js
+// For the SDK that is an answer of a kind that proves the request was sent and answered (engine/managed/publish-answer.js
 // publishAnswerProvesPublication) whose `publishScope` is the table's own entity envelope. The vendored SDK, run over a fake transport,
 // sends a view's, a chart's, a form's and a table-bound dashboard's publish as `<entities><entity>t</entity></entities>` and answers
 // `publishScope: { envelope: 'entity', entityLogicalName: 't' }`, also for each artifact of one batch; an unbound dashboard's as

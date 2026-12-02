@@ -241,7 +241,7 @@ const runnerOf = (scope) => runners.get(scope);
 // what the site needs is an incomplete composition, and the site gets a runner that refuses every attempt through the family's
 // own halt factory, coded, before anything is prepared, marked or sent. Sites call these only when a carrier is handed, so
 // today's route (no carrier) never reaches them. A lease base's bound runner and the refusing runner read nothing but the carrier,
-// so they are in managed/bound-runner.js (a declared form's base runner, no scope of its own, is one); the coordinator stays beside
+// so they are in engine/managed/bound-runner.js (a declared form's base runner, no scope of its own, is one); the coordinator stays beside
 // the workspace scope because a dashboard scope's coordinator is one of them.
 
 /**

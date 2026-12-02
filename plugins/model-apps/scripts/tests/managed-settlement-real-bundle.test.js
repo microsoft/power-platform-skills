@@ -338,7 +338,7 @@ test('managed wire: dashboard collection reads expose their own layer\'s content
   assert.notEqual(byId.plain[1], byId.saved[1]);
   const pick = (rows, ...fields) => rows.map((r) => fields.map((f) => r[f]));
 
-  // Both layers read by table (lib/form-caption-sharing.js's shape): the dashboard row carries its own layer's content and token.
+  // Both layers read by table (engine/managed/form-caption-sharing.js's shape): the dashboard row carries its own layer's content and token.
   const byTable = async (path) => pick((await w.send('GET', `${path}?$select=formid,formxml&$filter=objecttypecode eq 'none'`)).value.filter((r) => r.formid === BOARD_B), 'formxml', '@odata.etag');
   assert.deepEqual(await byTable('/systemforms'), [[OLD, byId.plain[1]]]);
   assert.deepEqual(await byTable(multiple), [[NEW, byId.saved[1]]]);

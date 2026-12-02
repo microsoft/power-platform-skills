@@ -20,5 +20,19 @@
       "scripts/lib/form-caption-sharing.js",
       "engine/managed/form-caption-sharing.js"
     ]
-  ]
+  ],
+  "splits": {
+    "scripts/lib/managed-bindings.js": [
+      "scripts/lib/managed/binding-facts.js"
+    ],
+    "scripts/lib/managed-feature-contract.js": [
+      "scripts/lib/managed/publish-answer.js"
+    ],
+    "scripts/lib/dashboard-recovery-workspace.js": [
+      "scripts/lib/managed/bound-runner.js"
+    ],
+    "scripts/lib/workflow-drive.js": [
+      "scripts/lib/managed/workflow-port-bind.js"
+    ]
+  }
 }

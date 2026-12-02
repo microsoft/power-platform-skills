@@ -261,7 +261,7 @@ function setupFeatureState(run) {
       : ` — this declared artifact did not settle, and nothing more was written for it. ${tail}`;
     const err = new BuildHalt(`${label}: ${said.length ? said.join('; ') : stopCode}${footer}`, { phase, code: stopCode, recoverable: false, retry: freshLag ? RETRY.SERVICE : RETRY.NEVER, cause });
     Object.defineProperty(err, 'findings', { value: findings, enumerable: false, configurable: true });
-    // A caption-sharing observation (lib/form-caption-sharing.js) rides on the stop's error, or an error it wraps, as a non-enumerable
+    // A caption-sharing observation (engine/managed/form-caption-sharing.js) rides on the stop's error, or an error it wraps, as a non-enumerable
     // `formCaptionSharingNote`: display-only text that may quote maker names and captions. It is carried up onto this halt, the same
     // way, and is NEVER part of its message: the message is what the build journal persists (build-log.jsonl, build-status.json) and
     // what the approval discovery above reads, so the note can neither name an approval nor reach a file. The CLI prints it after the

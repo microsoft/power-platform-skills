@@ -87,7 +87,7 @@ function captionDifferencesNote(reads, names) {
 }
 
 // One stop's view of the other forms of its table that hold a cell with the same id as a stopped form
-// (lib/form-caption-sharing.js). It is asked only AFTER a stop is decided and its block installed, and what it answers is
+// (engine/managed/form-caption-sharing.js). It is asked only AFTER a stop is decided and its block installed, and what it answers is
 // display-only: a non-enumerable note on the error (never its message, code or data) and a second barrier label. The module
 // is loaded only when a stopped group is a form, and anything it throws — or a missing module — adds nothing. `note` is the
 // last note it observed, so a later throw of the same stop shows it with no second read. One context per presentation, never

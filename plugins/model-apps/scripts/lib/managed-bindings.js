@@ -39,7 +39,7 @@ const { writeFileAtomic } = require('./apply-snapshot-store.js');
 const { withRecordLease } = require('./record-lease.js');
 const { redactOutput } = require('./output-redaction.js');
 // What the store's records say — the classification of a group, the proofs of an attempt, the declaration rule, the codes — reads
-// nothing but what it is handed, so it is kept apart from the file it is read from (managed/binding-facts.js). This file is the
+// nothing but what it is handed, so it is kept apart from the file it is read from (engine/managed/binding-facts.js). This file is the
 // store, and hands each of those on as it is.
 const {
   COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES, DECLARATION_MAX_BYTES, CODES, ROW_FAMILIES, ROW_PROOF_SCHEMA, ROOT_KIND, UNCERTAIN, CONSUMER_KEYS, JWT,
