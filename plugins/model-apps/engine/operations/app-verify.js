@@ -78,8 +78,9 @@ module.exports = {
     // that it may change.
     const { spec: admitted, ...rest } = input;
     // The run's tokens go along only when the host gave the engine a token source (the dispatcher); a CLI shim's call is unchanged.
-    const answer = await ports.environment.verifyDeployment({ ...copy(rest), spec }, { warn, ...(tokens ? { tokens } : {}) });
-    return shared ? copy.owned(answer) : answer;
+    // Not awaited here: the delegate's answer is returned as it always was, so this frame is not on the stack of what it sends.
+    const answer = ports.environment.verifyDeployment({ ...copy(rest), spec }, { warn, ...(tokens ? { tokens } : {}) });
+    return shared ? Promise.resolve(answer).then((value) => copy.owned(value)) : answer;
   },  // The answer (result-schema.js): the report of scripts/lib/verify-spec.js and the component inspection of verify-model-app.js. A
   // check's kind is an engine value (VERIFY_CHECK_KINDS, every kind the checkers emit); its name is what the spec declared, except for
   // the kinds whose name the environment supplied (a page the spec does not list, a managed record's key), which are withheld. A
