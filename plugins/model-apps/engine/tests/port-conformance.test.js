@@ -66,8 +66,8 @@ function httpFixture({ credentials = 'host', idleTimeout = false } = {}) {
       now: host.time.now,
       audience: 'dataverse',
       serve(name) {
-        // An in-memory answer arrives whole: it cannot trickle.
-        if (name === 'trickle') return null;
+        // An in-memory answer arrives whole: it cannot trickle, nor pause part-way.
+        if (name === 'trickle' || name === 'paused') return null;
         const path = `/conformance/${name}`;
         const { method, ...answer } = SCENARIOS[name];
         host.http.expect({ method, path, ...answer });
