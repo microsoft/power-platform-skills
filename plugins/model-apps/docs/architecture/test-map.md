@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-533 stamped files; 488 older files carry no stamp yet.
+534 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 106 | 27 | 8 | 9 | 17 | 167 |
+| build | 106 | 27 | 8 | 9 | 18 | 168 |
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 47 | 10 | 3 | 1 | 7 | 68 |
@@ -661,6 +661,7 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
   - `scripts/tests/exact-edit-route-lock.test.js`
   - `scripts/tests/hold-route-locks.test.js`
   - `scripts/tests/push-consumers-differential.test.js`
+  - `scripts/tests/settlement-capture-moment.test.js`
   - `scripts/tests/standalone-command-setup.test.js`
   - `scripts/tests/theme-run-default.test.js`
   - `scripts/tests/token-helper-lifetime.test.js`

@@ -84,9 +84,9 @@ test('a run host without the library bindings makes one contract and one effect 
   assert.deepEqual([out.before, out.same, out.apart], [null, true, true]);
 });
 
-// The Node composition hands each settlement as a forwarder to the library binding's export, looked up when it is called: the process
-// keeps its one contract, a forwarder made at load makes nothing (the binding loads where it is first called, as a part's own require
-// did), and a test that replaces a library export reaches the build through the default.
+// The Node composition hands each settlement as the old part took it. One the part required where it used it is a forwarder to the
+// library binding's export, looked up when it is called: the process keeps its one contract, a forwarder made at load makes nothing (the
+// binding loads where it is first called, as a part's own require did), and a test that replaces a library export reaches the build.
 const SUPPLIED = {
   managedContract: { confirmUncertainPublication: 'managed-feature-contract', createManagedTablePublisher: 'managed-scope-publisher' },
   formSettlement: { reconcileDeclaredForm: 'form-layout-reconcile' },
@@ -101,8 +101,10 @@ const SUPPLIED = {
 // How each old part called its settlement: on its module (`require(...).createManagedTablePublisher(...)`), else a destructured, bare
 // function, as the parts call what they are handed.
 const CALLED_ON = { createManagedTablePublisher: 'module' };
+// The ones the old parts took at their top, when the writer loaded: handed as the export as it stood then (settlement-capture-moment.test.js).
+const TAKEN_AT_LOAD = new Set(['reconcileDeclaredForm', ...Object.keys(SUPPLIED.dashboardSettlement)]);
 
-test('each settlement the Node composition hands calls the library binding\'s export as it stands when called', () => {
+test('each settlement the Node composition hands is the library binding\'s export as the old part took it: at load, or when called', () => {
   const { WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
   const { nodeWriterDefaults } = require('../lib/sdk-build.js');
   for (const [group, methods] of Object.entries(SUPPLIED)) {
@@ -110,6 +112,15 @@ test('each settlement the Node composition hands calls the library binding\'s ex
     for (const [method, file] of Object.entries(methods)) {
       const binding = require(`../lib/${file}.js`);
       const real = binding[method];
+      if (TAKEN_AT_LOAD.has(method)) {
+        binding[method] = () => 'replaced';
+        try {
+          assert.equal(nodeWriterDefaults[group][method], real, `${group}.${method}: the export as it stood at load`);
+        } finally {
+          binding[method] = real;
+        }
+        continue;
+      }
       const seen = [];
       binding[method] = function recorder(...args) { seen.push({ self: this, args }); return 'answered'; };
       try {

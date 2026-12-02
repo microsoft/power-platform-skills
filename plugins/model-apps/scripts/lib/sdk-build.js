@@ -45,19 +45,22 @@ const { openBuildBindingGroups, protectedConfigurationInPlay } = require('./buil
 const { resolveRoleGrantTarget, roleGrantLabel } = require('../../engine/build/writer/security.js');
 const { annotateLivePlan, planFor, previewItemsForPlan, previewTargetOf } = require('../../engine/build/writer/plan.js');
 const { businessRuleDef } = require('../../engine/build/writer/business-rules.js');
-// Required for their place in the load order only: the library bindings of the managed settlements a feature part required at its top
-// while it was a library module, each just after the part that loaded it first (the forms part's in lib/build-writer/steps.js). A binding
-// makes its settlement over the process's one managed feature contract when it loads, so the command still makes each here, as the
-// writer loads, before any request; the parts are handed them (nodeWriterDefaults below).
-require('./dashboard-recovery-workspace.js');
+// The library bindings of the managed settlements a feature part required at its top while it was a library module, each loaded just
+// after the part that loaded it first (the forms part's in lib/build-writer/steps.js). A binding makes its settlement over the process's
+// one managed feature contract when it loads, so the command still makes each here, as the writer loads, before any request. The parts
+// took these functions when they loaded, so they are taken here, as the writer loads: a library export replaced after that does not
+// reach a build, as it did not before (nodeWriterDefaults below hands them to the parts).
+const { withDashboardWorkspaceScope, boundCoordinator } = require('./dashboard-recovery-workspace.js');
 const { applyBpfStages, inspectBpfStages } = require('../../engine/build/writer/business-process-flows.js');
 const { COMMAND_DEFAULT_PARAMETERS, commandDef } = require('../../engine/build/writer/commands.js');
 // The dashboards part's two are loaded just BEFORE it, so every module they load (the contract and its engine modules among them)
 // keeps its place; the part itself, which loaded them first, now comes just after them.
-require('./dashboard-plain-publication.js');
-require('./dashboard-reconcile.js');
+const { openPlainDashboardPublication } = require('./dashboard-plain-publication.js');
+const { settleDeclaredDashboard, publishDeclaredDashboard } = require('./dashboard-reconcile.js');
 const { dashboardComponent, dashboardTileOpts } = require('../../engine/build/writer/dashboards.js');
 const { BUILD_STEPS, driveBuildSteps } = require('./build-writer/steps.js');
+// Loaded by build-writer/steps.js, where it loaded the forms part, which took the function then.
+const { reconcileDeclaredForm } = require('./form-layout-reconcile.js');
 const { createCallInputs } = require('../../engine/build/writer/call-inputs.js');
 const { runSdkBuild } = require('./build-writer/entry.js');
 const { nodePorts } = require('../host/node/ports.js');
@@ -81,10 +84,11 @@ const managedBindings = require('./managed-bindings.js');
 const { createPublicationBarrier } = require('./publication-barrier.js');
 const { createCommandStatePublicationObserver } = require('./command-state-run.js');
 // The managed settlements (WRITER_DEFAULTS managedContract … stableCreates) are the library bindings' own, each made once per process
-// over the one managed feature contract (lib/managed-feature-contract.js) and the one workflow effect context: every function here
-// looks its module's export up when it is called, so naming one loads nothing (a build that settles no declared rule loads no rule
-// settlement, creates-port.test.js), the module is loaded where the part loaded it before (or, for those the parts loaded at their top,
-// by build-writer/steps.js where it loaded the part), and a test that replaces a library export is reached.
+// over the one managed feature contract (lib/managed-feature-contract.js) and the one workflow effect context. Each is taken when the
+// old part took it. One the part required where it used it is a forwarder that looks its module's export up when it is called, so naming
+// one loads nothing (a build that settles no declared rule loads no rule settlement, creates-port.test.js), the module is loaded where
+// the part loaded it before, and a library export replaced before the call is reached. One the part took at its top (the declared form's
+// reconcile, the five dashboard settlements) is the export as it stood when the writer loaded (above).
 const nodeWriterDefaults = Object.freeze({
   publicationBarrier: createPublicationBarrier,
   commandStateObserver: createCommandStatePublicationObserver,
@@ -96,21 +100,14 @@ const nodeWriterDefaults = Object.freeze({
     confirmUncertainPublication: (...args) => { const confirmUncertainPublication = require('./managed-feature-contract.js').confirmUncertainPublication; return confirmUncertainPublication(...args); },
     createManagedTablePublisher: (...args) => require('./managed-scope-publisher.js').createManagedTablePublisher(...args),
   }),
-  formSettlement: Object.freeze({ reconcileDeclaredForm: (...args) => { const reconcileDeclaredForm = require('./form-layout-reconcile.js').reconcileDeclaredForm; return reconcileDeclaredForm(...args); } }),
+  formSettlement: Object.freeze({ reconcileDeclaredForm }),
   workflowSettlement: Object.freeze({
     settleDeclaredRule: (...args) => { const settleDeclaredRule = require('./rule-settlement.js').settleDeclaredRule; return settleDeclaredRule(...args); },
     settleDeclaredBpf: (...args) => { const settleDeclaredBpf = require('./bpf-settlement.js').settleDeclaredBpf; return settleDeclaredBpf(...args); },
   }),
-  // The dashboard settlements are the bindings' exports themselves, looked up when the dashboards phase reads them (once, at its top),
-  // not forwarders: their bindings are loaded with the writer already (above), and a forwarder would be one more frame on the call
-  // stacks the route recordings witness for a declared dashboard's settle and publish.
-  dashboardSettlement: Object.freeze({
-    get openPlainDashboardPublication() { return require('./dashboard-plain-publication.js').openPlainDashboardPublication; },
-    get withDashboardWorkspaceScope() { return require('./dashboard-recovery-workspace.js').withDashboardWorkspaceScope; },
-    get boundCoordinator() { return require('./dashboard-recovery-workspace.js').boundCoordinator; },
-    get settleDeclaredDashboard() { return require('./dashboard-reconcile.js').settleDeclaredDashboard; },
-    get publishDeclaredDashboard() { return require('./dashboard-reconcile.js').publishDeclaredDashboard; },
-  }),
+  // The bindings' exports themselves, not forwarders: a forwarder would also be one more frame on the call stacks the route
+  // recordings witness for a declared dashboard's settle and publish.
+  dashboardSettlement: Object.freeze({ openPlainDashboardPublication, withDashboardWorkspaceScope, boundCoordinator, settleDeclaredDashboard, publishDeclaredDashboard }),
   stableCreates: Object.freeze({ createStableCreates: (...args) => { const createStableCreates = require('./creates-stable-build.js').createStableCreates; return createStableCreates(...args); } }),
 });
 
