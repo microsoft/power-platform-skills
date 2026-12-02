@@ -58,7 +58,7 @@ const KIND_TESTS = Object.freeze({
 
 // The three facets without a rollout flag are detected with the very predicate the build uses to choose the declared path for an
 // entry of the collection (sdk-build.js walks `spec.views`, `spec.charts` and `spec.webResources` and asks each entry).
-// scripts/lib/web-resource-reconcile.js isDeclaredWebResource sits outside the engine, so its one line is repeated here; a test in
+// engine/features/web-resources/web-resource-reconcile.js isDeclaredWebResource sits in a higher tier (features) than contract/, which may not require it, so its one line is repeated here; a test in
 // scripts/tests/engine-profiles.test.js holds the two to the same answers.
 const isDeclaredWebResource = (wr) => !!wr && wr.reconcile === 'declared';
 const isDeclaredEntry = (entry) => isObject(entry) && entry.reconcile === 'declared';
