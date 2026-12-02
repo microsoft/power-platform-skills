@@ -140,7 +140,7 @@ function nodeWriterPorts() {
       }),
       viewContinuations: Object.freeze({
         readRecord: (...args) => continuations().readRecord(...args),
-        changeRecord: (...args) => continuations().changeRecord(...args),
+        amendRecord: (...args) => continuations().amendRecord(...args),
         holdsDraftFile: (...args) => continuations().holdsDraftFile(...args),
       }),
       managedBindings: Object.freeze({ open: managedBindings.openManagedContext, discover: managedBindings.discoverManagedStore }),

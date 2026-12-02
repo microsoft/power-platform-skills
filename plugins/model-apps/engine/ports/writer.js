@@ -24,10 +24,10 @@
 //   stores       { pageOwnership, pagePublish, webResources, dashboardCreations, defaultViewHolds }   the workspace records the writer
 //                keeps, each the shape its engine/state (or engine/features/views) factory makes; and two host stores with no engine
 //                factory yet, each the shape its library binding's store half has:
-//                  viewContinuations { readRecord(dir, file), changeRecord(dir, file, change), holdsDraftFile(dir, id) }   the record
+//                  viewContinuations { readRecord(dir, file), amendRecord(dir, file, change), holdsDraftFile(dir, id) }   the record
 //                  of an ordinary view create that stopped with its outcome unknown (lib/ordinary-view-continuation.js):
 //                    readRecord      the record `file` of workspace `dir`, or null when there is none; throws for one it cannot trust
-//                    changeRecord    run change(current) under the record's lease and make what it answers so (null: nothing, false:
+//                    amendRecord     run change(current) under the record's lease and make what it answers so (null: nothing, false:
 //                                    remove, an object: write), read back; throws when the lease is not taken, change throws, or the
 //                                    result does not read back as asked
 //                    holdsDraftFile  whether the workspace holds a plain file views/<id>.json (false when it cannot be read)
@@ -79,7 +79,7 @@ const WRITER_PORTS = Object.freeze({
   'stores.webResources': Object.freeze(['openUnconfirmedWebResources']),
   'stores.dashboardCreations': Object.freeze(['openDashboardCreations']),
   'stores.defaultViewHolds': Object.freeze(['defaultViewHolds', 'holdPersistedDefaultViews']),
-  'stores.viewContinuations': Object.freeze(['readRecord', 'changeRecord', 'holdsDraftFile']),
+  'stores.viewContinuations': Object.freeze(['readRecord', 'amendRecord', 'holdsDraftFile']),
   'stores.managedBindings': Object.freeze(['open', 'discover']),
 });
 

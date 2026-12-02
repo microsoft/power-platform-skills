@@ -197,7 +197,7 @@ test('an attempt\'s default barrier is made by the maker its composition hands, 
   assert.deepEqual(made, [], 'the barrier the options hand is used, and none is made');
 });
 
-// The genpage SDK of a pages part handed none (opts.genpage) is made by the composition too (DEC-283 Q3): a maker in the defaults, handed
+// The genpage SDK of a pages part handed none (opts.genpage) is made by the composition too: a maker in the defaults, handed
 // to the body with the others and not yet called (the pages part still makes its own until it is folded). On the local route it is
 // lib/genpage-sdk.js makeGenpageSdk, looked up when called, with the part's arguments and its answer as they are.
 test('the composition hands a genpage SDK maker that forwards to lib/genpage-sdk.js makeGenpageSdk at each call', (t) => {

@@ -132,12 +132,12 @@ test('the Node makerSdk, scratch and view continuation records forward to their 
   assert.equal(scratch.remove('/made'), undefined);
 
   const continuations = require('../lib/ordinary-view-continuation.js');
-  for (const name of ['readRecord', 'changeRecord', 'holdsDraftFile']) t.mock.method(continuations, name, (...args) => { seen.push([name, ...args]); return name; });
+  for (const name of ['readRecord', 'amendRecord', 'holdsDraftFile']) t.mock.method(continuations, name, (...args) => { seen.push([name, ...args]); return name; });
   const change = () => null;
   assert.equal(stores.viewContinuations.readRecord('/ws', 'f.json'), 'readRecord');
-  assert.equal(stores.viewContinuations.changeRecord('/ws', 'f.json', change), 'changeRecord');
+  assert.equal(stores.viewContinuations.amendRecord('/ws', 'f.json', change), 'amendRecord');
   assert.equal(stores.viewContinuations.holdsDraftFile('/ws', 'id'), 'holdsDraftFile');
-  assert.deepEqual(seen, [['make', 'writer-'], ['remove', '/made'], ['readRecord', '/ws', 'f.json'], ['changeRecord', '/ws', 'f.json', change], ['holdsDraftFile', '/ws', 'id']]);
+  assert.deepEqual(seen, [['make', 'writer-'], ['remove', '/made'], ['readRecord', '/ws', 'f.json'], ['amendRecord', '/ws', 'f.json', change], ['holdsDraftFile', '/ws', 'id']]);
 });
 
 // What a process has loaded of the plugin after each step (a child process of its own: this file's conformance loads these modules).
@@ -181,7 +181,7 @@ test('the memory host stores are the library bindings over memory: a held lease 
   const { file, record } = recordOf('held view');
   continuations.holdLease('/memory/ws', file);
   const asked = [];
-  assert.throws(() => ports.stores.viewContinuations.changeRecord('/memory/ws', file, (now) => { asked.push(now); return record; }), /held/);
+  assert.throws(() => ports.stores.viewContinuations.amendRecord('/memory/ws', file, (now) => { asked.push(now); return record; }), /held/);
   assert.deepEqual([asked, ports.stores.viewContinuations.readRecord('/memory/ws', file)], [[], null]);
 
   // Two compositions share no file and no module state: a store one writes, the other does not see.

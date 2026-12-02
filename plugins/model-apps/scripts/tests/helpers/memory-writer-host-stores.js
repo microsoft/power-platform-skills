@@ -84,7 +84,7 @@ function createMemoryWriterHostStores(state, records) {
     viewContinuations: {
       port: Object.freeze({
         readRecord: (...args) => continuations().readRecord(...args),
-        changeRecord: (...args) => continuations().changeRecord(...args),
+        amendRecord: (...args) => continuations().amendRecord(...args),
         holdsDraftFile: (...args) => continuations().holdsDraftFile(...args),
       }),
       plantUntrusted: (dir, file, text = '{}\n') => write(nodePath.posix.join(files.resolve(dir), file), text),

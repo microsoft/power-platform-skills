@@ -13,7 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { sha256 } = require('../../support/hash.js');
 
-const METHODS = ['readRecord', 'changeRecord', 'holdsDraftFile'];
+const METHODS = ['readRecord', 'amendRecord', 'holdsDraftFile'];
 const VIEW_ID = '11111111-2222-4333-8444-555555555555';
 const HEX = 'a'.repeat(64);
 
@@ -27,7 +27,7 @@ function recordOf(nameKey, extra = {}) {
 function registerViewContinuationsConformance(label, makeFixture) {
   const run = (name, body) => test(`${label}: viewContinuations: ${name}`, async () => body(await makeFixture()));
 
-  run('the store has readRecord, changeRecord and holdsDraftFile', async ({ port }) => {
+  run('the store has readRecord, amendRecord and holdsDraftFile', async ({ port }) => {
     for (const method of METHODS) assert.equal(typeof port[method], 'function', method);
   });
 
@@ -41,13 +41,13 @@ function registerViewContinuationsConformance(label, makeFixture) {
     const ws = workspace();
     const { file, record } = recordOf('open projects');
     const seen = [];
-    assert.equal(port.changeRecord(ws, file, (now) => { seen.push(now); return record; }), undefined);
+    assert.equal(port.amendRecord(ws, file, (now) => { seen.push(now); return record; }), undefined);
     assert.deepEqual(port.readRecord(ws, file), record);
     const proved = { ...record, phase: 'proved', revision: 'r2' };
-    port.changeRecord(ws, file, (now) => { seen.push(now); return proved; });
-    port.changeRecord(ws, file, (now) => { seen.push(now); return null; });
+    port.amendRecord(ws, file, (now) => { seen.push(now); return proved; });
+    port.amendRecord(ws, file, (now) => { seen.push(now); return null; });
     assert.deepEqual(port.readRecord(ws, file), proved);
-    port.changeRecord(ws, file, (now) => { seen.push(now); return false; });
+    port.amendRecord(ws, file, (now) => { seen.push(now); return false; });
     assert.equal(port.readRecord(ws, file), null);
     assert.deepEqual(seen, [null, record, proved, proved]);
   });
@@ -55,9 +55,9 @@ function registerViewContinuationsConformance(label, makeFixture) {
   run('a change that refuses changes nothing, and the refusal is what the store throws', async ({ port, workspace }) => {
     const ws = workspace();
     const { file, record } = recordOf('active projects');
-    port.changeRecord(ws, file, () => record);
+    port.amendRecord(ws, file, () => record);
     const refusal = new Error('another build changed it meanwhile');
-    assert.throws(() => port.changeRecord(ws, file, () => { throw refusal; }), (e) => e === refusal);
+    assert.throws(() => port.amendRecord(ws, file, () => { throw refusal; }), (e) => e === refusal);
     assert.deepEqual(port.readRecord(ws, file), record);
   });
 
@@ -65,7 +65,7 @@ function registerViewContinuationsConformance(label, makeFixture) {
     const ws = workspace();
     const a = recordOf('a view');
     const b = recordOf('b view');
-    port.changeRecord(ws, a.file, () => a.record);
+    port.amendRecord(ws, a.file, () => a.record);
     assert.equal(port.readRecord(ws, b.file), null);
     assert.deepEqual(port.readRecord(ws, a.file), a.record);
   });
@@ -77,7 +77,7 @@ function registerViewContinuationsConformance(label, makeFixture) {
       plantUntrusted(ws, file, `${JSON.stringify(record)}\n`);
       assert.throws(() => port.readRecord(ws, file), (e) => e.message.endsWith(`${file} is not a view create record this build can read`), JSON.stringify(extra));
       const asked = [];
-      assert.throws(() => port.changeRecord(ws, file, (now) => { asked.push(now); return null; }), /is not a view create record this build can read/);
+      assert.throws(() => port.amendRecord(ws, file, (now) => { asked.push(now); return null; }), /is not a view create record this build can read/);
       assert.deepEqual(asked, []);
     }
   });
@@ -88,7 +88,7 @@ function registerViewContinuationsConformance(label, makeFixture) {
     plantUntrusted(ws, file);
     assert.throws(() => port.readRecord(ws, file));
     const asked = [];
-    assert.throws(() => port.changeRecord(ws, file, (now) => { asked.push(now); return record; }));
+    assert.throws(() => port.amendRecord(ws, file, (now) => { asked.push(now); return record; }));
     assert.deepEqual(asked, []);
   });
 

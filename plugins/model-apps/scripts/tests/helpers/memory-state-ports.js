@@ -13,7 +13,11 @@
 //   - safeDir({ create: false }) refuses a folder that is not there, or is a file; an exclusive write over a taken name fails with
 //     code 'IO_ERROR', reason 'exists'; appSource takes only a confined relative path to a file that is there;
 //   - readVersioned / writeIfVersion are a compare-and-set: versions never repeat, so a write made between a read and a write is seen;
-//   - a write of bytes keeps those bytes: readBytes answers them as they were written (text is kept as text, read back as its UTF-8).
+//   - a write of bytes keeps those bytes: readBytes answers them as they were written (text is kept as text, read back as its UTF-8);
+//   - readText is Node's fs.readFileSync(file, 'utf8') (helpers/state-ports-contract.js, engine/tests/port-conformance/writer-files.js):
+//     a byte order mark and line ends kept, each ill-formed UTF-8 subpart one U+FFFD, a lone surrogate written in a text read back as
+//     U+FFFD (Node writes it as EF BF BD), and a name that is not there, or a folder, failing with Node's code and message;
+//   - appSource takes '/' and '\' alike as separators, as lib/app-source-path.js does on every host, and refuses with its messages.
 // It loads in a hosted realm too (engine/tests/helpers/hosted-realm.js): it reaches no Node global, and a realm caller hands its own
 // `url` port, so the Node one (scripts/host/node/url.js) is required only when none is given.
 const { isAppSourcePath } = require('../../../engine/contract/app-source-path.js');
@@ -22,9 +26,13 @@ const { isBytes, ownedCopy } = require('../../../engine/support/bytes.js');
 
 const failure = (code, message, extra) => Object.assign(new Error(message), { code, ...extra });
 const notFound = (p) => failure('ENOENT', `ENOENT: no such file or directory, '${p}'`);
-// A stored file is a text or, when bytes were written, a copy of those bytes.
+// A stored file is a text or, when bytes were written, a copy of those bytes. A text is read back as the UTF-8 it would be on a disk:
+// a lone surrogate, which UTF-8 cannot hold, is U+FFFD (as Node's write makes it EF BF BD and its read answers U+FFFD).
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 const bytesOf = (stored) => (typeof stored === 'string' ? encodeUtf8(stored) : ownedCopy(stored));
-const textOf = (stored) => (typeof stored === 'string' ? stored : decodeUtf8(stored, UTF8_MODES.REPLACE));
+const textOf = (stored) => (typeof stored === 'string' ? stored.replace(LONE_SURROGATE, '\uFFFD') : decodeUtf8(stored, UTF8_MODES.REPLACE));
+// The app source refusals, worded as lib/app-source-path.js resolveAppSource words them.
+const APP_SOURCE_INVALID = 'must be an app-folder-confined relative path (no parent escape, rooted or drive path, or alternate stream)';
 
 function createMemoryStatePorts(root = '/memory', { url } = {}) {
   const fileTexts = new Map();
@@ -43,6 +51,14 @@ function createMemoryStatePorts(root = '/memory', { url } = {}) {
   const stat = (kind, size) => ({ isFile: () => kind === 'file', isDirectory: () => kind === 'dir', isSymbolicLink: () => false, nlink: 1, size });
   const stored = (p) => { const k = absolute(p); if (!fileTexts.has(k)) throw notFound(p); return fileTexts.get(k); };
   const read = (p) => textOf(stored(p));
+  // What fs.readFileSync answers for a name it cannot read whole: a folder is EISDIR at the read, anything else not there ENOENT at
+  // the open — Node's codes and messages, which a caller may report (other names keep this port's own wording).
+  const readable = (p) => {
+    const k = absolute(p);
+    if (fileTexts.has(k)) return fileTexts.get(k);
+    if (folders.has(k)) throw failure('EISDIR', 'EISDIR: illegal operation on a directory, read', { syscall: 'read' });
+    throw failure('ENOENT', `ENOENT: no such file or directory, open '${p}'`, { syscall: 'open', path: p });
+  };
   // The one step that gives a name its new text: a staged text is published whole, or (interrupted) not at all.
   const publish = (p, text) => {
     const k = absolute(p);
@@ -76,8 +92,8 @@ function createMemoryStatePorts(root = '/memory', { url } = {}) {
     resolve: (...parts) => parts.reduce((at, part) => collapse(String(part).startsWith('/') ? String(part) : `${at}/${part}`), root),
     basename,
     dirname,
-    readText: read,
-    readBytes: (p) => bytesOf(stored(p)),
+    readText: (p) => textOf(readable(p)),
+    readBytes: (p) => bytesOf(readable(p)),
     lstat: (p) => { const k = absolute(p); if (fileTexts.has(k)) return stat('file', bytesOf(fileTexts.get(k)).length); if (folders.has(k)) return stat('dir', 0); throw notFound(p); },
     readdir: (dir) => children(dir).map((e) => e.name),
     readdirEntries: children,
@@ -105,8 +121,8 @@ function createMemoryStatePorts(root = '/memory', { url } = {}) {
     removeSafe: (p) => { const k = absolute(p); fileTexts.delete(k); versions.delete(k); },
     safeDir,
     appSource: (rootDir, file) => {
-      if (!isAppSourcePath(file)) throw failure('APP_SOURCE_PATH', 'must be an app-folder-confined relative path', { reason: 'invalid-path' });
-      const k = absolute(`${absolute(rootDir)}/${file}`);
+      if (!isAppSourcePath(file)) throw failure('APP_SOURCE_PATH', APP_SOURCE_INVALID, { reason: 'invalid-path' });
+      const k = absolute(`${absolute(rootDir)}/${file.replace(/\\/g, '/')}`);
       if (!fileTexts.has(k)) throw failure('APP_SOURCE_PATH', 'does not exist or is not a file', { reason: 'not-file' });
       return k;
     },
