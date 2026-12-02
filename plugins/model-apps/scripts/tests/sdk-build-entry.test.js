@@ -348,8 +348,11 @@ test('in a bare V8 context too, both entries hand the body the ports taken once,
   const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
   const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
   const { exports } = loadBare({ pair: 'build/entry-pair.js', writer: 'ports/writer.js' });
-  const made = { publicationBarrier: {}, commandStateObserver: {}, genpageSdk: {}, themeRun: {} };
-  const defaults = Object.freeze(Object.fromEntries(Object.keys(made).map((name) => [name, () => made[name]])));
+  // One maker per member of the contract, in its shape (a function, or a group of functions): helpers/writer-defaults-of.js.
+  const { WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
+  const { madeFor, defaultsFor, assertMakes } = require('./helpers/writer-defaults-of.js');
+  const made = madeFor(WRITER_DEFAULTS);
+  const defaults = defaultsFor(WRITER_DEFAULTS, made);
   const seen = [];
   const body = async (spec, opts, ops, bound, ports, invocation, given) => {
     seen.push([ports, invocation, given]);
@@ -370,7 +373,7 @@ test('in a bare V8 context too, both entries hand the body the ports taken once,
   assert.notEqual(seen[2][2], seen[0][2], 'and the engine pair takes its own');
   for (const [, , given] of seen) {
     assert.ok(given !== defaults && Object.isFrozen(given), 'a frozen copy of what the composition gave');
-    for (const name of Object.keys(made)) assert.equal(given[name](), made[name], name);
+    assertMakes(WRITER_DEFAULTS, given, made, 'bare V8');
   }
   assert.ok(Object.isFrozen(seen[0][0]) && Object.isFrozen(seen[2][0]));
   const lib = require('../lib/sdk-build-entry.js');
@@ -424,10 +427,12 @@ test('a help, a dry run and an apply load every module they loaded before, in th
 // its first run, and every attempt after runs on what was read then — a host whose makers changed between attempts would otherwise hand
 // a retry other makers than the first attempt had. The body takes them again, from that frozen copy.
 test('both entries read the default makers once, and hand every attempt the same frozen copy', async () => {
-  const { takeWriterDefaults } = require('../../engine/ports/writer.js');
+  const { takeWriterDefaults, WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
+  const { defaultsFor } = require('./helpers/writer-defaults-of.js');
   const reads = [];
   const defaults = {};
-  for (const name of Object.keys(sdkBuild.nodeWriterDefaults)) Object.defineProperty(defaults, name, { enumerable: true, get() { reads.push(name); return () => ({}); } });
+  const handed = defaultsFor(WRITER_DEFAULTS);
+  for (const name of Object.keys(WRITER_DEFAULTS)) Object.defineProperty(defaults, name, { enumerable: true, get() { reads.push(name); return handed[name]; } });
   const seen = [];
   const body = async (spec, opts, ops, bound, ports, invocation, given) => { seen.push(given); takeWriterDefaults('probe', given); return { ok: true }; };
   const pair = entriesOver(body, { portsOf: sdkBuild.nodeWriterPorts, defaults });
@@ -437,7 +442,7 @@ test('both entries read the default makers once, and hand every attempt the same
   const sealed = entry.seal(Object.freeze({}), lease().ref);
   await entry.run({}, {}, sealed);
   await entry.run({}, {}, sealed);
-  const names = Object.keys(sdkBuild.nodeWriterDefaults);
+  const names = Object.keys(WRITER_DEFAULTS);
   assert.deepEqual(reads, [...names, ...names], 'each maker read once by the ambient entry and once by the engine pair');
   assert.ok(seen[0] === seen[1] && seen[2] === seen[3] && seen[0] !== seen[2], 'one copy per entry');
   assert.ok(seen.every((given) => Object.isFrozen(given) && given !== defaults));

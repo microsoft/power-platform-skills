@@ -31,6 +31,8 @@ const { PHASES } = require('../../engine/support/stages.js');
 const { entriesOver } = require('../../engine/build/entry-pair.js');
 const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
 const sdkBuild = require('../lib/sdk-build.js');
+const { WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
+const { madeFor, defaultsFor, assertMakes } = require('./helpers/writer-defaults-of.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');
 
@@ -43,11 +45,11 @@ const spec = Object.freeze({
   appShell: { areas: [{ label: 'Main', groups: [{ label: 'Main', subAreas: [] }] }] },
 });
 
-// Makers that answer an object of their own, so what a part would make through the copy can be told from anything else.
+// Makers that answer an object of their own, one per member of the contract in its shape (helpers/writer-defaults-of.js), so what a
+// part would make through the copy can be told from anything else; the barrier is a real one, which every apply uses.
 function makers() {
-  const made = { publicationBarrier: sdkBuild.nodeWriterDefaults.publicationBarrier(), commandStateObserver: Object.freeze({}), genpageSdk: Object.freeze({}), themeRun: Object.freeze({}) };
-  const defaults = Object.freeze(Object.fromEntries(Object.keys(made).map((name) => [name, () => made[name]])));
-  return { made, defaults };
+  const made = { ...madeFor(WRITER_DEFAULTS), publicationBarrier: sdkBuild.nodeWriterDefaults.publicationBarrier() };
+  return { made, defaults: defaultsFor(WRITER_DEFAULTS, made) };
 }
 
 test('every attempt hands the parts the default makers its entry took: one frozen copy, on `run` and in the call inputs', async () => {
@@ -68,7 +70,7 @@ test('every attempt hands the parts the default makers its entry took: one froze
     // The body takes the entry's copy again for each attempt (a frozen copy of a frozen copy: nothing of the composition's is read again).
     for (const inputs of seen.callInputs) {
       assert.ok(inputs.defaults !== defaults && Object.isFrozen(inputs.defaults), `${entry}: a frozen copy of what the composition gave`);
-      for (const name of Object.keys(made)) assert.equal(inputs.defaults[name](), made[name], `${entry}: ${name} is the composition's maker`);
+      assertMakes(WRITER_DEFAULTS, inputs.defaults, made, `${entry}: the composition's maker`);
     }
     assert.deepEqual(Object.keys(first.defaults).sort(), Object.keys(made).sort(), `${entry}: only the declared makers`);
     for (const [i, runState] of seen.runs.entries()) assert.equal(runState.defaults, seen.callInputs[i].defaults, `${entry}: \`run\` holds the call inputs' copy`);
