@@ -16,7 +16,7 @@ const { planVectorsText } = require('../../engine/tests/helpers/writer-plan-vect
 const { migrateAppSpec } = require('../../engine/contract/app-spec.js');
 const { readGoldenText } = require('./helpers/golden-text.js');
 const { recordingsDir } = require('./helpers/recordings-dir.js');
-const plan = require('../lib/build-writer/plan.js');
+const plan = require('../../engine/build/writer/plan.js');
 
 const GOLDEN = path.join(__dirname, 'golden', 'writer-plan-vectors.json');
 const SPECS = path.join(__dirname, 'fixtures', 'writer-plan-specs.json');
