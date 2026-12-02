@@ -19,7 +19,7 @@ const SPLITS = {
 };
 // The parts are looked up in both writer folders, since a part moves from the library to the engine when its gates are in.
 const WRITER_DIRS = ['scripts/lib/build-writer', 'engine/build/writer'];
-const PARTS = ['forms.js', 'views.js', 'plan.js', 'run-artifacts.js', 'publication.js', 'run-form-retirement.js'];
+const PARTS = ['forms.js', 'views.js', 'plan.js', 'run-artifacts.js', 'publication.js', 'run-form-retirement.js', 'run-publish-app.js'];
 
 function partFile(name) {
   const found = WRITER_DIRS.map((dir) => path.join(PLUGIN, ...dir.split('/'), name)).filter((file) => fs.existsSync(file));
@@ -56,6 +56,6 @@ test('a writer part takes from a split module\'s engine half only the names its 
       }
     }
   }
-  // forms 1, views 1, run-artifacts 1, plan 6, publication 2 + 2, run-form-retirement 1: an empty scan would prove nothing.
-  assert.equal(checked, 14);
+  // forms 1, views 1, run-artifacts 1, plan 6, publication 2 + 2, run-form-retirement 1, run-publish-app 1: an empty scan would prove nothing.
+  assert.equal(checked, 15);
 });

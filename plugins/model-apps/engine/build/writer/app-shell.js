@@ -1,27 +1,27 @@
 'use strict';
 // The app shell phase: the app module, its site map and its header. Moved from lib/sdk-build.js unchanged.
 
-const { requireSuccessfulPush, reportPartialPush } = require('../../../engine/features/tables/entity-provision.js');
+const { requireSuccessfulPush, reportPartialPush } = require('../../features/tables/entity-provision.js');
 // MEMBERSHIP authority (the app's live sitemap) + the cross-app shared-page scan. fetchSitemap is
 // fail-closed & discriminated; fetchAppsForPages is the only way to prove a generative page is not
 // shared, since a genpage has no appmodulecomponent row (grounded live probe).
-const { fetchSitemap } = require('../../../engine/features/app/sitemap-pages.js');
-const { tableRefs, pinAppTables, explainAppPushWarnings } = require('../../../engine/managed/app-components.js');
-const { noteAppPublishLock } = require('../../../engine/features/app/app-publication-policy.js');
-const { appWriteTables } = require('../../../engine/managed/table-publish.js');
-const { navigationIsPagesOnly } = require('../../../engine/contract/app-navigation.js');
-const { RETRY, retryFrom, refusal } = require('../../../engine/transport/retry-policy.js');
+const { fetchSitemap } = require('../../features/app/sitemap-pages.js');
+const { tableRefs, pinAppTables, explainAppPushWarnings } = require('../../managed/app-components.js');
+const { noteAppPublishLock } = require('../../features/app/app-publication-policy.js');
+const { appWriteTables } = require('../../managed/table-publish.js');
+const { navigationIsPagesOnly } = require('../../contract/app-navigation.js');
+const { RETRY, retryFrom, refusal } = require('../../transport/retry-policy.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
-const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
+const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
-const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { BuildHalt } = require('../../../engine/build/writer/common.js');
-const { ensureAppIcon, ensureSitemapInSolution } = require('../../../engine/build/writer/app-artifacts.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
+const { BuildHalt } = require('./common.js');
+const { ensureAppIcon, ensureSitemapInSolution } = require('./app-artifacts.js');
 const { appHasPageSubareas, existingAppSitemapIsWritten, pagesFirstRule } = require('./page-checks.js');
-const { appDef, applyAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('../../../engine/build/writer/app-header.js');
-const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('../../../engine/build/writer/sitemap-fence.js');
+const { appDef, applyAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('./app-header.js');
+const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('./sitemap-fence.js');
 
 // The app-shell phase.
 async function appShellPhase(callInputs, attemptState) {

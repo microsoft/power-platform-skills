@@ -37,6 +37,7 @@ const { Lifetime, requestFacet, unusable, scopedView } = require('./run-scope-ga
 const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, dashboardCreateResumable, checkDeclaration, checkCompletionBytes, rootCreateAcknowledged, publicationRiskApproval, publicationRemedy, blockedPublication } = require('./managed-bindings.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { LAYER_READERS } = require('../../engine/managed/layer-readers.js');
+const { PUBLISH_ANSWERED, publishAnswerProvesPublication } = require('../../engine/managed/publish-answer.js');
 
 const PUBLICATION_UNVERIFIED = 'managed-publication-unverified';
 const PUBLICATION_UNCONFIRMED = 'managed-publication-unconfirmed';
@@ -86,7 +87,7 @@ function captionDifferencesNote(reads, names) {
 }
 
 // One stop's view of the other forms of its table that hold a cell with the same id as a stopped form
-// (lib/form-caption-sharing.js). It is asked only AFTER a stop is decided and its block installed, and what it answers is
+// (engine/managed/form-caption-sharing.js). It is asked only AFTER a stop is decided and its block installed, and what it answers is
 // display-only: a non-enumerable note on the error (never its message, code or data) and a second barrier label. The module
 // is loaded only when a stopped group is a form, and anything it throws — or a missing module — adds nothing. `note` is the
 // last note it observed, so a later throw of the same stop shows it with no second read. One context per presentation, never
@@ -97,7 +98,7 @@ function captionSharingContext(client, scope) {
     async observe(entries, presentation) {
       if (!Array.isArray(entries) || !entries.some((o) => o && o.family === 'form')) return null;
       try {
-        if (ctx === undefined) ctx = require('./form-caption-sharing.js').createFormCaptionSharingContext({ client, scope });
+        if (ctx === undefined) ctx = require('../../engine/managed/form-caption-sharing.js').createFormCaptionSharingContext({ client, scope });
         return await ctx.observe(entries, presentation);
       } catch {
         return null;
@@ -128,7 +129,7 @@ async function explainCaptionSharing(ctx, gate, scope, entries, presentation, er
 
 function attachCaptionSharing(error, text) {
   if (typeof text !== 'string' || !text) return error;
-  try { require('./form-caption-sharing.js').attachFormCaptionSharing(error, text); } catch { /* the stop stays as it is */ }
+  try { require('../../engine/managed/form-caption-sharing.js').attachFormCaptionSharing(error, text); } catch { /* the stop stays as it is */ }
   return error;
 }
 
@@ -1040,12 +1041,7 @@ async function confirmUncertainPublication({ store, barrier, scope, client, read
 // beside a request that DID pass the permit, an unknown kind, or `shipped: false` with no kind at all cannot be told
 // apart from a lost answer, so each fails closed as unknown. Any other answer (none, or one without `publish`) is a
 // success, as before. Returns the failure to raise, or null.
-const PUBLISH_ANSWERED = new Set(['submitted', 'verified', 'unverifiable']);
 const PUBLISH_NOT_REQUESTED = new Set(['none', 'notApplicable', 'notRequested']);
-// Whether a publishArtifact answer is positive proof that its publish request was sent and answered success: only the kinds above that
-// say so. A no-request kind (the real SDK answers `notApplicable` for an artifact it has nothing to publish for, sending nothing), a
-// failure, an unknown kind and an answer with no kind prove nothing. `shipped` is not read: a `submitted` answer has `shipped: false`.
-const publishAnswerProvesPublication = (answer) => !!(answer && answer.publish && typeof answer.publish === 'object' && PUBLISH_ANSWERED.has(answer.publish.kind));
 
 // How long publishManagedScope waits before each repeated read-back of a publish whose first read does not show it yet:
 // 45 s in all, as the live reads that first agreed came 42 s after the publish answered (see the read-back below).

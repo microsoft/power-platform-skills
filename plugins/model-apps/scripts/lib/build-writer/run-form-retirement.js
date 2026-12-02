@@ -13,7 +13,7 @@ const { declaredFeatureOn } = require('../../../engine/contract/declared-feature
 const { formLayoutKey } = require('../../../engine/contract/form-layout-reconcile.js');
 const { boundRunner } = require('../dashboard-recovery-workspace.js');
 const { readSystemFormRootPresence } = require('../../../engine/managed/systemform-published.js');
-const { createTablePublication } = require('./publication.js');
+const { createTablePublication } = require('../../../engine/build/writer/publication.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.

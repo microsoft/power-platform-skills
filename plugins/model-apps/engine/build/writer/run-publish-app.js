@@ -2,10 +2,10 @@
 // One attempt's run state, part 3: solution membership, publishing reconciled tables, publishing tables before the app, the app
 // writers and the app's publication. Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
-const { entityTablesOfSiteMap } = require('../genpage-sdk.js');
-const { tableRefs, publishAppComponents, declaredAppPins } = require('../../../engine/managed/app-components.js');
-const { reconcileUnconfirmedPin } = require('../../../engine/features/app/app-pin-recovery.js');
-const { createAppPublication } = require('../../../engine/features/app/app-publication-policy.js');
+const { entityTablesOfSiteMap } = require('../../features/app/genpage-sdk.js');
+const { tableRefs, publishAppComponents, declaredAppPins } = require('../../managed/app-components.js');
+const { reconcileUnconfirmedPin } = require('../../features/app/app-pin-recovery.js');
+const { createAppPublication } = require('../../features/app/app-publication-policy.js');
 const {
   appWriteTables,
   appPushTables,
@@ -13,16 +13,16 @@ const {
   readAppFormChartTables,
   describePreAppRefusal,
   describeUnreadAppComponents,
-} = require('../../../engine/managed/table-publish.js');
-const { createSolutionMembership, ensureSolutionComponent } = require('../../../engine/managed/membership.js');
-const { RETRY } = require('../../../engine/transport/retry-policy.js');
-const { describeWithheldApp } = require('../publication-barrier.js');
-const { serviceAnswerText } = require('../command-state-contract.js');
+} = require('../../managed/table-publish.js');
+const { createSolutionMembership, ensureSolutionComponent } = require('../../managed/membership.js');
+const { RETRY } = require('../../transport/retry-policy.js');
+const { describeWithheldApp } = require('../../support/publication-withheld-text.js');
+const { serviceAnswerText } = require('../../contract/command-state-contract.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
-const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
-const { BuildHalt } = require('../../../engine/build/writer/common.js');
-const { pushAppHeader } = require('../../../engine/build/writer/app-header.js');
+const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
+const { BuildHalt } = require('./common.js');
+const { pushAppHeader } = require('./app-header.js');
 const { reconciledPublishHalt } = require('./publication.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,

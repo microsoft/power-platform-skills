@@ -39,14 +39,14 @@ const {
   checkNavigationInPlan,
   checkPageBindingsBeforeWriting,
   checkPageBindingsInPlan,
-} = require('./page-checks.js');
+} = require('../../../engine/build/writer/page-checks.js');
 const { commandStateModeOf, commandStateTransportFor, planCommandStatesForDryRun } = require('../../../engine/build/writer/command-states.js');
-const { annotateLivePlan, planFor, previewItemsForPlan } = require('./plan.js');
+const { annotateLivePlan, planFor, previewItemsForPlan } = require('../../../engine/build/writer/plan.js');
 const { BUILD_STEPS, driveBuildSteps } = require('./steps.js');
-const { createCallInputs } = require('./call-inputs.js');
+const { createCallInputs } = require('../../../engine/build/writer/call-inputs.js');
 const { setupFeatureState } = require('./run-feature-state.js');
 const { setupFormRetirement } = require('./run-form-retirement.js');
-const { setupPublishAndApp } = require('./run-publish-app.js');
+const { setupPublishAndApp } = require('../../../engine/build/writer/run-publish-app.js');
 const { setupNotes } = require('./run-notes.js');
 const { setupFormGrids } = require('../../../engine/build/writer/run-form-grids.js');
 const { setupFormFields } = require('../../../engine/build/writer/run-form-fields.js');
