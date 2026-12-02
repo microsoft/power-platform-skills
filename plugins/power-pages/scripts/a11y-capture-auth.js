@@ -77,7 +77,7 @@ class SessionCleanupError extends Error {
 }
 
 async function capture(opts, {
-  stderr = process.stderr, loadPw = loadPlaywright, launch = launchBrowser, removeState = removeAuthState,
+  stderr = process.stderr, loadPw = loadPlaywright, launch = launchBrowser, removeState = removeAuthState, proc = process,
 } = {}) {
   const { chromium } = loadPw(candidateRoots(opts));
   // Create the private session file before launching the browser, and launch inside
@@ -89,8 +89,18 @@ async function capture(opts, {
   let closed = false;
   let completed = false;
   let failure = null;
+  let interruptedSignal = null;
+  let wakeSleep = null;
+  const onSignal = (sig) => {
+    interruptedSignal = sig;
+    if (wakeSleep) wakeSleep();
+  };
+  proc.on('SIGINT', onSignal);
+  proc.on('SIGTERM', onSignal);
   try {
-    browser = await launch(chromium, { headless: false });
+    // Disable Playwright's default signal handlers so Ctrl+C / SIGTERM flows through
+    // our finally block and deletes any partial session file before exiting.
+    browser = await launch(chromium, { headless: false, handleSIGINT: false, handleSIGTERM: false });
     const context = await browser.newContext({ viewport: null });
     const page = await context.newPage();
     browser.on('disconnected', () => { closed = true; });
@@ -99,7 +109,7 @@ async function capture(opts, {
     stderr.write('[a11y] Sign in to the site in the browser window, then close the window to finish.\n');
 
     const deadline = Date.now() + opts.timeoutSec * 1000;
-    while (!closed && Date.now() < deadline) {
+    while (!closed && !interruptedSignal && Date.now() < deadline) {
       let state;
       try {
         state = await context.storageState();
@@ -114,7 +124,14 @@ async function capture(opts, {
       saved = filterAuthStateForSite(state, opts.url);
       writeAuthState(fd, saved);
       if (opts.doneFile && fs.existsSync(opts.doneFile)) break;
-      await new Promise((r) => setTimeout(r, 2000));
+      await new Promise((r) => {
+        const timer = setTimeout(r, 2000);
+        wakeSleep = () => { clearTimeout(timer); r(); };
+      });
+      wakeSleep = null;
+    }
+    if (interruptedSignal) {
+      throw new Error(`interrupted by ${interruptedSignal} before sign-in was confirmed; the partial session was deleted`);
     }
     // The loop also exits on the deadline. Only a closed window or the done file
     // confirms the user finished; otherwise fail so the finally block deletes the file.
@@ -126,6 +143,8 @@ async function capture(opts, {
     failure = err;
     throw err;
   } finally {
+    proc.off('SIGINT', onSignal);
+    proc.off('SIGTERM', onSignal);
     // Writes are synchronous, so a failed close loses nothing; it must never skip the
     // cleanup below.
     try { fs.closeSync(fd); } catch { /* see above */ }

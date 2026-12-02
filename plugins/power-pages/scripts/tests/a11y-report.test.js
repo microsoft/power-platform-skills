@@ -141,18 +141,30 @@ test('ReportBuilder counts pages by full URL, which never reaches the output', (
   assert.ok(!JSON.stringify(report).includes('id=1'), 'the full URL key is not written');
 });
 
-test('diffReports computes fixed, regressed, unchanged, and blockingDelta deterministically', () => {
+test('diffReports computes fixed, regressed, remaining, and unverified deterministically', () => {
   const b1 = builder();
+  b1.addPage({ route: '/', viewport: 'desktop', url: 'u' });
+  b1.addPage({ route: '/about', viewport: 'desktop', url: 'u' });
+  b1.addPage({ route: '/broken', viewport: 'desktop', url: 'u' });
   b1.addFindings([
-    makeFinding({ id: 'image-alt', impact: 'critical', wcag: ['1.1.1'], description: 'd', nodes: [{ target: 'img#hero', summary: 'no alt' }] }),
-    makeFinding({ id: 'color-contrast', impact: 'serious', wcag: ['1.4.3'], description: 'd', nodes: [{ target: 'p.muted', summary: 'low contrast' }] }),
+    makeFinding({ id: 'image-alt', source: 'axe', impact: 'critical', wcag: ['1.1.1'], description: 'd', nodes: [{ target: 'img#hero', summary: 'no alt' }] }),
+    makeFinding({ id: 'color-contrast', source: 'axe', impact: 'serious', wcag: ['1.4.3'], description: 'd', nodes: [{ target: 'p.muted', summary: 'low contrast' }] }),
   ], { route: '/', viewport: 'desktop' });
+  b1.addFindings([
+    makeFinding({ id: 'pp-keyboard-trap', impact: 'critical', wcag: ['2.1.2'], description: 'd', nodes: [{ target: '#trap', summary: 'trap' }] }),
+  ], { route: '/about', viewport: 'desktop' });
+  b1.addFindings([
+    makeFinding({ id: 'link-name', source: 'axe', impact: 'serious', wcag: ['2.4.4'], description: 'd', nodes: [{ target: 'a#x', summary: 'no name' }] }),
+  ], { route: '/broken', viewport: 'desktop' });
   const baseline = b1.build();
 
   const b2 = builder();
+  b2.addPage({ route: '/', viewport: 'desktop', url: 'u' });
+  // /about is omitted from this narrower re-audit; /broken errored with HTTP 500.
+  b2.addPage({ route: '/broken', viewport: 'desktop', url: 'u', error: 'HTTP 500' });
   b2.addFindings([
-    makeFinding({ id: 'color-contrast', impact: 'serious', wcag: ['1.4.3'], description: 'd', nodes: [{ target: 'p.muted', summary: 'low contrast' }] }),
-    makeFinding({ id: 'button-name', impact: 'critical', wcag: ['4.1.2'], description: 'd', nodes: [{ target: 'button#icon', summary: 'no name', runtimeOwned: true }] }),
+    makeFinding({ id: 'color-contrast', source: 'axe', impact: 'serious', wcag: ['1.4.3'], description: 'd', nodes: [{ target: 'p.muted', summary: 'low contrast' }] }),
+    makeFinding({ id: 'button-name', source: 'axe', impact: 'critical', wcag: ['4.1.2'], description: 'd', nodes: [{ target: 'button#icon', summary: 'no name', runtimeOwned: true }] }),
   ], { route: '/', viewport: 'desktop' });
   const current = b2.build();
 
@@ -160,12 +172,14 @@ test('diffReports computes fixed, regressed, unchanged, and blockingDelta determ
   assert.deepEqual(diff.fixed.map((e) => e.id), ['image-alt']);
   assert.deepEqual(diff.regressed.map((e) => e.id), ['button-name']);
   assert.deepEqual(diff.remaining.map((e) => e.id), ['color-contrast']);
-  assert.deepEqual(diff.summary, { fixed: 1, remaining: 1, regressed: 1 });
+  assert.deepEqual(diff.unverified.map((e) => e.id).sort(), ['link-name', 'pp-keyboard-trap']);
+  assert.deepEqual(diff.summary, { fixed: 1, remaining: 1, regressed: 1, unverified: 2 });
   assert.equal(current.violations.find((v) => v.id === 'button-name').nodes[0].runtimeOwned, true);
 });
 
-test('renderHtmlReport produces self-contained accessible HTML with XSS escaping and diff banner', () => {
+test('renderHtmlReport produces self-contained accessible HTML with XSS escaping, checkErrors, and diff banner', () => {
   const b = builder();
+  b.addPage({ route: '/', viewport: 'desktop', url: 'u', checkErrors: [{ check: 'keyboard', message: 'Tab limit reached' }] });
   b.addFindings([
     makeFinding({
       id: 'image-alt',
@@ -185,6 +199,8 @@ test('renderHtmlReport produces self-contained accessible HTML with XSS escaping
   assert.match(html, /<main id="main-content">/);
   assert.match(html, /Power Pages runtime/);
   assert.match(html, /Baseline delta:/);
+  assert.ok(html.includes('keyboard: Tab limit reached'), 'check error message must render');
+  assert.ok(!html.includes('keyboard: undefined'), 'must not render undefined for check error message');
   assert.ok(!html.includes('<script>alert(1)</script>'), 'raw script tag must be escaped');
   assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
   assert.ok(!/https?:\/\/[^"']*cdn/i.test(html), 'must not reference external CDNs');

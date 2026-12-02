@@ -213,6 +213,8 @@ test('isSubmitLikeDescriptor follows HTML default button types', () => {
   assert.equal(isSubmitLikeDescriptor({ tag: 'button', type: null, inForm: true }), true);
   assert.equal(isSubmitLikeDescriptor({ tag: 'button', type: null, inForm: false }), false);
   assert.equal(isSubmitLikeDescriptor({ tag: 'button', type: 'button', inForm: true }), false);
+  assert.equal(isSubmitLikeDescriptor({ tag: 'button', type: 'reset', inForm: true }), false);
+  assert.equal(isSubmitLikeDescriptor({ tag: 'button', type: 'invalid-type', inForm: true }), true);
   assert.equal(isSubmitLikeDescriptor({ tag: 'button', type: 'SUBMIT', inForm: false }), true);
   assert.equal(isSubmitLikeDescriptor({ tag: 'input', type: 'submit', inForm: true }), true);
   assert.equal(isSubmitLikeDescriptor({ tag: 'input', type: 'image', inForm: true }), true);

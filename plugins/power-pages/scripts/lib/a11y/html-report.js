@@ -45,11 +45,11 @@ function renderHtmlReport(report) {
   const gaps = [
     ...(report.pages || []).filter((p) => p.error || (p.checkErrors && p.checkErrors.length)).map((p) => ({
       where: `${p.route} (${p.viewport})`,
-      reason: p.error || p.checkErrors.map((e) => `${e.check}: ${e.error}`).join('; '),
+      reason: p.error || p.checkErrors.map((e) => `${e.check}: ${e.message || e.error || 'unknown error'}`).join('; '),
     })),
     ...(report.states || []).filter((st) => st.error || (st.checkErrors && st.checkErrors.length)).map((st) => ({
       where: `State "${st.label}" on ${st.route} (${st.viewport})`,
-      reason: st.error || st.checkErrors.map((e) => `${e.check}: ${e.error}`).join('; '),
+      reason: st.error || st.checkErrors.map((e) => `${e.check}: ${e.message || e.error || 'unknown error'}`).join('; '),
     })),
   ];
 
@@ -59,6 +59,7 @@ function renderHtmlReport(report) {
       <span class="pill pill-pass">${esc(report.diff.summary.fixed)} fixed</span>
       <span class="pill pill-warn">${esc(report.diff.summary.remaining)} remaining</span>
       <span class="pill pill-fail">${esc(report.diff.summary.regressed)} regressed</span>
+      ${report.diff.summary.unverified ? `<span class="pill pill-info">${esc(report.diff.summary.unverified)} unverified</span>` : ''}
     </section>` : '';
 
   const cardsHtml = allFindings
@@ -148,6 +149,7 @@ function renderHtmlReport(report) {
     .pill-pass, .badge-best-practice { color: var(--pass); }
     .pill-warn, .badge-should-fix, .badge-verify { color: var(--warn); }
     .pill-fail, .badge-must-fix, .badge-impact-critical, .badge-impact-serious { color: var(--fail); }
+    .pill-info { color: var(--muted); }
     .badge-impact-moderate, .badge-impact-minor { color: var(--muted); }
     .badge-wcag { color: var(--accent); }
     .badge-runtime { color: var(--runtime); }

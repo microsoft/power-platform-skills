@@ -539,10 +539,11 @@ test('live: --check-deps succeeds without launching a browser or requiring --url
 });
 
 test('live: WCAG 2.2 focus-obscured, text-spacing, forced-colors, --baseline, and --html', { skip: !LIVE && 'set POWER_PAGES_A11Y_LIVE=1 to run' }, async () => {
+  let fixed = false;
   const server = http.createServer((req, res) => {
     const pathname = new URL(req.url, 'http://127.0.0.1').pathname;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    if (pathname === '/fixed') {
+    if (fixed || pathname === '/other') {
       res.end('<!doctype html><html lang="en"><head><title>Fixed</title></head><body><main><h1>Clean</h1><button style="border:1px solid transparent">OK</button></main></body></html>');
       return;
     }
@@ -586,10 +587,11 @@ test('live: WCAG 2.2 focus-obscured, text-spacing, forced-colors, --baseline, an
     assert.match(html, /pp-text-spacing-clipped/);
     assert.match(html, /pp-forced-colors-invisible-control/);
 
-    // Re-audit against baseline on the fixed route -> all 3 findings reported as fixed.
+    // Re-audit on the same route after fixing the page -> all 3 findings reported as fixed.
+    fixed = true;
     const r2 = await runAsync([
       '--url', base,
-      '--routes', '/fixed',
+      '--routes', '/',
       '--viewports', 'desktop',
       '--checks', 'keyboard,text-spacing,forced-colors',
       '--baseline', baselinePath,
@@ -598,6 +600,7 @@ test('live: WCAG 2.2 focus-obscured, text-spacing, forced-colors, --baseline, an
     const report2 = JSON.parse(r2.stdout);
     assert.ok(report2.diff, 'expected diff property when --baseline is supplied');
     assert.ok(report2.diff.fixed.length >= 3, `expected >=3 fixed entries, got ${report2.diff.fixed.length}`);
+    assert.equal(report2.diff.unverified.length, 0);
     assert.equal(report2.diff.regressed.length, 0);
   } finally {
     server.close();

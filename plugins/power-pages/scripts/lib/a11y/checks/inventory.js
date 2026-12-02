@@ -75,8 +75,9 @@ function isSubmitLikeDescriptor({ tag, type, inForm }) {
   if (tag === 'input') return t === 'submit' || t === 'image';
   if (tag === 'button') {
     if (t === 'submit') return true;
-    // A <button> with no type inside a form defaults to type=submit (HTML spec).
-    return inForm && !t;
+    // Per the HTML spec, a <button> inside a form submits unless its type is explicitly
+    // "button" or "reset" — missing, empty, and invalid type values all default to submit.
+    return inForm && t !== 'button' && t !== 'reset';
   }
   return false;
 }
