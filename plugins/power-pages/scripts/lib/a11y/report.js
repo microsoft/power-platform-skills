@@ -95,7 +95,10 @@ class ReportBuilder {
         let node = rule.nodes.get(nodeKey);
         if (!node) {
           node = { target: n.target, html: n.html, summary: n.summary, occurrences: [] };
+          if (n.runtimeOwned) node.runtimeOwned = true;
           rule.nodes.set(nodeKey, node);
+        } else if (n.runtimeOwned) {
+          node.runtimeOwned = true;
         }
         node.occurrences.push({ route, viewport, state });
       }
@@ -162,9 +165,65 @@ function exitCodeFor(report) {
   return EXIT.PASS;
 }
 
+// Deterministic diff between a current audit report and a previous baseline report.
+// Matches violations by (rule id, selector target, route, viewport, state) so Phase 7
+// re-audits and CI regression checks get exact Fixed / Remaining / Regressed lists.
+function diffReports(current, baseline) {
+  const flatten = (rep) => {
+    const map = new Map();
+    for (const v of (rep && rep.violations) || []) {
+      for (const n of v.nodes || []) {
+        for (const o of n.occurrences || []) {
+          const key = JSON.stringify([v.id, n.target, o.route, o.viewport, o.state || null]);
+          if (!map.has(key)) {
+            map.set(key, {
+              id: v.id,
+              impact: v.impact,
+              wcag: v.wcag || [],
+              blocking: isBlocking(v),
+              target: n.target,
+              route: o.route,
+              viewport: o.viewport,
+              state: o.state || null,
+            });
+          }
+        }
+      }
+    }
+    return map;
+  };
+
+  const cur = flatten(current);
+  const base = flatten(baseline);
+  const fixed = [];
+  const remaining = [];
+  const regressed = [];
+
+  for (const [k, item] of base.entries()) {
+    if (cur.has(k)) remaining.push(item);
+    else fixed.push(item);
+  }
+  for (const [k, item] of cur.entries()) {
+    if (!base.has(k)) regressed.push(item);
+  }
+
+  return {
+    baselineFinishedAt: (baseline && baseline.finishedAt) || null,
+    summary: {
+      fixed: fixed.length,
+      remaining: remaining.length,
+      regressed: regressed.length,
+    },
+    fixed,
+    remaining,
+    regressed,
+  };
+}
+
 module.exports = {
   IMPACT_ORDER,
   ReportBuilder,
+  diffReports,
   exitCodeFor,
   isBlocking,
   makeFinding,

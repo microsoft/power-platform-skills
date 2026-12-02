@@ -104,13 +104,13 @@ The audit uses pinned versions of `playwright-core` and `axe-core`, installed on
 Check that everything loads by auditing just the home page once:
 
 ```bash
-node "${PLUGIN_ROOT}/scripts/a11y-audit.js" --url "<SITE_URL>" --viewports desktop --checks axe --output "<RUN_DIR>/probe.json"
+node "${PLUGIN_ROOT}/scripts/a11y-audit.js" --check-deps
 ```
 
-- **Exit 0, 1, or 3**: Tools are ready. Continue to Phase 3. (Exit 1 or 3 only describes the home page; Phases 4 and 5 report it properly.)
+- **Exit 0**: Tools and browser are ready (prints JSON with the detected browser channel and package locations without opening a browser or loading the site). Continue to Phase 3.
 - **Exit 4 and the message mentions `playwright-core` or `axe-core`**: Go to step 2.2.
 - **Exit 4 and the message mentions the browser**: Tell the user to install Microsoft Edge or Google Chrome, then stop.
-- **Exit 2**: Fix the arguments (usually a malformed URL) and retry.
+- **Exit 2**: Fix the arguments and retry.
 
 #### 2.2 Install the audit packages
 
@@ -157,7 +157,7 @@ Propose defaults, adjusted by anything in `$ARGUMENTS`:
 | Pages | Start at `/` (plus `REQUESTED_ROUTES`) and follow same-origin links | `--routes`, `--crawl` |
 | Page limit | 25 pages | `--max-pages` (max 200) |
 | Layouts | Desktop (1280 px) and mobile (375 px) | `--viewports desktop,mobile` |
-| Checks | axe-core WCAG A/AA, keyboard, reflow, 200% text, motion, titles | `--checks` |
+| Checks | axe-core WCAG A/AA, keyboard (including 2.4.11 focus-obscured), reflow, 200% text, text spacing (1.4.12), High Contrast (`forced-colors`), motion, titles | `--checks` |
 | Best-practice rules | Included, reported as non-blocking | `--no-best-practice` |
 | Hidden UI | Menus, dialogs, and tabs found in Phase 4 | `--states` |
 | Signed-in pages | Only if `WANTS_SIGNED_IN` | `--auth-state` |
@@ -216,8 +216,8 @@ Only when the user chose to include signed-in pages.
    ```
 
 4. Wait for the capture to finish and read its JSON output: `{ authState, cookies, domains, originsWithStorage }`. It never prints cookie values. If the window stays open past `--timeout-sec` without the done file, the capture exits 1 and deletes what it saved.
-   - **I've signed in** and `cookies` is greater than 0: store `authState` as `AUTH_STATE`.
-   - **I've signed in** but the capture exited 1 or `cookies` is 0: say the sign-in wasn't captured, delete the done file, and repeat this step from step 1.
+   - **I've signed in** and `cookies` or `originsWithStorage` is greater than 0: store `authState` as `AUTH_STATE`.
+   - **I've signed in** but the capture exited 1 or both `cookies` and `originsWithStorage` are 0: say the sign-in wasn't captured, delete the done file, and repeat this step from step 1.
    - **Skip signed-in pages**: If `authState` was returned, delete it now (see [Session cleanup](#session-cleanup)). Continue without `AUTH_STATE`.
    - If the output has `cleanupRequired` instead, the capture failed and couldn't delete the session file it saved. Run the `--remove` command from [Session cleanup](#session-cleanup) on that path before anything else. If it still fails, tell the user the path of the file that holds live session tokens and ask them to delete it.
 
@@ -321,8 +321,9 @@ Add these flags when they apply:
 - `--states "<RUN_DIR>/states.json"` when `AUDIT_STATES=true`. Each state runs axe-core and the keyboard check. While a state replays, the audit blocks requests that would write data (see [`references/states-guide.md`](references/states-guide.md#form-submission-safety)).
 - `--allow-form-submit` only when `ALLOW_FORM_SUBMIT=true`. It's a run-wide switch: only states that also set `"allowFormSubmit": true` may run their submit step, and writes to the site are let through for about 2 seconds around that step only. Page load, the other steps, and the keyboard check stay guarded. Each state reports this as `states[].formSubmitAllowed`, and the writes that went through as `states[].submittedRequests`.
 - `--checks` or `--no-best-practice` when the user changed them in Phase 3 (`--viewports` is already in the shared flags)
+- `--html "<PROJECT_ROOT>/docs/accessibility/accessibility-audit.html"` (or `"<RUN_DIR>/accessibility-audit.html"` without `PROJECT_ROOT`) to also generate a self-contained, interactive WCAG 2.2 AA HTML report alongside the Markdown report.
 
-The audit takes roughly 5–15 seconds per page and layout. Keyboard, reflow, 200% text, and motion checks run on every layout, so a mobile-only problem is caught; page titles are checked once per page. Tell the user it's running and how many pages are in scope.
+The audit takes roughly 5–15 seconds per page and layout. Keyboard, reflow, 200% text, text spacing, High Contrast (`forced-colors`), and motion checks run on every layout, so a mobile-only problem is caught; page titles are checked once per page. Tell the user it's running and how many pages are in scope.
 
 #### 5.2 Interpret the exit code
 
@@ -369,8 +370,10 @@ Sort findings into these groups:
 
 1. **Must fix**: Blocking findings — `critical` or `serious` WCAG violations that aren't best-practice or heuristic. These match `summary.blocking` and the exit code, so never move one to another group. This includes the extended checks `pp-keyboard-trap` (2.1.2) and `pp-reflow-horizontal-scroll` (1.4.10), which are observed failures, not heuristics.
 2. **Should fix**: `moderate` and `minor` WCAG violations.
-3. **Verify**: findings whose `heuristic` flag is `true` (for example `pp-keyboard-focus-cycle`, `pp-focus-not-visible`, `pp-focus-offscreen`, `pp-reflow-scroll-container`, `pp-text-clipped-at-200`, `pp-motion-ignores-reduced-motion`, `pp-autoplay-video-no-controls`, and `pp-page-title-duplicate`) and every `needsReview` item, including a `pp-autoplay-video-no-controls` video that has the autoplay attribute but didn't play during the audit. Check the evidence and the ARIA snapshot. Keep the finding when the evidence holds; otherwise list it as a manual check. A `pp-autoplay-video-no-controls` violation was observed playing without native controls: when the page shows no pause or stop button of its own for it and the video isn't essential to the content, move it to **Should fix** and name the failed criteria (1.4.2 or 2.2.2). Don't put a heuristic finding in **Must fix**: that group must match `summary.blocking`, which the marker and outcome come from.
+3. **Verify**: findings whose `heuristic` flag is `true` (for example `pp-keyboard-focus-cycle`, `pp-focus-not-visible`, `pp-focus-offscreen`, `pp-focus-obscured`, `pp-reflow-scroll-container`, `pp-text-clipped-at-200`, `pp-text-spacing-clipped`, `pp-forced-colors-invisible-control`, `pp-motion-ignores-reduced-motion`, `pp-autoplay-video-no-controls`, and `pp-page-title-duplicate`) and every `needsReview` item, including a `pp-autoplay-video-no-controls` video that has the autoplay attribute but didn't play during the audit. Check the evidence and the ARIA snapshot. Keep the finding when the evidence holds; otherwise list it as a manual check. A `pp-autoplay-video-no-controls` violation was observed playing without native controls: when the page shows no pause or stop button of its own for it and the video isn't essential to the content, move it to **Should fix** and name the failed criteria (1.4.2 or 2.2.2). Don't put a heuristic finding in **Must fix**: that group must match `summary.blocking`, which the marker and outcome come from.
 4. **Best practice**: `bestPractice: true` findings. Recommended, but not WCAG failures.
+
+When a node has `runtimeOwned: true`, it belongs to Power Pages runtime-generated markup (such as basic forms, entity lists, or `.crmEntityFormView` containers). Flag it clearly so the user knows to address it through supported Power Pages settings or CSS overrides rather than editing source markup directly.
 
 Group repeated issues. When the same rule and element appear on many pages (for example, a shared header), report it once as a shared component issue with its page count. A missing page title is a blocking 2.4.2 failure: axe reports it as `document-title` (or `pp-page-title-missing` when `axe` isn't in `--checks`), and it belongs in **Must fix**. `pp-page-title-duplicate` is heuristic, so it goes in **Verify**: confirm the routes really are different pages, then move it to **Should fix**.
 
@@ -457,7 +460,7 @@ Show the fix plan, then use `AskUserQuestion`:
 #### 7.3 Apply and verify
 
 1. Apply the approved changes with minimal edits. Don't reformat unrelated code. For color contrast, prefer existing theme tokens or variables.
-2. If `SITE_URL` is a local dev server, re-run Phase 5 for the affected routes with `--output "<RUN_DIR>/audit-after.json"` and compare. The session was deleted after the first audit, so run without `--auth-state`; if an affected route needs sign-in, recommend re-running `/audit-accessibility` instead of capturing a new session here. Report which findings were fixed, which remain, and any new ones.
+2. If `SITE_URL` is a local dev server, re-run Phase 5 for the affected routes with `--baseline "<RUN_DIR>/audit.json" --output "<RUN_DIR>/audit-after.json"` (and `--html` if generating the HTML report). The script computes `diff.fixed`, `diff.regressed`, and `diff.unchanged` deterministically against the baseline. The session was deleted after the first audit, so run without `--auth-state`; if an affected route needs sign-in, recommend re-running `/audit-accessibility` instead of capturing a new session here. Report which findings were fixed, which remain, and any new ones.
 3. If `SITE_URL` is a deployed site, the fixes aren't live yet. Recommend `/deploy-site`, then re-running `/audit-accessibility`.
 4. Add a "Fixes applied" section to the report listing each change.
 
@@ -492,7 +495,7 @@ Follow the skill tracking instructions in the reference to record this skill's u
 - Pages were skipped because they need sign-in: re-run and choose **Include signed-in pages**.
 - Always: complete the manual checks listed in the report (screen reader, captions, and content checks that automation can't cover).
 
-The raw files in `RUN_DIR` stay in the system temp folder. Share the path so the user can inspect or delete them.
+For signed-in runs, remove `RUN_DIR` after writing the final report so raw `*.aria.yml` snapshots and `audit.json` don't linger in the system temp folder. For anonymous runs, `RUN_DIR` stays in the system temp folder — share the path so the user can inspect or delete it.
 
 ### Output
 

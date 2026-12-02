@@ -78,6 +78,24 @@ function installHelpersInPage(sanitize) {
     return String(text || '').replace(/\s+/g, ' ').trim().replace(EMAIL, '[redacted-email]').slice(0, max);
   }
 
+  function textFromSubtree(node) {
+    if (!node) return '';
+    if (node.nodeType === 3) return node.nodeValue || '';
+    if (node.nodeType !== 1) return '';
+    if (node.getAttribute('aria-hidden') === 'true') return '';
+    const style = getComputedStyle(node);
+    if (style.display === 'none' || style.visibility === 'hidden') return '';
+    const aria = node.getAttribute('aria-label');
+    if (aria && aria.trim()) return aria;
+    if (node.tagName === 'IMG' || node.tagName === 'AREA') return node.getAttribute('alt') || '';
+    let out = '';
+    for (const child of node.childNodes) {
+      const part = textFromSubtree(child);
+      if (part) out += (out && !/\s$/.test(out) && !/^\s/.test(part) ? ' ' : '') + part;
+    }
+    return out;
+  }
+
   // Approximation of the accessible-name algorithm, good enough to give the agent
   // a role+name pair that Playwright's getByRole can find again.
   function accessibleName(el) {
@@ -94,8 +112,8 @@ function installHelpersInPage(sanitize) {
     if (el.labels && el.labels.length) return clean(el.labels[0].textContent, 80);
     const alt = el.getAttribute('alt');
     if (alt) return clean(alt, 80);
-    const text = el.innerText || el.textContent;
-    if (text && text.trim()) return clean(text, 80);
+    const subtreeText = textFromSubtree(el);
+    if (subtreeText && subtreeText.trim()) return clean(subtreeText, 80);
     const fallback = el.getAttribute('title') || el.getAttribute('placeholder');
     if (fallback) return clean(fallback, 80);
     // `value` names only button-like inputs (<input type="submit" value="Send">). On a
@@ -122,7 +140,19 @@ function installHelpersInPage(sanitize) {
     return s.visibility !== 'hidden' && s.display !== 'none';
   }
 
-  window.__ppA11y = { cssPath, accessibleName, snippet, clean, isRendered };
+  // Identifies markup rendered by the Power Pages runtime rather than the maker's
+  // own templates/components (classic basic forms, multistep forms, entity lists,
+  // and built-in auth pages). Used to help Phase 7 choose a CSS/site-setting
+  // workaround instead of trying to edit uneditable runtime HTML.
+  const RUNTIME_SELECTOR = '.entity-grid,.entitylist,.entity-form,.crmEntityFormView,'
+    + '#EntityFormControl,#WebFormControl,.xrm-editable-html,.xrm-editable-text,.xrm-attribute';
+  const RUNTIME_PATH = /^\/(signin|account\/login|register)(\/|$)/i;
+  function isRuntimeOwned(el) {
+    if (RUNTIME_PATH.test(window.location.pathname || '')) return true;
+    return Boolean(el && typeof el.closest === 'function' && el.closest(RUNTIME_SELECTOR));
+  }
+
+  window.__ppA11y = { cssPath, accessibleName, snippet, clean, isRendered, isRuntimeOwned };
 }
 
 // page.evaluate(fn, arg) can only pass serializable arguments, not a function, so the

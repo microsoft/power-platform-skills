@@ -92,3 +92,15 @@ test('--url errors never echo the raw value, which can carry credentials', () =>
     assert.throws(() => parseArgs(['--url', raw]), (err) => !err.message.includes('hunter2'));
   }
 });
+
+test('parseArgs accepts --check-deps without --url and parses --baseline and --html', () => {
+  const depsOpts = parseArgs(['--check-deps']);
+  assert.equal(depsOpts.checkDeps, true);
+  assert.equal(depsOpts.url, null);
+
+  const opts = parseArgs(['--url', 'https://contoso.powerappsportals.com', '--baseline', 'prev.json', '--html', 'out.html']);
+  assert.equal(opts.baseline, 'prev.json');
+  assert.equal(opts.html, 'out.html');
+  assert.ok(ALL_CHECKS.includes('text-spacing'));
+  assert.ok(ALL_CHECKS.includes('forced-colors'));
+});

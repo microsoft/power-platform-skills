@@ -27,7 +27,7 @@ const VIEWPORTS = Object.freeze({
   mobile: Object.freeze({ width: 375, height: 812, isMobile: true, hasTouch: true }),
 });
 
-const ALL_CHECKS = Object.freeze(['axe', 'keyboard', 'reflow', 'zoom', 'motion', 'titles']);
+const ALL_CHECKS = Object.freeze(['axe', 'keyboard', 'reflow', 'zoom', 'text-spacing', 'forced-colors', 'motion', 'titles']);
 // Checks that also run inside each interaction state. The others are page-level:
 // reflow and zoom resize the page and would close the open menu or dialog they are
 // meant to inspect, motion is about load-time animation, and titles compare routes.
@@ -68,11 +68,14 @@ Audit options
 Session and environment
   --auth-state <file>       Playwright storage state from a11y-capture-auth.js.
   --deps-dir <path>         Directory populated by install-a11y-deps.js.
+  --check-deps              Verify runtime dependencies and browser without loading a URL.
   --headed                  Show the browser window while auditing.
   --timeout <ms>            Per-navigation timeout (default ${DEFAULT_TIMEOUT_MS}).
 
 Output
   --output <file>           Write JSON report to a file instead of stdout.
+  --html <file>             Also write an interactive, self-contained HTML report.
+  --baseline <file>         Compare against a previous JSON report and emit fixed/remaining/regressed diff.
   --snapshot-dir <dir>      discover mode: write per-page ARIA snapshots here.
 
 Exit codes: 0 pass, 1 critical/serious WCAG violations, 2 usage error,
@@ -141,7 +144,7 @@ function parsePositiveInt(flag, raw, max) {
 const FLAGS_WITH_VALUE = new Set([
   '--url', '--routes', '--max-pages', '--exclude', '--mode', '--viewports', '--checks',
   '--states', '--auth-state', '--deps-dir', '--timeout', '--output',
-  '--snapshot-dir',
+  '--html', '--baseline', '--snapshot-dir',
 ]);
 
 function parseArgs(argv) {
@@ -159,9 +162,12 @@ function parseArgs(argv) {
     allowFormSubmit: false,
     authState: null,
     depsDir: null,
+    checkDeps: false,
     headed: false,
     timeoutMs: DEFAULT_TIMEOUT_MS,
     output: null,
+    html: null,
+    baseline: null,
     snapshotDir: null,
     help: false,
   };
@@ -217,22 +223,31 @@ function parseArgs(argv) {
       case '--allow-form-submit': opts.allowFormSubmit = true; break;
       case '--auth-state': opts.authState = value; break;
       case '--deps-dir': opts.depsDir = value; break;
+      case '--check-deps': opts.checkDeps = true; break;
       case '--headed': opts.headed = true; break;
       case '--timeout': opts.timeoutMs = parsePositiveInt(flag, value, 600000); break;
       case '--output': opts.output = value; break;
+      case '--html': opts.html = value; break;
+      case '--baseline': opts.baseline = value; break;
       case '--snapshot-dir': opts.snapshotDir = value; break;
       default:
         throw new UsageError(`Unknown argument: ${flag}`);
     }
   }
 
-  if (opts.help) return opts;
+  if (opts.help || opts.checkDeps) return opts;
   if (!opts.url) throw new UsageError('--url is required');
   if (opts.snapshotDir && opts.mode !== 'discover') {
     throw new UsageError('--snapshot-dir is only valid with --mode discover');
   }
   if (opts.statesFile && opts.mode !== 'audit') {
     throw new UsageError('--states is only valid with --mode audit');
+  }
+  if (opts.html && opts.mode !== 'audit') {
+    throw new UsageError('--html is only valid with --mode audit');
+  }
+  if (opts.baseline && opts.mode !== 'audit') {
+    throw new UsageError('--baseline is only valid with --mode audit');
   }
   if (opts.statesFile && !opts.checks.some((c) => STATE_CHECKS.includes(c))) {
     // Otherwise states would be replayed and reported as audited with nothing run.

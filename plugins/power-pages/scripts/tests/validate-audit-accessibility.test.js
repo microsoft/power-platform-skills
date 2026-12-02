@@ -91,6 +91,20 @@ test('approves an incomplete audit without a report', () => {
   assert.equal(runValidator(dir).code, 0);
 });
 
+test('blocks an incomplete audit whose baseUrl contains credentials or query parameters', () => {
+  const dir = makeProject();
+  writeMarker(dir, {
+    schemaVersion: 1,
+    skill: 'audit-accessibility',
+    status: 'Incomplete',
+    baseUrl: 'https://user:pass@contoso.powerappsportals.com/?token=secret',
+    signedIn: false,
+  });
+  const result = runValidator(dir);
+  assert.equal(result.code, 2);
+  assert.match(result.stderr, /credentials|query/i);
+});
+
 test('finds the marker from a subdirectory of the project', () => {
   const dir = makeProject();
   writeReport(dir);
@@ -245,6 +259,22 @@ test('blocks a baseUrl that would persist a token or credentials, without echoin
     assert.match(result.stderr, /must not contain a user name, password, query string, or fragment/);
     assert.doesNotMatch(result.stderr, /s3cret/);
   }
+});
+
+test('blocks non-http(s) baseUrl schemes and malformed summary.blocking without failing open', () => {
+  const dir1 = makeProject();
+  writeReport(dir1);
+  writeMarker(dir1, validMarker({ baseUrl: 'file:///tmp/report' }));
+  const r1 = runValidator(dir1);
+  assert.equal(r1.code, 2);
+  assert.match(r1.stderr, /http:\/\/ or https:\/\//);
+
+  const dir2 = makeProject();
+  writeReport(dir2);
+  writeMarker(dir2, validMarker({ summary: { blocking: { toString: null } } }));
+  const r2 = runValidator(dir2);
+  assert.equal(r2.code, 2);
+  assert.match(r2.stderr, /summary\.blocking must be a non-negative integer/);
 });
 
 test('blocks an absolute report path even when it points inside the project', () => {

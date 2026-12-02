@@ -167,7 +167,7 @@ async function main(argv = process.argv.slice(2), { stdout = process.stdout, std
   try {
     const { file, saved } = await capture(opts, { stderr, ...captureDeps });
     const summary = summarizeAuthState(saved);
-    if (!saved || summary.cookies === 0) {
+    if (!saved || (summary.cookies === 0 && summary.originsWithStorage === 0)) {
       // Nothing worth keeping; do not leave an empty session file behind. A missing
       // file already counts as removed, so any error here means the file is still there.
       try {
@@ -176,7 +176,7 @@ async function main(argv = process.argv.slice(2), { stdout = process.stdout, std
         reportCleanupRequired(file, err, { stdout, stderr });
         return 1;
       }
-      stderr.write('No session cookies were captured. Sign in before closing the browser window.\n');
+      stderr.write('No session cookies or site storage were captured. Sign in before closing the browser window.\n');
       return 1;
     }
     stdout.write(`${JSON.stringify({ authState: file, ...summary })}\n`);

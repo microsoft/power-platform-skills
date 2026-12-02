@@ -131,18 +131,27 @@ test('installDeps copies the committed lock and runs npm ci through node with sc
   ]);
   assert.equal(call.exe, process.execPath);
   assert.equal(call.opts.shell, false);
+  assert.ok(Number.isFinite(call.opts.timeout) && call.opts.timeout > 0, 'npm ci runs with a bounded timeout');
   assert.deepEqual(call.args.slice(0, 4), ['/node/npm-cli.js', 'ci', '--prefix', '/deps']);
   assert.ok(call.args.includes('--ignore-scripts'));
   assert.ok(!call.args.some((a) => a.includes('@')), 'versions come from the lock, never from argv specs');
 });
 
-test('installDeps surfaces npm failures', () => {
+test('installDeps surfaces npm failures and timeouts', () => {
   assert.throws(() => installDeps({
     depsDir: '/deps', npmCliPath: 'npm-cli.js', mkdir: () => {}, copyFile: () => {}, readdir: () => [], writeFile: () => {},
     readFile: () => { throw new Error('ENOENT'); },
     spawnSyncFn: () => ({ status: 1, stderr: 'line1\nEINTEGRITY sha512 mismatch' }),
     lock: () => () => {},
   }), /npm ci failed \(exit 1\): line1\nEINTEGRITY sha512 mismatch/);
+
+  const timeoutErr = Object.assign(new Error('spawnSync ETIMEDOUT'), { code: 'ETIMEDOUT' });
+  assert.throws(() => installDeps({
+    depsDir: '/deps', npmCliPath: 'npm-cli.js', mkdir: () => {}, copyFile: () => {}, readdir: () => [], writeFile: () => {},
+    readFile: () => { throw new Error('ENOENT'); },
+    spawnSyncFn: () => ({ status: null, error: timeoutErr }),
+    lock: () => () => {},
+  }), /timed out after \d+s/);
 });
 
 test('installDeps refuses a non-empty directory it did not create', () => {

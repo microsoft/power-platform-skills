@@ -103,9 +103,15 @@ runValidation((cwd) => {
     errors.push(`status must be "Completed" or "Incomplete" (found ${JSON.stringify(marker.status)})`);
   }
 
+  // Validate baseUrl whenever present — even on an Incomplete marker — so credentials
+  // or query tokens in the target URL can never be committed.
+  if (marker.baseUrl !== undefined && marker.baseUrl !== null && marker.baseUrl !== '') {
+    checkBaseUrl(marker.baseUrl, errors);
+  } else if (marker.status === 'Completed') {
+    errors.push('Completed audit is missing baseUrl');
+  }
+
   if (marker.status === 'Completed') {
-    if (!marker.baseUrl) errors.push('Completed audit is missing baseUrl');
-    else checkBaseUrl(marker.baseUrl, errors);
     if (!marker.finishedAt) errors.push('Completed audit is missing finishedAt');
     if (!marker.summary || typeof marker.summary !== 'object') {
       errors.push('Completed audit is missing summary');
@@ -120,7 +126,10 @@ runValidation((cwd) => {
   }
 
   // A pass with blocking issues would hide real barriers from the user.
-  const blocking = Number(marker.summary && marker.summary.blocking);
+  // Check the type explicitly before coercing: a malformed object like `{"toString": null}`
+  // would throw in Number(...) and bypass validation if not guarded.
+  const rawBlocking = marker.summary && typeof marker.summary === 'object' ? marker.summary.blocking : undefined;
+  const blocking = typeof rawBlocking === 'number' ? rawBlocking : NaN;
   if (Number.isFinite(blocking) && blocking > 0 && marker.outcome && marker.outcome !== 'failed') {
     errors.push(`outcome is "${marker.outcome}" but summary.blocking is ${blocking}; use "failed"`);
   }
@@ -156,7 +165,7 @@ runValidation((cwd) => {
   }
 
   approve();
-});
+}, { failClosed: true });
 
 // last-audit.json is committed. A signed link's query string can carry a token, and a
 // URL's user info is a credential, so neither may be persisted. The skill cleans
@@ -168,6 +177,10 @@ function checkBaseUrl(baseUrl, errors) {
     u = new URL(baseUrl);
   } catch {
     errors.push('baseUrl is not a valid URL');
+    return;
+  }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') {
+    errors.push('baseUrl must use http:// or https://');
     return;
   }
   if (u.username || u.password || u.search || u.hash) {

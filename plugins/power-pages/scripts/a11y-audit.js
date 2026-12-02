@@ -15,18 +15,22 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { EXIT, USAGE, UsageError, VIEWPORTS, parseArgs } = require('./lib/a11y/args');
-const { CrawlQueue, displayUrl, normalizeUrl, routeOf } = require('./lib/a11y/crawl');
+const { CrawlQueue, displayUrl, exclusionReason, normalizeUrl, routeOf } = require('./lib/a11y/crawl');
 const { MissingDependencyError, candidateRoots, launchBrowser, loadAxeSource, loadPlaywright } = require('./lib/a11y/deps');
 const { ensureHelpers, errorLine } = require('./lib/a11y/page-helpers');
 const { runAxe } = require('./lib/a11y/axe-runner');
-const { ReportBuilder, exitCodeFor } = require('./lib/a11y/report');
+const { ReportBuilder, diffReports, exitCodeFor } = require('./lib/a11y/report');
+const { renderHtmlReport } = require('./lib/a11y/html-report');
 const { StatesFileError, applyState, guardMutations, loadStatesFile } = require('./lib/a11y/states');
 const { runKeyboardCheck } = require('./lib/a11y/checks/keyboard');
 const { runReflowCheck } = require('./lib/a11y/checks/reflow');
 const { runZoomCheck } = require('./lib/a11y/checks/zoom');
+const { runTextSpacingCheck } = require('./lib/a11y/checks/text-spacing');
+const { runForcedColorsCheck } = require('./lib/a11y/checks/forced-colors');
 const { runMotionCheck } = require('./lib/a11y/checks/motion');
 const { analyzeTitles } = require('./lib/a11y/checks/titles');
 const { ariaSnapshot, collectInventory } = require('./lib/a11y/checks/inventory');
+const { detectBrowser } = require('./lib/detect-browser');
 
 const NETWORK_IDLE_MS = 10000;
 const SETTLE_MS = 500;
@@ -345,6 +349,14 @@ async function runAudit(browser, opts, { axeSource, states }, log) {
             const r = await runCheck('zoom', () => runZoomCheck(page), checkErrors);
             if (r) builder.addFindings(r.findings, ctx);
           }
+          if (checks.has('text-spacing')) {
+            const r = await runCheck('text-spacing', () => runTextSpacingCheck(page), checkErrors);
+            if (r) builder.addFindings(r.findings, ctx);
+          }
+          if (checks.has('forced-colors')) {
+            const r = await runCheck('forced-colors', () => runForcedColorsCheck(page), checkErrors);
+            if (r) builder.addFindings(r.findings, ctx);
+          }
           if (checks.has('reflow')) {
             const r = await runCheck('reflow', () => runReflowCheck(page), checkErrors);
             if (r) builder.addFindings(r.findings, ctx);
@@ -369,10 +381,15 @@ async function runAudit(browser, opts, { axeSource, states }, log) {
         // uses the full URL.
         const route = routeOf(url);
         log(`state ${viewport} ${route} "${state.label}"`);
-        // validateStates() already rejects off-site route shapes; this second check
-        // keeps a signed-in browser from ever navigating away if that rule regresses.
-        if (new URL(url).origin !== origin) {
-          builder.addState({ label: state.label, route, viewport, error: 'route resolves outside the audited site' });
+        // validateStates() rejects off-site route shapes; also enforce crawl's built-in
+        // safety exclusions so a state cannot GET a sign-out URL (which would drop a
+        // captured session mid-audit), a platform endpoint, or a downloadable file.
+        const excluded = exclusionReason(url, origin);
+        if (excluded) {
+          const reason = excluded === 'external'
+            ? 'route resolves outside the audited site'
+            : `route is excluded (${excluded})`;
+          builder.addState({ label: state.label, route, viewport, error: reason });
           continue;
         }
         // Guarded from the first request, like a crawled page. Form submission needs two
@@ -441,18 +458,67 @@ function writeOutput(report, opts, stdout) {
   } else {
     stdout.write(json);
   }
+  if (opts.html) {
+    fs.mkdirSync(path.dirname(path.resolve(opts.html)), { recursive: true });
+    fs.writeFileSync(opts.html, renderHtmlReport(report));
+  }
+}
+
+function loadBaselineFile(filePath) {
+  if (!fs.existsSync(filePath)) {
+    throw new UsageError(`--baseline file not found: ${filePath}`);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch (err) {
+    throw new UsageError(`--baseline is not valid JSON: ${err.message}`);
+  }
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.violations)) {
+    throw new UsageError('--baseline must be a JSON report produced by a11y-audit.js');
+  }
+  return parsed;
+}
+
+function runCheckDeps(opts, stdout, stderr) {
+  try {
+    const roots = candidateRoots({ depsDir: opts.depsDir });
+    const pw = loadPlaywright(roots);
+    const axe = loadAxeSource(roots);
+    const channel = detectBrowser();
+    stdout.write(`${JSON.stringify({
+      ok: true,
+      browserChannel: channel,
+      playwrightPackage: pw.packageName,
+      playwrightFrom: pw.source,
+      axeFrom: axe.from,
+    }, null, 2)}\n`);
+    return EXIT.PASS;
+  } catch (err) {
+    if (err instanceof MissingDependencyError) {
+      stderr.write(`${err.message}\n`);
+      return EXIT.MISSING_DEPS;
+    }
+    stderr.write(`Dependency check failed: ${errorLine(err)}\n`);
+    return EXIT.LOAD_FAILURE;
+  }
 }
 
 async function main(argv = process.argv.slice(2), { stdout = process.stdout, stderr = process.stderr, onAbandonBrowser = null } = {}) {
   let opts;
   let states = [];
+  let baselineReport = null;
   try {
     opts = parseArgs(argv);
     if (opts.help) {
       stdout.write(`${USAGE}\n`);
       return EXIT.PASS;
     }
+    if (opts.checkDeps) {
+      return runCheckDeps(opts, stdout, stderr);
+    }
     if (opts.statesFile) states = loadStatesFile(opts.statesFile);
+    if (opts.baseline) baselineReport = loadBaselineFile(opts.baseline);
     // A state pinned to a layout that isn't selected would never replay. Refuse it
     // rather than finish "successfully" without auditing an approved state (common
     // when a saved desktop state is reused with --viewports mobile).
@@ -492,6 +558,9 @@ async function main(argv = process.argv.slice(2), { stdout = process.stdout, std
     const { report, code } = opts.mode === 'discover'
       ? await runDiscover(browser, opts, log)
       : await runAudit(browser, opts, { axeSource: axe.source, states }, log);
+    if (baselineReport) {
+      report.diff = diffReports(report, baselineReport);
+    }
     writeOutput(report, opts, stdout);
     return code;
   } catch (err) {

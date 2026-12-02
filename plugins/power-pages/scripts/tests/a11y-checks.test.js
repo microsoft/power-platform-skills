@@ -90,12 +90,12 @@ test('runKeyboardCheck keeps walking while focus is inside an iframe', async () 
 test('runKeyboardCheck tells a local focus cycle from a full wrap', async () => {
   // e0 -> e1 -> e0: back at the start, but e2 and e3 were never reached.
   const missed = [{ selector: '#e2', tag: 'a', name: 'e2', html: '<a>' }, { selector: '#e3', tag: 'a', name: 'e3', html: '<a>' }];
-  let asked = null;
-  const r = await runKeyboardCheck(fakeFocusPage((i) => focusInfo((i - 1) % 2), (visited) => {
-    asked = visited;
+  let gapChecked = false;
+  const r = await runKeyboardCheck(fakeFocusPage((i) => focusInfo((i - 1) % 2), () => {
+    gapChecked = true;
     return { modal: false, total: 2, missed };
   }), { maxTabs: 50 });
-  assert.deepEqual(asked, ['#e0', '#e1'], 'the gap query gets the visited selectors');
+  assert.equal(gapChecked, true, 'the gap query runs when focus returns to the first element');
   assert.match(r.incomplete, /without reaching 2 other focusable control/);
   const cycle = r.findings.find((f) => f.id === 'pp-keyboard-focus-cycle');
   assert.ok(cycle);
@@ -107,6 +107,21 @@ test('runKeyboardCheck tells a local focus cycle from a full wrap', async () => 
   const modal = await runKeyboardCheck(fakeFocusPage((i) => focusInfo((i - 1) % 2), () => ({ modal: true, total: 0, missed: [] })), { maxTabs: 50 });
   assert.equal(modal.incomplete, null);
   assert.ok(!modal.findings.some((f) => f.id === 'pp-keyboard-focus-cycle'));
+});
+
+test('keyboard walk uses elementId so distinct elements with colliding truncated cssPaths are not flagged as a trap', async () => {
+  // Six deep cards whose truncated cssPath is identical ("div > div > div > div > div > button")
+  // must not trigger pp-keyboard-trap or an early wrap when their elementIds differ.
+  const sameSel = 'div > div > div > div > div > button';
+  const seq = Array.from({ length: TRAP_REPEAT + 1 }, (_, i) => el(sameSel, { elementId: i + 1, name: `Card ${i + 1}` }));
+  assert.deepEqual(analyzeFocusSequence(seq), []);
+
+  const walked = await runKeyboardCheck(fakeFocusPage((i) => (
+    i <= TRAP_REPEAT + 1 ? { ...focusInfo(1), selector: sameSel, elementId: i } : null
+  )), { maxTabs: 50 });
+  assert.equal(walked.incomplete, null);
+  assert.equal(walked.focusOrder.length, TRAP_REPEAT + 1);
+  assert.ok(!walked.findings.some((f) => f.id === 'pp-keyboard-trap'));
 });
 
 test('analyzeReflow flags a horizontally scrolling container even when the page fits', () => {
@@ -234,4 +249,25 @@ test('analyzeTitles leaves missing titles to axe when asked', () => {
   const ids = (results) => [...new Set(results.map((r) => r.finding.id))].sort();
   assert.deepEqual(ids(analyzeTitles(pages)), ['pp-page-title-duplicate', 'pp-page-title-missing']);
   assert.deepEqual(ids(analyzeTitles(pages, { includeMissing: false })), ['pp-page-title-duplicate']);
+});
+
+test('analyzeFocusSequence flags WCAG 2.4.11 focus-obscured and preserves runtimeOwned', () => {
+  const findings = analyzeFocusSequence([
+    { selector: 'a#covered', html: '<a id="covered">', visible: true, inViewport: true, obscured: true, obscuredBy: 'header.sticky', runtimeOwned: true },
+    { selector: 'a#clear', html: '<a id="clear">', visible: true, inViewport: true, obscured: false },
+  ]);
+  const obscured = findings.find((f) => f.id === 'pp-focus-obscured');
+  assert.ok(obscured);
+  assert.deepEqual(obscured.wcag, ['2.4.11']);
+  assert.equal(obscured.heuristic, true);
+  assert.equal(obscured.nodes.length, 1);
+  assert.equal(obscured.nodes[0].target, 'a#covered');
+  assert.equal(obscured.nodes[0].runtimeOwned, true);
+  assert.match(obscured.nodes[0].summary, /header\.sticky/);
+});
+
+test('analyzeFocusSequence does not flag a single-control open modal dialog as a keyboard trap', () => {
+  const step = { selector: 'dialog > button.close', html: '<button class="close">Close</button>', visible: true, indicator: true, offscreen: false, inModal: true };
+  const findings = analyzeFocusSequence([step, step, step, step]);
+  assert.equal(findings.find((f) => f.id === 'pp-keyboard-trap'), undefined);
 });
