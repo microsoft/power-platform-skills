@@ -2,7 +2,7 @@
 // The Node binding of the managed binding store. Its rules are engine/managed/managed-bindings.js createManagedBindings, made here
 // once, when this module loads, over the Node file store (scripts/host/node/managed-bindings-store.js); what the store does, and why,
 // is said there. Every caller keeps the API it had: the same names, each the same kind of value, of the same length and name.
-const { createManagedBindings } = require('./managed-bindings-rules.js');
+const { createManagedBindings } = require('../../engine/managed/managed-bindings.js');
 const { managedBindingsStore } = require('../host/node/managed-bindings-store.js');
 
 const {

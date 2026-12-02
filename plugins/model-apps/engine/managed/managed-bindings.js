@@ -39,8 +39,8 @@
 // scripts/lib/managed-bindings.js binds these rules over it. The rules call the store in exactly the order the module made its file
 // effects before the cut, because that order is observable: a second build in the same workspace sees it, and an interrupted write
 // leaves what it leaves.
-const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
-const { utf8ByteLength } = require('../../engine/support/utf8.js');
+const { canonicalJson, normalizeGuid } = require('../contract/declared-reconcile.js');
+const { utf8ByteLength } = require('../support/utf8.js');
 // What the store's records say — the classification of a group, the proofs of an attempt, the declaration rule, the codes — reads
 // nothing but what it is handed, so it is kept apart from the file it is read from (engine/managed/binding-facts.js). This file is the
 // store, and hands each of those on as it is.
@@ -49,7 +49,7 @@ const {
   isObj, storeError, invalid, scopeKey, validateDeclaration, declarationChecker, checkCompletionBytes, classifyPersisted,
   attemptProvenUnsent, resumableCreate, rootCreateAcknowledged, dashboardCreateAcknowledged, dashboardCreateResumable,
   publicationRiskApproval, publicationRemedy, blockedPublication,
-} = require('../../engine/managed/binding-facts.js');
+} = require('./binding-facts.js');
 
 /**
  * The managed binding store's rules over one file store (the `stores.managedBindings` port). Answers the module's whole API — the
@@ -1519,7 +1519,7 @@ function createManagedBindings(store) {
         }
       }
       // The adopted dashboard root's draft digest, the store's own as the marker above: minted, carried or refused there.
-      const refusedDigest = a.family === 'dashboard' && require('../../engine/managed/dashboard-retained-draft.js').settleRetainedDigest({ attempt: a, old, proposed, merged, adoptionApproved });
+      const refusedDigest = a.family === 'dashboard' && require('./dashboard-retained-draft.js').settleRetainedDigest({ attempt: a, old, proposed, merged, adoptionApproved });
       if (refusedDigest) throw storeError(CODES.groupInvalid, `a managed group commit was refused before it was written: ${refusedDigest}`);
       for (const child of a.expected.children) {
         const got = merged.find((r) => r.kind === child.kind && r.key === child.key);
@@ -1682,7 +1682,7 @@ function createManagedBindings(store) {
        */
       markSending(token, expected, { observed = false, claim, completionBytes, resumeObservation } = {}, key) {
         if (claim !== undefined && claim !== 'first' && claim !== 'continue' && claim !== 'resume' && claim !== 'reclaim') throw storeError(CODES.notSettled, `markSending cannot claim an attempt to "${claim}"`);
-        const R = require('../../engine/managed/managed-activation-reclaim.js'), fp = (claim === 'reclaim' || claim === 'resume') && R.isObservation(resumeObservation);
+        const R = require('./managed-activation-reclaim.js'), fp = (claim === 'reclaim' || claim === 'resume') && R.isObservation(resumeObservation);
         if (claim === 'reclaim' ? !fp : resumeObservation !== undefined && !fp && (claim !== 'resume' || typeof resumeObservation !== 'string' || !DASHBOARD_CREATE_RESUME.test(resumeObservation))) {
           throw storeError(CODES.notSettled, 'markSending takes resumeObservation only with claim "resume", as observeDashboardCreateResume answered it or as the file was fingerprinted before a root was read absent, and always with claim "reclaim", as the activation reclaim fingerprinted it');
         }
@@ -1718,7 +1718,7 @@ function createManagedBindings(store) {
             if (!resumableCreate(group, a, env.workflowEffects)) throw storeError(CODES.pending, `${name} attempt is no longer a create no answer acknowledged; it is not sent again`);
             // A receipted create is resumed only through its fenced branch above.
             if (dashboardCreateAcknowledged(a)) throw storeError(CODES.pending, `${name} create was acknowledged; it is sent again only after a fenced absence read`);
-          } else if (claim === 'reclaim') require('../../engine/managed/managed-activation-reclaim.js').admitReclaim(group, a, env.workflowEffects, { observed, observedNow, resumeObservation, fail: (code, why) => storeError(CODES[code], `${name} ${why}`) });
+          } else if (claim === 'reclaim') require('./managed-activation-reclaim.js').admitReclaim(group, a, env.workflowEffects, { observed, observedNow, resumeObservation, fail: (code, why) => storeError(CODES[code], `${name} ${why}`) });
           const need = completionReserveFor(a.declaration, completionBytes, name);
           if (!a.completionReserve || a.completionReserve.bytes < need) {
             a.completionReserve = { bytes: need, used: a.completionReserve ? a.completionReserve.used : 0 };

@@ -39,7 +39,7 @@ const vm = require('node:vm');
 const { createRecordLease } = require('../../../engine/state/record-lease.js');
 const crypto = require('node:crypto');
 const { redactFileData, redactOutput } = require('../../lib/output-redaction.js');
-const { createManagedBindings } = require('../../lib/managed-bindings-rules.js');
+const { createManagedBindings } = require('../../../engine/managed/managed-bindings.js');
 
 const LIB = nodePath.join(__dirname, '..', '..', 'lib');
 const OWN = new Set(['ordinary-view-continuation.js', 'managed-epoch-hold.js', 'stable-view-refusal.js'].map((f) => nodePath.join(LIB, f)));

@@ -1,0 +1,8 @@
+{
+  "moves": [
+    [
+      "scripts/lib/managed-bindings-rules.js",
+      "engine/managed/managed-bindings.js"
+    ]
+  ]
+}
