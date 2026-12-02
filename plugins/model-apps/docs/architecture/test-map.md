@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-530 stamped files; 488 older files carry no stamp yet.
+532 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 104 | 27 | 8 | 9 | 16 | 164 |
+| build | 105 | 27 | 8 | 9 | 17 | 166 |
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 47 | 10 | 3 | 1 | 7 | 68 |
@@ -125,6 +125,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/writer-plan-bare.test.js`
     - `scripts/tests/writer-ports.test.js`
     - `scripts/tests/writer-rule-url-command-ids.test.js`
+    - `scripts/tests/writer-settlement-parts-bare-v8.test.js`
     - `scripts/tests/writer-tables-bare-v8.test.js`
     - `scripts/tests/writer-tables-ports.test.js`
     - `scripts/tests/writer-views-bare-v8.test.js`
@@ -667,6 +668,7 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
   - `scripts/tests/verify-theme-spec.test.js`
   - `scripts/tests/verify-translation-root.test.js`
   - `scripts/tests/workspace-upgrade-format.test.js`
+  - `scripts/tests/writer-settlement-defaults.test.js`
 - entry
   - `scripts/tests/build-bootstrap-today.test.js`
   - `scripts/tests/build-entry-cross-route.test.js`
