@@ -1,5 +1,5 @@
 {
-  "description": "scripts/lib modules (1 = uses) that require node:async_hooks, read process.*, or require node:fs directly. The lists may only shrink.",
+  "description": "Product modules under scripts/, engine/ and hooks/ (1 = uses) that load node:async_hooks in any form or name AsyncLocalStorage; scripts/lib modules that read process.* or require node:fs directly. The lists may only shrink.",
   "lower": "node scripts/tests/helpers/architecture.js --lower",
   "groups": {
     "async_hooks": {},

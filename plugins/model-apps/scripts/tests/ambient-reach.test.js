@@ -387,6 +387,8 @@ async function driveSelfCheck() {
   const proto = hooks.AsyncLocalStorage.prototype;
   const original = { run: proto.run, getStore: proto.getStore, Class: hooks.AsyncLocalStorage };
   const before = new hooks.AsyncLocalStorage();
+  // Node's ES-module view of node:async_hooks, taken before the install, as a module imported early would hold it.
+  const esm = await import('node:async_hooks');
   const a = installAlsCensus();
   const second = codeOf(() => installAlsCensus()) || 'installed twice';
   // A module of the plugin loaded under the install has its store seen made, named by that module (no gate module makes one
@@ -400,6 +402,8 @@ async function driveSelfCheck() {
   made._compile("'use strict';\nmodule.exports = new (require('node:async_hooks').AsyncLocalStorage)();\n", standIn);
   before.run({}, () => before.getStore());
   const preInstall = Object.keys(a.report().stores);
+  // An ES-module import of node:async_hooks and process.getBuiltinModule reach the census's class as require does.
+  const loads = { esm: esm.AsyncLocalStorage === hooks.AsyncLocalStorage, builtin: process.getBuiltinModule('node:async_hooks').AsyncLocalStorage === hooks.AsyncLocalStorage, censusClass: hooks.AsyncLocalStorage !== original.Class };
   const first = a.uninstall();
   const again = a.uninstall();
   const b = installAlsCensus();
@@ -407,8 +411,9 @@ async function driveSelfCheck() {
   const bActive = activeCensus() === b && proto.run !== original.run;
   b.uninstall();
   return {
-    second, preInstall, first, again, stale, bActive,
-    restored: proto.run === original.run && proto.getStore === original.getStore && hooks.AsyncLocalStorage === original.Class && activeCensus() === null,
+    second, preInstall, first, again, stale, bActive, loads,
+    restored: proto.run === original.run && proto.getStore === original.getStore && hooks.AsyncLocalStorage === original.Class && activeCensus() === null
+      && esm.AsyncLocalStorage === original.Class,
   };
 }
 
@@ -600,6 +605,7 @@ function defineTests() {
     const { result } = await measured('self-check');
     assert.deepEqual(result, {
       second: 'Error', preInstall: ['other:scripts/lib/census-stand-in.js', 'unattributed'], first: true, again: false, stale: false, bActive: true, restored: true,
+    loads: { esm: true, builtin: true, censusClass: true },
     });
   });
 }

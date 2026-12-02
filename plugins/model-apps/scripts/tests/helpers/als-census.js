@@ -51,6 +51,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const hooks = require('node:async_hooks');
+const { syncBuiltinESMExports } = require('node:module');
 
 const PLUGIN = path.resolve(__dirname, '..', '..', '..');
 // The gate stores the census tells apart, by id: none now (they were C configuration-transport, W workflow-effect-context,
@@ -275,6 +276,11 @@ function installAlsCensus() {
   };
 
   Object.defineProperty(hooks, 'AsyncLocalStorage', { value: CensusAsyncLocalStorage, configurable: true, enumerable: true, writable: true });
+  // Every way of loading node:async_hooks reaches the census's class: `require` and `process.getBuiltinModule` answer this
+  // same module object, and an ES-module importer (`import { AsyncLocalStorage } from 'node:async_hooks'`, `import()`) reads
+  // Node's ES-module view of it, which follows the object only when synced. The prototype wrapping above sees every store's
+  // use however its class was loaded; the sync is what lets its construction be seen, and so named, too.
+  syncBuiltinESMExports();
 
   const sorted = (set) => [...set].sort();
   const wrapped = { run: proto.run, getStore: proto.getStore, enterWith: proto.enterWith };
@@ -308,6 +314,7 @@ function installAlsCensus() {
       for (const name of Object.keys(orig)) if (proto[name] === wrapped[name]) proto[name] = orig[name];
       const now = Object.getOwnPropertyDescriptor(hooks, 'AsyncLocalStorage');
       if (now && now.value === CensusAsyncLocalStorage) Object.defineProperty(hooks, 'AsyncLocalStorage', classDescriptor);
+      syncBuiltinESMExports();
       if (globalThis[INSTALLED] === handle) delete globalThis[INSTALLED];
       return true;
     },

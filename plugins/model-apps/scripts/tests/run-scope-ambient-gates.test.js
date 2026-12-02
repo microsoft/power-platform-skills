@@ -645,22 +645,58 @@ test('theme read over a view: a write through a guarded, solution-bound SDK, and
   assert.deepEqual([ran, old.socket], [false, []]);
 });
 
-// No ambient carrier is left for any host: no plugin module outside the tests requires node:async_hooks, so no run's state can
-// follow an await anywhere but on the requests of the view it is handed. The ambient-use ratchet sees only scripts/lib; this
-// sees every product file.
-test('no product module requires node:async_hooks: there is no ambient carrier on any host', () => {
-  const found = [];
-  const walk = (dir) => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const abs = path.join(dir, entry.name);
-      if (entry.isDirectory()) { if (!['tests', 'node_modules'].includes(entry.name)) walk(abs); continue; }
-      if (!entry.name.endsWith('.js')) continue;
-      if (/require\(\s*['"](?:node:)?async_hooks['"]\s*\)/.test(fs.readFileSync(abs, 'utf8'))) found.push(path.relative(PLUGIN, abs).split(path.sep).join('/'));
-    }
-  };
-  for (const dir of ['scripts', 'engine', 'hooks']) if (fs.existsSync(path.join(PLUGIN, dir))) walk(path.join(PLUGIN, dir));
-  assert.deepEqual(found, []);
+// No ambient carrier is left for any host: no plugin module outside the tests loads node:async_hooks, in any form, or names
+// AsyncLocalStorage, so no run's state can follow an await anywhere but on the requests of the view it is handed. The reader is
+// the architecture checker's (helpers/architecture.js scanSource: the specifier as a string literal, however it is loaded, and
+// the class by name), over every source file (.js, .cjs, .mjs) the ambient-use ratchet reads.
+const arch = require('./helpers/architecture.js');
+const carrierLines = (src) => { const facts = arch.scanSource(src); return [...facts.asyncHooks, ...facts.asyncLocalStorage]; };
+const relOf = (abs) => path.relative(PLUGIN, abs).split(path.sep).join('/');
+test('no product module loads node:async_hooks in any form: there is no ambient carrier on any host', () => {
+  const sources = ['scripts', 'engine', 'hooks'].flatMap((dir) => arch.listSources(path.join(PLUGIN, dir)));
+  // .cjs and .mjs files are read too (architecture-checker.test.js plants one of each); the vendored SDK is not product code.
+  assert.ok(sources.length > 100, 'the scan reads the product');
+  assert.deepEqual(sources.filter((abs) => carrierLines(fs.readFileSync(abs, 'utf8')).length).map(relOf), []);
+  for (const planted of [
+    "const { AsyncLocalStorage } = require('node:async_hooks');",
+    'const hooks = require(`async_hooks`);',
+    "import { AsyncLocalStorage } from 'node:async_hooks';",
+    "const hooks = await import('node:async_hooks');",
+    "const hooks = process.getBuiltinModule('node:async_hooks');",
+    "const hooks = module.require('async_hooks');",
+    'const store = new hooks.AsyncLocalStorage();',
+  ]) assert.ok(carrierLines(planted).length, planted);
+  assert.deepEqual(carrierLines("// require('node:async_hooks')\nconst why = 'see node:async_hooks';"), [], 'a comment or a mention is not a load');
   assert.equal(fs.existsSync(path.join(PLUGIN, 'scripts', 'host', 'ambient-context.js')), false);
+});
+
+// Nor does a gate keep a run's scope in a module-level slot, the other way state follows a run without being handed: the seven
+// gate modules (engine half and old-path binding), and the host files that make them for a run, hold no top-level `let` / `var`
+// and no collection that starts empty at top level to be filled later — the engine's module-state rule
+// (helpers/architecture.js engineFileFindings), read the same way for the scripts/lib and scripts/host files.
+const GATE_FILES = [
+  'engine/context/configuration-transport.js', 'scripts/lib/configuration-transport.js',
+  'engine/managed/workflow-effect-context.js', 'scripts/lib/workflow-effect-context.js',
+  'engine/features/app/app-theme-reads.js', 'scripts/lib/app-theme-reads.js',
+  'engine/managed/managed-feature-contract.js', 'scripts/lib/managed-feature-contract.js',
+  'scripts/lib/creates-stable-build.js', 'scripts/lib/managed-create-transport.js', 'scripts/lib/publication-barrier.js',
+  'scripts/host/build-lease-ports.js', 'scripts/host/build-root-leases.js', 'scripts/host/build-write-parts.js', 'scripts/host/engine-build-parts.js',
+];
+// The one module-level state allowed, and why it is not a run's scope: the theme binding's per-SDK theme run (a WeakMap keyed on
+// the SDK object) and the per-client key proof (a WeakSet of client objects). Each is keyed on the object a run was handed, so two
+// builds in one process (two SDKs) share nothing, and it holds nothing past that object's life. Its lifetime is pinned by
+// app-theme-reads.test.js ("per-base theme runs: …"). Any other slot here, or a new one in this file, fails.
+const ALLOWED_SLOTS = { 'scripts/lib/app-theme-reads.js': ['ambientRuns', 'provenKeyClients'] };
+const moduleSlots = (file, src) => arch.engineFileFindings(src, { file, layer: 'context', resolveTarget: (spec) => spec, inEngine: () => true, sdk: '' })
+  .filter((v) => v.rule === 'module-state')
+  .map((v) => { const named = /declares `([^`]+)` as an empty collection/.exec(v.message); return named ? named[1] : `${/top-level `(\w+)`/.exec(v.message)[1]}@${v.line}`; });
+test('no gate module, binding or gate-making host file keeps a run scope in a module-level slot', () => {
+  for (const file of GATE_FILES) {
+    assert.deepEqual(moduleSlots(file, fs.readFileSync(path.join(PLUGIN, file), 'utf8')), ALLOWED_SLOTS[file] || [], file);
+  }
+  // A planted slot fails: a `let` assigned at run entry, or an empty registry filled there.
+  assert.deepEqual(moduleSlots('scripts/lib/planted.js', "'use strict';\nlet currentScope = null;\nfunction enter(scope, work) { currentScope = scope; return work(); }\n"), ['let@2']);
+  assert.deepEqual(moduleSlots('scripts/host/planted.js', "const activeRuns = new Map();\nconst seen = [];\nconst scopes = new WeakMap();\n"), ['activeRuns', 'seen', 'scopes']);
 });
 
 each('requireFacet: a request that carries no scope, a scope without the facet, or the facet null, is refused by name', (realm) => {
