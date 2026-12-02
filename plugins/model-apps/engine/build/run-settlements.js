@@ -19,7 +19,9 @@
 //     made()    { contract, workflowEffectContext } once made, else null: the instances themselves, for the host's transport (it
 //               screens the run's workflow writes with this context's gate) and for a proof that counts them
 //
-// Lazy, as every default is: nothing is made when this is called. The first call of any member makes the contract, the kit and the
+// Lazy, as every default is: nothing is made when this is called. Its ports are taken here, once (engine/support/required-ports.js
+// takePorts: a missing one, or a getter that throws, is refused by name, PORT_MISSING, before anything is made), and only what was
+// taken is called later. The first call of any member makes the contract, the kit and the
 // effect context, once; every member after that is a function of those same instances. A build that settles nothing makes none.
 // The Node host does not use this: it hands the library bindings' single process-wide instances (scripts/lib/sdk-build.js
 // nodeWriterDefaults), so a test's replacement of a library export is still reached there.
@@ -38,7 +40,8 @@ const ruleModule = require('../features/process-flows/rule-settlement.js');
 const bpfModule = require('../features/process-flows/bpf-settlement.js');
 const { decodeUtf8, UTF8_MODES } = require('../support/utf8.js');
 const { uuidV4FromBytes } = require('../ports/entropy.js');
-const { PORT_MISSING } = require('../support/required-ports.js');
+const { PORT_MISSING, takePorts } = require('../support/required-ports.js');
+const { createCancelController } = require('../ports/cancel.js');
 
 // The effect kit reads a request's path against a fixed base, as the Node host's kit does (scripts/lib/workflow-effect-context.js
 // pathnameOf): a relative path and an absolute one of the same row read alike, and only the path is ever compared.
@@ -53,11 +56,14 @@ const NO_SLOT = Object.freeze({
 const NO_AMBIENT = Object.freeze({ open: () => NO_SLOT });
 
 function createRunSettlements(host) {
-  const { clock, entropy, url, hash, redact, ambient = NO_AMBIENT } = host || {};
-  const missing = [['clock.sleep', clock && clock.sleep], ['entropy.bytes', entropy && entropy.bytes], ['url.parse', url && url.parse],
-    ['hash.sha256Hex', hash && hash.sha256Hex], ['redact', redact], ['ambient.open', ambient && ambient.open]]
-    .filter(([, fn]) => typeof fn !== 'function').map(([name]) => name);
-  if (missing.length) throw Object.assign(new TypeError(`createRunSettlements: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+  // An `ambient` the host does not name is the default; one it names must be whole. `in` reads no getter, so the port is still read
+  // once, by takePorts; a host whose `in` throws (a revoked Proxy) is read as naming it, and the take then refuses it by name.
+  const names = (key) => { try { return host !== null && typeof host === 'object' && key in host; } catch { return true; } };
+  const ports = takePorts('createRunSettlements', host, {
+    clock: ['sleep'], entropy: ['bytes'], url: ['parse'], hash: ['sha256Hex'], redact: null, ...(names('ambient') ? { ambient: ['open'] } : {}),
+  });
+  const { clock, entropy, url, hash, redact } = ports;
+  const ambient = ports.ambient || NO_AMBIENT;
 
   let made = null;
   const instances = () => {
@@ -70,7 +76,10 @@ function createRunSettlements(host) {
       // per observer (lib/managed-feature-contract.js receiptStore).
       receiptStore: () => ambient.open(),
       defaultTransport() { throw Object.assign(new Error('a run host hands every send observer its own transport'), { code: PORT_MISSING }); },
-      sleep: (ms) => Promise.resolve(clock.sleep(ms)).then(() => undefined),
+      // The clock port's sleep as the port declares it (engine/ports/clock.js: `sleep(ms, { cancel })`). Nothing cancels a settle
+      // wait — the Node host's timer could not be cleared either — so each takes a signal of its own that is never cancelled
+      // (engine/build/writer/pages-shared-scan.js). It answers undefined, as the Node host's wait does, not the clock's outcome.
+      sleep: (ms) => Promise.resolve(clock.sleep(ms, { cancel: createCancelController().signal })).then(() => undefined),
       newToken,
       workflowEffect: { withWorkflowEffectView: effectContext.withWorkflowEffectView },
       checkDeclaration: declarationChecker(redact),
@@ -87,7 +96,8 @@ function createRunSettlements(host) {
     const kit = effectGate.createWorkflowEffectKit({
       sha256Hex,
       newToken,
-      decodeText: (raw) => (raw instanceof Uint8Array ? bytesText(raw) : String(raw)),
+      // A view of bytes from any realm (a hosted run's buffers are not this realm's Uint8Array), else text as it came.
+      decodeText: (raw) => (ArrayBuffer.isView(raw) ? bytesText(raw) : String(raw)),
       pathnameOf: (text) => { const facts = url.parse(String(text), PATH_BASE); return facts ? facts.pathname : null; },
     });
     const workflowEffectContext = effectContext.createWorkflowEffectContext({ kit, ambient: ambient.open() });

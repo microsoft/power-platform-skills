@@ -137,3 +137,51 @@ test('a run host never reads another\'s workflow effect, though both were handed
   const seen = await one.runWithWorkflowEffect({ token: 'A', request: {} }, async () => [one.currentWorkflowEffect() && one.currentWorkflowEffect().token, other.currentWorkflowEffect()]);
   assert.deepEqual(seen, ['A', null]);
 });
+// The run settlements take their ports once, as every engine factory does (engine/support/required-ports.js takePorts): a port missing,
+// or a getter that throws, is refused by name before anything is made; the contract's wait is the clock port's sleep, called as the
+// port declares it (engine/ports/clock.js: `sleep(ms, { cancel })`), so a settle wait waits on the run's own clock.
+function hostOf(memory, over = {}) {
+  return { clock: memory.ports.clock, entropy: memory.ports.entropy, url: memory.ports.url, hash: memory.ports.hash, redact: (x) => x, ...over };
+}
+test('a settle wait waits on the run\'s own clock: the memory clock until it is advanced, the Node clock until its time has passed', async () => {
+  const memory = createMemoryWriterPorts();
+  const { contract } = await madeOf(createRunSettlements(hostOf(memory)));
+  let done = false;
+  const waited = contract.settleSleep(undefined)(40).then((v) => { done = true; return v; });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(done, false, 'pending before the clock is advanced');
+  memory.time.advance(40);
+  assert.equal(await waited, undefined);
+  const { createNodeClock } = require('../host/node/clock.js');
+  const node = (await madeOf(createRunSettlements(hostOf(memory, { clock: createNodeClock() })))).contract;
+  const from = Date.now();
+  assert.equal(await node.settleSleep(undefined)(30), undefined);
+  assert.ok(Date.now() - from >= 25, 'the Node clock waited');
+});
+
+test('the run settlements read each port once, and refuse a missing or throwing one by name, before anything is made', async () => {
+  const memory = createMemoryWriterPorts();
+  let reads = 0;
+  const clock = { get sleep() { reads += 1; if (reads > 1) return undefined; return memory.ports.clock.sleep; } };
+  const once = createRunSettlements(hostOf(memory, { clock }));
+  const { contract } = await madeOf(once);
+  const waited = contract.settleSleep(undefined)(5);
+  memory.time.advance(5);
+  assert.equal(await waited, undefined, 'the sleep taken at the start is the one called');
+  assert.equal(reads, 1);
+  const throwing = { get sleep() { throw new Error('gone'); } };
+  for (const [over, ports] of [[{ clock: throwing }, ['clock.sleep']], [{ hash: {}, redact: undefined }, ['hash.sha256Hex', 'redact']], [{ ambient: {} }, ['ambient.open']]]) {
+    assert.throws(() => createRunSettlements(hostOf(memory, over)), (err) => err instanceof TypeError && err.code === 'PORT_MISSING' && JSON.stringify(err.ports) === JSON.stringify(ports), JSON.stringify(ports));
+  }
+});
+
+test('the effect kit decodes a request body\'s bytes from any realm as text', async (t) => {
+  const vm = require('node:vm');
+  let decodeText;
+  const real = require('../../engine/context/workflow-effect-gate.js').createWorkflowEffectKit;
+  t.mock.method(require('../../engine/context/workflow-effect-gate.js'), 'createWorkflowEffectKit', (host) => { decodeText = host.decodeText; return real(host); });
+  await madeOf(createRunSettlements(hostOf(createMemoryWriterPorts())));
+  assert.equal(decodeText(vm.runInNewContext('new Uint8Array([104, 105])')), 'hi');
+  assert.equal(decodeText(new Uint8Array([104, 105])), 'hi');
+  assert.equal(decodeText('{"a":1}'), '{"a":1}');
+});
