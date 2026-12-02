@@ -498,7 +498,7 @@ function isAvailabilityRefusal(err, url) {
  *   opts              { workflowConditionalEdits?: true } turns on the edit path (off by default; the skill never writes it)
  *   halt              the build's halt factory (managedStop)
  *   ensureMembership  ({ root, records, recovering }) => solution membership of the workflow
- *   phase, label, barrier; workflowEffect: a workflow port's effect, every write opened through it (lib/workflow-drive.js);
+ *   phase, label, barrier; workflowEffect: a workflow port's effect, every write opened through it (./workflow-drive.js);
  *   httpClient, instanceUrl  needed for every state change, which carries If-Match: the default activation of the
  *                     attempt's own create as well as the edit path. Without them no activation is sent
  *   sendObserver      the build's createAttemptSendObserver, installed on the transport sdk and httpClient send through
@@ -524,7 +524,7 @@ async function settleRule(hands, input, runFeature = null) {
   });
   const run = { token: null, committed: null };
 
-  // ----- reads and writes (lib/workflow-drive.js): the version is read before the body, every write is sent once inside
+  // ----- reads and writes (./workflow-drive.js): the version is read before the body, every write is sent once inside
   // its persisted effect, and an unproved write is proved by reading, never sent again.
   const { readVersion, versionUnmoved, attemptOf, effectOf, sendOnce, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = hands.createWorkflowDriver({
     store, sdk, httpClient, instanceUrl, family: FAMILY, key, label, noun: 'rule', driftCode: 'rule-drift',

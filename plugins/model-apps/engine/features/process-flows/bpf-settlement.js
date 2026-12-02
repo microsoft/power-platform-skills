@@ -426,7 +426,7 @@ function wholeBodyErrors(flow, view) {
  *   opts              { workflowConditionalEdits?: true } turns on the edit path (off by default; the skill never writes it)
  *   halt              the build's halt factory (managedStop)
  *   ensureMembership  ({ root, records, recovering }) => solution membership of the workflow
- *   phase, label, barrier; workflowEffect: a workflow port's effect, every write opened through it (lib/workflow-drive.js);
+ *   phase, label, barrier; workflowEffect: a workflow port's effect, every write opened through it (./workflow-drive.js);
  *   httpClient, instanceUrl  needed for every state change, which carries If-Match: the default activation of the
  *                     attempt's own create as well as the edit path. Without them no activation is sent
  *   sendObserver      the build's createAttemptSendObserver, installed on the transport sdk and httpClient send through

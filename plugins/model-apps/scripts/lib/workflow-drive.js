@@ -1,5 +1,5 @@
 'use strict';
-// The workflow writes of a declared workflow family, bound to the Node route: lib/process-flows/workflow-drive.js holds every rule
+// The workflow writes of a declared workflow family, bound to the Node route: engine/features/process-flows/workflow-drive.js holds every rule
 // and says why; it reads nothing of the process. It is handed the route's managed feature contract and workflow effect context —
 // the library bindings' single instances, so this route keeps one of each per process (their halt-once memory and second-attempt
 // pins depend on that) — and the Node URL parser (contract-host.js parseUrlFacts, the parse retry-policy.js hands its engine half).

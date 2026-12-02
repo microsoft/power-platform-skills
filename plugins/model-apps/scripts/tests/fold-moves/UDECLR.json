@@ -12,5 +12,16 @@
       "scripts/lib/process-flows/bpf-settlement.js",
       "engine/features/process-flows/bpf-settlement.js"
     ]
-  ]
+  ],
+  "splits": {
+    "scripts/lib/workflow-drive.js": [
+      "scripts/lib/process-flows/workflow-drive.js"
+    ],
+    "scripts/lib/rule-settlement.js": [
+      "scripts/lib/process-flows/rule-settlement.js"
+    ],
+    "scripts/lib/bpf-settlement.js": [
+      "scripts/lib/process-flows/bpf-settlement.js"
+    ]
+  }
 }

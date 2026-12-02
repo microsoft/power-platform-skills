@@ -1,6 +1,6 @@
 'use strict';
 // The workflow writes of a declared workflow family on the managed settlement layer, shared by business rules
-// (lib/rule-settlement.js) and business process flows (lib/bpf-settlement.js). Both own ONE `workflows` row per
+// (./rule-settlement.js) and business process flows (./bpf-settlement.js). Both own ONE `workflows` row per
 // declaration and change it with the same three kinds of write — a create, a body write, a state change — so how a
 // write is sent once, proved by reading and never sent again lives here, once.
 //
