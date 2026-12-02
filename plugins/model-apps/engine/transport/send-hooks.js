@@ -258,7 +258,7 @@ const dispatching = (effectSend) => (effectSend ? joinMarks([() => effectSend.di
 const answered = (effectSend, res) => (effectSend ? joinMarks([() => effectSend.answered(res)]) : null);
 // The handle's last word, asked synchronously after the joined mark was waited for and right before the request is handed to
 // the transport, with nothing awaited in between: a handle whose authority can end while its write waits at the mark (a run's
-// own facet, lib/run-scope-gates.js liveAtLeave) throws here to leave it unsent, since a check made inside the mark's promise
+// own facet, engine/context/run-scope-gates.js liveAtLeave) throws here to leave it unsent, since a check made inside the mark's promise
 // still leaves turns before the hand-over in which the operation can end. A handle without one (every ambient handle, every
 // engine handle) adds nothing, so the request leaves exactly as it did. Then the request's own scope (`scope`, asked on EVERY
 // attempt, a retry's included): a fenced facet whose operation has ended stops it unsent (request-scope.js refuseEnded). A

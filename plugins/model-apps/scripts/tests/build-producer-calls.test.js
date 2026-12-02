@@ -247,7 +247,7 @@ test('configuration artifacts look up four write scopes at call time without giv
   });
   const artifacts = fresh(artifactsFile);
   opener.replace();
-  // The write leaves through the scope's view of the SDK (lib/run-scope-gates.js scopedView, `sdk.withTransport`): the
+  // The write leaves through the scope's view of the SDK (engine/context/run-scope-gates.js scopedView, `sdk.withTransport`): the
   // watch is put on every view too, and each view's scope is the one its requests carry (helpers/sdk-views.js carriedBy).
   const scopes = new WeakMap();
   const viewsOf = (target, install) => {

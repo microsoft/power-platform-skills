@@ -44,7 +44,7 @@
 const { canonicalJson, intentSha256, normalizeGuid, isApproved } = require('../../engine/contract/declared-reconcile.js');
 const { runManagedFeature } = require('./managed-feature-contract.js');
 const { requestBodySha256 } = require('./workflow-effect-context.js');
-const { identityFor } = require('./creates-catalog.js');
+const { identityFor } = require('../../engine/contract/creates-catalog.js');
 const { CODES, rootCreateAcknowledged } = require('./managed-bindings.js');
 const { HTTP_SEND_HISTORY } = require('./sdk-http-client.js');
 const { createWorkflowDriver, createCopyGuard, answeredRefusal, causeChain, leavesOutcomeOpen, isTypedFinal, coded, completionBytesFor, completionWithin, HASH_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');

@@ -15,7 +15,7 @@
 // instance made, is refused before it is sent: a view kept past its operation, or handed to another gate, turns into
 // neither authority nor an unguarded send.
 
-const { scopeOf, scopedClient, Lifetime } = require('../../engine/context/request-scope.js');
+const { scopeOf, scopedClient, Lifetime } = require('./request-scope.js');
 
 // The stamping idiom of engine/context/request-scope.js: the mark is a private field on the facet (or view) object itself,
 // so this module keeps no table (the engine's no-module-state rule) and reflection or a spread cannot copy it: a copy of a
