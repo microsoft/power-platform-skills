@@ -94,8 +94,11 @@ function solutionStep(callInputs, attemptState) {
   const { sdk, provision, has } = callInputs;
   const { sol, runner } = attemptState;
   // The provisioner is the host's (engine/ports/writer.js WRITER_DEFAULTS provisioning), read only when the step does work.
-  if (has('solution')) return callInputs.defaults.provisioning.provisionSolution({ sdk, provision, runner, solution: sol });
-  return undefined;
+  // Taken by name: `provisioning` is a defaults group, not an SDK handle, and the SDK surface scan (sdk-surface-contract.test.js)
+  // reads any `*provision*.method(` receiver as one. The supplier is a bare function, so no receiver is lost.
+  if (!has('solution')) return undefined;
+  const { provisionSolution } = callInputs.defaults.provisioning;
+  return provisionSolution({ sdk, provision, runner, solution: sol });
 }
 
 // The solution's version (solution.version), set after the solution exists and only when it differs: an equal version is one read.

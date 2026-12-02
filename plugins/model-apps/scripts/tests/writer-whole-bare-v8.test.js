@@ -97,7 +97,7 @@ function fakeService() {
       return { appId, outcome: 'created', webResource: { id: THEME_RESOURCE, name: 'new_theme' }, published: false, resolved: null, rowState: 'draft', pendingPublish: true, pendingReasons: [], superseded: [], solutionComponentsAdded: [], warnings: [] };
     },
     createPersonaRole: async (role) => ({ roleId: id('a1'), name: role.name, reused: false, appliedPrivileges: [], assignedTeams: [], assignedUsers: [] }),
-    createArtifact: (type, def) => { const made = base.createArtifact(type, def); if (type === 'app') apps.push(made.id); return made; },
+    createArtifact: async (type, def) => { const made = await base.createArtifact(type, def); if (type === 'app') apps.push(made.id); return made; },
     queryRecords: async (entity, o = {}) => {
       if (['organization', 'solution', 'publisher'].includes(entity)) return base.queryRecords(entity, o);
       if (entity === 'appmodule') return apps.map((appId) => ({ appmoduleid: appId, appmoduleidunique: appId }));
