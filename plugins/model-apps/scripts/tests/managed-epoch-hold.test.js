@@ -85,6 +85,29 @@ test('another run\'s claim since the mark, an attempt no longer sending or gone,
   assert.equal(codeOf(() => l.store.holdEpoch(l.token, 0, () => {})), 'TypeError', 'an epoch that is not one is not held');
 });
 
+// The file store's half of the window's epoch hold (the gate's half, on a memory store, is engine/tests/gate-dispatch.test.js
+// "the exact epoch of a window is held through the port call"): an attempt set's window, its dispatch counted, then another
+// run's claim written to the store file after that note. The lease rereads the file and refuses: the hand-off never runs, and
+// the count the note made stays — the write may have left as far as the store knows. Control: no claim, it runs once.
+test('an attempt set\'s window: another run\'s claim written to the file after the dispatch note is refused under the lease, the hand-off never run, the count kept (control: no claim, it runs once)', () => {
+  for (const claim of [true, false]) {
+    const real = open(makeTempDir('mb-epoch-window-'));
+    const [token] = real.prepareAttemptSet([R.apiPlan()]);
+    const [{ epoch }] = real.markAttemptSetSending([{ token, expected: R.apiExpected() }]);
+    real.noteAttemptDispatch(token, epoch);
+    if (claim) {
+      const raw = JSON.parse(fs.readFileSync(real.file, 'utf8'));
+      raw.attempts[0].sendWindow.epoch += 1;
+      fs.writeFileSync(real.file, JSON.stringify(raw, null, 2));
+    }
+    const ran = [];
+    let refused = null;
+    try { real.holdEpoch(token, epoch, () => { ran.push(epoch); }); } catch (e) { refused = e.code; }
+    assert.deepEqual([refused, ran], claim ? [CODES.pending, []] : [null, [epoch]], claim ? 'claimed' : 'control');
+    assert.equal(real.refresh().envelope.attempts[0].sendWindow.possible, 1, 'counted before the hold: the write may have left');
+  }
+});
+
 test('a hand-off that throws: its error is thrown as it is and the lease is let go; two attempts of one store held in one hand-off reread the file under the one lease instead of waiting on it', () => {
   const { dir, store, token, epoch } = claimed();
   const boom = new Error('the port refused the call');

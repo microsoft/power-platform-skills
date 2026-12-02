@@ -35,53 +35,9 @@ const D_KIT = Object.freeze({
   notStartedAnswer: (req, res, receipt) => MFC.notStartedAnswer({ method: req.method, url: req.url, headers: req.headers, body: asHost(req.body) }, res, receipt),
 });
 
-const ROOT = '0b7c5e3a-1d2f-4a6b-9c8d-7e6f5a4b3c2d';
-const FORM = Object.freeze({ formid: ROOT, name: 'Declared Dashboard', type: 0, objecttypecode: 'none', formxml: '<form/>' });
-const FORMS = `${S.API}/systemforms`;
-const PUBLISH = `${S.API}/PublishXml`;
-const DASHBOARD = '55555555-5555-4555-8555-555555555555';
-// A PublishXml body naming `tables` (and `dashboards`), as the SDK sends one.
-const publishOf = (tables, dashboards = []) => ({
-  ParameterXml: `<importexportxml>${tables.length ? `<entities>${tables.map((t) => `<entity>${t}</entity>`).join('')}</entities>` : ''}${dashboards.length ? `<dashboards>${dashboards.map((d) => `<dashboard>${d}</dashboard>`).join('')}</dashboards>` : ''}</importexportxml>`,
-});
-// `role`: the connection the receipt is issued for, which the explicit side binds it to (the ambient side reads none).
-const receiptOf = (store, over = {}) => ({ store, token: 'attempt-1', sendEpoch: 1, rootId: ROOT, bodySha256: G.sha256Of(FORM), role: 'dataverse', ...over });
-
-/**
- * A store of the attempt records, writing every note to `trace`. `fail`: { method: message } throws on that note;
- * `hold`: { method: (label) => promise } answers that promise instead (a store over a remote records port: the note is
- * recorded when it settles); `odd`: { method: value } answers that value; `tokens` 'fresh' answers a new dispatch token
- * on every receipt dispatch note (the store minting one per send, not one per epoch).
- */
-function fakeStore(trace, { fail = {}, hold = {}, odd = {}, tokens = 'same' } = {}) {
-  let n = 0;
-  const note = (name, label, value) => {
-    trace.push(`note ${label}`);
-    if (fail[name]) throw new Error(fail[name]);
-    if (Object.prototype.hasOwnProperty.call(odd, name)) return odd[name];
-    if (hold[name]) return hold[name](label).then(() => { trace.push(`noted ${label}`); return value; });
-    return value;
-  };
-  return {
-    noteAttemptDispatch: (token) => note('noteAttemptDispatch', `dispatch ${token}`, undefined),
-    noteAttemptNotStarted: (token) => note('noteAttemptNotStarted', `not-started ${token}`, undefined),
-    holdEpoch: (token, epoch, handOff) => handOff(),
-    noteDashboardCreateDispatch: (token, { sendEpoch }) => note('noteDashboardCreateDispatch', `receipt-dispatch ${token}`,
-      { dispatchToken: tokens === 'fresh' ? `dt-${++n}` : `dt-${sendEpoch}` }),
-    noteDashboardCreateAnswer: (token, { dispatchToken }) => note('noteDashboardCreateAnswer', `receipt-answer ${token} ${dispatchToken}`, undefined),
-  };
-}
-
-// A permit's arguments, its callbacks written to `trace`; `onDispatch` throws `throwOnDispatch` when given. `role` as in
-// receiptOf.
-const permitOf = (trace, token, scope, { throwOnDispatch = null, onRefused = null, role = 'dataverse' } = {}) => ({
-  token,
-  scope,
-  role,
-  onDispatch: () => { trace.push('permit dispatch'); if (throwOnDispatch) throw new Error(throwOnDispatch); },
-  onWithheld: () => trace.push('permit withheld'),
-  onRefused: onRefused || (() => trace.push('permit refused')),
-});
+// The fixtures both sides share are the engine tests' own (engine/tests/helpers/dispatch-fixtures.js): one definition for the
+// pairs here and for the engine's tests, which build on them without this file's ambient side.
+const { ROOT, FORM, FORMS, PUBLISH, DASHBOARD, publishOf, receiptOf, fakeStore, permitOf } = require('../../../engine/tests/helpers/dispatch-fixtures.js');
 
 /**
  * The fake service of one client: `answer(key, n, req)` scripts an answer (a reply, or a promise of one: a held reply);

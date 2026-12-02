@@ -86,19 +86,22 @@ const requiresOf = (source) => [...new Set([...source.matchAll(/\brequire\('([^'
 const line = (e) => `${e.kind} ${e.name} at ${e.file}:${e.line} (${e.owner})`;
 
 /**
- * @param {{ entries: Record<string, string>, helpers?: Record<string, string> }} options  `entries`: name → engine path
- *   (`'ports/cancel.js'`), bundled as one graph; `helpers`: name → a file in engine/tests/helpers, loaded in order.
- * @returns {{ realm: object, engine: Record<string, any>, helpers: Record<string, any>, attach: (clock: object, entropy: object) => void,
- *   trespass: () => string[], globalsRead: () => string[] }}
+ * @param {{ entries?: Record<string, string> | null, helpers?: Record<string, string> }} options  `entries`: name → engine path
+ *   (`'ports/cancel.js'`), bundled as one graph; left out (null), the realm evaluates the hosted single script itself —
+ *   `bundleEngine()` of engine/index.js, byte for byte what the worker is given — and `engine` is that script's completion value
+ *   (the index's exports); `helpers`: name → a file in engine/tests/helpers, loaded in order.
+ * @returns {{ realm: object, engine: Record<string, any>, bundle: { sha256: string, modules: object[] }, helpers: Record<string, any>,
+ *   attach: (clock: object, entropy: object) => void, trespass: () => string[], globalsRead: () => string[] }}
  */
-function createHostedRealm({ entries, helpers = {} }) {
+function createHostedRealm({ entries = null, helpers = {} } = {}) {
   const realm = createStrictRealm({ mode: 'throw', bootstrap: BOOT });
   const key = JSON.stringify(entries);
-  if (!bundles.has(key)) bundles.set(key, bundleEngine({ entries }));
+  if (!bundles.has(key)) bundles.set(key, entries === null ? bundleEngine() : bundleEngine({ entries }));
   const bundle = bundles.get(key);
   const engine = realm.evaluate(bundle.code, { filename: 'hosted-engine.bundle.js', owner: 'engine', modules: bundle.modules });
   const linker = realm.evaluate(LINK, { filename: 'hosted-link.js', owner: 'harness' });
-  const byFile = new Map(Object.entries(entries).map(([name, rel]) => [path.join(ENGINE_ROOT, ...rel.split('/')), engine[name]]));
+  const byFile = entries === null ? new Map([[path.join(ENGINE_ROOT, 'index.js'), engine]])
+    : new Map(Object.entries(entries).map(([name, rel]) => [path.join(ENGINE_ROOT, ...rel.split('/')), engine[name]]));
   const loaded = {};
   for (const [name, file] of Object.entries(helpers)) {
     const abs = path.join(__dirname, file);
@@ -116,6 +119,7 @@ function createHostedRealm({ entries, helpers = {} }) {
   return {
     realm,
     engine,
+    bundle: { sha256: bundle.sha256, modules: bundle.modules },
     helpers: loaded,
     attach: (clock, entropy) => realm.boot.attach(clock, entropy),
     trespass: () => [...new Set(realm.events.filter((e) => e.kind !== 'installed').map(line)), ...realm.newGlobals().map((k) => `new global ${k}`)],

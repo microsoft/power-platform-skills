@@ -18,10 +18,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { loadBare } = require('./helpers/bare-vm.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
-const { dataverseOrigin } = require('../../scripts/lib/dataverse-origin.js');
+const { dataverseOrigin } = require('../contract/dataverse-origin.js');
 const { makeTempDir } = require('../../scripts/tests/helpers/temp-dirs.js');
-const S = require('../../scripts/tests/helpers/request-scope-scenarios.js');
-const D = require('../../scripts/tests/helpers/gate-pairs-dispatch.js');
+const S = require('./helpers/scope-fixtures.js');
+const D = require('./helpers/dispatch-fixtures.js');
 const { createPublicationBarrier } = require('../../scripts/lib/publication-barrier.js');
 // What a gate run's composition hands the compat SDK to tell it the clients are the run's (engine/gates/session-root.js).
 const { callEntryOf } = require('../context/scope-lineage.js');
