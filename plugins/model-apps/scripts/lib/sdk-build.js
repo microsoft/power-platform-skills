@@ -74,9 +74,10 @@ const assertConfigurationCreatesClear = takeAtLoad('assertConfigurationCreatesCl
 require('./publication-barrier.js');
 require('./command-state-run.js');
 require('./ai-app-settings.js');
-const configurationBuild = require('./configuration-build.js');
-const createConfigurationRuntime = takeAtLoad('createConfigurationRuntime', configurationBuild.createConfigurationRuntime);
-const sweepPendingConfiguration = takeAtLoad('sweepPendingConfiguration', configurationBuild.sweepPendingConfiguration);
+// Its members by name (protected-operation-seam.test.js: a requirer that keeps the whole module could reach its entry unnamed).
+const { createConfigurationRuntime: runtimeAtLoad, sweepPendingConfiguration: sweepAtLoad } = require('./configuration-build.js');
+const createConfigurationRuntime = takeAtLoad('createConfigurationRuntime', runtimeAtLoad);
+const sweepPendingConfiguration = takeAtLoad('sweepPendingConfiguration', sweepAtLoad);
 const { runSdkBuild } = require('../../engine/build/writer/entry.js');
 // Loaded with the facade already (above); the solution step took it when the writer loaded, so it is taken here (nodeWriterDefaults
 // provisioning): a library export replaced before the writer loads is the one a build calls, as before (build-phase-table.test.js).
