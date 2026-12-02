@@ -28,8 +28,9 @@ const {
   EMBED_KEYS, PLACEMENTS, lower, isText, isObject, sitemapPageRefs, validateFormPageEmbeds,
   OPERATION_KIND, hasFormPageEmbeds, pagesPhaseMissingForEmbeds, formEmbedsOfPage,
 } = require('../../engine/contract/form-page-embeds.js');
-// app-spec.js is asked lazily: its spec gate calls validateFormPageEmbeds, so a top-level require here would be a cycle.
-const appSpec = () => require('./app-spec.js');
+// The engine's app-spec.js is asked lazily, as the library's was (its spec gate calls validateFormPageEmbeds, which was then a cycle):
+// the modules load in the order they always did.
+const appSpec = () => require('../../engine/contract/app-spec.js');
 
 // Every cell of a form artifact (tabs[].columns[].sections[].rows[].cells[]) with its JSON pointer.
 function* cellsOf(artifact) {
@@ -286,7 +287,7 @@ async function applyFormPageEmbeds(plan, ctx) {
     try {
       const pushed = await level(0);
       if (!sent.pushed) continue;
-      const { requireSuccessfulPush } = require('./push-outcome.js');
+      const { requireSuccessfulPush } = require('../../engine/managed/push-outcome.js');
       requireSuccessfulPush(pushed, `form ${ops[0].target.formKey} page embeds`, ctx.warn);
     } catch (error) {
       for (const op of [...updates, ...adds]) result.unknown.push({ key: op.key, kind: op.kind, reason: 'form-push-failed' });
@@ -328,7 +329,7 @@ function requireEmbedsApplied(result, phase = 'pages') {
   const missing = [...((result && result.refused) || []).map((r) => ({ ...r, outcome: 'refused' })), ...((result && result.unknown) || []).map((u) => ({ ...u, outcome: 'unknown' }))];
   if (!missing.length) return result;
   const { BuildHalt } = require('../../engine/transport/halt.js');
-  const { RETRY } = require('./retry-policy.js');
+  const { RETRY } = require('../../engine/transport/retry-policy.js');
   const words = missing.map((m) => `${m.key} (${m.outcome}: ${m.reason})`).join(', ');
   const halt = new BuildHalt(`the generative pages requested on forms were not all embedded: ${words}`, { phase, code: 'form-page-embeds-incomplete', recoverable: false, retry: RETRY.NEVER });
   halt.notApplied = missing.map(({ key, kind, reason, outcome }) => ({ key, kind, reason, outcome }));
@@ -351,7 +352,7 @@ function requirePagesPhaseForEmbeds(spec, phases) {
   const missing = pagesPhaseMissingForEmbeds(spec, phases);
   if (!missing) return undefined;
   const { BuildHalt } = require('../../engine/transport/halt.js');
-  const { RETRY } = require('./retry-policy.js');
+  const { RETRY } = require('../../engine/transport/retry-policy.js');
   const halt = new BuildHalt(`${missing.why}. The build stopped before writing anything; run it with the pages phase (a full build).`,
     { phase: 'preflight', code: 'form-page-embeds-incomplete', recoverable: false, retry: RETRY.NEVER });
   halt.notApplied = missing.notApplied;
