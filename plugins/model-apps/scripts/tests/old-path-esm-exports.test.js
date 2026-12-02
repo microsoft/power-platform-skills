@@ -44,6 +44,8 @@ const RELEASED = {
   'scripts/lib/managed-scope-publisher.js': ['createManagedTablePublisher'],
   'scripts/lib/view-publication-recovery.js': ['visit'],
   'scripts/lib/creates-stable-build.js': ['PROOF_SCHEMA', 'SHIPPED_KINDS', 'createStableCreates', 'stableIntents', 'stableViewIdentityFor'],
+  'scripts/lib/publication-pin-screen.js': ['answerTo', 'bodyText', 'headerValue', 'isBatchPath', 'isReadMethod', 'pathnameOf', 'pinPathOf', 'screenPinnedBatch', 'screenPinnedWrite'],
+  'scripts/lib/withhold-all-batch.js': ['MAX_BATCH_PARTS', 'MAX_BATCH_TEXT', 'MAX_XML_ELEMENTS', 'screenWithheldAll'],
 };
 
 for (const [file, names] of Object.entries(RELEASED)) {
@@ -75,6 +77,14 @@ const SHAPES = {
     EDIT_REFUSED_REMEDY: 'string', PROOF_SCHEMA: 'string', bpfKey: '1/call/bpfKey', editsOf: '2/new/editsOf', isDeclaredBpf: '1/call/isDeclaredBpf',
     projectBpf: '1/new/projectBpf', settleDeclaredBpf: '1/call/settleDeclaredBpf', structureErrors: '2/new/structureErrors',
     validateDeclaredBpf: '1/new/validateDeclaredBpf', wholeBodyErrors: '2/new/wholeBodyErrors',
+  },
+  'scripts/lib/publication-pin-screen.js': {
+    answerTo: '1/new/answerTo', bodyText: '1/new/bodyText', headerValue: '2/new/headerValue', isBatchPath: '1/call/isBatchPath',
+    isReadMethod: '1/call/isReadMethod', pathnameOf: '1/new/pathnameOf', pinPathOf: '1/new/pinPathOf', screenPinnedBatch: '3/new/screenPinnedBatch',
+    screenPinnedWrite: '6/new/screenPinnedWrite',
+  },
+  'scripts/lib/withhold-all-batch.js': {
+    MAX_BATCH_PARTS: 'number', MAX_BATCH_TEXT: 'number', MAX_XML_ELEMENTS: 'number', screenWithheldAll: '4/new/screenWithheldAll',
   },
 };
 const shapeOf = (v) => {

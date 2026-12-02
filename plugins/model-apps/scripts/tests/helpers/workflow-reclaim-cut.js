@@ -123,8 +123,9 @@ function repoint(dir, env) {
 // options' extra members (`caller`) beside them. `at(point)` is called at the points a hard cut can kill the run at (see `CUTS`). Every member called on the lease's SDK is noted, and so is each child member sent through.
 // `spec` is what the build declares (the kind's declaration by default), `seed` writes the store before the run, `latch: false`
 // leaves the owner's store unlatched, and `bound` answers what the seal carries from the root's own carrier (its runners). `kind` is
-// the lease's, `rootOf` is handed the build's root (its `cancel`), and `after` runs in the lease once the build has returned.
-async function engineBuild(as, { portOf = (port) => ({ workflow: port }), caller = () => ({}), spec = { ...SPEC, ...as.extra }, seed = () => {}, latch = true, bound = (real) => real, wire = createWorkflowWire(), dir: kept = null, readers = engineBuildParts(ORIGIN).readers, sdkDir = null, at = () => {}, kind = 'attempt', rootOf = () => {}, after = async () => {} } = {}) {
+// the lease's, `rootOf` is handed the build's root (its `cancel`), and `after` runs in the lease once the build has returned. `entry`
+// makes the engine entry pair (the Node composition's by default; a test hands one over another composition's defaults).
+async function engineBuild(as, { portOf = (port) => ({ workflow: port }), caller = () => ({}), spec = { ...SPEC, ...as.extra }, seed = () => {}, latch = true, bound = (real) => real, wire = createWorkflowWire(), dir: kept = null, readers = engineBuildParts(ORIGIN).readers, sdkDir = null, at = () => {}, kind = 'attempt', rootOf = () => {}, after = async () => {}, entry = createEngineEntry } = {}) {
   const trace = [];
   const barrier = createPublicationBarrier();
   const w = await witness({ makers: { workflow }, workflow: 'deferred', terminal: tracedTerminal(trace, at), serverAnswer: wireAnswer(wire), writeRootExtra: { barrier, dispatch: D_KIT }, ...(readers ? { readers } : {}), ...(sdkDir ? { workspaceDir: sdkDir, bases: rebound } : {}) });
@@ -156,7 +157,7 @@ async function engineBuild(as, { portOf = (port) => ({ workflow: port }), caller
         if (key === 'createArtifact') return async (...a) => { read.push(String(key)); const made = await v.apply(t, a); at('createArtifact'); return made; };
         return (...a) => { read.push(String(key)); return v.apply(t, a); };
       } });
-      const pair = createEngineEntry();
+      const pair = entry();
       // On the lease's runner an apply sends through the keyed facet it is handed (its effect is the lease's workflow entrance), so the
       // child is observed there too; every member of its keyed store an apply calls is noted in `used.keyed`, and which entrance
       // each effect went through (the facet's or the port the settlement was made with) in `used.effects`.

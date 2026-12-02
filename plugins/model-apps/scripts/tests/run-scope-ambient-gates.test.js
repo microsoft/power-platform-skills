@@ -471,7 +471,7 @@ each('stable create runs: each create pins in its own scope through runScoped, t
   assert.deepEqual(seen, [204, 409]);
 });
 
-// The build hands the stable port's scoped run to the view and chart reconcilers (build-writer/run-form-retirement.js stableCtx), and the
+// The build hands the stable port's scoped run to the view and chart reconcilers (engine/build/writer/run-form-retirement.js stableCtx), and the
 // declared reconcile passes each create's own `{ materialised, push }` on to the reconciler's work (declared-reconcile.js
 // createThroughPort). The push leaves through the build's provision SDK, which is solution-bound when the spec names a solution: a
 // request derived from the SDK's (its MSCRM.SolutionUniqueName header added) is still held to the pin of the create it was handed by.

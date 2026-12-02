@@ -294,4 +294,10 @@ function retireRefusal(heldByKey, store, kind, key) {
   try { underLease(at, (now) => (now ? false : null)); } catch { /* inert: it names an attempt the store no longer holds */ }
 }
 
-module.exports = { pendingAdvice, keptDraft, unproved, heldStop, heldPlan, resumeReader, refusedStop, heldRefusal, acceptRefusal, keptRefusedDraft, retireRefusal };
+// The companion's file, as the messages above name it.
+const fileOf = (at) => path.join(at.root, at.name);
+
+// placeOf, readAt, underLease and fileOf are also the writer's `stores.refusedViewCreates` port on the local route (engine/ports/writer.js,
+// lib/sdk-build.js nodeWriterPorts): the companion's file code, handed unchanged, so the decision half above can move into the engine
+// and keep only these four as host I/O.
+module.exports = { pendingAdvice, keptDraft, unproved, heldStop, heldPlan, resumeReader, refusedStop, heldRefusal, acceptRefusal, keptRefusedDraft, retireRefusal, placeOf, readAt, underLease, fileOf };
