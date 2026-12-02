@@ -1,0 +1,79 @@
+'use strict'; // @test area=build layer=unit kind=behaviour
+// The pages phase the engine now holds (engine/build/writer/pages.js) in a bare V8 context (engine/tests/helpers/bare-vm.js: no Node
+// built-in, no require outside engine/), over the in-memory writer ports (helpers/memory-writer-ports.js) and a page backend double made
+// by the composition's maker (`callInputs.defaults.genpageSdk`), does what it does under Node over the same ports: when it makes the
+// backend and with what, the workspace and pages lease calls, the backend's requests, its disposal, the left-on-disk warning, the lease's
+// release and the halt — each case of scripts/tests/pages-backend-lifetime.test.js, the pin of that order. Traces cross realms, so they
+// are compared as JSON text.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
+const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
+const node = require('../../engine/build/writer/pages.js');
+
+const ENV = 'https://contoso.crm.dynamics.com';
+const LISTING_FAILED = { ok: false, error: 'the page listing answered 503', cause: { status: 503 } };
+const text = (value) => JSON.stringify(value, null, 1);
+
+const CASES = {
+  'the requires-app halt': { noApp: true },
+  'a pages lease another build holds': { locked: true },
+  'made, leased, asked, disposed': {},
+  'a workspace the backend could not remove': { left: ['/memory/genpage-x1'] },
+  'a lent backend': { lent: true },
+  'a lent backend on the engine route': { lent: true, bound: true },
+};
+
+async function trace(pagesPhase, c) {
+  const events = [];
+  const { ports, lines } = createMemoryWriterPorts();
+  const { leases } = ports;
+  if (c.locked) leases.acquirePages('/memory/ws', 'contoso_tickets');
+  const backend = (made) => ({
+    async enumerateEnv() { events.push([`${made}.enumerateEnv`]); return LISTING_FAILED; },
+    async dispose() { events.push([`${made}.dispose`]); return { left: c.left || [] }; },
+  });
+  const recorded = Object.freeze({
+    ...leases,
+    workspaceOf: (opts) => { events.push(['leases.workspaceOf']); return leases.workspaceOf(opts); },
+    acquirePages: (dir, appUnique, options) => {
+      events.push(['leases.acquirePages', dir, appUnique]);
+      const lease = leases.acquirePages(dir, appUnique, options);
+      return { release: () => { events.push(['lease.release']); return lease.release(); } };
+    },
+  });
+  const callInputs = {
+    spec: { schemaVersion: 2, solution: { publisherPrefix: 'contoso' }, app: { name: 'Tickets' }, pages: [] },
+    opts: {
+      env: ENV, workspaceDir: '/memory/ws', warn: (line) => events.push(['warn', line]), throttle: {}, publicationBarrier: {}, transport: { retries: 1 },
+      ...(c.lent ? { genpage: backend('lent') } : {}),
+    },
+    provision: {},
+    phases: ['pages'],
+    has: () => true,
+    ...(c.bound ? { bound: true } : {}),
+    ports: { ...ports, leases: recorded },
+    defaults: Object.freeze({ genpageSdk: (env, options) => { events.push(['genpageSdk', env, Object.keys(options).sort()]); return backend('made'); } }),
+  };
+  const attemptState = { result: { created: c.noApp ? {} : { app: 'app-1' } } };
+  let halt = null;
+  try {
+    await pagesPhase(callInputs, attemptState);
+  } catch (error) {
+    halt = { code: error.code, phase: error.phase, message: error.message };
+  }
+  return text({ events, halt, lines: lines() });
+}
+
+test('in bare V8 over the memory writer ports, the pages phase makes, leases, asks, disposes and warns as it does under Node', async () => {
+  const bare = loadBare({ pages: 'build/writer/pages.js' }).exports.pages;
+  for (const [name, c] of Object.entries(CASES)) {
+    const underNode = await trace(node.pagesPhase, c);
+    assert.equal(await trace(bare.pagesPhase, c), underNode, name);
+    const { events, halt } = JSON.parse(underNode);
+    // The case itself, so a trace that went the same wrong way in both still fails.
+    assert.equal(events.some(([e]) => e === 'genpageSdk'), !c.lent, `${name}: the composition's maker makes the backend unless one is lent`);
+    assert.equal(halt.code, c.noApp ? 'pages-requires-app' : c.locked ? 'pages-locked' : 'pages-existence-failed', name);
+    if (c.left) assert.ok(events.some(([e, line]) => e === 'warn' && line.includes(c.left[0])), `${name}: the folder left is said`);
+  }
+});
