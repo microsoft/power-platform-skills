@@ -26,6 +26,9 @@ test('the recording covers a plan, a complete apply, and every refusal and unkno
   const patches = recorded.cases.flatMap((c) => c.steps.flatMap((s) => s.sent.filter((r) => Array.isArray(r))));
   assert.ok(patches.length > 20 && patches.every(([method, , , options]) => method === 'PATCH' && /^W\/"\d+"$/.test(options.headers['If-Match'])), 'every write is a conditional PATCH');
   assert.ok(recorded.cases.every((c) => c.unexpected.length === 0), 'the in-memory org answered every request');
+  const idle = recorded.cases.find((c) => c.name === 'apply where every row is already as declared');
+  assert.ok(idle && idle.steps.length === 4 && idle.steps.every((s) => !s.error && s.sent.every((r) => typeof r === 'string')), 'an apply with nothing to change completes and sends only reads');
+  assert.ok(idle.result.rows.every((r) => r.outcome === 'unchanged'));
 });
 
 // The url port the engine is handed below answers from a table made here, with Node's parser, of every text the cases hand it: an

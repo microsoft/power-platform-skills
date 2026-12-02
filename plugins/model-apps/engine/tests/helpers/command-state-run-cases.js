@@ -378,6 +378,13 @@ async function runCommandStateRunCases(runModule, transportModule, mode, urlTabl
       await ctx.step(ctx.make({ transport: { get: t.get, apiUrl: t.apiUrl, patchRow: t.patchRow } }), 'recheckAll', 'recheckAll (no continuation)');
     },
   });
+  // Every row already holds its declared flags: an apply writes nothing (no row approval is asked for, none is printed), still asks for the
+  // table's publication approval, and proves every row at the end.
+  await add('apply where every row is already as declared', {
+    approve: 'tables',
+    orgOptions: { rows: [commandRow(R1, T1, MD1, { hidden: true }), commandRow(R2, T1, MD1, { buttonlabeltext: 'Close', isdisabled: true }), commandRow(R3, T2, MD2, { hidden: true, buttonlabeltext: null })] },
+    script: async (ctx, run) => { await ctx.apply(run); },
+  });
 
   // The runs made with what is no options at all: the parameters are destructured as the library always did.
   const made = [];

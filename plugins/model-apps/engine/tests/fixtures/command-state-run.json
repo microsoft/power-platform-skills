@@ -8309,6 +8309,259 @@
     "describe": "",
     "snapshot": []
    }
+  },
+  {
+   "name": "apply where every row is already as declared",
+   "steps": [
+    {
+     "step": "preflight",
+     "value": "<undefined>",
+     "sent": [
+      "GET ~/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_Support'",
+      "GET ~/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 11111111-1111-4111-8111-111111111111",
+      "GET ~/appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq 22222222-2222-4222-8222-222222222222 and componenttype eq 1",
+      "GET ~/EntityDefinitions(LogicalName='new_ticket')?$select=MetadataId,EntitySetName",
+      "GET ~/EntityDefinitions(LogicalName='new_order')?$select=MetadataId,EntitySetName",
+      "GET ~/EntityDefinitions(LogicalName='appaction')?$select=IsOptimisticConcurrencyEnabled",
+      "GET ~/appactions(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa)?$select=ROW_COLUMNS",
+      "GET ~/appactions(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=ROW_COLUMNS",
+      "GET ~/appactions(cccccccc-cccc-4ccc-8ccc-cccccccccccc)?$select=ROW_COLUMNS"
+     ]
+    },
+    {
+     "step": "recheckAll",
+     "value": "<undefined>",
+     "sent": [
+      "GET ~/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_Support'",
+      "GET ~/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 11111111-1111-4111-8111-111111111111",
+      "GET ~/appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq 22222222-2222-4222-8222-222222222222 and componenttype eq 1",
+      "GET ~/EntityDefinitions(LogicalName='new_ticket')?$select=MetadataId,EntitySetName",
+      "GET ~/EntityDefinitions(LogicalName='new_order')?$select=MetadataId,EntitySetName",
+      "GET ~/EntityDefinitions(LogicalName='appaction')?$select=IsOptimisticConcurrencyEnabled",
+      "GET ~/appactions(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa)?$select=ROW_COLUMNS",
+      "GET ~/appactions(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=ROW_COLUMNS",
+      "GET ~/appactions(cccccccc-cccc-4ccc-8ccc-cccccccccccc)?$select=ROW_COLUMNS"
+     ]
+    },
+    {
+     "step": "applyRows",
+     "value": "<undefined>",
+     "sent": [
+      "GET ~/appactions(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa)?$select=ROW_COLUMNS",
+      "GET ~/appactions(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=ROW_COLUMNS",
+      "GET ~/appactions(cccccccc-cccc-4ccc-8ccc-cccccccccccc)?$select=ROW_COLUMNS",
+      "GET ~/appactions(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa)?$select=ROW_COLUMNS",
+      "GET ~/appactions(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=ROW_COLUMNS",
+      "GET ~/appactions(cccccccc-cccc-4ccc-8ccc-cccccccccccc)?$select=ROW_COLUMNS"
+     ]
+    },
+    {
+     "step": "assertComplete",
+     "value": "<undefined>",
+     "sent": [
+      "GET ~/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_Support'",
+      "GET ~/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 11111111-1111-4111-8111-111111111111",
+      "GET ~/appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq 22222222-2222-4222-8222-222222222222 and componenttype eq 1",
+      "GET ~/EntityDefinitions(LogicalName='new_ticket')?$select=MetadataId,EntitySetName",
+      "GET ~/EntityDefinitions(LogicalName='new_order')?$select=MetadataId,EntitySetName",
+      "GET ~/EntityDefinitions(LogicalName='appaction')?$select=IsOptimisticConcurrencyEnabled",
+      "GET ~/appactions(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa)?$select=ROW_COLUMNS",
+      "GET ~/appactions(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=ROW_COLUMNS",
+      "GET ~/appactions(cccccccc-cccc-4ccc-8ccc-cccccccccccc)?$select=ROW_COLUMNS"
+     ]
+    }
+   ],
+   "result": {
+    "rows": [
+     {
+      "entity": "new_ticket",
+      "location": "MainTab",
+      "scope": "table",
+      "rowId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "outcome": "unchanged",
+      "changed": [],
+      "facts": [
+       {
+        "attempt": 1,
+        "kind": "read",
+        "phase": "preflight",
+        "result": "matched",
+        "hidden": true,
+        "disabled": false
+       },
+       {
+        "attempt": 1,
+        "kind": "read",
+        "phase": "recheck",
+        "result": "matched",
+        "hidden": true,
+        "disabled": false
+       },
+       {
+        "attempt": 1,
+        "kind": "read",
+        "phase": "own-step",
+        "result": "matched",
+        "hidden": true,
+        "disabled": false
+       },
+       {
+        "attempt": 1,
+        "kind": "read",
+        "phase": "after-every-row",
+        "result": "matched",
+        "hidden": true,
+        "disabled": false
+       },
+       {
+        "attempt": 1,
+        "kind": "read",
+        "phase": "final",
+        "result": "matched",
+        "hidden": true,
+        "disabled": false
+       }
+      ]
+     },
+     {
+      "entity": "new_ticket",
+      "location": "MainTab",
+      "scope": "table",
+      "rowId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "outcome": "unchanged",
+      "changed": [],
+      "facts": [
+       {
+        "attempt": 1,
+        "kind": "read",
+        "phase": "preflight",
+        "result": "matched",
+        "hidden": false,
+        "disabled": true
+       },
+       {
+        "attempt": 1,
+        "kind": "read",
+        "phase": "recheck",
+        "result": "matched",
+        "hidden": false,
+        "disabled": true
+       },
+       {
+        "attempt": 1,
+        "kind": "read",
+        "phase": "own-step",
+        "result": "matched",
+        "hidden": false,
+        "disabled": true
+       },
+       {
+        "attempt": 1,
+        "kind": "read",
+        "phase": "after-every-row",
+        "result": "matched",
+        "hidden": false,
+        "disabled": true
+       },
+       {
+        "attempt": 1,
+        "kind": "read",
+        "phase": "final",
+        "result": "matched",
+        "hidden": false,
+        "disabled": true
+       }
+      ]
+     },
+     {
+      "entity": "new_order",
+      "location": "MainTab",
+      "scope": "table",
+      "rowId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "outcome": "unchanged",
+      "changed": [],
+      "facts": [
+       {
+        "attempt": 1,
+        "kind": "read",
+        "phase": "preflight",
+        "result": "matched",
+        "hidden": true,
+        "disabled": false
+       },
+       {
+        "attempt": 1,
+        "kind": "read",
+        "phase": "recheck",
+        "result": "matched",
+        "hidden": true,
+        "disabled": false
+       },
+       {
+        "attempt": 1,
+        "kind": "read",
+        "phase": "own-step",
+        "result": "matched",
+        "hidden": true,
+        "disabled": false
+       },
+       {
+        "attempt": 1,
+        "kind": "read",
+        "phase": "after-every-row",
+        "result": "matched",
+        "hidden": true,
+        "disabled": false
+       },
+       {
+        "attempt": 1,
+        "kind": "read",
+        "phase": "final",
+        "result": "matched",
+        "hidden": true,
+        "disabled": false
+       }
+      ]
+     }
+    ],
+    "publication": [
+     {
+      "entity": "new_order",
+      "outcome": "confirmed",
+      "basis": "existing-before-app-table-envelope",
+      "path": "plain-before-app"
+     },
+     {
+      "entity": "new_ticket",
+      "outcome": "confirmed",
+      "basis": "existing-before-app-table-envelope",
+      "path": "plain-before-app"
+     }
+    ]
+   },
+   "unexpected": [],
+   "observer": {
+    "unconfirmed": [],
+    "declared": [
+     "new_order",
+     "new_ticket"
+    ],
+    "describe": "",
+    "snapshot": [
+     {
+      "entity": "new_order",
+      "outcome": "confirmed",
+      "basis": "existing-before-app-table-envelope",
+      "path": "plain-before-app"
+     },
+     {
+      "entity": "new_ticket",
+      "outcome": "confirmed",
+      "basis": "existing-before-app-table-envelope",
+      "path": "plain-before-app"
+     }
+    ]
+   }
   }
  ],
  "made": [
