@@ -50,7 +50,25 @@ const RELEASED = {
   'scripts/lib/creates-stable-build.js': ['PROOF_SCHEMA', 'SHIPPED_KINDS', 'createStableCreates', 'stableIntents', 'stableViewIdentityFor'],
   'scripts/lib/publication-pin-screen.js': ['answerTo', 'bodyText', 'headerValue', 'isBatchPath', 'isReadMethod', 'pathnameOf', 'pinPathOf', 'screenPinnedBatch', 'screenPinnedWrite'],
   'scripts/lib/withhold-all-batch.js': ['MAX_BATCH_PARTS', 'MAX_BATCH_TEXT', 'MAX_XML_ELEMENTS', 'screenWithheldAll'],
+  'scripts/lib/configuration-transport.js': ['configurationSendOnce', 'configurationWriteFacets', 'inConfigurationWrite', 'withConfigurationWrite', 'withConfigurationWriteView'],
+  'scripts/lib/app-theme-reads.js': ['HEADER_SETTING', 'IDENTITY_UNPROVEN', 'KEY_ATTRIBUTES', 'MAX_PAGES', 'READ_INCOMPLETE', 'THEME_BASES', 'THEME_SETTING', 'ambientThemeReads',
+    'ambientThemeRunFor', 'assertThemeIdentityConstraint', 'assertThemeReadGuard', 'guardAppThemeReads', 'isReadIncomplete', 'isThemeReadGuarded', 'markThemeReadGuarded',
+    'readThemeSettingIdentity', 'themeReadFacets', 'themeReadView', 'themeRunsOver', 'withThemeReadScope'],
 };
+
+// The order of an old path's exports where it was pinned (`Object.keys` of the released module): a caller that walks them finds
+// them in the order it did.
+const ORDER = {
+  'scripts/lib/configuration-transport.js': ['withConfigurationWrite', 'withConfigurationWriteView', 'configurationSendOnce', 'inConfigurationWrite', 'configurationWriteFacets'],
+  'scripts/lib/app-theme-reads.js': ['guardAppThemeReads', 'markThemeReadGuarded', 'isThemeReadGuarded', 'assertThemeReadGuard', 'withThemeReadScope', 'themeReadFacets',
+    'themeReadView', 'ambientThemeReads', 'ambientThemeRunFor', 'themeRunsOver', 'THEME_BASES', 'isReadIncomplete', 'assertThemeIdentityConstraint',
+    'readThemeSettingIdentity', 'READ_INCOMPLETE', 'IDENTITY_UNPROVEN', 'MAX_PAGES', 'THEME_SETTING', 'HEADER_SETTING', 'KEY_ATTRIBUTES'],
+};
+for (const [file, names] of Object.entries(ORDER)) {
+  test(`the exports of ${file} are in the order they were before the move`, () => {
+    assert.deepEqual(Object.keys(require(path.join(__dirname, '..', '..', file))), names);
+  });
+}
 
 for (const [file, names] of Object.entries(RELEASED)) {
   test(`an ES-module importer of ${file} finds the named exports it found before the move`, async () => {
@@ -94,6 +112,17 @@ const SHAPES = {
   'scripts/lib/build-writer/run.js': { runSdkBuildPhases: '8/call/runSdkBuildPhases' },
   'scripts/lib/build-writer/steps.js': { BUILD_STEPS: 'object', driveBuildSteps: '3/call/driveBuildSteps' },
   'scripts/lib/build-writer/run-feature-state.js': { setupFeatureState: '1/new/setupFeatureState' },
+  'scripts/lib/configuration-transport.js': {
+    configurationSendOnce: '3/new/configurationSendOnce', configurationWriteFacets: '0/new/configurationWriteFacets', inConfigurationWrite: '0/call/inConfigurationWrite',
+    withConfigurationWrite: '1/new/withConfigurationWrite', withConfigurationWriteView: '1/new/withConfigurationWriteView',
+  },
+  'scripts/lib/app-theme-reads.js': {
+    HEADER_SETTING: 'string', IDENTITY_UNPROVEN: 'string', KEY_ATTRIBUTES: 'object', MAX_PAGES: 'number', READ_INCOMPLETE: 'string', THEME_BASES: 'object',
+    THEME_SETTING: 'string', ambientThemeReads: 'object', ambientThemeRunFor: '1/new/ambientThemeRunFor', assertThemeIdentityConstraint: '1/call/assertThemeIdentityConstraint',
+    assertThemeReadGuard: '1/new/assertThemeReadGuard', guardAppThemeReads: '1/new/guardAppThemeReads', isReadIncomplete: '1/new/isReadIncomplete',
+    isThemeReadGuarded: '1/call/isThemeReadGuarded', markThemeReadGuarded: '2/new/markThemeReadGuarded', readThemeSettingIdentity: '3/call/readThemeSettingIdentity',
+    themeReadFacets: '2/new/themeReadFacets', themeReadView: '2/new/themeReadView', themeRunsOver: '1/new/themeRunsOver', withThemeReadScope: '3/new/withThemeReadScope',
+  },
 };
 
 // The functions of an old path that were native async functions before the move: a caller that tells one by its constructor (or that
@@ -103,6 +132,8 @@ const ASYNC = {
   'scripts/lib/build-writer/run.js': ['runSdkBuildPhases'],
   'scripts/lib/build-writer/steps.js': ['driveBuildSteps'],
   'scripts/lib/build-writer/run-feature-state.js': [],
+  'scripts/lib/configuration-transport.js': [],
+  'scripts/lib/app-theme-reads.js': ['assertThemeIdentityConstraint', 'readThemeSettingIdentity'],
 };
 for (const [file, names] of Object.entries(ASYNC)) {
   test(`the async functions of ${file} are still native async functions`, () => {
