@@ -11,20 +11,20 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-523 stamped files; 488 older files carry no stamp yet.
+528 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 99 | 26 | 8 | 9 | 15 | 157 |
+| build | 99 | 27 | 8 | 9 | 15 | 158 |
 | cli | 3 | 12 | 3 | 1 | 0 | 19 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 47 | 10 | 4 | 1 | 7 | 69 |
-| features | 26 | 4 | 0 | 7 | 2 | 39 |
+| features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 15 | 1 | 1 | 1 | 9 | 27 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
 | hosts | 51 | 2 | 6 | 3 | 12 | 74 |
-| support | 19 | 4 | 2 | 0 | 3 | 28 |
+| support | 20 | 4 | 2 | 0 | 3 | 29 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
 
 ## By area
@@ -224,6 +224,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/create-gaps-golden.test.js`
     - `scripts/tests/create-request-body-golden.test.js`
     - `scripts/tests/creates-catalog-golden.test.js`
+    - `scripts/tests/dashboard-fold-golden.test.js`
     - `scripts/tests/form-page-embeds-decisions-golden.test.js`
     - `scripts/tests/managed-feature-contract-golden.test.js`
     - `scripts/tests/pages-create-decisions-golden.test.js`
@@ -423,8 +424,12 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/workflow-engine-locks.test.js`
 - entry
   - behaviour
+    - `scripts/tests/dashboard-body-refusal.test.js`
     - `scripts/tests/dashboard-lost-create-recovery.test.js`
+    - `scripts/tests/dashboard-old-path-lookups.test.js`
     - `scripts/tests/dashboard-refused-create.test.js`
+  - golden
+    - `scripts/tests/dashboard-settle-sends.test.js`
 - recorded
   - golden
     - `engine/tests/command-state-checked-text-golden.test.js`
@@ -572,6 +577,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/support-memory-storage.test.js`
     - `engine/tests/support-time.test.js`
     - `engine/tests/teardown.test.js`
+    - `scripts/tests/nested-test-run.test.js`
     - `scripts/tests/pid-helpers.test.js`
     - `scripts/tests/posix-cells.test.js`
     - `scripts/tests/record-ungated-sdk-trace.test.js`

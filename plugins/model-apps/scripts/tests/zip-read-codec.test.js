@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { spawnSync } = require('node:child_process');
+const { runNestedTestRun } = require('./helpers/nested-test-run.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { corpus, outcomeOf } = require('./helpers/archive-corpus.js');
 const { loadBare } = require('./helpers/bare-context.js');
@@ -69,13 +69,18 @@ test('a codec that throws is a refusal in the reader\u2019s words, and only OUTP
 // inflates through `zlib.inflateRawSync` (the preload answers that from the pure decoder too).
 const EXISTING = ['zip-read', 'translation-labels', 'form-label-language-real-bundle', 'verify-spec', 'verify-model-app', 'promotion-plan'];
 
-test('the existing archive tests pass with the pure codec, and zlib and a bare context answer every archive they read as it did', () => {
+test('the existing archive tests pass with the pure codec, and zlib and a bare context answer every archive they read as it did', async (t) => {
   const dir = makeTempDir('zip-codec-');
   const env = { ...process.env, ZIP_CODEC_RECORD_DIR: dir };
   // A test file started from inside a `node --test` run inherits the runner's mark and would take itself for a nested run.
   delete env.NODE_TEST_CONTEXT;
   for (const name of EXISTING) {
-    const run = spawnSync(process.execPath, ['--require', path.join(__dirname, 'helpers', 'pure-codec-preload.js'), '--test-reporter=dot', path.join(__dirname, `${name}.test.js`)], { cwd: ROOT, env, encoding: 'utf8' });
+    // A nested test run, under a time limit and started once more when it times out (helpers/nested-test-run.js); what a killed run recorded is removed first.
+    const recorded = new Set(fs.readdirSync(dir));
+    const run = await runNestedTestRun(t, ['--require', path.join(__dirname, 'helpers', 'pure-codec-preload.js'), '--test-reporter=dot', path.join(__dirname, `${name}.test.js`)], {
+      cwd: ROOT, env, label: `${name}.test.js with the pure codec`,
+      beforeRetry: () => { for (const entry of fs.readdirSync(dir)) if (!recorded.has(entry)) fs.rmSync(path.join(dir, entry), { force: true }); },
+    });
     assert.equal(run.status, 0, `${name}.test.js failed with the pure codec:\n${run.stdout}\n${run.stderr}`);
   }
   const counts = fs.readdirSync(dir).filter((f) => f.startsWith('counts-')).map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
