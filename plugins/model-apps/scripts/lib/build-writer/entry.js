@@ -25,7 +25,7 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // Its ports and its invocation's latches first, before the spec or an option is read: a host that composed the writer without one is
   // refused by name, with nothing read, sent or written, and the attempt keeps only what was taken here (engine/ports/writer.js): it is
   // `run.ports` and `callInputs.ports` for the whole attempt, and the host's own objects are never read again.
-  const ports = takeWriterPorts('runSdkBuild', givenPorts);
+  let ports = takeWriterPorts('runSdkBuild', givenPorts);
   const invocation = takeWriterInvocation('runSdkBuild', givenInvocation);
   // The makers of the attempt's publication barrier and command states' observer when its options hand none (engine/ports/writer.js
   // WRITER_DEFAULTS): the composition's, called where the attempt made its own before, so each is the same object made at the same moment.
@@ -46,8 +46,9 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // A host whose page readers say they have no parser (engine/ports/page-views.js `parser` false), with a page the pages phase cannot read
   // without one: refused here, typed as the phase refuses it (pages-parser-unavailable), before the lease and before any request — not
   // after earlier phases have sent and written. Loaded only for such a host, so the command line (whose reader has its parser) loads
-  // nothing it did not load before, in the order it did.
-  if (ports.pageViews.parser === false && may('pages')) require('../../../engine/build/writer/pages-create.js').refuseParserlessBuild(ports, spec, opts, opts.phases || PHASES);
+  // nothing it did not load before, in the order it did. Such a host's attempt runs on what the check answers: its ports, with each page
+  // source answering the bytes that were checked (a source saved again after this read is not the one built).
+  if (ports.pageViews.parser === false && may('pages')) ports = require('../../../engine/build/writer/pages-create.js').refuseParserlessBuild(ports, spec, opts, opts.phases || PHASES);
   if (!opts.apply) return runSdkBuildAttempt(spec, opts, undefined, ops, bound, ports, invocation, defaults);
   return ports.leases.withBuild({ workspaceDir: ports.leases.workspaceOf(opts), appUniqueName: appUniqueName(spec), buildLease: opts.buildLease, warn: opts.warn }, (buildLease) => {
     // #807: the configuration create receipt guard at the engine's own entry, under the lease and before the attempt sends anything, so a

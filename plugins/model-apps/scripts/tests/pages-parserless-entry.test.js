@@ -32,16 +32,29 @@ const REACHED_LEASE = 'the entry reached the build lease';
 
 const NO_PARSER = {
   name: 'BuildHalt',
-  message: 'page "Overview" cannot be read for certain on this host: its source holds a construct only the TypeScript parser settles, and the page reader the host handed the build has no parser (No TypeScript parser was handed to the page reader.) — nothing of the build was sent or written; build it where the page reader has a TypeScript parser (the plugin\'s command line does)',
+  message: 'page "Overview" cannot be read for certain on this host: its source holds a construct only the TypeScript parser settles, and the page reader the host handed the build has no parser (No TypeScript parser was handed to the page reader.) — the build\'s writer has sent nothing and written nothing; build it where the page reader has a TypeScript parser (the plugin\'s command line does)',
   code: 'pages-parser-unavailable',
   phase: 'pages',
   recoverable: false,
   retry: 'never',
 };
+const ENOENT = (file) => Object.assign(new Error(`ENOENT: no such file or directory, open '${file}'`), { code: 'ENOENT' });
+const UNREADABLE = {
+  name: 'BuildHalt',
+  message: 'page "Overview" cannot be deployed: its source /memory/app/overview.tsx could not be read (ENOENT: no such file or directory, open \'/memory/app/overview.tsx\') — the page reader the host handed the build has no parser, so a source it has not read cannot be known to build; the build\'s writer has sent nothing and written nothing',
+  code: 'pages-source-unreadable',
+  phase: 'pages',
+  recoverable: false,
+  retry: 'never',
+};
+// A files port whose first read of overview.tsx fails (ENOENT), and reads it after: the file a build met while an editor saved it.
+const FAILS_FIRST = (read) => { let first = true; return (p) => { if (first && p.endsWith('/overview.tsx')) { first = false; throw ENOENT(p); } return read(p); }; };
 
 // Each case: the page readers (made in the realm under test: `views` is that realm's typescript-views.js), the app's files, and the options.
 const CASES = {
   'no parser, a page that needs one: refused at the entry': { readers: (views) => views.createPageViews(), files: NEEDS_PARSER },
+  'no parser, a source whose first read fails: refused at the entry': { readers: (views) => views.createPageViews(), files: NEEDS_PARSER, reads: FAILS_FIRST, refused: UNREADABLE },
+  'no parser, a source needing none whose first read fails: refused at the entry': { readers: (views) => views.createPageViews(), files: NEEDS_NONE, reads: FAILS_FIRST, refused: UNREADABLE },
   'no parser, pages that need none: the entry passes': { readers: (views) => views.createPageViews(), files: NEEDS_NONE },
   'no parser, a dry run: the entry passes': { readers: (views) => views.createPageViews(), files: NEEDS_PARSER, opts: { apply: false } },
   'no parser, an apply without the pages phase: the entry passes': { readers: (views) => views.createPageViews(), files: NEEDS_PARSER, opts: { phases: ['solution', 'tables'] } },
@@ -71,7 +84,8 @@ async function transcript(compose, views, c, bytesOf = (bytes) => bytes) {
   const sdk = new Proxy({}, { get: (_, key) => { sent.push(String(key)); throw new Error('a request was made'); } });
   const leased = [];
   const leases = { ...memory.ports.leases, withBuild: () => { leased.push('withBuild'); throw new Error(REACHED_LEASE); } };
-  const files = { ...memory.ports.files, readBytes: (p) => bytesOf(memory.ports.files.readBytes(p)) };
+  const read = (c.reads || ((r) => r))((p) => memory.ports.files.readBytes(p));
+  const files = { ...memory.ports.files, readBytes: (p) => bytesOf(read(p)) };
   const ports = { ...memory.ports, files, leases, pageViews: c.readers(views) };
   const runSdkBuild = compose(() => ports);
   const opts = { apply: true, appDir: '/memory/app', workspaceDir: '/memory/ws', env: ENV, sdk, provisionSdk: sdk, warn: () => {}, ...(c.opts || {}) };
@@ -92,9 +106,16 @@ test('a page reader with no parser and a page that needs one is refused at the w
   assert.deepStrictEqual(out, { failure: NO_PARSER, sent: [], leased: [], sourcesKept: true, diagnostics: [] });
 });
 
+test('with no parser, a page source the entry cannot read is refused there, named with its read error, before the lease and any request', async () => {
+  for (const [name, c] of Object.entries(CASES)) {
+    if (!c.refused) continue;
+    assert.deepStrictEqual(await onNode(c), { failure: UNREADABLE, sent: [], leased: [], sourcesKept: true, diagnostics: [] }, name);
+  }
+});
+
 test('every other reader, page and run passes the entry as before: it reaches the build lease (or, for a dry run, a request)', async () => {
   for (const [name, c] of Object.entries(CASES)) {
-    if (name === 'no parser, a page that needs one: refused at the entry') continue;
+    if (name === 'no parser, a page that needs one: refused at the entry' || c.refused) continue;
     const out = await onNode(c);
     assert.notEqual(out.failure.code, 'pages-parser-unavailable', name);
     if (c.opts && c.opts.apply === false) assert.ok(out.sent.length > 0, `${name}: a dry run goes on to read`);
@@ -125,8 +146,8 @@ test('in bare V8 the composed entry, the ports\' take and the refusal answer eve
   // The writer's body as far as its first write (lib/build-writer/entry.js runSdkBuild): the ports taken, the refusal, then the lease — or,
   // for a dry run, its first read of the SDK.
   const body = async (spec, opts, ops, bound, ports) => {
-    const taken = bare.writer.takeWriterPorts('runSdkBuild', ports);
-    if (taken.pageViews.parser === false && opts.apply && (opts.phases || bare.stages.PHASES).includes('pages')) bare.part.refuseParserlessBuild(taken, spec, opts, opts.phases || bare.stages.PHASES);
+    let taken = bare.writer.takeWriterPorts('runSdkBuild', ports);
+    if (taken.pageViews.parser === false && opts.apply && (opts.phases || bare.stages.PHASES).includes('pages')) taken = bare.part.refuseParserlessBuild(taken, spec, opts, opts.phases || bare.stages.PHASES);
     if (!opts.apply) return opts.sdk.retrieveMultiple;
     return taken.leases.withBuild({}, () => {});
   };
@@ -140,5 +161,48 @@ test('in bare V8 the composed entry, the ports\' take and the refusal answer eve
     }
     assert.deepStrictEqual(inBare, node, name);
     if (name === 'no parser, a page that needs one: refused at the entry') assert.deepStrictEqual([inBare.failure, inBare.sent, inBare.leased], [NO_PARSER, [], []]);
+    if (c.refused) assert.deepStrictEqual([inBare.failure, inBare.sent, inBare.leased], [c.refused, [], []], name);
   }
+});
+
+// The pages phase builds what the entry checked: on a host with no parser the entry answers ports whose files port answers each page
+// source with the bytes it checked, so a source saved again between that read and the phase's (here: replaced by a version only the
+// parser settles) is not what the phase reads — its own late refusal (pages-create.js refuseParserlessReader, pages.js) passes over the
+// held ports, where over the host's own it would stop the build after earlier phases had written. Any other file reads through.
+async function heldThrough(part, writer, views, bytesOf) {
+  const memory = createMemoryWriterPorts({ root: '/memory' });
+  memory.state.ports.files.mkdirp('/memory/app');
+  for (const [name, text] of Object.entries(NEEDS_NONE)) memory.state.ports.files.writeAtomic(`/memory/app/${name}`, text);
+  memory.state.ports.files.writeAtomic('/memory/app/other.txt', 'before');
+  let reads = 0;
+  const files = { ...memory.ports.files, readBytes: (p) => { reads += 1; return bytesOf(memory.ports.files.readBytes(p)); } };
+  const taken = writer.takeWriterPorts('runSdkBuild', { ...memory.ports, files, pageViews: views.createPageViews() });
+  const spec = { schemaVersion: 2, app: { name: 'Contoso' }, pages: TWO_PAGES };
+  const opts = { apply: true, appDir: '/memory/app' };
+  const held = part.refuseParserlessBuild(taken, spec, opts, ['pages']);
+  const readsAtEntry = reads;
+  memory.state.ports.files.writeAtomic('/memory/app/overview.tsx', NEEDS_PARSER['overview.tsx']);
+  memory.state.ports.files.writeAtomic('/memory/app/other.txt', 'after');
+  const text = (ports, file) => new TextDecoder().decode(ports.files.readBytes(file));
+  const lateRefusal = (ports) => { try { part.refuseParserlessReader({ callInputs: { ports }, spec, opts }); return null; } catch (e) { return e.code; } };
+  return JSON.stringify({
+    readsAtEntry,
+    heldIsFrozen: Object.isFrozen(held) && Object.isFrozen(held.files),
+    parser: held.pageViews.parser,
+    overview: text(held, '/memory/app/overview.tsx') === NEEDS_NONE['overview.tsx'],
+    other: text(held, '/memory/app/other.txt'),
+    lateOverHeld: lateRefusal(held),
+    lateOverHost: lateRefusal(taken),
+    hostReadsTheNewFile: text(taken, '/memory/app/overview.tsx') === NEEDS_PARSER['overview.tsx'],
+  });
+}
+
+test('with no parser, the pages phase reads the page sources the entry checked, on Node and in bare V8', async () => {
+  const node = await heldThrough(require('../../engine/build/writer/pages-create.js'), { takeWriterPorts }, { createPageViews }, (b) => b);
+  assert.deepStrictEqual(JSON.parse(node), {
+    readsAtEntry: 2, heldIsFrozen: true, parser: false, overview: true, other: 'after', lateOverHeld: null, lateOverHost: 'pages-parser-unavailable', hostReadsTheNewFile: true,
+  });
+  const realm = loadBare({ writer: 'ports/writer.js', part: 'build/writer/pages-create.js', views: 'features/pages/typescript-views.js' });
+  const BareBytes = vm.runInContext('Uint8Array', realm.context);
+  assert.equal(await heldThrough(realm.exports.part, realm.exports.writer, realm.exports.views, (b) => BareBytes.from(b)), node);
 });
