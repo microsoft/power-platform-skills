@@ -900,7 +900,7 @@ function validateRetiredGroups(list, where) {
 // be created again under the very id that was just retired: a row the service deleted, and one a retained SDK workspace
 // still holds a synced baseline for (its push of that id reads the missing row and stops the build).
 //   rootId    a fresh random id written in the same lease-held write that retires the group, so every later run, retry
-//             and recovery of that incarnation reads the same one (lib/creates-catalog.js createIntentCatalog
+//             and recovery of that incarnation reads the same one (engine/contract/creates-catalog.js createIntentCatalog
 //             `incarnations`), and every child is derived under it.
 //   identity  the first root this lineage retired. A root the declared path created is the catalog's stable id of its
 //             declaration, so a declaration whose stable id is `identity` takes this incarnation even under another
@@ -948,7 +948,7 @@ function validateIncarnations(list, where) {
 }
 
 // The incarnation a declaration selects: its own key's first, else the one whose identity is the declaration's stable id
-// (validateIncarnations `identity`). lib/creates-catalog.js incarnationIndex selects by the same rule, from the list
+// (validateIncarnations `identity`). engine/contract/creates-catalog.js incarnationIndex selects by the same rule, from the list
 // incarnations() answers, so a plan and the store's check under the lease agree on which lineage a declaration is.
 function incarnationOf(list, family, key, identity) {
   const all = Array.isArray(list) ? list : [];

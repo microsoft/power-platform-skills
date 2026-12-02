@@ -14,8 +14,8 @@
 //   NODE20_BIN=C:/path/to/node20/dir node scripts/run-tests.js --with-sdk <sdk-repo>
 
 const { runGuardedTestSuite, reportAzCalls } = require('./tests/helpers/az-guard.js');
-const { shardOption, filesOfShard } = require('./lib/test-shard.js');
-const { selectedRun, summarize } = require('./lib/test-select.js');
+const { shardOption, filesOfShard } = require('./tests/helpers/test-shard.js');
+const { selectedRun, summarize } = require('./tests/helpers/test-select.js');
 const { spawnResultSync, withPathFirst } = require('./lib/process-runner.js');
 const fs = require('node:fs');
 const os = require('node:os');

@@ -318,7 +318,7 @@ test('the record is written before the create is sent, and a build killed before
   assert.equal(recorded(env), null);
 });
 
-// The newer SDK answers a create whose answer was lost as final (lib/final-outcome-veto.js): it is sent once, and no publish of the
+// The newer SDK answers a create whose answer was lost as final (engine/managed/final-outcome-veto.js): it is sent once, and no publish of the
 // invocation ships the dashboard while the write is unreviewed. The saved layer still proves the create, so the record is kept as
 // created and the next run publishes and adds it, creating nothing.
 test('a create whose answer was lost after it committed: sent once, the saved layer proves it, its publish is withheld in that run, and the next run publishes and adds it', async () => {

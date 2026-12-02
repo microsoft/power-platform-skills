@@ -1,5 +1,5 @@
 'use strict'; // @test area=support layer=entry kind=behaviour
-// `node scripts/run-tests.js --area <a>[,<b>] [--layer <l>] [--kind <k>] [--list]` (lib/test-select.js) runs only the stamped test files
+// `node scripts/run-tests.js --area <a>[,<b>] [--layer <l>] [--kind <k>] [--list]` (helpers/test-select.js) runs only the stamped test files
 // whose stamp matches every option given, a comma list matching any of its labels. It is a quicker loop for a change to one area, never the
 // merge gate: unstamped files are never selected, and the full run, with none of these options, must stay exactly what it was. The first
 // cases drive the selection over an in-memory tree; the last ones run the runner itself over a small tree on disk, with a planted failure.
@@ -10,9 +10,9 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { withTempDir, summarize, pluginTestFiles } = require('../run-tests.js');
-const { shardOption } = require('../lib/test-shard.js');
-const { selectedRun } = require('../lib/test-select.js');
-const { LABELS } = require('../lib/test-stamp.js');
+const { shardOption } = require('./helpers/test-shard.js');
+const { selectedRun } = require('./helpers/test-select.js');
+const { LABELS } = require('./helpers/test-stamp.js');
 const stamps = require('./helpers/test-stamps.js');
 
 const stamp = (area, layer, kind) => `'use strict'; // @test area=${area} layer=${layer} kind=${kind}\n`;
@@ -33,7 +33,7 @@ const filesOf = (...args) => {
 };
 
 test('the runner and the stamp guard read stamps with one parser and one set of labels', () => {
-  const lib = require('../lib/test-stamp.js');
+  const lib = require('./helpers/test-stamp.js');
   assert.equal(stamps.readStamp, lib.readStamp);
   assert.equal(stamps.LABELS, lib.LABELS);
   assert.equal(stamps.TEMPLATE, lib.TEMPLATE);

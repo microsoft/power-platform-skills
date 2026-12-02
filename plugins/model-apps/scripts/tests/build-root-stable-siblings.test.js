@@ -129,7 +129,7 @@ async function todays(spec) {
 // `opts.workspaceDir` and `opts.env` once more, for the default-view holds it keeps only for a typed provisioning SDK
 // (lib/sdk-build.js, lib/default-view-holds.js), and the SDK itself makes more promises — 502, 502, 462 and 486 more turns, the same
 // on Node 24 and Node 26. The final-outcome veto then added 110 more turns on this SDK, with the same requests, reads, order and
-// rows: it reads the table of each artifact a push sends, beside that push (lib/final-outcome-veto.js tableBefore), so a final
+// rows: it reads the table of each artifact a push sends, beside that push (engine/managed/final-outcome-veto.js tableBefore), so a final
 // answer can still name the table to hold. On this SDK that read is local, but it waits for the artifact's own lock and reads the
 // workspace copy, 55 turns a read, one read for each of the two pushes on every fixture here (with the read turned off, every
 // fixture is 110 fewer). On the older bundle these pins did not move. A view's create then ran scoped (creates-stable-build.js

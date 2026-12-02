@@ -1,7 +1,7 @@
 'use strict';
 // Test stamps: line 1 of a test file says what part of the plugin it covers, which layer it drives and what kind of test it
 // is, so a change can find the tests it touches, and the tests that go when the old build route goes, without reading every
-// file. The label meanings live in one place, AGENTS.md "Test stamps"; the allowed values and the parser are in lib/test-stamp.js,
+// file. The label meanings live in one place, AGENTS.md "Test stamps"; the allowed values and the parser are in test-stamp.js,
 // which scripts/run-tests.js also reads to run the files of one area, layer or kind. This module checks the stamps and renders
 // docs/architecture/test-map.md from them.
 //
@@ -16,7 +16,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pluginTestFiles } = require('../../run-tests.js');
-const { LABELS, TEMPLATE, readStamp } = require('../../lib/test-stamp.js');
+const { LABELS, TEMPLATE, readStamp } = require('./test-stamp.js');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..', '..');
 const DOC = path.join(PLUGIN_ROOT, 'docs', 'architecture', 'test-map.md');

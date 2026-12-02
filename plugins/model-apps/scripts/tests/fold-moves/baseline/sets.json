@@ -1033,16 +1033,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/build-writer/pages.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
     "scripts/lib/build-writer/run-feature-state.js": [
       "async_hooks",
       "child_process",
@@ -1060,9 +1050,6 @@
       "os",
       "vm",
       "zlib"
-    ],
-    "scripts/lib/build-writer/run-notes.js": [
-      "async_hooks"
     ],
     "scripts/lib/build-writer/run.js": [
       "async_hooks",
@@ -1421,15 +1408,6 @@
     "scripts/lib/ordinary-view-continuation.js": [
       "fs",
       "os"
-    ],
-    "scripts/lib/ordinary-view-proof.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "vm",
-      "zlib"
     ],
     "scripts/lib/pac-fallback.js": [
       "child_process",

@@ -151,7 +151,7 @@ async function engineBuild(as, { portOf = (port) => ({ workflow: port }), caller
       const noting = (sdk) => new Proxy(sdk, { get: (t, key) => {
         const v = Reflect.get(t, key);
         if (typeof v !== 'function') return v;
-        // Noted when it is CALLED, not when it is looked up: on a typed bundle the build's final-outcome veto (lib/final-outcome-veto.js)
+        // Noted when it is CALLED, not when it is looked up: on a typed bundle the build's final-outcome veto (engine/managed/final-outcome-veto.js)
         // looks up each push member to wrap it, which sends nothing.
         if (key === 'createArtifact') return async (...a) => { read.push(String(key)); const made = await v.apply(t, a); at('createArtifact'); return made; };
         return (...a) => { read.push(String(key)); return v.apply(t, a); };
