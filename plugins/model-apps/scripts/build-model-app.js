@@ -2165,9 +2165,8 @@ async function runBuildCommand(input) {
     if (journal && journal.statusPath) {
       process.stderr.write(`▸ live progress: read "${journal.statusPath}" for the current step (or tail "${journal.path}").\n`);
     }
-    // AB#6726727: the same snapshot is the sitemap rewrite's baseline. Read BEFORE the apply, which
-    // replaces it on success; a missing or mismatched one just means the spec wins and the build says so.
-    // Only what the build reads of it is held (deployed-baseline.js baselineForBuild), not a second copy of the whole spec.
+    // AB#6726727: the same snapshot is the sitemap rewrite's baseline. Read BEFORE the apply, which replaces it on success; a missing or
+    // mismatched one just means the spec wins and the build says so. Only what the build reads of it is held (baselineForBuild).
     if (opts.apply) opts.baselineSpec = baselineForBuild(readBaseline(workspaceDir, baselineIdentity)) || undefined;
     if (!opts.apply) {
       try {

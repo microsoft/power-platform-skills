@@ -130,12 +130,8 @@ async function main() {
     return usageError(`could not read spec ${specArg}: ${err.message}`);
   }
 
-  // Handed over (host/engine-node-core.js handOver), and `rawSpec` let go of, so the parsed spec is not held beside the engine's own
-  // copy while it lints.
-  const request = handOver({
-    op: 'spec.lint',
-    input: { spec: rawSpec, profile: flags.profile, appDir: path.dirname(path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg)) },
-  });
+  // Handed over, `rawSpec` let go of (host/engine-node-core.js handOver): the spec parsed here is not held beside the engine's copy.
+  const request = handOver({ op: 'spec.lint', input: { spec: rawSpec, profile: flags.profile, appDir: path.dirname(path.resolve(specArg.replace(/^@/, ''))) } });
   rawSpec = undefined;
   const envelope = await createNodeEngine({ env: process.env }).run(request);
   if (!envelope.ok) rethrow(envelope);
