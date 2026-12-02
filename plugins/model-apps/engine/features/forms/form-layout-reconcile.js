@@ -48,8 +48,8 @@
 // table through the handed-in contract's publishManagedScope — the only way this helper publishes —
 // once the table's forms have settled, a no-op included.
 
-const { slotGrid } = require('../../../engine/contract/form-occupancy.js');
-const { placementOf } = require('../../../engine/contract/form-subgrid-placement.js');
+const { slotGrid } = require('../../contract/form-occupancy.js');
+const { placementOf } = require('../../contract/form-subgrid-placement.js');
 const {
   fieldCellIntent,
   isNonFieldControl,
@@ -58,8 +58,8 @@ const {
   quickViewCellIntent,
   formEventsRegionIntent,
   sectionGridWidth,
-} = require('../../../engine/features/forms/artifact-intent.js');
-const { formColumnsOf } = require('../../../engine/contract/app-spec.js');
+} = require('./artifact-intent.js');
+const { formColumnsOf } = require('../../contract/app-spec.js');
 const {
   TIMELINE_CLASS_ID,
   TIMELINE_CONTROL_ID,
@@ -69,15 +69,15 @@ const {
   timelineProblem,
   timelineRefusal,
   controlIdTaken,
-} = require('../../../engine/contract/form-timeline.js');
-const { rootCreateAcknowledged, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('../../../engine/managed/binding-facts.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
-const { readSystemFormPublication, readSystemFormRootPresence, systemFormLayerSha256 } = require('../../../engine/managed/systemform-published.js');
-const { tablesPublishXml } = require('../../../engine/managed/table-publish.js');
-const { postPublishXml } = require('../../../engine/codec/publish-xml.js');
-const { utf8ByteLength } = require('../../../engine/support/utf8.js');
-const { hasUnsyncedEdits } = require('../../../engine/support/unsynced-edits.js');
-const { rateLimitedCreate } = require('../../../engine/transport/answer-evidence.js'); const { answerBeneath } = require('../../../engine/support/push-facts.js');
+} = require('../../contract/form-timeline.js');
+const { rootCreateAcknowledged, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('../../managed/binding-facts.js');
+const { takePorts } = require('../../support/required-ports.js');
+const { readSystemFormPublication, readSystemFormRootPresence, systemFormLayerSha256 } = require('../../managed/systemform-published.js');
+const { tablesPublishXml } = require('../../managed/table-publish.js');
+const { postPublishXml } = require('../../codec/publish-xml.js');
+const { utf8ByteLength } = require('../../support/utf8.js');
+const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
+const { rateLimitedCreate } = require('../../transport/answer-evidence.js'); const { answerBeneath } = require('../../support/push-facts.js');
 const {
   refusal,
   isApproved,
@@ -87,7 +87,7 @@ const {
   canonicalJson,
   normalizeGuid,
   intentSha256, withWriteReceipt,
-} = require('../../../engine/contract/declared-reconcile.js');
+} = require('../../contract/declared-reconcile.js');
 
 // The managed binding family of a declared form (managed-bindings.js), and the schema of its composite proof.
 const FAMILY = 'form';
@@ -104,7 +104,7 @@ const FORM_EVENTS = new Set(['onload', 'onsave', 'onchange']);
 //   __skey   the key a section's helper spacers are recorded under
 //   __repaired  a timeline host replaced whole by the repair (its old cells are not obstacles)
 const MARKERS = ['__fresh', '__track', '__skey', '__repaired'];
-const { lc, isDeclaredForm, tableOf, formTypeOf, formLayoutKey } = require('../../../engine/contract/form-layout-reconcile.js');
+const { lc, isDeclaredForm, tableOf, formTypeOf, formLayoutKey } = require('../../contract/form-layout-reconcile.js');
 const idText = (v) => normalizeGuid(v) || lc(v);
 const sameId = (a, b) => !!idText(a) && idText(a) === idText(b);
 const clone = (v) => JSON.parse(JSON.stringify(v));

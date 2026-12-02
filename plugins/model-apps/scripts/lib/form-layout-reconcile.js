@@ -10,7 +10,7 @@ const {
   FAMILY, PROOF_SCHEMA, isDeclaredForm, formLayoutKey, formCatalogIntent, declaredOptions, declaredLayoutOf, packDeclaredLayout, declaredSlotRows,
   formProjection, projectFormComposite, proveFormComposite, planDeclaredFormLayout, declaredHostsOf, createFormLayoutSettlement, verifyDeclaredForm,
   hydrateDeclaredForm,
-} = require('./forms/form-layout-reconcile.js');
+} = require('../../engine/features/forms/form-layout-reconcile.js');
 
 const { reconcileDeclaredForm, publishDeclaredFormTable } = createFormLayoutSettlement({ runManagedFeature, publishManagedScope });
 

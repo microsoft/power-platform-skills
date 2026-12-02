@@ -1,0 +1,8 @@
+{
+  "moves": [
+    [
+      "scripts/lib/forms/form-layout-reconcile.js",
+      "engine/features/forms/form-layout-reconcile.js"
+    ]
+  ]
+}
