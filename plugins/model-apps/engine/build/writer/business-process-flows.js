@@ -1,25 +1,25 @@
 'use strict';
 // The business process flows phase and the edit of a flow's stages. Moved from lib/sdk-build.js unchanged.
 
-const { unreadableAnswer } = require('../../../engine/transport/collection-answers.js');
+const { unreadableAnswer } = require('../../transport/collection-answers.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
-const { bpfUniqueName } = require('../../../engine/contract/app-spec.js');
-const { requireSuccessfulPush } = require('../entity-provision.js');
-const { diffBpfStages, deployedBpfStages, desiredBpfStages, describeBpfEdit, describeBpfRefusals } = require('../../../engine/features/process-flows/stages.js');
-const { odataLit } = require('../../../engine/contract/odata.js');
-const { mayHaveWritten } = require('../../../engine/support/push-facts.js');
-const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
-const { RETRY, refusal } = require('../../../engine/transport/retry-policy.js');
+const { bpfUniqueName } = require('../../contract/app-spec.js');
+const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
+const { diffBpfStages, deployedBpfStages, desiredBpfStages, describeBpfEdit, describeBpfRefusals } = require('../../features/process-flows/stages.js');
+const { odataLit } = require('../../contract/odata.js');
+const { mayHaveWritten } = require('../../support/push-facts.js');
+const { ensureSolutionComponent } = require('../../managed/membership.js');
+const { RETRY, refusal } = require('../../transport/retry-policy.js');
 // Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
 // (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
-const { declaredFeatureOn } = require('../../../engine/contract/declared-features.js');
-const { boundRunner } = require('../dashboard-recovery-workspace.js');
+const { declaredFeatureOn } = require('../../contract/declared-features.js');
+const { boundRunner } = require('../../managed/bound-runner.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
-const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
-const { bpfDef, bpfFilter } = require('../../../engine/features/process-flows/bpf-def.js');
-const { BuildHalt, isDeclaredBpfOn, storeIncarnations } = require('../../../engine/build/writer/common.js');
+const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
+const { bpfDef, bpfFilter } = require('../../features/process-flows/bpf-def.js');
+const { BuildHalt, isDeclaredBpfOn, storeIncarnations } = require('./common.js');
 
 // --- Stage edits to a flow a rebuild reuses ---------------------------------------------------------
 // engine/features/process-flows/stages.js decides WHICH edits a rebuild applies and which it refuses, and why (it is pure,
@@ -138,7 +138,7 @@ function bpfRefusalWarning(flow, refusals) {
 
 // The business-process-flows phase.
 async function businessProcessFlowsPhase(callInputs, attemptState) {
-  const { spec, opts, provision, bound } = callInputs;
+  const { spec, opts, provision, bound, defaults: { workflowSettlement: { settleDeclaredBpf } } } = callInputs;
   const { workflow, sol, createdTables, retryFreshRead, owed, runner, result, featureCtx, bindingGroups, ensureInSolution, declaredWorkflowStop, readFresh, holdRemovedWorkflowAttempts } = attemptState;
 
   // 6b-post. Business process flows. Additive discover-reconcile, exactly like business rules and for
@@ -158,7 +158,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
     // (tests/creates-port.test.js).
     let bpfCatalog = null;
     const settleDeclaredBpfOf = async (flow) => {
-      const { settleDeclaredBpf, bpfKey } = require('../bpf-settlement.js');
+      const { bpfKey } = require('../../features/process-flows/bpf-settlement.js');
       const entityLogical = String(flow.entity).toLowerCase();
       const key = `${entityLogical}|${flow.name}`;
       const approvalId = `${entityLogical}/${flow.name}`;
@@ -168,13 +168,13 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         const store = bindingGroups && bindingGroups.store;
         // As for a declared rule: every write of the flow is screened by the gate of THIS store, so a build whose client has no
         // gate bound to it stops here, before any request for the flow.
-        if (!store || (workflow ? !require('../workflow-drive.js').workflowPortBound(workflow) : !opts.workflowEffectGate || !opts.workflowEffectGate.boundTo(store))) {
+        if (!store || (workflow ? !require('../../managed/workflow-port-bind.js').workflowPortBound(workflow) : !opts.workflowEffectGate || !opts.workflowEffectGate.boundTo(store))) {
           throw halt('business-process-flows', label, 'workflow-state-path-unavailable', {
             cause: refusal(`${label}: the build's client has no workflow effect gate bound to its managed binding store, so the flow's writes cannot be held to their persisted effects; nothing was sent for it`, { code: 'workflow-state-path-unavailable' }),
           });
         }
         if (!bpfCatalog) {
-          const { createIntentCatalog } = require('../../../engine/contract/creates-catalog.js');
+          const { createIntentCatalog } = require('../../contract/creates-catalog.js');
           bpfCatalog = createIntentCatalog((spec.businessProcessFlows || []).filter(isDeclaredBpfOn).map((f) => ({
             catalogKind: 'bpf',
             key: bpfKey(f),
@@ -241,7 +241,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
     // (holdRemovedWorkflowAttempts). The legacy path below neither reads nor creates a flow of the table and name it declared, and
     // does not write the row it holds.
     const bpfHold = declaredFeatureOn('bpf')
-      ? await holdRemovedWorkflowAttempts('bpf', new Set((spec.businessProcessFlows || []).filter(isDeclaredBpfOn).map((f) => require('../bpf-settlement.js').bpfKey(f))), {
+      ? await holdRemovedWorkflowAttempts('bpf', new Set((spec.businessProcessFlows || []).filter(isDeclaredBpfOn).map((f) => require('../../features/process-flows/bpf-settlement.js').bpfKey(f))), {
         phase: 'business-process-flows', noun: 'business process flow', short: 'flow', entries: 'businessProcessFlows[]',
       })
       : { heldName: () => undefined, heldRow: () => undefined };

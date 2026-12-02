@@ -15,6 +15,7 @@ const { readModelApp, specFileReaders, priorSpecReaders, loadPageParser, nodeRea
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
 const { takeSources } = require('../../engine/ports/sources.js');
 const { createNodeSources } = require('../host/node/sources.js');
+const { utf8Port } = require('../host/node/ports/utf8.js');
 const {
   capturePriorSpec, priorSnapshotReaders, priorPinnedLanguageCode, PRIOR_SPEC_UNSAFE_NOT_PRESERVED,
 } = require('../../engine/read/prior-snapshot.js');
@@ -136,6 +137,61 @@ test('a capture is the bytes read and nothing more, and each reader set decodes 
   const first = readers.text();
   made.bytes[1] = 66;
   assert.deepStrictEqual([first, readers.text(), priorSnapshotReaders(made).text()], ['"A"', '"A"', '"B"']);
+});
+
+test('a host decoder gives the text the engine decodes, and the pin from the readers decodes once for both', () => {
+  const { decodeReplace } = utf8Port();
+  const { decodeUtf8, UTF8_MODES } = require('../../engine/support/utf8.js');
+  // ASCII (read as latin1), a kept byte order mark, other scripts, ill-formed sequences, an empty text, and a view into a larger buffer.
+  const pool = Buffer.from('xx{"languageCode":1036}yy');
+  const vectors = [Buffer.from('{"languageCode":1033}'), Buffer.from('\uFEFF{"a":"é"}'), Buffer.from('{"a":"日本 😀"}'),
+    Uint8Array.from([0x7B, 0xE2, 0x82, 0x41, 0xC0, 0xAF, 0xED, 0xA0, 0x80, 0xF4, 0x90, 0x80, 0x80, 0x80, 0xF0, 0x9F]), new Uint8Array(0),
+    new Uint8Array(pool.buffer, pool.byteOffset + 2, pool.length - 4), Buffer.alloc(2 * 1024 * 1024, 0x61),
+    // One byte above 0x7F before, inside and after the aligned middle the ASCII scan reads four bytes at a time.
+    ...['é' + 'x'.repeat(20), 'x'.repeat(9) + 'é' + 'x'.repeat(9), 'x'.repeat(20) + 'é'].map((text) => Buffer.from(`ab${text}`).subarray(1))];
+  for (const bytes of vectors) assert.strictEqual(decodeReplace(bytes), decodeUtf8(bytes, UTF8_MODES.REPLACE), JSON.stringify([...bytes.subarray(0, 24)]));
+  const calls = [];
+  const counted = (bytes) => { calls.push(bytes.byteLength); return decodeReplace(bytes); };
+  const capture = { state: 'present', bytes: vectors[5] };
+  const readers = priorSnapshotReaders(capture, { decode: counted });
+  assert.strictEqual(priorPinnedLanguageCode(capture, { readers }), 1036);
+  assert.strictEqual(readers.text(), '{"languageCode":1036}');
+  assert.strictEqual(priorPinnedLanguageCode(capture, { decode: counted }), 1036);
+  assert.deepStrictEqual(calls, [21, 21]);
+});
+
+test('the host decoder takes every view the engine decoder takes: any offset and length, another realm, a far offset', () => {
+  const { decodeReplace } = utf8Port();
+  const { decodeUtf8, UTF8_MODES } = require('../../engine/support/utf8.js');
+  const vm = require('node:vm');
+  const same = (bytes, what) => assert.strictEqual(decodeReplace(bytes), decodeUtf8(bytes, UTF8_MODES.REPLACE), what);
+  // Lengths 0-3 at offsets 0-3 of a buffer longer than the view and of one that ends with it: no word lies wholly inside these.
+  for (const size of [16, 4, 7]) {
+    const pool = new Uint8Array(size).map((_, i) => (i % 3 === 0 ? 0x41 : 0xC3));
+    for (let offset = 0; offset <= 3; offset++) {
+      for (let length = 0; length <= 3 && offset + length <= size; length++) same(new Uint8Array(pool.buffer, offset, length), `size ${size}, offset ${offset}, length ${length}`);
+    }
+  }
+  // A Uint8Array made in another realm, ASCII and not.
+  same(vm.runInNewContext('new Uint8Array([0x7B, 0x41, 0x7D, 0x0A, 0x41])'), 'another realm, ASCII');
+  same(vm.runInNewContext('new Uint8Array([0x41, 0xC3, 0xA9, 0xFF, 0x41, 0x41, 0x41, 0x41, 0x41])'), 'another realm, not ASCII');
+  // A view far into a large buffer (an offset beyond what a signed 32-bit word holds of a 2 GiB one is out of a test's reach; this
+  // one is beyond 16 bits, unaligned, and ends unaligned).
+  const far = Buffer.alloc(3 * 65536 + 11, 0x61);
+  far[far.length - 2] = 0xE9;
+  same(new Uint8Array(far.buffer, far.byteOffset + 2 * 65536 + 1, 65536 + 9), 'a far, unaligned view');
+  // The invalid UTF-8 vectors, each at every offset 0-3 into a larger buffer.
+  for (const vector of [[0xE2, 0x82, 0x41], [0xC0, 0xAF], [0xED, 0xA0, 0x80], [0xF4, 0x90, 0x80, 0x80], [0xF0, 0x9F], [0xFF], [0x80, 0x41, 0x41, 0x41, 0x41]]) {
+    for (let offset = 0; offset <= 3; offset++) {
+      const pool = new Uint8Array(offset + vector.length + 5).fill(0x41);
+      pool.set(vector, offset);
+      same(new Uint8Array(pool.buffer, offset, vector.length), `${JSON.stringify(vector)} at ${offset}`);
+    }
+  }
+  // Not bytes at all is refused, with the code the engine decoder refuses it with.
+  const refusal = (decode) => { try { decode([0x41]); } catch (error) { return error.code; } return 'decoded'; };
+  assert.strictEqual(refusal(decodeReplace), refusal((bytes) => decodeUtf8(bytes, UTF8_MODES.REPLACE)));
+  assert.notStrictEqual(refusal(decodeReplace), 'decoded');
 });
 
 // One download of the app with pages and a hidden table (so the authored options are read late, and app.tables is written), with

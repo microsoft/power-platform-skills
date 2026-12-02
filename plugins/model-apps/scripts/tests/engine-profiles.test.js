@@ -453,9 +453,11 @@ test('the catalogue tells an operation that writes into the caller\'s folder fro
     // app.read changes no environment, but publishes the App Spec and its page tree into the folder the caller chose, replacing what is there.
     assert.equal(op.publishes, op.id === 'app.read', op.id);
     // solution.provision (it creates a solution), solution.addPage (it adds components to one), app.teardown (it deletes the app and
-    // what it owns), data.fix (it writes existing rows) and dataverse.request (it sends the caller's request, of any method) change the
-    // environment; none publishes into a folder (data.fix keeps its plan and results as private records of its own, not an output).
-    assert.equal(op.mutates, ['app.teardown', 'data.fix', 'data.add', 'solution.provision', 'solution.addPage', 'dataverse.request'].includes(op.id), op.id);
+    // what it owns), data.fix (it writes existing rows), data.add (it inserts sample rows), dataverse.request (it sends the caller's
+    // request, of any method) and solution.settings (its import imports a solution; its template writes one file the caller names, as
+    // spec.writeDoc does) change the environment; none writes into a folder (data.fix keeps its plan and results as private records of
+    // its own, not an output).
+    assert.equal(op.mutates, ['app.teardown', 'data.fix', 'data.add', 'solution.provision', 'solution.addPage', 'dataverse.request', 'solution.settings'].includes(op.id), op.id);
   }
   const row = renderCatalog('local').split('\n').find((l) => l.startsWith('| `app.read`'));
   assert.match(row, /\| files in the output folder \|/, 'its catalogue row says what it changes');

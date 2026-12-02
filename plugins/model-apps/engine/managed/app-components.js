@@ -20,10 +20,8 @@ const APP_COMPONENT_ENTITY_SOURCES = [
   { componentType: 60, set: 'systemform', collection: 'systemforms', idField: 'formid', entityField: 'objecttypecode' },
 ];
 
-// What Dataverse accepts as a table's logical name: lower case letters, digits and underscores, not starting with a digit. A table name goes into an XML body
-// (a table's PublishXml: lib/table-publish.js), so one that is not shaped like this is left out rather than sent: the platform has no table by that name. An
-// answer that names a table of a component in any other shape is not a table either, and a read that must be complete does not take it for one.
-const TABLE_NAME = /^[a-z_][a-z0-9_]*$/;
+// What Dataverse accepts as a table's logical name (contract/table-types.js).
+const { TABLE_NAME } = require('../contract/table-types.js');
 
 function componentError(code, message, status) {
   const error = new Error(message);

@@ -199,6 +199,12 @@
     "scripts/host/plan-request.js": [
       "path"
     ],
+    "scripts/host/solution-settings-node.js": [
+      "crypto",
+      "fs",
+      "path",
+      "timers"
+    ],
     "scripts/host/teardown-records.js": [
       "path"
     ],
@@ -215,10 +221,6 @@
       "path"
     ],
     "scripts/lib/app-source-path.js": [
-      "fs",
-      "path"
-    ],
-    "scripts/lib/app-spec.js": [
       "fs",
       "path"
     ],
@@ -317,6 +319,10 @@
       "util"
     ],
     "scripts/lib/page-file-targets.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/lib/plugin-version.js": [
       "fs",
       "path"
     ],
@@ -471,10 +477,7 @@
       "path"
     ],
     "scripts/solution-settings.js": [
-      "crypto",
-      "fs",
-      "path",
-      "timers"
+      "path"
     ],
     "scripts/teardown-model-app.js": [
       "fs",
@@ -920,6 +923,16 @@
     "scripts/host/read-operation.js": [
       "fs"
     ],
+    "scripts/host/solution-settings-node.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
     "scripts/host/teardown-apply.js": [
       "async_hooks",
       "child_process",
@@ -983,47 +996,7 @@
       "fs",
       "os"
     ],
-    "scripts/lib/build-writer/business-process-flows.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/build-writer/business-rules.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/build-writer/dashboards.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
     "scripts/lib/build-writer/entry.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/build-writer/forms.js": [
       "async_hooks",
       "child_process",
       "fs",
@@ -1040,16 +1013,6 @@
       "http",
       "https",
       "os"
-    ],
-    "scripts/lib/build-writer/run-form-retirement.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
     ],
     "scripts/lib/build-writer/run.js": [
       "async_hooks",
@@ -1325,16 +1288,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/lookup-metadata.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
     "scripts/lib/maker-sdk.js": [
       "async_hooks",
       "child_process",
@@ -1416,9 +1369,6 @@
     "scripts/lib/page-file-targets.js": [
       "fs"
     ],
-    "scripts/lib/page-plan.js": [
-      "fs"
-    ],
     "scripts/lib/page-scroll.js": [
       "fs",
       "vm",
@@ -1433,6 +1383,9 @@
       "fs",
       "vm",
       "zlib"
+    ],
+    "scripts/lib/plugin-version.js": [
+      "fs"
     ],
     "scripts/lib/power-apps-service-client.js": [
       "child_process",
@@ -1883,9 +1836,6 @@
     "scripts/lib/app-source-path.js": [
       "node:fs"
     ],
-    "scripts/lib/app-spec.js": [
-      "node:fs"
-    ],
     "scripts/lib/apply-snapshot-store.js": [
       "node:fs",
       "process.true"
@@ -1954,6 +1904,9 @@
       "process.true"
     ],
     "scripts/lib/page-file-targets.js": [
+      "node:fs"
+    ],
+    "scripts/lib/plugin-version.js": [
       "node:fs"
     ],
     "scripts/lib/private-folder.js": [

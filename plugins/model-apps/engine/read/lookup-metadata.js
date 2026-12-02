@@ -18,8 +18,9 @@
 // complete (no primary id column, or a relationship column it does not list or does not classify), a refused or malformed
 // relationship page — so a caller never receives a shorter candidate list as if it were complete.
 
-const { readRelationshipsOf } = require('../../engine/features/tables/relationship-metadata.js');
-const { missingTableOf } = require('./genpage-sdk.js');
+const { readRelationshipsOf } = require('../features/tables/relationship-metadata.js');
+const { missingTableOf } = require('../features/app/genpage-sdk.js');
+const { takePorts } = require('../support/required-ports.js');
 
 // The attribute types that are lookups (AttributeTypeCode names, as the SDK projects them).
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/attributetypecode
@@ -121,13 +122,38 @@ function tableLookups(metadata, rows) {
   };
 }
 
+const WHERE = 'readLookupMetadata';
+
+// The `dataverse` client's methods, each read ONCE from the client the SDK answered (the SDK is not read again), so a client backed by
+// getters, or one that changes between reads, cannot pass at entry and fail after a table was read. The relationship read
+// (engine/features/tables/relationship-metadata.js) calls `client.get(path)` for every table, `client.getAbsolute(url)` for a paged
+// answer's next link and `client.apiUrl(path)`, the last two only when the client has them (an older or test client has `get` alone).
+// So `get` is required — refused as PORT_MISSING `dataverse.get` before any table is read — and the other two are takePorts' optional
+// ports: taken only when callable, else left out, never refused. Each is bound to the client, as a call through it made it. takePorts
+// reads a port by name from a set, so the set handed in names the one client under each name (`get` from `dataverse`, and each optional
+// method as a port of its own name).
+function clientOf(dataverse) {
+  const taken = takePorts(WHERE, { dataverse, getAbsolute: dataverse, apiUrl: dataverse }, { 'dataverse.get': null },
+    { getAbsolute: ['getAbsolute'], apiUrl: ['apiUrl'] });
+  return Object.freeze({
+    get: taken.dataverse.get,
+    ...(taken.getAbsolute ? { getAbsolute: taken.getAbsolute.getAbsolute } : {}),
+    ...(taken.apiUrl ? { apiUrl: taken.apiUrl.apiUrl } : {}),
+  });
+}
+
 /**
  * Reads the lookups of `tables` through an SDK instance (its fetchEntityMetadata, and its `dataverse` client for the relationship read).
+ * The SDK is this read's only I/O, so it is taken as its ports, once and first: a missing one is a PORT_MISSING refusal naming it,
+ * before any table is read. fetchEntityMetadata is bound to the SDK, as `sdk.fetchEntityMetadata(table)` called it. The `dataverse`
+ * client is read once, and its methods are taken from it once (see clientOf) and used for every table and page.
  * @param {object} sdk - a maker SDK instance
  * @param {string[]} tables - table logical names
  * @returns {Promise<{ ok: true, tables: object[] }>} - throws an Error with a `code` on any failure
  */
 async function readLookupMetadata(sdk, tables) {
+  const { fetchEntityMetadata, dataverse } = takePorts(WHERE, sdk, { fetchEntityMetadata: null, dataverse: [] });
+  const client = clientOf(dataverse);
   if (!Array.isArray(tables) || !tables.length) throw lookupError('LOOKUP_TABLES_REQUIRED', 'name at least one table');
   const cache = new Map();
   const out = [];
@@ -136,7 +162,7 @@ async function readLookupMetadata(sdk, tables) {
     if (!LOGICAL_NAME.test(table)) throw lookupError('LOOKUP_TABLE_NAME_INVALID', `'${name}' is not a table logical name`);
     let metadata;
     try {
-      metadata = await sdk.fetchEntityMetadata(table);
+      metadata = await fetchEntityMetadata(table);
     } catch (err) {
       // The SDK's own read of the table is the first request made for it, so a table the environment does not have fails THERE, before the
       // relationship read below could say so. Dataverse answers that read (measured live)
@@ -158,7 +184,7 @@ async function readLookupMetadata(sdk, tables) {
     if (!metadata || nameOf(metadata.logicalName) !== table || !Array.isArray(metadata.attributes)) {
       throw lookupError('LOOKUP_METADATA_INCOMPLETE', `${table}: the metadata read did not answer for this table`);
     }
-    const relationships = await readRelationshipsOf(sdk.dataverse, table, 'ManyToOne', cache, { lookupDetails: true });
+    const relationships = await readRelationshipsOf(client, table, 'ManyToOne', cache, { lookupDetails: true });
     if (!relationships.ok) {
       throw lookupError(relationships.tableMissing ? 'LOOKUP_TABLE_NOT_FOUND' : 'LOOKUP_RELATIONSHIPS_UNREADABLE', `${table}: ${relationships.error}`);
     }

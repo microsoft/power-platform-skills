@@ -8,8 +8,8 @@
 // not be handed. A hosted caller asks spec.render for the document's text and keeps it however it keeps files.
 
 const { R } = require('../contract/result-schema.js');
-const { migrateAppSpec } = require('../contract/app-spec.js');
-const { utf8ByteLength } = require('../support/utf8.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { migrateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
+const { utf8ByteLength } = lazyFunctions(() => require('../support/utf8.js'));
 const { renderDoc } = require('./spec-render.js');
 
 // The document's name when the caller names no other: it sits beside the spec, in the working folder the skill made for the app.

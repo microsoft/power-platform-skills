@@ -38,9 +38,8 @@ function formIdentityKey(f) {
   return `${String(f.entity).toLowerCase()}|${f.formType || 'Main'}|${f.name || ''}`;
 }
 
-// A canonical GUID (used to validate an author-pinned forms[].formId, which is interpolated UNQUOTED into
-// an Edm.Guid OData filter). Anchored so it can neither over-match nor be an injection seam.
-const FORM_GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// A canonical GUID for an author-pinned forms[].formId (app-spec-data.js).
+const { FORM_GUID_RE } = require('./app-spec-data.js');
 // A page's model id (`pages[].model`), e.g. `gpt-4.1` or `claude-3-5-sonnet@20240620`: a short token, stored as the page's
 // `model` in its config.json. Shared with download, which carries only a model the spec can hold.
 const PAGE_MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,99}$/;
@@ -630,11 +629,8 @@ function resolveChoiceValue(byLabel, v, isMulti) {
   return byLabel[v] !== undefined ? byLabel[v] : v;
 }
 
-// Valid validation profiles. `deploy` (default) is the strictest — every page must be implemented
-// (a real .tsx). `design`/`plan` allow intent-only pages (author designs pages before generate-pages
-// writes their .tsx). `structural` ignores page implementation (teardown/cleanup only cares about refs).
-// See docs/app-builder-design.md §7.1.
-const VALIDATION_PROFILES = Object.freeze(['design', 'plan', 'deploy', 'structural']);
+// Valid validation profiles (app-spec-data.js): `deploy` (default) is the strictest; see docs/app-builder-design.md §7.1.
+const { VALIDATION_PROFILES } = require('./app-spec-data.js');
 
 // What a page does when a user opens it straight from the app navigation with no caller input.
 // Every page is sitemap-placed, so this state is always reachable for a page that declares
@@ -2113,7 +2109,7 @@ const CREATE_IDENTITY_STABLE = 'stable-v1';
 // configurationIdentity: "stable-v1" (exact ids and a binding store for declared environment variables, connection references,
 // Custom APIs and duplicate detection rules) first ships in 2.23.0. It takes the same one value as createIdentity.
 const CONFIGURATION_IDENTITY_MIN_VERSION = '2.23.0';
-const isPluginVersion = (value) => typeof value === 'string' && /^\d+(?:\.\d+)*(?:[-+][0-9A-Za-z.-]+)?$/.test(value);
+const { isPluginVersion } = require('./app-spec-data.js');
 // Declared reconciliation (views, charts and web resources with reconcile: "declared", a view's viewId pin and joins, a chart title, command
 // keys and row pins, a table's quickFind): an older plugin ignores these fields (or, for quickFind, refuses the table), so a
 // spec that uses one names the release that reads it.
@@ -4622,7 +4618,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
       const allowed = new Set(['accentColor', 'density', 'cornerRadius', 'darkMode', 'layout', 'style']);
       for (const k of Object.keys(spec.design)) if (!allowed.has(k)) errors.push(`design: unknown key '${k}' (allowed: ${[...allowed].join(', ')})`);
       // `style` is the maker's own look in words (a screenshot read into colors and fonts, a website to match, a description), which the page plan
-      // carries as a `Maker-requested:` styling line that wins over the default look (lib/page-plan.js designPreferences). Text, or it says nothing.
+      // carries as a `Maker-requested:` styling line that wins over the default look (features/pages/page-plan.js designPreferences). Text, or it says nothing.
       if (spec.design.style !== undefined && (typeof spec.design.style !== 'string' || !spec.design.style.trim())) errors.push('design.style must be a non-empty string: the look the maker asked for, in words');
     }
   }

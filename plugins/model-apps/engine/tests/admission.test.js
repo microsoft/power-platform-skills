@@ -19,6 +19,8 @@ const assert = require('node:assert/strict');
 const { createEngine, CAPABILITIES, CODES } = require('../index.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 
+const deepFreeze = (value) => { if (value && typeof value === 'object') { Object.values(value).forEach(deepFreeze); Object.freeze(value); } return value; };
+
 const ENV = 'https://contoso.crm.dynamics.com';
 const spec = (over = {}) => ({
   solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' },
@@ -113,13 +115,14 @@ test('the hosting budget admits its last input and refuses the next: depth 128 a
   }
 });
 
-test('verify copies the admitted spec once: the operation migrates its own copy, and the rest of the input is copied without it', async () => {
+test('verify copies the admitted spec once for an injected delegate, and hands a host-named read-only one the snapshot itself', async () => {
   const verifyOp = require('../operations/app-verify.js');
   const { migrateAppSpec } = require('../contract/app-spec.js');
   const { facts } = require('../services.js').readServices(SERVICES);
-  const admitted = Object.freeze({ spec: Object.freeze(spec()), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' });
+  const frozenSpec = deepFreeze({ ...spec(), schemaVersion: 2 });
+  const admitted = Object.freeze({ spec: frozenSpec, env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' });
   const copied = [];
-  const copy = (value) => { copied.push(value); return JSON.parse(JSON.stringify(value)); };
+  const copy = Object.assign((value) => { copied.push(value); return JSON.parse(JSON.stringify(value)); }, { owned: (answer) => answer });
   let handed;
   const ports = { environment: { verifyDeployment: (input) => { handed = input; return { report: {} }; } } };
   await verifyOp.run({ input: admitted, ports, warn: () => {}, failure: () => null, CODES, copy, facts });
@@ -127,8 +130,46 @@ test('verify copies the admitted spec once: the operation migrates its own copy,
   assert.deepEqual(handed.spec, migrateAppSpec(spec()));
   assert.ok(!Object.isFrozen(handed) && !Object.isFrozen(handed.spec), 'the delegate owns what it is handed');
   assert.equal(handed.specPath, 'app-spec.json');
+  // The command line's own stock check, named read-only by its host (engine/support/local-inputs.js), is handed the snapshot as it is.
+  copied.length = 0;
+  const named = Object.freeze({ ...facts, readOnlyPorts: Object.freeze(['environment.verifyDeployment']) });
+  await verifyOp.run({ input: admitted, ports, warn: () => {}, failure: () => null, CODES, copy, facts: named });
+  assert.equal(copied.filter((v) => v === admitted.spec).length, 0, 'the spec is not copied');
+  assert.equal(handed.spec, frozenSpec);
+  assert.ok(!Object.isFrozen(handed), 'the rest of the input is still its own');
 });
 
+test('a delegate that writes into what it is handed succeeds, twice, and owns the piece of it it answers with — for each port that takes the spec', async () => {
+  const writes = [];
+  const write = (port, spec) => { writes.push([port, spec.wrote === undefined]); spec.wrote = port; spec.solution.wrote = port; return spec; };
+  const ports = {
+    environment: {
+      verifyDeployment: (input) => ({ ok: true, report: { app: write('verify', input.spec).app } }),
+      readAppAccess: (envUrl, s) => { write('access', s); return { ok: true, roles: [] }; },
+    },
+    files: { appSourceFileErrors: (s) => { write('files', s); return []; } },
+  };
+  const engine = createEngine(ports, { profile: 'local', capabilities: [...CAPABILITIES], services: SERVICES });
+  // A current (version 2) spec, which the migration hands on as it is.
+  const current = () => ({ ...spec(), schemaVersion: 2 });
+  const requests = [
+    ['app.verify', { spec: current(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' }],
+    ['spec.render', { spec: current(), view: 'doc', envUrl: ENV }],
+    ['spec.lint', { spec: current(), appDir: 'C:/work/app' }],
+  ];
+  for (const [op, input] of requests) {
+    const first = await engine.run({ op, input: deepFreeze(JSON.parse(JSON.stringify(input))) });
+    assert.equal(first.ok, true, `${op}: ${JSON.stringify(first.error)}`);
+    const text = JSON.stringify(first.result);
+    // The caller owns its answer: every object in it takes a write, and a later run answers the same.
+    const writeAll = (value) => { if (value && typeof value === 'object') { Object.values(value).forEach(writeAll); value.callerWrote = true; } };
+    writeAll(first.result);
+    const again = await engine.run({ op, input });
+    assert.equal(again.ok, true, `${op} again: ${JSON.stringify(again.error)}`);
+    assert.equal(JSON.stringify(again.result), text, `${op}: a later run is unaffected`);
+  }
+  assert.deepEqual(writes, [['verify', true], ['verify', true], ['access', true], ['access', true], ['files', true], ['files', true]], 'each call wrote into a copy of its own');
+});
 test('an inherited section never counts, for admission or for the operation', async () => {
   const { ports, seen } = answeringPorts();
   const inherited = Object.create({ pages: [{ key: 'home' }] });

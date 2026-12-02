@@ -136,6 +136,55 @@ test('a request admission refuses loads no implementation', () => {
   assert.ok(!runs[0].loaded.includes('engine/features/app/lint-report.js'));
 });
 
+// An operation that reads no app spec, run by its own command line over the fake Power Platform (helpers/fake-power-platform-preload.js):
+// the engine it constructs must not load the spec modules, the native operations (native-views.js and the gates and ports they
+// bind), another operation's implementation or a Node port the run never takes. Loading them is what made a ~20 MiB import run out
+// of heap after the import was sent (solution-settings-footprint.test.js measures the cost).
+const SETTINGS_NEVER_LOADS = Object.freeze([
+  'scripts/lib/app-spec.js', 'engine/contract/app-spec.js', 'engine/contract/app-spec-host.js', 'engine/native-views.js',
+  'engine/read/prior-snapshot.js', 'engine/read/prior-spec.js', 'engine/read/staging-publish.js', 'engine/managed/app-components.js',
+  'engine/gates/session-root.js', 'engine/ports/records.js', 'engine/ports/storage.js', 'engine/ports/staging.js', 'engine/ports/sources.js',
+  // The reconcile contracts a spec's feature detection asks (contract/spec-features.js loads them at its first look at a spec).
+  'engine/contract/view-reconcile.js', 'engine/contract/chart-reconcile.js', 'engine/contract/command-reconcile.js', 'engine/contract/reconcile-common.js',
+]);
+// The Node ports the settings run takes (host/solution-settings-node.js): its scratch folder and the UTF-8 decoder of the engine's
+// owned inputs. Any other file under scripts/host/node/ports/ is a port the run never takes.
+const SETTINGS_NODE_PORTS = Object.freeze(['scripts/host/node/ports/scratch.js', 'scripts/host/node/ports/utf8.js']);
+
+test(`running solution.settings loads none of ${SETTINGS_NEVER_LOADS.length} spec and native modules, no other operation's implementation and no port it never takes`, () => {
+  const os = require('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lazy-settings-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'platform.json'), JSON.stringify({ solution: { stage: { variables: [], references: [] } } }));
+    const hook = path.join(dir, 'loaded.js');
+    fs.writeFileSync(hook, `process.on('exit', () => require('node:fs').writeFileSync(${JSON.stringify(path.join(dir, 'loaded.json'))}, `
+      + 'JSON.stringify(Object.keys(require.cache))));');
+    const r = spawnSync(process.execPath, ['--require', path.join(__dirname, 'helpers', 'fake-power-platform-preload.js'), '--require', hook,
+      path.join(PLUGIN, 'scripts', 'solution-settings.js'), 'template', '--env', 'https://contoso.crm.dynamics.com', '--solution', 'ContosoCore',
+      '--out', 'settings.json'], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: { ...process.env, NODE_OPTIONS: '', POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', FAKE_PLATFORM: path.join(dir, 'platform.json') },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /"ok":true/);
+    const loaded = JSON.parse(fs.readFileSync(path.join(dir, 'loaded.json'), 'utf8')).filter((f) => f.startsWith(PLUGIN + path.sep)).map(rel);
+    assert.ok(loaded.includes('engine/operations/solution-settings.js') && loaded.includes('engine/features/solution/settings-run.js'),
+      'the run did not go through the engine operation');
+    for (const file of SETTINGS_NEVER_LOADS) assert.ok(!loaded.includes(file), `running solution.settings loaded ${file}`);
+    // A module the operation's own implementation list loads (a shared support module) may be loaded by its run.
+    const { afterLoad: own } = child({ LOAD_SPECS: JSON.stringify(specOf('solution.settings')) });
+    for (const [id, specs] of Object.entries(implementationRequires())) {
+      if (id === 'solution.settings') continue;
+      for (const file of filesOf(specs).filter((f) => !own.includes(f))) assert.ok(!loaded.includes(file), `running solution.settings loaded ${file}, part of ${id}'s implementation`);
+    }
+    const ports = loaded.filter((f) => f.startsWith('scripts/host/node/ports/') && !SETTINGS_NODE_PORTS.includes(f));
+    assert.deepEqual(ports, [], 'running solution.settings loaded Node ports it never takes');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('an implementation that fails to load fails its operation\'s runs with the error eager loading threw at creation', () => {
   const planted = { message: 'planted load failure of engine/features/app/lint-report.js', code: 'PLANTED_LOAD_FAILURE' };
   const out = child({ PLANT: 'engine/features/app/lint-report.js', REQUESTS: JSON.stringify([render, lint, lint, render]) });
@@ -160,13 +209,7 @@ const { tokenize, resolveRelative } = require('./helpers/architecture.js');
 // and these modules, each pinned with what the descriptor reads from it at creation or on admission. A new entry is a decision: the
 // module is then loaded by every command line that constructs the engine.
 const DESCRIPTOR_IMPORTS = Object.freeze({
-  'engine/managed/app-components.js': 'app.commandStates: TABLE_NAME checks the entity on admission (the build loads the module anyway)',
-  'engine/read/prior-snapshot.js': 'app.read: PRIOR_SPEC_PATH names the file in the result schema',
-  'engine/read/prior-spec.js': 'app.read: loaded with the engine core anyway',
-  'engine/read/staging-publish.js': 'app.read: failureOutcome names the outcome of a refusal answered before the run',
-  'engine/support/utf8.js': 'app.read and spec.writeDoc: loaded with the engine core anyway',
-  'engine/support/token-scrub.js': 'dataverse.request: the token marker and the scrub every answer goes through',
-  'engine/support/readonly-operations.js': 'promotion.plan: publicError shapes the refusal of an unreadable input',
+  'engine/support/local-inputs.js': 'spec.lint and app.verify: portReadsOnly; loaded with the engine core anyway (snapshot.js)',
 });
 const descriptorMayLoad = (target) => target.startsWith('engine/contract/') || target === 'engine/support/lazy-functions.js'
   || target.startsWith('engine/operations/') || Object.prototype.hasOwnProperty.call(DESCRIPTOR_IMPORTS, target);
@@ -353,7 +396,7 @@ const isOperationFile = (m) => /^engine\/operations\/[^/]+\.js$/.test(m) && !['e
 
 test('creating the engine and --describe evaluate no module of an operation\'s run-body closure, read from the operation sources', async () => {
   const operations = operationFiles().map(runRoots);
-  assert.equal(operations.length, 28, `${operations.length} operation files were read`);
+  assert.equal(operations.length, 29, `${operations.length} operation files were read`);
   for (const { file, roots } of operations) assert.ok(roots.length, `${file}: no module of its run body was found, so the reading of its source is broken`);
   // The run-body closure of each operation: every plugin module a fresh process evaluates when it requires the operation's run
   // roots, nothing subtracted.

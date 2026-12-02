@@ -16,12 +16,19 @@
 //      makeRequest made from inside a recorded `client` request is the same request one layer down, so it is not recorded twice.
 // A request is { via, method, url, headers, body } with the body as text. GUIDs are replaced by `<guid-N>` in order of first
 // appearance, because the fakes mint row ids at random (randomUUID); a pinned GUID the case passes is renamed alike in every run.
+//
+//   WRITE_PIN_AT_SOCKET=1     record at the socket instead: every `auth.makeRequest` (what the fake socket hands each request to), nested
+//                             or not, as `socket`, and nothing at the two upper layers. For a script whose client answers a request by
+//                             sending others inside it — solution-settings.js's long action reads the import job back while the
+//                             ImportSolution request is still the one in flight — so that those reads are pinned too, not folded
+//                             into the request that made them.
 const fs = require('node:fs');
 const path = require('node:path');
 const { AsyncLocalStorage } = require('node:async_hooks');
 
 const LIB = path.resolve(__dirname, '..', '..', 'lib');
 const log = [];
+const AT_SOCKET = process.env.WRITE_PIN_AT_SOCKET === '1';
 // Whether the code running now is inside a recorded request (a `client` or a `dataverseRequest`). Held as async context, not a
 // counter: a transport that awaits (a token read, a retry's sleep) before calling makeRequest would find a counter already back
 // at zero — a try/finally around a call that returns a promise unwinds before the promise settles — and record the request twice.
@@ -44,7 +51,7 @@ client.createAzHttpClient = (origin, deps = {}) => {
   return realCreate(origin, {
     ...signed,
     request: (req) => {
-      log.push(entry('client', req));
+      if (!AT_SOCKET) log.push(entry('client', req));
       return inRecorded.run(true, () => inner(req));
     },
   });
@@ -55,12 +62,13 @@ if (process.env.WRITE_PIN_INNER_PRELOAD) require(process.env.WRITE_PIN_INNER_PRE
 const auth = require(path.join(LIB, 'dataverse-auth.js'));
 const realMake = auth.makeRequest;
 auth.makeRequest = (req) => {
-  if (!inRecorded.getStore()) log.push(entry('makeRequest', req));
+  if (AT_SOCKET) log.push(entry('socket', req));
+  else if (!inRecorded.getStore()) log.push(entry('makeRequest', req));
   return realMake(req);
 };
 const realDataverse = auth.dataverseRequest;
 auth.dataverseRequest = (envUrl, method, apiPath, body, opts) => {
-  log.push({ via: 'dataverseRequest', method: String(method).toUpperCase(), url: `${envUrl}|${apiPath}`, headers: {}, body: text(body) });
+  if (!AT_SOCKET) log.push({ via: 'dataverseRequest', method: String(method).toUpperCase(), url: `${envUrl}|${apiPath}`, headers: {}, body: text(body) });
   return inRecorded.run(true, () => realDataverse(envUrl, method, apiPath, body, opts));
 };
 

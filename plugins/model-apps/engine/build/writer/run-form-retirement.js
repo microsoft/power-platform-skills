@@ -2,18 +2,38 @@
 // One attempt's run state, part 2: the stable state, retiring forms the spec removed, and the table publication.
 // Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
-const { isDeclaredFormOn } = require('../../../engine/contract/form-order.js');
-const { refusal } = require('../../../engine/transport/retry-policy.js');
+const { isDeclaredFormOn } = require('../../contract/form-order.js');
+const { refusal } = require('../../transport/retry-policy.js');
 // Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
 // (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
-const { declaredFeatureOn } = require('../../../engine/contract/declared-features.js');
+const { declaredFeatureOn } = require('../../contract/declared-features.js');
 // isDeclaredFormOn, and the forms the build's default-form promotion and Main Form Set order may write (formOrderForms and
 // formOrderSpecOf: the spec without its declared forms), come from engine/contract/form-order.js: verify reads the same rule.
-const { formLayoutKey } = require('../../../engine/contract/form-layout-reconcile.js');
-const { boundRunner } = require('../dashboard-recovery-workspace.js');
-const { readSystemFormRootPresence } = require('../../../engine/managed/systemform-published.js');
-const { createTablePublication } = require('../../../engine/build/writer/publication.js');
+const { formLayoutKey } = require('../../contract/form-layout-reconcile.js');
+const { boundRunner } = require('../../managed/bound-runner.js');
+const { readSystemFormRootPresence } = require('../../managed/systemform-published.js');
+const { createTablePublication } = require('./publication.js');
+
+// A default that loads what it forwards to only when it is first called (scripts/lib/sdk-build.js nodeWriterDefaults stableCreates) throws
+// a failure to LOAD it wrapped in a frozen carrier of its own (loadFailure), so the classifying `try` below takes it out and throws it
+// as it is, as it did when this part loaded the module itself, before that `try`. The thrown error is never written to — a frozen one
+// cannot be — and nothing is kept between calls: the carrier is the mark. Its key is a symbol of this module, so no other throw is one.
+const LOAD_FAILED = Symbol('stable creates failed to load');
+const loadFailure = (err) => Object.freeze({ [LOAD_FAILED]: err });
+// The error a carrier holds, as { error }, or undefined for any other throw. A carrier is a plain frozen object; a Proxy whose trap
+// throws is not one.
+function loadFailed(thrown) {
+  if (thrown === null || typeof thrown !== 'object') return undefined;
+  try {
+    const own = Object.getOwnPropertyDescriptor(thrown, LOAD_FAILED);
+    return own && 'value' in own ? { error: own.value } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+// Not the making's own failure: a member the default could not take (PORT_MISSING, engine/support/required-ports.js).
+const portMissing = (err) => Boolean(err !== null && (typeof err === 'object' || typeof err === 'function') && err.code === 'PORT_MISSING');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
@@ -33,6 +53,9 @@ function setupFormRetirement(run) {
     bindingGroups,
     managedStop,
     unconfirmedRetirements,
+    // The stable creates and the run's managed table publisher are made by the settlements the entry handed (engine/ports/writer.js
+    // WRITER_DEFAULTS), each called only where the build makes it.
+    defaults: { stableCreates, managedContract },
   } = run;
   // Stable create identities (createIdentity: "stable-v1"; lib/creates-stable-build.js), for declared views and charts only: their
   // two call sites below are handed `stableCtx` — the composite create port, a binding lookup by id, and a settlement that records
@@ -44,10 +67,15 @@ function setupFormRetirement(run) {
   // create (declared-reconcile.js createThroughPort), so the pin scope travels with the call, not in an ambient store.
   run.stable = null;
   if (spec.createIdentity !== undefined) {
-    const { createStableCreates } = require('../creates-stable-build.js');
+    const { createStableCreates } = stableCreates;
     try {
       run.stable = createStableCreates({ spec, sdk: provision, store: bindingGroups ? bindingGroups.store : null, barrier: owed.barrier, basePort: createPort, fallback: managedArtifacts }, ...(bound ? [boundRunner(bound, 'provision'), bound.creationPort && bound.creationPort()] : []));
     } catch (err) {
+      // What the stable creates could not be made over — its module failing to load, or a member it could not take (PORT_MISSING) — is
+      // not a refusal of the spec's createIdentity: it passes on as it is, as the part's own load of the module did before this `try`.
+      const failedLoad = loadFailed(err);
+      if (failedLoad) throw failedLoad.error;
+      if (portMissing(err)) throw err;
       const code = typeof (err && err.code) === 'string' && /^create-identity-[a-z-]+$/.test(err.code) ? err.code : 'create-identity-invalid';
       throw refusal(`createIdentity: ${String((err && err.message) || err)}; the build stopped before writing anything`, { code });
     }
@@ -164,7 +192,7 @@ function setupFormRetirement(run) {
   // the points below where the build would have published it. With no store file nothing is routed, and every request is the
   // one the build always sent.
   const managedTables = bindingGroups && bindingGroups.store && provision.dataverse
-    ? require('../managed-scope-publisher.js').createManagedTablePublisher({ store: bindingGroups.store, barrier: owed.barrier, client: provision.dataverse, halt: managedStop, settle: opts.publicationSettle }, ...(ops === undefined ? [] : [{ publication: ops.publication, workspaces: bound && bound.workspaces, provision, barrier: opts.publicationBarrier }]))
+    ? managedContract.createManagedTablePublisher({ store: bindingGroups.store, barrier: owed.barrier, client: provision.dataverse, halt: managedStop, settle: opts.publicationSettle }, ...(ops === undefined ? [] : [{ publication: ops.publication, workspaces: bound && bound.workspaces, provision, barrier: opts.publicationBarrier }]))
     : null;
   run.managedTables = managedTables;
   // Every table publication of the build below goes through this (createTablePublication), so the commandStates observer hears of each.
@@ -172,4 +200,4 @@ function setupFormRetirement(run) {
   run.tablePublication = tablePublication;
 }
 
-module.exports = { setupFormRetirement };
+module.exports = { setupFormRetirement, loadFailure };

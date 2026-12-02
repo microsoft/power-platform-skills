@@ -33,7 +33,8 @@
     "spec.writeDoc": "off",
     "promotion.plan": "on",
     "solution.addPage": "on",
-    "dataverse.request": "off"
+    "dataverse.request": "off",
+    "solution.settings": "off"
   },
   "features": {
     "schemaVersion": "on",
@@ -113,6 +114,7 @@
     "page.baseCheck": "compares a page file and the base marker beside it in the maker's working tree, which a hosted run does not have",
     "spec.writeDoc": "it reads an App Spec file and writes a document at paths the caller names; a sandboxed engine has no such folder and must not write one a caller chooses (spec.render answers the document's text)",
     "data.fix": "a data fix writes existing rows and keeps its plan, approval and results as private files in the app folder, under the app's build lease; a hosted engine has no such folder, and the writes have not been verified against a live environment through a hosted transport",
+    "solution.settings": "the environment port is pac and an az token, and the files port reads the package and the settings file and writes the template on the local file system, with work folders removed at the end of the process; no host binds those ports, and offering the import, which changes an environment, is its own reviewed change",
     "solutionRequired": "the solution is the boundary of what a hosted engine owns and may later delete, so every request names one",
     "existingTableUnchanged": "an existing table belongs to someone else: a hosted engine may add to it, never restyle it",
     "inlineContent": "a sandboxed engine has no disk to read a file from, so web resource content comes inline",

@@ -21,7 +21,7 @@ const assert = require('node:assert/strict');
 const { createEngine, CAPABILITIES, CODES } = require('../../engine/index.js');
 const { OPERATIONS } = require('../../engine/operations/registry.js');
 const { undeclared } = require('../../engine/contract/result-schema.js');
-const { snapshot, copy } = require('../../engine/snapshot.js');
+const { snapshot } = require('../../engine/snapshot.js');
 const { readServices } = require('../../engine/services.js');
 const PROFILES = require('../../engine/profiles/index.js');
 const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
@@ -37,6 +37,7 @@ const { recordPlan, runPlanInNode } = require('./helpers/teardown-plan-replay.js
 const { teardownOpCase } = require('../../engine/tests/helpers/teardown-op-vectors.js');
 const { dataFixVerbCase } = require('../../engine/tests/helpers/data-fix-op-vectors.js');
 const { sampleDataCase } = require('../../engine/tests/helpers/sample-data-op-vectors.js');
+const { settingsWorld } = require('../../engine/tests/helpers/solution-settings-vectors.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const failingSdk = () => new Proxy({}, {
@@ -320,6 +321,25 @@ BRANCHES.push(
   { op: 'data.plan', label: 'a plan of two tables', ...sampleDataCase('data.plan'), shows: (r) => r.steps.length === 2 && r.steps.every((s) => s.phase === 'sample-data') },
   { op: 'data.add', label: 'a keyed and a keyless group inserted', ...sampleDataCase('data.add'), shows: (r) => r.tables.length === 2 && r.tables.every((t) => t.rows === 2) },
 );
+// solution.settings answers what the template and import runs (engine/features/solution/settings-run.js) answer: here over its two
+// ports held in memory (engine/tests/helpers/solution-settings-vectors.js), a fresh world per run. A failed run throws, so only its
+// answering branches are here.
+const settingsBranch = (scenario, shows) => ({
+  op: 'solution.settings',
+  label: scenario,
+  input: settingsWorld(scenario).input,
+  ports: () => settingsWorld(scenario).ports,
+  shows,
+});
+BRANCHES.push(
+  settingsBranch('template', (r) => r.source === 'sdk' && r.out === '/work/settings.json' && r.environmentVariables === 1),
+  settingsBranch('template-warned', (r) => r.source === 'sdk' && r.warnings.length === 1),
+  settingsBranch('template-offline', (r) => r.source === 'pac' && r.connectionReferences === 1),
+  settingsBranch('import', (r) => r.source === 'sdk' && typeof r.importJobId === 'string' && Array.isArray(r.applied.environmentVariables)),
+  settingsBranch('import-resent', (r) => r.importAttempts === 2 && r.importRefusals.length === 1),
+  settingsBranch('import-pac', (r) => r.source === 'pac' && r.fallback.code === 'SOLUTION_STAGING_UNREADABLE'),
+);
+
 async function rawAnswers(branch) {
   const op = OPERATIONS.find((o) => o.id === branch.op);
   if (branch.native) {
@@ -331,7 +351,7 @@ async function rawAnswers(branch) {
   const admitted = snapshot(branch.input, PROFILES.local.limits);
   assert.ok('value' in admitted, `${branch.op} (${branch.label}): the input is admitted`);
   const failure = (code, message) => { throw new Error(`${branch.op} (${branch.label}): the operation failed with ${code}: ${message}`); };
-  const safe = await op.run({ input: admitted.value, ports: branch.ports(), warn: () => {}, failure, CODES, call: {}, copy, facts: branch.facts || facts, safe: true });
+  const safe = await op.run({ input: admitted.value, ports: branch.ports(), warn: () => {}, failure, CODES, call: {}, copy: admitted.copy, facts: branch.facts || facts, safe: true });
   return { op, answers: { full: full.result, safe } };
 }
 

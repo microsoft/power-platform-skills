@@ -42,7 +42,6 @@
     "scripts/lib/creates-port.js",
     "scripts/lib/dashboard-create-journal.js",
     "scripts/lib/dashboard-creation-records.js",
-    "scripts/lib/dashboard-plain-publication.js",
     "scripts/lib/dataverse-auth.js",
     "scripts/lib/dataverse-origin.js",
     "scripts/lib/declared-form-io.js",

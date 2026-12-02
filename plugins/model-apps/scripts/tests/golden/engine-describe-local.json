@@ -954,6 +954,58 @@
           }
         }
       }
+    },
+    {
+      "id": "solution.settings",
+      "summary": "Write a solution package's deployment-settings template, or import a package with a settings file applied.",
+      "mutates": true,
+      "publishes": false,
+      "capabilities": [
+        "environment",
+        "files"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "enum": [
+              "template",
+              "import"
+            ],
+            "description": "template: write the settings file of a package; import: import a package with a settings file"
+          },
+          "env": {
+            "type": "string",
+            "description": "the environment's origin (https://<org>.crm.dynamics.com); a template without it is made offline by pac"
+          },
+          "solution": {
+            "type": "string",
+            "description": "template: the unique name of the solution to export from env"
+          },
+          "packagePath": {
+            "type": "string",
+            "description": "the solution package (.zip): template reads it, import imports it"
+          },
+          "outPath": {
+            "type": "string",
+            "description": "template: the file the settings template is written to"
+          },
+          "force": {
+            "type": "boolean",
+            "description": "template: replace a file already at outPath"
+          },
+          "settingsPath": {
+            "type": "string",
+            "description": "import: the deployment-settings file to apply"
+          }
+        }
+      }
     }
   ],
   "features": [

@@ -50,7 +50,7 @@ const COLLECTION = {
   },
 };
 
-// The lookup-details read of a table's ManyToOne relationships (scripts/get-lookup-metadata.js, lib/lookup-metadata.js): the
+// The lookup-details read of a table's ManyToOne relationships (scripts/get-lookup-metadata.js, engine/read/lookup-metadata.js): the
 // default select plus the two scalars that say how a page reaches each target of a lookup — the target's key and the
 // navigation property of the referencing table. Still scalars only (no DisplayName / LocalizedLabels), and still no derived
 // ReferencingEntity (the collection is scoped to it; selecting it without a cast is a 400):

@@ -18,10 +18,10 @@
 
 const { R } = require('../contract/result-schema.js');
 const { TEARDOWN_PHASES } = require('../contract/result-registries.js');
-const { migrateAppSpec, validateAppSpec } = require('../contract/app-spec.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { migrateAppSpec, validateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
 const { appUniqueName } = require('../contract/app-unique-name.js');
-const { configurationTeardownNotes } = require('../contract/configuration-artifacts.js');
-const { lazyFunctions } = require('../support/lazy-functions.js'); const { fieldSecurityTeardownNotes } = lazyFunctions(() => require('../contract/field-security-notes.js'));
+const { configurationTeardownNotes } = lazyFunctions(() => require('../contract/configuration-artifacts.js'));
+const { fieldSecurityTeardownNotes } = lazyFunctions(() => require('../contract/field-security-notes.js'));
 const { pageNamesOf, createPageReaders } = lazyFunctions(() => require('../teardown/page-readers.js'));
 const { previewTeardown } = lazyFunctions(() => require('../teardown/preview.js'));
 const { guardedFlags } = lazyFunctions(() => require('../teardown/run-guard.js'));
@@ -47,8 +47,10 @@ module.exports = {
       spec: { type: 'any', description: 'the App Spec as read from app-spec.json (a legacy spec is migrated first)' },
     },
   },
+  // `input` is the engine's frozen snapshot, read as it is: the migration, the validator, the notes and the preview only read a spec,
+  // so a second copy of a large spec would only double what the run holds.
   async run({ input, ports, facts, warn, failure, CODES, copy }) {
-    const spec = migrateAppSpec(copy(input.spec));
+    const spec = migrateAppSpec(input.spec);
     const validation = validateAppSpec(spec, { profile: 'structural' }, facts);
     if (!validation.ok) return failure(CODES.SPEC_INVALID, 'the App Spec is not valid for a teardown', { details: { errors: validation.errors } });
     for (const note of configurationTeardownNotes(spec)) warn(note);
@@ -80,7 +82,8 @@ module.exports = {
     }
     if (outcome.value.refusal) return outcome.value.refusal;
     const { preview, lines } = outcome.value;
-    return { ...preview, lines };
+    // The caller owns all of the answer: a piece of the snapshot in it is put back as a copy of its own (snapshot.js `copy.owned`).
+    return copy.owned({ ...preview, lines });
   },
   // A preview with a failed step (incomplete page-ownership evidence among them) is no plan: under safe diagnostics it is refused
   // with nothing changed, its errors counted in the details; under full the command line prints the answer, as it does today.

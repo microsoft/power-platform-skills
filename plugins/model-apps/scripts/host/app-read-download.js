@@ -74,6 +74,7 @@ const { pageKeysRead } = require('../../engine/read/prior-spec.js');
 const { navigationLanguageRefusal } = require('../../engine/read/navigation-language.js');
 const { displayNameResolved } = require('../../engine/read/app-identity.js');
 const { takeCompilerIdentity } = require('../../engine/ports/compiler.js');
+const NODE_UTF8 = require('./node/ports/utf8.js').utf8Port();
 
 const SPEC = 'app-spec.json';
 const PROVENANCE = path.join(__dirname, '..', 'vendor', 'typescript', 'PROVENANCE.json');
@@ -120,7 +121,7 @@ async function capturePrior(outDir, { deps } = {}) {
   if (capture.state === 'problem' || (capture.state === 'unsafe' && !declined(seen))) {
     return { refusal: priorRefusal(outDir, (seen && seen.cause) || capture.kind, { unlisted: Boolean(seen && seen.unlisted) }) };
   }
-  return { answer, capture, seen, pinned: priorPinnedLanguageCode(capture) };
+  return { answer, capture, seen, pinned: priorPinnedLanguageCode(capture, { decode: NODE_UTF8.decodeReplace }) };
 }
 
 function priorRefusal(outDir, cause, { unlisted = false } = {}) {
@@ -205,7 +206,7 @@ function vendoredCompiler() {
  */
 function wordsOfPrior(capture, seen) {
   if (capture.state !== 'unsafe' || !declined(seen)) return [];
-  const engineKeys = pageKeysRead(priorSnapshotReaders(capture).text, 'x', null).problem;
+  const engineKeys = pageKeysRead(priorSnapshotReaders(capture, { decode: NODE_UTF8.decodeReplace }).text, 'x', null).problem;
   const oldKeys = pageKeysRead(() => { throw Object.assign(new Error('linked'), { code: 'UNSAFE_OUTPUT', reason: seen.cause }); }, 'x', null).problem;
   return [[`could not be read (${engineKeys})`, `could not be read (${oldKeys})`]];
 }

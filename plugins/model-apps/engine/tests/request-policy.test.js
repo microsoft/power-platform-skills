@@ -39,8 +39,10 @@ const withRule = (rule, value) => { const p = clone(PROFILES.hosting); p.rules[r
 // Hosting does not offer reading an app back, previewing a teardown or applying one yet, nor the general Web API request until an
 // independent probe of its guards passes (their profile cells are off), nor the page base check, which compares a page file with the
 // base marker beside it in the maker's working tree — a tree a hosted run does not have — nor writing an app spec's document, which
-// writes a file in the maker's working tree. Those are the only refusals, and they are the profile's.
-const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'dataverse.request', 'spec.writeDoc', 'data.fix', 'data.plan', 'data.add']) });
+// writes a file in the maker's working tree, nor the data fix and the sample-data operations (their tests below), nor the solution
+// settings template and import, whose ports are pac, an az token and the local file system. Those are the only refusals, and they are
+// the profile's.
+const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'dataverse.request', 'spec.writeDoc', 'data.fix', 'data.plan', 'data.add', 'solution.settings']) });
 
 // The teardown apply is a registered engine operation that changes the environment (it deletes), and hosting does not offer it: its
 // cell is off, so a hosted request is refused by name before any port. The apply has not been verified against a live environment
@@ -75,6 +77,17 @@ test('hosting does not offer the sample-data operations: data.add is a registere
   }
   assert.equal(findOperation('data.add').mutates, true);
   assert.equal(findOperation('data.plan').mutates, false);
+});
+
+// The solution settings operation imports a solution (it changes an environment) and its environment and files ports are the
+// command line's own — pac, an az token, the package and settings file on the local disk, work folders removed when the process
+// ends. No host supplies ports of that kind, so its hosting cell is off and a hosted request is refused by name before any port.
+test('hosting does not offer the solution settings operation: it is a registered mutating operation whose hosting cell is off', () => {
+  assert.equal(PROFILES.hosting.operations['solution.settings'], 'off');
+  assert.equal(typeof PROFILES.hosting.reasons['solution.settings'], 'string');
+  assert.deepEqual(codes(decide('hosting', 'solution.settings', spec())), ['NOT_ENABLED_IN_PROFILE']);
+  assert.equal(PROFILES.local.operations['solution.settings'], 'on');
+  assert.equal(findOperation('solution.settings').mutates, true);
 });
 
 test('a plain spec is allowed for every request operation under every shipped profile, except one its profile turns off', () => {
