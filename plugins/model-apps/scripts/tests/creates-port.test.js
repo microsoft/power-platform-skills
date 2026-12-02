@@ -363,7 +363,8 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   const part = (name) => fs.readFileSync([path.join(SCRIPTS, 'lib', 'build-writer', name), path.join(PLUGIN, 'engine', 'build', 'writer', name)].find((f) => fs.existsSync(f)), 'utf8').replace(/\r\n/g, '\n');
   assert.match(part('run-form-retirement.js'), /if \(spec\.createIdentity !== undefined\) \{\n {4}const \{ createStableCreates \} = stableCreates;/);
   const facade = fs.readFileSync(path.join(SCRIPTS, 'lib', 'sdk-build.js'), 'utf8');
-  const forwarder = (group, method, file) => new RegExp(String.raw`${group}: Object\.freeze\(\{[^]*?${method}: \(\.\.\.args\) => require\('\.\/${file}'\)\.${method}\(\.\.\.args\)`);
+  // The part destructured it inside its branch, so the forwarder looks it up there and calls it bare (`this` undefined), as the part did.
+  const forwarder = (group, method, file) => new RegExp(String.raw`${group}: Object\.freeze\(\{[^]*?${method}: \(\.\.\.args\) => \{ const ${method} = require\('\.\/${file}'\)\.${method}; return ${method}\(\.\.\.args\); \}`);
   assert.match(facade, forwarder('stableCreates', 'createStableCreates', 'creates-stable-build\.js'));
   assert.equal(engine.match(/require\('\.\.?\/creates-stable-build\.js'\)/g).length, 1, 'the only edge into the stable modules is the gated one: the forwarder the part calls from its branch');
   // The catalog lives in the engine's contract tier (its library path stays as a binding), so a part names it by a relative path
