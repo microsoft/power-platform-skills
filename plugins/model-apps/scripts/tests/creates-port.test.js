@@ -255,22 +255,26 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 // its name with another under createIdentity (#845). Those edges are gated too. The build requires view-publication-recovery.js only
 // when the workspace store holds a managed publish that may have been sent (routeStored answers it); that edge is gated too. Apart
 // from those gated edges the default build must load none of the new modules, and must still hand the engine the plain pass-through.
-// The engine is the build writer, lib/sdk-build.js cut into lib/build-writer/: each of its gated edges is named by the part that holds the
-// lazy require (a plugin-relative path under lib/, since a part's file name — run.js, views.js — is not unique in the plugin), and the
-// rest by file name as before.
+// The engine is the build writer, lib/sdk-build.js cut into lib/build-writer/ (its parts moving on to engine/build/writer/): each of its
+// gated edges is named by the part that holds the lazy require (a path under lib/ or engine/, since a part's file name — run.js, views.js —
+// is not unique in the plugin), and the rest by file name as before.
 const GATED_EDGES = [['lib/build-writer/run-form-retirement.js', 'creates-stable-build.js'], ['verify-spec.js', 'creates-stable-build.js'],
   ['lib/build-writer/forms.js', 'creates-catalog.js'], ['lib/build-writer/dashboards.js', 'creates-catalog.js'], ['lib/build-writer/business-rules.js', 'creates-catalog.js'], ['lib/build-writer/business-process-flows.js', 'creates-catalog.js'],
   ['lib/build-writer/business-rules.js', 'rule-settlement.js'], ['app-spec.js', 'rule-settlement.js'], ['declared-rule-io.js', 'rule-settlement.js'], ['lib/build-writer/business-process-flows.js', 'bpf-settlement.js'], ['app-spec.js', 'bpf-settlement.js'], ['declared-bpf-io.js', 'bpf-settlement.js'], ['dashboard-reconcile.js', 'creates-identity.js'], ['dashboard-recovery-workspace.js', 'creates-local.js'], ['dashboard-create-reopen.js', 'creates-local.js'], ['ordinary-view-continuation.js', 'creates-local.js'], ['verify-model-app.js', 'configuration-protected.js'],
   ['lib/build-writer/run-feature-state.js', 'managed-create-context.js'], ['lib/build-writer/run.js', 'view-publication-recovery.js'], ['lib/build-writer/run-feature-state.js', 'configuration-create-bindings.js'], ['lib/build-writer/run-feature-state.js', 'configuration-protected.js'],
-  ['lib/build-writer/call-inputs.js', 'final-outcome-veto.js'], ['lib/build-writer/call-inputs.js', 'default-view-holds.js'], ['lib/build-writer/views.js', 'default-view-holds.js'],
+  ['engine/build/writer/call-inputs.js', 'final-outcome-veto.js'], ['engine/build/writer/call-inputs.js', 'default-view-holds.js'], ['engine/build/writer/views.js', 'default-view-holds.js'],
   ['configuration-build.js', 'configuration-create-writer.js'], ['configuration-build.js', 'configuration-create-state.js'], ['configuration-build.js', 'configuration-create-plan.js'], ['configuration-build.js', 'configuration-create-recovery.js'],
   ['configuration-artifacts.js', 'configuration-create-plan.js'], ['configuration-artifacts.js', 'configuration-create-state.js'],
   ['configuration-create-guard.js', 'configuration-create-recovery.js'], ['configuration-create-guard.js', 'configuration-create-state.js'], ['configuration-create-guard.js', 'configuration-create-plan.js']];
 const SCRIPTS = path.join(__dirname, '..');
-// A module as GATED_EDGES names an importer: a build-writer part by its path under scripts/, any other module by its file name.
+// A module as GATED_EDGES names an importer: a build-writer part by its path under scripts/ (lib/build-writer/…) or, once the fold moved
+// it, under the plugin (engine/build/writer/…), and any other module by its file name. A moved part keeps a path of its own, so its gated
+// edge cannot fall back to a basename another module shares.
 const importerName = (file) => {
   const rel = path.relative(SCRIPTS, file).split(path.sep).join('/');
-  return rel.startsWith('lib/build-writer/') ? rel : path.basename(file);
+  if (rel.startsWith('lib/build-writer/')) return rel;
+  if (rel.startsWith('../engine/build/writer/')) return rel.slice('../'.length);
+  return path.basename(file);
 };
 // The build command reaches the engine route only through its one lazy edge (BUILD_ROUTE_SELECTION, checked site by site); a
 // walk of today's route cuts that edge alone, and the feature-gated edges above stay as they are.
