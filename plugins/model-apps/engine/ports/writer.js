@@ -10,7 +10,7 @@
 //   diagnostics  { line(text) }                                  one line the maker should see (keep-primary's report)
 //   lag          { now(), sleep(ms), random() }                  the table provisioning's waits for a table just made (engine/features/tables/
 //                entity-provision.js provisionDataModel): a plain wait with no cancel, its own clock reading and its own jitter draws — not
-//                clock and ntropy, whose sleep is cancellable and whose draws are another stream (scripts/lib/sdk-build.js says why)
+//                clock and entropy, whose sleep is cancellable and whose draws are another stream (scripts/lib/sdk-build.js says why)
 //   leases       { workspaceOf, withBuild, acquirePages, isBuildActive }   the build's locks
 //   stores       { pageOwnership, pagePublish, webResources, dashboardCreations, defaultViewHolds }   the workspace records the writer
 //                keeps, each the shape its engine/state (or engine/features/views) factory makes
