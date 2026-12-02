@@ -1922,7 +1922,7 @@ function readBaseline(name, baselineDir = BASELINE_DIR, { env = process.env } = 
 // While the fold is relaxed (fold-switch.js), a module cut into parts in a folder of its own (FOLD_SPLITS: lib/sdk-build.js into
 // lib/build-writer/) is no move: its old file stays as the facade, so no recorded move renames its keys, and each fact it had now
 // shows under the part that holds the code, e.g.
-//   leaf-aliases  uses › scripts/lib/app-components.js <- scripts/lib/build-writer/app-header.js :: appComponentsFor
+//   leaf-aliases  uses › scripts/lib/app-components.js <- engine/build/writer/app-header.js :: appComponentsFor
 //   was           uses › scripts/lib/app-components.js <- scripts/lib/sdk-build.js :: appComponentsFor
 // Only for a presence ratchet (every value 1, `presence`): such a new key is carried when the same key naming the file the part was
 // cut from is in the baseline. A count ratchet (size-budget, …) gets no such pass, because a count can grow when it is spread over

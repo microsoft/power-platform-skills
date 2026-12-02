@@ -2,7 +2,7 @@
 // The views phase: undeclared views and charts recovered, views, quick find and the default views' enrichment.
 // Moved from lib/sdk-build.js unchanged.
 
-const { requireSuccessfulPush } = require('../entity-provision.js');
+const { requireSuccessfulPush } = require('../../../engine/features/tables/entity-provision.js');
 const { createdViewIds } = require('../../../engine/managed/app-components.js');
 const { enrichTableDefaultViews } = require('../../../engine/features/views/default-view-enrich-step.js');
 const { typedOutcomesOf } = require('../../../engine/compat/push-result.js');

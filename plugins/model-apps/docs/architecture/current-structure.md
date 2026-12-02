@@ -10,8 +10,8 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 49 | ~15,200 |
-| Library | `scripts/lib/**` | 206 | ~63,000 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 465 | ~101,800 |
+| Library | `scripts/lib/**` | 205 | ~62,600 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 466 | ~102,200 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
 
@@ -33,7 +33,7 @@ orchestration still lives in entry scripts rather than in the library.
 | Previews and document rendering | 0 | ~0 |
 | CLI, process and host plumbing | 7 | ~1,400 |
 | Telemetry (scripts/lib/telemetry/, a copy of the repository's shared library plus routing) | 19 | ~2,300 |
-| Not yet classified | 71 | ~14,900 |
+| Not yet classified | 70 | ~14,500 |
 
 Buckets are assigned by module name in the generator; a module that matches none is listed as not yet
 classified.
@@ -44,7 +44,7 @@ classified.
 |---|---:|---:|---:|
 | `(root files: the facade)` | top | 13 | ~2,500 |
 | `engine/operations/` | 7 | 26 | ~2,500 |
-| `engine/build/` | 6 | 28 | ~5,500 |
+| `engine/build/` | 6 | 29 | ~5,900 |
 | `engine/data/` | 6 | 1 | ~630 |
 | `engine/read/` | 6 | 22 | ~5,300 |
 | `engine/teardown/` | 6 | 11 | ~3,400 |
@@ -90,12 +90,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/lib/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 68 of 796
+- Modules whose require closure reaches the SDK: 67 of 796
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 547 of 796.
+- Modules whose require closure reaches no hard I/O built-in: 551 of 796.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 
