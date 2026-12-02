@@ -365,7 +365,12 @@ function settingsPorts(given = {}) {
     files: {
       checkOutTarget: (outPath, force) => checkOutTarget(outPath, force),
       inspectPackage: (packagePath, options) => inspectPackage(packagePath, options),
-      readSettingsBytes: (settingsPath) => readSettingsBytes(settingsPath),
+      // With its text, read by Node's own decoder as Buffer#toString('utf8') read it (host/node/ports/utf8.js decodeReplace): the
+      // engine's portable decoder would need about twice the text's size in heap (engine/features/solution/settings-file.js settingsOf).
+      readSettingsBytes: (settingsPath) => {
+        const bytes = readSettingsBytes(settingsPath);
+        return { bytes, text: require('./node/ports/utf8.js').utf8Port().decodeReplace(bytes) };
+      },
       writeOut: (outPath, text, options) => writeFileSafe(outPath, text, options),
     },
   };

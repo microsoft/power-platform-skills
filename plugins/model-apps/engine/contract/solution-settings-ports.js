@@ -15,7 +15,8 @@
 //   preflight before anything is sent or written, a refused write before success is reported):
 //     checkOutTarget(outPath, force) — refuses an out file that is there (without force) or not a plain file;
 //     inspectPackage(path, { withBytes }) → { base64? } — the package checked (a zip, of a size the platform takes) and read;
-//     readSettingsBytes(path) — the settings file checked (a plain file, of a size the run reads) and read, as bytes;
+//     readSettingsBytes(path) — the settings file checked (a plain file, of a size the run reads) and read, as bytes — or as
+//       { bytes, text }, where the host decoded the bytes itself as Buffer#toString('utf8') does (the engine's own decoder is used otherwise);
 //     writeOut(path, text, { encoding, exclusive, onWarning }) — the template written in one step (exclusive: only where nothing is).
 const SETTINGS_PORTS = Object.freeze({
   environment: Object.freeze(['sdkFirst', 'httpClient', 'readJobLogFailure', 'readCleanupWarnings', 'templateThroughPac', 'importThroughPac', 'newImportJobId', 'tokens', 'pathname']),

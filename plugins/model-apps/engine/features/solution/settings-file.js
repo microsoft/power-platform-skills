@@ -82,8 +82,15 @@ function parseSettings(text, where) {
 // Everything later — the SDK's import, the sanitizer, `applied`, and the copy pac is given — is bound to this one reading, never to the path,
 // which a maker or a deployment may save again while the run waits for the platform. UTF-8 with each ill-formed run replaced, as
 // Buffer#toString('utf8') read it (UTF8_MODES.REPLACE).
-function settingsOf(bytes, settingsPath) {
-  return { settings: parseSettings(decodeUtf8(bytes, UTF8_MODES.REPLACE), `--settings ${settingsPath}`), bytes };
+// The port answers the bytes, or `{ bytes, text }` where the host decoded them itself (a Node host: in one native call, a file of only
+// ASCII outside the heap). The text is then the host's: this decoder builds it in JavaScript and needs about twice its size in heap while
+// it does, so a settings file of a few MiB — JSON may be mostly white space — would otherwise abort a run in a heap the file fits.
+function settingsOf(read, settingsPath) {
+  const decoded = read !== null && typeof read === 'object' && Object.prototype.hasOwnProperty.call(read, 'text');
+  const bytes = decoded ? read.bytes : read;
+  const text = decoded ? read.text : decodeUtf8(bytes, UTF8_MODES.REPLACE);
+  if (typeof text !== 'string') throw new TypeError('files.readSettingsBytes answered a decoded settings file whose text is not a string');
+  return { settings: parseSettings(text, `--settings ${settingsPath}`), bytes };
 }
 
 /** The names of the entries a settings object FILLS in — a value or a connection id that is not empty — never what they are filled with. */
