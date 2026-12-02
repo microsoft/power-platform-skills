@@ -1106,9 +1106,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/build-writer/web-resources.js": [
-      "fs"
-    ],
     "scripts/lib/changed-only-flow.js": [
       "async_hooks",
       "child_process",
