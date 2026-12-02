@@ -90,6 +90,24 @@ function underLease(at, change) {
   if (!leased.ok) throw new Error(leased.reason);
 }
 
+// The store half, by workspace and record file name (the `stores.viewContinuations` writer port, engine/ports/writer.js, is these three
+// functions on the local route, looked up at each call: lib/sdk-build.js nodeWriterPorts):
+//   readRecord(dir, file)            the record, or null when the workspace or the file is not there; throws for one it cannot trust
+//   changeRecord(dir, file, change)  underLease above
+//   holdsDraftFile(dir, id)          whether the workspace holds a plain file views/<id>.json; a folder it cannot read holds none
+function readRecord(dir, file) {
+  const root = workspaceRoot(dir);
+  return root ? readAt(root, file) : null;
+}
+
+function changeRecord(dir, file, change) {
+  underLease({ dir, file }, change);
+}
+
+function holdsDraftFile(dir, id) {
+  try { return fs.lstatSync(path.join(workspaceRoot(dir), 'views', `${id}.json`)).isFile(); } catch { return false; /* not there */ }
+}
+
 // The kept draft, still the never-pushed draft fingerprinted here (one root "added" entry, prepared as a create); one re-drafted or
 // edited is not. A create is told by the prepared `kind`, not by a null `version`: PushPreparation.version is opaque for every kind
 // but a command bar, and an update may carry none, so it is not compared here.
@@ -128,7 +146,7 @@ function forBuild({ dir, env, app, solution, sdk, prove }) {
     const at = scopeOf(dir, env, app, solution, def);
     if (!at) return lookup();
     at.definitionSha256 = fingerprintOf(def);
-    try { const root = workspaceRoot(dir); at.kept = root ? readAt(root, at.file) : null; } catch (error) {
+    try { at.kept = readRecord(dir, at.file); } catch (error) {
       throw outcome.viewContinuationRefused(def.name, null, `its record of that create cannot be read (${error.message})`, error);
     }
     states.set(def, at);
@@ -160,7 +178,7 @@ function forBuild({ dir, env, app, solution, sdk, prove }) {
     // Found at its id, or gone from both layers: done. Removed only as this build read it; a removal not made stops, never mints.
     const { phase, revision } = at.kept;
     try {
-      underLease(at, (now) => {
+      changeRecord(at.dir, at.file, (now) => {
         if (!now || now.viewId !== id || now.phase !== phase || now.revision !== revision) throw new Error('another build changed it meanwhile');
         return false;
       });
@@ -179,8 +197,7 @@ function forBuild({ dir, env, app, solution, sdk, prove }) {
   // readLocalCreateState reads as "synced, unchanged": the file itself decides.
   const localOf = async (id) => {
     const state = await require('../../engine/managed/creates-local.js').readLocalCreateState(sdk, 'view', id); // only a reopened create reads it
-    let file = false;
-    try { file = fs.lstatSync(path.join(workspaceRoot(dir), 'views', `${id}.json`)).isFile(); } catch { /* not there */ }
+    const file = holdsDraftFile(dir, id);
     return state.state === 'synced' && !file ? { state: 'gone' } : state;
   };
 
@@ -203,7 +220,7 @@ function forBuild({ dir, env, app, solution, sdk, prove }) {
     let kept = false;
     if (id && HEX64.test(String(at.draftSha256))) {
       try {
-        underLease(at, (now) => {
+        changeRecord(at.dir, at.file, (now) => {
           if (!now) return record;
           if (now.viewId !== id || now.draftSha256 !== at.draftSha256 || now.definitionSha256 !== at.definitionSha256) throw new Error('another create is recorded');
           return null;
@@ -263,7 +280,7 @@ function forBuild({ dir, env, app, solution, sdk, prove }) {
   // The kept create, done: recorded as proved before the build continues, or the build stops without retrying (the next run checks again).
   function markProved(def, at, revision) {
     try {
-      underLease(at, (now) => {
+      changeRecord(at.dir, at.file, (now) => {
         if (!now || now.revision !== revision || now.phase !== 'sent') throw new Error('the record changed');
         return { ...now, phase: 'proved', revision: randomUUID() };
       });
@@ -291,4 +308,4 @@ function assertClear(dir) {
   if (owed.length) throw new Error(`the workspace holds a view create still owed at ${owed.join(', ')}; run the build again to finish that view at that ID, then clear the workspace`);
 }
 
-module.exports = { forBuild, assertClear, PREFIX };
+module.exports = { forBuild, assertClear, PREFIX, readRecord, changeRecord, holdsDraftFile };

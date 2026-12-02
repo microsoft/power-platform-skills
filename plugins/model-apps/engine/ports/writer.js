@@ -12,8 +12,29 @@
 //                entity-provision.js provisionDataModel): a plain wait with no cancel, its own clock reading and its own jitter draws — not
 //                clock and entropy, whose sleep is cancellable and whose draws are another stream (scripts/lib/sdk-build.js says why)
 //   leases       { workspaceOf, withBuild, acquirePages, isBuildActive }   the build's locks
+//   pageViews    { guessedPageViews(src, options?) }             engine/ports/page-views.js: what a page's source names as views
+//   makerSdk     { load() }                                      the maker SDK module (createMakerSdk, createNodeWorkspaceStorage, SdkError,
+//                …), loaded when load() is CALLED and not before: a build that never asks loads no SDK bundle (creates-port.test.js)
+//   scratch      { make(prefix), remove(dir) }                   a throwaway folder for a run that keeps nothing (the Node host's
+//                scripts/host/node/scratch.js: make answers a fresh folder whose name starts with `prefix`, remove takes it and all it
+//                holds, a folder already gone being no error)
 //   stores       { pageOwnership, pagePublish, webResources, dashboardCreations, defaultViewHolds }   the workspace records the writer
-//                keeps, each the shape its engine/state (or engine/features/views) factory makes
+//                keeps, each the shape its engine/state (or engine/features/views) factory makes; and two host stores with no engine
+//                factory yet, each the shape its library binding's store half has:
+//                  viewContinuations { readRecord(dir, file), changeRecord(dir, file, change), holdsDraftFile(dir, id) }   the record
+//                  of an ordinary view create that stopped with its outcome unknown (lib/ordinary-view-continuation.js):
+//                    readRecord      the record `file` of workspace `dir`, or null when there is none; throws for one it cannot trust
+//                    changeRecord    run change(current) under the record's lease and make what it answers so (null: nothing, false:
+//                                    remove, an object: write), read back; throws when the lease is not taken, change throws, or the
+//                                    result does not read back as asked
+//                    holdsDraftFile  whether the workspace holds a plain file views/<id>.json (false when it cannot be read)
+//                  managedBindings   { open(args), discover(args) }   the binding store of record (lib/managed-bindings.js
+//                  openManagedContext / discoverManagedStore): discover answers { absent: true } or { loaded, debt } and never writes;
+//                  open answers args.existing when given, else { store, debt, absent }, installing the debt on args.barrier
+//
+// Members the writer's parts do not all use yet are in the contract all the same (pageViews, makerSdk, scratch, the two host stores):
+// every composition hands them, so a part that comes to use one takes it with the rest. One that loads a module the default build
+// must not load (makerSdk, scratch, viewContinuations, defaultViewHolds) is handed as functions that load it when called.
 //
 // Every member is taken, with each method the writer calls, BEFORE the writer reads its spec or options (takeWriterPorts): a host
 // that composes the writer wrongly is refused by name, with nothing read, sent or written, and the writer keeps only what was taken —
@@ -27,6 +48,7 @@
 
 const { takePorts } = require('../support/required-ports.js');
 const { LEASE_METHODS } = require('./leases.js');
+const { PAGE_VIEWS_METHODS } = require('./page-views.js');
 
 const WRITER_PORTS = Object.freeze({
   clock: Object.freeze(['now', 'sleep']),
@@ -37,12 +59,17 @@ const WRITER_PORTS = Object.freeze({
   diagnostics: Object.freeze(['line']),
   lag: Object.freeze(['now', 'sleep', 'random']),
   leases: LEASE_METHODS,
+  pageViews: PAGE_VIEWS_METHODS,
+  makerSdk: Object.freeze(['load']),
+  scratch: Object.freeze(['make', 'remove']),
   // Each store with the methods the writer calls on it (not every method its factory makes): a host's store may make more.
   'stores.pageOwnership': Object.freeze(['readPageOwnership', 'recordPageCreation', 'recordPagePending', 'recordPageVerdict', 'readPendingCreations', 'completePendingCreations', 'creationIds']),
   'stores.pagePublish': Object.freeze(['readPublishedPages', 'writePublishedPages', 'sameFileVersions']),
   'stores.webResources': Object.freeze(['openUnconfirmedWebResources']),
   'stores.dashboardCreations': Object.freeze(['openDashboardCreations']),
   'stores.defaultViewHolds': Object.freeze(['defaultViewHolds', 'holdPersistedDefaultViews']),
+  'stores.viewContinuations': Object.freeze(['readRecord', 'changeRecord', 'holdsDraftFile']),
+  'stores.managedBindings': Object.freeze(['open', 'discover']),
 });
 
 // One invocation's latches: the protected configuration hookup of each managed create gate, kept across whole-build retries, and the
