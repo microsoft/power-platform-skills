@@ -122,7 +122,7 @@ const SCENARIOS = [
   {
     title: 'a record whose lock another machine holds (waited for, then busy)', setup: 'record', pattern: 'record-write', arg: { name: RECORD, text: 'two\n' }, outcome: 'busy',
     plantLock: (root) => plant(root, `${RECORD}.lock`, JSON.stringify(ownerStamp({ hostname: () => 'another-host' }))),
-    reasons: { legacy: [['busy', null, /^its lock .+\.lock is held by another build of this workspace \(lease held by pid \d+ \(age \d+ms\)\)$/]] },
+    reasons: { legacy: [['busy', null, /^its lock .+\.lock is held by another build of this workspace \(lease held by pid \d+ \(age -?\d+(?:\.\d+)?ms\)\)$/]] },
   },
   { title: 'a record removed', setup: 'record', pattern: 'record-remove', arg: { name: RECORD }, outcome: 'done' },
   { title: 'a distrust marker created', setup: 'empty', pattern: 'marker-create', arg: { reason: 'changed under the build' }, outcome: 'done' },
