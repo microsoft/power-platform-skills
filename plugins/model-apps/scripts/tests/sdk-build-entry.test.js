@@ -394,61 +394,30 @@ test('the legacy path lib/sdk-build-entry.js answers every name it had, the refu
   assert.ok(!lib.isInventoryRefusal(lookalike) && !brand.isInventoryRefusal(lookalike), 'a look-alike is not a refusal');
 });
 
-// What a command loads at start, and in what order, is what it loaded before the pair moved: the refusal brand only when a refusal is
-// marked or told (none is, here), and the publication barrier before the command states, where the writer's entry required it. Each
-// command runs in an OS process of its own, its loaded modules listed at exit (helpers/loaded-modules-preload.js), in the order Node
-// loaded them (require.cache keeps insertion order).
-test('a help, a dry run and an apply load the modules they loaded before, in the same order: no refusal brand, the barrier first', async () => {
-  const path = require('node:path');
-  const fs = require('node:fs');
-  const { spawnSync } = require('node:child_process');
-  const org = require('./helpers/route-oracle-org.js');
-  const L = require('./helpers/dashboard-lost-create.js');
-  const { appFolder } = require('./helpers/build-command-harness.js');
-  const { makeTempDir } = require('./helpers/temp-dirs.js');
-  const LIB = path.join(__dirname, '..', 'lib');
-  const preload = path.join(__dirname, 'helpers', 'loaded-modules-preload.js').split(path.sep).join('/');
-  const check = (what, list) => {
-    const keys = fs.readFileSync(list, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)).at(-1);
-    const at = (rel) => keys.indexOf(path.join(LIB, rel));
-    // The command states part is a writer part: it lives in the engine's writer folder once it has moved, in lib/build-writer
-    // before. The control and the order check follow it to wherever it is loaded from, so a later move does not turn them stale.
-    const ENGINE_WRITER = path.join(__dirname, '..', '..', 'engine', 'build', 'writer');
-    const commandStates = Math.max(at(path.join('build-writer', 'command-states.js')), keys.indexOf(path.join(ENGINE_WRITER, 'command-states.js')));
-    assert.ok(commandStates > 0, `${what}: the writer was loaded (control)`);
-    assert.equal(at('connection-inventory-refusals.js'), -1, `${what}: the refusal brand was not loaded`);
-    assert.ok(at('publication-barrier.js') > 0 && at('publication-barrier.js') < commandStates, `${what}: the barrier before the command states`);
-    // The page backend's module is loaded by every command, as it always was, even once the pages part stops requiring it and makes
-    // its backend through the composition's maker (the command itself requires it); the theme's reads are loaded by an apply only.
-    assert.ok(at('genpage-sdk.js') > 0, `${what}: the page backend's module was loaded`);
-    assert.equal(at('app-theme-reads.js') > 0, what.endsWith('apply'), `${what}: the theme's reads are loaded by an apply only`);
-  };
-  const dir = makeTempDir('entry-load-order');
-  fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify(org.spec({})));
-  const { NODE_TEST_CONTEXT, ...env } = process.env;
-  for (const [what, args] of [['help', ['--help']], ['dry run', ['--env', 'https://contoso.crm.dynamics.com', '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan']]]) {
-    const list = path.join(dir, `${what.replace(' ', '-')}.jsonl`);
-    const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'build-model-app.js'), ...args], { cwd: dir, encoding: 'utf8', env: { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS || ''} --require "${preload}"`.trim(), LOADED_MODULES_FILE: list } });
-    assert.ok(fs.existsSync(list), `${what}: ${r.stderr}`);
-    check(what, list);
-  }
-  const was = { options: process.env.NODE_OPTIONS, file: process.env.LOADED_MODULES_FILE };
-  try {
-    for (const route of L.ROUTES) {
-      const app = org.spec({});
-      const folder = appFolder(app);
-      const list = path.join(path.dirname(folder.appDir), 'loaded.jsonl');
-      process.env.NODE_OPTIONS = `${was.options || ''} --require "${preload}"`.trim();
-      process.env.LOADED_MODULES_FILE = list;
-      const orgOf = org.makeOrg();
-      const run = await L.build(route, { app, folder, orgOf });
-      assert.strictEqual(run.exit, 0, `${route}: ${run.stderr.slice(-1500)}`);
-      check(`${route} apply`, list);
-    }
-  } finally {
-    for (const [name, value] of [['NODE_OPTIONS', was.options], ['LOADED_MODULES_FILE', was.file]]) {
-      if (value === undefined) delete process.env[name]; else process.env[name] = value;
-    }
+// What a command loads at start, and in what order, is what it loaded before: every module a help, a dry run and an apply on each route
+// load (helpers/entry-load-order.js, each command in an OS process of its own) is loaded in the order the reference checkout loaded it
+// (fixtures/entry-load-order.json, recorded from that checkout by record-entry-load-order.js), counting every module both load. Two are
+// exempt, by name: the pages part and the first module it requires. The part loaded the page backend's module (lib/genpage-sdk.js)
+// itself while it was a library module; the engine's part loads no Node module, so the command loads that module just before the part
+// (lib/build-writer/steps.js), and the part, with its first require, now comes after the backend's module rather than before it. Every
+// other module keeps its place: the publication barrier before the command states and the backend's module before both, the refusal
+// brand never loaded (no refusal is marked or told here), the theme's reads by an apply only.
+test('a help, a dry run and an apply load every module they loaded before, in the same order', async () => {
+  const { loadOrders, sharedOrder } = require('./helpers/entry-load-order.js');
+  const reference = require('./fixtures/entry-load-order.json');
+  const MOVED_WITH_THE_PAGES_PART = new Set(['writer/pages.js', 'engine/support/left-on-disk.js']);
+  const orders = await loadOrders();
+  assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
+  for (const [what, names] of Object.entries(orders)) {
+    const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name));
+    const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
+    assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);
+    const at = (name) => names.indexOf(name);
+    assert.ok(at('writer/command-states.js') > 0, `${what}: the writer was loaded (control)`);
+    assert.equal(at('scripts/lib/connection-inventory-refusals.js'), -1, `${what}: the refusal brand was not loaded`);
+    assert.ok(at('scripts/lib/genpage-sdk.js') > 0 && at('scripts/lib/genpage-sdk.js') < at('scripts/lib/publication-barrier.js'), `${what}: the page backend's module before the barrier`);
+    assert.ok(at('scripts/lib/publication-barrier.js') < at('scripts/lib/command-state-run.js'), `${what}: the barrier before the command states`);
+    assert.equal(at('scripts/lib/app-theme-reads.js') > 0, what.endsWith('apply'), `${what}: the theme's reads are loaded by an apply only`);
   }
 });
 // The makers of an attempt's defaults are read once per entry, as its ports are: the ambient entry at its first call, an engine pair at

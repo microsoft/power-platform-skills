@@ -22,6 +22,11 @@ const { businessProcessFlowsPhase } = require('./business-process-flows.js');
 const { commandsPhase } = require('../../../engine/build/writer/commands.js');
 const { dashboardsPhase } = require('./dashboards.js');
 const { appShellPhase } = require('../../../engine/build/writer/app-shell.js');
+// Required for its place in the load order only: the page backend's module (lib/genpage-sdk.js, whose makeGenpageSdk is the
+// composition's genpageSdk maker: lib/sdk-build.js nodeWriterDefaults) was loaded by the pages part while that part was a library
+// module. The engine's pages part loads no Node module, so the command loads it here, as the pages part is loaded, and keeps the order
+// it loaded its modules in before (sdk-build-entry.test.js). When this file moves to the engine, this line moves to lib/sdk-build.js.
+require('../genpage-sdk.js');
 const { pagesPhase } = require('../../../engine/build/writer/pages.js');
 const { appHeaderNavigationRefreshPhase, appNewLookPhase } = require('../../../engine/build/writer/app-settings.js');
 const { aiFeaturesPhase } = require('../../../engine/build/writer/ai-features.js');
