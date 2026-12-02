@@ -40,3 +40,47 @@ test('the shared-form-cells note counts its budget in UTF-8 bytes exactly as rec
   const { renderFormCaptionSharing } = require('../../engine/managed/form-caption-sharing.js');
   assert.deepStrictEqual(V.captionSharingAnswers(renderFormCaptionSharing), GOLDEN.captionSharing);
 });
+
+// The same scenarios on the engine modules alone, bundled and run in a strict realm laid out as the hosting worker's V8 (no Node
+// built-in, no Buffer, no TextEncoder): every answer must be the recorded one, and nothing may reach outside the realm. The bundle
+// refuses a module that requires a Node built-in, so this is also the proof that each of them loads without one. Compared as JSON,
+// since the realm's objects carry the realm's own prototypes.
+test('the same answers, from the engine modules alone in a bare-V8 realm, are exactly as recorded and touch nothing outside it', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const hosted = createHostedRealm({
+    entries: {
+      facts: 'managed/binding-facts.js',
+      publish: 'managed/publish-answer.js',
+      bound: 'managed/bound-runner.js',
+      port: 'managed/workflow-port-bind.js',
+      sharing: 'managed/form-caption-sharing.js',
+    },
+    helpers: { vectors: 'binding-facts-vectors.js', hosted: 'binding-facts-hosted.js' },
+  });
+  const answers = JSON.parse(JSON.stringify(await hosted.helpers.hosted.hostedAnswers()));
+  assert.deepStrictEqual(answers, GOLDEN);
+  assert.deepStrictEqual(hosted.trespass(), []);
+});
+
+// The library paths hand on the engine's own objects, so a caller of either gets the same function; only the declaration check
+// differs, as the library binds it to the process's output redaction.
+test('each library path re-exports the engine module\'s own objects', () => {
+  const pairs = [
+    ['../lib/managed-bindings.js', '../../engine/managed/binding-facts.js'],
+    ['../lib/managed-feature-contract.js', '../../engine/managed/publish-answer.js'],
+    ['../lib/dashboard-recovery-workspace.js', '../../engine/managed/bound-runner.js'],
+    ['../lib/workflow-drive.js', '../../engine/managed/workflow-port-bind.js'],
+  ];
+  let checked = 0;
+  for (const [lib, engine] of pairs) {
+    const L = require(lib);
+    const E = require(engine);
+    for (const name of Object.keys(L).filter((k) => k in E)) {
+      assert.ok(L[name] === E[name], `${lib} ${name} is not ${engine}'s own`);
+      checked += 1;
+    }
+  }
+  // managed-bindings 17, managed-feature-contract 1, dashboard-recovery-workspace 1, workflow-drive 2: an empty scan proves nothing.
+  assert.strictEqual(checked, 21);
+  assert.strictEqual(typeof require('../lib/managed-bindings.js').checkDeclaration, 'function');
+});
