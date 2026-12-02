@@ -12,7 +12,7 @@ const { captionSharingNoteOf, attachFormCaptionSharing } = require('../../../eng
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
 const { BuildHalt, isDeclaredBpfOn, isDeclaredRuleOn } = require('../../../engine/build/writer/common.js');
-const { openBuildBindingGroups } = require('./binding-groups.js');
+const { createBindingGroupOpeners } = require('../writer/binding-groups.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
@@ -191,8 +191,8 @@ function setupFeatureState(run) {
   const sol = spec.solution;
   run.sol = sol;
   // The managed binding store: the handle the CLI opened (opts.bindingGroups) is reused, never a second writer; a direct call opens
-  // its own (openBuildBindingGroups).
-  const bindingGroups = opts.bindingGroups || openBuildBindingGroups(spec, { ...opts, barrier: owed.barrier, ports: run.ports });
+  // its own (openBuildBindingGroups), over the writer's binding store (stores.managedBindings) and url port.
+  const bindingGroups = opts.bindingGroups || createBindingGroupOpeners(run.ports).openBuildBindingGroups(spec, { ...opts, barrier: owed.barrier, ports: run.ports });
   run.bindingGroups = bindingGroups;
   // The client's workflow effect gate (the engine lease's workflow port, which binds only the store its owner latched; the test
   // seam's old host hands lib/deferred-workflow-gate.js) is bound to this store when the spec declares one, or the store already holds a workflow effect: an earlier run's
