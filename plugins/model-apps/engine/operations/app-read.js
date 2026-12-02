@@ -27,7 +27,7 @@ const { priorSnapshotReaders, priorPinnedLanguageCode, reportWithheld, PRIOR_SPE
 const { preserveAuthoredLanguageCodeFrom } = require('../read/prior-spec.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { readNavigationLanguage, navigationLanguageRefusal } = lazyFunctions(() => require('../read/navigation-language.js'));
 const { resolveAppId, displayNameResolved } = lazyFunctions(() => require('../read/app-identity.js'));
-const { genpageReadView } = require('../read/genpage-view.js');
+const { genpageReadView } = lazyFunctions(() => require('../read/genpage-view.js'));
 const { readModelApp } = lazyFunctions(() => require('../read/model-app.js'));
 const { stagingPageSink } = lazyFunctions(() => require('../read/page-tree.js'));
 const { failureOutcome } = require('../read/staging-publish.js');

@@ -48,6 +48,7 @@ const IMPLEMENTATIONS = Object.freeze({
   'app.read': () => {
     require('../read/navigation-language.js');
     require('../read/app-identity.js');
+    require('../read/genpage-view.js');
     require('../read/model-app.js');
     require('../read/page-tree.js');
     require('../read/omissions-report.js');
@@ -84,8 +85,11 @@ const IMPLEMENTATIONS = Object.freeze({
   'table.lookupMetadata': () => {},
   'app.commandStates': () => {
     require('../features/commands/command-state-transport.js');
+    require('../features/commands/command-list.js');
   },
-  'connector.describe': () => {},
+  'connector.describe': () => {
+    require('../features/app/connector-request.js');
+  },
   'connection.list': () => {
     require('../features/app/connection-list.js');
   },
@@ -110,7 +114,9 @@ const IMPLEMENTATIONS = Object.freeze({
   'promotion.plan': () => {
     require('../read/promotion-plan.js');
   },
-  'solution.addPage': () => {},
+  'solution.addPage': () => {
+    require('../features/pages/solution.js');
+  },
   'dataverse.request': () => {},
 });
 module.exports = { OPERATIONS, IMPLEMENTATIONS };

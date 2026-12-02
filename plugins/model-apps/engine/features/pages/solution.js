@@ -16,10 +16,9 @@
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/addsolutioncomponent
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/solutioncomponent
 const { odataLit } = require('../../contract/odata.js');
-
-const UXAGENTPROJECT_LOGICAL_NAME = 'uxagentproject';
-// AddRequiredComponents for a page: true, so its file rows come with it (above).
-const PAGE_ADD_REQUIRED_COMPONENTS = true;
+// The table a page is a row of, and AddRequiredComponents for a page: true, so its file rows come with it (above). Defined in the
+// data-only contract/operation-inputs.js, which solution.addPage's descriptor reads without evaluating this module.
+const { UXAGENTPROJECT_LOGICAL_NAME, PAGE_ADD_REQUIRED_COMPONENTS } = require('../../contract/operation-inputs.js');
 
 // The metadata read that answers a table's component type, below the API root (no leading slash: `dataverseRequest` takes it so).
 function componentTypePath(logicalName) {

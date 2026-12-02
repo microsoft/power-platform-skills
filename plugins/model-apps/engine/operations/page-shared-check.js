@@ -8,7 +8,7 @@
 const { R } = require('../contract/result-schema.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { checkPageShared } = lazyFunctions(() => require('../features/app/page-shared-check.js'));
 // The id rule the command line holds its flags to: a hosted caller's ids are held to the same one before anything is read.
-const { GUID_RE } = require('../read/genpage-view.js');
+const { GUID_RE } = require('../contract/operation-inputs.js');
 
 module.exports = {
   id: 'page.sharedCheck',

@@ -160,18 +160,13 @@ const { tokenize, resolveRelative } = require('./helpers/architecture.js');
 // and these modules, each pinned with what the descriptor reads from it at creation or on admission. A new entry is a decision: the
 // module is then loaded by every command line that constructs the engine.
 const DESCRIPTOR_IMPORTS = Object.freeze({
-  'engine/features/commands/command-list.js': 'app.commandStates: BARS names the bars in the input and result schemas (listCommands, its run, comes with it)',
   'engine/managed/app-components.js': 'app.commandStates: TABLE_NAME checks the entity on admission (the build loads the module anyway)',
   'engine/read/prior-snapshot.js': 'app.read: PRIOR_SPEC_PATH names the file in the result schema',
   'engine/read/prior-spec.js': 'app.read: loaded with the engine core anyway',
-  'engine/read/genpage-view.js': 'app.read and page.sharedCheck: GUID_RE checks page and app ids on admission',
   'engine/read/staging-publish.js': 'app.read: failureOutcome names the outcome of a refusal answered before the run',
   'engine/support/utf8.js': 'app.read and spec.writeDoc: loaded with the engine core anyway',
-  'engine/features/app/connector-request.js': 'connector.describe: FORMS, SOURCES, CONNECTION_ID and plainValue check the input on admission and name the result',
   'engine/support/token-scrub.js': 'dataverse.request: the token marker and the scrub every answer goes through',
   'engine/support/readonly-operations.js': 'promotion.plan: publicError shapes the refusal of an unreadable input',
-  'engine/features/pages/solution.js': 'solution.addPage: the page component names and paths its request is built from',
-  'engine/features/tables/lookup-tables.js': 'table.lookupMetadata: TABLE_LOGICAL_NAME checks the input on admission',
 });
 const descriptorMayLoad = (target) => target.startsWith('engine/contract/') || target === 'engine/support/lazy-functions.js'
   || target.startsWith('engine/operations/') || Object.prototype.hasOwnProperty.call(DESCRIPTOR_IMPORTS, target);
@@ -221,48 +216,202 @@ test('an operation file requires at its top only what its descriptor reads', () 
   }
 });
 
-// The modules a process loaded: created the engine, or ran `modelapps.js --describe` (what a host reads to learn the operations).
-const LOADED = `const path = require('node:path'); const PLUGIN = ${JSON.stringify(PLUGIN)};
-const loaded = () => Object.keys(require.cache).filter((f) => f.startsWith(PLUGIN + path.sep)).map((f) => path.relative(PLUGIN, f).split(path.sep).join('/'));`;
-function loadedBy(script) {
-  const r = spawnSync(process.execPath, ['-e', `${LOADED}\n${script}`], {
-    cwd: PLUGIN, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '', POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
-  });
-  assert.equal(r.status, 0, r.stderr);
-  return JSON.parse(r.stdout.slice(r.stdout.lastIndexOf('\n', r.stdout.length - 2) + 1));
+// ---------------------------------------------------------------------------------------------------------------------------------
+// What Node actually evaluates when the engine is created and when `modelapps.js --describe` runs (what a host reads to learn the
+// operations), compared with each operation's RUN-BODY closure read from the operation's own source. A run root is a module the
+// body of `run` reaches: a require made inside a function, or a top-level import one of whose bindings `run` uses, directly or
+// through a top-level helper of the file. A module that both the descriptor and `run` read (BARS and listCommands from one file)
+// is a run root: the descriptor's constant must then move to a data-only module. Nothing here reads the generated list, and the
+// modules creation loads are not subtracted from a closure: a run-only module that creation loads is the failure.
+
+// Every top-level statement of an operation file, the names it declares, and the names `run` and the descriptor reach.
+function runRoots(file) {
+  const tokens = tokenize(fs.readFileSync(file, 'utf8'));
+  const isPunct = (t, v) => t && t.type === 'punct' && t.value === v;
+  const closeOf = (open) => {
+    let k = open + 1;
+    while (k < tokens.length && !(tokens[k].type === 'punct' && ')]}'.includes(tokens[k].value) && tokens[k].depth === tokens[open].depth)) k++;
+    return k;
+  };
+  const runAt = tokens.findIndex((t, k) => t.type === 'name' && t.value === 'run' && t.depth === 1 && isPunct(tokens[k + 1], '('));
+  assert.ok(runAt > 0, `${rel(file)} has no run method`);
+  const bodyOpen = closeOf(runAt + 1) + 1;
+  assert.ok(isPunct(tokens[bodyOpen], '{'), `${rel(file)}: run's body is not where it was looked for`);
+  const run = [bodyOpen, closeOf(bodyOpen)];
+  const inRun = (k) => k > run[0] && k < run[1];
+  // A name read in [from, to): an identifier not after a dot.
+  const refs = (from, to) => {
+    const out = new Set();
+    for (let k = from; k < to; k++) if (tokens[k].type === 'name' && !isPunct(tokens[k - 1], '.') && !inRun(k)) out.add(tokens[k].value);
+    return out;
+  };
+  const isRequire = (k) => tokens[k].type === 'name' && tokens[k].value === 'require' && isPunct(tokens[k + 1], '(')
+    && tokens[k + 2] && tokens[k + 2].type === 'string' && tokens[k + 2].value.startsWith('.');
+  const targetAt = (k) => rel(resolveRelative(file, tokens[k + 2].value));
+  // Split the top level into statements: a depth-0 `;`, or the `}` that closes a function declaration.
+  const statements = [];
+  let start = 0;
+  for (let k = 0; k < tokens.length; k++) {
+    const t = tokens[k];
+    if (t.depth !== 0 || t.type !== 'punct') continue;
+    const declaration = ['function', 'async', 'class'].includes(tokens[start] && tokens[start].value);
+    if (t.value === ';' || (t.value === '}' && declaration && !isPunct(tokens[k + 1], ';') && !isPunct(tokens[k + 1], ')'))) {
+      statements.push([start, k + 1]); start = k + 1;
+    }
+  }
+  if (start < tokens.length) statements.push([start, tokens.length]);
+  const imports = new Map(); // local name -> required module, for a top-level `const <names> = require('./x')...`
+  const helpers = new Map(); // local name -> [from, to) of what it is bound to
+  const lazy = []; // a require made inside a function: always a run root
+  const descriptorRanges = [];
+  for (const [from, to] of statements) {
+    const head = tokens[from];
+    const requires = [];
+    for (let k = from; k < to; k++) if (isRequire(k)) requires.push(k);
+    const inFunction = (k) => tokens.slice(from, k).some((x, i, all) => (x.value === '=' && all[i + 1] && all[i + 1].value === '>')
+      || (x.type === 'name' && x.value === 'function'));
+    for (const k of requires) if (inFunction(k) || inRun(k)) lazy.push({ target: targetAt(k), line: tokens[k].line });
+    if (head && head.type === 'name' && ['const', 'let', 'var'].includes(head.value)) {
+      const eq = tokens.findIndex((t, k) => k > from && k < to && t.depth === 0 && isPunct(t, '='));
+      const names = [];
+      for (let k = from + 1; k < eq; k++) {
+        if (tokens[k].type === 'name' && !isPunct(tokens[k + 1], ':')) names.push(tokens[k].value);
+      }
+      const topRequire = requires.find((k) => !inFunction(k));
+      for (const name of names) {
+        if (topRequire !== undefined) imports.set(name, { target: targetAt(topRequire), line: tokens[topRequire].line });
+        else helpers.set(name, [eq + 1, to]);
+      }
+      for (const k of requires) if (!inFunction(k) && k !== topRequire) descriptorRanges.push([k, k + 3]);
+    } else if (head && (head.value === 'function' || head.value === 'async')) {
+      const name = tokens.slice(from, to).find((t, i, all) => i > 0 && all[i - 1].value === 'function' && t.type === 'name');
+      if (name) helpers.set(name.value, [from, to]);
+    } else {
+      descriptorRanges.push([from, to]);
+    }
+  }
+  const reach = (seed) => {
+    const seen = new Set(seed);
+    const work = [...seed];
+    while (work.length) {
+      const name = work.pop();
+      if (!helpers.has(name)) continue;
+      for (const next of refs(...helpers.get(name))) if (!seen.has(next)) { seen.add(next); work.push(next); }
+    }
+    return seen;
+  };
+  const runReach = new Set();
+  for (let k = run[0] + 1; k < run[1]; k++) if (tokens[k].type === 'name' && !isPunct(tokens[k - 1], '.')) runReach.add(tokens[k].value);
+  const fromRun = reach(runReach);
+  const fromDescriptor = reach(descriptorRanges.flatMap(([from, to]) => [...refs(from, to)]));
+  const roots = new Map();
+  const add = (target, line, how) => { if (!roots.has(target)) roots.set(target, { target, line, how }); };
+  for (const { target, line } of lazy) add(target, line, 'required inside a function');
+  const runNames = new Map(); // module -> the names imported from it that run uses
+  for (const [name, { target, line }] of imports) {
+    if (fromRun.has(name)) runNames.set(target, { line, names: [...(runNames.get(target) || { names: [] }).names, name] });
+  }
+  for (const [target, { line, names }] of runNames) add(target, line, `imported at the top for ${names.join(', ')}, which run uses`);
+  const descriptorOnly = new Set();
+  for (const [name, { target }] of imports) if (fromDescriptor.has(name) && !roots.has(target)) descriptorOnly.add(target);
+  return { file: rel(file), roots: [...roots.values()], descriptorOnly: [...descriptorOnly] };
 }
 
-test('creating the engine and --describe load no module of any operation\'s implementation, as read from the operation files', async () => {
-  const created = new Set(loadedBy(`require(path.join(PLUGIN, 'scripts', 'host', 'engine-node-core.js')).createNodeEngine({ env: {} });
-    process.stdout.write('\\n' + JSON.stringify(loaded()));`));
-  const described = new Set(loadedBy(`require(path.join(PLUGIN, 'scripts', 'modelapps.js')).main(['--describe'])
-    .then(() => process.stdout.write('\\n' + JSON.stringify(loaded())));`));
-  const operations = operationRequires().filter(({ lazy }) => lazy.length);
-  assert.ok(operations.length >= 12, `only ${operations.length} operations load anything lazily`);
-  // Each operation's implementation closure, measured: the modules a process that has created the engine loads when it requires
-  // what the operation's file requires inside its functions. None of them may be loaded by creating the engine or by --describe,
-  // except data (engine/contract/), which every layer shares and a descriptor may load itself.
+function operationFiles() {
+  return fs.readdirSync(OPERATIONS_DIR).filter((n) => n.endsWith('.js') && n !== 'index.js' && n !== 'registry.js').sort()
+    .map((n) => path.join(OPERATIONS_DIR, n));
+}
+
+// The module graph a process evaluated: every plugin module in require.cache with the plugin modules it required (Node records an
+// edge for a require that found its module already cached too, so the graph has every edge, not only first loads).
+const GRAPH = `const path = require('node:path'); const PLUGIN = ${JSON.stringify(PLUGIN)};
+const inPlugin = (f) => f.startsWith(PLUGIN + path.sep); const rel = (f) => path.relative(PLUGIN, f).split(path.sep).join('/');
+const graph = () => Object.fromEntries(Object.entries(require.cache).filter(([f]) => inPlugin(f))
+  .map(([f, m]) => [rel(f), m.children.map((c) => c.filename).filter(inPlugin).map(rel)]));`;
+function spawnJson(script, env = {}) {
   const { spawn } = require('node:child_process');
-  const closureOf = ({ lazy }) => new Promise((resolve, reject) => {
-    const script = `${LOADED}
-      require(path.join(PLUGIN, 'scripts', 'host', 'engine-node-core.js')).createNodeEngine({ env: {} });
-      const before = new Set(loaded());
-      for (const target of ${JSON.stringify(lazy.map(({ target }) => target))}) require(path.join(PLUGIN, target));
-      process.stdout.write(JSON.stringify(loaded().filter((f) => !before.has(f))));`;
-    const c = spawn(process.execPath, ['-e', script], { cwd: PLUGIN, env: { ...process.env, NODE_OPTIONS: '', POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } });
+  return new Promise((resolve, reject) => {
+    const c = spawn(process.execPath, ['-e', `${GRAPH}\n${script}`], {
+      cwd: PLUGIN, env: { ...process.env, NODE_OPTIONS: '', POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', ...env },
+    });
     let out = ''; let err = '';
     c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { err += d; });
     c.on('error', reject);
-    c.on('close', (code) => (code === 0 ? resolve(JSON.parse(out)) : reject(new Error(err))));
+    c.on('close', (code) => {
+      if (code !== 0) return reject(new Error(`exit ${code}: ${err}`));
+      try { return resolve(JSON.parse(out.slice(out.lastIndexOf('\n', out.length - 2) + 1))); } catch (e) { return reject(new Error(`${e.message}: ${out}`)); }
+    });
   });
+}
+const TRACES = {
+  'creating the engine': { root: 'scripts/host/engine-node-core.js', script: `require(path.join(PLUGIN, 'scripts', 'host', 'engine-node-core.js')).createNodeEngine({ env: {} });
+    process.stdout.write('\\n' + JSON.stringify(graph()));` },
+  'modelapps.js --describe': { root: 'scripts/modelapps.js', script: `require(path.join(PLUGIN, 'scripts', 'modelapps.js')).main(['--describe'])
+    .then(() => process.stdout.write('\\n' + JSON.stringify(graph())));` },
+};
+const isOperationFile = (m) => /^engine\/operations\/[^/]+\.js$/.test(m) && !['engine/operations/index.js', 'engine/operations/registry.js'].includes(m);
+
+test('creating the engine and --describe evaluate no module of an operation\'s run-body closure, read from the operation sources', async () => {
+  const operations = operationFiles().map(runRoots);
+  assert.equal(operations.length, 25, `${operations.length} operation files were read`);
+  for (const { file, roots } of operations) assert.ok(roots.length, `${file}: no module of its run body was found, so the reading of its source is broken`);
+  // The run-body closure of each operation: every plugin module a fresh process evaluates when it requires the operation's run
+  // roots, nothing subtracted.
   const closures = [];
-  for (let i = 0; i < operations.length; i += 8) closures.push(...await Promise.all(operations.slice(i, i + 8).map(closureOf)));
-  operations.forEach(({ file, lazy }, i) => {
-    for (const { target, line } of lazy) {
-      assert.ok(!created.has(target), `${target} (${file}:${line}, required on the operation's run) is loaded when the engine is created`);
+  for (let i = 0; i < operations.length; i += 8) {
+    closures.push(...await Promise.all(operations.slice(i, i + 8).map(({ roots }) => spawnJson(`
+      for (const target of ${JSON.stringify(roots.map(({ target }) => target))}) require(path.join(PLUGIN, target));
+      process.stdout.write('\\n' + JSON.stringify(Object.keys(graph())));`))));
+  }
+  const descriptorOnly = new Set(operations.flatMap(({ descriptorOnly: d }) => d));
+  const problems = [];
+  for (const [what, { root, script }] of Object.entries(TRACES)) {
+    const graph = await spawnJson(script);
+    // What may be evaluated: what the entry and the engine core reach without going through an operation file, the operation files
+    // themselves, and what a descriptor reads (its data-only imports and what they require). An operation file's edge to a run root
+    // is not followed: whatever only such an edge reaches is evaluated for a run that has not happened.
+    const allowed = new Set();
+    const work = [root];
+    while (work.length) {
+      const m = work.pop();
+      if (allowed.has(m)) continue;
+      allowed.add(m);
+      for (const next of graph[m] || []) {
+        if (isOperationFile(m) && !isOperationFile(next) && !descriptorOnly.has(next) && !next.startsWith('engine/contract/')
+          && next !== 'engine/support/lazy-functions.js') continue;
+        work.push(next);
+      }
     }
-    for (const module of [...closures[i], ...lazy.map(({ target }) => target)].filter((m) => !m.startsWith('engine/contract/'))) {
-      assert.ok(!described.has(module), `${module}, part of ${file}'s implementation, is loaded by modelapps.js --describe`);
-    }
-  });
+    const evaluated = Object.keys(graph);
+    for (const m of evaluated) assert.ok(allowed.has(m) || evaluated.some((p) => graph[p].includes(m)), `${m} was evaluated by no module (${what})`);
+    operations.forEach(({ file, roots }, i) => {
+      for (const { target, line, how } of roots) {
+        if (graph[target] && !allowed.has(target)) problems.push(`${what} evaluates ${target} (${file}:${line}: ${how})`);
+      }
+      for (const m of closures[i]) {
+        if (graph[m] && !allowed.has(m) && !roots.some(({ target }) => target === m)) {
+          problems.push(`${what} evaluates ${m}, part of ${file}'s run-body closure and reached only through a run root`);
+        }
+      }
+    });
+  }
+  assert.deepEqual(problems, [], 'A module only an operation\'s run needs is evaluated before any run. Move what the descriptor reads to a '
+    + 'data-only module under engine/contract/ and require the rest through lazyFunctions(() => require(...)) '
+    + '(engine/support/lazy-functions.js); then run node scripts/tests/helpers/operations-catalog.js --write.');
+});
+
+test('a run-only module that cannot load fails neither the engine\'s creation nor --describe', async () => {
+  // The listing's environment reader is reached only through app.commandStates' run: a damaged copy must not stop a host from
+  // creating the engine or listing the operations.
+  const plant = path.join(PLUGIN, 'engine', 'features', 'commands', 'command-state-read.js');
+  const planted = `const Module = require('node:module'); const realLoad = Module._load;
+    Module._load = function (request, parent, isMain) {
+      if (Module._resolveFilename(request, parent, isMain) === ${JSON.stringify(plant)}) throw new Error('planted load failure');
+      return realLoad.apply(this, arguments);
+    };`;
+  for (const [what, { script }] of Object.entries(TRACES)) {
+    const graph = await spawnJson(`${planted}\n${script}`);
+    assert.ok(!graph['engine/features/commands/command-state-read.js'], `${what} evaluated the listing's reader`);
+    assert.ok(!graph['engine/features/commands/command-list.js'], `${what} evaluated the listing`);
+  }
 });
