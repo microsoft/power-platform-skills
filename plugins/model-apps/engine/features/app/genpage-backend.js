@@ -110,8 +110,8 @@ function createGenpageBackend(host) {
   const codeOf = (error) => (error && typeof error.code === 'string' && error.code ? { code: error.code } : {});
 
   // The typed SdkErrors a page push raises BEFORE it sends a write request — the only errors that PROVE a failed send wrote nothing. Read in the
-  // vendored SDK (src/MakerSdk.ts `prepareArtifactUnlocked`, src/api/GenPageApi.ts `create`/`update` ahead of their change set,
-  // src/adapters/GenPageAdapter.ts `toApiPayload`, src/adapters/genPageCompiler.ts):
+  // vendored SDK bundle (scripts/vendor/cds-maker-sdk.v2.core.cjs: `prepareArtifactUnlocked`, the page API's `create` / `update` ahead of their
+  // change set, the page adapter's `toApiPayload` and its compile step):
   //   VALIDATION_ERROR                  the page failed the adapter's checks or its compile: a syntax error, a data source that does not
   //                                     resolve, a module that does not satisfy the page contract
   //   GENPAGE_COMPILER_UNAVAILABLE / _VERSION / _INVALID, GENPAGE_RUNTIME_TYPES_INVALID
