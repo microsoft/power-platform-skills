@@ -104,14 +104,56 @@ function createMemoryManagedStore({ name = 'store' } = {}) {
       note('snapshot');
       return { units: () => units };
     },
-    // Seeds a committed group as an earlier run left it (a scenario's starting state); not a store call.
-    seed(family, key, committed) { slot(family, key).committed = clone(committed); },
+    // Seeds a committed group as an earlier run left it (a scenario's starting state), with its workflow effects; not a store call.
+    seed(family, key, committed, effects) { const g = slot(family, key); g.committed = clone(committed); if (effects) g.effects = clone(effects); },
+    // The publication members publishManagedScope and confirmUncertainPublication call: the dispatch journal, its outcome, the
+    // confirmation, each moving the committed publications it names as the real store does (dispatching → unconfirmed or
+    // confirmed; a definite no-start back to owed), traced with what decides them.
+    markPublishDispatch({ groups: covered, carried, scope, token }) {
+      for (const { family, key } of [...covered, ...carried]) {
+        const pub = slot(family, key).committed.publication;
+        if (covered.some((c) => c.family === family && c.key === key)) Object.assign(pub, { state: 'dispatching', dispatchToken: token });
+        else pub.carried = { token };
+      }
+      note('markPublishDispatch', { covered: covered.map((g) => g.key), carried: carried.map((g) => [g.key, g.publishedSha256, g.savedSha256]), scope: scope.table || scope.id, token });
+    },
+    notePublishOutcome({ token, outcome }) {
+      for (const g of groups.values()) {
+        const pub = g.committed && g.committed.publication;
+        if (!pub || pub.dispatchToken !== token) continue;
+        if (outcome === 'unconfirmed') pub.state = 'unconfirmed';
+        if (outcome === 'definite-no-start') Object.assign(pub, { state: 'owed', dispatchToken: null });
+      }
+      note('notePublishOutcome', { token, outcome });
+    },
+    confirmPublished({ groups: proofs, token, answered }) {
+      for (const p of proofs) Object.assign(slot(p.family, p.key).committed.publication, { state: 'confirmed', publishedSha256: p.publishedSha256 });
+      note('confirmPublished', { groups: proofs.map((p) => [p.key, p.publishedSha256, p.generation === undefined ? null : p.generation]), token, answered: answered === true });
+    },
+    // A workflow effect is recorded once per row and kind; one seeded `fulfilled` is answered as it is.
+    recordWorkflowEffect(effect) {
+      const g = slot(effect.family, effect.key);
+      let record = g.effects.find((e) => e.rowId === effect.rowId && e.effect === effect.effect);
+      if (!record) {
+        record = { ...clone(effect), state: 'dispatching', dispatchToken: `effect-dispatch-${g.effects.length + 1}` };
+        g.effects.push(record);
+      }
+      note('recordWorkflowEffect', { rowId: effect.rowId, effect: effect.effect, state: record.state });
+      return clone(record);
+    },
     // The publication barrier's members the contract calls, traced the same way.
     registerKnown(scopes, ids) { note('registerKnown', { scopes: scopes.length, ids }); },
     hold(token, scopes, ids, why) { note('hold', { token, ids, why }); },
     release(token) { note('release', { token }); },
     quarantine(scopes, ids, why) { note('quarantine', { ids, why }); },
     blockScope(scope, why) { note('blockScope', { scope, why }); },
+    allowScope(scope, path) { note('allowScope', { scope, path }); return true; },
+    // The barrier's permit for one publish: its dispatch is journaled (onDispatch) before the publish runs, as at the send.
+    async withSendPermit(permit, publish) {
+      note('withSendPermit', { token: permit.token });
+      permit.onDispatch();
+      return publish();
+    },
   };
   return store;
 }

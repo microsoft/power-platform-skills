@@ -94,6 +94,24 @@ test('a plain Uint8Array body is read as its bytes, the same on Node and in a ba
   assert.deepStrictEqual(hosted.trespass(), []);
 });
 
+// The publication of a scope (sent and read back after one settle wait, already live, lost answer, not started), the read-only
+// confirmation of an uncertain publication (a failed read, then a proving one under `once`), the settle wait itself and the
+// workflow effect write (refused by the edit switch, already fulfilled, the lease port, the view, a lease without the port),
+// pinned as the unchanged library answered them (the `coverage` record): Node and the engine's own instance in a bare-V8 realm,
+// over the hosted clock, must answer every read, journal, confirmation, block and request exactly as recorded.
+test('a scope publish, an uncertain publication\'s confirmation, the settle wait and a workflow effect write answer exactly as recorded, on Node and in a bare-V8 realm', async () => {
+  const node = JSON.parse(JSON.stringify({
+    publication: await V.publicationAnswers(require('../lib/managed-feature-contract.js'), async () => {}),
+    workflowEffect: await V.workflowEffectAnswers(require('../lib/managed-feature-contract.js')),
+  }));
+  assert.deepStrictEqual(node, GOLDEN.coverage);
+  const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
+  const { hosted, copy } = hostedRealm();
+  const bare = JSON.parse(JSON.stringify(await copy.toHost(hosted.helpers.hosted.hostedCoverage)((text) => nodeUrlFacts(text))));
+  assert.deepStrictEqual(bare, GOLDEN.coverage);
+  assert.deepStrictEqual(hosted.trespass(), []);
+});
+
 // The library binding hands on the engine's own pure members, so a caller of either gets the same function or value.
 test('the library contract re-exports the engine module\'s pure members as they are', () => {
   const lib = require('../lib/managed-feature-contract.js');

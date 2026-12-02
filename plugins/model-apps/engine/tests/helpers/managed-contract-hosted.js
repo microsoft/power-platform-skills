@@ -32,8 +32,7 @@ const noAmbientReceipts = () => ({
   },
 });
 
-function hostedContract(parse) {
-  const clock = createHostedClock();
+function hostedContract(parse, clock = createHostedClock()) {
   const entropy = createHostedEntropy();
   const absolutePathname = (text) => {
     const facts = parse(String(text));
@@ -76,4 +75,12 @@ async function hostedAnswers(parse) {
 // The plain-Uint8Array receipt and answers (V.bytesAnswers) on this host, to be compared with Node's.
 const hostedBytes = (parse) => V.bytesAnswers(hostedContract(parse));
 
-module.exports = { hostedAnswers, hostedBytes };
+// The publication, confirmation, settle wait and workflow effect scenarios (V.publicationAnswers, V.workflowEffectAnswers) on this
+// host: the wait with no sleep of the caller's is the hosted clock's timer, so the scenario moves that clock past it.
+async function hostedCoverage(parse) {
+  const clock = createHostedClock();
+  const M = hostedContract(parse, clock);
+  return { publication: await V.publicationAnswers(M, (ms) => clock.advance(ms)), workflowEffect: await V.workflowEffectAnswers(M) };
+}
+
+module.exports = { hostedAnswers, hostedBytes, hostedCoverage };

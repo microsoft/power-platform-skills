@@ -13,12 +13,14 @@
 //   twoFeatures     two managed features of one run over one observer, concurrently: a sibling's send counts on both windows;
 //   secondAttempt   a second run of a committed feature in the same process: a no-op plan, then an edit committed over it;
 //   receiptView     a dashboard create receipt over a run's view: the receipt's dispatch and answer, and a lost answer.
+// Beside them (publicationAnswers, workflowEffectAnswers): a scope publish read back after a settle wait, already live, with a lost
+// answer then confirmed read-only, and not started; the settle wait; and the workflow effect write on each of its routes.
 // Plain JavaScript with no host API; every input is made here, in the realm the scenarios run in.
 const { createMemoryManagedStore } = require('./memory-managed-store.js');
 const { sha256Hex } = require('../../support/sha256.js');
 const { encodeUtf8 } = require('../../support/utf8.js');
 const { canonicalJson } = require('../../contract/declared-reconcile.js');
-const { transferRequestScope } = require('../../context/request-scope.js');
+const { transferRequestScope, facetOf } = require('../../context/request-scope.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';
 const FORMS = `${ORG}/api/data/v9.2/systemforms`;
@@ -215,6 +217,105 @@ async function bytesAnswers(M) {
   };
 }
 
+// The publication of a scope and the confirmation of an uncertain one (publishManagedScope, confirmUncertainPublication), and the
+// wait between read-backs (settleSleep), over a seeded store: what each reads, journals and confirms, how each settles, every
+// layer read and every wait. `advance(ms)` moves the host's clock (Node's timers run by themselves: a no-op there).
+const OWED = (desired) => ({ generation: 1, root: { kind: 'form', key: 'account/main', id: MAIN }, records: [], publication: { scope: ACCOUNT, state: 'owed', desiredSha256: desired, dispatchToken: null } });
+async function outcomeOf(p) {
+  try {
+    return { value: await p };
+  } catch (e) {
+    return { threw: e.code || e.name, sent: e.sent === undefined ? null : e.sent, dispatchToken: e.dispatchToken === undefined ? null : e.dispatchToken, cause: e.cause ? (e.cause.code || e.cause.name) : null };
+  }
+}
+function publicationWorld(answers) {
+  const store = createMemoryManagedStore();
+  store.seed('form', 'account/main', OWED(H('d')));
+  const reads = [];
+  const client = { get: async (url) => { reads.push(`client.get ${url}`); return { statusCode: 599, headers: {}, body: '' }; } };
+  const readers = {
+    form: async (c, group) => {
+      const a = answers.shift();
+      reads.push(`read form ${group.root.id} ${a && a.throws ? 'throws' : a ? `${a.savedSha256.slice(0, 4)}/${a.publishedSha256.slice(0, 4)}` : 'none'}`);
+      if (!a || a.throws) throw Object.assign(new Error('the layer read failed'), { code: 'ECONNRESET' });
+      return a;
+    },
+  };
+  return { store, reads, client, readers };
+}
+const layers = (saved, published) => ({ savedSha256: H(saved), publishedSha256: H(published) });
+
+async function publicationAnswers(M, advance) {
+  const out = {};
+  // Owed debt published: the first read-back does not show it yet, the second (after one wait) does; one confirmation.
+  {
+    const w = publicationWorld([layers('d', '0'), layers('d', '0'), layers('d', 'd')]);
+    const waits = [];
+    const publish = async () => { w.reads.push('publish'); return { publish: { kind: 'submitted' } }; };
+    const res = await outcomeOf(M.publishManagedScope({ store: w.store, scope: ACCOUNT, groups: [{ family: 'form', key: 'account/main' }], client: w.client, readers: w.readers,
+      publish, newToken: () => 'publish-1', settle: { delaysMs: [3, 4], sleep: async (ms) => { waits.push(ms); } } }));
+    out.published = { res, waits, reads: w.reads, store: w.store.trace };
+  }
+  // Already live as desired: confirmed from the read, nothing sent.
+  {
+    const w = publicationWorld([layers('d', 'd')]);
+    const res = await outcomeOf(M.publishManagedScope({ store: w.store, scope: ACCOUNT, groups: [{ family: 'form', key: 'account/main' }], client: w.client, readers: w.readers,
+      publish: async () => { w.reads.push('publish'); }, newToken: () => 'publish-2' }));
+    out.alreadyLive = { res, reads: w.reads, store: w.store.trace };
+  }
+  // A publish whose answer is lost: unconfirmed and blocked. A confirmation whose read fails leaves it so; one whose read shows the
+  // shipped layer confirms it; a publish of the scope after that has nothing owed and sends nothing.
+  {
+    const w = publicationWorld([layers('d', '0'), { throws: true }, layers('d', 'd')]);
+    const runs = [];
+    runs.push(await outcomeOf(M.publishManagedScope({ store: w.store, scope: ACCOUNT, groups: [{ family: 'form', key: 'account/main' }], client: w.client, readers: w.readers,
+      publish: async () => { w.reads.push('publish'); throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); }, newToken: () => 'publish-3' })));
+    runs.push(await outcomeOf(M.confirmUncertainPublication({ store: w.store, scope: ACCOUNT, client: w.client, readers: w.readers })));
+    runs.push(await outcomeOf(M.confirmUncertainPublication({ store: w.store, scope: ACCOUNT, client: w.client, readers: w.readers, once: true })));
+    runs.push(await outcomeOf(M.publishManagedScope({ store: w.store, scope: ACCOUNT, groups: [{ family: 'form', key: 'account/main' }], client: w.client, readers: w.readers,
+      publish: async () => { w.reads.push('publish'); }, newToken: () => 'publish-4' })));
+    out.lostAnswer = { runs, reads: w.reads, store: w.store.trace };
+  }
+  // A publish that did not start (definiteNoStart): back to owed, the scope not blocked.
+  {
+    const w = publicationWorld([layers('d', '0')]);
+    const res = await outcomeOf(M.publishManagedScope({ store: w.store, scope: ACCOUNT, groups: [{ family: 'form', key: 'account/main' }], client: w.client, readers: w.readers,
+      publish: async () => { throw Object.assign(new Error('refused before it started'), { code: 'publish-not-started', definiteNoStart: true }); }, newToken: () => 'publish-5' }));
+    out.notStarted = { res, reads: w.reads, store: w.store.trace };
+  }
+  // The wait between read-backs: a caller's own sleep is used as it is; otherwise the host's timer.
+  const own = async () => {};
+  const pause = M.settleSleep(undefined);
+  const waited = pause(5);
+  await advance(5);
+  out.settle = { own: M.settleSleep({ sleep: own }) === own, hostWhenNone: typeof M.settleSleep({ delaysMs: [1] }) === 'function', hostTimer: (await waited) === undefined };
+  return out;
+}
+
+// withWorkflowEffect over a store: an edit the switch refuses (nothing recorded), a change the attempt already found made
+// (recorded once, never sent), the engine route's lease port (ops.workflow.effect), the view of the ambient route, and a lease
+// without the port, refused. Every request the write sends and the scope it carries are listed.
+async function workflowEffectAnswers(M) {
+  const FLOW = '44444444-4444-4444-8444-444444444444';
+  const effect = (kind, extra) => ({ family: 'rule', key: 'account/rule', attemptToken: 'attempt-1', rowId: FLOW, effect: kind, ...extra });
+  const store = createMemoryManagedStore();
+  store.seed('rule', 'account/rule', null, [{ ...effect('state', { desiredState: 'Active' }), state: 'fulfilled', dispatchToken: null }]);
+  const sent = [];
+  const transport = async (req) => { sent.push(`${req.method} ${String(req.url).slice(ORG.length)} effect=${facetOf(req, 'workflowEffect') ? 'carried' : 'none'}`); return { statusCode: 204, headers: {}, body: '' }; };
+  const runs = [];
+  runs.push(await outcomeOf(M.withWorkflowEffect({ store, effect: effect('body'), workflowConditionalEdits: false }, async () => 'sent')));
+  const fulfilled = await outcomeOf(M.withWorkflowEffect({ store, effect: effect('state', { desiredState: 'Active' }) }, async () => 'sent'));
+  runs.push(fulfilled);
+  const ops = { workflow: { effect: async (record, fn) => { sent.push(`ops.workflow.effect ${record.effect} ${record.state}`); return fn('lease-child'); } } };
+  runs.push(await outcomeOf(M.withWorkflowEffect({ store, effect: effect('create'), ops }, async (record, child) => `${record.effect} ${record.dispatchToken} ${child}`)));
+  runs.push(await outcomeOf(M.withWorkflowEffect({ store, effect: effect('body'), workflowConditionalEdits: true }, async (record, child, view) => {
+    await view(clientOver(transport)).post(`${ORG}/api/data/v9.2/workflows(${FLOW})`, '{"clientdata":"{}"}');
+    return `${record.effect} ${child === undefined ? 'no child' : child} ${typeof view}`;
+  })));
+  runs.push(await outcomeOf(M.withWorkflowEffect({ store, effect: effect('body'), ops: {} }, async () => 'sent')));
+  return { runs, sent, store: store.trace };
+}
+
 async function contractAnswers(M) {
   return {
     create: await create(M),
@@ -229,4 +330,4 @@ async function contractAnswers(M) {
   };
 }
 
-module.exports = { contractAnswers, bytesAnswers, receiptRuns, ORG, FORMS, DASH };
+module.exports = { contractAnswers, bytesAnswers, publicationAnswers, workflowEffectAnswers, receiptRuns, ORG, FORMS, DASH };

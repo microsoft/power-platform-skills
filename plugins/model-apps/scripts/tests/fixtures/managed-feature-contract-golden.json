@@ -762,5 +762,198 @@
         "error": null
       }
     }
+  },
+  "coverage": {
+    "publication": {
+      "published": {
+        "res": {
+          "value": {
+            "sent": true,
+            "withheld": false,
+            "confirmed": [
+              {
+                "family": "form",
+                "key": "account/main"
+              }
+            ]
+          }
+        },
+        "waits": [
+          3
+        ],
+        "reads": [
+          "read form 11111111-1111-4111-8111-111111111111 dddd/0000",
+          "publish",
+          "read form 11111111-1111-4111-8111-111111111111 dddd/0000",
+          "read form 11111111-1111-4111-8111-111111111111 dddd/dddd"
+        ],
+        "store": [
+          "store.snapshot",
+          "store.readGroup \"form/account/main\"",
+          "store.snapshot",
+          "store.allowScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"path\":\"managed publication\"}",
+          "store.hold {\"token\":\"publish-1\",\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (its publish is being sent)\"}",
+          "store.withSendPermit {\"token\":\"publish-1\"}",
+          "store.markPublishDispatch {\"covered\":[\"account/main\"],\"carried\":[],\"scope\":\"account\",\"token\":\"publish-1\"}",
+          "store.confirmPublished {\"groups\":[[\"account/main\",\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",null]],\"token\":\"publish-1\",\"answered\":true}",
+          "store.release {\"token\":\"publish-1\"}"
+        ]
+      },
+      "alreadyLive": {
+        "res": {
+          "value": {
+            "sent": false,
+            "withheld": false,
+            "confirmed": [
+              {
+                "family": "form",
+                "key": "account/main"
+              }
+            ]
+          }
+        },
+        "reads": [
+          "read form 11111111-1111-4111-8111-111111111111 dddd/dddd"
+        ],
+        "store": [
+          "store.snapshot",
+          "store.readGroup \"form/account/main\"",
+          "store.snapshot",
+          "store.confirmPublished {\"groups\":[[\"account/main\",\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",null]],\"token\":null,\"answered\":false}"
+        ]
+      },
+      "lostAnswer": {
+        "runs": [
+          {
+            "threw": "managed-publication-unconfirmed",
+            "sent": true,
+            "dispatchToken": "publish-3",
+            "cause": "ECONNRESET"
+          },
+          {
+            "value": {
+              "confirmed": [],
+              "unconfirmed": [
+                {
+                  "family": "form",
+                  "key": "account/main",
+                  "code": "managed-publication-unverified"
+                }
+              ]
+            }
+          },
+          {
+            "value": {
+              "confirmed": [
+                {
+                  "family": "form",
+                  "key": "account/main"
+                }
+              ],
+              "unconfirmed": []
+            }
+          },
+          {
+            "value": {
+              "sent": false,
+              "withheld": false,
+              "confirmed": []
+            }
+          }
+        ],
+        "reads": [
+          "read form 11111111-1111-4111-8111-111111111111 dddd/0000",
+          "publish",
+          "read form 11111111-1111-4111-8111-111111111111 throws",
+          "read form 11111111-1111-4111-8111-111111111111 dddd/dddd"
+        ],
+        "store": [
+          "store.snapshot",
+          "store.readGroup \"form/account/main\"",
+          "store.snapshot",
+          "store.allowScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"path\":\"managed publication\"}",
+          "store.hold {\"token\":\"publish-3\",\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (its publish is being sent)\"}",
+          "store.withSendPermit {\"token\":\"publish-3\"}",
+          "store.markPublishDispatch {\"covered\":[\"account/main\"],\"carried\":[],\"scope\":\"account\",\"token\":\"publish-3\"}",
+          "store.blockScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"why\":\"managed form \\\"account/main\\\" (its publish may have been sent and is not confirmed)\"}",
+          "store.notePublishOutcome {\"token\":\"publish-3\",\"outcome\":\"unconfirmed\"}",
+          "store.blockScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"why\":\"managed form \\\"account/main\\\" (its publish was sent and its outcome is not recorded)\"}",
+          "store.release {\"token\":\"publish-3\"}",
+          "store.snapshot",
+          "store.snapshot",
+          "store.blockScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"why\":\"managed form \\\"account/main\\\" (its publish may have been sent and a fresh read did not prove it ended; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch publish-3 with the approval \\\"publication-risk:table:account/publish-3\\\" (acceptUncertainPublication))\"}",
+          "store.snapshot",
+          "store.snapshot",
+          "store.confirmPublished {\"groups\":[[\"account/main\",\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",1]],\"token\":\"publish-3\",\"answered\":false}",
+          "store.snapshot",
+          "store.readGroup \"form/account/main\""
+        ]
+      },
+      "notStarted": {
+        "res": {
+          "threw": "publish-not-started",
+          "sent": null,
+          "dispatchToken": null,
+          "cause": "publish-not-started"
+        },
+        "reads": [
+          "read form 11111111-1111-4111-8111-111111111111 dddd/0000"
+        ],
+        "store": [
+          "store.snapshot",
+          "store.readGroup \"form/account/main\"",
+          "store.snapshot",
+          "store.allowScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"path\":\"managed publication\"}",
+          "store.hold {\"token\":\"publish-5\",\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (its publish is being sent)\"}",
+          "store.withSendPermit {\"token\":\"publish-5\"}",
+          "store.markPublishDispatch {\"covered\":[\"account/main\"],\"carried\":[],\"scope\":\"account\",\"token\":\"publish-5\"}",
+          "store.notePublishOutcome {\"token\":\"publish-5\",\"outcome\":\"definite-no-start\"}",
+          "store.release {\"token\":\"publish-5\"}"
+        ]
+      },
+      "settle": {
+        "own": true,
+        "hostWhenNone": true,
+        "hostTimer": true
+      }
+    },
+    "workflowEffect": {
+      "runs": [
+        {
+          "threw": "workflow-edit-refused",
+          "sent": null,
+          "dispatchToken": null,
+          "cause": null
+        },
+        {
+          "threw": "workflow-effect-fulfilled",
+          "sent": null,
+          "dispatchToken": null,
+          "cause": null
+        },
+        {
+          "value": "create effect-dispatch-2 lease-child"
+        },
+        {
+          "value": "body no child function"
+        },
+        {
+          "threw": "managed-not-settled",
+          "sent": null,
+          "dispatchToken": null,
+          "cause": null
+        }
+      ],
+      "sent": [
+        "ops.workflow.effect create dispatching",
+        "POST /api/data/v9.2/workflows(44444444-4444-4444-8444-444444444444) effect=carried"
+      ],
+      "store": [
+        "store.readGroup \"rule/account/rule\"",
+        "store.recordWorkflowEffect {\"rowId\":\"44444444-4444-4444-8444-444444444444\",\"effect\":\"state\",\"state\":\"fulfilled\"}",
+        "store.recordWorkflowEffect {\"rowId\":\"44444444-4444-4444-8444-444444444444\",\"effect\":\"create\",\"state\":\"dispatching\"}",
+        "store.recordWorkflowEffect {\"rowId\":\"44444444-4444-4444-8444-444444444444\",\"effect\":\"body\",\"state\":\"dispatching\"}"
+      ]
+    }
   }
 }
