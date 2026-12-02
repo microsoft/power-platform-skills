@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-489 stamped files; 488 older files carry no stamp yet.
+490 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -19,7 +19,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | build | 87 | 17 | 8 | 8 | 15 | 135 |
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
-| engine-core | 45 | 10 | 3 | 1 | 7 | 66 |
+| engine-core | 46 | 10 | 3 | 1 | 7 | 67 |
 | features | 26 | 2 | 0 | 6 | 2 | 36 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
@@ -304,6 +304,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/support-sdk-errors.test.js`
     - `engine/tests/write-ops-bare-v8.test.js`
     - `scripts/tests/app-command-states-bare-v8.test.js`
+    - `scripts/tests/engine-admission-pins.test.js`
     - `scripts/tests/engine-pages-primitives.test.js`
     - `scripts/tests/engine-profile-agreement.test.js`
     - `scripts/tests/engine-profiles.test.js`
