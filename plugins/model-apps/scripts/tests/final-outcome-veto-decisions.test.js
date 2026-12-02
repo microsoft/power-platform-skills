@@ -12,7 +12,7 @@ const { finalOutcomeVetoVectors } = require('../../engine/tests/helpers/final-ou
 const GOLDEN = path.join(__dirname, 'golden', 'final-outcome-veto-decisions.json');
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;
 const nodeVectors = () => finalOutcomeVetoVectors({
-  vetoFinalPushes: require('../lib/final-outcome-veto.js').vetoFinalPushes,
+  vetoFinalPushes: require('../../engine/managed/final-outcome-veto.js').vetoFinalPushes,
   markGuardedDeletes: require('../../engine/compat/push-result.js').markGuardedDeletes,
   finalOutcomesOf: require('../../engine/support/push-facts.js').finalOutcomesOf,
 });

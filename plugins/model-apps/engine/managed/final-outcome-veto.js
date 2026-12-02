@@ -22,9 +22,9 @@
 //
 // Inert on today's bundle: an SDK that answers no typed outcome (contract/typed-outcomes.js typedOutcomesOf) is handed back as it came, and
 // sdk-build.js loads this module only for a typed SDK, so today's route loads and runs nothing new.
-const { neverResend, pushFactsOf, noteFinalOutcome, answerBeneath } = require('../../engine/support/push-facts.js');
-const { rateLimitedCreate } = require('../../engine/transport/answer-evidence.js');
-const { typedOutcomesOf } = require('../../engine/contract/typed-outcomes.js');
+const { neverResend, pushFactsOf, noteFinalOutcome, answerBeneath } = require('../support/push-facts.js');
+const { rateLimitedCreate } = require('../transport/answer-evidence.js');
+const { typedOutcomesOf } = require('../contract/typed-outcomes.js');
 
 const PUSH_MEMBERS = new Set(['pushArtifact', 'pushPrepared', 'pushAll']);
 

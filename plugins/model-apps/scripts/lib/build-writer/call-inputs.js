@@ -35,7 +35,7 @@ function createCallInputs(spec, opts, bound, barrier, ports) {
   // MSCRM.SolutionUniqueName header on createSolution and on savedquery/systemform/appmodule
   // creates); metadata + records keep the header-ful `sdk`. Reads (find*/fetch*) ignore the
   // header, so either client works for discovery. A typed SDK's pushes are read at one choke point: a final outcome vetoes the run (final-outcome-veto.js); its barrier first takes the workspace's default-view holds (ports.stores.defaultViewHolds).
-  const provision = ((given) => (typedOutcomesOf(given) ? require('../final-outcome-veto.js').vetoFinalPushes(given, barrier && ports.stores.defaultViewHolds.holdPersistedDefaultViews(barrier, { workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env })) : given))(opts.provisionSdk || sdk);
+  const provision = ((given) => (typedOutcomesOf(given) ? require('../../../engine/managed/final-outcome-veto.js').vetoFinalPushes(given, barrier && ports.stores.defaultViewHolds.holdPersistedDefaultViews(barrier, { workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env })) : given))(opts.provisionSdk || sdk);
   const phases = opts.phases || PHASES;
   const has = (p) => phases.includes(p);
   const concurrency = opts.concurrency || 4;

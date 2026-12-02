@@ -1222,7 +1222,7 @@ outer retry, publish, clean-up and a restart. That is built once at the run leve
 The invocation's publication barrier carries ONE registry of final outcomes (`engine/support/push-facts.js`
 `noteFinalOutcome`, `finalOutcomesOf`). It is filled at one choke point: on an SDK that answers typed outcomes, the
 build's provisioning SDK has its `pushArtifact`, `pushPrepared` and `pushAll` read where the build chooses that SDK
-(`scripts/lib/final-outcome-veto.js`, installed by `sdk-build.js` `createCallInputs`, on the same object so the lease
+(`engine/managed/final-outcome-veto.js`, installed by `sdk-build.js` `createCallInputs`, on the same object so the lease
 still knows its base by identity). A final answer, thrown or returned by value (a partial row, a batch item), is written
 to the registry and its publish scope (its table, or a dashboard by its id) blocked on the barrier before the caller
 sees it — so before the limiter chooses the attempt's error, before any phase's catch, and for every later publish and

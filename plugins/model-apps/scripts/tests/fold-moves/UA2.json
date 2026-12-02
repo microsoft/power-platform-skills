@@ -1,0 +1,8 @@
+{
+  "moves": [
+    [
+      "scripts/lib/final-outcome-veto.js",
+      "engine/managed/final-outcome-veto.js"
+    ]
+  ]
+}
