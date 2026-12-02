@@ -78,8 +78,6 @@ function parseSettings(text, where) {
   return settings;
 }
 
-// The settings file as the run reads it, ONCE: the parsed object and the BYTES it was parsed from. Everything later — the SDK's import, the sanitizer, `applied`, and the copy pac is given — is bound to this one
-
 // The settings file as the run reads it, ONCE: the parsed object and the BYTES it was parsed from (`bytes`, what the `files` port read).
 // Everything later — the SDK's import, the sanitizer, `applied`, and the copy pac is given — is bound to this one reading, never to the path,
 // which a maker or a deployment may save again while the run waits for the platform. UTF-8 with each ill-formed run replaced, as
