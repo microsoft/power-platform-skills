@@ -44,7 +44,7 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // will call it, is refused here, typed as the member refuses (PORT_MISSING, never retried), before the lease and before any request —
   // not in the step that calls it, after the solution, the tables and the app were written. What the build will call is read from the
   // spec and the options as the steps read them: the pages phase makes a backend for declared pages unless `opts.genpage` hands one
-  // (lib/build-writer/steps.js pagesStep), and the app step asks the theme run for a declared theme on the ambient route only (the engine
+  // (engine/build/writer/steps.js pagesStep), and the app step asks the theme run for a declared theme on the ambient route only (the engine
   // route asks its lease's theme port; engine/build/writer/run-notes.js). A dry run calls neither. An existing app whose spec dropped
   // every page still has its backend made, which the spec cannot show: there the member's own refusal, where it is called, stands.
   // Asked only of a member the host did not hand: the command line hands them all, so nothing more of its spec or options is read.

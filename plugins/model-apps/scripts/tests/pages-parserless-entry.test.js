@@ -147,7 +147,7 @@ test('in bare V8 the composed entry, the ports\' take and the refusal answer eve
   const realm = loadBare({ pair: 'build/entry-pair.js', writer: 'ports/writer.js', part: 'build/writer/pages-create.js', views: 'features/pages/typescript-views.js', stages: 'support/stages.js' });
   const bare = realm.exports;
   const BareBytes = vm.runInContext('Uint8Array', realm.context);
-  // The writer's body as far as its first write (lib/build-writer/entry.js runSdkBuild): the ports taken, the refusal, then the lease — or,
+  // The writer's body as far as its first write (engine/build/writer/entry.js runSdkBuild): the ports taken, the refusal, then the lease — or,
   // for a dry run, its first read of the SDK.
   const body = async (spec, opts, ops, bound, ports) => {
     let taken = bare.writer.takeWriterPorts('runSdkBuild', ports);

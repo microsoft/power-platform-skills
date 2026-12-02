@@ -253,7 +253,8 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 // which every build entry calls) loads the receipt modules only through lazy accessors, and only after its fast path found evidence in
 // the workspace. Verify (verify-spec.js) requires creates-stable-build.js only to derive the stable id of a declared view that shares
 // its name with another under createIdentity (#845). Those edges are gated too. The build requires view-publication-recovery.js only
-// when the workspace store holds a managed publish that may have been sent (routeStored answers it); that edge is gated too. Apart
+// when the workspace store holds a managed publish that may have been sent (routeStored answers it), through the run's handed view
+// recovery (sdk-build.js nodeWriterDefaults viewRecovery); that edge is gated too. Apart
 // from those gated edges the default build must load none of the new modules, and must still hand the engine the plain pass-through.
 // The engine is the build writer, lib/sdk-build.js cut into lib/build-writer/ (its parts moving on to engine/build/writer/): each of its
 // gated edges is named by the part that holds the lazy require (a path under lib/ or engine/, since a part's file name — run.js, views.js —
@@ -267,7 +268,7 @@ const GATED_EDGES = [['verify-spec.js', 'creates-stable-build.js'],
   ['sdk-build.js', 'creates-stable-build.js'], ['sdk-build.js', 'rule-settlement.js'], ['sdk-build.js', 'bpf-settlement.js'], ['sdk-build.js', 'stable-view-refusal.js'],
   ['engine/build/writer/forms.js', 'creates-catalog.js'], ['engine/build/writer/dashboards.js', 'creates-catalog.js'], ['engine/build/writer/business-rules.js', 'creates-catalog.js'], ['engine/build/writer/business-process-flows.js', 'creates-catalog.js'],
   ['engine/build/writer/business-rules.js', 'rule-settlement.js'], ['app-spec.js', 'rule-settlement.js'], ['declared-rule-io.js', 'rule-settlement.js'], ['engine/build/writer/business-process-flows.js', 'bpf-settlement.js'], ['app-spec.js', 'bpf-settlement.js'], ['declared-bpf-io.js', 'bpf-settlement.js'], ['dashboard-reconcile.js', 'creates-identity.js'], ['dashboard-recovery-workspace.js', 'creates-local.js'], ['dashboard-create-reopen.js', 'creates-local.js'], ['ordinary-view-continuation.js', 'creates-local.js'], ['verify-model-app.js', 'configuration-protected.js'],
-  ['sdk-build.js', 'managed-create-context.js'], ['lib/build-writer/run.js', 'view-publication-recovery.js'], ['sdk-build.js', 'configuration-create-bindings.js'], ['sdk-build.js', 'configuration-protected.js'],
+  ['sdk-build.js', 'managed-create-context.js'], ['sdk-build.js', 'view-publication-recovery.js'], ['sdk-build.js', 'configuration-create-bindings.js'], ['sdk-build.js', 'configuration-protected.js'],
   ['engine/build/writer/call-inputs.js', 'final-outcome-veto.js'],
   ['configuration-build.js', 'configuration-create-writer.js'], ['configuration-build.js', 'configuration-create-state.js'], ['configuration-build.js', 'configuration-create-plan.js'], ['configuration-build.js', 'configuration-create-recovery.js'],
   ['configuration-artifacts.js', 'configuration-create-plan.js'], ['configuration-artifacts.js', 'configuration-create-state.js'],
@@ -352,15 +353,20 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   if (fold.relaxed()) assert.deepEqual(reached.filter((f) => STABLE_IDENTITY.includes(f)), [], 'today\'s route loads no stable-identity module');
   else assert.deepEqual({ modules: reached.length, sha256: crypto.createHash('sha256').update(reached.join('\n')).digest('hex') }, TODAYS_ROUTE, 'today\'s route loads exactly the modules it did');
   assert.ok(graph.has(path.join(SCRIPTS, 'lib', 'sdk-build.js')), 'the walk reaches the engine (control)');
-  // ... and every part of it: a gated edge named for a part the walk never reads would hold nothing.
+  // ... and every part of it: a gated edge named for a part the walk never reads would hold nothing. A part moved into the engine leaves
+  // its library path as a binding for the callers that still require it there; the command requires the engine's module, so the walk
+  // reaches the part and not the binding (fold-switch.js readMoves names each moved path).
   const { writerFiles, writerSource } = require('./helpers/fresh-writer.js');
-  assert.deepEqual(writerFiles().filter((f) => !graph.has(f)).map((f) => path.basename(f)), [], 'the walk reaches every part of the build writer (control)');
+  const movedFrom = fold.readMoves();
+  const bindingOnly = (f) => movedFrom.has(path.relative(PLUGIN, f).split(path.sep).join('/'));
+  assert.deepEqual(writerFiles().filter((f) => !graph.has(f) && !bindingOnly(f)).map((f) => path.basename(f)), [], 'the walk reaches every part of the build writer (control)');
   assert.ok(requireGraph(path.join(SCRIPTS, 'build-model-app.js')).has(path.join(SCRIPTS, 'lib', 'creates-port.js')), 'the gated edge is the wiring (control)');
   // The engine is the whole build writer (the facade and every part, LF): a count over it is a count over the engine as it was over the
   // one file. A gated require is matched in the part that holds it, one folder below lib/, so it names its module with '../'.
   const engine = writerSource().text;
   // A part is read where it is: lib/build-writer/ until the fold moves it, engine/build/writer/ after.
-  const part = (name) => fs.readFileSync([path.join(SCRIPTS, 'lib', 'build-writer', name), path.join(PLUGIN, 'engine', 'build', 'writer', name)].find((f) => fs.existsSync(f)), 'utf8').replace(/\r\n/g, '\n');
+  // The engine's part first: a library path left behind by a move is that part's binding.
+  const part = (name) => fs.readFileSync([path.join(PLUGIN, 'engine', 'build', 'writer', name), path.join(SCRIPTS, 'lib', 'build-writer', name)].find((f) => fs.existsSync(f)), 'utf8').replace(/\r\n/g, '\n');
   assert.match(part('run-form-retirement.js'), /if \(spec\.createIdentity !== undefined\) \{\n {4}const \{ createStableCreates \} = stableCreates;/);
   const facade = fs.readFileSync(path.join(SCRIPTS, 'lib', 'sdk-build.js'), 'utf8');
   // The part destructured it inside its branch, so the forwarder looks it up there (marking a failure to load it, which the part passes on)
@@ -525,7 +531,8 @@ test('a declared dashboard build that meets no refusal never loads the refused c
 // throw. `ctl` is read at each call: `failLookup` names a module whose lookup throws, `factoryThrows` makes reading the context's hookup
 // factory throw. Reads of the context's exports are traced too (`read <export>`).
 function hookupBlockRunner(t, events, ctl = {}) {
-  // The block is the run's feature state's (lib/build-writer/run-feature-state.js), which looks the modules up from one folder below lib/.
+  // The block is the run's feature state's (engine/build/writer/run-feature-state.js); it asks the handed configuration default, whose
+  // forwarder (lib/sdk-build.js) looks the modules up.
   const engine = fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'build', 'writer', 'run-feature-state.js'), 'utf8').replace(/\r\n/g, '\n');
   const start = engine.indexOf('  if (opts.managedCreateGate && workflowStore && !opts.protectedConfiguration) {');
   const block = engine.slice(start, engine.indexOf('\n  }\n', start) + 4);

@@ -202,7 +202,7 @@ const WRITER_DEFAULTS = Object.freeze({
 // none still builds what needs none, as it did when the composition handed only the makers it then called. A build that will need one
 // the host did not hand is refused at the writer's entry, before any request (refuseUnhandedDefaults); the member itself refuses,
 // typed as any other (PORT_MISSING, naming it), where it is called — the backstop for a need the entry cannot see from the spec.
-// So are the managed settlements: only an apply settles, and each only for what its spec declares (lib/build-writer/entry.js). And the
+// So are the managed settlements: only an apply settles, and each only for what its spec declares (engine/build/writer/entry.js). And the
 // configuration kinds' host half: only an apply runs the receipt guard and the configuration runtime (a dry run returns its plan first).
 // So are the solution's provisioning (an apply's solution step) and the view publication recovery (an apply with a binding store).
 const WRITER_DEFAULTS_WHEN_USED = Object.freeze(['genpageSdk', 'themeRun', 'managedContract', 'formSettlement', 'workflowSettlement', 'dashboardSettlement', 'stableCreates', 'configuration', 'provisioning', 'viewRecovery']);
@@ -267,7 +267,7 @@ function takeWriterDefaults(where, defaults) {
 
 /**
  * Refuse, before the build sends anything, a build that will call a when-used member its host did not hand: `willCall(name)` answers
- * whether the build will call that member (lib/build-writer/entry.js, from the spec, the options and the route). It is asked only of a
+ * whether the build will call that member (engine/build/writer/entry.js, from the spec, the options and the route). It is asked only of a
  * member the host did not hand, so a host that handed them all (the command line) has nothing of its spec or options read here. The
  * refusal is the one the member would throw where it is called (PORT_MISSING, naming each such member in WRITER_DEFAULTS order, never
  * retried).

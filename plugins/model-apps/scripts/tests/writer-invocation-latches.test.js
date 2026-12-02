@@ -79,7 +79,7 @@ test('the ambient entry is one invocation per pair of entries: its attempts shar
   assert.ok(Object.isFrozen(seen[0][0]) && Object.isFrozen(seen[0][1]));
 });
 
-// Protected configuration's hookup (build-writer/run-feature-state.js) is made once per gate and store for the whole invocation: its
+// Protected configuration's hookup (engine/build/writer/run-feature-state.js) is made once per gate and store for the whole invocation: its
 // retry reuses it (`run.invocation.protectedHookups`), and another invocation makes its own. The gate and the store reach the body as
 // options of the command line's build; the engine route hands neither (they are root-owned options, and its root holds the one hookup:
 // host/build-protected-hookup.js), so for it they are added past the entry, which is where the invocation's latches are read.

@@ -198,7 +198,7 @@ test('calling a settlement first loads its binding then, over the process\'s one
   assert.deepEqual(out, { made: { contract: 1, effectContext: 1 }, before: [false, false, false], answered: 'answered' });
 });
 
-// Only an apply settles, and each settlement only what its spec declares (lib/build-writer/entry.js willCall): a host that does not
+// Only an apply settles, and each settlement only what its spec declares (engine/build/writer/entry.js willCall): a host that does not
 // hand one builds what does not use it, as before; a build that will use one is refused at the entry, typed and naming it, never
 // retried, before its first request — here an SDK that answers nothing, so any request would end the build at the solution step.
 test('a composition that does not hand a settlement builds what does not use it, and refuses at the entry, before any request, what will', async () => {
@@ -254,7 +254,7 @@ test('a composition that does not hand a settlement builds what does not use it,
 });
 
 // The entry checks what the phases build: the declarations it reads to decide a missing settlement are read once, and the phases are
-// handed what was checked (lib/build-writer/entry.js) — so a family that answered nothing at the check is built as nothing, never
+// handed what was checked (engine/build/writer/entry.js) — so a family that answered nothing at the check is built as nothing, never
 // refused after the build's first writes because a later read of the same spec answered entries.
 test('the entry and the phases read the declarations through one view: a family that answers nothing at the check is built as nothing', async () => {
   const { entriesOver } = require('../../engine/build/entry-pair.js');

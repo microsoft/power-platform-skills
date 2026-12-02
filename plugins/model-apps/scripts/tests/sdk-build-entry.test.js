@@ -408,7 +408,7 @@ test('the connection inventory\'s refusal brand tells an error it marked from a 
 // Exempt too, by name: the stateless engine modules a feature part read through the library binding of a managed settlement (engine/ports/writer.js WRITER_DEFAULTS), and the
 // bindings it loaded its engine modules through. The part loaded the binding while it was a library module, and the binding the engine
 // module; the engine's part requires that engine module itself and is handed the settlement, so the module now comes with the part, and
-// the command loads the binding just after the part (lib/sdk-build.js, lib/build-writer/steps.js), after the engine module, not before.
+// the command loads the binding just after the part (lib/sdk-build.js, engine/build/writer/steps.js), after the engine module, not before.
 // The dashboards part is exempt the other way: its two bindings load much of the contract, so the command loads them just before the
 // part, which keeps each of those modules in its place and moves the part alone, to just after them.
 // Exempt too, by name, since the writer's steps, entry and run moved into the engine: those three, which loaded library modules while

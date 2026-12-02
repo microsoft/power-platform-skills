@@ -46,7 +46,7 @@ const { resolveRoleGrantTarget, roleGrantLabel } = require('../../engine/build/w
 const { annotateLivePlan, planFor, previewItemsForPlan, previewTargetOf } = require('../../engine/build/writer/plan.js');
 const { businessRuleDef } = require('../../engine/build/writer/business-rules.js');
 // The library bindings of the managed settlements a feature part required at its top while it was a library module, each loaded just
-// after the part that loaded it first (the forms part's in lib/build-writer/steps.js). A binding makes its settlement over the process's
+// after the part that loaded it first (the forms part's in engine/build/writer/steps.js). A binding makes its settlement over the process's
 // one managed feature contract when it loads, so the command still makes each here, as the writer loads, before any request. The parts
 // took these functions when they loaded, so they are taken here, as the writer loads: a library export replaced after that does not
 // reach a build, as it did not before (nodeWriterDefaults below hands them to the parts).
@@ -64,18 +64,16 @@ const { createCallInputs } = require('../../engine/build/writer/call-inputs.js')
 // for its place in the load order (sdk-build-entry.test.js): the declared form's reconcile (the forms part took the function then), the
 // page backend's module (whose makeGenpageSdk is the genpageSdk maker below), the configuration receipt guard, the publication barrier
 // (always loaded before the command states), the command states' library binding, the app settings' and the configuration runtime's.
+// The entry and its run took the receipt guard (the entry) and the runtime and its sweep (the run) when they loaded, so these are taken
+// here, as the writer loads, for the same reason (nodeWriterDefaults configuration).
 const { reconcileDeclaredForm } = require('./form-layout-reconcile.js');
 require('./genpage-sdk.js');
-require('./configuration-create-guard.js');
+const { assertConfigurationCreatesClear } = require('./configuration-create-guard.js');
 require('./publication-barrier.js');
 require('./command-state-run.js');
 require('./ai-app-settings.js');
-require('./configuration-build.js');
-const { runSdkBuild } = require('../../engine/build/writer/entry.js');
-// Loaded by the entry and its run already, which took these when they loaded: the configuration receipt guard (the entry), the
-// configuration runtime and its sweep (the run). Taken here, as the writer loads, for the same reason (nodeWriterDefaults configuration).
-const { assertConfigurationCreatesClear } = require('./configuration-create-guard.js');
 const { createConfigurationRuntime, sweepPendingConfiguration } = require('./configuration-build.js');
+const { runSdkBuild } = require('../../engine/build/writer/entry.js');
 // Loaded with the facade already (above); the solution step took it when the writer loaded, so it is taken here (nodeWriterDefaults
 // provisioning): a library export replaced before the writer loads is the one a build calls, as before (build-phase-table.test.js).
 const { provisionSolution } = require('./entity-provision.js');
@@ -96,7 +94,7 @@ const typescriptViews = require('./typescript-views.js');
 const managedBindings = require('./managed-bindings.js');
 // The makers of an attempt's publication barrier and command states' observer when its options hand none (engine/ports/writer.js
 // WRITER_DEFAULTS), handed to the body by both entries (engine/build/entry-pair.js entriesOver), which calls one where it made its own before.
-// Both modules are loaded already, by build-writer/entry.js, in the order the build always loaded them. The genpage SDK maker and the
+// Both modules are loaded already (above), in the order the build always loaded them. The genpage SDK maker and the
 // ambient theme run look lib/genpage-sdk.js makeGenpageSdk and lib/app-theme-reads.js ambientThemeRunFor up when they are called (each
 // module loaded then, as the pages and theme parts loaded them before), so a test that stubs one reaches it.
 const { createPublicationBarrier } = require('./publication-barrier.js');
