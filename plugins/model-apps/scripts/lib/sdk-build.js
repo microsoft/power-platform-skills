@@ -56,7 +56,7 @@ const { COMMAND_DEFAULT_PARAMETERS, commandDef } = require('../../engine/build/w
 // keeps its place; the part itself, which loaded them first, now comes just after them.
 require('./dashboard-plain-publication.js');
 require('./dashboard-reconcile.js');
-const { dashboardComponent, dashboardTileOpts } = require('./build-writer/dashboards.js');
+const { dashboardComponent, dashboardTileOpts } = require('../../engine/build/writer/dashboards.js');
 const { BUILD_STEPS, driveBuildSteps } = require('./build-writer/steps.js');
 const { createCallInputs } = require('../../engine/build/writer/call-inputs.js');
 const { runSdkBuild } = require('./build-writer/entry.js');

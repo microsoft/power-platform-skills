@@ -11,6 +11,10 @@
     [
       "scripts/lib/build-writer/business-process-flows.js",
       "engine/build/writer/business-process-flows.js"
+    ],
+    [
+      "scripts/lib/build-writer/dashboards.js",
+      "engine/build/writer/dashboards.js"
     ]
   ]
 }

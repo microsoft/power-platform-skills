@@ -542,7 +542,7 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   assert.throws(() => proveMarker({ ...pageCreate, producer: 'engine/features/app/genpage-sdk.js:974', witness: { scope: { ...pageCreate.witness.scope, at: 'engine/features/app/genpage-sdk.js#makeGenpageSdk.create' } } }), /is not/);
   // While folding, a recorded frame of the facade the writer was cut out of matches a part's frame by the function's name: the part the
   // marker names must declare that function itself, so a frame naming the wrong part fails.
-  assert.throws(() => proveMarker({ ...pageCreate, witness: { scope: { ...pageCreate.witness.scope, by: ['engine/build/writer/views.js#createPage', 'scripts/lib/build-writer/dashboards.js#pagesPhase'] } } }), /0 witnessed sends/);
+  assert.throws(() => proveMarker({ ...pageCreate, witness: { scope: { ...pageCreate.witness.scope, by: ['engine/build/writer/views.js#createPage', 'engine/build/writer/dashboards.js#pagesPhase'] } } }), /0 witnessed sends/);
   assert.throws(() => proveMarker({ ...marker('page.verify.implicit-existence'), witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.enumerateEnv', by: ['scripts/verify-model-app.js#existenceIds', 'engine/build/writer/pages.js#pagesPhase'] } } }), /0 witnessed sends/);
   // A printed witness is the producer's own words: the retry line is not the per-request retry of the HTTP client, the retry is
   // caused by the view read's last 503 (not a write's), the undeclared stop is not the legacy phase's skip, and the legacy skip

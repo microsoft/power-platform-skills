@@ -2,21 +2,21 @@
 // The dashboards phase and a dashboard's tiles. Moved from lib/sdk-build.js unchanged.
 
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
-const { dashboardNameKey } = require('../../../engine/contract/app-spec.js');
-const { requireSuccessfulPush } = require('../../../engine/features/tables/entity-provision.js');
-const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
-const { recoverRecordedDashboard } = require('../../../engine/features/dashboards/dashboard-plain-publication.js');
-const { refusal } = require('../../../engine/transport/retry-policy.js');
-const { declaredScope, publisherOf } = require('../../../engine/features/dashboards/dashboard-recovery-workspace.js');
-const { dashboardKey: declaredDashboardKey } = require('../../../engine/features/dashboards/dashboard-reconcile.js');
+const { dashboardNameKey } = require('../../contract/app-spec.js');
+const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
+const { ensureSolutionComponent } = require('../../managed/membership.js');
+const { recoverRecordedDashboard } = require('../../features/dashboards/dashboard-plain-publication.js');
+const { refusal } = require('../../transport/retry-policy.js');
+const { declaredScope, publisherOf } = require('../../features/dashboards/dashboard-recovery-workspace.js');
+const { dashboardKey: declaredDashboardKey } = require('../../features/dashboards/dashboard-reconcile.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
-const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
-const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../../../engine/features/dashboards/dashboard-lookup.js');
+const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
+const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../../features/dashboards/dashboard-lookup.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
-const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { isDeclaredDashboardOn, storeIncarnations } = require('../../../engine/build/writer/common.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
+const { isDeclaredDashboardOn, storeIncarnations } = require('./common.js');
 // Dashboard tile control class ids (DashboardAdapter TILE_CLASS_ID). chart and list share the grid
 // control id; ChartGridMode (Chart vs Grid) disambiguates them.
 const TILE_CLASS_ID = {
@@ -138,7 +138,7 @@ async function dashboardsPhase(callInputs, attemptState) {
       const label = `declared dashboard "${key}"`;
       return runner.run('dashboards', label, async () => {
         if (!dashboardCatalog) {
-          const { createIntentCatalog } = require('../../../engine/contract/creates-catalog.js');
+          const { createIntentCatalog } = require('../../contract/creates-catalog.js');
           dashboardCatalog = createIntentCatalog((spec.dashboards || []).filter(isDeclaredDashboardOn).map((d) => ({
             catalogKind: 'dashboard',
             key: declaredDashboardKey(d),
@@ -283,7 +283,7 @@ async function dashboardsPhase(callInputs, attemptState) {
             unconfirmed = await runner.run('dashboards', `${label} (its last publish, by a fresh read)`, async () => (await confirmUncertainPublication({ store: dashboardStore, barrier: owed.barrier, scope: publication.scope, client: provision.dataverse })).unconfirmed);
             if (!unconfirmed.length) continue;
           }
-          const { blockedPublication } = require('../../../engine/managed/binding-facts.js');
+          const { blockedPublication } = require('../../managed/binding-facts.js');
           const now = dashboardStore.readGroup('dashboard', unit.key).committed;
           const pub = (now && now.publication) || publication;
           const message = `${label} is no longer declared, and a publish of it may have been sent and is not confirmed by a fresh read; it is not sent again, no dashboard is built in its place, and the build stopped before any app write`;

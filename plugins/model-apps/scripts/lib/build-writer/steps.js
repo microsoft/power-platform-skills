@@ -24,7 +24,7 @@ require('../form-layout-reconcile.js');
 const { businessRulesPhase } = require('../../../engine/build/writer/business-rules.js');
 const { businessProcessFlowsPhase } = require('../../../engine/build/writer/business-process-flows.js');
 const { commandsPhase } = require('../../../engine/build/writer/commands.js');
-const { dashboardsPhase } = require('./dashboards.js');
+const { dashboardsPhase } = require('../../../engine/build/writer/dashboards.js');
 const { appShellPhase } = require('../../../engine/build/writer/app-shell.js');
 // Required for its place in the load order only: the page backend's module (lib/genpage-sdk.js, whose makeGenpageSdk is the
 // composition's genpageSdk maker: lib/sdk-build.js nodeWriterDefaults) was loaded by the pages part while that part was a library
