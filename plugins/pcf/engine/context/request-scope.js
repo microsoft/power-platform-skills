@@ -50,7 +50,7 @@ class WrapperMark extends Stamp {
   constructor(target, wrapped) { super(target); this.#wrapped = wrapped; }
   static read(target) { return target !== null && typeof target === 'object' && #wrapped in target ? target.#wrapped : null; }
 }
-// A facet value that is authority only while the operation that made it runs (lib/run-scope-gates.js runScoped opens and
+// A facet value that is authority only while the operation that made it runs (engine/context/run-scope-gates.js runScoped opens and
 // ends it). Kept here, beside the scope it travels in, so the HTTP client can ask about it on every attempt
 // (refuseEnded) without loading a library module. `fenced`: the facet's authority covers EVERY request of its view (a theme
 // read scope counts each one, a configuration write makes each write send-once), so no attempt of any request carrying it may
