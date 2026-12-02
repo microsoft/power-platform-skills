@@ -5,15 +5,13 @@
 // refused again after it; a wiring with a part missing and a publisher without its store, refused before any work; the recovery
 // of a view publish an earlier run lost (lib/view-publication-recovery.js) proved, unproved and unreadable, with every word it
 // says and the halt the publisher then throws; the catalog intents of a spec's declared views and charts and the bound on the
-// bytes one view or chart change may add to the binding store (lib/creates-stable-build.js), for keys with astral characters,
+// bytes one view or chart change may add to the binding store (lib/creates-stable-build.js, its pure facts in
+// lib/managed/stable-create-facts.js), for keys with astral characters,
 // lone surrogates and control characters (helpers/stable-publication-vectors.js). A changed answer can publish a table twice,
 // put an unproved saved layer live or drop the approval a halt names, so the record is never regenerated to make this pass: a
 // difference is a behaviour change to explain.
 const test = require('node:test');
 const assert = require('node:assert');
-const fs = require('node:fs');
-const path = require('node:path');
-const Module = require('node:module');
 const GOLDEN = require('./fixtures/stable-publication-golden.json');
 const V = require('../../engine/tests/helpers/stable-publication-vectors.js');
 
@@ -32,20 +30,38 @@ test('the catalog intents of the declared views and charts are the recorded ones
   assert.deepStrictEqual(V.intentAnswers(require('../lib/creates-stable-build.js')), GOLDEN.intents);
 });
 
-// The bound is module-private in the library file: it is read by compiling that file once more with one export appended.
-function completionBytesProbe() {
-  const file = path.join(__dirname, '..', 'lib', 'creates-stable-build.js');
-  const m = new Module(file, module);
-  m.filename = file;
-  m.paths = Module._nodeModulePaths(path.dirname(file));
-  m._compile(`${fs.readFileSync(file, 'utf8')}\nmodule.exports.__probe = { completionBytesFor, FAMILY };`, file);
-  return m.exports.__probe;
-}
-
 test('the completion bound of a view or chart change is the recorded number of bytes, astral, lone-surrogate and long keys included', () => {
-  const { completionBytesFor, FAMILY } = completionBytesProbe();
+  const { completionBytesFor, FAMILY } = require('../lib/managed/stable-create-facts.js');
   assert.deepStrictEqual({ view: FAMILY.view.mod.PARTS, chart: FAMILY.chart.mod.PARTS }, GOLDEN.parts);
   for (const c of GOLDEN.completionBytes) {
     assert.strictEqual(completionBytesFor(c.kind, c.key, c.table, c.app === '<undefined>' ? undefined : c.app, GOLDEN.parts[c.parts]), c.bytes, JSON.stringify(c.key).slice(0, 60));
   }
+});
+
+test('the publisher and the recovery take the managed feature contract as a port: read once, refused when absent, and the one every publish and confirmation runs on', async () => {
+  const { managedScopePublisher } = require('../lib/managed/managed-scope-publisher.js');
+  const { viewPublicationRecovery } = require('../lib/managed/view-publication-recovery.js');
+  for (const [make, member] of [[managedScopePublisher, 'publishManagedScope'], [viewPublicationRecovery, 'confirmUncertainPublication']]) {
+    for (const ports of [undefined, {}, { contract: null }, { contract: {} }]) {
+      assert.throws(() => make(ports), (e) => e instanceof TypeError && e.code === 'PORT_MISSING' && e.ports.join() === `contract.${member}`);
+    }
+    let reads = 0;
+    make({ contract: { get [member]() { reads += 1; return () => undefined; } } });
+    assert.strictEqual(reads, 1);
+  }
+  const calls = [];
+  const unit = { family: 'view', key: 'contoso_item/Active Items', group: { publication: { state: 'unconfirmed', dispatchToken: 'dispatch-1', scope: { type: 'table', table: 'account' } } } };
+  const store = { snapshot: () => ({ units: () => [unit] }) };
+  const barrier = { route() {}, routedTables: () => ['account'], routePaid() {}, routedWanted: () => [] };
+  const contract = {
+    publishManagedScope: async (o) => { calls.push(['publish', o.scope.table, o.carry]); return {}; },
+    confirmUncertainPublication: async (o) => { calls.push(['confirm', o.scope.table, o.once]); },
+  };
+  const publisher = managedScopePublisher({ contract }).createManagedTablePublisher({ store, barrier, client: {}, halt: () => new Error('halt') });
+  assert.deepStrictEqual(await publisher.flush(['ACCOUNT']), { published: ['account'], withheld: [] });
+  const told = [];
+  const words = await viewPublicationRecovery({ contract }).visit({ store, barrier, client: {}, units: [unit], publisher: { visit: (t) => told.push(t) } });
+  assert.deepStrictEqual(calls, [['publish', 'account', true], ['confirm', 'account', true]]);
+  assert.deepStrictEqual(told, ['account']);
+  assert.match(words.says('account'), /an earlier publish may still complete \(dispatch dispatch-1\)/);
 });
