@@ -34,8 +34,9 @@ const NODE_CAPABILITIES = Object.freeze({
 
 // The command line's own deployment check, as this host's fixed wrapper beside its page-file check: verify-model-app.js
 // verifyDeployment (verify-spec.js reads the spec to compare it with what is deployed). It is installed only by
-// createNodeVerifyEngine, the command line's verify host, and it is not on NODE_CAPABILITIES, so no other host gains an
-// environment method it did not have. It reaches the check through the process's main module, and only when that is
+// createNodeVerifyEngine, the command line's verify host, and only when the check it is handed is that very function — the one
+// the process's main module, verify-model-app.js, exports (stockVerifyDeployment below) — and it is not on NODE_CAPABILITIES,
+// so no other host gains an environment method it did not have. It reaches the check through the process's main module, and only when that is
 // verify-model-app.js itself — the command that verifies, which assigns its exports before it calls main() — never through
 // require(): the engine calls the port while that module's first turn is still running, and a require() of a module still
 // loading hands back its exports marked as a circular dependency (Node then warns on stderr when a missing name is read), and
@@ -48,6 +49,16 @@ const STOCK_VERIFY_DEPLOYMENT = (args, context) => {
   if (!main || main.filename !== VERIFY_ENTRY) throw new Error('the command line\'s own deployment check runs only in verify-model-app.js');
   return main.exports.verifyDeployment(args, context);
 };
+
+// Whether `check` is the command line's own deployment check: the very function the process's main module exports when that
+// module is verify-model-app.js — the real command, run as `node verify-model-app.js`, the only process the wrapper above serves.
+// Recognised by identity with that export, never by name, shape or source: the same script's source evaluated any other way (an
+// in-process test harness, which compiles it with requires of its own) is not the command line, and its check, like any caller's,
+// is handed a copy of its own — as every verify was before this host had a copy-free path.
+function stockVerifyDeployment(check) {
+  const main = require.main;
+  return typeof check === 'function' && !!main && main.filename === VERIFY_ENTRY && main.exports.verifyDeployment === check;
+}
 
 // The port methods of `ports` that are this host's own stock implementations, which only read the spec they are handed, by
 // identity with the two fixed wrappers above, which this module alone makes and installs. Nothing this module exports adds to
@@ -265,13 +276,18 @@ function createNodeEngine(options, fill = null) {
 }
 
 /**
- * The command line's verify host (verify-model-app.js): createNodeEngine's, with this host's own deployment check as the
- * environment's verifyDeployment. A verifyDeployment the caller gives in `options.environment` takes its place, and is handed a
- * copy of its own as before.
+ * The command line's verify host (verify-model-app.js): createNodeEngine's, with the command's deployment check as the
+ * environment's verifyDeployment. verify-model-app.js hands its own check as `check`; when that is the check the process's main
+ * module exports as verify-model-app.js (stockVerifyDeployment) this host's fixed wrapper reads the frozen snapshot without a copy,
+ * otherwise `check` is installed as it is and is handed a copy of its own, as any caller's method is. With no function, the
+ * wrapper alone, which refuses outside the command line. A verifyDeployment the caller gives in `options.environment` takes the
+ * place of either, and is handed a copy of its own as before.
  * @param {object} options as createNodeEngine's
+ * @param {Function} [check] the command's own deployment check (verify-model-app.js verifyDeployment)
  */
-function createNodeVerifyEngine(options) {
-  return composeNodeEngine(options, null, { verifyDeployment: STOCK_VERIFY_DEPLOYMENT });
+function createNodeVerifyEngine(options, check) {
+  const verifyDeployment = typeof check === 'function' && !stockVerifyDeployment(check) ? check : STOCK_VERIFY_DEPLOYMENT;
+  return composeNodeEngine(options, null, { verifyDeployment });
 }
 
 function composeNodeEngine(options, fill, stockEnvironment) {
