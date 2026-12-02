@@ -63,6 +63,8 @@ const { BUILD_STEPS, driveBuildSteps } = require('./build-writer/steps.js');
 const { reconcileDeclaredForm } = require('./form-layout-reconcile.js');
 const { createCallInputs } = require('../../engine/build/writer/call-inputs.js');
 const { runSdkBuild } = require('./build-writer/entry.js');
+// Loaded by the entry already (its run loads the part).
+const { markLoadFailed } = require('../../engine/build/writer/run-form-retirement.js');
 const { nodePorts } = require('../host/node/ports.js');
 const { reportToStderr } = require('../host/keep-primary.js');
 const appOperationLease = require('./app-operation-lease.js');
@@ -108,7 +110,15 @@ const nodeWriterDefaults = Object.freeze({
   // The bindings' exports themselves, not forwarders: a forwarder would also be one more frame on the call stacks the route
   // recordings witness for a declared dashboard's settle and publish.
   dashboardSettlement: Object.freeze({ openPlainDashboardPublication, withDashboardWorkspaceScope, boundCoordinator, settleDeclaredDashboard, publishDeclaredDashboard }),
-  stableCreates: Object.freeze({ createStableCreates: (...args) => { const createStableCreates = require('./creates-stable-build.js').createStableCreates; return createStableCreates(...args); } }),
+  // The part required the module inside its branch, outside the `try` that classifies the call: a failure to load it is marked so the part
+  // passes it on as it is (engine/build/writer/run-form-retirement.js markLoadFailed).
+  stableCreates: Object.freeze({
+    createStableCreates: (...args) => {
+      let createStableCreates;
+      try { createStableCreates = require('./creates-stable-build.js').createStableCreates; } catch (err) { throw markLoadFailed(err); }
+      return createStableCreates(...args);
+    },
+  }),
 });
 
 // The writer's ports on the local route (engine/ports/writer.js says what each is): the ONE place they are composed for Node. Called once
