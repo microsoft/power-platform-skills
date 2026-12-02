@@ -38,6 +38,7 @@
 // NOTHING IS PERSISTED. The raw XML is dropped once each form is parsed; the answer lives in memory for one stop's message.
 const { normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { odataLit } = require('../../engine/contract/odata.js');
+const { utf8ByteLength } = require('../../engine/support/utf8.js');
 
 const LIMITS = Object.freeze({
   maxRoots: 8,
@@ -63,7 +64,8 @@ const LAYERS = Object.freeze(['saved', 'published']);
 const REASONS = new Set(['read-failed', 'malformed-list', 'invalid-row', 'invalid-xml', 'ambiguous-xml', 'incomplete-pages', 'budget', 'observations-changed', 'unsupported-form-type']);
 
 const limitsOf = (limits) => ({ ...LIMITS, ...(limits && typeof limits === 'object' ? limits : {}) });
-const bytes = (text) => Buffer.byteLength(text, 'utf8');
+// Counted with no host API (a lone surrogate counts as the 3 bytes of the U+FFFD it is written as, as Buffer.byteLength counts it).
+const bytes = (text) => utf8ByteLength(text);
 // `type` is an OData Int32 option set ("type": 2), but a client that echoes what was sent may hold the string "2".
 const typeOf = (value) => (typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value);
 
