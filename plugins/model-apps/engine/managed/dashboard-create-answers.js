@@ -4,12 +4,20 @@
 // request is a receipt's own create and which answer acknowledges it. Plain functions of a request and its answer, made over
 // what a host hands in for the bodies and URLs they read:
 //   sha256Hex(text)         the lowercase hex SHA-256 of `text` as UTF-8;
-//   isBytes(value)          whether a body is bytes the host's transport carries (Node: a Buffer — and only a Buffer, so a
-//                           plain Uint8Array is read as the library always read it: not decoded);
-//   bytesText(bytes)        those bytes as UTF-8 text;
+//   bytesText(bytes)        a Uint8Array's bytes as UTF-8 text;
 //   absolutePathname(url)   the pathname of an absolute URL; throws for anything that is not one.
+// Which bodies are bytes is decided here, the same on every host: any Uint8Array (a Node Buffer is one), whatever realm made it.
+// A host's own test (Buffer.isBuffer on Node) would let the same bytes be read as bytes on one host and as a bare object on the
+// other — owning a receipt's create on one and not the other, or acknowledging an answer whose body names another row because
+// nothing in it was read. A body that is neither text nor bytes is taken as the object it is.
 
 const { canonicalJson, normalizeGuid } = require('../contract/declared-reconcile.js');
+const { PORT_MISSING } = require('../support/required-ports.js');
+
+// %TypedArray%.prototype[@@toStringTag] answers the kind of a typed array from its internal slot, and undefined for anything else:
+// unlike `instanceof`, it holds across realms, and a plain object cannot pass for bytes by naming itself.
+const typedArrayKind = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag).get;
+const isBytes = (value) => value !== null && typeof value === 'object' && typedArrayKind.call(value) === 'Uint8Array';
 
 // The answers that say the service did not carry the request out, so a mutation answered with one is not counted as
 // possibly applied (createAttemptSendObserver). Narrow on purpose: everything else — a success, a 5xx or 429 (a gateway
@@ -45,10 +53,19 @@ function receiptRefused(message) {
   };
 }
 
-function createDashboardCreateAnswers({ sha256Hex, isBytes, bytesText, absolutePathname } = {}) {
-  if (typeof sha256Hex !== 'function' || typeof isBytes !== 'function' || typeof bytesText !== 'function' || typeof absolutePathname !== 'function') {
-    throw new TypeError('createDashboardCreateAnswers needs sha256Hex, isBytes, bytesText and absolutePathname');
+// Each port is read once, here, and called bare as the host handed it; a port that is missing, not a function or whose read throws
+// is refused by name before any rule exists (engine/support/required-ports.js, the same refusal).
+function createDashboardCreateAnswers(host) {
+  const taken = {};
+  const missing = [];
+  for (const name of ['sha256Hex', 'bytesText', 'absolutePathname']) {
+    let port;
+    try { port = host === null || host === undefined ? undefined : host[name]; } catch { port = undefined; }
+    if (typeof port === 'function') taken[name] = port;
+    else missing.push(name);
   }
+  if (missing.length) throw Object.assign(new TypeError(`createDashboardCreateAnswers: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+  const { sha256Hex, bytesText, absolutePathname } = taken;
 
   function dataverseErrorCode(body) {
     let parsed = body;
@@ -88,7 +105,7 @@ function createDashboardCreateAnswers({ sha256Hex, isBytes, bytesText, absoluteP
     return NOT_STARTED_WITH_CODE.has(res.statusCode) && dataverseErrorCode(res.body) !== null;
   }
 
-  // A request or answer body as a JSON object, or null: makeRequest carries text (a string or a Buffer); an object is taken
+  // A request or answer body as a JSON object, or null: makeRequest carries text (a string or a Buffer), a host's transport may carry any Uint8Array; an object is taken
   // as it is. An array, a scalar or text that does not parse is null.
   function jsonObjectOf(body) {
     let value = body;

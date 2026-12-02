@@ -26,18 +26,26 @@ test('a dashboard create receipt opened around its push (the ambient route) reco
   assert.deepStrictEqual(JSON.parse(JSON.stringify(ambient)), GOLDEN.contract.receiptView);
 });
 
-test('the library\'s Node sources answer each input kind exactly as recorded', () => {
-  assert.deepStrictEqual(nodeSources(), GOLDEN.nodeSources);
+// One change from the record, ruled: which bodies the dashboard receipt rules read as bytes is decided in the engine, the same on
+// every host — any Uint8Array. The released library read only a Buffer so; a plain Uint8Array was taken as a bare object (its
+// error code unread, its JSON object a map of byte values), where the bare-V8 host decoded it. So a plain Uint8Array now answers
+// exactly as the Buffer of the same bytes; the workflow gate's classification is not these rules and stays as recorded.
+test('the library\'s Node sources answer each input kind exactly as recorded, a plain Uint8Array as the Buffer of its bytes', () => {
+  const expected = JSON.parse(JSON.stringify(GOLDEN.nodeSources));
+  for (const rule of ['errorCode', 'jsonObject']) {
+    for (const [bytes, buffer] of [['bytes', 'buffer'], ['badUtf8Bytes', 'badUtf8'], ['dvErrorBytes', 'dvError']]) expected[rule][bytes] = expected[rule][buffer];
+  }
+  assert.notDeepStrictEqual(expected, GOLDEN.nodeSources);
+  assert.deepStrictEqual(nodeSources(), expected);
 });
 
 // The same scenarios on the engine's own instance of the contract in a bare-V8 realm (helpers/hosted-realm.js: no Node built-in,
 // no Buffer, no URL, no timers of Node's), handed in-memory receipts, the hosted clock and entropy, and a url parse from outside
 // (helpers/managed-contract-hosted.js): every request, decision and store receipt must be the recorded one, and nothing may
 // reach outside the realm. The one thing that host cannot do, open a receipt around a push with no view, is refused unsent.
-test('a managed create, a lost answer and its rerun on the engine\'s own instance in a bare-V8 realm send, decide and record exactly as recorded', async () => {
+function hostedRealm() {
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
-  const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
   const hosted = createHostedRealm({
     entries: {
       contract: 'managed/managed-feature-contract.js',
@@ -55,12 +63,34 @@ test('a managed create, a lost answer and its rerun on the engine\'s own instanc
     },
     helpers: { ports: 'hosted-ports.js', store: 'memory-managed-store.js', vectors: 'managed-contract-vectors.js', hosted: 'managed-contract-hosted.js' },
   });
-  const copy = createRealmCopy({ realm: hosted.realm });
+  return { hosted, copy: createRealmCopy({ realm: hosted.realm }) };
+}
+
+test('a managed create, a lost answer and its rerun on the engine\'s own instance in a bare-V8 realm send, decide and record exactly as recorded', async () => {
+  const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
+  const { hosted, copy } = hostedRealm();
   const run = copy.toHost(hosted.helpers.hosted.hostedAnswers);
   const answers = JSON.parse(JSON.stringify(await run((text) => nodeUrlFacts(text))));
   for (const [name, recorded] of Object.entries(GOLDEN.contract)) assert.deepStrictEqual(answers.contract[name], recorded, name);
   assert.deepStrictEqual(Object.keys(answers.contract), Object.keys(GOLDEN.contract));
   assert.strictEqual(answers.ambient, 'RUN_SCOPE_MISSING');
+  assert.deepStrictEqual(hosted.trespass(), []);
+});
+
+// A plain Uint8Array (not a Buffer) is bytes on every host: the receipt's own create sent as bytes records its dispatch and
+// acknowledgement (a lost answer its dispatch only), and a 201 whose byte body names another form acknowledges nothing — the
+// same requests and receipts on Node as in the bare-V8 realm. Before, Node took the plain array as a bare object: its create was
+// not the receipt's (no dispatch, no acknowledgement), and that 201 acknowledged the root.
+test('a plain Uint8Array body is read as its bytes, the same on Node and in a bare-V8 realm', async () => {
+  const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
+  const node = JSON.parse(JSON.stringify(await V.bytesAnswers(require('../lib/managed-feature-contract.js'))));
+  assert.deepStrictEqual(node.answered, [false, true, true]);
+  assert.deepStrictEqual(node.receipts.runs, [{ statusCode: 204 }, { threw: 'ECONNRESET' }]);
+  assert.deepStrictEqual(node.receipts.store.filter((s) => /DashboardCreate/.test(s)).map((s) => s.split(' ')[0]),
+    ['store.noteDashboardCreateDispatch', 'store.noteDashboardCreateAnswer', 'store.noteDashboardCreateDispatch']);
+  const { hosted, copy } = hostedRealm();
+  const bare = JSON.parse(JSON.stringify(await copy.toHost(hosted.helpers.hosted.hostedBytes)((text) => nodeUrlFacts(text))));
+  assert.deepStrictEqual(bare, node);
   assert.deepStrictEqual(hosted.trespass(), []);
 });
 

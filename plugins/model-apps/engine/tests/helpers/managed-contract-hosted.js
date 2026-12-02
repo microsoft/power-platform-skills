@@ -9,7 +9,8 @@
 //   workflowEffect    the engine's own withWorkflowEffectView (engine/managed/workflow-effect-context.js);
 //   checkDeclaration  the declaration check bound to a redaction that hides V.TOKEN, a host's own;
 //   answers           the answer rules over the engine's SHA-256, UTF-8 decoding and the host's url parse (`parse`, handed in
-//                     from the test as helpers/node-url-facts.js answers it, since the realm has no URL).
+//                     from the test as helpers/node-url-facts.js answers it, since the realm has no URL); which bodies are bytes
+//                     the rules decide themselves (any Uint8Array), as they do on Node.
 const { createManagedFeatureContract } = require('../../managed/managed-feature-contract.js');
 const { createDashboardCreateAnswers } = require('../../managed/dashboard-create-answers.js');
 const { withWorkflowEffectView } = require('../../managed/workflow-effect-context.js');
@@ -41,7 +42,6 @@ function hostedContract(parse) {
   };
   const answers = createDashboardCreateAnswers({
     sha256Hex,
-    isBytes: (value) => value instanceof Uint8Array,
     bytesText: (bytes) => decodeUtf8(bytes, UTF8_MODES.REPLACE),
     absolutePathname,
   });
@@ -73,4 +73,7 @@ async function hostedAnswers(parse) {
   return { contract: answers, ambient };
 }
 
-module.exports = { hostedAnswers };
+// The plain-Uint8Array receipt and answers (V.bytesAnswers) on this host, to be compared with Node's.
+const hostedBytes = (parse) => V.bytesAnswers(hostedContract(parse));
+
+module.exports = { hostedAnswers, hostedBytes };

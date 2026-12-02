@@ -14,6 +14,7 @@
 
 const { openWorkflowEffect } = require('../context/workflow-effect-gate.js');
 const { Lifetime, gateFacet, refuseUnusable, missingScope, liveAfterMark, liveAtLeave, runScoped, scopedView } = require('../context/run-scope-gates.js');
+const { PORT_MISSING } = require('../support/required-ports.js');
 
 /**
  * The facets a run's view is built with (engine/context/request-scope.js scopedClient): every request sent through the view
@@ -41,13 +42,22 @@ function withWorkflowEffectView(effect, fn) {
  * surface; the kit's own pure members (requestBodySha256, classify, batchParts, parseBatch, apiPath) are the caller's to take
  * from the kit.
  */
-function createWorkflowEffectContext({ kit, ambient } = {}) {
-  const createKitGate = kit && kit.createWorkflowEffectGate;
-  const read = ambient && ambient.read;
-  const run = ambient && ambient.run;
-  if (typeof createKitGate !== 'function' || typeof read !== 'function' || typeof run !== 'function') {
-    throw new TypeError('createWorkflowEffectContext needs the workflow effect kit and the ambient context\'s read and run');
+function createWorkflowEffectContext(host) {
+  // Each member is read once and kept as the host's own function, called bare as before; one that is missing, null, not a function
+  // or whose read throws (a getter, a revoked Proxy) is refused by name before anything is made (PORT_MISSING, the refusal of
+  // engine/support/required-ports.js), never met later as a TypeError of a request.
+  const readOnce = (holder, key) => {
+    if (holder === null || (typeof holder !== 'object' && typeof holder !== 'function')) return undefined;
+    try { return holder[key]; } catch { return undefined; }
+  };
+  const kit = readOnce(host, 'kit');
+  const ambient = readOnce(host, 'ambient');
+  const taken = { 'kit.createWorkflowEffectGate': readOnce(kit, 'createWorkflowEffectGate'), 'ambient.read': readOnce(ambient, 'read'), 'ambient.run': readOnce(ambient, 'run') };
+  const missing = Object.keys(taken).filter((name) => typeof taken[name] !== 'function');
+  if (missing.length) {
+    throw Object.assign(new TypeError(`createWorkflowEffectContext: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
   }
+  const { 'kit.createWorkflowEffectGate': createKitGate, 'ambient.read': read, 'ambient.run': run } = taken;
 
   /** The effect record of the context the caller runs in, or null. */
   function currentWorkflowEffect() {

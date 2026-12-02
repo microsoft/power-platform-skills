@@ -16,6 +16,7 @@
 // Plain JavaScript with no host API; every input is made here, in the realm the scenarios run in.
 const { createMemoryManagedStore } = require('./memory-managed-store.js');
 const { sha256Hex } = require('../../support/sha256.js');
+const { encodeUtf8 } = require('../../support/utf8.js');
 const { canonicalJson } = require('../../contract/declared-reconcile.js');
 const { transferRequestScope } = require('../../context/request-scope.js');
 
@@ -198,6 +199,22 @@ function answerRules(M) {
   };
 }
 
+// The same receipt and answer rules over a plain Uint8Array (not a Buffer), the one representation every host reads as bytes:
+// the receipt's own create sent as bytes records its dispatch and acknowledgement (and only its dispatch when the answer is lost),
+// and a 201 whose byte body names another form acknowledges nothing. `M` the contract, the bodies encoded here as UTF-8.
+async function bytesAnswers(M) {
+  const body = JSON.stringify({ formid: DASH, name: 'Declared Dashboard', type: 0 });
+  const receipts = await receiptRuns(M, (w, receipt) => w.observer.withDashboardReceiptView(receipt, (view) => view(clientOver(w.transport)).post(FORMS, encodeUtf8(body))));
+  return {
+    receipts,
+    answered: [
+      M.createAnswered({ statusCode: 201, headers: {}, body: encodeUtf8(JSON.stringify({ formid: SECOND })) }, DASH),
+      M.createAnswered({ statusCode: 201, headers: {}, body: encodeUtf8(JSON.stringify({ formid: DASH })) }, DASH),
+      M.createAnswered({ statusCode: 201, headers: {}, body: new Uint8Array(0) }, DASH),
+    ],
+  };
+}
+
 async function contractAnswers(M) {
   return {
     create: await create(M),
@@ -212,4 +229,4 @@ async function contractAnswers(M) {
   };
 }
 
-module.exports = { contractAnswers, receiptRuns, ORG, FORMS, DASH };
+module.exports = { contractAnswers, bytesAnswers, receiptRuns, ORG, FORMS, DASH };

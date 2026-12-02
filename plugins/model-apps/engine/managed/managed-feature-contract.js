@@ -55,7 +55,9 @@ const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, dashboar
 const { canonicalJson } = require('../contract/declared-reconcile.js');
 const { LAYER_READERS } = require('./layer-readers.js');
 const { PUBLISH_ANSWERED, publishAnswerProvesPublication } = require('./publish-answer.js');
-const { takePorts } = require('../support/required-ports.js');
+const { takePorts, PORT_MISSING } = require('../support/required-ports.js');
+// Function.prototype.bind read off a literal, as required-ports.js reads it: a hosted realm offers no global Function.
+const bind = (() => {}).bind;
 
 const PUBLICATION_UNVERIFIED = 'managed-publication-unverified';
 const PUBLICATION_UNCONFIRMED = 'managed-publication-unconfirmed';
@@ -682,7 +684,10 @@ function createAttemptSendObserver(env) {
   // through its own view carries it on its requests (dashboardReceiptFacets), under this observer's own `self` mark.
   // Precedence is strict (engine/context/run-scope-gates.js): a request that carries a scope is judged by its own receipt only (none:
   // counted on the windows as any request), and the ambient receipt decides only a request that carries no scope.
-  const receipts = env.receiptStore();
+  // Its read and run are taken once, here, as the observer acquires the store, and called on every request: a store answered null
+  // or without either is refused by name (PORT_MISSING) before anything is wrapped or sent, and a store whose members change later
+  // is never read again — the verification read after an acknowledged create is the one taken here.
+  const { read: readReceipt, run: runReceipt } = takePorts('createAttemptSendObserver', { receiptStore: env.receiptStore() }, { receiptStore: ['read', 'run'] }).receiptStore;
   const self = Object.freeze({});
   // The facet a run's view carries a receipt in; the observer that made it is marked on it, so another observer refuses it.
   const RECEIPT_FACET = 'dashboardCreateReceipt';
@@ -751,7 +756,7 @@ function createAttemptSendObserver(env) {
       installed = true;
       return async function observedRequest(req) {
         const method = String((req && req.method) || 'GET').toUpperCase();
-        const open = receipts.read();
+        const open = readReceipt();
         const { scoped, value: scope, missing } = requestFacet(req, RECEIPT_FACET, open);
         const mutation = method !== 'GET' && method !== 'HEAD';
         // A scoped mutation inside a push that holds a receipt, through a view that carries none of its own, is refused unsent
@@ -795,7 +800,7 @@ function createAttemptSendObserver(env) {
     withDashboardCreateReceipt(receipt = {}, fn, kind) {
       const scope = receiptScope(receipt, kind, typeof fn === 'function', 'withDashboardCreateReceipt', ', the body hash and the push are required');
       const rethrow = () => { if (scope.error) throw scope.error; };
-      return scope.view ? receipts.run(scope, fn) : receipts.run(scope, async () => {
+      return scope.view ? runReceipt(scope, fn) : runReceipt(scope, async () => {
         let out;
         try {
           out = await fn();
@@ -1442,16 +1447,42 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
  * half of the library's surface: runManagedFeature, createAttemptSendObserver, confirmUncertainPublication, publishManagedScope,
  * settleSleep and withWorkflowEffect over the host's ports and this instance's passedOnce table, and the host's answer rules as they are.
  */
+// One read of `holder[key]`; a holder that is not an object, or a read that throws (a getter, a revoked Proxy), answers undefined.
+function readOnce(holder, key) {
+  if (holder === null || (typeof holder !== 'object' && typeof holder !== 'function')) return undefined;
+  try { return holder[key]; } catch { return undefined; }
+}
+const MEMBERS = { answers: ['notStartedAnswer', 'dataverseErrorCode', 'receiptOwns', 'createAnswered', 'receiptRefused', 'plainGuid'], workflowEffect: ['withWorkflowEffectView'] };
+
 function createManagedFeatureContract(host) {
-  const ports = takePorts('createManagedFeatureContract', host, {
-    receiptStore: null, defaultTransport: null, sleep: null, newToken: null, workflowEffect: [], checkDeclaration: null, answers: [],
-  });
-  const { notStartedAnswer, dataverseErrorCode, receiptOwns, createAnswered, receiptRefused, plainGuid } = ports.answers;
-  for (const [name, fn] of Object.entries({ notStartedAnswer, dataverseErrorCode, receiptOwns, createAnswered, receiptRefused, plainGuid })) {
-    if (typeof fn !== 'function') throw Object.assign(new TypeError(`createManagedFeatureContract: the answer rules lack ${name}`), { code: 'PORT_MISSING', ports: [`answers.${name}`] });
+  // Every port and every member is read once, here, and the whole host is judged before anything is made: one PORT_MISSING names
+  // all that is missing, null, not a function or whose read throws (engine/support/required-ports.js), never a raw getter
+  // exception or a TypeError met mid-run. The answer rules and withWorkflowEffectView are kept as the host's own functions,
+  // unbound — the library re-exports the very functions and they are called bare — and each top-level port is bound to `host`,
+  // as takePorts over the host itself would bind it.
+  const given = {};
+  for (const name of ['receiptStore', 'defaultTransport', 'sleep', 'newToken', 'workflowEffect', 'checkDeclaration', 'answers']) {
+    const port = readOnce(host, name);
+    given[name] = typeof port === 'function' ? bind.call(port, host) : port;
   }
-  const { withWorkflowEffectView } = ports.workflowEffect;
-  if (typeof withWorkflowEffectView !== 'function') throw Object.assign(new TypeError('createManagedFeatureContract: the host must supply workflowEffect.withWorkflowEffectView'), { code: 'PORT_MISSING', ports: ['workflowEffect.withWorkflowEffectView'] });
+  const missing = [];
+  let ports = null;
+  try {
+    ports = takePorts('createManagedFeatureContract', given, { receiptStore: null, defaultTransport: null, sleep: null, newToken: null, checkDeclaration: null });
+  } catch (e) {
+    if (!e || e.code !== PORT_MISSING) throw e;
+    missing.push(...e.ports);
+  }
+  const members = {};
+  for (const [group, names] of Object.entries(MEMBERS)) {
+    for (const name of names) {
+      const fn = readOnce(given[group], name);
+      if (typeof fn === 'function') members[name] = fn;
+      else missing.push(`${group}.${name}`);
+    }
+  }
+  if (missing.length) throw Object.assign(new TypeError(`createManagedFeatureContract: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+  const { notStartedAnswer, dataverseErrorCode, receiptOwns, createAnswered, receiptRefused, plainGuid, withWorkflowEffectView } = members;
   const env = Object.freeze({
     receiptStore: ports.receiptStore,
     defaultTransport: ports.defaultTransport,
