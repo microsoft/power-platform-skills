@@ -7,6 +7,10 @@
     [
       "scripts/lib/build-writer/commands.js",
       "engine/build/writer/commands.js"
+    ],
+    [
+      "scripts/lib/build-writer/command-states.js",
+      "engine/build/writer/command-states.js"
     ]
   ]
 }

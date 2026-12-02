@@ -1,10 +1,10 @@
 'use strict';
 // How a build treats the spec's command states, and a dry run's plan of them. Moved from lib/sdk-build.js unchanged.
 
-const { PHASES } = require('../../../engine/support/stages.js');
-const { commandStateMode, createCommandStateRun } = require('../../../engine/features/commands/command-state-run.js');
-const { createCommandStateTransport } = require('../../../engine/features/commands/command-state-transport.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
+const { PHASES } = require('../../support/stages.js');
+const { commandStateMode, createCommandStateRun } = require('../../features/commands/command-state-run.js');
+const { createCommandStateTransport } = require('../../features/commands/command-state-transport.js');
+const { takePorts } = require('../../support/required-ports.js');
 
 // How this run treats the spec's commandStates (engine/features/commands/command-state-run.js commandStateMode): the changed-only fast path is never a full apply.
 function commandStateModeOf(spec, opts) {

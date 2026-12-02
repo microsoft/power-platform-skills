@@ -200,7 +200,7 @@ test('the build\'s inline verify reads command rows with the client makeSdk made
 // and the run reads the environment's origin with. A host that hands no url port is refused by name — never read as "no transport", which
 // would turn into an unverified plan or a refusal that blames the build's command line.
 test('the build\'s command-state part takes its url port from the writer\'s ports, and a missing one is refused by name', async () => {
-  const { commandStateTransportFor, planCommandStatesForDryRun } = require('../lib/build-writer/command-states.js');
+  const { commandStateTransportFor, planCommandStatesForDryRun } = require('../../engine/build/writer/command-states.js');
   const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
   const sdk = { dataverse: { apiUrl: (p) => `https://contoso.crm.dynamics.com/api/data/v9.0${p}` } };
   const opts = { commandStateClient: { get: async () => ({}), patch: async () => ({}) }, env: 'https://contoso.crm.dynamics.com' };

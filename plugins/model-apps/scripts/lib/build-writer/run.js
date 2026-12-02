@@ -40,7 +40,7 @@ const {
   checkPageBindingsBeforeWriting,
   checkPageBindingsInPlan,
 } = require('./page-checks.js');
-const { commandStateModeOf, commandStateTransportFor, planCommandStatesForDryRun } = require('./command-states.js');
+const { commandStateModeOf, commandStateTransportFor, planCommandStatesForDryRun } = require('../../../engine/build/writer/command-states.js');
 const { annotateLivePlan, planFor, previewItemsForPlan } = require('./plan.js');
 const { BUILD_STEPS, driveBuildSteps } = require('./steps.js');
 const { createCallInputs } = require('./call-inputs.js');
