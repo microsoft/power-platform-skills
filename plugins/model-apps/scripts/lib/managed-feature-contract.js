@@ -61,32 +61,45 @@ const M = E.createManagedFeatureContract({
   answers: require('./dashboard-create-answers.js'),
 });
 
+// Every export is a local name written out below: Node finds the named exports an ES-module importer sees by reading this
+// source, not by running it, so a member expression or an arrow in the list would hide the name (old-path-esm-exports.test.js).
+const {
+  PUBLICATION_UNVERIFIED, publishAnswerProvesPublication, PUBLICATION_UNCONFIRMED, PUBLICATION_REFUSED, LAYER_READER_MISSING, CREATION_RECORD_UNSETTLED,
+  attemptProvenUnsent, rowsCreatedByAttempt, existingRowDispatches, editSwitchRequired, WORKFLOW_EDIT_REFUSED, WORKFLOW_EFFECT_FULFILLED, settleDelays,
+  PUBLICATION_SETTLE_DELAYS_MS,
+} = E;
+const { notStartedAnswer, dataverseErrorCode, receiptOwns, createAnswered, receiptRefused } = M;
+const runManagedFeature = (args, reclaim = null) => M.runManagedFeature(args, reclaim);
+const createAttemptSendObserver = () => M.createAttemptSendObserver();
+const withWorkflowEffect = (args, fn) => M.withWorkflowEffect(args, fn);
+const publishManagedScope = (options) => M.publishManagedScope(options);
+const settleSleep = (settle) => M.settleSleep(settle);
+const confirmUncertainPublication = (options) => M.confirmUncertainPublication(options);
+
 module.exports = {
-  PUBLICATION_UNVERIFIED: E.PUBLICATION_UNVERIFIED,
-  publishAnswerProvesPublication: E.publishAnswerProvesPublication,
-  PUBLICATION_UNCONFIRMED: E.PUBLICATION_UNCONFIRMED,
-  PUBLICATION_REFUSED: E.PUBLICATION_REFUSED,
-  LAYER_READER_MISSING: E.LAYER_READER_MISSING,
-  CREATION_RECORD_UNSETTLED: E.CREATION_RECORD_UNSETTLED,
-  runManagedFeature: (args, reclaim = null) => M.runManagedFeature(args, reclaim),
-  createAttemptSendObserver: () => M.createAttemptSendObserver(),
-  attemptProvenUnsent: E.attemptProvenUnsent,
-  notStartedAnswer: M.notStartedAnswer,
-  dataverseErrorCode: M.dataverseErrorCode,
+  PUBLICATION_UNVERIFIED,
+  publishAnswerProvesPublication,
+  PUBLICATION_UNCONFIRMED,
+  PUBLICATION_REFUSED,
+  LAYER_READER_MISSING,
+  CREATION_RECORD_UNSETTLED,
+  runManagedFeature,
+  createAttemptSendObserver,
+  attemptProvenUnsent,
+  notStartedAnswer,
+  dataverseErrorCode,
   // The receipt's content rules, read by the explicit route's dispatch kit too (engine/gates/dispatch-facets.js), so both
   // routes decide on one definition.
-  receiptOwns: M.receiptOwns,
-  createAnswered: M.createAnswered,
-  receiptRefused: M.receiptRefused,
-  rowsCreatedByAttempt: E.rowsCreatedByAttempt,
-  existingRowDispatches: E.existingRowDispatches,
-  editSwitchRequired: E.editSwitchRequired,
-  WORKFLOW_EDIT_REFUSED: E.WORKFLOW_EDIT_REFUSED,
-  WORKFLOW_EFFECT_FULFILLED: E.WORKFLOW_EFFECT_FULFILLED,
-  withWorkflowEffect: (args, fn) => M.withWorkflowEffect(args, fn),
-  publishManagedScope: (options) => M.publishManagedScope(options),
-  settleDelays: E.settleDelays,
-  settleSleep: (settle) => M.settleSleep(settle),
-  PUBLICATION_SETTLE_DELAYS_MS: E.PUBLICATION_SETTLE_DELAYS_MS,
-  confirmUncertainPublication: (options) => M.confirmUncertainPublication(options),
+  receiptOwns,
+  createAnswered,
+  receiptRefused,
+  rowsCreatedByAttempt,
+  existingRowDispatches,
+  editSwitchRequired,
+  WORKFLOW_EDIT_REFUSED,
+  WORKFLOW_EFFECT_FULFILLED,
+  withWorkflowEffect,
+  publishManagedScope, settleDelays, settleSleep,
+  PUBLICATION_SETTLE_DELAYS_MS,
+  confirmUncertainPublication,
 };

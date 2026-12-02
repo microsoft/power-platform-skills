@@ -53,20 +53,25 @@ const context = createWorkflowEffectContext({
   ambient: { read: () => als.getStore(), run: (value, fn) => als.run(value, fn) },
 });
 
+// Every export is a local name written out below, so an ES-module importer finds all fifteen (old-path-esm-exports.test.js): Node
+// reads the names from this source, and a member expression in the list would hide it and every name after it.
+const { requestBodySha256, classify: classifyWorkflowRequest, batchParts, parseBatch, apiPath } = kit;
+const { currentWorkflowEffect, currentWorkflowContext, runWithWorkflowEffect, createWorkflowEffectGate, createRunWorkflowEffectGate } = context;
+
 module.exports = {
   MISMATCH,
   WORKFLOW_STATES,
-  requestBodySha256: kit.requestBodySha256,
-  currentWorkflowEffect: context.currentWorkflowEffect,
-  currentWorkflowContext: context.currentWorkflowContext,
-  runWithWorkflowEffect: context.runWithWorkflowEffect,
+  requestBodySha256,
+  currentWorkflowEffect,
+  currentWorkflowContext,
+  runWithWorkflowEffect,
   workflowEffectFacets,
   withWorkflowEffectView,
-  createWorkflowEffectGate: context.createWorkflowEffectGate,
-  createRunWorkflowEffectGate: context.createRunWorkflowEffectGate,
-  classifyWorkflowRequest: kit.classify,
-  batchParts: kit.batchParts,
-  parseBatch: kit.parseBatch,
-  apiPath: kit.apiPath,
+  createWorkflowEffectGate,
+  createRunWorkflowEffectGate,
+  classifyWorkflowRequest,
+  batchParts,
+  parseBatch,
+  apiPath,
   headerValue,
 };
