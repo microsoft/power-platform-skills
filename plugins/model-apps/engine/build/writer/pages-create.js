@@ -4,10 +4,10 @@
 // declares run when the phase calls them), so what the phase sends, and in what order, is the same.
 
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
-const { normalizePageSource } = require('../../../engine/contract/app-spec.js');
-const { pagesMadeUnchecked } = require('../../../engine/features/pages/page-binding-targets.js');
+const { normalizePageSource } = require('../../contract/app-spec.js');
+const { pagesMadeUnchecked } = require('../../features/pages/page-binding-targets.js');
 // The page backend's pure half (lib/genpage-sdk.js re-exports these same functions; the backend itself stays on the host).
-const { suppliedButBlank, sourceText } = require('../../../engine/features/app/genpage-sdk.js');
+const { suppliedButBlank, sourceText } = require('../../features/app/genpage-sdk.js');
 // Structural nav oracle — used in the §9 PAGEREF_ scan/parity/resolve pipeline. `extractNavTargets`
 // classifies every generative navigateTo pageId at a REAL call site (never a decoy string / comment GUID).
 // The engine's oracle, handed the page readers from the writer's `pageViews` port: on Node that is lib/typescript-views.js's set, the one
@@ -22,14 +22,14 @@ const {
   pageRefAdvice,
   frontierNote,
   PAGEREF_RULE,
-} = require('../../../engine/features/pages/pageref-resolver.js');
-const { griffelStyleProblems, describeGriffelRefusal, describeGriffelWarning } = require('../../../engine/features/pages/griffel-styles.js');
-const { createContentHash } = require('../../../engine/state/content-hash.js');
-const { RETRY } = require('../../../engine/transport/retry-policy.js');
-const { BuildHalt } = require('../../../engine/build/writer/common.js');
-const { isUnconfirmedWrite } = require('../../../engine/build/writer/web-resource-writes.js');
-const { persistPageManifest } = require('../../../engine/build/writer/app-artifacts.js');
-const { bindingCheckScope } = require('../../../engine/build/writer/page-checks.js');
+} = require('../../features/pages/pageref-resolver.js');
+const { griffelStyleProblems, describeGriffelRefusal, describeGriffelWarning } = require('../../features/pages/griffel-styles.js');
+const { createContentHash } = require('../../state/content-hash.js');
+const { RETRY } = require('../../transport/retry-policy.js');
+const { BuildHalt } = require('./common.js');
+const { isUnconfirmedWrite } = require('./web-resource-writes.js');
+const { persistPageManifest } = require('./app-artifacts.js');
+const { bindingCheckScope } = require('./page-checks.js');
 
 // `pagesRun` is the pages phase's one shared state object (pagesPhase in pages.js): what this reads from it was set before the call, and what a later part needs
 // is put back on it as soon as it is declared.

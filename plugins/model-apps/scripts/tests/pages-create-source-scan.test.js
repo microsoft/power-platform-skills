@@ -9,7 +9,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { setupPageCreation } = require('../lib/build-writer/pages-create.js');
+const { setupPageCreation } = require('../../engine/build/writer/pages-create.js');
 const { nodeWriterPorts } = require('../lib/sdk-build.js');
 const { takeWriterPorts } = require('../../engine/ports/writer.js');
 

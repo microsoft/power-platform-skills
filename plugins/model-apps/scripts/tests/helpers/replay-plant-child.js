@@ -24,7 +24,7 @@ const ENGINE = path.resolve(__dirname, '..', '..', '..', 'engine');
 const MOVED = {
   'map-limit.js': path.join(ENGINE, 'support', 'map-limit.js'),
   'http-client.js': path.join(ENGINE, 'transport', 'http-client.js'),
-  'pages-create.js': path.join(LIB, 'build-writer', 'pages-create.js'),
+  'pages-create.js': path.join(LIB, '..', '..', 'engine', 'build', 'writer', 'pages-create.js'),
 };
 
 // Each plant: { file: [[old, new], ...] }, paths relative to scripts/lib (or listed in MOVED).

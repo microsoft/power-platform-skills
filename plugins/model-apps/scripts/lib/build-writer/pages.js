@@ -45,7 +45,7 @@ const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('../../../en
 const { genpageCommand, detachAdvice } = require('../../../engine/build/writer/page-commands.js');
 const { setupPageIdentity } = require('../../../engine/build/writer/pages-identity.js');
 const { setupSharedPageScan } = require('../../../engine/build/writer/pages-shared-scan.js');
-const { setupPageCreation } = require('./pages-create.js');
+const { setupPageCreation } = require('../../../engine/build/writer/pages-create.js');
 const { setupPageDeployment } = require('../../../engine/build/writer/pages-deployment.js');
 const { setupWritesInPlace } = require('../../../engine/build/writer/pages-write-in-place.js');
 

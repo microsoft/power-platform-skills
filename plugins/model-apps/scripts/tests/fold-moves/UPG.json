@@ -3,6 +3,10 @@
     [
       "scripts/lib/form-page-embeds.js",
       "engine/features/app/form-page-embeds.js"
+    ],
+    [
+      "scripts/lib/build-writer/pages-create.js",
+      "engine/build/writer/pages-create.js"
     ]
   ]
 }
