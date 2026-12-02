@@ -190,7 +190,7 @@ test('the build recordings reach a themed build, workflow rules, managed creates
   // carries no solution header — a value is not a solution component — while the control, the same definition created on the
   // configuration route (configuration-reads-retried), carries MSCRM.SolutionUniqueName. The product route records no verdict of
   // the managed create gate (handle, dispatching, answered) or of the workflow effect screen: that a managed create leaves once,
-  // sealed and acknowledged, is engine/tests/gate-managed-create.test.js ("a send handle seals once", and its witness "the real
+  // sealed and acknowledged, is scripts/tests/gate-managed-create.test.js ("a send handle seals once", and its witness "the real
   // value producer … sends its row sealed and acknowledged"); that every write is screened against the operation's own workflow
   // effect store is engine/tests/write-root.test.js ("a write connection is screened against …", "… is never made without …").
   const onRequest = (name, re) => linesOf('build', name).filter((l) => ['gate', 'send', 'answer'].includes(l.ev) && re.test(l.op || ''))
@@ -361,7 +361,7 @@ test('the build recordings reach duplicate rules, command states, web resource u
   // A protected Custom API edited in place, each change ONE request the publication barrier's pin screen passes before its single
   // send: a new request parameter created and joined to the solution; a new description PATCHed, conditional on the version read.
   // The managed create gate's own verdicts (handle, dispatching, answered) are not events of the product route; that such a change
-  // leaves once, sealed and acknowledged, is engine/tests/gate-managed-create.test.js ("a send handle seals once").
+  // leaves once, sealed and acknowledged, is scripts/tests/gate-managed-create.test.js ("a send handle seals once").
   const screened = (name, re) => linesOf('build', name).filter((l) => ['gate', 'send', 'answer'].includes(l.ev) && re.test(route({ method: (l.op || '').split(' ')[0], url: (l.op || '').replace(/^\S+ /, '') })))
     .map((l) => (l.ev === 'gate' ? `${l.gate}:${l.verdict}` : l.ev === 'answer' ? `answer:${l.status}` : 'send'));
   const CHILD = /^POST \/customapirequestparameters\?/;
@@ -421,7 +421,7 @@ test('the build recordings reach duplicate rules, command states, web resource u
 // engine's rule that a write with no ticket of the run is refused unsent (build-root-shared-workspace.test.js, "unbound and
 // frozen") and the engine's layer and
 // import ratchets; that a managed create is sent once, sealed and acknowledged, is the managed create gate's own suite
-// (engine/tests/gate-managed-create.test.js). `ifMatch` adds the send's header, `absent` routes never sent.
+// (scripts/tests/gate-managed-create.test.js). `ifMatch` adds the send's header, `absent` routes never sent.
 // What the data stage never sends, though its spec declares an app theme: no app, site map, theme setting, web resource or publish.
 const DATA_STAGE_ABSENT = [/^POST \/appmodules/, /^(POST|PATCH) \/sitemaps/, /^(POST|PATCH|DELETE) \/appsettings/, /^(POST|PATCH) \/webresourceset/, /^POST \/PublishXml$/, /^POST \/AddAppComponents$/, /^(POST|PATCH) \/systemforms/];
 const RULE_PUBLISH = /^POST \/duplicaterules\([0-9a-f-]{36}\)\/Microsoft\.Dynamics\.CRM\.PublishDuplicateRule$/;
@@ -902,7 +902,7 @@ test('an interrupt after the dashboard create\'s durable acknowledge leaves the 
 // is screened against the operation's own workflow effect store …"); the attempt window's notes by
 // engine/tests/decided-dispatch.test.js ("an attempt window … the window is noted, the write leaves once …") and
 // engine/tests/gate-dispatch.test.js ("a not-started answer's notes are joined before the reply is delivered", "a window is
-// asked when its mark's turn comes"); the managed create gate by engine/tests/gate-managed-create.test.js ("a send handle seals
+// asked when its mark's turn comes"); the managed create gate by scripts/tests/gate-managed-create.test.js ("a send handle seals
 // once"); the receipt's delivery by engine/tests/combined-seven.test.js ("the wait at the receipt's answer note …").
 test('the build recordings carry the gate boundary: screens before sends, pins, holds, permits and attempt notes', { skip }, () => {
   const acts = (name) => linesOf('build', name).filter((l) => l.ev === 'barrier').map((l) => l.act);

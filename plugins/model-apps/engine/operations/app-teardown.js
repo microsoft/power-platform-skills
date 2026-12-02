@@ -46,11 +46,11 @@ const { R } = require('../contract/result-schema.js');
 const { validateAppSpec } = require('../contract/app-spec.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
 const { configurationTeardownNotes } = require('../contract/configuration-artifacts.js');
-const { fieldSecurityTeardownNotes } = require('../contract/field-security-notes.js');
-const { classifyOps } = require('../features/app/op-diff.js');
-const { planTeardown } = require('../teardown/apply.js');
-const { keptSnapshot } = require('../teardown/apply-end.js');
-const { cliEmit, summaryLines, destructiveRefusal, configurationRefusal } = require('../teardown/lines.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { fieldSecurityTeardownNotes } = lazyFunctions(() => require('../contract/field-security-notes.js'));
+const { classifyOps } = lazyFunctions(() => require('../features/app/op-diff.js'));
+const { planTeardown } = lazyFunctions(() => require('../teardown/apply.js'));
+const { keptSnapshot } = lazyFunctions(() => require('../teardown/apply-end.js'));
+const { cliEmit, summaryLines, destructiveRefusal, configurationRefusal } = lazyFunctions(() => require('../teardown/lines.js'));
 
 const ENVIRONMENT = ['applying', 'runTeardown', 'rereadFence', 'log', 'warn', 'emit', 'underLease', 'endFenced', 'endLeased', 'endWarned'];
 const JOURNAL = ['missingTop', 'unresolved', 'withLease', 'tombstone', 'beat', 'release', 'removeCreatedDir'];

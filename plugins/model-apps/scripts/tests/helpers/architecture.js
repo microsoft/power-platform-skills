@@ -1184,21 +1184,15 @@ function nodePortsFactoryShape(pluginRoot) {
   return { keys, findings };
 }
 
-// The engine tests that still reach the Node ports through a shared test helper and a split binding, allowed by name while the
-// fold is relaxed. Why: these tests drive managed gates whose helpers record page ownership through the binding
-// scripts/lib/page-ownership-records.js, which takes its ports from scripts/host/node/ports.js; they keep the Node ports until
-// they are given in-memory ones. When it goes: the unit that builds the hosted entry gives them injected ports and deletes
-// their entries; the list must be empty before the fold switch is removed. Shrink-only: a file or helper not listed is
-// reported, an entry whose route is gone is reported as stale, and the strict run (MODEL_APPS_FOLD_STRICT=1) ignores the list.
+// The engine tests allowed by name, while the fold is relaxed, to reach the Node ports through a shared test helper and a
+// split binding (a helper recording page ownership through scripts/lib/page-ownership-records.js, which takes its ports from
+// scripts/host/node/ports.js). It is EMPTY: no engine test reaches the Node ports through a test helper any more, and the cases
+// that drive the managed binding store moved beside it under scripts/tests. (This list measures that route only: an engine test
+// that requires a scripts/lib module directly, such as engine/tests/ownership-records.test.js, is outside what it counts.) Shrink-only: a file or helper not listed is reported, an entry whose
+// route is gone is reported as stale, and the strict run (MODEL_APPS_FOLD_STRICT=1) ignores the list. An entry is never
+// added back: an engine test that needs the store's ports is written under scripts/tests.
 const HOST_NODE_FOLD_ALLOWED = Object.freeze([
-  ['engine/tests/combined-seven.test.js', ['gate-pairs-dispatch.js', 'managed-rows.js', 'managed-batch.js']],
-  ['engine/tests/decided-dispatch.test.js', ['gate-pairs-dispatch.js']],
-  ['engine/tests/gate-claim-ownership.test.js', ['gate-pairs-dispatch.js']],
-  ['engine/tests/gate-dispatch.test.js', ['gate-pairs-dispatch.js', 'gate-pairs.js', 'managed-rows.js']],
-  ['engine/tests/gate-managed-create.test.js', ['managed-rows.js', 'managed-batch.js']],
-  ['engine/tests/gate-run.test.js', ['gate-pairs-dispatch.js']],
-  ['engine/tests/hand-off-order.test.js', ['managed-rows.js']],
-  ['engine/tests/write-root.test.js', ['gate-pairs-dispatch.js']],
+  // [file, [helpers]]
 ].map(([file, helpers]) => Object.freeze({
   file,
   helpers: Object.freeze(helpers.map((h) => `scripts/tests/helpers/${h}`)),

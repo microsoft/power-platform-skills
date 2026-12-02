@@ -4,7 +4,7 @@
 
 const { VALIDATION_PROFILES } = require('./spec-validate.js');
 const { R } = require('../contract/result-schema.js');
-const { lintReport } = require('../features/app/lint-report.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { lintReport } = lazyFunctions(() => require('../features/app/lint-report.js'));
 
 module.exports = {
   id: 'spec.lint',

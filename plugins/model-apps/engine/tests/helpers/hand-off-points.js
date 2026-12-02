@@ -1,7 +1,7 @@
 'use strict';
 // The hand-off points of the create facets, derived from their source rather than listed from memory: every place where
 // one of engine/gates/managed-create-set.js, create-run.js and create-facets.js hands control to code that is not the
-// gate's own. engine/tests/gate-managed-create.test.js maps each point to a row of its hand-off table (or a reasoned
+// gate's own. scripts/tests/gate-managed-create.test.js maps each point to a row of its hand-off table (or a reasoned
 // exemption), so an edit that adds an `await` or an outside call without a re-validation row fails that test.
 //
 // A point is, in the body of a named function of these modules (its key is `<function> > <callee>`):
