@@ -40,7 +40,7 @@ const { VALIDATION_PROFILES, facts } = require('./lib/app-spec.js');
 const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { lintReport } = lazyFunctions(() => require('../engine/features/app/lint-report.js'));
 const { appSourceFileErrors } = lazyFunctions(() => require('./lib/content-hash.js'));
 // The engine's operation is the one entry point; this script parses the command line, runs `spec.lint` and prints the report.
-const { createNodeEngine, handOver, rethrow } = require('./host/engine-node-core.js');
+const { createNodeEngine, heldSpec, rethrow } = require('./host/engine-node-core.js');
 
 const USAGE = 'Usage: node lint-app-spec.js --spec @<path-to-app-spec.json> [--profile design|plan|deploy|structural] [--strict] [--json]';
 
@@ -119,9 +119,10 @@ async function main() {
   const specArg = flags.spec;
   if (specArg === undefined) return usageError(USAGE);
 
-  let rawSpec;
+  // Parsed into a holder the host opens at the call (host/engine-node-core.js heldSpec): no frame here holds a copy beside the engine's.
+  let spec;
   try {
-    rawSpec = readJsonArg(specArg.startsWith('@') ? specArg : '@' + specArg);
+    spec = heldSpec(readJsonArg(specArg.startsWith('@') ? specArg : '@' + specArg));
   } catch (err) {
     // A spec that is not readable/parseable is the single most common "why did nothing happen"
     // failure, so name the file and the parser's own message rather than a generic gate error.
@@ -130,10 +131,8 @@ async function main() {
     return usageError(`could not read spec ${specArg}: ${err.message}`);
   }
 
-  // Handed over, `rawSpec` let go of (host/engine-node-core.js handOver): the spec parsed here is not held beside the engine's copy.
-  const request = handOver({ op: 'spec.lint', input: { spec: rawSpec, profile: flags.profile, appDir: path.dirname(path.resolve(specArg.replace(/^@/, ''))) } });
-  rawSpec = undefined;
-  const envelope = await createNodeEngine({ env: process.env }).run(request);
+  const input = { spec, profile: flags.profile, appDir: path.dirname(path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg)) };
+  const envelope = await createNodeEngine({ env: process.env }).run({ op: 'spec.lint', input });
   if (!envelope.ok) rethrow(envelope);
   const report = envelope.result;
   const strict = isOn(flags.strict);

@@ -520,21 +520,44 @@ test('dashboards[].dashboardId must be a distinct GUID; a braced one is accepted
 });
 
 // The command line hands its request over (host/engine-node-core.js handOver) so the spec it parsed is not held beside the engine's:
-// the host empties the caller's input once it is encoded into fresh objects, and the engine reads exactly what it was given. A request
-// that is not handed over, or holds something the encoder passes on as it is, is the caller's still and is left alone.
-test('a handed-over request: the engine lints what it was given, and only a wholly encoded, handed-over input is emptied', async () => {
-  const { createNodeEngine, handOver } = require('../host/engine-node-core.js');
-  const engine = createNodeEngine({ env: {} });
+// The command line lets go of the spec it parsed by emptying its OWN input object once the call has returned (lint-app-spec.js,
+// verify-model-app.js): the host takes the request at the call, so that changes nothing the engine reads. The host itself never
+// reads or deletes a key of an object its caller hands it — a request whose descriptors show one input and whose property reads
+// show another, or an input whose delete trap throws, is run exactly as the same request is run unmarked, and the second input is
+// neither read nor emptied. (The branch before this had the host empty a marked request's input: there the first was emptied and
+// the second turned the call into a synchronous throw.)
+test('the command line lets go of its parsed spec after the call; the host never empties a caller\'s object', async () => {
+  const host = require('../host/engine-node-core.js');
+  const mark = typeof host.handOver === 'function' ? host.handOver : (request) => request;
+  const engine = host.createNodeEngine({ env: {} });
   const request = (extra) => ({ op: 'spec.lint', input: { spec: good(), profile: 'structural', ...extra } });
-  const kept = request();
-  const given = handOver(request());
-  const input = given.input;
-  const passedOn = handOver(request({ probe: new Set(['x']) }));
-  const [a, b] = await Promise.all([engine.run(kept), engine.run(given)]);
-  assert.strictEqual(a.ok, true, JSON.stringify(a.error));
-  assert.deepStrictEqual(b, a);
-  assert.deepStrictEqual(Object.keys(input), [], 'the handed-over input is emptied');
-  assert.deepStrictEqual(Object.keys(kept.input), ['spec', 'profile'], 'a request not handed over is left as it is');
-  await engine.run(passedOn);
-  assert.ok(passedOn.input.probe instanceof Set && passedOn.input.spec, 'an input the encoder passes on in part is left as it is');
+  const plain = await engine.run(request());
+  assert.strictEqual(plain.ok, true, JSON.stringify(plain.error));
+
+  const input = request().input;
+  const pending = engine.run({ op: 'spec.lint', input });
+  input.spec = undefined;
+  assert.deepStrictEqual(await pending, plain, 'the entry\'s own input, emptied after the call, is linted as it was at the call');
+
+  const shown = request().input;
+  const other = { spec: good(), profile: 'structural', probe: 'other' };
+  const twoFaced = new Proxy({ op: 'spec.lint', input: shown }, { get: (target, key) => (key === 'input' ? other : target[key]) });
+  assert.deepStrictEqual(await engine.run(mark(twoFaced)), plain);
+  assert.deepStrictEqual(Object.keys(other), ['spec', 'profile', 'probe'], 'the object behind a plain property read is left as it is');
+
+  const trapped = new Proxy(request().input, { deleteProperty: () => { throw new Error('no delete'); } });
+  let running;
+  assert.doesNotThrow(() => { running = engine.run(mark({ op: 'spec.lint', input: trapped })); });
+  assert.ok(running instanceof Promise);
+  assert.deepStrictEqual(await running, plain);
+
+  // The command line's own hand-over: a holder the host made and opens at the call (heldSpec). It is linted as the spec it holds;
+  // once opened, or when it is a lookalike no host made, it is what it looks like, an empty object, as on the branch before.
+  const held = host.heldSpec(good());
+  assert.deepStrictEqual(await engine.run({ op: 'spec.lint', input: { spec: held, profile: 'structural' } }), plain);
+  const empty = await engine.run({ op: 'spec.lint', input: { spec: {}, profile: 'structural' } });
+  assert.deepStrictEqual(await engine.run({ op: 'spec.lint', input: { spec: held, profile: 'structural' } }), empty);
+  const lookalike = Object.freeze(Object.create(null));
+  assert.deepStrictEqual(await engine.run({ op: 'spec.lint', input: { spec: lookalike, profile: 'structural' } }), empty);
+  assert.deepStrictEqual(await engine.run({ op: 'spec.lint', input: { spec: host.heldSpec({}), profile: 'structural' } }), empty);
 });

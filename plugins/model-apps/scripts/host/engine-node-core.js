@@ -33,35 +33,40 @@ const NODE_CAPABILITIES = Object.freeze({
 });
 
 // The command line's own deployment check, as this host's fixed wrapper beside its page-file check: verify-model-app.js
-// verifyDeployment (verify-spec.js reads the spec to compare it with what is deployed). It is installed only by
-// createNodeVerifyEngine, the command line's verify host, and only when the check it is handed is that very function — the one
-// the process's main module, verify-model-app.js, exports (stockVerifyDeployment below) — and it is not on NODE_CAPABILITIES,
-// so no other host gains an environment method it did not have. It reaches the check through the process's main module, and only when that is
-// verify-model-app.js itself — the command that verifies, which assigns its exports before it calls main() — never through
-// require(): the engine calls the port while that module's first turn is still running, and a require() of a module still
-// loading hands back its exports marked as a circular dependency (Node then warns on stderr when a missing name is read), and
-// the build route's edge check allows no require of an entry script's loader state (require.cache). In any other process it
-// refuses, and a caller's own verifyDeployment, passed in, is handed a copy of its own as always.
+// verifyDeployment (verify-spec.js reads the spec to compare it with what is deployed), which reads the spec it is handed and
+// writes nothing into it, so the engine hands it the admitted (frozen) spec without a copy. It is not on NODE_CAPABILITIES, so
+// no other host gains an environment method it did not have.
+//
+// verify-model-app.js hands its check to ownVerifyCheck once, while Node is still evaluating it as the process's main module, and
+// keeps what it gets back in a binding of its own, which it hands to createNodeVerifyEngine. ownVerifyCheck wraps the check only
+// then: when the module it is handed IS require.main, is verify-model-app.js, and has not finished loading — so it is the real
+// command, `node verify-model-app.js`, and nothing but that module's own first evaluation (and what it requires as it does) can
+// be running. The wrapper holds the check it was handed and calls only that: nothing here reads the module's public export
+// `verifyDeployment`, to recognise the check or to call it, so what the export holds later — another function, a non-function,
+// a getter, nothing — changes no verify. Asked at any other time, by any other module, or by the same script's source evaluated
+// some other way (an in-process test harness compiles it with requires of its own, and is not the command line), it hands the
+// check back as it is, and that check, as any caller's, is handed a copy of its own — as every verify was before this host had a
+// copy-free path. It wraps once per process: a second call, even one that meets every condition, gets its check back as it is.
+// It reads require.main and not require(): the engine calls the port while that module's first turn is still running, and a
+// require() of a module still loading hands back its exports marked as a circular dependency, and the build route's edge check
+// allows no require of an entry script's loader state (require.cache).
 // This file lives in scripts/host, so its folder minus 'host' is scripts/ with the platform's own separator kept (no path built-in).
 const VERIFY_ENTRY = __dirname.slice(0, -'host'.length) + 'verify-model-app.js';
-const STOCK_VERIFY_DEPLOYMENT = (args, context) => {
+const STOCK_VERIFY_CHECKS = new WeakSet();
+let verifyCheckWrapped = false;
+function ownVerifyCheck(entry, check) {
   const main = require.main;
-  if (!main || main.filename !== VERIFY_ENTRY) throw new Error('the command line\'s own deployment check runs only in verify-model-app.js');
-  return main.exports.verifyDeployment(args, context);
-};
-
-// Whether `check` is the command line's own deployment check: the very function the process's main module exports when that
-// module is verify-model-app.js — the real command, run as `node verify-model-app.js`, the only process the wrapper above serves.
-// Recognised by identity with that export, never by name, shape or source: the same script's source evaluated any other way (an
-// in-process test harness, which compiles it with requires of its own) is not the command line, and its check, like any caller's,
-// is handed a copy of its own — as every verify was before this host had a copy-free path.
-function stockVerifyDeployment(check) {
-  const main = require.main;
-  return typeof check === 'function' && !!main && main.filename === VERIFY_ENTRY && main.exports.verifyDeployment === check;
+  if (verifyCheckWrapped || typeof check !== 'function' || !main || entry !== main || main.loaded !== false || main.filename !== VERIFY_ENTRY) return check;
+  verifyCheckWrapped = true;
+  const stock = (args, context) => check(args, context);
+  STOCK_VERIFY_CHECKS.add(stock);
+  return stock;
 }
+// With no check at all, the verify host refuses: there is nothing it could verify with.
+const NO_VERIFY_CHECK = () => { throw new Error('the command line\'s own deployment check runs only in verify-model-app.js'); };
 
 // The port methods of `ports` that are this host's own stock implementations, which only read the spec they are handed, by
-// identity with the two fixed wrappers above, which this module alone makes and installs. Nothing this module exports adds to
+// identity with the fixed wrappers above, which this module alone makes (the command's check only through ownVerifyCheck). Nothing this module exports adds to
 // them: a function a caller hands in — whatever it is called, whatever it wraps — is never one of them, so it is handed a copy of
 // its own, as it always was. scripts/tests/spec-read-only.test.js runs the page-file check on deeply frozen specs, and pins that
 // a caller's writing delegate is handed a writable copy however it is passed in; the recorders run the command line's lint and
@@ -69,7 +74,7 @@ function stockVerifyDeployment(check) {
 function readOnlyPorts(ports) {
   const names = [];
   if (ports.files && ports.files.appSourceFileErrors === NODE_CAPABILITIES.files.appSourceFileErrors) names.push('files.appSourceFileErrors');
-  if (ports.environment && ports.environment.verifyDeployment === STOCK_VERIFY_DEPLOYMENT) names.push('environment.verifyDeployment');
+  if (ports.environment && STOCK_VERIFY_CHECKS.has(ports.environment.verifyDeployment)) names.push('environment.verifyDeployment');
   return names;
 }
 
@@ -118,6 +123,27 @@ const ENCODED_POSITIONS = Object.freeze([
 ].map((p) => Object.freeze({ path: Object.freeze(p.path), kind: p.kind })));
 const POSITION_DEPTH = Math.max(...ENCODED_POSITIONS.map((p) => p.path.length));
 const KIND_AT = new Map(ENCODED_POSITIONS.map((p) => [JSON.stringify(p.path), p.kind]));
+
+// A spec this plugin's own command line hands over (lint-app-spec.js, verify-model-app.js): heldSpec(spec) keeps it in a holder this
+// module makes and alone opens, so no frame of the command's holds the spec it parsed, only the holder. Given as
+// the request's `input.spec`, the holder is opened while the request is encoded, at the call: its spec is encoded in its place and
+// the holder is emptied, so the parsed spec is let go of before the engine starts — it runs much of an operation within the call, and
+// a caller's frames, still on the stack there, would otherwise hold a second copy beside the engine's (~18 MiB at 220,000 sample rows).
+// A holder is recognised by identity only (no trap or getter runs): anywhere else, once opened, or made by anything but this module,
+// it is what it looks like, an empty object. Nothing of the caller's is read twice or changed: the encoder reads it once, as always.
+const HELD_SPECS = new WeakMap();
+function heldSpec(spec) {
+  const holder = Object.freeze(Object.create(null));
+  HELD_SPECS.set(holder, { spec });
+  return holder;
+}
+const HELD_AT = JSON.stringify(['input', 'spec']);
+function openHeldSpec(value, path) {
+  const slot = path && HELD_SPECS.get(value);
+  if (!slot || JSON.stringify(path) !== HELD_AT) return value;
+  HELD_SPECS.delete(value);
+  return slot.spec;
+}
 
 // The own entries of a plain object, as [key, value] pairs, or of a list, as its values by index ({ list: true }); or null when the
 // value is to be passed as it is. Every own property is read once, as a descriptor (no getter runs), in the order and with the
@@ -196,6 +222,7 @@ function encode(request) {
   let owned = true;
   // The encoded form of `value` at `path` (null past the deepest position): a value now, or a copy whose frame is filled below.
   const enter = (value, path) => {
+    value = openHeldSpec(value, path);
     if (typeof value === 'function') owned = false;
     if (value === null || typeof value !== 'object') return value;
     if (ancestors.has(value)) {
@@ -239,22 +266,6 @@ function encodeRequest(request) {
   return encode(request).value;
 }
 
-// A request this plugin's own command line hands over (handOver, at the call: `run(handOver({ op, input }))`) is the host's from the
-// call on. Once it is encoded whole into fresh objects (`owned`), the caller's input object is emptied, so the spec the command line
-// parsed is no longer reachable from the call's frames — a caller's temporary keeps the request and its input alive for the whole
-// run, and with them a second copy of the spec beside the engine's (a 220,000-row sample table is ~13 MiB per copy). Only the input's
-// own keys are removed: nothing in the encoded request is the caller's, so the engine reads exactly what it would have. A request
-// that is not handed over, or not owned, is left as it is (the engine's caller isolation, both ways).
-const HANDED_OVER = new WeakSet();
-function handOver(request) {
-  if (request !== null && typeof request === 'object') HANDED_OVER.add(request);
-  return request;
-}
-function releaseInput(request) {
-  const { input } = request;
-  if (input !== null && typeof input === 'object') for (const key of Object.keys(input)) Reflect.deleteProperty(input, key);
-}
-
 /**
  * @param {object} options
  * @param {Record<string, string | undefined>} [options.env] the environment variables rollout flags are read from (pass process.env)
@@ -276,18 +287,16 @@ function createNodeEngine(options, fill = null) {
 }
 
 /**
- * The command line's verify host (verify-model-app.js): createNodeEngine's, with the command's deployment check as the
- * environment's verifyDeployment. verify-model-app.js hands its own check as `check`; when that is the check the process's main
- * module exports as verify-model-app.js (stockVerifyDeployment) this host's fixed wrapper reads the frozen snapshot without a copy,
- * otherwise `check` is installed as it is and is handed a copy of its own, as any caller's method is. With no function, the
- * wrapper alone, which refuses outside the command line. A verifyDeployment the caller gives in `options.environment` takes the
- * place of either, and is handed a copy of its own as before.
+ * The command line's verify host (verify-model-app.js): createNodeEngine's, with `check` as the environment's verifyDeployment.
+ * verify-model-app.js hands the check ownVerifyCheck gave it: this host's own wrapper, which is handed the frozen snapshot without
+ * a copy, when it is the real command; its plain check, handed a copy of its own, when it is not. Any other function is installed
+ * as it is and is handed a copy of its own, as any caller's method is. With no function, a check that refuses. A verifyDeployment
+ * the caller gives in `options.environment` takes the place of either, and is handed a copy of its own as before.
  * @param {object} options as createNodeEngine's
- * @param {Function} [check] the command's own deployment check (verify-model-app.js verifyDeployment)
+ * @param {Function} [check] the command's deployment check, as ownVerifyCheck handed it back
  */
 function createNodeVerifyEngine(options, check) {
-  const verifyDeployment = typeof check === 'function' && !stockVerifyDeployment(check) ? check : STOCK_VERIFY_DEPLOYMENT;
-  return composeNodeEngine(options, null, { verifyDeployment });
+  return composeNodeEngine(options, null, { verifyDeployment: typeof check === 'function' ? check : NO_VERIFY_CHECK });
 }
 
 function composeNodeEngine(options, fill, stockEnvironment) {
@@ -341,7 +350,6 @@ function composeNodeEngine(options, fill, stockEnvironment) {
     const { value, owned } = encode(request);
     const input = owned && value !== null && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, 'input') ? value.input : null;
     if (input !== null && typeof input === 'object') ownedInputs.add(input);
-    if (HANDED_OVER.delete(request) && input !== null && typeof input === 'object') releaseInput(request);
     // The request is read now, at the call (a caller that changes its object afterwards changes nothing), and the engine starts
     // within the call: it snapshots the input and reads the identity, the hooks and the ports before it first yields
     // (engine/tokens.js), and a host serving several callers names the next one as soon as the call returns.
@@ -363,4 +371,4 @@ function rethrow(envelope) {
   throw failure;
 }
 
-module.exports = { createNodeEngine, createNodeVerifyEngine, encodeRequest, ENCODED_POSITIONS, handOver, rolloutFlags, rethrow, NODE_CAPABILITIES };
+module.exports = { createNodeEngine, createNodeVerifyEngine, ownVerifyCheck, encodeRequest, ENCODED_POSITIONS, heldSpec, rolloutFlags, rethrow, NODE_CAPABILITIES };
