@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-540 stamped files; 488 older files carry no stamp yet.
+536 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -19,12 +19,12 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | build | 104 | 27 | 8 | 9 | 16 | 164 |
 | cli | 3 | 12 | 4 | 1 | 0 | 20 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
-| engine-core | 47 | 10 | 4 | 1 | 7 | 69 |
+| engine-core | 48 | 10 | 4 | 1 | 7 | 70 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
-| gates | 17 | 1 | 1 | 2 | 9 | 30 |
+| gates | 15 | 1 | 1 | 1 | 9 | 27 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
-| hosts | 52 | 2 | 6 | 3 | 12 | 75 |
-| support | 21 | 4 | 2 | 0 | 3 | 30 |
+| hosts | 51 | 2 | 6 | 3 | 12 | 74 |
+| support | 20 | 4 | 2 | 0 | 3 | 29 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
 
 ## By area
@@ -352,6 +352,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/result-schema-answers.test.js`
     - `scripts/tests/result-schema-markers.test.js`
     - `scripts/tests/sdk-code-enumeration.test.js`
+    - `scripts/tests/spec-read-only.test.js`
     - `scripts/tests/support-sha1.test.js`
   - golden
     - `scripts/tests/data-fix-runner-golden.test.js`
@@ -448,11 +449,10 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - unit
   - behaviour
     - `engine/tests/gate-claim-ownership.test.js`
-    - `engine/tests/gate-create-run.test.js`
     - `engine/tests/gate-dispatch.test.js`
+    - `engine/tests/gate-managed-create.test.js`
     - `engine/tests/gate-run.test.js`
     - `engine/tests/scope-lineage.test.js`
-    - `scripts/tests/gate-managed-create.test.js`
     - `scripts/tests/run-scope-ambient-gates.test.js`
     - `scripts/tests/workflow-effect-batch-reading.test.js`
     - `scripts/tests/workflow-effect-late-412.test.js`
@@ -460,14 +460,12 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/workflow-refused-effect-compat.test.js`
   - pin
     - `engine/tests/hand-off-order.test.js`
-    - `scripts/tests/hand-off-order-managed-create.test.js`
 - root
   - behaviour
     - `engine/tests/combined-seven.test.js`
     - `engine/tests/decided-dispatch.test.js`
     - `engine/tests/teardown-root.test.js`
     - `engine/tests/write-root.test.js`
-    - `scripts/tests/combined-seven-managed.test.js`
     - `scripts/tests/gate-replay.test.js`
   - guard
     - `scripts/tests/read-only-surface.test.js`
@@ -548,7 +546,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/session-root.test.js`
     - `engine/tests/strict-sdk.test.js`
     - `engine/tests/strict-sessions.test.js`
-    - `engine/tests/worker-globals-conformance.test.js`
     - `scripts/tests/build-write-root.test.js`
     - `scripts/tests/engine-auth-isolation.test.js`
     - `scripts/tests/engine-route-parts.test.js`
@@ -577,7 +574,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - unit
   - behaviour
     - `engine/tests/port-conformance.test.js`
-    - `engine/tests/required-ports-revoked.test.js`
     - `engine/tests/row-store-semantics.test.js`
     - `engine/tests/strict-web-api.test.js`
     - `engine/tests/support-base64.test.js`

@@ -32,6 +32,36 @@ const NODE_CAPABILITIES = Object.freeze({
   journal: Object.freeze({ kind: 'workspace-files' }),
 });
 
+// The command line's own deployment check, as this host's fixed wrapper beside its page-file check: verify-model-app.js
+// verifyDeployment (verify-spec.js reads the spec to compare it with what is deployed). It is installed only by
+// createNodeVerifyEngine, the command line's verify host, and it is not on NODE_CAPABILITIES, so no other host gains an
+// environment method it did not have. It reaches the check through the process's main module, and only when that is
+// verify-model-app.js itself — the command that verifies, which assigns its exports before it calls main() — never through
+// require(): the engine calls the port while that module's first turn is still running, and a require() of a module still
+// loading hands back its exports marked as a circular dependency (Node then warns on stderr when a missing name is read), and
+// the build route's edge check allows no require of an entry script's loader state (require.cache). In any other process it
+// refuses, and a caller's own verifyDeployment, passed in, is handed a copy of its own as always.
+// This file lives in scripts/host, so its folder minus 'host' is scripts/ with the platform's own separator kept (no path built-in).
+const VERIFY_ENTRY = __dirname.slice(0, -'host'.length) + 'verify-model-app.js';
+const STOCK_VERIFY_DEPLOYMENT = (args, context) => {
+  const main = require.main;
+  if (!main || main.filename !== VERIFY_ENTRY) throw new Error('the command line\'s own deployment check runs only in verify-model-app.js');
+  return main.exports.verifyDeployment(args, context);
+};
+
+// The port methods of `ports` that are this host's own stock implementations, which only read the spec they are handed, by
+// identity with the two fixed wrappers above, which this module alone makes and installs. Nothing this module exports adds to
+// them: a function a caller hands in — whatever it is called, whatever it wraps — is never one of them, so it is handed a copy of
+// its own, as it always was. scripts/tests/spec-read-only.test.js runs the page-file check on deeply frozen specs, and pins that
+// a caller's writing delegate is handed a writable copy however it is passed in; the recorders run the command line's lint and
+// verify through both with the engine's frozen snapshot.
+function readOnlyPorts(ports) {
+  const names = [];
+  if (ports.files && ports.files.appSourceFileErrors === NODE_CAPABILITIES.files.appSourceFileErrors) names.push('files.appSourceFileErrors');
+  if (ports.environment && ports.environment.verifyDeployment === STOCK_VERIFY_DEPLOYMENT) names.push('environment.verifyDeployment');
+  return names;
+}
+
 /**
  * The rollout flags, as data: the GenPage flags (feature-flags.js: env var, then the committed file, then off) and the declared
  * feature switches (declared-features.js), the latter under `declared:<name>` — the names engine/contract/spec-features.js uses.
@@ -215,6 +245,20 @@ function encodeRequest(request) {
  *   each is called only at the point that needs it, so a capability that is not supplied never has its default made or its port read
  */
 function createNodeEngine(options, fill = null) {
+  return composeNodeEngine(options, fill, null);
+}
+
+/**
+ * The command line's verify host (verify-model-app.js): createNodeEngine's, with this host's own deployment check as the
+ * environment's verifyDeployment. A verifyDeployment the caller gives in `options.environment` takes its place, and is handed a
+ * copy of its own as before.
+ * @param {object} options as createNodeEngine's
+ */
+function createNodeVerifyEngine(options) {
+  return composeNodeEngine(options, null, { verifyDeployment: STOCK_VERIFY_DEPLOYMENT });
+}
+
+function composeNodeEngine(options, fill, stockEnvironment) {
   // `options` is read property by property, by name, in this order — never copied or spread — so an inherited profile or capability
   // list counts and an own property this function does not name is never evaluated (a getter included).
   const { legacy = {}, environment = {}, files = {}, journal = {}, defaults = false, profile = 'local' } = options;
@@ -227,7 +271,7 @@ function createNodeEngine(options, fill = null) {
   const supplied = options.capabilities || Object.keys(NODE_CAPABILITIES);
   const ports = { legacy: { ...(filled ? filled.legacy() : {}), ...legacy } };
   for (const name of supplied) if (Object.prototype.hasOwnProperty.call(NODE_CAPABILITIES, name)) ports[name] = NODE_CAPABILITIES[name];
-  if (ports.environment) ports.environment = { ...ports.environment, ...(filled ? filled.environment() : {}), ...environment };
+  if (ports.environment) ports.environment = { ...ports.environment, ...stockEnvironment, ...(filled ? filled.environment() : {}), ...environment };
   if (ports.files) ports.files = { ...ports.files, ...files };
   if (ports.journal) ports.journal = { ...ports.journal, ...journal };
   // The capability names are read off the bindings just made, so the metadata and the ports cannot disagree (one source). The
@@ -254,7 +298,12 @@ function createNodeEngine(options, fill = null) {
   // The input of each request this host encodes entirely of its own fresh objects (encode: `owned`) is handed over to the engine
   // to freeze in place rather than copy again: no one else holds it, so the copy would only double the memory a large spec takes
   // (a 220,000-row sample table is ~13 MiB per copy). A request with anything passed on as it is is copied by the engine as before.
-  const ownedInputs = new WeakSet();
+  // The set is a LocalInputs (engine/support/local-inputs.js), which also hands the engine what only this host gives it: Node's own UTF-8
+  // decoder, for the earlier spec a download decodes whole, and the names of the port methods that are this host's own stock
+  // implementations and only read the spec they are handed, recognised by identity — the plugin's own functions, never a
+  // caller's (readOnlyPorts) — so a run hands those the admitted spec itself and any other a copy of its own.
+  const { LocalInputs } = require('../../engine/support/local-inputs.js');
+  const ownedInputs = new LocalInputs({ decodeReplace: require('./node/ports/utf8.js').utf8Port().decodeReplace, readOnlyPorts: readOnlyPorts(ports) });
   const engine = require('../../engine/index.js').createEngine(ports, { profile, capabilities, rollout: rolloutFlags(env), diagnostics: 'full', services, ownedInputs });
   const run = (request, hooks) => {
     const { value, owned } = encode(request);
@@ -281,4 +330,4 @@ function rethrow(envelope) {
   throw failure;
 }
 
-module.exports = { createNodeEngine, encodeRequest, ENCODED_POSITIONS, rolloutFlags, rethrow, NODE_CAPABILITIES };
+module.exports = { createNodeEngine, createNodeVerifyEngine, encodeRequest, ENCODED_POSITIONS, rolloutFlags, rethrow, NODE_CAPABILITIES };

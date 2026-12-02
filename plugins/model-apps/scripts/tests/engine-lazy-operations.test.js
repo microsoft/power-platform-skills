@@ -165,6 +165,7 @@ const DESCRIPTOR_IMPORTS = Object.freeze({
   'engine/read/prior-spec.js': 'app.read: loaded with the engine core anyway',
   'engine/read/staging-publish.js': 'app.read: failureOutcome names the outcome of a refusal answered before the run',
   'engine/support/utf8.js': 'app.read and spec.writeDoc: loaded with the engine core anyway',
+  'engine/support/local-inputs.js': 'spec.lint and app.verify: portReadsOnly; loaded with the engine core anyway (snapshot.js)',
   'engine/support/token-scrub.js': 'dataverse.request: the token marker and the scrub every answer goes through',
   'engine/support/readonly-operations.js': 'promotion.plan: publicError shapes the refusal of an unreadable input',
 });

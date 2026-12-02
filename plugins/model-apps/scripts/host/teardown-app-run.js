@@ -25,15 +25,8 @@
 // app holds — a table's delete takes its rows with it —, and the steps themselves run here, over the caller's own spec (environmentOf).
 // The caller's own spec was validated whole above, as the command line's run did, rows and all; the operation validates what it is
 // handed again, and a spec without its rows is held to fewer rules, never more, so it answers alike. The members are copied as own
-// data properties in the caller's order (an own `__proto__` key stays a key, as JSON.parse made it); a spec without rows is handed as it is.
-function withoutSampleRows(spec) {
-  if (!Object.prototype.hasOwnProperty.call(spec, 'sampleData')) return spec;
-  const handed = {};
-  for (const key of Object.keys(spec)) {
-    if (key !== 'sampleData') Object.defineProperty(handed, key, { value: spec[key], enumerable: true, writable: true, configurable: true });
-  }
-  return handed;
-}
+// data properties in the caller's order (engine/support/spec-without-sample-rows.js); a spec without rows is handed as it is.
+const { withoutSampleRows } = require('../../engine/support/spec-without-sample-rows.js');
 
 // A version the contract compares by its digits is handed on as that (comparablePluginVersion), never as this.
 const VERSION_NEVER_COMPARED = '0.0.0';

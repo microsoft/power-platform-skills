@@ -11,7 +11,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 49 | ~15,100 |
 | Library | `scripts/lib/**` | 168 | ~42,800 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 535 | ~124,400 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 537 | ~124,500 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
 
@@ -71,7 +71,7 @@ classified.
 | `engine/codec/` | 0 | 5 | ~1,500 |
 | `engine/contract/` | 0 | 78 | ~15,900 |
 | `engine/ports/` | 0 | 27 | ~4,600 |
-| `engine/support/` | 0 | 41 | ~4,000 |
+| `engine/support/` | 0 | 43 | ~4,100 |
 | `engine/compat/` | side | 3 | ~1,300 |
 | `engine/pages/` | side | 2 | ~70 |
 | `engine/profiles/` | side | 1 | ~20 |
@@ -91,12 +91,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/lib/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 63 of 831
+- Modules whose require closure reaches the SDK: 63 of 833
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 602 of 831.
+- Modules whose require closure reaches no hard I/O built-in: 604 of 833.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 
