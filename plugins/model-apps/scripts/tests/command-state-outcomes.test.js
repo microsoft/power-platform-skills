@@ -18,7 +18,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
 const { blankLiterals, commentRanges } = require('../../engine/features/pages/source-literals.js');
-const LIB = path.join(__dirname, '..', 'lib', 'command-state-run.js');
+// The writer's source itself, not the binding that hands it Node's URL parser: the scans below read its text and recompile it.
+const LIB = path.join(__dirname, '..', 'lib', 'commands', 'command-state-run.js');
+const NODE_PORTS = { url: { parse: require('../lib/contract-host.js').parseUrlFacts } };
 const { ROW_OUTCOMES, DRIFT_BEFORE, ROW_MESSAGES, renderRowHistory, checkRowRecord, createCommandStatePublicationObserver } = require(LIB);
 
 const read = (result, phase, attempt = 1) => ({
@@ -208,10 +210,10 @@ async function throughWriter(writer, { hidden = false, patch, drift = false } = 
   const org = createCommandStateOrg({ writable: true, tables: { [T]: { metadataId: MD } }, rows, overrides: (req) => (req.method === 'PATCH' && patch ? patch() : undefined) });
   const client = createAzHttpClient(ORIGIN, { getToken: () => 'test-token', request: org.request, sleep: async () => {}, sendOnce: commandStateSendOnce });
   const transport = createCommandStateTransport({ client, apiUrl: (p) => `${ORIGIN}/api/data/v9.2${p}` });
-  const plan = await writer.createCommandStateRun({ spec, transport, origin: ORIGIN }).plan();
+  const plan = await writer.createCommandStateRun({ spec, transport, origin: ORIGIN }, NODE_PORTS).plan();
   const approvals = { rows: new Set(plan.rows.map((r) => r.approval).filter(Boolean)), tables: new Set(plan.tables.map((t) => t.token)) };
   const observer = writer.createCommandStatePublicationObserver();
-  const run = writer.createCommandStateRun({ spec, transport, origin: ORIGIN, approvals, observer });
+  const run = writer.createCommandStateRun({ spec, transport, origin: ORIGIN, approvals, observer }, NODE_PORTS);
   await run.preflight();
   await run.recheckAll();
   await run.applyRows();
@@ -267,7 +269,7 @@ function writerSources() {
   const to = cli.indexOf('const PREVIEW_REASON_WORDS');
   assert.ok(from > 0 && to > from, 'the CLI\'s command-state printing is where this reads it');
   return [
-    ['lib/command-state-run.js', run, ...vocabularyOf(run)],
+    ['lib/commands/command-state-run.js', run, ...vocabularyOf(run)],
     ['engine/features/commands/command-state-transport.js', fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'commands', 'command-state-transport.js'), 'utf8'), 0, 0],
     ['build-model-app.js (command states)', cli.slice(from, to), 0, 0],
   ];
