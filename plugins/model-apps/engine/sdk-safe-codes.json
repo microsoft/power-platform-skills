@@ -85,6 +85,13 @@
   "ARTIFACT_DELETE_NO_ETAG": {
     "message": "No concurrency token is held for the artifact, so the delete cannot be conditional."
   },
+  "ARTIFACT_DELETE_REFUSED": {
+    "message": "The remote delete was refused."
+  },
+  "ARTIFACT_DELETE_UNKNOWN": {
+    "message": "The remote delete was sent, but whether the artifact was deleted is not known.",
+    "unknown": true
+  },
   "ARTIFACT_DELETE_UNVERIFIABLE": {
     "message": "The delete could only be made atomic and conditional through a change set the injected HttpClient cannot send, so the SDK refused it before any request."
   },
@@ -148,6 +155,14 @@
   "BUSINESS_RULE_LEFT_DEACTIVATED": {
     "message": "The business-rule write failed, and the rule could not be reactivated; it is left deactivated."
   },
+  "CHANGE_SET_OUTCOME_UNKNOWN": {
+    "message": "The change set was sent, but whether it was written is not known.",
+    "unknown": true
+  },
+  "CHANGE_SET_REJECTED": {
+    "message": "The change set was refused by the service as a whole.",
+    "unknown": false
+  },
   "COLLECTION_READ_LIMIT_EXCEEDED": {
     "message": "The collection read exceeded its configured limit."
   },
@@ -174,6 +189,9 @@
   },
   "COMMAND_TABLE_MISMATCH": {
     "message": "The command names another table than its id."
+  },
+  "CONNECTION_DISPOSED": {
+    "message": "The connection was disposed; create a new connection."
   },
   "CONNECTION_ERROR": {
     "message": "The request failed."
@@ -439,6 +457,12 @@
   "PUSH_NOT_ATTEMPTED": {
     "message": "This push was not attempted because an artifact in the batch could not be prepared."
   },
+  "PUSH_PREPARATION_REMOTE_CHANGED": {
+    "message": "The server copy changed since the local copy was last synced, as read when the push was prepared; the push was refused before its write. Re-fetch, or accept the verdict to send it still conditioned on the held version."
+  },
+  "PUSH_PREPARATION_REMOTE_UNKNOWN": {
+    "message": "Whether the server copy changed since the local copy was last synced could not be determined when the push was prepared; the push was refused before its write. Prepare it again, or accept the verdict to send it still conditioned on the held version."
+  },
   "PUSH_PREPARATION_STALE": {
     "message": "The local artifact or its version changed after the push was prepared; prepare it again."
   },
@@ -457,6 +481,16 @@
   "READ_RESOURCE_UNREADABLE": {
     "message": "A Discovery read answered something it cannot establish; no value was returned."
   },
+  "RECORD_CLIENT_IDS_UNSUPPORTED": {
+    "message": "The table does not take caller-chosen row ids; create the rows without them."
+  },
+  "RECORD_EXISTS_UNPROVEN": {
+    "message": "The service refused the create as a duplicate of the chosen id; this call wrote nothing, and a read did not show the row at that id is the one sent."
+  },
+  "RECORD_WRITE_UNKNOWN": {
+    "message": "The record write was answered as a success, but the answer did not show which rows were written.",
+    "unknown": true
+  },
   "ROW_SUMMARY_MODEL_NAME_TAKEN": {
     "message": "The row-summary AI model name is held by a model this call may not replace."
   },
@@ -469,6 +503,13 @@
   },
   "ROW_SUMMARY_TEMPLATE_NOT_FOUND": {
     "message": "This org has no AI template for a row summary."
+  },
+  "SCHEMA_WRITE_REFUSED": {
+    "message": "The schema write was refused."
+  },
+  "SCHEMA_WRITE_UNKNOWN": {
+    "message": "The schema write was sent, but whether it was applied is not known.",
+    "unknown": true
   },
   "SDK_OPERATION_STOPPED": {
     "message": "The host stopped further SDK work."

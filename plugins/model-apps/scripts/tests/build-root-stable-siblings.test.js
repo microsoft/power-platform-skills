@@ -135,12 +135,15 @@ async function todays(spec) {
 // fixture is 110 fewer). On the older bundle these pins did not move. A view's create then ran scoped (creates-stable-build.js
 // runScoped, its pin scope handed to the create, never an ambient store): one turn more for each view push, the settle handler that
 // tracks the push while it is in flight (create-pin-scope.js trackPush), with the same requests, reads, order and rows.
+// On the bundle from SDK commit 4e3a1001250e the SDK shares an in-flight collection-name lookup on one connection: a fixture
+// whose two artifacts are of one type sends ONE `EntitySetName` read of it instead of two (the order and requests move by that
+// read; writes, reads of the inputs and rows are the same), and the SDK makes more promises: 318, 318, 334 and 318 more turns.
 const EARLIER_NODE_TURNS = Number(process.versions.node.split('.')[0]) >= 26 ? 0 : 244;
 const TODAY = Object.freeze({
-  'two views on one table': { reads: 'a6cdfd5977c28d71', turns: 3597, order: '31e2fe65ad79abac', requests: '5f9deeb61b723e06', rows: 'e546e3de0224b5dd' },
-  'two views on two tables': { reads: 'a6cdfd5977c28d71', turns: 3615, order: '31e2fe65ad79abac', requests: '1ddedb8183735637', rows: 'c17f7f2b1987eeba' },
-  'a view and a chart': { reads: 'c2dc3e652a202a00', turns: 3409, order: 'c99ecfa2155b611f', requests: '60b552b32557f042', rows: '3e2500b410ea29fb' },
-  'two charts on two tables': { reads: '22a4d46287c7134e', turns: 3363, order: '0b2955e16a8c9536', requests: 'e9963b8998dd6f5d', rows: '318fe525a83cb9de' },
+  'two views on one table': { reads: 'a6cdfd5977c28d71', turns: 3915, order: '9e6e79ef10dd018d', requests: 'ef6871738963864e', rows: 'e546e3de0224b5dd' },
+  'two views on two tables': { reads: 'a6cdfd5977c28d71', turns: 3933, order: '9e6e79ef10dd018d', requests: 'b64977704d7ca53a', rows: 'c17f7f2b1987eeba' },
+  'a view and a chart': { reads: 'c2dc3e652a202a00', turns: 3743, order: 'c99ecfa2155b611f', requests: '60b552b32557f042', rows: '3e2500b410ea29fb' },
+  'two charts on two tables': { reads: '22a4d46287c7134e', turns: 3681, order: '88cf45b562ab5642', requests: 'd064754c92f0880d', rows: '318fe525a83cb9de' },
 });
 
 for (const [name, spec] of Object.entries(FIXTURES)) {

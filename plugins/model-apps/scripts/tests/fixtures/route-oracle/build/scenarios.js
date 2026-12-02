@@ -204,8 +204,8 @@ const DUPLICATE_RULES = { ...CONFIGURATION, duplicateRules: { tables: [{ logical
 const PAGE_SOURCE = "import * as React from 'react';\nexport default function OverviewPage() { return <div>Overview</div>; }\n";
 const PAGE_FILES = { 'OverviewPage.tsx': PAGE_SOURCE };
 const PAGE_SOURCE_EDITED = "import * as React from 'react';\nexport default function OverviewPage() { return <div>Overview, edited</div>; }\n";
-// The ids a rerun over a page build mints count on from here (the recorder's inputs.idsFrom), so its new conversation turn is not
-// minted under the id the first build's process gave its own — two real processes never mint the same id.
+// The ids a rerun in a new process mints count on from here (the recorder's inputs.idsFrom), so a page build's new conversation turn,
+// or an interrupted apply's new view, is not minted under the id the first process gave its own — two real processes never mint the same id.
 const CHAINED_IDS = 0x1000;
 // The maker's edit between two runs: the page's source file in the app folder, on disk only.
 function editPageSource({ app }) {
@@ -362,14 +362,18 @@ const scenarios = {
   'interrupted-rerun-unsent': {
     summary: 'the apply run again, in a new process, over what the interrupted apply (interrupted) left: its view create never reached the service; the lock the interrupted build held is left as it was',
     argv: APPLY,
+    // A new process mints new ids, as a real one does: the interrupted apply left its minted view id in the workspace, and the SDK refuses
+    // a create whose minted id the workspace already holds (the counter repeating it is no randomUUID a real process has).
+    idsFrom: CHAINED_IDS,
     cwd: '<run>/app',
     setup: org.setupSpec(viewSpec(), { chain: { scenario: 'interrupted', commit: false } }),
     answer: org.answerWith({}),
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: VIEW_CREATE, count: 1 }],
   },
   'interrupted-rerun-applied': {
-    summary: 'the same rerun, the service having carried out the view create whose answer the interrupt cut off, in an environment whose plain reads do not show a view never published (a scripted branch: whether a new SavedQuery is visible before a publish is not established here)',
+    summary: 'the same rerun, the service having carried out the view create whose answer the interrupt cut off, in an environment whose plain reads do not show a view never published (a scripted branch: whether a new SavedQuery is visible before a publish is not established here): the rerun mints a new id and creates the view again (pinned as it is)',
     argv: APPLY,
+    idsFrom: CHAINED_IDS,
     cwd: '<run>/app',
     setup: org.setupSpec(viewSpec(), { chain: { scenario: 'interrupted', commit: true } }),
     answer: org.answerWith({}),

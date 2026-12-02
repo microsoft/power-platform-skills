@@ -140,10 +140,11 @@ test('REAL BUNDLE + REAL CLIENT: a change set the guard cannot read, which names
 
 // --- the SDK's own change set, read back ----------------------------------------------------------------------------------------------------------------
 
-// What the platform answers a change set with: one part per operation, correlated by Content-ID.
+// What the platform answers a change set with: one part per operation, correlated by Content-ID, under the multipart Content-Type that
+// declares the envelope's boundary (the SDK reads no part of an answer that declares none).
 const changeSetAnswer = ({ body }) => ({
   statusCode: 200,
-  headers: {},
+  headers: { 'content-type': 'multipart/mixed; boundary=batchresponse_x' },
   body: [
     '--batchresponse_x', 'Content-Type: multipart/mixed; boundary=changesetresponse_x', '',
     ...[...String(body).matchAll(/^Content-ID: (\S+)$/gm)].flatMap(([, id]) => ['--changesetresponse_x', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', `Content-ID: ${id}`, '', 'HTTP/1.1 204 No Content', 'OData-Version: 4.0', '']),

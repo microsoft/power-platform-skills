@@ -1092,6 +1092,86 @@ interface DeferredDefaultViewEnrichment {
     results: PushResult[];
     pendingPublish: PendingPublish[];
 }
+interface PushPreviewOptions {
+    layers?: boolean;
+}
+type PushPreviewAction = 'create' | 'update' | 'noChange';
+type PushPreviewOutcome = 'ready' | 'refused' | 'unknown';
+interface PushPreviewFinding {
+    code: string;
+    message: string;
+    issues?: ValidationIssue[];
+}
+interface PushPreviewObservation {
+    guard: 'contentToken' | 'rowToken' | 'parentToken' | 'memberToken' | 'membership' | 'ifMatch' | 'existence' | 'dependency';
+    componentName: string;
+    componentId?: string;
+    held?: string | null;
+    server?: string | null;
+    status: 'equal' | 'different' | 'missingHeld' | 'missingServer' | 'readFailed' | 'goneOnServer' | 'addedOnServer' | 'absent' | 'present';
+    detail?: string;
+    notFound?: true;
+}
+type PushPreviewConcurrencyVerdict = 'current' | 'stale' | 'unknown' | 'absent' | 'exists' | 'notApplicable' | 'notEvaluated';
+interface PushPreviewConcurrency {
+    verdict: PushPreviewConcurrencyVerdict;
+    observations: PushPreviewObservation[];
+    remoteChanges?: DiffEntry[];
+    remoteChangesError?: PushPreviewFinding;
+}
+interface PushPreviewLayer {
+    order: number;
+    solutionName: string;
+    publisherName: string;
+    overwriteTime?: string;
+}
+type PushPreviewComponentLayers = {
+    status: 'read';
+    layers: PushPreviewLayer[];
+    hasManagedLayers: boolean;
+} | {
+    status: 'empty';
+} | {
+    status: 'notRead';
+    reason: 'disabled' | 'new' | 'failed';
+};
+interface PushPreviewComponent {
+    componentName: string;
+    componentId?: string;
+    identity: 'known' | 'assignedAtWrite';
+    operation: 'create' | 'update' | 'delete';
+    layers: PushPreviewComponentLayers;
+    joinsSolution?: boolean;
+}
+interface PushPreviewSolution {
+    uniqueName: string;
+    status: 'found' | 'missing' | 'managed' | 'unreadable';
+    appliesToPush: boolean;
+}
+interface PushPreviewPublish {
+    byPush: boolean;
+    scope?: PublishScope;
+}
+interface PushPreview {
+    type: ArtifactType;
+    id: string;
+    action: PushPreviewAction;
+    outcome: PushPreviewOutcome;
+    refusals: PushPreviewFinding[];
+    warnings: PushPreviewFinding[];
+    notEvaluated: string[];
+    localChanges: DiffEntry[];
+    concurrency: PushPreviewConcurrency;
+    components: PushPreviewComponent[];
+    solution?: PushPreviewSolution;
+    publish: PushPreviewPublish;
+    requests: number;
+}
+interface PushAllPreview {
+    wouldAttempt: boolean;
+    previews: PushPreview[];
+    sharedRequests: number;
+}
 interface PushPreparation {
     readonly type: ArtifactType;
     readonly id: string;
@@ -1101,14 +1181,32 @@ interface PushPreparation {
     readonly kind: 'create' | 'update';
     readonly version: string | null;
     readonly validators: string | null;
+    readonly concurrency?: PushPreparationConcurrency;
+}
+interface PushPreparationOptions {
+    readonly checkRemote?: boolean;
+}
+type PushPreparationRemoteRisk = 'changed' | 'unknown';
+interface PushPreparedOptions {
+    readonly acceptRemote?: ReadonlyArray<PushPreparationRemoteRisk>;
+}
+interface PushPreparationConcurrency {
+    readonly verdict: 'unchanged' | 'changed' | 'unknown';
+    readonly reason?: 'unreadable' | 'notFound' | 'notCompared';
+    readonly previewVerdict: PushPreviewConcurrencyVerdict;
+    readonly observations: ReadonlyArray<Readonly<PushPreviewObservation>>;
+    readonly remoteChanges?: ReadonlyArray<Readonly<DiffEntry>>;
+    readonly remoteChangesError?: Readonly<PushPreviewFinding>;
+    readonly findings: ReadonlyArray<Readonly<PushPreviewFinding>>;
+    readonly requests: number;
 }
 interface AuthoringSessionExtensions {
     readonly ensureAppTableComponents: (appId: string, tables: ReadonlyArray<string>) => Promise<{
         added: string[];
         already: string[];
     }>;
-    readonly preparePush: (type: ArtifactType, id: string) => Promise<PushPreparation>;
-    readonly pushPrepared: (preparation: PushPreparation) => Promise<SinglePushResult>;
+    readonly preparePush: (type: ArtifactType, id: string, options?: PushPreparationOptions) => Promise<PushPreparation>;
+    readonly pushPrepared: (preparation: PushPreparation, options?: PushPreparedOptions) => Promise<SinglePushResult>;
 }
 interface CollectionReadLimits {
     readonly maxPages: number;
@@ -1190,265 +1288,8 @@ interface EnvironmentLanguages {
     available: number[];
     provisioned: number[];
 }
-interface PushPreviewOptions {
-    layers?: boolean;
-}
-type PushPreviewAction = 'create' | 'update' | 'noChange';
-type PushPreviewOutcome = 'ready' | 'refused' | 'unknown';
-interface PushPreviewFinding {
-    code: string;
-    message: string;
-    issues?: ValidationIssue[];
-}
-interface PushPreviewObservation {
-    guard: 'contentToken' | 'rowToken' | 'parentToken' | 'memberToken' | 'membership' | 'ifMatch' | 'existence' | 'dependency';
-    componentName: string;
-    componentId?: string;
-    held?: string | null;
-    server?: string | null;
-    status: 'equal' | 'different' | 'missingHeld' | 'missingServer' | 'readFailed' | 'goneOnServer' | 'addedOnServer' | 'absent' | 'present';
-    detail?: string;
-}
-type PushPreviewConcurrencyVerdict = 'current' | 'stale' | 'unknown' | 'absent' | 'exists' | 'notApplicable' | 'notEvaluated';
-interface PushPreviewConcurrency {
-    verdict: PushPreviewConcurrencyVerdict;
-    observations: PushPreviewObservation[];
-    remoteChanges?: DiffEntry[];
-    remoteChangesError?: PushPreviewFinding;
-}
-interface PushPreviewLayer {
-    order: number;
-    solutionName: string;
-    publisherName: string;
-    overwriteTime?: string;
-}
-type PushPreviewComponentLayers = {
-    status: 'read';
-    layers: PushPreviewLayer[];
-    hasManagedLayers: boolean;
-} | {
-    status: 'empty';
-} | {
-    status: 'notRead';
-    reason: 'disabled' | 'new' | 'failed';
-};
-interface PushPreviewComponent {
-    componentName: string;
-    componentId?: string;
-    identity: 'known' | 'assignedAtWrite';
-    operation: 'create' | 'update' | 'delete';
-    layers: PushPreviewComponentLayers;
-    joinsSolution?: boolean;
-}
-interface PushPreviewSolution {
-    uniqueName: string;
-    status: 'found' | 'missing' | 'managed' | 'unreadable';
-    appliesToPush: boolean;
-}
-interface PushPreviewPublish {
-    byPush: boolean;
-    scope?: PublishScope;
-}
-interface PushPreview {
-    type: ArtifactType;
-    id: string;
-    action: PushPreviewAction;
-    outcome: PushPreviewOutcome;
-    refusals: PushPreviewFinding[];
-    warnings: PushPreviewFinding[];
-    notEvaluated: string[];
-    localChanges: DiffEntry[];
-    concurrency: PushPreviewConcurrency;
-    components: PushPreviewComponent[];
-    solution?: PushPreviewSolution;
-    publish: PushPreviewPublish;
-    requests: number;
-}
-interface PushAllPreview {
-    wouldAttempt: boolean;
-    previews: PushPreview[];
-    sharedRequests: number;
-}
-interface RemoteDeleteOperation {
-    (type: 'command', id: string): Promise<CommandDeleteReceipt>;
-    (type: Exclude<ArtifactType, 'command'>, id: string): Promise<void>;
-    (type: ArtifactType, id: string): Promise<void | CommandDeleteReceipt>;
-    (type: ArtifactType, id: string, options: {
-        readonly recoverMissingSitemap?: boolean;
-    }): Promise<{
-        recovered: null | {
-            kind: 'missingSitemap';
-            sitemapId: string;
-        };
-        deletion?: CommandDeleteReceipt;
-    }>;
-}
-type WorkspaceKey = readonly [
-    string,
-    ...string[]
-];
-interface WorkspaceStorage {
-    readText(key: WorkspaceKey): Promise<string | null>;
-    writeTextAtomic(key: WorkspaceKey, text: string): Promise<void>;
-    replaceTextIf?(key: WorkspaceKey, expected: string, text: string): Promise<boolean>;
-    deleteFile(key: WorkspaceKey): Promise<void>;
-    deleteByPrefix(prefix: WorkspaceKey): Promise<void>;
-    ensureContainer?(prefix: WorkspaceKey): Promise<void>;
-    exists?(key: WorkspaceKey): Promise<boolean>;
-}
-interface AuthoringSessionOptions {
-    readonly workspaceStorage: WorkspaceStorage;
-    readonly languageCode?: number;
-    readonly cacheStalenessMs?: number;
-    readonly createRecovery?: 'adoptExact';
-    readonly typescript?: GenPageTypeScriptProvider;
-    readonly genPageIteration?: GenPageIteration;
-    readonly collectionLimits?: CollectionReadLimits;
-}
-interface AuthoringSession extends AuthoringSessionExtensions {
-    readonly deleteRemoteArtifact: RemoteDeleteOperation;
-    initWorkspace(): Promise<void>;
-    getManifest(): Promise<WorkspaceManifest>;
-    cleanWorkspace(): Promise<void>;
-    fetchArtifact(type: ArtifactType, id: string, options?: FetchArtifactOptions): Promise<TypedArtifact>;
-    fetchArtifactList(type: ArtifactType, options?: ListOptions): Promise<ArtifactSummary[]>;
-    fetchSolution(solutionId: string): Promise<FetchSolutionResult>;
-    fetchEntityMetadata(entityLogicalName: string): Promise<EntityMetadata>;
-    generateGenPageRuntimeTypes(dataSources: ReadonlyArray<string>, options?: GenPageRuntimeTypesOptions): Promise<string>;
-    getArtifact(type: ArtifactType, id: string): Promise<TypedArtifact>;
-    queryTree(type: ArtifactType, id: string, pointer: string): Promise<unknown>;
-    findElements(type: ArtifactType, id: string, predicate: NodePredicate): Promise<FindResult[]>;
-    listArtifacts(type?: ArtifactType, filter?: ArtifactFilter): Promise<ArtifactSummary[]>;
-    getEntityMetadata(entityLogicalName: string): Promise<EntityMetadata>;
-    getFieldMetadata(entityLogicalName: string, fieldName: string): Promise<AttributeMetadata>;
-    updateElement(type: ArtifactType, id: string, pointer: string, patch: unknown): Promise<TypedArtifact>;
-    addElement(type: ArtifactType, id: string, parentPointer: string, element: unknown, options?: AddElementOptions): Promise<TypedArtifact>;
-    moveElement(type: ArtifactType, id: string, sourcePointer: string, targetPointer: string, options?: MoveElementOptions): Promise<TypedArtifact>;
-    removeElement(type: ArtifactType, id: string, pointer: string): Promise<TypedArtifact>;
-    createArtifact(type: ArtifactType, definition: Partial<TypedArtifact>): Promise<TypedArtifact>;
-    deleteArtifact(type: ArtifactType, id: string): Promise<void>;
-    getDirtyArtifacts(): Promise<ArtifactSummary[]>;
-    diffArtifact(type: ArtifactType, id: string): Promise<ArtifactDiff>;
-    publishArtifact(type: ArtifactType, id: string, options?: {
-        verify?: boolean;
-    }): Promise<PublishResult>;
-    publishArtifacts(targets: ReadonlyArray<{
-        type: ArtifactType;
-        id: string;
-    }>, options?: {
-        verify?: boolean;
-    }): Promise<PublishResult[]>;
-    pushArtifact(type: ArtifactType, id: string, options?: {
-        recoverLostView?: 'adoptExact';
-    }): Promise<SinglePushResult>;
-    pushAll(): Promise<PushResult[]>;
-    previewPush(type: ArtifactType, id: string, options?: PushPreviewOptions): Promise<PushPreview>;
-    previewPushAll(options?: PushPreviewOptions): Promise<PushAllPreview>;
-    deleteAppCascade(appModuleId: string, appModuleIdUnique: string): Promise<DeleteAppCascadeResult>;
-    enrichDefaultViews(entityLogicalName: string, columns: Array<{
-        name: string;
-        width?: number;
-        order?: number;
-        relatedEntity?: string;
-        sourceAttribute?: string;
-    }>, options?: {
-        excludeViewIds?: string[];
-        publish?: true;
-    }): Promise<{
-        updated: string[];
-    }>;
-    enrichDefaultViews(entityLogicalName: string, columns: Array<{
-        name: string;
-        width?: number;
-        order?: number;
-        relatedEntity?: string;
-        sourceAttribute?: string;
-    }>, options: {
-        excludeViewIds?: string[];
-        publish: false;
-    }): Promise<DeferredDefaultViewEnrichment>;
-    setAppTheme(appId: string, theme: AppTheme | null, options?: SetAppThemeOptions): Promise<SetAppThemeResult>;
-    setFormSecurityRoles(formId: string, options: FormSecurityRolesOptions): Promise<void>;
-    getFormSecurityRoles(formId: string): Promise<FormSecurityRolesOptions | undefined>;
-    dispose(): void;
-}
-type AuthoringSessionView = Omit<AuthoringSession, 'dispose'>;
-interface HttpClient {
-    get(url: string, options?: RequestOptions): Promise<HttpResponse>;
-    post(url: string, body: unknown, options?: RequestOptions): Promise<HttpResponse>;
-    patch(url: string, body: unknown, options?: RequestOptions): Promise<HttpResponse>;
-    delete(url: string, options?: RequestOptions): Promise<HttpResponse>;
-    put?(url: string, body: unknown, options?: RequestOptions): Promise<HttpResponse>;
-    postRaw?(url: string, body: string, options?: RequestOptions): Promise<HttpResponse>;
-    patchRaw?(url: string, body: Uint8Array, options?: RequestOptions): Promise<HttpResponse>;
-}
-interface RequestOptions {
-    headers?: Record<string, string>;
-}
-interface HttpResponse {
-    status: number;
-    headers: Record<string, string>;
-    body: unknown;
-}
-declare const dataverseConnectionBrand: unique symbol;
-interface DataverseConnection {
-    readonly [dataverseConnectionBrand]: never;
-}
-interface DataverseStopSignal {
-    readonly aborted: boolean;
-    addEventListener(type: 'abort', listener: () => void, options?: {
-        readonly once?: boolean;
-    }): void;
-    removeEventListener(type: 'abort', listener: () => void): void;
-}
-interface DataverseConnectionBinding {
-    readonly instanceUrl: string;
-    readonly httpClient: HttpClient;
-    readonly readConcurrency?: number;
-    readonly signal?: DataverseStopSignal;
-    readonly deadlockResend?: boolean;
-}
-declare function createAuthoringSession(connection: DataverseConnection, options: AuthoringSessionOptions): AuthoringSession;
-declare function withSessionTransport(session: AuthoringSession | AuthoringSessionView, wrap: (transport: HttpClient) => HttpClient): AuthoringSessionView;
-interface ConnectionInfo {
-    connectionId: string;
-    displayName: string;
-    connectorId: string;
-    connectorName: string;
-    statuses: string[];
-}
-interface ConnectorOperationSummary {
-    name: string;
-    summary: string | null;
-}
-interface ConnectorOperations {
-    operations: ConnectorOperationSummary[];
-}
-interface ConnectorOperationParameter {
-    name: string;
-    required: boolean;
-}
-interface ConnectorOperationSchema {
-    operation: string;
-    parameters: ConnectorOperationParameter[];
-    response: unknown;
-}
-interface ConnectorTableSummary {
-    name: string;
-    displayName: string | null;
-    id: string;
-}
-interface ConnectorTables {
-    tables: ConnectorTableSummary[];
-}
-interface ConnectorTableColumn {
-    name: string;
-    type: string;
-    required: boolean;
-}
-interface ConnectorTableSchema {
-    table: string;
-    columns: ConnectorTableColumn[];
+interface PushArtifactOptions {
+    recoverLostView?: 'adoptExact';
 }
 type OwnershipType = 'UserOwned' | 'OrganizationOwned';
 type LocalizedText = Record<number, string>;
@@ -1642,6 +1483,310 @@ interface AssociateOptions {
     relationshipName: string;
     targetEntity: string;
     targetId: string;
+}
+type RecordWriteOutcomeKind = 'done' | 'alreadyExists' | 'notFound' | 'refused' | 'unknown';
+type RecordWriteCode = 'RECORD_ALREADY_EXISTS' | 'RECORD_EXISTS_UNPROVEN' | 'RECORD_CLIENT_IDS_UNSUPPORTED' | 'RECORD_NOT_FOUND' | 'RECORD_WRITE_REFUSED' | 'RECORD_WRITE_UNKNOWN';
+interface RecordWriteOutcome {
+    readonly outcome: RecordWriteOutcomeKind;
+    readonly operation: 'create' | 'delete';
+    readonly entityLogicalName: string;
+    readonly id?: string;
+    readonly ids: ReadonlyArray<string>;
+    readonly code?: RecordWriteCode;
+    readonly serverCode?: string;
+    readonly status?: number;
+    readonly retryable?: boolean;
+    readonly sent?: false;
+    readonly wroteNothing?: true;
+    readonly proof?: 'absent' | 'differs' | 'unprovable' | 'unreadable';
+    readonly differs?: ReadonlyArray<string>;
+    readonly rows?: ReadonlyArray<RecordWriteOutcome>;
+    readonly groups?: ReadonlyArray<RecordWriteGroup>;
+}
+interface RecordWriteGroup {
+    readonly entityLogicalName: string;
+    readonly state: 'committed' | 'rolledBack' | 'unknown' | 'notSent';
+    readonly ids: ReadonlyArray<string>;
+    readonly rows?: ReadonlyArray<RecordWriteOutcome>;
+}
+type RecordIdsBeforeSend = (ids: ReadonlyArray<string>) => void | Promise<void>;
+interface CreateRecordOptions {
+    clientId: true | string;
+    beforeSend?: RecordIdsBeforeSend;
+}
+interface CreateRecordsBulkOptions {
+    clientIds: true | ReadonlyArray<string>;
+    beforeSend?: RecordIdsBeforeSend;
+}
+interface RecordCreated extends CreateRecordResult, Omit<RecordWriteOutcome, 'outcome' | 'id'> {
+    readonly outcome: 'done' | 'alreadyExists';
+}
+interface RecordsCreated {
+    readonly ids: string[];
+    readonly rows: ReadonlyArray<RecordWriteOutcome & {
+        readonly outcome: 'done' | 'alreadyExists';
+        readonly id: string;
+    }>;
+}
+type RemoteDeleteCode = 'ARTIFACT_DELETE_NOT_FOUND' | 'ARTIFACT_DELETE_IN_USE' | 'ARTIFACT_DELETE_SYSTEM_MANAGED' | 'ARTIFACT_DELETE_REFUSED' | 'ARTIFACT_DELETE_UNKNOWN' | 'ARTIFACT_DELETE_INCOMPLETE';
+interface RemoteDeleteOutcome {
+    readonly outcome: Exclude<RecordWriteOutcomeKind, 'alreadyExists'>;
+    readonly operation: 'delete';
+    readonly artifactType: ArtifactType;
+    readonly id: string;
+    readonly code?: RemoteDeleteCode;
+    readonly serverCode?: string;
+    readonly status?: number;
+    readonly sent?: false;
+    readonly applied?: number;
+    readonly retryable?: boolean;
+}
+type RemoteDeleteDone = RemoteDeleteOutcome & {
+    readonly outcome: 'done' | 'notFound';
+};
+type CommandRemoteDeleted = CommandDeleteReceipt & RemoteDeleteDone;
+interface RemoteDeleteOptions {
+    readonly recoverMissingSitemap?: boolean;
+}
+type RemoteDeleteWithRecovery = RemoteDeleteDone & RemoteDeleteRecovery;
+interface RemoteDeleteRecovery {
+    recovered: null | {
+        kind: 'missingSitemap';
+        sitemapId: string;
+    };
+    deletion?: CommandDeleteReceipt;
+}
+interface RemoteDeleteOperation {
+    (type: 'command', id: string): Promise<CommandRemoteDeleted>;
+    (type: Exclude<ArtifactType, 'command'>, id: string): Promise<RemoteDeleteDone>;
+    (type: ArtifactType, id: string): Promise<RemoteDeleteDone | CommandRemoteDeleted>;
+    (type: ArtifactType, id: string, options: RemoteDeleteOptions): Promise<RemoteDeleteWithRecovery>;
+}
+type WorkspaceKey = readonly [
+    string,
+    ...string[]
+];
+interface WorkspaceStorage {
+    readText(key: WorkspaceKey): Promise<string | null>;
+    writeTextAtomic(key: WorkspaceKey, text: string): Promise<void>;
+    replaceTextIf?(key: WorkspaceKey, expected: string, text: string): Promise<boolean>;
+    deleteFile(key: WorkspaceKey): Promise<void>;
+    deleteByPrefix(prefix: WorkspaceKey): Promise<void>;
+    ensureContainer?(prefix: WorkspaceKey): Promise<void>;
+    exists?(key: WorkspaceKey): Promise<boolean>;
+}
+interface AuthoringSessionOptions {
+    readonly workspaceStorage: WorkspaceStorage;
+    readonly languageCode?: number;
+    readonly cacheStalenessMs?: number;
+    readonly createRecovery?: 'adoptExact';
+    readonly typescript?: GenPageTypeScriptProvider;
+    readonly genPageIteration?: GenPageIteration;
+    readonly collectionLimits?: CollectionReadLimits;
+}
+interface AuthoringSession extends AuthoringSessionExtensions {
+    readonly deleteRemoteArtifact: RemoteDeleteOperation;
+    initWorkspace(): Promise<void>;
+    getManifest(): Promise<WorkspaceManifest>;
+    cleanWorkspace(): Promise<void>;
+    fetchArtifact(type: ArtifactType, id: string, options?: FetchArtifactOptions): Promise<TypedArtifact>;
+    fetchArtifactList(type: ArtifactType, options?: ListOptions): Promise<ArtifactSummary[]>;
+    fetchSolution(solutionId: string): Promise<FetchSolutionResult>;
+    fetchEntityMetadata(entityLogicalName: string): Promise<EntityMetadata>;
+    generateGenPageRuntimeTypes(dataSources: ReadonlyArray<string>, options?: GenPageRuntimeTypesOptions): Promise<string>;
+    getArtifact(type: ArtifactType, id: string): Promise<TypedArtifact>;
+    queryTree(type: ArtifactType, id: string, pointer: string): Promise<unknown>;
+    findElements(type: ArtifactType, id: string, predicate: NodePredicate): Promise<FindResult[]>;
+    listArtifacts(type?: ArtifactType, filter?: ArtifactFilter): Promise<ArtifactSummary[]>;
+    getEntityMetadata(entityLogicalName: string): Promise<EntityMetadata>;
+    getFieldMetadata(entityLogicalName: string, fieldName: string): Promise<AttributeMetadata>;
+    updateElement(type: ArtifactType, id: string, pointer: string, patch: unknown): Promise<TypedArtifact>;
+    addElement(type: ArtifactType, id: string, parentPointer: string, element: unknown, options?: AddElementOptions): Promise<TypedArtifact>;
+    moveElement(type: ArtifactType, id: string, sourcePointer: string, targetPointer: string, options?: MoveElementOptions): Promise<TypedArtifact>;
+    removeElement(type: ArtifactType, id: string, pointer: string): Promise<TypedArtifact>;
+    createArtifact(type: ArtifactType, definition: Partial<TypedArtifact>): Promise<TypedArtifact>;
+    deleteArtifact(type: ArtifactType, id: string): Promise<void>;
+    getDirtyArtifacts(): Promise<ArtifactSummary[]>;
+    diffArtifact(type: ArtifactType, id: string): Promise<ArtifactDiff>;
+    publishArtifact(type: ArtifactType, id: string, options?: {
+        verify?: boolean;
+    }): Promise<PublishResult>;
+    publishArtifacts(targets: ReadonlyArray<{
+        type: ArtifactType;
+        id: string;
+    }>, options?: {
+        verify?: boolean;
+    }): Promise<PublishResult[]>;
+    pushArtifact(type: ArtifactType, id: string, options?: PushArtifactOptions): Promise<SinglePushResult>;
+    pushAll(): Promise<PushResult[]>;
+    previewPush(type: ArtifactType, id: string, options?: PushPreviewOptions): Promise<PushPreview>;
+    previewPushAll(options?: PushPreviewOptions): Promise<PushAllPreview>;
+    deleteAppCascade(appModuleId: string, appModuleIdUnique: string): Promise<DeleteAppCascadeResult>;
+    enrichDefaultViews(entityLogicalName: string, columns: Array<{
+        name: string;
+        width?: number;
+        order?: number;
+        relatedEntity?: string;
+        sourceAttribute?: string;
+    }>, options?: {
+        excludeViewIds?: string[];
+        publish?: true;
+    }): Promise<{
+        updated: string[];
+    }>;
+    enrichDefaultViews(entityLogicalName: string, columns: Array<{
+        name: string;
+        width?: number;
+        order?: number;
+        relatedEntity?: string;
+        sourceAttribute?: string;
+    }>, options: {
+        excludeViewIds?: string[];
+        publish: false;
+    }): Promise<DeferredDefaultViewEnrichment>;
+    setAppTheme(appId: string, theme: AppTheme | null, options?: SetAppThemeOptions): Promise<SetAppThemeResult>;
+    setFormSecurityRoles(formId: string, options: FormSecurityRolesOptions): Promise<void>;
+    getFormSecurityRoles(formId: string): Promise<FormSecurityRolesOptions | undefined>;
+    dispose(): void;
+}
+type AuthoringSessionView = Omit<AuthoringSession, 'dispose'>;
+interface HttpClient {
+    get(url: string, options?: RequestOptions): Promise<HttpResponse>;
+    post(url: string, body: unknown, options?: RequestOptions): Promise<HttpResponse>;
+    patch(url: string, body: unknown, options?: RequestOptions): Promise<HttpResponse>;
+    delete(url: string, options?: RequestOptions): Promise<HttpResponse>;
+    put?(url: string, body: unknown, options?: RequestOptions): Promise<HttpResponse>;
+    postRaw?(url: string, body: string, options?: RequestOptions): Promise<HttpResponse>;
+    patchRaw?(url: string, body: Uint8Array, options?: RequestOptions): Promise<HttpResponse>;
+}
+interface RequestOptions {
+    headers?: Record<string, string>;
+}
+interface HttpResponse {
+    status: number;
+    headers: Record<string, string>;
+    body: unknown;
+}
+declare const dataverseConnectionBrand: unique symbol;
+interface DataverseConnection {
+    readonly [dataverseConnectionBrand]: never;
+}
+interface DataverseStopSignal {
+    readonly aborted: boolean;
+    addEventListener(type: 'abort', listener: () => void, options?: {
+        readonly once?: boolean;
+    }): void;
+    removeEventListener(type: 'abort', listener: () => void): void;
+}
+type DataverseHostLogLevel = 'debug' | 'info' | 'warn' | 'error';
+type DataverseHostLogData = Readonly<Record<string, string | number | boolean>>;
+interface DataverseHostUrl {
+    readonly protocol: string;
+    readonly host: string;
+    readonly origin: string;
+}
+interface DataverseHost {
+    readonly now?: () => number;
+    readonly randomUUID?: () => string;
+    readonly sleep?: (ms: number, signal?: DataverseStopSignal) => Promise<void>;
+    readonly parseUrl?: (text: string) => DataverseHostUrl | undefined;
+    readonly log?: (level: DataverseHostLogLevel, message: string, data?: DataverseHostLogData) => void;
+    readonly signal?: DataverseStopSignal;
+}
+interface DataverseConnectionBinding {
+    readonly instanceUrl: string;
+    readonly httpClient: HttpClient;
+    readonly readConcurrency?: number;
+    readonly signal?: DataverseStopSignal;
+    readonly deadlockResend?: boolean;
+    readonly languageCode?: number;
+    readonly host?: DataverseHost;
+}
+interface DataverseRequest {
+    readonly method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+    readonly path: string;
+    readonly body?: unknown;
+    readonly headers?: Readonly<Record<string, string>>;
+}
+interface DataverseChangeSetOperation {
+    readonly method: 'POST' | 'PATCH' | 'DELETE';
+    readonly path: string;
+    readonly body?: unknown;
+    readonly headers?: Readonly<Record<string, string>>;
+}
+declare function createAuthoringSession(connection: DataverseConnection, options: AuthoringSessionOptions): AuthoringSession;
+declare function withSessionTransport(session: AuthoringSession | AuthoringSessionView, wrap: (transport: HttpClient) => HttpClient): AuthoringSessionView;
+interface ConnectionInfo {
+    connectionId: string;
+    displayName: string;
+    connectorId: string;
+    connectorName: string;
+    statuses: string[];
+}
+interface ConnectorOperationSummary {
+    name: string;
+    summary: string | null;
+}
+interface ConnectorOperations {
+    operations: ConnectorOperationSummary[];
+}
+interface ConnectorOperationParameter {
+    name: string;
+    required: boolean;
+}
+interface ConnectorOperationSchema {
+    operation: string;
+    parameters: ConnectorOperationParameter[];
+    response: unknown;
+}
+interface ConnectorTableSummary {
+    name: string;
+    displayName: string | null;
+    id: string;
+}
+interface ConnectorTables {
+    tables: ConnectorTableSummary[];
+}
+interface ConnectorTableColumn {
+    name: string;
+    type: string;
+    required: boolean;
+}
+interface ConnectorTableSchema {
+    table: string;
+    columns: ConnectorTableColumn[];
+}
+type SchemaWriteOutcomeKind = RecordWriteOutcomeKind;
+type SchemaComponent = 'table' | 'column' | 'relationship' | 'choice';
+type SchemaWriteCode = 'SCHEMA_ALREADY_EXISTS' | 'SCHEMA_NOT_FOUND' | 'SCHEMA_NAME_CONFLICT' | 'SCHEMA_IN_USE' | 'SCHEMA_SYSTEM_MANAGED' | 'SCHEMA_WRITE_REFUSED' | 'SCHEMA_WRITE_UNKNOWN' | 'SCHEMA_WRITE_INCOMPLETE';
+interface SchemaWriteOutcome {
+    readonly outcome: SchemaWriteOutcomeKind;
+    readonly operation: 'create' | 'delete';
+    readonly component: SchemaComponent;
+    readonly names: ReadonlyArray<string>;
+    readonly entityLogicalName?: string;
+    readonly id?: string;
+    readonly code?: SchemaWriteCode;
+    readonly serverCode?: string;
+    readonly status?: number;
+    readonly sent?: false;
+    readonly refusedName?: string;
+    readonly retryable?: boolean;
+}
+type SchemaWriteDone = SchemaWriteOutcome & {
+    readonly outcome: 'done';
+};
+interface TableCreated extends CreateTableResult, Omit<SchemaWriteOutcome, 'outcome'> {
+    readonly outcome: 'done';
+}
+interface ColumnCreated extends CreateColumnResult, Omit<SchemaWriteOutcome, 'outcome'> {
+    readonly outcome: 'done';
+}
+interface RelationshipCreated extends CreateRelationshipResult, Omit<SchemaWriteOutcome, 'outcome'> {
+    readonly outcome: 'done';
+}
+interface GlobalOptionSetCreated extends CreateGlobalOptionSetResult, Omit<SchemaWriteOutcome, 'outcome'> {
+    readonly outcome: 'done' | 'alreadyExists';
 }
 type WebResourceType = 'html' | 'css' | 'js' | 'xml' | 'png' | 'jpg' | 'gif' | 'xsl' | 'ico' | 'svg' | 'resx';
 interface CreateWebResourceOptions {
@@ -1869,6 +2014,11 @@ interface SeedEntityGroup {
 interface SeedRecordGraphOptions {
     entitySetFor?: (entityLogical: string) => Promise<string> | string;
     createdIds?: Record<string, string[]>;
+    clientIds?: true | Readonly<Record<string, ReadonlyArray<string>>>;
+    beforeSend?: (ids: Readonly<Record<string, ReadonlyArray<string>>>) => void | Promise<void>;
+}
+interface SeedRecordGraphOutcomes {
+    outcomes: Record<string, RecordsCreated['rows']>;
 }
 type AccessLevel = 'read' | 'create' | 'write' | 'delete' | 'append' | 'appendTo' | 'assign' | 'share';
 type PrivilegeScope = 'user' | 'businessUnit' | 'parentChild' | 'organization';
@@ -2723,6 +2873,24 @@ declare class SdkOperationStoppedError extends SdkError {
     readonly nextRequest: 'notSent';
     constructor(phase: OperationStopPhase);
 }
+declare class ConnectionDisposedError extends SdkOperationStoppedError {
+    constructor(phase: OperationStopPhase);
+}
+declare function readRecordWriteOutcome(error: unknown): RecordWriteOutcome | undefined;
+declare function readSchemaWriteOutcome(error: unknown): SchemaWriteOutcome | undefined;
+declare function readRemoteDeleteOutcome(error: unknown): RemoteDeleteOutcome | undefined;
+interface ChangeSetPartOutcome {
+    readonly index: number;
+    readonly response?: HttpResponse;
+    readonly error?: SdkError;
+}
+declare class ChangeSetError extends SdkError {
+    readonly statusCode: number;
+    readonly parts: ReadonlyArray<ChangeSetPartOutcome>;
+    readonly response: HttpResponse | undefined;
+    readonly outcome: 'rejected' | 'unknown';
+    constructor(code: 'CHANGE_SET_REJECTED' | 'CHANGE_SET_OUTCOME_UNKNOWN', message: string, statusCode: number, parts: ReadonlyArray<ChangeSetPartOutcome>, response?: HttpResponse);
+}
 type SafeErrorPhase = 'preflight' | 'stage' | 'import' | 'steps' | 'verify' | 'cleanup' | 'complete' | 'admission' | 'send' | 'wait' | 'persistence';
 interface SafeError {
     readonly code: string;
@@ -2767,6 +2935,10 @@ declare function withoutSolution(connection: DataverseConnection): DataverseConn
 declare function withReadConfiguration(connection: DataverseConnection, configuration: DataverseReadConfiguration): DataverseConnection;
 declare function withTransport(connection: DataverseConnection, wrap: (transport: HttpClient) => HttpClient): DataverseConnection;
 declare function readOnlyConnection(connection: DataverseConnection): ReadOnlyConnection;
+declare function sendRequest(connection: DataverseConnection, request: DataverseRequest): Promise<HttpResponse>;
+declare function sendChangeSet(connection: DataverseConnection, operations: ReadonlyArray<DataverseChangeSetOperation>): Promise<HttpResponse[]>;
+declare function getEntitySetName(connection: DataverseConnection, logicalName: string): Promise<string>;
+declare function disposeConnection(connection: DataverseConnection): void;
 interface AppSettingsApi {
     getAppSettings(appId: string): Promise<AppSettingRow[]>;
     setAppSetting(appId: string, uniqueName: string, value: string): Promise<AppSettingWriteOutcome>;
@@ -2888,13 +3060,18 @@ interface InspectionApi {
     inspectArtifact(type: 'dashboard', id: string, options?: DashboardInspectOptions): Promise<DashboardInspection>;
 }
 interface RecordsApi {
+    createRecord(entityLogicalName: string, data: RecordData, options: CreateRecordOptions): Promise<RecordCreated>;
     createRecord(entityLogicalName: string, data: RecordData): Promise<CreateRecordResult>;
+    createRecordsBulk(entityLogicalName: string, rows: RecordData[], options: CreateRecordsBulkOptions): Promise<RecordsCreated>;
     createRecordsBulk(entityLogicalName: string, rows: RecordData[]): Promise<string[]>;
     updateRecord(entityLogicalName: string, id: string, data: RecordData): Promise<void>;
     upsertRecord(entityLogicalName: string, key: UpsertKey, data: RecordData, options?: UpsertRecordOptions): Promise<UpsertRecordResult>;
     deleteRecord(entityLogicalName: string, id: string): Promise<void>;
     getRecord(entityLogicalName: string, id: string, select?: string[]): Promise<RecordData>;
     queryRecords(entityLogicalName: string, options?: QueryRecordsOptions): Promise<RecordQueryResult>;
+    seedRecordGraph(groups: SeedEntityGroup[], options: SeedRecordGraphOptions & Required<Pick<SeedRecordGraphOptions, 'clientIds'>>): Promise<{
+        createdIds: Record<string, string[]>;
+    } & SeedRecordGraphOutcomes>;
     seedRecordGraph(groups: SeedEntityGroup[], options?: SeedRecordGraphOptions): Promise<{
         createdIds: Record<string, string[]>;
     }>;
@@ -2943,13 +3120,13 @@ interface UpdateColumnOperation {
 }
 interface SchemaApi extends SchemaApiExtensions {
     readonly updateColumn: UpdateColumnOperation;
-    createTable(options: CreateTableOptions): Promise<CreateTableResult>;
-    createColumn(entityLogicalName: string, options: CreateColumnOptions): Promise<CreateColumnResult>;
-    createColumns(entityLogicalName: string, columns: CreateColumnOptions[]): Promise<void>;
-    deleteColumn(entityLogicalName: string, columnLogicalName: string): Promise<void>;
+    createTable(options: CreateTableOptions): Promise<TableCreated>;
+    createColumn(entityLogicalName: string, options: CreateColumnOptions): Promise<ColumnCreated>;
+    createColumns(entityLogicalName: string, columns: CreateColumnOptions[]): Promise<SchemaWriteDone>;
+    deleteColumn(entityLogicalName: string, columnLogicalName: string): Promise<SchemaWriteDone>;
     setColumnVisualization(entityLogicalName: string, columnLogicalName: string, visualization: ColumnVisualizationType): Promise<void>;
     getColumnVisualization(entityLogicalName: string, columnLogicalName: string): Promise<ColumnVisualizationType>;
-    createCustomerColumn(entityLogicalName: string, options: CustomerColumnOptions): Promise<CreateColumnResult>;
+    createCustomerColumn(entityLogicalName: string, options: CustomerColumnOptions): Promise<ColumnCreated>;
     insertStatusValue(entityLogicalName: string, options: InsertStatusValueOptions): Promise<number>;
     updateTable(entityLogicalName: string, options: UpdateTableOptions): Promise<void>;
     setEntityIcon(entityLogicalName: string, icons: {
@@ -2961,11 +3138,11 @@ interface SchemaApi extends SchemaApiExtensions {
     }): Promise<void>;
     createAlternateKey(entityLogicalName: string, options: CreateAlternateKeyOptions): Promise<CreateAlternateKeyResult>;
     deleteAlternateKey(entityLogicalName: string, keySchemaName: string): Promise<void>;
-    createRelationship(options: CreateRelationshipOptions): Promise<CreateRelationshipResult>;
-    deleteRelationship(schemaName: string): Promise<void>;
-    createGlobalOptionSet(options: CreateGlobalOptionSetOptions): Promise<CreateGlobalOptionSetResult>;
-    deleteGlobalOptionSet(name: string): Promise<void>;
-    deleteTable(entityLogicalName: string): Promise<void>;
+    createRelationship(options: CreateRelationshipOptions): Promise<RelationshipCreated>;
+    deleteRelationship(schemaName: string): Promise<SchemaWriteDone>;
+    createGlobalOptionSet(options: CreateGlobalOptionSetOptions): Promise<GlobalOptionSetCreated>;
+    deleteGlobalOptionSet(name: string): Promise<SchemaWriteDone>;
+    deleteTable(entityLogicalName: string): Promise<SchemaWriteDone>;
 }
 interface SecurityApi {
     createSecurityRole(options: CreateRoleOptions): Promise<RoleResult>;
@@ -3029,4 +3206,4 @@ declare class NodeFileSystemStorage implements WorkspaceStorage {
 }
 declare function createNodeWorkspaceStorage(rootPath: string): WorkspaceStorage;
 declare function loadNodeTypeScript(): Promise<GenPageTypeScript>;
-export { ARTIFACT_TYPES, type AccessLevel, type ActionNode, type AddElementOptions, type AddPosition, type AddSolutionComponentOptions, type AdoptedPushResult, type AiReadiness, AmbiguousArtifactError, type AppAiFeatureOutcome, type AppAiFeatureValue, type AppAiFlags, type AppArtifact, type AppComponents, type AppHeaderColors, type AppMainFormsOutcome, type AppMainFormsTableOutcome, type AppSettingRow, type AppSettingWriteOutcome, type AppSettingsApi, type AppTheme, type AppThemeBinding, AppThemeError, type AppThemeErrorCode, type AppThemeInfo, type AppThemeLogo, type AppThemePendingReason, type AppThemeRowState, type AppThemeSource, type AppThemeWriteOutcome, type AppliedPrivilege, type ApplyDataFixOptions, type ArtifactByType, type ArtifactDependent, type ArtifactDiff, type ArtifactFilter, type ArtifactIdentity, ArtifactInUseError, type ArtifactInspection, type ArtifactKind, ArtifactNotFoundError, type ArtifactSummary, type ArtifactType, type AssociateOptions, type AttributeChoice, type AttributeMetadata, type AuthoringSession, type AuthoringSessionOptions, type AuthoringSessionView, type BagChild, type BpfAction, type BpfArtifact, type BpfBag, type BpfBranch, type BpfBranchClause, type BpfSecurityRoleGrant, type BpfStage, type BpfStep, type BranchItem, type BusinessRuleActionBase, type BusinessRuleActionType, type BusinessRuleArtifact, type BusinessRuleBag, type BusinessRuleClauseOperator, type BusinessRuleExpressionModel, type BusinessRuleExpressionOperand, type BusinessRuleFieldMetadata, type BusinessRuleLookupValue, type BusinessRuleScope, type BusinessRuleStatus, type BusinessRuleValueBearingAction, type BusinessRuleValueType, type BytesResourceRead, COMMAND_CHILD_LOCATION_MISMATCH_CODE, COMMAND_IMMUTABLE_COLUMN_CHANGED_CODE, type CallerIdentity, type ChartArtifact, type ChartCategory, type ChartPresentation, type ChartSeries, type ChartSeriesType, type Clause, type CodedPushError, type CollectionReadLimits, type CollectionReadOptions, type ColumnIdentity, type ColumnOption, type ColumnSourceType, type ColumnSummary, type ColumnTraits, type ColumnType, type ColumnVisualizationType, type CommandArtifact, type CommandBag, type CommandBar, type CommandControl, type CommandControlMatch, type CommandControlQuery, type CommandDeleteReceipt, type CommandDiagnosticCode, type CommandFlyoutGroup, type CommandGroup, type CommandInspectOptions, type CommandInspection, type CommandInspectionDiagnostic, type CommandJavaScriptAction, type CommandPlacement, type CommandRowKind, type CommandRowObservation, type CommandSurface, type ConditionNode, ConnectionError, type ConnectionInfo, type ConnectionReferenceArtifact, type ConnectionReferenceSetting, type ConnectivityApi, type ConnectivityClients, type ConnectorOperationParameter, type ConnectorOperationSchema, type ConnectorOperationSummary, type ConnectorOperations, type ConnectorTableColumn, type ConnectorTableSchema, type ConnectorTableSummary, type ConnectorTables, type CreateAlternateKeyOptions, type CreateAlternateKeyResult, type CreateColumnOptions, type CreateColumnResult, type CreateGlobalOptionSetOptions, type CreateGlobalOptionSetResult, type CreatePublisherOptions, type CreatePublisherResult, type CreateRecordResult, type CreateRelationshipOptions, type CreateRelationshipResult, type CreateRoleOptions, type CreateSolutionOptions, type CreateSolutionResult, type CreateTableOptions, type CreateTableResult, type CreateWebResourceOptions, type CreateWebResourceResult, type CustomApiArtifact, type CustomApiBinding, type CustomApiDataType, type CustomApiProcessingSteps, type CustomApiRequestParameter, type CustomApiResponseProperty, type CustomerColumnOptions, type DashboardArtifact, type DashboardComponent, type DashboardInspectOptions, type DashboardInspection, type DashboardInspectionReason, type DashboardRow, type DataFixByFilter, type DataFixByRows, type DataFixColumn, type DataFixColumnIssue, type DataFixColumnKind, DataFixColumnsInvalidError, type DataFixDiagnostic, DataFixError, type DataFixExcludedRow, type DataFixLookupValue, type DataFixPlan, type DataFixRequest, type DataFixResult, type DataFixRow, type DataFixRowOutcome, type DataFixRowRequest, type DataFixRowStatus, type DataFixSelection, type DataFixTable, type DataFixValue, type DataFixValues, type DataverseConnection, type DataverseConnectionBinding, type DataverseReadConfiguration, type DataverseStopSignal, type DateTimeBehavior, DateTimeBehaviorMissingError, type DeferredDefaultViewEnrichment, type DeleteAppCascadeFailure, type DeleteAppCascadeResult, type DeleteAppCascadeRetained, type DeleteAppCascadeTarget, type DeleteAppCascadeTargetType, type DeploymentSettingsTemplate, type DeploymentSettingsTemplateOptions, type DiffEntry, type DiscoveryApi, type DuplicateRuleArtifact, type DuplicateRuleCondition, type DuplicateRuleMatch, type DuplicateRuleStatus, type EntityMetadata, type EntityPrivilege, type EntityPrivilegeInfo, type EnvironmentLanguages, type EnvironmentVariableArtifact, type EnvironmentVariableSetting, type EnvironmentVariableType, type EnvironmentVariableValue, type ExportSolutionOptions, type ExportSolutionResult, type FailedPushResult, type FeatureState, type FetchArtifactOptions, type FetchSolutionResult, type FetchSolutionSkippedComponent, type FieldPermission, type FieldPermissionUnmaskedRead, type FieldSecurityProfileArtifact, type FilterCondition, type FilterGroup, type FindResult, type FindTablesOptions, type FindableKind, type FormArtifact, type FormCell, type FormColumn, type FormControl, type FormCustomControl, type FormGenPageEmbed, type FormRow, type FormSection, type FormSecurityRolesOptions, type FormTab, type GenPageArtifact, type GenPageBag, type GenPageConversationEntry, type GenPageFile, type GenPageFileContent, type GenPageIteration, type GenPageJsonValue, type GenPageRuntimeTypesDetail, type GenPageRuntimeTypesOptions, type GenPageTurn, type GenPageTypeScript, type GenPageTypeScriptProvider, type GetSearchSettingsOptions, HEADER_NAV_BOOLEAN_RULE, type HttpClient, type HttpResponse, type HybridBag, INSPECTION_NOT_SUPPORTED_CODE, INSPECTION_UNREADABLE_CODE, type ImportSolutionOptions, type ImportSolutionResult, IncompatibleWorkspaceError, type InsertStatusValueOptions, type InspectionApi, type InspectionApiOptions, InspectionUnreadableError, InvalidArgumentError, type JobToBeDone, JsonPointerError, type JsonResourceRead, type LabelText, type ListOptions, LocalEditsWouldBeLostError, type LocalizedText, type LockUnlockAction, type ManifestBatchOperation, type MoveElementOptions, NodeFileSystemStorage, type NodePredicate, type NonEmpty, type NotAttemptedPushResult, NotImplementedError, type OwnershipType, type PartialPushResult, type PartialWriteTokens, PathNotFoundError, PathTraversalError, type PendingPublish, type PersonaRoleSpec, type PlanPromotionInput, type PrivilegeScope, type PromotionApi, type PromotionApiOptions, type PromotionApplyOptions, type PromotionCheck, type PromotionCheckResult, type PromotionCodec, type PromotionCoverage, type PromotionEnvironment, PromotionError, type PromotionErrorCode, type PromotionIdentity, type PromotionIntent, type PromotionJournal, type PromotionJournalRecord, type PromotionJson, type PromotionLimits, type PromotionObservation, type PromotionPhase, type PromotionPlan, type PromotionProblem, type PromotionReceipt, type PromotionRequirement, type PromotionResult, type PromotionState, type PromotionStep, type PromptColumn, type PromptSpec, type PublishResult, type PublishScope, PublishScopeIncompleteError, type PublishState, type PushAllPreview, type PushFacts, type PushIdentity, type PushMutation, type PushOutcome, type PushPreparation, type PushPreview, type PushPreviewAction, type PushPreviewComponent, type PushPreviewComponentLayers, type PushPreviewConcurrency, type PushPreviewConcurrencyVerdict, type PushPreviewFinding, type PushPreviewLayer, type PushPreviewObservation, type PushPreviewOptions, type PushPreviewOutcome, type PushPreviewPublish, type PushPreviewSolution, type PushResult, type QueryRecordsOptions, type RawNode, type ReadOnlyConnection, type ReadOnlyConnectionObservation, type ReadResourceFailureReason, type ReadResourcePaging, type ReadResourcePagingEvidence, type ReadResourcePlane, type ReadResourceRequest, type ReadResourceResponseKind, type RecommendationAction, type RecommendationActionStepMeta, type RecommendationApplyAction, type RecordData, type RecordQueryResult, type Recording, type RecordsApi, type RefusedPushResult, type RelationshipMetadata, type RelationshipType, type RemoveRowSummaryResult, type RequestOptions, type ResolvedArtifact, type ResourceRead, type ResourceReadOf, type RoleAssignment, type RoleResult, type RowBag, type SafeError, type SafeErrorPhase, type SavedFollowUp, type SavedPushResult, type SchemaApi, type ScopePublication, type ScopePublicationEvidence, type ScopePublicationPart, type ScopePublicationRequest, SdkError, SdkOperationStoppedError, type SearchEnvironmentSettings, type SearchIndexStatus, type SearchSettings, type SearchTableSettings, type SecurityApi, type SeedBind, type SeedEntityGroup, type SeedRecord, type SeedRecordGraphOptions, type SetAppAiFeaturesOptions, type SetAppAiFeaturesResult, type SetAppThemeOptions, type SetAppThemeResult, type SetBusinessRequiredAction, type SetDefaultValueAction, type SetFieldValueAction, type SetVisibilityAction, type SettingScope, type SettingValue, type ShowErrorMessageAction, type SinglePushResult, type SiteMap, type SiteMapArea, type SiteMapGroup, type SiteMapSubArea, type SolutionDeploymentSettings, type SolutionInfo, type SolutionsApi, type SortExpression, StaleArtifactError, THEME_PALETTE_SLOTS, TableSearchNotAllowedError, type TableSummary, type TextResourceRead, type ThemeColor, type ThemePaletteSlot, type TranslationExport, type TypedArtifact, type UnchangedPushResult, type UnknownPushResult, type UpdateColumnByIdentityOptions, type UpdateColumnOptions, type UpdateTableOptions, type UpdateWebResourceOptions, type UpsertKey, UpsertOutcomeUnknownError, type UpsertRecordOptions, type UpsertRecordResult, ValidationError, type ValidationIssue, VersionConflictError, type ViewArtifact, type ViewColumn, type ViewLinkEntity, type WebResourceType, WebResourceUnverifiedError, type WebResourcesApi, type WorkspaceKey, type WorkspaceManifest, WorkspaceManifestNotRecordedError, WorkspaceNotInitializedError, WorkspaceOrgMismatchError, type WorkspaceStorage, type WrapperInfo, attachCause, createAppSettingsApi, createAuthoringSession, createConnectivityApi, createDataverseConnection, createDiscoveryApi, createInspectionApi, createNodeWorkspaceStorage, createPromotionApi, createRecordsApi, createSchemaApi, createSecurityApi, createSolutionsApi, createWebResourcesApi, defaultDashboard, loadNodeTypeScript, projectConnectorOperationSchema, projectConnectorOperations, readCleanupWarnings, readDashboardRow, readOnlyConnection, readPartialEnrichment, readPartialTokens, toSafeError, withCleanupWarnings, withPartialEnrichment, withPartialTokens, withReadConfiguration, withSessionTransport, withSolution, withTransport, withoutSolution, writeDashboardRow };
+export { ARTIFACT_TYPES, type AccessLevel, type ActionNode, type AddElementOptions, type AddPosition, type AddSolutionComponentOptions, type AdoptedPushResult, type AiReadiness, AmbiguousArtifactError, type AppAiFeatureOutcome, type AppAiFeatureValue, type AppAiFlags, type AppArtifact, type AppComponents, type AppHeaderColors, type AppMainFormsOutcome, type AppMainFormsTableOutcome, type AppSettingRow, type AppSettingWriteOutcome, type AppSettingsApi, type AppTheme, type AppThemeBinding, AppThemeError, type AppThemeErrorCode, type AppThemeInfo, type AppThemeLogo, type AppThemePendingReason, type AppThemeRowState, type AppThemeSource, type AppThemeWriteOutcome, type AppliedPrivilege, type ApplyDataFixOptions, type ArtifactByType, type ArtifactDependent, type ArtifactDiff, type ArtifactFilter, type ArtifactIdentity, ArtifactInUseError, type ArtifactInspection, type ArtifactKind, ArtifactNotFoundError, type ArtifactSummary, type ArtifactType, type AssociateOptions, type AttributeChoice, type AttributeMetadata, type AuthoringSession, type AuthoringSessionOptions, type AuthoringSessionView, type BagChild, type BpfAction, type BpfArtifact, type BpfBag, type BpfBranch, type BpfBranchClause, type BpfSecurityRoleGrant, type BpfStage, type BpfStep, type BranchItem, type BusinessRuleActionBase, type BusinessRuleActionType, type BusinessRuleArtifact, type BusinessRuleBag, type BusinessRuleClauseOperator, type BusinessRuleExpressionModel, type BusinessRuleExpressionOperand, type BusinessRuleFieldMetadata, type BusinessRuleLookupValue, type BusinessRuleScope, type BusinessRuleStatus, type BusinessRuleValueBearingAction, type BusinessRuleValueType, type BytesResourceRead, COMMAND_CHILD_LOCATION_MISMATCH_CODE, COMMAND_IMMUTABLE_COLUMN_CHANGED_CODE, type CallerIdentity, ChangeSetError, type ChangeSetPartOutcome, type ChartArtifact, type ChartCategory, type ChartPresentation, type ChartSeries, type ChartSeriesType, type Clause, type CodedPushError, type CollectionReadLimits, type CollectionReadOptions, type ColumnCreated, type ColumnIdentity, type ColumnOption, type ColumnSourceType, type ColumnSummary, type ColumnTraits, type ColumnType, type ColumnVisualizationType, type CommandArtifact, type CommandBag, type CommandBar, type CommandControl, type CommandControlMatch, type CommandControlQuery, type CommandDeleteReceipt, type CommandDiagnosticCode, type CommandFlyoutGroup, type CommandGroup, type CommandInspectOptions, type CommandInspection, type CommandInspectionDiagnostic, type CommandJavaScriptAction, type CommandPlacement, type CommandRemoteDeleted, type CommandRowKind, type CommandRowObservation, type CommandSurface, type ConditionNode, ConnectionDisposedError, ConnectionError, type ConnectionInfo, type ConnectionReferenceArtifact, type ConnectionReferenceSetting, type ConnectivityApi, type ConnectivityClients, type ConnectorOperationParameter, type ConnectorOperationSchema, type ConnectorOperationSummary, type ConnectorOperations, type ConnectorTableColumn, type ConnectorTableSchema, type ConnectorTableSummary, type ConnectorTables, type CreateAlternateKeyOptions, type CreateAlternateKeyResult, type CreateColumnOptions, type CreateColumnResult, type CreateGlobalOptionSetOptions, type CreateGlobalOptionSetResult, type CreatePublisherOptions, type CreatePublisherResult, type CreateRecordOptions, type CreateRecordResult, type CreateRecordsBulkOptions, type CreateRelationshipOptions, type CreateRelationshipResult, type CreateRoleOptions, type CreateSolutionOptions, type CreateSolutionResult, type CreateTableOptions, type CreateTableResult, type CreateWebResourceOptions, type CreateWebResourceResult, type CustomApiArtifact, type CustomApiBinding, type CustomApiDataType, type CustomApiProcessingSteps, type CustomApiRequestParameter, type CustomApiResponseProperty, type CustomerColumnOptions, type DashboardArtifact, type DashboardComponent, type DashboardInspectOptions, type DashboardInspection, type DashboardInspectionReason, type DashboardRow, type DataFixByFilter, type DataFixByRows, type DataFixColumn, type DataFixColumnIssue, type DataFixColumnKind, DataFixColumnsInvalidError, type DataFixDiagnostic, DataFixError, type DataFixExcludedRow, type DataFixLookupValue, type DataFixPlan, type DataFixRequest, type DataFixResult, type DataFixRow, type DataFixRowOutcome, type DataFixRowRequest, type DataFixRowStatus, type DataFixSelection, type DataFixTable, type DataFixValue, type DataFixValues, type DataverseChangeSetOperation, type DataverseConnection, type DataverseConnectionBinding, type DataverseHost, type DataverseHostLogData, type DataverseHostLogLevel, type DataverseHostUrl, type DataverseReadConfiguration, type DataverseRequest, type DataverseStopSignal, type DateTimeBehavior, DateTimeBehaviorMissingError, type DeferredDefaultViewEnrichment, type DeleteAppCascadeFailure, type DeleteAppCascadeResult, type DeleteAppCascadeRetained, type DeleteAppCascadeTarget, type DeleteAppCascadeTargetType, type DeploymentSettingsTemplate, type DeploymentSettingsTemplateOptions, type DiffEntry, type DiscoveryApi, type DuplicateRuleArtifact, type DuplicateRuleCondition, type DuplicateRuleMatch, type DuplicateRuleStatus, type EntityMetadata, type EntityPrivilege, type EntityPrivilegeInfo, type EnvironmentLanguages, type EnvironmentVariableArtifact, type EnvironmentVariableSetting, type EnvironmentVariableType, type EnvironmentVariableValue, type ExportSolutionOptions, type ExportSolutionResult, type FailedPushResult, type FeatureState, type FetchArtifactOptions, type FetchSolutionResult, type FetchSolutionSkippedComponent, type FieldPermission, type FieldPermissionUnmaskedRead, type FieldSecurityProfileArtifact, type FilterCondition, type FilterGroup, type FindResult, type FindTablesOptions, type FindableKind, type FormArtifact, type FormCell, type FormColumn, type FormControl, type FormCustomControl, type FormGenPageEmbed, type FormRow, type FormSection, type FormSecurityRolesOptions, type FormTab, type GenPageArtifact, type GenPageBag, type GenPageConversationEntry, type GenPageFile, type GenPageFileContent, type GenPageIteration, type GenPageJsonValue, type GenPageRuntimeTypesDetail, type GenPageRuntimeTypesOptions, type GenPageTurn, type GenPageTypeScript, type GenPageTypeScriptProvider, type GetSearchSettingsOptions, type GlobalOptionSetCreated, HEADER_NAV_BOOLEAN_RULE, type HttpClient, type HttpResponse, type HybridBag, INSPECTION_NOT_SUPPORTED_CODE, INSPECTION_UNREADABLE_CODE, type ImportSolutionOptions, type ImportSolutionResult, IncompatibleWorkspaceError, type InsertStatusValueOptions, type InspectionApi, type InspectionApiOptions, InspectionUnreadableError, InvalidArgumentError, type JobToBeDone, JsonPointerError, type JsonResourceRead, type LabelText, type ListOptions, LocalEditsWouldBeLostError, type LocalizedText, type LockUnlockAction, type ManifestBatchOperation, type MoveElementOptions, NodeFileSystemStorage, type NodePredicate, type NonEmpty, type NotAttemptedPushResult, NotImplementedError, type OwnershipType, type PartialPushResult, type PartialWriteTokens, PathNotFoundError, PathTraversalError, type PendingPublish, type PersonaRoleSpec, type PlanPromotionInput, type PrivilegeScope, type PromotionApi, type PromotionApiOptions, type PromotionApplyOptions, type PromotionCheck, type PromotionCheckResult, type PromotionCodec, type PromotionCoverage, type PromotionEnvironment, PromotionError, type PromotionErrorCode, type PromotionIdentity, type PromotionIntent, type PromotionJournal, type PromotionJournalRecord, type PromotionJson, type PromotionLimits, type PromotionObservation, type PromotionPhase, type PromotionPlan, type PromotionProblem, type PromotionReceipt, type PromotionRequirement, type PromotionResult, type PromotionState, type PromotionStep, type PromptColumn, type PromptSpec, type PublishResult, type PublishScope, PublishScopeIncompleteError, type PublishState, type PushAllPreview, type PushArtifactOptions, type PushFacts, type PushIdentity, type PushMutation, type PushOutcome, type PushPreparation, type PushPreparationConcurrency, type PushPreparationOptions, type PushPreparationRemoteRisk, type PushPreparedOptions, type PushPreview, type PushPreviewAction, type PushPreviewComponent, type PushPreviewComponentLayers, type PushPreviewConcurrency, type PushPreviewConcurrencyVerdict, type PushPreviewFinding, type PushPreviewLayer, type PushPreviewObservation, type PushPreviewOptions, type PushPreviewOutcome, type PushPreviewPublish, type PushPreviewSolution, type PushResult, type QueryRecordsOptions, type RawNode, type ReadOnlyConnection, type ReadOnlyConnectionObservation, type ReadResourceFailureReason, type ReadResourcePaging, type ReadResourcePagingEvidence, type ReadResourcePlane, type ReadResourceRequest, type ReadResourceResponseKind, type RecommendationAction, type RecommendationActionStepMeta, type RecommendationApplyAction, type RecordCreated, type RecordData, type RecordIdsBeforeSend, type RecordQueryResult, type RecordWriteCode, type RecordWriteGroup, type RecordWriteOutcome, type RecordWriteOutcomeKind, type Recording, type RecordsApi, type RecordsCreated, type RefusedPushResult, type RelationshipCreated, type RelationshipMetadata, type RelationshipType, type RemoteDeleteCode, type RemoteDeleteDone, type RemoteDeleteOptions, type RemoteDeleteOutcome, type RemoteDeleteWithRecovery, type RemoveRowSummaryResult, type RequestOptions, type ResolvedArtifact, type ResourceRead, type ResourceReadOf, type RoleAssignment, type RoleResult, type RowBag, type SafeError, type SafeErrorPhase, type SavedFollowUp, type SavedPushResult, type SchemaApi, type SchemaComponent, type SchemaWriteCode, type SchemaWriteDone, type SchemaWriteOutcome, type SchemaWriteOutcomeKind, type ScopePublication, type ScopePublicationEvidence, type ScopePublicationPart, type ScopePublicationRequest, SdkError, SdkOperationStoppedError, type SearchEnvironmentSettings, type SearchIndexStatus, type SearchSettings, type SearchTableSettings, type SecurityApi, type SeedBind, type SeedEntityGroup, type SeedRecord, type SeedRecordGraphOptions, type SeedRecordGraphOutcomes, type SetAppAiFeaturesOptions, type SetAppAiFeaturesResult, type SetAppThemeOptions, type SetAppThemeResult, type SetBusinessRequiredAction, type SetDefaultValueAction, type SetFieldValueAction, type SetVisibilityAction, type SettingScope, type SettingValue, type ShowErrorMessageAction, type SinglePushResult, type SiteMap, type SiteMapArea, type SiteMapGroup, type SiteMapSubArea, type SolutionDeploymentSettings, type SolutionInfo, type SolutionsApi, type SortExpression, StaleArtifactError, THEME_PALETTE_SLOTS, type TableCreated, TableSearchNotAllowedError, type TableSummary, type TextResourceRead, type ThemeColor, type ThemePaletteSlot, type TranslationExport, type TypedArtifact, type UnchangedPushResult, type UnknownPushResult, type UpdateColumnByIdentityOptions, type UpdateColumnOptions, type UpdateTableOptions, type UpdateWebResourceOptions, type UpsertKey, UpsertOutcomeUnknownError, type UpsertRecordOptions, type UpsertRecordResult, ValidationError, type ValidationIssue, VersionConflictError, type ViewArtifact, type ViewColumn, type ViewLinkEntity, type WebResourceType, WebResourceUnverifiedError, type WebResourcesApi, type WorkspaceKey, type WorkspaceManifest, WorkspaceManifestNotRecordedError, WorkspaceNotInitializedError, WorkspaceOrgMismatchError, type WorkspaceStorage, type WrapperInfo, attachCause, createAppSettingsApi, createAuthoringSession, createConnectivityApi, createDataverseConnection, createDiscoveryApi, createInspectionApi, createNodeWorkspaceStorage, createPromotionApi, createRecordsApi, createSchemaApi, createSecurityApi, createSolutionsApi, createWebResourcesApi, defaultDashboard, disposeConnection, getEntitySetName, loadNodeTypeScript, projectConnectorOperationSchema, projectConnectorOperations, readCleanupWarnings, readDashboardRow, readOnlyConnection, readPartialEnrichment, readPartialTokens, readRecordWriteOutcome, readRemoteDeleteOutcome, readSchemaWriteOutcome, sendChangeSet, sendRequest, toSafeError, withCleanupWarnings, withPartialEnrichment, withPartialTokens, withReadConfiguration, withSessionTransport, withSolution, withTransport, withoutSolution, writeDashboardRow };

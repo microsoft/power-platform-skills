@@ -977,16 +977,23 @@ test('the build recordings reach a cold build, unchanged rebuilds in full and ch
     assert.equal(linesOf('build', name).filter((l) => l.ev === 'cancel').length, 1, name);
     assert.deepEqual(outcomes('build', name, VIEW), ['none'], name);
   }
-  // Its rerun takes the lock over from the build that ended, then sends the same create (the same row, the same id): the
-  // service never received it (201), or carried it out (412, adopted) — whether plain reads show the view yet or not.
+  // Its rerun takes the lock over from the build that ended, then sends the same create again — the same row under a new id, as a new
+  // process mints one (the SDK refuses a minted id its workspace already holds): the service never received the first (201); or it
+  // carried it out, and the rerun, whose plain reads do not show a view never published, creates the view a second time (201, pinned
+  // as it is: the interrupted run keeps no record of the id it sent). The rerun whose plain reads show the view reconciles it as an
+  // existing row (412, adopted) and sends that create with its first id.
   const create = (name) => sent('build', name, VIEW)[0].body;
-  for (const [name, first, outcome] of [['interrupted-rerun-unsent', 'interrupted', 201], ['interrupted-rerun-applied', 'interrupted', 412], ['interrupted-visible-rerun-applied', 'interrupted-visible', 412]]) {
+  const minted = (body) => ({ ...body, text: body.text.replace(/dec0de00-0000-4000-8000-[0-9a-f]{12}/g, '<minted>'), sha256: undefined });
+  for (const [name, first, outcome] of [['interrupted-rerun-unsent', 'interrupted', 201], ['interrupted-rerun-applied', 'interrupted', 201], ['interrupted-visible-rerun-applied', 'interrupted-visible', 412]]) {
     assert.match(stderrOf('build', name), /released the build lock .* is no longer running/, name);
     assert.deepEqual(outcomes('build', name, VIEW), [outcome], name);
-    assert.deepEqual(create(name), create(first), `${name} sends ${first}'s create again`);
-    // The rerun that cannot see the view creates its kept row, so the adoption is its own create's. The one whose plain reads
-    // show the view reconciles it as an existing row; the SDK's typed answer says only "adopted", so the build claims no creator.
-    if (outcome === 412) assert.match(stderrOf('build', name), name === 'interrupted-rerun-applied' ? /so it was adopted/ : /an existing row at that id was adopted as it stands/, name);
+    if (outcome === 412) assert.deepEqual(create(name), create(first), `${name} sends ${first}'s create again`);
+    else {
+      assert.notEqual(create(name).text, create(first).text, `${name} mints a new id`);
+      assert.deepEqual(minted(create(name)), minted(create(first)), `${name} sends ${first}'s row again`);
+    }
+    // The SDK's typed answer says only "adopted", so the build claims no creator.
+    if (outcome === 412) assert.match(stderrOf('build', name), /an existing row at that id was adopted as it stands/, name);
     assert.equal(end(name), 0, name);
   }
   // A managed create interrupted: its rerun refuses the local create the service never acknowledged and writes nothing; once

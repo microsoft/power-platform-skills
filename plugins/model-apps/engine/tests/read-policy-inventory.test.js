@@ -75,17 +75,25 @@ const UNRESOLVED_READS = Object.freeze([
   { where: /app-components\.js$/, reason: /: body\['@odata\.nextLink'\]$/, why: 'collectionRows follows the service\'s own next link; the session\'s continuation chain admits only a link that continues the read it answered' },
   { where: /session-root\.js$/, reason: /: `\$\{transport\.origin\}\$\{WEB_API_ROOT\}\$\{query\}`$/, why: 'a prepared read: the run names the query, and the session holds it to the policy when it is sent' },
 ]);
-// The holes read as a query (glued after a path): each a call of a query builder — the SDK's `R`, its queryRecords options builder
-// (which only calls `R`; found by what it does, sdkNames below), the theme module's `query`.
-const queryHoles = (sdk) => new RegExp(`^(?:R|${sdkNames(sdk).queryOptions.replace(/\$/g, '\\$')}|query)\\(`);
-// The minifier renames the SDK's helpers with every SDK update (`ar`/`gme` became `kr`/`zye`), so the two the walk must know are
+// The holes read as a query (glued after a path): each a call of a query builder — the SDK's (`R`, then `S`; T.sdkQueryBuilder), its
+// queryRecords options builder (which only calls that one; found by what it does, sdkNames below), the theme module's `query`.
+const queryHoles = (sdk) => {
+  const names = sdkNames(sdk);
+  return new RegExp(`^(?:${[names.queryBuilder, names.queryOptions].map((n) => n.replace(/\$/g, '\\$')).join('|')}|query)\\(`);
+};
+// The minifier renames the SDK's helpers with every SDK update (`ar`/`gme` became `kr`/`zye`), so the ones the walk must know are
 // found by their bodies, not their names: the resolver of a logical name to its entity set (it asks EntityDefinitions for
-// EntitySetName) and queryRecords' options builder (fetchXml, else `R` over $select/$filter/…). A body that changes fails here.
+// EntitySetName, directly or through the connection's entity-set cache: `function pn(t,e){return rx(t,e,PA,n=>_z(t,e,n))}`,
+// `_z` sending the read), queryRecords' options builder (fetchXml, else the query builder over $select/$filter/…) and that query
+// builder. A body that changes fails here.
 function sdkNames(sdk) {
-  const entitySet = /function ([\w$]+)\([\w$,]*\)\{.{0,200}?\["\$select","EntitySetName"\]/.exec(sdk.src);
-  const queryOptions = /function ([\w$]+)\(t\)\{return t\?\.fetchXml\?R\(/.exec(sdk.src);
-  assert.ok(entitySet && queryOptions, 'the SDK\'s entity-set resolver and queryRecords options builder are found by their bodies');
-  return { entitySet: entitySet[1], queryOptions: queryOptions[1] };
+  const reader = /function ([\w$]+)\([\w$,]*\)\{(?:(?!function ).){0,200}?\["\$select","EntitySetName"\]/.exec(sdk.src);
+  const cached = reader && new RegExp(`function ([\\w$]+)\\(t,e\\)\\{return [\\w$]+\\(t,e,[\\w$]+,n=>${reader[1].replace(/\$/g, '\\$')}\\(t,e,n\\)\\)\\}`).exec(sdk.src);
+  const entitySet = cached || reader;
+  const queryOptions = /function ([\w$]+)\(t\)\{return t\?\.fetchXml\?[\w$]+\(/.exec(sdk.src);
+  const queryBuilder = T.sdkQueryBuilder(sdk);
+  assert.ok(entitySet && queryOptions && queryBuilder, 'the SDK\'s entity-set resolver, queryRecords options builder and query builder are found by their bodies');
+  return { entitySet: entitySet[1], queryOptions: queryOptions[1], queryBuilder };
 }
 
 let cachedSdk = null;
