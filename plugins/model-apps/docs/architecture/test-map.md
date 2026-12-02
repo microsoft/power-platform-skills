@@ -16,13 +16,13 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 81 | 16 | 7 | 8 | 15 | 127 |
+| build | 82 | 16 | 8 | 8 | 15 | 129 |
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 45 | 10 | 3 | 1 | 7 | 66 |
 | features | 26 | 2 | 0 | 6 | 2 | 36 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
-| genpage | 9 | 1 | 0 | 0 | 0 | 10 |
+| genpage | 9 | 1 | 0 | 1 | 0 | 11 |
 | hosts | 51 | 2 | 5 | 3 | 12 | 73 |
 | support | 19 | 4 | 2 | 0 | 3 | 28 |
 | teardown | 18 | 7 | 4 | 2 | 4 | 35 |
@@ -80,6 +80,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - unit
   - behaviour
     - `engine/tests/keep-primary.test.js`
+    - `scripts/tests/app-header-bare.test.js`
     - `scripts/tests/app-spec-contract-purity.test.js`
     - `scripts/tests/build-create-drivers-sets.test.js`
     - `scripts/tests/build-create-drivers.test.js`
@@ -119,6 +120,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - guard
     - `scripts/tests/build-bind-reach.test.js`
     - `scripts/tests/build-engine-borrowers.test.js`
+    - `scripts/tests/writer-split-repoints.test.js`
   - pin
     - `scripts/tests/build-command-order.test.js`
     - `scripts/tests/build-phase-table.test.js`
@@ -427,6 +429,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/workspace-manifest.test.js`
   - golden
     - `scripts/tests/genpage-sdk-goldens.test.js`
+  - pin
+    - `scripts/tests/pages-create-source-scan.test.js`
 - root
   - behaviour
     - `scripts/tests/command-state-run-refusals.test.js`

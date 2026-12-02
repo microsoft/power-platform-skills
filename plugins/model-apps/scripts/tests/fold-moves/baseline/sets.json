@@ -1031,12 +1031,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/build-writer/charts.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
     "scripts/lib/build-writer/command-states.js": [
       "child_process",
       "fs",
@@ -1105,12 +1099,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/build-writer/plan.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
     "scripts/lib/build-writer/publication.js": [
       "async_hooks",
       "child_process",
@@ -1136,12 +1124,6 @@
       "http",
       "https",
       "os"
-    ],
-    "scripts/lib/build-writer/run-form-reconcile.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
     ],
     "scripts/lib/build-writer/run-form-retirement.js": [
       "async_hooks",
@@ -1176,12 +1158,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/build-writer/sample-data.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
     "scripts/lib/build-writer/steps.js": [
       "async_hooks",
       "child_process",
@@ -1191,18 +1167,6 @@
       "os",
       "vm",
       "zlib"
-    ],
-    "scripts/lib/build-writer/view-defs.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
-    "scripts/lib/build-writer/views.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
     ],
     "scripts/lib/build-writer/web-resources.js": [
       "fs"

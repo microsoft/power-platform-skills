@@ -1,7 +1,7 @@
 'use strict';
 // The app shell phase: the app module, its site map and its header. Moved from lib/sdk-build.js unchanged.
 
-const { requireSuccessfulPush, reportPartialPush } = require('../entity-provision.js');
+const { requireSuccessfulPush, reportPartialPush } = require('../../../engine/features/tables/entity-provision.js');
 // MEMBERSHIP authority (the app's live sitemap) + the cross-app shared-page scan. fetchSitemap is
 // fail-closed & discriminated; fetchAppsForPages is the only way to prove a generative page is not
 // shared, since a genpage has no appmodulecomponent row (grounded live probe).
@@ -20,7 +20,7 @@ const { appUniqueName } = require('../../../engine/contract/app-unique-name.js')
 const { BuildHalt } = require('../../../engine/build/writer/common.js');
 const { ensureAppIcon, ensureSitemapInSolution } = require('./app-artifacts.js');
 const { appHasPageSubareas, existingAppSitemapIsWritten, pagesFirstRule } = require('./page-checks.js');
-const { appDef, applyAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('./app-header.js');
+const { appDef, applyAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('../../../engine/build/writer/app-header.js');
 const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('./sitemap-fence.js');
 
 // The app-shell phase.

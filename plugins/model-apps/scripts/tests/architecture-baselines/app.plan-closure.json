@@ -46,7 +46,6 @@
     "scripts/lib/command-state-run.js",
     "scripts/lib/dashboard-create-journal.js",
     "scripts/lib/dashboard-creation-records.js",
-    "scripts/lib/entity-provision.js",
     "scripts/lib/managed-bindings.js",
     "scripts/lib/page-bindings.js",
     "scripts/lib/retry-policy.js",

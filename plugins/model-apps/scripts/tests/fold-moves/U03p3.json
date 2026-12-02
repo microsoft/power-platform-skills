@@ -1,0 +1,8 @@
+{
+  "moves": [
+    [
+      "scripts/lib/build-writer/app-header.js",
+      "engine/build/writer/app-header.js"
+    ]
+  ]
+}
