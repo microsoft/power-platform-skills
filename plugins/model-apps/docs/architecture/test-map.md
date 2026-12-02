@@ -11,15 +11,15 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-531 stamped files; 488 older files carry no stamp yet.
+536 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
 | build | 104 | 27 | 8 | 9 | 16 | 164 |
-| cli | 3 | 12 | 1 | 0 | 0 | 16 |
+| cli | 3 | 12 | 4 | 1 | 0 | 20 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
-| engine-core | 48 | 10 | 3 | 1 | 7 | 69 |
+| engine-core | 48 | 10 | 4 | 1 | 7 | 70 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 15 | 1 | 1 | 1 | 9 | 27 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
@@ -244,6 +244,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 
 ### cli
 
+- unit
+  - guard
+    - `scripts/tests/lazy-functions.test.js`
 - root
   - guard
     - `scripts/tests/cli-goldens-host-tools.test.js`
@@ -264,6 +267,11 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/reads-exports-pinned.test.js`
     - `scripts/tests/reads-pinned.test.js`
     - `scripts/tests/write-scripts-pinned.test.js`
+  - guard
+    - `scripts/tests/entry-export-shapes.test.js`
+    - `scripts/tests/entry-help-lazy.test.js`
+  - pin
+    - `scripts/tests/entry-effect-order.test.js`
 - recorded
   - golden
     - `scripts/tests/engine-facade-goldens.test.js`
@@ -355,6 +363,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/zip-read-corpus.test.js`
   - guard
     - `engine/tests/port-types.test.js`
+    - `scripts/tests/engine-lazy-operations.test.js`
     - `scripts/tests/result-registries.test.js`
     - `scripts/tests/sdk-codes-real-bundle.test.js`
   - pin

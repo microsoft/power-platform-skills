@@ -4,7 +4,8 @@
 // own usage words for a name that breaks the rule.
 
 // A table logical name as Dataverse writes one: lower case, a letter or an underscore first. The reader holds a name to the same rule.
-const TABLE_LOGICAL_NAME = /^[a-z_][a-z0-9_]*$/;
+// Defined in the data-only contract/operation-inputs.js, which table.lookupMetadata's descriptor reads without evaluating this module.
+const { TABLE_LOGICAL_NAME } = require('../../contract/operation-inputs.js');
 
 /**
  * The names of a --tables value: its comma-separated pieces, trimmed and lower-cased, the empty ones dropped and a name given twice kept

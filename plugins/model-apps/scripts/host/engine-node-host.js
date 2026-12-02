@@ -58,8 +58,21 @@ function createNodeEngine(options) {
   return core.createNodeEngine(options, DEFAULT_PORTS);
 }
 
+// A batch names all its operations before it runs any: the dispatcher loads their implementations (registry.js loadImplementation)
+// before the first command, so an install that cannot load one of them fails before any request is sent, as it did when every
+// implementation loaded with the engine. Only the named operations load; an id the registry does not know is left to the engine,
+// which refuses it in its own envelope when the line runs. A load failure throws the module's own error (class and code).
+function loadImplementationsOf(ids) {
+  const { findOperation, loadImplementation } = require('../../engine/operations/registry.js');
+  for (const id of ids) {
+    const op = typeof id === 'string' ? findOperation(id) : undefined;
+    if (op) loadImplementation(op);
+  }
+}
+
 module.exports = {
   createNodeEngine,
+  loadImplementationsOf,
   encodeRequest: core.encodeRequest,
   ENCODED_POSITIONS: core.ENCODED_POSITIONS,
   rolloutFlags: core.rolloutFlags,

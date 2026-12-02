@@ -8,7 +8,9 @@
 const { genpageError } = require('../features/pages/content.js');
 const { withCause } = require('../support/with-cause.js');
 
-const GUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+// A page's or an app's id. Defined in the data-only contract/operation-inputs.js, which page.sharedCheck's descriptor reads without
+// evaluating this module (it requires the page content rules).
+const { GUID_RE } = require('../contract/operation-inputs.js');
 const messageOf = (error) => String((error && error.message) || error);
 const codeOf = (error) => (error && typeof error.code === 'string' && error.code ? { code: error.code } : {});
 

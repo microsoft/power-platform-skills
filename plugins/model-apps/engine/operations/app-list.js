@@ -6,7 +6,7 @@
 // those methods, is refused CAPABILITY_UNAVAILABLE naming the port before any read. A failed read is the thrown error (code
 // CONNECTION_ERROR, the SDK's own for a read), which the dispatcher reports as OPERATION_FAILED, kept whole under full diagnostics.
 const { R } = require('../contract/result-schema.js');
-const { listApps } = require('../features/app/app-list.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { listApps } = lazyFunctions(() => require('../features/app/app-list.js'));
 
 module.exports = {
   id: 'app.list',

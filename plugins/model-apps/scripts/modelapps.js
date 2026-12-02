@@ -32,7 +32,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs, validateFlags, readJsonArg, readLanguageCodeFlag } = require('./lib/dataverse-auth.js');
-const { createNodeEngine, NATIVE_COMMANDS } = require('./host/engine-node-host.js');
+const { createNodeEngine, NATIVE_COMMANDS, loadImplementationsOf } = require('./host/engine-node-host.js');
 
 // The flags each operation reads. Anything else is refused before the operation runs (validateFlags), as the CLIs refuse it.
 const COMMON = ['spec', 'input'];
@@ -108,9 +108,9 @@ async function runLines(lines, { engine, onWarning }) {
 }
 
 async function main(argv = process.argv.slice(2)) {
-  const engine = createNodeEngine({ env: process.env, defaults: true });
+  const engineFor = () => createNodeEngine({ env: process.env, defaults: true }); // made once the command line needs it: a usage refusal loads no engine
   if (argv[0] === '--describe') {
-    process.stdout.write(JSON.stringify(engine.describe()) + '\n');
+    process.stdout.write(JSON.stringify(engineFor().describe()) + '\n');
     return;
   }
   let lines;
@@ -125,7 +125,7 @@ async function main(argv = process.argv.slice(2)) {
   } else {
     throw new UsageError('Usage: node modelapps.js --describe | <operation-id> [flags] | --batch @<requests.json>');
   }
-  const envelopes = await runLines(lines, { engine, onWarning: (message) => process.stderr.write(`WARNING: ${message}\n`) });
+  if (argv[0] === '--batch') loadImplementationsOf(lines.map((line) => line[0])); const envelopes = await runLines(lines, { engine: engineFor(), onWarning: (message) => process.stderr.write(`WARNING: ${message}\n`) });
   // The cause of an error (the implementation's own Error) is not enumerable, so it never reaches this JSON; the code and message do.
   for (const envelope of envelopes) process.stdout.write(JSON.stringify(envelope) + '\n');
   if (envelopes.some((e) => !e.ok)) process.exitCode = 1;

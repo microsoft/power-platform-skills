@@ -11,8 +11,9 @@
 // incomplete read is the thrown error with its command-state code (OPERATION_FAILED, kept whole under full diagnostics, so the
 // command line prints the reader's own code and words) — never an empty listing.
 const { R } = require('../contract/result-schema.js');
-const { BARS, listCommands } = require('../features/commands/command-list.js');
-const { createCommandStateTransport } = require('../features/commands/command-state-transport.js');
+const { BARS } = require('../contract/command-state-contract.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { createCommandStateTransport } = lazyFunctions(() => require('../features/commands/command-state-transport.js'));
+const { listCommands } = lazyFunctions(() => require('../features/commands/command-list.js'));
 const { TABLE_NAME } = require('../managed/app-components.js');
 
 module.exports = {

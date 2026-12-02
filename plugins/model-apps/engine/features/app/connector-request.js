@@ -7,25 +7,17 @@
 //   pacArgs             the `pac model genpage` command a question is (the command line's pac fallback runs it)
 //   SHAPES              what each form's JSON must hold to be the answer it is
 //   answerOf            the answer as the command line prints it, less `ok`
-// Pure: no I/O, nothing of the process.
+// Pure: no I/O, nothing of the process. CONNECTION_ID and plainValue are defined in contract/operation-inputs.js.
 
-const FORMS = Object.freeze(['operations', 'operation', 'table']);
-const SOURCES = Object.freeze(['sdk', 'pac']);
+// FORMS, SOURCES, CONNECTION_ID and plainValue are what connector.describe's descriptor reads, so they live in the data-only
+// contract/operation-inputs.js (creating the engine must not evaluate this module) and are passed on here unchanged.
+const { FORMS, SOURCES, CONNECTION_ID, plainValue } = require('../../contract/operation-inputs.js');
 
 const CONNECTOR_PREFIX = '/providers/Microsoft.PowerApps/apis/';
 // A connector's short name: 1–128 letters, digits, `_`, `.` or `-` (the same rule the maker SDK applies before it asks about a
 // connector), and `.`/`..` are never one: the name becomes a path
 // segment of a URL, and a dot segment would be resolved away by any HTTP stack, naming another resource of the same host.
 const CONNECTOR_NAME = /^[A-Za-z0-9_.-]{1,128}$/;
-// A connection id as the plugin meets them — 32 hex digits, a GUID, `shared-<connector>-<guid>` or a full resource path — and nothing a
-// command line would read as more than one value.
-const CONNECTION_ID = /^[A-Za-z0-9/][A-Za-z0-9_./:@-]{0,299}$/;
-
-// A value that is text to be passed on as one argument: not empty, not a flag (pac would read a leading dash as an option), no control
-// characters (a line break ends a command) and not unreasonably long.
-function plainValue(value, max) {
-  return typeof value === 'string' && value.trim() !== '' && value.length <= max && !value.startsWith('-') && !/[\u0000-\u001f\u007f]/.test(value);
-}
 
 function connectorShortName(value) {
   const text = String(value);

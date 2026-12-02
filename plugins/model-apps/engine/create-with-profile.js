@@ -65,7 +65,7 @@
 const { CODES, engineError } = require('./errors.js');
 const { inputIssues } = require('./input-shape.js');
 const { assertProfileComplete, gate, capabilityUnavailable, LEGACY, alwaysNeeded, declare, policyOnlyListing, notCallable } = require('./policy.js');
-const { OPERATIONS, findOperation } = require('./operations/registry.js');
+const { OPERATIONS, findOperation, loadImplementation } = require('./operations/registry.js');
 const { SPEC_FEATURES } = require('./contract/spec-features.js');
 const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, decideOperation, decideVariants } = require('./contract/request-policy.js');
 const { createTokenCache, tokensForCall, IDENTITY_CHANGED_MESSAGE } = require('./tokens.js');
@@ -376,6 +376,7 @@ function createEngineWithProfile(ports, profile, options) {
   // Step 7 and the settlement. `evidence.published()` is what the run's staging publication is known to have done (native-views.js),
   // null until a native run opened one and while nothing was published; dispatch points it at the run's views once they are open.
   async function dispatch({ op, input, copy, hooks, notices, native }, evidence) {
+    loadImplementation(op); // first, before any host port is read: a load failure throws as it did at creation (registry.js)
     const bindings = pinPorts(ports, op, input, profile.name !== 'local');
     if (bindings.refusal) return refuse(op, bindings.refusal);
     // Admitted in full (shape, profile and variants, services, declared capabilities, the bound methods' shapes): the warning

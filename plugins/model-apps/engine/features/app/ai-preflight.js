@@ -7,44 +7,8 @@
 // rows, through ai-app-settings.js). Nothing else is reached, so a host that binds those two methods runs it as the command line does.
 
 const { AI_APP_SETTING, AI_SETTING_CODEC, resolveAppModuleId, effectiveSettingValue, settingIsOn } = require('./ai-app-settings.js');
+const { FEATURE_META } = require('../../contract/ai-feature-meta.js');
 
-// Human-readable label + admin-action hint for each feature key returned by getAiReadiness.
-const FEATURE_META = Object.freeze({
-  formFill: {
-    // `FormFillBarUXEnabled` is the assist TOOLBAR only. The SDK now models the whole AI form-fill
-    // family, so each capability is reported separately rather than one label implying all four.
-    label: 'Form fill assist toolbar',
-    action: (f) => `Enable "Form fill assist toolbar" (setting: ${f.setting}) in Power Platform Admin Center → Environments → Settings → Product → Features.`,
-  },
-  formFillSuggestions: {
-    label: 'Form fill predictions (edit forms)',
-    action: (f) => `Enable "AI form fill predictions" (setting: ${f.setting}) in Power Platform Admin Center → Environments → Settings → Product → Features.`,
-  },
-  formFillSmartPaste: {
-    label: 'Form fill smart paste',
-    action: (f) => `Enable "Smart paste" (setting: ${f.setting}) in Power Platform Admin Center → Environments → Settings → Product → Features.`,
-  },
-  formFillFiles: {
-    label: 'Form fill from files',
-    action: (f) => `Enable "Form fill from files" (setting: ${f.setting}) in Power Platform Admin Center → Environments → Settings → Product → Features.`,
-  },
-  nlSearch: {
-    label: 'Natural language search',
-    action: (f) => `Enable "Natural language search" (setting: ${f.setting}) in Power Platform Admin Center → Environments → Settings → Product → Features.`,
-  },
-  nlChart: {
-    label: 'Natural language charts',
-    action: (f) => `Enable "Natural language charts" (setting: ${f.setting}) in Power Platform Admin Center → Environments → Settings → Product → Features.`,
-  },
-  summaries: {
-    label: 'AI row summaries',
-    action: (f) => `Enable "AI row summaries" via the "AI insight cards" setting (${f.setting}) in Power Platform Admin Center → Environments → Settings → Product → Features.`,
-  },
-  m365: {
-    label: 'M365 Copilot integration',
-    action: (f) => `Enable "M365 Copilot integration" (setting: ${f.setting}) in Power Platform Admin Center → Environments → Settings → Product → Features.`,
-  },
-});
 
 /**
  * Pure: given the getAiReadiness result, produce a structured preflight report.

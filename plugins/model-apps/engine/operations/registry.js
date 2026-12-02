@@ -38,7 +38,7 @@ const { checkSchema } = require('../contract/result-schema.js');
 const { viewsProblem } = require('../contract/native-views.js');
 const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS } = require('../contract/request-policy.js');
 
-const { OPERATIONS } = require('./index.js');
+const { OPERATIONS, IMPLEMENTATIONS } = require('./index.js');
 
 /**
  * A descriptor's defects, thrown: the engine's own, so it stops loading rather than failing a run.
@@ -70,9 +70,28 @@ for (const op of OPERATIONS) checkDescriptor(op);
 const misfiled = REQUEST_OPERATIONS.filter((id) => OPERATIONS.some((op) => op.id === id) === POLICY_ONLY_OPERATIONS.includes(id));
 if (misfiled.length) throw new TypeError(`engine: request operations neither registered nor policy only, or both, in contract/request-policy.js: ${misfiled.join(', ')}`);
 
+// The generated index lists each registered operation's implementation (and only theirs): a missing or stray entry is the generator
+// out of date, which would run an operation without first loading what it needs.
+const implementationIds = Object.keys(IMPLEMENTATIONS);
+if (implementationIds.length !== OPERATIONS.length || OPERATIONS.some((op) => !Object.prototype.hasOwnProperty.call(IMPLEMENTATIONS, op.id))) {
+  throw new TypeError('engine: engine/operations/index.js IMPLEMENTATIONS does not list exactly the registered operations; regenerate it');
+}
+
 /** @param {string} id */
 function findOperation(id) {
   return OPERATIONS.find((op) => op.id === id);
 }
 
-module.exports = { OPERATIONS, findOperation, checkDescriptor };
+/**
+ * Loads what a registered operation needs only to run (index.js IMPLEMENTATIONS), before its run. Before this, every operation's
+ * implementation was loaded with the registry, so any process that created an engine loaded and held all of them. A module that
+ * fails to load throws here what it threw at engine creation before: the same error (message and code), now at the operation's
+ * runs rather than at creation. Node keeps no module whose evaluation threw, so each later run tries it again and fails alike, and
+ * the other operations keep running. Once loaded, a module is in the require cache and this is a lookup.
+ * @param {object} op a registered operation
+ */
+function loadImplementation(op) {
+  IMPLEMENTATIONS[op.id]();
+}
+
+module.exports = { OPERATIONS, findOperation, checkDescriptor, loadImplementation };

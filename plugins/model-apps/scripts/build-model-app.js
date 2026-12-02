@@ -36,31 +36,31 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { sha256 } = require('../engine/support/hash.js');
-const { validateAppSpec, migrateAppSpec, normalizePageSource, normalizeLanguageCode, specDeclaresAttribute } = require('./lib/app-spec.js');
-const { createEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay, planFor, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths } = require('./lib/sdk-build.js');
+require('./lib/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions, lazyExport } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, normalizePageSource, normalizeLanguageCode, specDeclaresAttribute } = lazyFunctions(() => require('./lib/app-spec.js'));
+const { createEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths } = lazyFunctions(() => require('./lib/sdk-build.js'));
 const { authorizeFlag } = require('./lib/cli-failure.js');
-const { specTables } = require('../engine/managed/table-publish.js');
+const { specTables } = lazyFunctions(() => require('../engine/managed/table-publish.js'));
 const { stagePhasesOrResolve, PHASES, STAGES } = require('../engine/support/stages.js');
 // #455: resolves the authoring LCID over the transport hatch, BEFORE constructing the SDK that
 // bakes it into the App/Form/Dashboard adapters.
-const { resolveAuthoringLanguage, BuildHalt, findExistingTable, entityHasLocalizedLabels } = require('./lib/entity-provision.js');
+const { BuildHalt } = require('../engine/transport/halt.js'); const { resolveAuthoringLanguage, findExistingTable, entityHasLocalizedLabels } = lazyFunctions(() => require('./lib/entity-provision.js')); // BuildHalt is a class (made and matched), so it is taken eagerly from where entity-provision.js re-exports it
 const { SQL_DEADLOCK_VICTIM } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { createPublicationBarrier, describeWithheld } = require('./lib/publication-barrier.js');
+const { createPublicationBarrier, describeWithheld } = lazyFunctions(() => require('./lib/publication-barrier.js'));
 const { commandStateAuthorizationKeys } = require('./lib/command-state-contract.js');
-const { commandStateMode, createCommandStatePublicationObserver } = require('../engine/features/commands/command-state-run.js');
+const { commandStateMode, createCommandStatePublicationObserver } = lazyFunctions(() => require('../engine/features/commands/command-state-run.js'));
 const { RETRY, judgeFailure, retryPolicyFor, throttleAskOf, publishLockRefusalOf, causeChain } = require('./lib/retry-policy.js');
 const { makeThrottleBudget, waitDoesNotFit } = require('../engine/transport/throttle-budget.js');
 const { workspaceBindingError, probeWorkspaceBindingError } = require('./lib/workspace-binding.js');
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./lib/dataverse-auth.js');
-const { openJournal } = require('./lib/build-journal.js');
+const { openJournal } = lazyFunctions(() => require('./lib/build-journal.js'));
 const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, assertWorkspaceDir } = require('./lib/safe-fs.js');
 const { diffPhases, summarizeDiff } = require('../engine/contract/phase-diff.js');
-const { annotateContentHashes, appSourceFileErrors } = require('./lib/content-hash.js');
-const { baselinePath, confinedReader, writeBaseline, readBaseline } = require('./lib/deployed-baseline.js');
-const { runChangedOnlyApply, resolveLiveIdentity, PROTECTED_CONFIGURATION_FULL } = require('./lib/changed-only-flow.js');
+const { annotateContentHashes, appSourceFileErrors } = lazyFunctions(() => require('./lib/content-hash.js'));
+const { baselinePath, confinedReader, writeBaseline, readBaseline } = lazyFunctions(() => require('./lib/deployed-baseline.js'));
+const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('./lib/changed-only-flow.js')); const protectedConfigurationFull = () => require('./lib/changed-only-flow.js').PROTECTED_CONFIGURATION_FULL;
 const applySnapshotStore = require('./lib/apply-snapshot-store.js');
-const { classifyOps, sitemapTargets } = require('../engine/features/app/op-diff.js');
+const { classifyOps, sitemapTargets } = lazyFunctions(() => require('../engine/features/app/op-diff.js'));
 const { navigationHolds } = require('../engine/contract/app-navigation.js');
 // Unattended-mode detection lives in one module so /app-builder and /genpage cannot drift apart
 // on what "unattended" means. Re-exported from here because callers and tests already import it
@@ -70,9 +70,9 @@ const { envTruthy } = require('./lib/interaction-mode.js');
 // deployed, so a silent partial build surfaces in the same run instead of only on a separate manual
 // `verify-model-app.js` pass. Reuses the read-only reconcile core + the SDK reader (DRY — same code the
 // standalone verifier runs). The sibling CLI is safe to require (it has a `require.main` guard).
-const { verifySpec } = require('./lib/verify-spec.js');
+const { verifySpec } = lazyFunctions(() => require('./lib/verify-spec.js'));
 const { readerFor } = require('./verify-model-app.js');
-const { makeGenpageSdk } = require('./lib/genpage-sdk.js');
+const { makeGenpageSdk } = lazyFunctions(() => require('./lib/genpage-sdk.js'));
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js'); const { finalOutcomesOf } = require('../engine/support/push-facts.js');
 const { engineBuildDeps, ENGINE_MADE } = require('./host/engine-build-deps.js');
 const { createPassthroughCreates } = require('./lib/creates-passthrough.js');
@@ -80,13 +80,13 @@ const { createPassthroughCreates } = require('./lib/creates-passthrough.js');
 // send-once scope of their writes (lib/configuration-transport.js), and the connection inventory a reference's binding is proven
 // against, read as list-connections.js reads it (the SDK first, pac when the SDK's route is refused).
 const { configurationAuthorizationKeys, readDeploymentBindings } = require('./lib/configuration-artifacts.js');
-const { readConnections } = require('./list-connections.js');
+const { readConnections } = lazyFunctions(() => require('./list-connections.js'));
 const { isDeclaredView, compileViewIntent } = require('../engine/managed/view-reconcile.js');
 const { approvalKey } = require('../engine/contract/declared-reconcile.js');
 const { isDeclaredChart, compileChartIntent } = require('../engine/managed/chart-reconcile.js');
-const { isDeclaredForm, formLayoutKey } = require('./lib/form-layout-reconcile.js');
+const { isDeclaredForm, formLayoutKey } = lazyFunctions(() => require('./lib/form-layout-reconcile.js'));
 const { captionSharingNoteOf } = require('../engine/managed/form-caption-sharing.js');
-const { isDeclaredDashboard, dashboardKey } = require('./lib/dashboard-reconcile.js');
+const { isDeclaredDashboard, dashboardKey } = lazyFunctions(() => require('./lib/dashboard-reconcile.js'));
 const { declaredFeatureOn } = require('../engine/contract/declared-features.js');
 const { isDeclaredWebResource } = require('./lib/web-resource-reconcile.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
@@ -94,12 +94,12 @@ const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { withAppBuildLease, applyWorkspaceOf } = require('./lib/app-operation-lease.js'); const OPENER_PORTS = Object.freeze({ leases: Object.freeze({ workspaceOf: applyWorkspaceOf }) });
 const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('./lib/configuration-create-guard.js');
 const { legacyConfigurationArtifacts, checkLegacyConfigurationPair } = require('./lib/workspace-configuration-memory.js');
-const { publicationRiskApproval } = require('./lib/managed-bindings.js');
-const { readVerifyManifest } = require('./lib/declared-form-io.js');
-const { emitSkillCompleted, createStepTally } = require('./lib/telemetry/skill-completed.js');
+const { publicationRiskApproval } = lazyFunctions(() => require('./lib/managed-bindings.js'));
+const { readVerifyManifest } = lazyFunctions(() => require('./lib/declared-form-io.js'));
+const { emitSkillCompleted, createStepTally } = lazyFunctions(() => require('./lib/telemetry/skill-completed.js'));
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
 const { buildHostOf, engineInput, engineBootstrap, settleNet } = require('../engine/build/host-select.js');
-const { isTranslationExport } = require('./lib/translation-labels.js');
+const { isTranslationExport } = lazyFunctions(() => require('./lib/translation-labels.js'));
 const { configurationSendOnce } = require('./lib/configuration-transport.js');
 const buildSendOnce = (method, url, scope) => isTranslationExport(method, url) || configurationSendOnce(method, url, scope); // sent once, never retried
 
@@ -956,7 +956,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       collectOwedPublishes(owedAcrossAttempts, err && err.owedPublishes);
       if (err && Array.isArray(err.owedLengths)) owedLengths = err.owedLengths;
       let halted = err;
-      const transient = isTransientHalt(err, { spec }) && !finalOutcomesOf(publicationBarrier).length; // a push answered final (push-facts.js, filled by lib/final-outcome-veto.js) vetoes every further attempt, whichever error this one reports
+      const transient = isTransientHalt(err, { spec }) && !finalOutcomesOf(publicationBarrier).length; // a push answered final (push-facts.js, filled by engine/managed/final-outcome-veto.js) vetoes every further attempt, whichever error this one reports
       const ask = transient ? throttleAskOf(err) : null;
       // The words of the halt for a wait that does not fit: stop, and say what the service asked. The build is idempotent, so a later run goes on from here.
       const budgetHalt = (askedMs, waitMs) => new BuildHalt(`${err && err.phase ? `${err.phase} stopped` : 'the build stopped'}: ${waitDoesNotFit(throttle, { askedMs, waitMs })}`, {
@@ -2263,9 +2263,9 @@ async function runBuildCommand(input) {
       // contention from a concurrent run, an unwritable workspace), that later run certifies pre-apply
       // state and can skip work this apply just made necessary.
       if (opts.apply) assertSnapshotInvalidated(applySnapshotStore, workspaceDir);
-      if (changedOnly && opts.apply) deps.log(`▸ changed-only: FULL — ${PROTECTED_CONFIGURATION_FULL}`);
+      if (changedOnly && opts.apply) deps.log(`▸ changed-only: FULL — ${protectedConfigurationFull()}`);
       r = await buildModelApp(spec, opts, deps);
-      if (changedOnly && opts.apply && r && typeof r === 'object') r = { ...r, changedOnly: { decision: 'full', reason: PROTECTED_CONFIGURATION_FULL } };
+      if (changedOnly && opts.apply && r && typeof r === 'object') r = { ...r, changedOnly: { decision: 'full', reason: protectedConfigurationFull() } };
     }
     r = await net.ok(r); // a root that fails to end replaces a success; a plan's r comes back as it is
   } catch (error) {
@@ -2284,4 +2284,4 @@ async function runBuildCommand(input) {
 if (require.main === module) {
   main().catch(reportMainFailure);
 }
-module.exports = { buildModelApp, buildSendOnce, runBuildCommand, inlineVerifyReader, authorizationKeys, planFor, isTransientHalt, checkCollisions, discoverOpDiffState, envTruthy, parseLanguageCode, assertSnapshotInvalidated, persistAppliedBaseline, completionFor, reportCompletion, haltDisplay, reportMainFailure };
+module.exports = { buildModelApp, buildSendOnce, runBuildCommand, inlineVerifyReader, authorizationKeys, planFor: undefined, isTransientHalt, checkCollisions, discoverOpDiffState, envTruthy, parseLanguageCode, assertSnapshotInvalidated, persistAppliedBaseline, completionFor, reportCompletion, haltDisplay, reportMainFailure }; lazyExport(module.exports, 'planFor', () => require('./lib/sdk-build.js').planFor);

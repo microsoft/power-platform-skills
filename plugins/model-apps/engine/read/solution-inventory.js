@@ -23,12 +23,7 @@
 // (lib/throwaway-sdk.js), removed when the run ends, so no copy outlives it. The result carries ids, names and kinds
 // only: never an artifact body, an environment variable's value or a connection id.
 const { readOnlyHttpClient, findingOf } = require('../support/readonly-operations.js');
-
-// ArtifactType of the bundled SDK (scripts/vendor/cds-maker-sdk.v2.d.ts): the kinds fetchSolution() can return.
-const SUPPORTED_KINDS = Object.freeze([
-  'form', 'view', 'businessRule', 'app', 'command', 'chart', 'dashboard', 'genPage', 'bpf',
-  'environmentVariable', 'connectionReference', 'fieldSecurityProfile', 'customApi', 'duplicateRule',
-]);
+const { SUPPORTED_KINDS, LIMITS } = require('../contract/solution-inventory-kinds.js');
 
 // fetchSolution() overlaps its per-component reads in a window of this size (the SDK accepts 1-8 and defaults to 1).
 // Four matches the page backend (lib/genpage-sdk.js): each component is a handful of reads, and a solution can hold
@@ -37,12 +32,6 @@ const INVENTORY_READ_CONCURRENCY = 4;
 
 // Solution component type 1 is a table (https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/solutioncomponent).
 const TABLE_COMPONENT_TYPE = 1;
-
-const LIMITS = Object.freeze([
-  'Lists only the artifact kinds in supportedKinds; a component of any other kind is not read and not counted.',
-  'An unmanaged table held with all its subcomponents is expanded into its forms, views, charts and business rules; a managed one, or one with managed members, is listed in notExpanded and its members are not listed.',
-  'This is not a list of everything the solution owns, and not a set of artifacts that can be moved on their own.',
-]);
 
 // A component's read error, as its code, its HTTP status and fixed words: never the service's text, which can quote a
 // row's name or a value (findingOf).
