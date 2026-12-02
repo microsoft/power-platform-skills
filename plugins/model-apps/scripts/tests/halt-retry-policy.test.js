@@ -169,7 +169,7 @@ const ENGINE_FILES = [
   'lib/sdk-build.js', ...WRITER_PARTS, '../engine/features/tables/entity-provision.js', 'lib/dashboard-plain-publication.js', '../engine/features/forms/dashboard-create-projection.js',
   '../engine/features/process-flows/bpf-def.js', '../engine/transport/halt.js', '../engine/features/process-flows/business-rule-filter.js', '../engine/features/commands/commands-by-entity.js', '../engine/features/dashboards/dashboard-lookup.js', '../engine/features/views/default-view-enrichment.js',
   '../engine/features/forms/form-lookup.js', '../engine/features/tables/language-code.js', '../engine/support/map-limit.js', '../engine/features/app/persona-role-spec.js', '../engine/managed/push-outcome.js', '../engine/features/security/role-lookup.js',
-  '../engine/contract/solution-component-types.js', '../engine/features/tables/status-reason-targets.js', '../engine/features/views/view-def.js', '../engine/features/charts/visualization-support.js', 'lib/web-resource-content.js',
+  '../engine/contract/solution-component-types.js', '../engine/features/tables/status-reason-targets.js', '../engine/features/views/view-def.js', '../engine/features/charts/visualization-support.js', '../engine/features/web-resources/web-resource-content.js',
 ];
 
 // ── 1. The enumeration ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────

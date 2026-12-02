@@ -683,9 +683,11 @@ const ENGINE_FAMILY_WHY = 'one operation family (its run state, phases and plans
 // views over it, a form below the app that shows it, the dashboards and commands above the app they sit in. The order
 // was read off the requires the writer modules make between kinds once they move here, so the moves add no lateral
 // require. A new kind folder has no rule (unruled) until it is placed in this list.
+// `web-resources` is first: the declared web-resource reconcile requires no other kind (only managed/ and contract/ below),
+// while the forms, the app (its icon) and the commands carry web resources, so every kind may require it.
 // `managed` is last only while it is a feature kind: the managed layer is shared by every kind, so it is moving to its
 // own tier (engine/managed/, below features), and its place here goes with the move.
-const FEATURE_KINDS = Object.freeze(['charts', 'security', 'solution', 'tables', 'views', 'ai', 'pages', 'forms', 'app', 'dashboards', 'commands', 'process-flows', 'configuration', 'managed']);
+const FEATURE_KINDS = Object.freeze(['web-resources', 'charts', 'security', 'solution', 'tables', 'views', 'ai', 'pages', 'forms', 'app', 'dashboards', 'commands', 'process-flows', 'configuration', 'managed']);
 const FEATURE_UNITS = Object.freeze(['features', ...FEATURE_KINDS.map((kind) => `features/${kind}`)]);
 
 // `tier` for the tiered folders. Every other folder and each root file states what it `requires` (a folder or root
