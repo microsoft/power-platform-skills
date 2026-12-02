@@ -159,7 +159,7 @@ function listTree(dir) {
   return found;
 }
 
-function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig, traceGc = true }) {
+function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig, traceGc = true, setup = false }) {
   const peakFile = path.join(run, 'peak.txt');
   const tmp = path.join(run, 'tmp');
   const home = path.join(run, 'home');
@@ -172,7 +172,10 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
     NODE_EXTRA_CA_CERTS: ca, FAKE_PAC_CONFIG: azConfig, MEMORY_BUDGET_PORT: String(port), MEMORY_BUDGET_PEAK: peakFile,
     POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1',
   });
-  const flags = [...(traceGc ? ['--trace-gc'] : []), ...(budget === 'D' ? [] : [`--max-old-space-size=${budget}`]), '--require', PRELOAD];
+  // MEMORY_BUDGET_NODE_FLAGS: extra Node flags for the measured child, space-separated, to look into a run (e.g. `--expose-gc
+  // --require <a probe>` or `--heapsnapshot-near-heap-limit=1`). The setup runs never get them.
+  const extra = !setup && process.env.MEMORY_BUDGET_NODE_FLAGS ? process.env.MEMORY_BUDGET_NODE_FLAGS.split(' ').filter(Boolean) : [];
+  const flags = [...(traceGc ? ['--trace-gc'] : []), ...(budget === 'D' ? [] : [`--max-old-space-size=${budget}`]), ...extra, '--require', PRELOAD];
   const started = Date.now();
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [...flags, path.join(plugin, 'scripts', script), ...args], { cwd: run, env, windowsHide: true });
@@ -185,11 +188,14 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
       clearTimeout(timer);
       const lines = Buffer.concat(out).toString('utf8').split(/\r?\n/);
       let tracePeak = 0;
+      // The most a full (mark-compact) collection left alive: the live set at that moment, without the garbage a peak includes.
+      let retained = 0;
       const kept = [];
       for (const line of lines) {
         if (!TRACE_LINE.test(line)) { kept.push(line); continue; }
         const m = TRACE_SIZES.exec(line);
         if (m) tracePeak = Math.max(tracePeak, Number(m[1]), Number(m[3]));
+        if (m && /Mark-Compact/.test(line)) retained = Math.max(retained, Number(m[3]));
       }
       const sampled = fs.existsSync(peakFile) ? Number(fs.readFileSync(peakFile, 'utf8')) / MIB : 0;
       fs.rmSync(peakFile, { force: true });
@@ -198,6 +204,7 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
         stdout: kept.join('\n'),
         stderr: Buffer.concat(err).toString('utf8'),
         peakMiB: Math.round(Math.max(sampled, tracePeak) * 10) / 10,
+        retainedMiB: retained,
         seconds: Math.round((Date.now() - started) / 100) / 10,
       });
     });
@@ -223,7 +230,7 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
     if (spec.setup === 'apply-small' || spec.setup === 'apply-input') {
       const setupDir = spec.setup === 'apply-small' ? path.join(run, 'setup') : run;
       generate(spec.setup === 'apply-small' ? 'small' : input, setupDir);
-      const setup = await spawnRun({ ...common, script: 'build-model-app.js', args: COMMANDS.cold.args(setupDir), budget: 'D' });
+      const setup = await spawnRun({ ...common, script: 'build-model-app.js', args: COMMANDS.cold.args(setupDir), budget: 'D', setup: true });
       if (setup.status !== 0) throw new Error(`memory-budget: the set-up apply failed (${setup.status}): ${setup.stderr.slice(-2000)}`);
     }
     if (spec.setup === 'apply-small') {

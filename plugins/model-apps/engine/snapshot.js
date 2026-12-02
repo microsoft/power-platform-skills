@@ -14,6 +14,11 @@
 // the host's own values live in the ports (createEngine's first argument), the per-call facts in run()'s second argument, and the
 // policy and rollout in createEngine's options.
 //
+// A host that MADE the input it hands over, of fresh plain objects and lists, and keeps no reference to it may have it adopted
+// instead (`adopt`, clone.js ADOPTED): the same walk, the same refusals at the same paths and the same bounds, but the input is
+// frozen in place rather than copied, so a large spec is held once, not twice. Only the local profile's Node host does
+// (create-with-profile.js, `ownedInputs`); whatever else reaches the engine is copied.
+//
 // An operation that hands part of the input to code that may change it (the legacy implementations migrate a spec in place) passes
 // `copy(value)`, a mutable copy of its own, never the frozen snapshot.
 
@@ -37,14 +42,15 @@ function ownData(value, key) {
 /**
  * @param {unknown} value the untrusted input
  * @param {{ inputNodes: number, inputDepth: number|null }} limits the profile's
+ * @param {boolean} [adopt] the input is the host's own, made for this run: freeze it in place instead of copying it
  * @returns {{ value: unknown } | { refusal: { code: 'not-plain-data'|'cycle'|'too-deep'|'too-large', path: Array<string|number> } }}
  *   `path` is where the copy stopped, as clone.js reports it; it can hold a caller's keys, so a safe answer filters it (safe-envelope.js)
  */
-function snapshot(value, limits) {
+function snapshot(value, limits, adopt = false) {
   let copy;
   const depth = limits.inputDepth === null ? {} : { maxDepth: limits.inputDepth };
   try {
-    copy = clonePlain(value, { maxNodes: limits.inputNodes, ...depth, bytes: false, freeze: true });
+    copy = clonePlain(value, { maxNodes: limits.inputNodes, ...depth, bytes: false, freeze: true, adopt });
   } catch (thrown) {
     // clone.js refuses with a coded SupportError; a Proxy's trap can throw anything at all, which is a refusal too.
     const isObject = thrown !== null && typeof thrown === 'object';

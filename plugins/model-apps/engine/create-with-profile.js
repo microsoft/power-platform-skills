@@ -77,6 +77,18 @@ const { SERVICES, readServices, serviceRefusal, describeServices, assertServiceD
 const { pinPorts, usesTokens, operationContext, assertContextDeclarations } = require('./bindings.js');
 const { admitNative, openNative, withPublication, ownedSuccess, faultFailure, NATIVE_CAPABILITY_NAMES } = require('./native-views.js');
 const PINNED = require('./sdk-safe-codes.json');
+// WeakSet's own methods, captured at load and called on the host's set by brand, so a set whose methods were replaced runs no code.
+const WEAK_SET_HAS = WeakSet.prototype.has;
+const WEAK_SET_DELETE = WeakSet.prototype.delete;
+const isWeakSet = (value) => {
+  try {
+    Reflect.apply(WEAK_SET_HAS, value, [{}]);
+    return true;
+  } catch {
+    return false;
+  }
+};
+const weakSetDelete = (set, value) => value !== null && typeof value === 'object' && Reflect.apply(WEAK_SET_DELETE, set, [value]);
 
 const CAPABILITIES = Object.freeze(['files', 'environment', 'external', 'browser', 'compiler', 'journal']);
 
@@ -170,6 +182,14 @@ function readOptions(options, profile) {
   if (diagnostics === 'full' && profile.name !== 'local') {
     throw new TypeError(`createEngine: diagnostics 'full' is a local-host choice only; the '${profile.name}' profile answers with safe projections`);
   }
+  // The inputs the host made for a run and hands over (snapshot.js `adopt`), as a WeakSet only the host and this engine hold: an input
+  // in it is frozen in place instead of copied. Only the command line's Node host makes its requests itself (engine-node-core.js);
+  // a service's engine copies whatever it is handed, so the option is a local-host choice only, as full diagnostics are.
+  const { ownedInputs } = options;
+  if (ownedInputs !== undefined) {
+    if (profile.name !== 'local') throw new TypeError(`createEngine: ownedInputs is a local-host choice only; the '${profile.name}' profile copies every input`);
+    if (!isWeakSet(ownedInputs)) throw new TypeError('createEngine: ownedInputs must be a WeakSet');
+  }
   const { sdk } = options;
   if (sdk !== undefined && (!sdk || typeof sdk !== 'object' || typeof sdk.SdkError !== 'function' || typeof sdk.toSafeError !== 'function')) {
     throw new TypeError('createEngine: sdk must be the maker SDK (an object with SdkError and toSafeError functions)');
@@ -179,7 +199,7 @@ function readOptions(options, profile) {
   if (!Array.isArray(named) || !named.every((name) => typeof name === 'string' && (CAPABILITIES.includes(name) || name === LEGACY))) {
     throw new TypeError(`createEngine: capabilities must be a list of capability names (known: ${CAPABILITIES.join(', ')})`);
   }
-  return { diagnostics, sdk: sdk || null, ...declare(profile, named, CAPABILITIES), services: readServices(options.services) };
+  return { diagnostics, sdk: sdk || null, ownedInputs: ownedInputs || null, ...declare(profile, named, CAPABILITIES), services: readServices(options.services) };
 }
 
 // What a run is told about its warnings and failures once it settles, under each diagnostics level.
@@ -196,7 +216,7 @@ function createEngineWithProfile(ports, profile, options) {
   assertProfileComplete(profile, KNOWN);
   // Copied once: a host that mutates its flags object afterwards does not change this engine's answers half-way through.
   const rollout = Object.freeze({ ...((options && options.rollout) || {}) });
-  const { diagnostics, sdk, capabilities, declared, services } = readOptions(options || {}, profile);
+  const { diagnostics, sdk, ownedInputs, capabilities, declared, services } = readOptions(options || {}, profile);
   const full = diagnostics === 'full';
   // The projector names a missing capability or service from the closed list, which the host's own list by definition lacks.
   const projector = createSafeProjector({ profile, capabilities: [...new Set([...CAPABILITIES, LEGACY, ...NATIVE_CAPABILITY_NAMES])], services: SERVICES, operations: OPERATIONS });
@@ -313,7 +333,9 @@ function createEngineWithProfile(ports, profile, options) {
     if (shell.refusal) return notPlain(shell.refusal, shell.path);
     let input = shell.input;
     if (input !== undefined) {
-      const snap = snapshot(input, profile.limits);
+      // An input the host made for this run is adopted once: taken out of the set as it is admitted, so no later run can name it.
+      const adopt = ownedInputs !== null && weakSetDelete(ownedInputs, input);
+      const snap = snapshot(input, profile.limits, adopt);
       if (snap.refusal) return notPlain(snap.refusal.code, ['input', ...snap.refusal.path]);
       input = snap.value;
     }
