@@ -15,7 +15,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const { createWebResourceVectors, FILES, readFailure } = require('./helpers/web-resource-vectors.js');
 const { readGoldenText } = require('./helpers/golden-text.js');
 
@@ -58,28 +58,60 @@ async function nodeAnswers() {
   }
 }
 
-// A 16 MiB web resource, text and binary, compared and planned under the heap the released modules needed. The text is read the
-// way the released module read it (one native UTF-8 read, which V8 keeps outside its heap for ASCII), and the published answer
-// arrives as a JSON-parsed string, as a Dataverse answer does. A change that holds another whole copy of the content on the heap —
-// a second string of the text or of its base64, a rope flattened for hashing — runs out of memory and the child dies. Each budget
-// is the smallest the released modules passed in (measured in steps of 2 MiB) plus 8 MiB of headroom for the platform's own
-// allocation noise; a whole extra copy is at least 16 MiB.
+// A 16 MiB web resource, text and binary, compared and planned in no more heap than the released modules' own steps need ON THIS
+// NODE. The text is read with one native UTF-8 read, and the published answer arrives as a JSON-parsed string, as a Dataverse answer
+// does. A change that holds another whole copy of the content on the heap — a second string of the text or of its base64, a rope
+// flattened for hashing — runs out of memory and the child dies (SIGABRT).
+// The budget is relative, not a number of MiB: what the same content costs varies with the V8 version (the released modules
+// planned the text in 30 MiB on Node 26 and 44 MiB on Node 20 and 22), so a fixed budget measured on one Node aborts on another.
+// REFERENCE is the released modules' steps for these scenarios, in Buffer, exactly as lib/web-resource-content.js and
+// lib/web-resource-reconcile.js took them before the fold (the same reads, Buffer.from of the spec and of the published text, the
+// hash of each one's base64 text through engine/support/hash.js, Buffer#equals). Its smallest heap is found under this Node (in
+// steps of 2 MiB), and the modules must complete within it plus HEADROOM: allocation noise is a step or two, a whole extra copy
+// is at least 16 MiB. Copies held as byte arrays live outside this heap; the count test above pins those.
 const MIB = 1024 * 1024;
+const HEADROOM_MIB = 8;
 const LARGE = [
-  { scenario: 'text-state', heapMiB: 36, answer: 'same' },
-  { scenario: 'bin-state', heapMiB: 58, answer: 'same' },
-  { scenario: 'text-plan', heapMiB: 38, answer: 'noChange' },
-  { scenario: 'bin-plan', heapMiB: 58, answer: 'noChange' },
+  { scenario: 'text-state', answer: 'same' },
+  { scenario: 'bin-state', answer: 'same' },
+  { scenario: 'text-plan', answer: 'noChange' },
+  { scenario: 'bin-plan', answer: 'noChange' },
 ];
-const CHILD = String.raw`
+const INPUTS = String.raw`
 const fs = require('node:fs');
 const path = require('node:path');
 const [lib, scenario, dir] = process.argv.slice(1);
+const heapString = (file) => JSON.parse('"' + fs.readFileSync(file, 'latin1') + '"');
+const text = scenario.startsWith('text');
+`;
+const REFERENCE = INPUTS + String.raw`
+const { sha256 } = require(path.join(lib, '..', '..', 'engine', 'support', 'hash.js'));
+const webResourceOpts = (wr) => (wr.contentBase64 !== undefined ? { contentBase64: wr.contentBase64 } : { content: fs.readFileSync(path.join(dir, wr.contentPath), 'utf8') });
+const wantedBytes = (options) => (options.contentBase64 !== undefined ? Buffer.from(String(options.contentBase64), 'base64') : Buffer.from(String(options.content), 'utf8'));
+const bytesSha = (buf) => sha256(buf.toString('base64'));
+function contentState(wr, deployed) {
+  const options = webResourceOpts(wr);
+  const wanted = wantedBytes(options);
+  return Buffer.from(deployed, 'base64').equals(wanted) ? 'same' : 'differs';
+}
+async function plan(options, readPublished) {
+  const wanted = wantedBytes(options);
+  const desiredSha = bytesSha(wanted);
+  const published = await readPublished();
+  const live = Buffer.from(published.content, 'base64');
+  return bytesSha(live) === desiredSha && live.equals(wanted) ? 'noChange' : 'update';
+}
+(async () => {
+  const wr = text ? { contentPath: 'big.js' } : { contentBase64: heapString(path.join(dir, 'bin.b64')) };
+  const published = heapString(path.join(dir, text ? 'text.b64' : 'bin.b64'));
+  if (scenario.endsWith('state')) return contentState(wr, published);
+  return plan(webResourceOpts(wr), async () => ({ content: published }));
+})().then((answer) => process.stdout.write(answer), (err) => { process.stdout.write('ERR ' + err.message); });
+`;
+const CHILD = INPUTS + String.raw`
 const content = require(path.join(lib, 'web-resource-content.js'));
 const reconcile = require(path.join(lib, 'web-resource-reconcile.js'));
-const heapString = (file) => JSON.parse('"' + fs.readFileSync(file, 'latin1') + '"');
 (async () => {
-  const text = scenario.startsWith('text');
   const wr = text ? { name: 'contoso_/big.js', type: 'js', reconcile: 'declared', contentPath: 'big.js' } : { name: 'contoso_/big.png', type: 'png', reconcile: 'declared', contentBase64: heapString(path.join(dir, 'bin.b64')) };
   const published = heapString(path.join(dir, text ? 'text.b64' : 'bin.b64'));
   if (scenario.endsWith('state')) return content.webResourceContentState(wr, dir, published).state;
@@ -144,27 +176,45 @@ function largeDir(mib = 16) {
   return dir;
 }
 
-function runLarge(dir, scenario, heapMiB) {
+// A child run of `script` under a heap of `heapMiB`, answered as { status, stdout, stderr }. Asynchronous, so the scenarios search
+// their heaps side by side.
+function runLarge(dir, scenario, heapMiB, script = CHILD) {
   const env = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' };
   delete env.NODE_TEST_CONTEXT;
   delete env.NODE_OPTIONS;
-  return spawnSync(process.execPath, [`--max-old-space-size=${heapMiB}`, '-e', CHILD, LIB, scenario, dir], { encoding: 'utf8', env });
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [`--max-old-space-size=${heapMiB}`, '-e', script, LIB, scenario, dir], { env });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
+    child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
+    child.on('error', reject);
+    child.on('close', (status) => resolve({ status, stdout, stderr }));
+  });
+}
+
+// The smallest heap, in steps of 2 MiB, `script` completes `scenario` in under this Node: a binary search, as a run that completes
+// in a heap completes in every larger one. Null when it does not complete in 128 MiB.
+async function smallestHeap(dir, scenario, script) {
+  let low = 8; // fails
+  let high = 128; // completes
+  if ((await runLarge(dir, scenario, high, script)).status !== 0) return null;
+  while (high - low > 2) {
+    const mid = low + Math.floor((high - low) / 4) * 2;
+    if ((await runLarge(dir, scenario, mid, script)).status === 0) high = mid;
+    else low = mid;
+  }
+  return high;
 }
 
 if (process.argv.includes('--write')) {
   nodeAnswers().then((text) => fs.writeFileSync(FIXTURE, text));
 } else if (process.argv.includes('--measure')) {
-  // The budgets above came from this: the smallest heap, in steps of 2 MiB, each scenario passes in.
+  // The smallest heap each scenario completes in under this Node: the released modules' steps (REFERENCE) and the modules.
   const dir = largeDir();
-  try {
-    for (const { scenario } of LARGE) {
-      let found = null;
-      for (let heap = 16; heap <= 128 && found === null; heap += 2) if (runLarge(dir, scenario, heap).status === 0) found = heap;
-      process.stdout.write(`${scenario} ${found}\n`);
-    }
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  (async () => {
+    for (const { scenario } of LARGE) process.stdout.write(`${process.version} ${scenario} reference ${await smallestHeap(dir, scenario, REFERENCE)} modules ${await smallestHeap(dir, scenario, CHILD)}\n`);
+  })().finally(() => fs.rmSync(dir, { recursive: true, force: true }));
 } else {
   test('the library bindings decide, send and note what the released modules did', async () => {
     assert.strictEqual(await nodeAnswers(), readGoldenText(FIXTURE));
@@ -248,14 +298,16 @@ if (process.argv.includes('--write')) {
     }
   });
 
-  test('a 16 MiB web resource is compared and planned in the heap the released modules needed', () => {
+  test('a 16 MiB web resource is compared and planned in the heap the released modules\' own steps need on this Node', async () => {
     const dir = largeDir();
     try {
-      for (const { scenario, heapMiB, answer } of LARGE) {
-        const run = runLarge(dir, scenario, heapMiB);
-        assert.strictEqual(run.status, 0, `${scenario}: ${run.stderr.slice(0, 400)}`);
+      await Promise.all(LARGE.map(async ({ scenario, answer }) => {
+        const reference = await smallestHeap(dir, scenario, REFERENCE);
+        assert.ok(reference !== null, `${scenario}: the released modules' steps did not complete in 128 MiB`);
+        const run = await runLarge(dir, scenario, reference + HEADROOM_MIB);
+        assert.strictEqual(run.status, 0, `${scenario}: did not complete in ${reference + HEADROOM_MIB} MiB (the released modules' steps: ${reference} MiB on ${process.version}): ${run.stderr.slice(0, 400)}`);
         assert.strictEqual(run.stdout, answer, scenario);
-      }
+      }));
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
