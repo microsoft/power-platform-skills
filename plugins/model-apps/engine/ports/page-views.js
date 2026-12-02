@@ -13,6 +13,9 @@
 //               parser reports a diagnostic, its parse cannot be walked, or another reader reads the page differently. Null
 //               wherever the lexer did not guess — and then no parser is loaded at all
 //     tooDeep   true where that parse ran out of stack space (the page nests too deeply: engine/support/page-nesting.js)
+//   pageViews.parser → boolean, a plain value (not a method, and not part of the shape a host is refused for): whether the set has a
+//     parser of its own to give a call that names neither `ts` nor `loadParser` (createPageViews sets it). False says, without a page being
+//     read, that a page needing the parser will be refused — which a host can check before it writes anything.
 //   A call that names `ts` parses with that compiler; one that names `loadParser` calls it only where a parse is needed; one that
 //   names neither uses the set's own loader. A set with no parser to give throws an error whose `code` is PAGE_PARSER_UNAVAILABLE
 //   where a parse is needed (and only there), and keeps nothing for the text: that is the caller's to answer, not a page the parser

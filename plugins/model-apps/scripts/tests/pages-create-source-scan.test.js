@@ -1,5 +1,5 @@
 'use strict'; // @test area=genpage layer=unit kind=pin
-// The pages phase reads each implemented page's source ONCE (setupPageCreation, build-writer/pages-create.js), hashes those bytes and
+// The pages phase reads each implemented page's source ONCE (setupPageCreation, engine/build/writer/pages-create.js), hashes those bytes and
 // checks their text: the hash is what the apply records as the source it sent, and the text is what is written to the page. These pins
 // were recorded from the code that read the file with `fs.readFileSync` and hashed it with the library's sha256, before the read and the
 // hash went through the writer's `files` and `hash` ports — so the bytes read, their hash, the text kept and the halt for a source that
@@ -9,7 +9,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { setupPageCreation } = require('../lib/build-writer/pages-create.js');
+const { setupPageCreation } = require('../../engine/build/writer/pages-create.js');
 const { nodeWriterPorts } = require('../lib/sdk-build.js');
 const { takeWriterPorts } = require('../../engine/ports/writer.js');
 

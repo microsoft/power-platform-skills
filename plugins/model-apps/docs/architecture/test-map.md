@@ -11,19 +11,19 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-504 stamped files; 488 older files carry no stamp yet.
+512 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 93 | 23 | 8 | 8 | 15 | 147 |
+| build | 96 | 25 | 8 | 9 | 15 | 153 |
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
-| engine-core | 46 | 10 | 3 | 1 | 7 | 67 |
+| engine-core | 47 | 10 | 3 | 1 | 7 | 68 |
 | features | 26 | 3 | 0 | 6 | 2 | 37 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
-| hosts | 51 | 2 | 5 | 3 | 12 | 73 |
+| hosts | 51 | 2 | 6 | 3 | 12 | 74 |
 | support | 19 | 4 | 2 | 0 | 3 | 28 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
 
@@ -100,7 +100,10 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/engine-answer.test.js`
     - `scripts/tests/final-outcome-veto-decisions.test.js`
     - `scripts/tests/final-outcome-veto.test.js`
+    - `scripts/tests/form-page-embeds-bare.test.js`
     - `scripts/tests/old-workspaces.test.js`
+    - `scripts/tests/pages-create-bare.test.js`
+    - `scripts/tests/pages-reader-boundary.test.js`
     - `scripts/tests/reach-cli-guards.test.js`
     - `scripts/tests/sdk-build-entry.test.js`
     - `scripts/tests/stable-create-ack-facet.test.js`
@@ -138,6 +141,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-command-order.test.js`
     - `scripts/tests/build-phase-table.test.js`
     - `scripts/tests/build-step-decisions.test.js`
+    - `scripts/tests/pages-backend-lifetime.test.js`
 - root
   - behaviour
     - `engine/tests/build-host-scenarios.test.js`
@@ -217,7 +221,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/create-gaps-golden.test.js`
     - `scripts/tests/create-request-body-golden.test.js`
     - `scripts/tests/creates-catalog-golden.test.js`
+    - `scripts/tests/form-page-embeds-decisions-golden.test.js`
     - `scripts/tests/managed-feature-contract-golden.test.js`
+    - `scripts/tests/pages-create-decisions-golden.test.js`
     - `scripts/tests/push-outcome-golden.test.js`
     - `scripts/tests/route-oracle-build.test.js`
     - `scripts/tests/route-oracle-plan.test.js`
@@ -317,6 +323,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/support-sdk-errors.test.js`
     - `engine/tests/write-ops-bare-v8.test.js`
     - `scripts/tests/app-command-states-bare-v8.test.js`
+    - `scripts/tests/engine-admission-pins.test.js`
     - `scripts/tests/engine-pages-primitives.test.js`
     - `scripts/tests/engine-profile-agreement.test.js`
     - `scripts/tests/engine-profiles.test.js`
@@ -526,6 +533,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/process-socket.test.js`
   - guard
     - `engine/tests/bundle-engine.test.js`
+    - `scripts/tests/memory-budget.test.js`
     - `scripts/tests/transport-entry-socket.test.js`
 - recorded
   - golden

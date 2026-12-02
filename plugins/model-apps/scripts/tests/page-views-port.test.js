@@ -77,3 +77,12 @@ test('pageViews: the in-memory set made with no compiler answers a plain page an
   assert.throws(() => port.guessedPageViews(PAGES.GUESSED), { code: 'PAGE_PARSER_UNAVAILABLE' });
   assert.deepEqual(loads, []);
 });
+
+// The marker a host can check before it writes anything (engine/ports/page-views.js "pageViews.parser"): a set made with no loader of its
+// own says it has no parser, one made with a loader says it has, and the plugin's command line hands the build a reader that has one.
+test('pageViews.parser: false for a set made with no loader, true for one made with a loader and for the Node writer port', () => {
+  const { createPageViews } = require('../../engine/features/pages/typescript-views.js');
+  assert.equal(createPageViews().parser, false);
+  assert.equal(createPageViews({ defaultLoader: loadVendoredTypeScript }).parser, true);
+  assert.equal(require('../lib/sdk-build.js').nodeWriterPorts().pageViews.parser, true);
+});

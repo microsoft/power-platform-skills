@@ -4,6 +4,8 @@
 //   - the request is copied ONCE, at the start, into an owned, frozen plain-data snapshot (support/clone.js); an accessor, a custom
 //     prototype or a value that is not plain data is INVALID_INPUT, and an inherited property never counts. Shape, operation cell,
 //     request policy, feature detection and the operation itself read only that snapshot;
+//   - a local host may hand over an input it made itself and gave to no one else (`ownedInputs`): that input is checked the same
+//     way and frozen in place instead of copied again, with the same refusals; the hosting profile refuses the option;
 //   - the profile's operation cell is consulted before any feature is extracted;
 //   - construction and admission read no property of the host's ports: capability presence comes from explicit, inert metadata
 //     (`options.capabilities`, a list of names), and the token source, the redactor and the identity are read only once a request
@@ -922,4 +924,28 @@ test('a second binding read that throws is still the operation\'s failure, never
   const pinned = pinPorts(throwingPort({ files: {}, environment: throwingPort({}, 'verifyDeployment', boom('verifyDeployment')) }, 'legacy', boom('legacy')), both, verify.input);
   assert.ok(!pinned.refusal, JSON.stringify(pinned.refusal));
   assert.equal(pinned.thrown.cause.message, 'legacy unavailable', 'the legacy port, then a capability method: the first throw is the one kept');
+});
+
+test('an input the local host made and handed over is frozen in place, once; any other input is copied; hosting takes no such set', async () => {
+  const ownedInputs = new WeakSet();
+  const { ports, seen } = answeringPorts();
+  const engine = engineOf(ports, { ownedInputs });
+  const handed = plan(spec());
+  ownedInputs.add(handed.input);
+  assert.equal((await engine.run(handed)).ok, true);
+  assert.ok(Object.isFrozen(handed.input) && Object.isFrozen(handed.input.spec.entities[0]), 'adopted: frozen where it is');
+  assert.ok(!ownedInputs.has(handed.input), 'taken out of the set as it is admitted');
+  assert.notEqual(seen[0].spec, handed.input.spec, 'the operation still changes a copy of its own');
+  assert.deepEqual(seen[0].spec, spec());
+  const kept = plan(spec());
+  assert.equal((await engine.run(kept)).ok, true);
+  assert.ok(!Object.isFrozen(kept.input), 'an input that was not handed over is copied, never frozen');
+  // Refusals are the copy's, at the same paths.
+  const holed = plan(spec({ pages: [1, undefined] }));
+  ownedInputs.add(holed.input);
+  const refused = await engine.run(holed);
+  assert.equal(refused.error.code, CODES.INVALID_INPUT);
+  assert.deepEqual(refused.error, (await engine.run(plan(spec({ pages: [1, undefined] })))).error);
+  assert.throws(() => engineOf(answeringPorts().ports, { profile: 'hosting', ownedInputs: new WeakSet() }), /ownedInputs is a local-host choice only/);
+  assert.throws(() => engineOf(answeringPorts().ports, { ownedInputs: new Set() }), /ownedInputs must be a WeakSet/);
 });
