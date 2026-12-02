@@ -1,7 +1,7 @@
 'use strict';
 // Where a generated page may be written — ONE rule for every place a page filename is accepted:
 //   - /genpage, before it dispatches parallel page workers (scripts/check-page-files.js)
-//   - /app-builder, when it projects an App Spec into a page plan (lib/page-plan.js)
+//   - /app-builder, when it projects an App Spec into a page plan (engine/features/pages/page-plan.js)
 //   - the Layer 1 plan validator the genpage evals run (evals/model-apps/genpage/lib)
 // The names come from a plan an AI planner wrote, and workers then write to them unattended, so an
 // unsafe name is a write outside the working directory, and two names one filesystem stores as the
