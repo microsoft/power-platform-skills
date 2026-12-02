@@ -51,6 +51,7 @@ Module._load = function countingKits(request, parent, isMain) {
     return make.call(this, Object.assign(Object.create(host), {
       decodeText: (raw) => { note({ ev: 'body', kit, kind: kindOf(raw) }); return host.decodeText(raw); },
       pathnameOf: (url) => { note({ ev: 'address', kit, kind: addressOf(url) }); return host.pathnameOf(url); },
+      newToken: () => { note({ ev: 'token', kit }); return host.newToken(); },
     }));
   };
   exported.createWorkflowEffectKit.made = 0;
@@ -74,6 +75,10 @@ for (const scenario of ['workflow-rule-new', 'bpf-new']) {
   test(`the build of ${scenario} makes one workflow effect kit, and its transport asks that one`, { skip }, (t) => {
     const rows = replay(t, scenario);
     assert.deepEqual(rows.filter((r) => r.ev === 'kit').map((r) => r.kit), [1], 'one kit made');
+    // Before the transport was handed the library's kit, these replays drew their two dispatch tokens from the transport's own kit
+    // (its entropy port) and none from the library's (crypto.randomUUID, which a download's replay seeds and counts). The transport
+    // asks the handed kit's gate to mint with its entropy port, so the library's token source is still asked for none.
+    assert.deepEqual(rows.filter((r) => r.ev === 'token'), [], 'no dispatch token from the library kit\'s own source');
     const asked = rows.filter((r) => r.ev === 'body' || r.ev === 'address');
     assert.ok(asked.length > 0, 'the kit is asked to read the run\'s requests');
     for (const r of asked) seen[r.ev].add(r.kind);

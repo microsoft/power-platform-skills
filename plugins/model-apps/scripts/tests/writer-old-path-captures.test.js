@@ -45,7 +45,7 @@ function probe(preload, workspace) {
       const ends = [];
       for (const version of [false, true]) {
         const { sdk } = makeSimpleMockSdk();
-        ends.push(await runSdkBuild(spec(version), { apply: true, workspaceDir: ${JSON.stringify(workspace)} + (version ? '-v' : ''), env: 'https://contoso.crm.dynamics.com', sdk, phases: ['solution'] })
+        ends.push(await runSdkBuild(spec(version), { apply: true, workspaceDir: ${JSON.stringify(workspace)} + (version ? '/versioned' : '/plain'), env: 'https://contoso.crm.dynamics.com', sdk, phases: ['solution'] })
           .then(() => 'built', (e) => String(e.code)));
       }
       return { ends, called: [...new Set(called)].sort() };
