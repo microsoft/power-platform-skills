@@ -18,7 +18,7 @@
 // control to code outside the gate, everything is validated again before the next effect, and a reply acknowledges
 // nothing unless its request was physically handed to the socket. The hand-off points are every `await` and every call
 // of a function not defined in engine/gates/, read from the source by engine/tests/helpers/hand-off-points.js; the
-// hand-off table of engine/tests/gate-managed-create.test.js fails for one it has no row or reasoned exemption for.
+// hand-off table of scripts/tests/gate-managed-create.test.js fails for one it has no row or reasoned exemption for.
 
 const L = require('../context/scope-lineage.js');
 const { workflowEffectOf } = require('../context/workflow-effect-gate.js');

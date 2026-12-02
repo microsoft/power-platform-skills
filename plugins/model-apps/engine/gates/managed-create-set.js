@@ -41,7 +41,7 @@
 // a fact. And every acknowledgement needs evidence of a physical handoff: a reply is read for the set only when the run's
 // fence handed its request to the socket, so a locally produced answer (a create pin's 409, a short-circuit above the
 // socket) never acknowledges a row. The points are read from the source, not listed from memory:
-// engine/tests/helpers/hand-off-points.js derives them, and engine/tests/gate-managed-create.test.js fails for any point
+// engine/tests/helpers/hand-off-points.js derives them, and scripts/tests/gate-managed-create.test.js fails for any point
 // with no row of its hand-off table (one that fires there and asserts nothing is sent) or reasoned exemption.
 //
 // The content readers — how an answer names its row (answerOf), how a change set is framed and answered (the batch

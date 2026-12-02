@@ -7,7 +7,7 @@
 //
 // The hand-off rule of the facets (re-validate before the next effect) does not apply between these steps: the next
 // effect is the next release, which is wanted however the run was cancelled or rolled over meanwhile — a clean-up is
-// never refused. engine/tests/gate-managed-create.test.js runs each sequence with a throwing step first, in the middle
+// never refused. scripts/tests/gate-managed-create.test.js runs each sequence with a throwing step first, in the middle
 // and last.
 
 const { runTeardown } = require('../support/teardown.js');
