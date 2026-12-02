@@ -22,7 +22,7 @@
 //
 // The rules live in engine/context/workflow-effect-gate.js, where the context is passed explicitly (a request's scope
 // carries it as its `workflowEffect` facet), and which context a request is judged in lives in
-// scripts/lib/managed/workflow-effect-context.js, over what it is handed. This module is the Node host's binding: it supplies
+// engine/managed/workflow-effect-context.js, over what it is handed. This module is the Node host's binding: it supplies
 // Node's hashing, tokens, byte decoding and URL parsing, and constructs and calls the ambient context itself — so the store
 // is still made and read by this file, at the moment of each request — for callers that still open one with
 // `runWithWorkflowEffect` (scripts/host/ambient-context.js, the compatibility path, until they send through a view built with
@@ -33,7 +33,7 @@
 const crypto = require('node:crypto');
 const engine = require('../../engine/context/workflow-effect-gate.js');
 const { ambient } = require('../host/ambient-context.js');
-const { createWorkflowEffectContext, workflowEffectFacets, withWorkflowEffectView } = require('./managed/workflow-effect-context.js');
+const { createWorkflowEffectContext, workflowEffectFacets, withWorkflowEffectView } = require('../../engine/managed/workflow-effect-context.js');
 
 const { MISMATCH, WORKFLOW_STATES, headerValue } = engine;
 

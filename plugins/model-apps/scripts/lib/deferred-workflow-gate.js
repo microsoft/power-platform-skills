@@ -16,7 +16,7 @@
 // effect (an earlier run's write whose outcome must still be screened), so every other build sends what it always sent.
 
 const { MISMATCH, currentWorkflowContext, createWorkflowEffectGate } = require('./workflow-effect-context.js');
-const { gateFacet, missingScope } = require('./run-scope-gates.js');
+const { gateFacet, missingScope } = require('../../engine/context/run-scope-gates.js');
 
 function createDeferredWorkflowGate() {
   let store = null;

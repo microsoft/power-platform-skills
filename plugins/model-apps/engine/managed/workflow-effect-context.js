@@ -12,8 +12,8 @@
 // as it always was. A host without async context hands a read that answers undefined and a run that refuses (RUN_SCOPE_MISSING):
 // a run there carries its context on its requests (workflowEffectFacets, withWorkflowEffectView), which need no ambient at all.
 
-const { openWorkflowEffect } = require('../../../engine/context/workflow-effect-gate.js');
-const { Lifetime, gateFacet, refuseUnusable, missingScope, liveAfterMark, liveAtLeave, runScoped, scopedView } = require('../run-scope-gates.js');
+const { openWorkflowEffect } = require('../context/workflow-effect-gate.js');
+const { Lifetime, gateFacet, refuseUnusable, missingScope, liveAfterMark, liveAtLeave, runScoped, scopedView } = require('../context/run-scope-gates.js');
 
 /**
  * The facets a run's view is built with (engine/context/request-scope.js scopedClient): every request sent through the view

@@ -40,22 +40,22 @@
 //   sleep(ms)            the wait between the read-backs of a publish, when its caller hands no `settle.sleep`;
 //   newToken()           a publication's dispatch token, when its caller hands no `newToken`;
 //   workflowEffect       { withWorkflowEffectView(record, fn) }: the view of one workflow effect a fresh write runs in
-//                        (scripts/lib/managed/workflow-effect-context.js), the host's own binding of it, which withWorkflowEffect
+//                        (engine/managed/workflow-effect-context.js), the host's own binding of it, which withWorkflowEffect
 //                        calls bare (no receiver), as the library always called its own;
 //   checkDeclaration(family, key, declaration)   the declaration check, bound to the host's output redaction
 //                        (engine/managed/binding-facts.js declarationChecker);
-//   answers              the answer rules (scripts/lib/managed/dashboard-create-answers.js createDashboardCreateAnswers), made over
+//   answers              the answer rules (engine/managed/dashboard-create-answers.js createDashboardCreateAnswers), made over
 //                        the host's hashing, bytes and URL parsing.
 // One instance keeps one table of the dispatches a fresh run's one confirmation pass already read (passedOnce): the Node host
 // makes one per process, as the table always was.
 
-const { sendWindowOf, commitThenEnd, sendPermitOf, dispatchMark } = require('../managed-send-ports.js');
-const { Lifetime, requestFacet, unusable, scopedView } = require('../run-scope-gates.js');
-const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, dashboardCreateResumable, checkCompletionBytes, rootCreateAcknowledged, publicationRemedy, blockedPublication } = require('../../../engine/managed/binding-facts.js');
-const { canonicalJson } = require('../../../engine/contract/declared-reconcile.js');
-const { LAYER_READERS } = require('../../../engine/managed/layer-readers.js');
-const { PUBLISH_ANSWERED, publishAnswerProvesPublication } = require('../../../engine/managed/publish-answer.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
+const { sendWindowOf, commitThenEnd, sendPermitOf, dispatchMark } = require('./managed-send-ports.js');
+const { Lifetime, requestFacet, unusable, scopedView } = require('../context/run-scope-gates.js');
+const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, dashboardCreateResumable, checkCompletionBytes, rootCreateAcknowledged, publicationRemedy, blockedPublication } = require('./binding-facts.js');
+const { canonicalJson } = require('../contract/declared-reconcile.js');
+const { LAYER_READERS } = require('./layer-readers.js');
+const { PUBLISH_ANSWERED, publishAnswerProvesPublication } = require('./publish-answer.js');
+const { takePorts } = require('../support/required-ports.js');
 
 const PUBLICATION_UNVERIFIED = 'managed-publication-unverified';
 const PUBLICATION_UNCONFIRMED = 'managed-publication-unconfirmed';
@@ -91,7 +91,7 @@ const LAYERS_READ_APART = 'its saved layer is still the one the publish shipped,
 // and never depend on it: a formatter that throws, is missing or answers anything but non-empty text adds nothing.
 function captionDifferencesNote(reads, names) {
   try {
-    const { formatCaptionDifferences } = require('../../../engine/managed/caption-diagnostics.js');
+    const { formatCaptionDifferences } = require('./caption-diagnostics.js');
     const parts = [];
     for (const r of reads) {
       if (r.captionDifferences === undefined) continue;
@@ -116,7 +116,7 @@ function captionSharingContext(client, scope) {
     async observe(entries, presentation) {
       if (!Array.isArray(entries) || !entries.some((o) => o && o.family === 'form')) return null;
       try {
-        if (ctx === undefined) ctx = require('../../../engine/managed/form-caption-sharing.js').createFormCaptionSharingContext({ client, scope });
+        if (ctx === undefined) ctx = require('./form-caption-sharing.js').createFormCaptionSharingContext({ client, scope });
         return await ctx.observe(entries, presentation);
       } catch {
         return null;
@@ -147,7 +147,7 @@ async function explainCaptionSharing(ctx, gate, scope, entries, presentation, er
 
 function attachCaptionSharing(error, text) {
   if (typeof text !== 'string' || !text) return error;
-  try { require('../../../engine/managed/form-caption-sharing.js').attachFormCaptionSharing(error, text); } catch { /* the stop stays as it is */ }
+  try { require('./form-caption-sharing.js').attachFormCaptionSharing(error, text); } catch { /* the stop stays as it is */ }
   return error;
 }
 
@@ -575,7 +575,7 @@ async function runManagedFeature(args, reclaim, env) {
     if (!a || a.token !== token) throw codedError(CODES.notSettled, `${label}: its attempt is no longer on disk`);
     // A child-create receipt is not this: it never acknowledges the root.
     if (rootCreateAcknowledged(a)) return;
-    throw codedError(CODES.adoptionRequired, `${label} was proved on the service, but its create was never acknowledged; binding it needs its adoption approval (${family === 'view' ? require('../../../engine/contract/cli-failure.js').authorizeFlag(`adopt:view:${key}`) : `${family}:${key}`})`);
+    throw codedError(CODES.adoptionRequired, `${label} was proved on the service, but its create was never acknowledged; binding it needs its adoption approval (${family === 'view' ? require('../contract/cli-failure.js').authorizeFlag(`adopt:view:${key}`) : `${family}:${key}`})`);
   }
 }
 
@@ -650,7 +650,7 @@ function existingRowDispatches({ pending, effects } = {}) {
 }
 
 // The answer rules (not-started answers, a receipt's own create and its acknowledgement) live in
-// scripts/lib/managed/dashboard-create-answers.js; the instance is handed them made (`env.answers`).
+// engine/managed/dashboard-create-answers.js; the instance is handed them made (`env.answers`).
 
 /**
  * The send observer of managed attempts: the build's transport, wrapped so that a mutation sent while an attempt's
@@ -1223,7 +1223,7 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
     throw attachCaptionSharing(((b) => codedError(PUBLICATION_UNCONFIRMED, `${names(cover.uncertain)} shares the publish of this scope and ${b.dispatchToken ? 'an earlier publish of it may still complete' : 'a change of it may have been sent and is not confirmed; no earlier publish of this scope is recorded'}; this publish was not sent`, b))(blockedOn()), sharing.note);
   }
   // A change is being made on the scope. A table's is held under that attempt's own token, as discovery holds one found at the start: an attempt prepared since (another handle, a sibling) is otherwise held by nothing, and an app write would put the table's forms live ahead of it. Its proof or retirement releases it.
-  if (cover.pending.length && scope.type === 'table') for (const p of cover.pending) gate.hold(p.token, require('../../../engine/support/publication-withheld-text.js').withPendingOwner(p.targets.scopes, p), p.targets.ids, `managed ${p.family} "${p.key}" (an earlier change is not yet proved)`);
+  if (cover.pending.length && scope.type === 'table') for (const p of cover.pending) gate.hold(p.token, require('../support/publication-withheld-text.js').withPendingOwner(p.targets.scopes, p), p.targets.ids, `managed ${p.family} "${p.key}" (an earlier change is not yet proved)`);
   if (cover.pending.length) return { sent: false, withheld: true, confirmed: readConfirmed };
   const unread = cover.groups.filter((o) => !Object.prototype.hasOwnProperty.call(readers, o.family) || typeof readers[o.family] !== 'function');
   if (unread.length) {
@@ -1368,7 +1368,7 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
       }
       gate.blockScope(scope, `${label} (its publish may have been sent and is not confirmed)`);
       note('unconfirmed');
-      throw codedError(PUBLICATION_UNCONFIRMED, `the publish of ${label} failed${require('../../../engine/transport/retry-policy.js').lockRefusalText(failure)} and may still complete; ${publicationRemedy(scope, token)}`, { cause: failure, ...journaled() });
+      throw codedError(PUBLICATION_UNCONFIRMED, `the publish of ${label} failed${require('../transport/retry-policy.js').lockRefusalText(failure)} and may still complete; ${publicationRemedy(scope, token)}`, { cause: failure, ...journaled() });
     }
     // A success answer is not proof the content is live: read it back. A read that fails or still differs leaves the
     // debt unconfirmed and the scope blocked, and it is never sent again. Debt must show its desired hash; a carried

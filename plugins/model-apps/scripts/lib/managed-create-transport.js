@@ -35,7 +35,7 @@
 
 const crypto = require('node:crypto');
 const { ambient } = require('../host/ambient-context.js');
-const { Lifetime, gateFacet, missingScope, liveAfterMark, liveAtLeave } = require('./run-scope-gates.js');
+const { Lifetime, gateFacet, missingScope, liveAfterMark, liveAtLeave } = require('../../engine/context/run-scope-gates.js');
 const { MISMATCH, CREATE_SET_FACET, openCreateSet, closeCreateSet, createSetFacets, createSetView } = require('./managed-create-set-scope.js');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { apiPath } = require('./workflow-effect-context.js');

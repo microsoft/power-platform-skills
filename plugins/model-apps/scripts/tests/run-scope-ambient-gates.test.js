@@ -1204,7 +1204,7 @@ for (const realm of Object.keys(SDK_REALMS)) {
 // the same guarded client), so a theme operation handed it still accepts it — the view never bypasses the guard. Every SDK
 // derived from the view (its `withTransport` child, its solution-free client) keeps the view's facets, over a solution-bound SDK too.
 test('scopedView: a view of a guarded, solution-bound SDK keeps the theme read guard, and every SDK derived from it keeps its facets', async () => {
-  const { scopedView } = require('../lib/run-scope-gates.js');
+  const { scopedView } = require('../../engine/context/run-scope-gates.js');
   const themeReads = require('../lib/app-theme-reads.js');
   const { scopeOf, scopedClient } = require(RS);
   const seen = [];

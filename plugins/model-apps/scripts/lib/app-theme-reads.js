@@ -38,7 +38,7 @@
 // Paging: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/page-results
 
 const { scopedClient } = require('../../engine/context/request-scope.js');
-const { Lifetime, ViewMark, requestFacet, refuseUnusable, coded, missingScope, runScoped } = require('./run-scope-gates.js');
+const { Lifetime, ViewMark, requestFacet, refuseUnusable, coded, missingScope, runScoped } = require('../../engine/context/run-scope-gates.js');
 // The command line's theme operations send through a view that carries their scope (ambientThemeReads: themeReadView). The
 // ambient store is the compatibility path of withThemeReadScope, which no production caller enters any more
 // (scripts/host/ambient-context.js). Precedence is strict (lib/run-scope-gates.js): a request that

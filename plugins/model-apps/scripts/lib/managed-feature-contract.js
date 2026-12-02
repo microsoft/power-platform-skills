@@ -30,7 +30,7 @@
 //
 // Nothing calls this module until a declared form, dashboard, rule or process flow is wired to it.
 //
-// The contract itself is scripts/lib/managed/managed-feature-contract.js, which reaches nothing outside its arguments but what it
+// The contract itself is engine/managed/managed-feature-contract.js, which reaches nothing outside its arguments but what it
 // is handed. This file is the Node host's one instance of it, handed what the module always read here:
 //   - the receipt store: an ambient store made per send observer (scripts/host/ambient-context.js), constructed and called
 //     from this file, so a create receipt is still read at the moment of each request and still attributed to this file;
@@ -46,7 +46,7 @@
 // module's withWorkflowEffectView as it stood when the contract loaded.
 const { withWorkflowEffectView } = require('./workflow-effect-context.js');
 const { ambient } = require('../host/ambient-context.js');
-const E = require('./managed/managed-feature-contract.js');
+const E = require('../../engine/managed/managed-feature-contract.js');
 
 const M = E.createManagedFeatureContract({
   receiptStore() {

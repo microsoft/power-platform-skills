@@ -7,7 +7,7 @@
 // after a failed commit would stop counting sends the attempt may still make, and an uncounted send is one the next
 // run reads as unsent and sends again. A managed scope publish takes its send permit the same way: the barrier's, or the
 // producer half's (sendPermitOf), whose mark the send waits on (dispatchMark).
-const { CODES } = require('../../engine/managed/binding-facts.js');
+const { CODES } = require('./binding-facts.js');
 
 const refused = (message) => Object.assign(new Error(message), { code: CODES.notSettled });
 

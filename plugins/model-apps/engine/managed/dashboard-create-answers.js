@@ -9,7 +9,7 @@
 //   bytesText(bytes)        those bytes as UTF-8 text;
 //   absolutePathname(url)   the pathname of an absolute URL; throws for anything that is not one.
 
-const { canonicalJson, normalizeGuid } = require('../../../engine/contract/declared-reconcile.js');
+const { canonicalJson, normalizeGuid } = require('../contract/declared-reconcile.js');
 
 // The answers that say the service did not carry the request out, so a mutation answered with one is not counted as
 // possibly applied (createAttemptSendObserver). Narrow on purpose: everything else — a success, a 5xx or 429 (a gateway
@@ -83,7 +83,7 @@ function createDashboardCreateAnswers({ sha256Hex, isBytes, bytesText, absoluteP
     // A `$batch` anywhere in the path: its answer is not one rolled-back operation's.
     if (path === null || /\$batch/i.test(path)) return false;
     if (receipt && res.statusCode === 429) return req.method === 'POST' && receiptOwns(receipt, req) && headerOf(req.headers, 'if-match') === undefined
-      && headerOf(req.headers, 'if-none-match') === undefined && require('../../../engine/transport/answer-evidence.js').isServiceProtectionRefusal({ statusCode: 429, body: jsonObjectOf(res.body) });
+      && headerOf(req.headers, 'if-none-match') === undefined && require('../transport/answer-evidence.js').isServiceProtectionRefusal({ statusCode: 429, body: jsonObjectOf(res.body) });
     if (res.statusCode === 412 && headerOf(req.headers, 'if-match') !== undefined) return true;
     return NOT_STARTED_WITH_CODE.has(res.statusCode) && dataverseErrorCode(res.body) !== null;
   }

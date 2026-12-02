@@ -1,0 +1,24 @@
+{
+  "moves": [
+    [
+      "scripts/lib/run-scope-gates.js",
+      "engine/context/run-scope-gates.js"
+    ],
+    [
+      "scripts/lib/managed-send-ports.js",
+      "engine/managed/managed-send-ports.js"
+    ],
+    [
+      "scripts/lib/managed/workflow-effect-context.js",
+      "engine/managed/workflow-effect-context.js"
+    ],
+    [
+      "scripts/lib/managed/dashboard-create-answers.js",
+      "engine/managed/dashboard-create-answers.js"
+    ],
+    [
+      "scripts/lib/managed/managed-feature-contract.js",
+      "engine/managed/managed-feature-contract.js"
+    ]
+  ]
+}

@@ -36,7 +36,7 @@
 
 const engine = require('../../engine/context/configuration-scope.js');
 const { ambient } = require('../host/ambient-context.js');
-const { Lifetime, gateFacet, missingScope, scopedView } = require('./run-scope-gates.js');
+const { Lifetime, gateFacet, missingScope, scopedView } = require('../../engine/context/run-scope-gates.js');
 
 const scope = new ambient.Store();
 
