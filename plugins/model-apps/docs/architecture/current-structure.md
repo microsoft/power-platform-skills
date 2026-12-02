@@ -70,7 +70,7 @@ classified.
 | `engine/context/` | 1 | 8 | ~1,500 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
 | `engine/contract/` | 0 | 74 | ~15,800 |
-| `engine/ports/` | 0 | 27 | ~4,500 |
+| `engine/ports/` | 0 | 27 | ~4,600 |
 | `engine/support/` | 0 | 40 | ~3,900 |
 | `engine/compat/` | side | 3 | ~1,300 |
 | `engine/pages/` | side | 2 | ~70 |
