@@ -68,3 +68,15 @@ test('in a hosted realm the slice sends, says and answers what it does under Nod
   assert.equal(text(inRealm), text(await nodeVectors()));
   assert.deepEqual(hosted.trespass(), [], 'the slice reached for nothing the hosting worker lacks');
 });
+
+// The run's form reconcile (engine/build/writer/run-form-reconcile.js) only wires the form steps onto a run, so its proof is
+// that it loads where the hosting worker runs the engine, with every require inside engine/ and no global the worker lacks.
+test('the run\'s form reconcile loads in bare V8 and in a hosted realm', () => {
+  const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const entries = { formReconcile: 'build/writer/run-form-reconcile.js' };
+  assert.equal(typeof loadBare(entries).exports.formReconcile.setupFormReconcile, 'function');
+  const hosted = createHostedRealm({ entries });
+  assert.equal(typeof hosted.engine.formReconcile.setupFormReconcile, 'function');
+  assert.deepEqual(hosted.trespass(), [], 'loading reached for nothing the hosting worker lacks');
+});
