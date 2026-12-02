@@ -365,7 +365,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   const facade = fs.readFileSync(path.join(SCRIPTS, 'lib', 'sdk-build.js'), 'utf8');
   // The part destructured it inside its branch, so the forwarder looks it up there (marking a failure to load it, which the part passes on)
   // and calls it bare (`this` undefined), as the part did.
-  const forwarder = (group, method, file) => new RegExp(String.raw`${group}: Object\.freeze\(\{[^]*?${method}: \(\.\.\.args\) => \{\s*let ${method};\s*try \{ ${method} = require\('\.\/${file}'\)\.${method}; \} catch \(err\) \{ throw markLoadFailed\(err\); \}\s*return ${method}\(\.\.\.args\);`);
+  const forwarder = (group, method, file) => new RegExp(String.raw`${group}: Object\.freeze\(\{[^]*?${method}: \(\.\.\.args\) => \{\s*let ${method};\s*try \{ ${method} = require\('\.\/${file}'\)\.${method}; \} catch \(err\) \{ throw loadFailure\(err\); \}\s*return ${method}\(\.\.\.args\);`);
   assert.match(facade, forwarder('stableCreates', 'createStableCreates', 'creates-stable-build\.js'));
   assert.equal(engine.match(/require\('\.\.?\/creates-stable-build\.js'\)/g).length, 1, 'the only edge into the stable modules is the gated one: the forwarder the part calls from its branch');
   // The catalog lives in the engine's contract tier (its library path stays as a binding), so a part names it by a relative path

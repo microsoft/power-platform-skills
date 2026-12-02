@@ -271,10 +271,11 @@ test('the entry and the phases read the declarations through one view: a family 
 });
 // The stable creates are made inside a `try` that turns what the making throws into the spec's createIdentity refusal. What the default
 // could not make them over is not that: a member it could not take passes on typed (PORT_MISSING), and a failure to load its module
-// passes on as it is — the part loaded the module itself before that `try` — while a throw of the making itself stays the refusal.
-test('the stable creates\' refusal of a createIdentity is the making\'s own: a missing port or a failed load passes on as it is', async () => {
+// passes on as it is — the part loaded the module itself before that `try` — while a throw of the making itself stays the refusal. The
+// failed loads are the Node default's own (its module's load made to throw), one of them a frozen error, which comes back as itself too.
+test('the stable creates\' refusal of a createIdentity is the making\'s own: a missing port or a failed load passes on as it is', async (t) => {
+  const Module = require('node:module');
   const { entriesOver } = require('../../engine/build/entry-pair.js');
-  const { markLoadFailed } = require('../../engine/build/writer/run-form-retirement.js');
   const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
   const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
   const { PHASES } = require('../../engine/support/stages.js');
@@ -283,22 +284,34 @@ test('the stable creates\' refusal of a createIdentity is the making\'s own: a m
     entities: [{ schemaName: 'contoso_order', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] }],
     appShell: { areas: [{ label: 'Main', groups: [{ label: 'Main', subAreas: [] }] }] },
   });
+  const making = (error) => ({ error, stableCreates: Object.freeze({ createStableCreates: () => { throw error; } }) });
+  const loading = (error) => ({ error, stableCreates: nodeWriterDefaults.stableCreates, loadThrows: error });
   const thrown = {
-    port: () => Object.assign(new TypeError('createStableCreates: the host must supply store'), { code: 'PORT_MISSING', ports: ['store'] }),
-    load: () => markLoadFailed(Object.assign(new Error("Cannot find module './creates-stable-build.js'"), { code: 'MODULE_NOT_FOUND' })),
-    own: () => new TypeError('createStableCreates: basePort must be a create port'),
+    port: () => making(Object.assign(new TypeError('createStableCreates: the host must supply store'), { code: 'PORT_MISSING', ports: ['store'] })),
+    load: () => loading(Object.assign(new Error("Cannot find module './creates-stable-build.js'"), { code: 'MODULE_NOT_FOUND' })),
+    frozenLoad: () => loading(Object.freeze(Object.assign(new Error('cannot load stable'), { code: 'MODULE_NOT_FOUND' }))),
+    own: () => making(new TypeError('createStableCreates: basePort must be a create port')),
   };
+  const load = Module._load;
+  t.after(() => { Module._load = load; });
   const ends = {};
   for (const [kind, make] of Object.entries(thrown)) {
-    const error = make();
-    const createStableCreates = () => { throw error; };
-    const { runSdkBuild } = entriesOver(body, { portsOf: nodeWriterPorts, defaults: Object.freeze({ ...nodeWriterDefaults, stableCreates: Object.freeze({ createStableCreates }) }) });
-    ends[kind] = await runSdkBuild(spec, { apply: true, workspaceDir: makeTempDir('writer-settlement-defaults'), env: 'https://contoso.crm.dynamics.com', sdk: {}, phases: PHASES.filter((p) => p !== 'pages') })
-      .then(() => 'built', (e) => [e === error, e.code, e.message]);
+    const { error, stableCreates, loadThrows } = make();
+    Module._load = loadThrows
+      ? function failingStableCreates(request, ...rest) { if (/creates-stable-build\.js$/.test(request)) throw loadThrows; return load.call(this, request, ...rest); }
+      : load;
+    const { runSdkBuild } = entriesOver(body, { portsOf: nodeWriterPorts, defaults: Object.freeze({ ...nodeWriterDefaults, stableCreates }) });
+    try {
+      ends[kind] = await runSdkBuild(spec, { apply: true, workspaceDir: makeTempDir('writer-settlement-defaults'), env: 'https://contoso.crm.dynamics.com', sdk: {}, phases: PHASES.filter((p) => p !== 'pages') })
+        .then(() => 'built', (e) => [e === error, e.code, e.message, Object.keys(e)]);
+    } finally {
+      Module._load = load;
+    }
   }
   assert.deepEqual(ends, {
-    port: [true, 'PORT_MISSING', 'createStableCreates: the host must supply store'],
-    load: [true, 'MODULE_NOT_FOUND', "Cannot find module './creates-stable-build.js'"],
-    own: [false, 'create-identity-invalid', 'createIdentity: createStableCreates: basePort must be a create port; the build stopped before writing anything'],
+    port: [true, 'PORT_MISSING', 'createStableCreates: the host must supply store', ['code', 'ports']],
+    load: [true, 'MODULE_NOT_FOUND', "Cannot find module './creates-stable-build.js'", ['code']],
+    frozenLoad: [true, 'MODULE_NOT_FOUND', 'cannot load stable', ['code']],
+    own: [false, 'create-identity-invalid', 'createIdentity: createStableCreates: basePort must be a create port; the build stopped before writing anything', ['transient', 'code']],
   });
 });

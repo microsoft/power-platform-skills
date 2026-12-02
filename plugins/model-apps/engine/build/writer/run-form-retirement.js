@@ -15,18 +15,25 @@ const { boundRunner } = require('../../managed/bound-runner.js');
 const { readSystemFormRootPresence } = require('../../managed/systemform-published.js');
 const { createTablePublication } = require('./publication.js');
 
-// A default that loads what it forwards to only when it is first called (scripts/lib/sdk-build.js nodeWriterDefaults stableCreates) marks
-// a failure to LOAD it with this, so the classifying `try` below passes it on as it is, as it did when this part loaded the module itself,
-// before that `try`. A symbol of this module, not enumerable on the error, so its keys, message and code stay as they were.
+// A default that loads what it forwards to only when it is first called (scripts/lib/sdk-build.js nodeWriterDefaults stableCreates) throws
+// a failure to LOAD it wrapped in a frozen carrier of its own (loadFailure), so the classifying `try` below takes it out and throws it
+// as it is, as it did when this part loaded the module itself, before that `try`. The thrown error is never written to — a frozen one
+// cannot be — and nothing is kept between calls: the carrier is the mark. Its key is a symbol of this module, so no other throw is one.
 const LOAD_FAILED = Symbol('stable creates failed to load');
-function markLoadFailed(err) {
-  if (err !== null && (typeof err === 'object' || typeof err === 'function')) {
-    try { Object.defineProperty(err, LOAD_FAILED, { value: true }); } catch { /* a frozen error passes as the making's own */ }
+const loadFailure = (err) => Object.freeze({ [LOAD_FAILED]: err });
+// The error a carrier holds, as { error }, or undefined for any other throw. A carrier is a plain frozen object; a Proxy whose trap
+// throws is not one.
+function loadFailed(thrown) {
+  if (thrown === null || typeof thrown !== 'object') return undefined;
+  try {
+    const own = Object.getOwnPropertyDescriptor(thrown, LOAD_FAILED);
+    return own && 'value' in own ? { error: own.value } : undefined;
+  } catch {
+    return undefined;
   }
-  return err;
 }
-// Not the making's own failure: a member the default could not take (PORT_MISSING, engine/support/required-ports.js) or a load it could not make.
-const notTheMakings = (err) => Boolean(err !== null && (typeof err === 'object' || typeof err === 'function') && (err.code === 'PORT_MISSING' || err[LOAD_FAILED] === true));
+// Not the making's own failure: a member the default could not take (PORT_MISSING, engine/support/required-ports.js).
+const portMissing = (err) => Boolean(err !== null && (typeof err === 'object' || typeof err === 'function') && err.code === 'PORT_MISSING');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
@@ -64,9 +71,11 @@ function setupFormRetirement(run) {
     try {
       run.stable = createStableCreates({ spec, sdk: provision, store: bindingGroups ? bindingGroups.store : null, barrier: owed.barrier, basePort: createPort, fallback: managedArtifacts }, ...(bound ? [boundRunner(bound, 'provision'), bound.creationPort && bound.creationPort()] : []));
     } catch (err) {
-      // What the stable creates could not be made over — a member it could not take (PORT_MISSING) or its module failing to load — is
+      // What the stable creates could not be made over — its module failing to load, or a member it could not take (PORT_MISSING) — is
       // not a refusal of the spec's createIdentity: it passes on as it is, as the part's own load of the module did before this `try`.
-      if (notTheMakings(err)) throw err;
+      const failedLoad = loadFailed(err);
+      if (failedLoad) throw failedLoad.error;
+      if (portMissing(err)) throw err;
       const code = typeof (err && err.code) === 'string' && /^create-identity-[a-z-]+$/.test(err.code) ? err.code : 'create-identity-invalid';
       throw refusal(`createIdentity: ${String((err && err.message) || err)}; the build stopped before writing anything`, { code });
     }
@@ -191,4 +200,4 @@ function setupFormRetirement(run) {
   run.tablePublication = tablePublication;
 }
 
-module.exports = { setupFormRetirement, markLoadFailed };
+module.exports = { setupFormRetirement, loadFailure };
