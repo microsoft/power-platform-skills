@@ -82,7 +82,6 @@
     "scripts/lib/configuration-create-bindings.js",
     "scripts/lib/dashboard-create-journal.js",
     "scripts/lib/dashboard-creation-records.js",
-    "scripts/lib/entity-provision.js",
     "scripts/lib/managed-bindings.js",
     "scripts/lib/managed-create-context.js",
     "scripts/lib/page-bindings.js",

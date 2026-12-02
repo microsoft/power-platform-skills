@@ -885,7 +885,6 @@
       "fs"
     ],
     "scripts/host/solution-settings-node.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -955,15 +954,6 @@
       "fs",
       "http",
       "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/build-writer/run-feature-state.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
       "os"
     ],
     "scripts/lib/build-writer/run.js": [
@@ -971,18 +961,13 @@
       "fs",
       "http",
       "https",
-      "os",
-      "vm",
-      "zlib"
+      "os"
     ],
     "scripts/lib/build-writer/steps.js": [
       "child_process",
       "fs",
       "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
+      "https"
     ],
     "scripts/lib/changed-only-flow.js": [
       "child_process",
