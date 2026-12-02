@@ -1718,7 +1718,7 @@ test('dispatch facets: the known gaps are exactly the listed ones, and the list 
 });
 // ---- the hand-off table covers every hand-off point the dispatch facets' source has ----
 
-// The points no row needs, each with its kind and its reason (the kinds of engine/tests/gate-managed-create.test.js):
+// The points no row needs, each with its kind and its reason (the kinds of scripts/tests/gate-managed-create.test.js):
 //   engine     engine code over engine values that calls nothing it is given: no host code runs;
 //   checked    may run host code (a coercion, a getter), but only where the next effect is preceded by the full check;
 //   delegated  gate-run.js's code, whose own checks follow;

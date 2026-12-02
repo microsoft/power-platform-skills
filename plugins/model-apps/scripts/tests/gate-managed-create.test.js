@@ -1,42 +1,33 @@
 'use strict'; // @test area=gates layer=unit kind=behaviour
 // The explicit managed create set facet (`managedCreateSet`, engine/gates/managed-create-set.js) and the create run handle
 // (`createRun`, engine/gates/create-run.js) on the per-run object (engine/gates/gate-run.js), loaded normally and inside a
-// bare V8 context (no AsyncLocalStorage, no URL). The pairs against the ambient route (lib/managed-create-transport.js,
+// bare V8 context (no AsyncLocalStorage, no URL; engine/tests/helpers/gate-run-world.js), with the set's rows sealed in the
+// managed binding store over a workspace folder (helpers/managed-rows.js) and the library's content kit. The create run's
+// cases that need neither are engine/tests/gate-create-run.test.js. The pairs against the ambient route (lib/managed-create-transport.js,
 // lib/creates-stable-build.js) are scripts/tests/gate-pairs-create.test.js; this file holds what the explicit side alone
 // must do: the sequences the ambient route cannot reach (a seal held at the close, a pin set after its create ended,
 // a scope opened from a closed one) and the wiring faults it refuses.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { loadBare } = require('./helpers/bare-vm.js');
-const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
-const { dataverseOrigin } = require('../contract/dataverse-origin.js');
-const S = require('./helpers/scope-fixtures.js');
-const R = require('../../scripts/tests/helpers/managed-rows.js');
-const MCT = require('../../scripts/lib/managed-create-transport.js');
-const MCB = require('../../scripts/lib/managed-create-batch.js');
-const { notStartedAnswer, dataverseErrorCode } = require('../../scripts/lib/managed-feature-contract.js');
-const { apiPath } = require('../../scripts/lib/workflow-effect-context.js');
-const { createPublicationBarrier } = require('../../scripts/lib/publication-barrier.js');
-const CB = require('../../scripts/lib/configuration-create-bindings.js');
-const CA = require('../../scripts/lib/configuration-artifacts.js');
-const { createManagedCreateContext } = require('../../scripts/lib/managed-create-context.js');
-const B = require('../../scripts/tests/helpers/managed-batch.js');
-const HP = require('./helpers/hand-off-points.js');
-
-const ENTRIES = {
-  run: 'gates/gate-run.js',
-  mc: 'gates/managed-create-set.js',
-  cr: 'gates/create-run.js',
-  workflow: 'context/workflow-effect-gate.js',
-  transport: 'transport/http-client.js',
-};
-const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`../${rel}`)]));
-const bare = loadBare(ENTRIES);
+const S = require('../../engine/tests/helpers/scope-fixtures.js');
+const R = require('./helpers/managed-rows.js');
+const MCT = require('../lib/managed-create-transport.js');
+const MCB = require('../lib/managed-create-batch.js');
+const { notStartedAnswer, dataverseErrorCode } = require('../lib/managed-feature-contract.js');
+const { apiPath } = require('../lib/workflow-effect-context.js');
+const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const CB = require('../lib/configuration-create-bindings.js');
+const CA = require('../lib/configuration-artifacts.js');
+const { createManagedCreateContext } = require('../lib/managed-create-context.js');
+const B = require('./helpers/managed-batch.js');
+const HP = require('../../engine/tests/helpers/hand-off-points.js');
+const {
+  REALMS, nodeHost, refusal, refusalNow, factsOf, deferred, WATCHED, API_URL, created, worldWith, err, ticks, pinKit,
+} = require('../../engine/tests/helpers/gate-run-world.js');
 
 // The content readers the ambient gate reads with (as scripts/tests/helpers/gate-pairs.js hands them to its explicit side).
 const KIT = Object.freeze({
@@ -44,27 +35,11 @@ const KIT = Object.freeze({
   constituentFault: MCB.constituentFault, readChangesetAnswer: MCB.readChangesetAnswer, MAX_BATCH_PARTS: MCB.MAX_BATCH_PARTS, ROLES: MCB.ROLES,
   notStartedAnswer, dataverseErrorCode,
 });
-const nodeHost = {
-  sha256Hex: (text) => crypto.createHash('sha256').update(text, 'utf8').digest('hex'),
-  newToken: () => crypto.randomUUID(),
-  decodeText: (raw) => (typeof raw === 'string' ? raw : raw ? Buffer.from(raw).toString('utf8') : ''),
-  pathnameOf: (url) => { try { return new URL(url, S.ORG).pathname; } catch { return null; } },
-};
+const world = worldWith(KIT);
+const { pinWorld, V1, V2, V3, recordedBarrier, pinsReleased, unhandledDuring } = pinKit(world, createPublicationBarrier);
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
 const newDir = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-managed-create-')); dirs.push(d); return d; };
-const refusal = async (p) => { try { await p; return 'ok'; } catch (e) { return `${e.code}: ${e.message}`; } };
-const refusalNow = (fn) => { try { fn(); return 'ok'; } catch (e) { return `${e.code || e.name}: ${e.message}`; } };
-// The set's facts copied into this realm (an array made in the bare context is not deep-equal to one made here).
-const factsOf = (E, state) => JSON.parse(JSON.stringify(E.mc.setOutcome(state).facts));
-const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
-// What a pin-only fake adds to be a barrier the run can watch (create-facets.js bindPinBarrier): a port whose watch the run
-// registers its change count with, answering its cell that no change is under way. It never tells a change: these fakes
-// place no pin while a pin is read.
-const WATCHED = Object.freeze({ publishScreen: () => ({ watch() { return { open: false }; } }) });
-const API_URL = `${S.API}/customapis`;
-const created = () => ({ statusCode: 201, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ customapiid: R.API, CustomAPIRequestParameters: [{ customapirequestparameterid: R.REQ, uniquename: 'p' }] }) });
-
 // A store with one attempt prepared and marked sending, and the set runWithManagedCreateSet takes over it.
 function storeWithSet() {
   const store = R.open(newDir());
@@ -72,37 +47,6 @@ function storeWithSet() {
   const [entry] = store.markAttemptSetSending([{ token, expected: R.apiExpected() }]);
   return { store, token, set: { store, entries: [entry], classify: R.apiClassifier(token), deleteCode: 'configuration-protected-removal-unsupported' } };
 }
-// One fenced client of `run` for `role`, its socket recording each handoff and answering the deep insert 201 (or what
-// `respond(req)` answers: a response, a promise of one, or nothing for the default). `observer(req)`: a wrapper above the
-// fence that awaits its promise before handing the request on (a send observer's own store work). `bypass`: a client whose
-// request never reaches the fence, answered 201 by a local layer (no handoff, no service evidence).
-function clientOf(E, run, role, handoffs, { respond = null, gateOver = null, observer = null, bypass = false } = {}) {
-  const connection = run.connection(role);
-  const request = async (req) => {
-    handoffs.push(`${role === 'dataverse' ? '' : `${role} `}${req.method} ${new URL(req.url).pathname.split('/').pop()}`);
-    await new Promise((r) => setImmediate(r));
-    const scripted = respond ? await respond(req) : null;
-    if (scripted) return scripted;
-    return req.method === 'POST' ? created() : { statusCode: 204, headers: {}, body: '' };
-  };
-  const base = E.workflow.createWorkflowEffectKit(nodeHost).createWorkflowEffectGate({ store: S.emptyEffectStore() });
-  const gate = gateOver ? Object.assign(Object.create(base), gateOver(base)) : base;
-  const fence = connection.fence(request);
-  const fenced = bypass ? async () => created() : fence;
-  return E.transport.createHttpClient(S.ORG, {
-    getToken: () => 'test-token-0123456789abcdefghijklmnopqrstuvwxyz', request: observer ? (req) => observer(req).then(() => fenced(req)) : fenced,
-    sleep: async () => {}, random: () => 0, now: () => 0, url: { parse: nodeUrlFacts }, parseDate: Date.parse, dataverseOrigin, ...connection.decisions({ workflowEffectGate: gate }),
-  });
-}
-// One run with the managed create kit and one client per role (clientOf), all recording into one list of handoffs.
-function world(E, { kit = KIT, roles = ['dataverse'], ...opts } = {}) {
-  const run = E.run.createGateRun(kit ? { managedCreate: kit } : undefined);
-  const handoffs = [];
-  const clients = Object.fromEntries(roles.map((role) => [role, clientOf(E, run, role, handoffs, opts)]));
-  return { run, root: run.views({ clients }), handoffs };
-}
-const err = (e) => (e ? `${e.code || e.name}: ${e.message}` : null);
-const ticks = async (n = 5) => { for (let i = 0; i < n; i += 1) await new Promise((r) => setImmediate(r)); };
 // A Dataverse refusal that says the create never started (managed-feature-contract.js notStartedAnswer: a 400 with a code).
 const notStarted = () => ({ statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040237', message: 'Duplicate.' } }) });
 // The store as another run that claimed the attempt sees it: its send window at a later epoch (or opened, if there was none)
@@ -136,7 +80,7 @@ function sealingWith(store, answer, sealed = deferred()) {
 const apiReq = () => ({ method: 'POST', url: API_URL, body: JSON.stringify(R.apiBody()), headers: {} });
 const outcomes = (E, state) => factsOf(E, state).map((f) => [f.kind, f.outcome, f.status, ...['unanswered', 'handedOff', 'unreadable', 'notStarted'].filter((k) => k in f).map((k) => `${k} ${f[k]}`)]);
 
-for (const [where, E] of [['node', loaded], ['bare vm', bare.exports]]) {
+for (const [where, E] of REALMS) {
   test(`managed create set (${where}): a run made without the content kit, or with an incomplete one, refuses the facet as a wiring fault`, async () => {
     const w = world(E, { kit: null });
     assert.match(refusalNow(() => w.run.managedCreateSet(storeWithSet().set)), /^TypeError: managedCreateSet: the run was made without the managed create content kit/);
@@ -203,82 +147,6 @@ for (const [where, E] of [['node', loaded], ['bare vm', bare.exports]]) {
     assert.match(await refusal(join), /^managed-create-request-mismatch: a row request was sent after its create set ended; it was not sent$/);
   });
 
-  // The create run's hook over a recording barrier: each pin records its release; `prepare` may hold its evidence.
-  // The body a draft's push must carry is `{ id }`, or `{ id, artifact }` when the draft names one.
-  function pinWorld(E, { store = {}, hold = null, ...opts } = {}) {
-    const w = world(E, opts);
-    const pins = [];
-    const prepared = [];
-    const prepare = async ({ kind, id, artifact }) => { prepared.push(`${kind} ${id}`); if (hold) await hold.promise; return artifact === undefined ? { id } : { id, artifact }; };
-    const pinCreate = ({ collection, id, matches }) => { const pin = { collection, id, released: false, refused: false, matches, release() { pin.released = true; } }; pins.push(pin); return pin; };
-    w.run.bindPinBarrier({ pinScreen: () => () => null, pinCreate, ...WATCHED });
-    const families = { view: { collection: 'savedqueries', idField: 'savedqueryid' } };
-    const hook = w.run.materialisedHook({ store, families, prepare });
-    return { ...w, pins, prepared, hook };
-  }
-  const V1 = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
-  const V2 = 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2';
-
-  test(`create run (${where}): a scope's own failure is what its caller gets — a clean-up error of its close (a pin's release failing) is attached to it, not thrown in its place (control: after a success the close's error is the outcome)`, async () => {
-    for (const fails of [true, false]) {
-      const w = pinWorld(E);
-      const out = await w.root.withScope(w.run.createRun(), async (c) => {
-        await w.hook(c, { kind: 'view', id: V1 });
-        w.pins[0].release = () => { throw new Error('the barrier refused the release'); };
-        if (fails) throw new Error('the function failed');
-        return 'done';
-      }).then((v) => v, (e) => e);
-      if (fails) {
-        assert.equal(out.message, 'the function failed');
-        assert.match(String(out.closeError && out.closeError.message), /pins were not all released/);
-      } else {
-        assert.match(out.message, /pins were not all released/);
-      }
-    }
-  });
-
-  test(`create run (${where}): a nested create owns fresh pins; each end releases its own, recording the pins that refused a push`, async () => {
-    const w = pinWorld(E);
-    const seen = [];
-    await w.root.withScope(w.run.createRun(), async (outer) => {
-      await w.hook(outer, { kind: 'view', id: V1 });
-      await outer.withScope(w.run.createRun(), async (inner) => {
-        await w.hook(inner, { kind: 'view', id: V2 });
-        seen.push(`inner holds ${inner.createRun.pinned}, outer ${outer.createRun.pinned}`);
-        w.pins[1].refused = true;
-      });
-      seen.push(`inner released ${w.pins[1].released}, outer ${w.pins[0].released}`);
-      assert.equal(w.pins[0].matches({ id: V1 }), true);
-      assert.equal(w.pins[0].matches({ id: V1, name: 'more' }), false);
-    });
-    assert.deepEqual(seen, ['inner holds 1, outer 1', 'inner released true, outer false']);
-    assert.equal(w.pins[0].released, true);
-    assert.deepEqual([...w.run.draftRefusals().keys()], [`view\u0000${V2}`]);
-  });
-
-  test(`create run (${where}): a pin set after its create ended is refused — no pin, the draft's refusal recorded`, async () => {
-    const hold = deferred();
-    const w = pinWorld(E, { hold });
-    let pending;
-    let reader;
-    await w.root.withScope(w.run.createRun(), async (c) => { reader = c.createRun; pending = refusal(w.hook(c, { kind: 'view', id: V1 })); await Promise.resolve(); });
-    assert.equal(reader.active, false);
-    hold.resolve();
-    assert.match(await pending, /^create-local-draft-changed: view .*: the create request cannot be tied to the draft this build made \(its create ended before its draft was pinned\), so it was not sent/);
-    assert.deepEqual(w.pins, []);
-    assert.deepEqual([...w.run.draftRefusals().keys()], [`view\u0000${V1}`]);
-  });
-
-  test(`create run (${where}): outside a create a protected draft is refused; with no store, or for a family not protected, nothing is asked or pinned`, async () => {
-    const w = pinWorld(E);
-    assert.match(await refusal(w.hook(w.root, { kind: 'view', id: V1 })), /it is not pushed under the build's create port\), so it was not sent/);
-    assert.deepEqual([w.pins, w.prepared], [[], []], 'refused before its evidence is read');
-    const unprotected = pinWorld(E);
-    assert.equal(await unprotected.root.withScope(unprotected.run.createRun(), (c) => unprotected.hook(c, { kind: 'form', id: V1 })), undefined);
-    const storeless = pinWorld(E, { store: null });
-    assert.equal(await storeless.root.withScope(storeless.run.createRun(), (c) => storeless.hook(c, { kind: 'view', id: V1 })), undefined);
-    assert.deepEqual([unprotected.prepared, storeless.prepared, unprotected.pins, storeless.pins], [[], [], [], []]);
-  });
   // ---- a seal's and a note's answers are joined and read: only "recorded" is success ----
 
   test(`managed create set (${where}): a seal that does not answer that it was recorded — false, a promise of false, a rejection — is refused, latched, and stays unknown`, async () => {
@@ -448,96 +316,6 @@ for (const [where, E] of [['node', loaded], ['bare vm', bare.exports]]) {
     assert.deepEqual([w.handoffs, other.handoffs], [[], []]);
   });
 
-  // ---- the create run: authority after the evidence, one pin per draft, the run-wide screen, the hook as work ----
-
-  test(`create run (${where}): a create that is cancelled, rolled over, or whose push scope closed while its evidence was read pins nothing`, async () => {
-    for (const how of ['cancel', 'newAttempt', 'a closed scope beneath it']) {
-      const hold = deferred();
-      const w = pinWorld(E, { hold });
-      let pending;
-      let reader;
-      let active = null;
-      let result = null;
-      // A cancelled run's scope may settle its withScope with the cancellation: what is asserted is read after it.
-      await w.root.withScope(w.run.createRun(), async (c) => {
-        reader = c.createRun;
-        if (how === 'a closed scope beneath it') {
-          await c.withScope(w.run.configurationWrite(), async (d) => { pending = refusal(w.hook(d, { kind: 'view', id: V1 })); await Promise.resolve(); });
-        } else {
-          pending = refusal(w.hook(c, { kind: 'view', id: V1 }));
-          await Promise.resolve();
-          w.run[how]();
-          active = reader.active;
-        }
-        hold.resolve();
-        result = await pending;
-      }).catch(() => {});
-      assert.match(result, /its create ended before its draft was pinned\), so it was not sent/, how);
-      if (how !== 'a closed scope beneath it') assert.equal(active, false, `${how}: its reader no longer active`);
-      assert.deepEqual([w.prepared, w.pins], [[`view ${V1}`], []], how);
-    }
-  });
-
-  test(`create run (${where}): a draft materialised twice in its create keeps one pin, released at the end; another body the second time is refused`, async () => {
-    const w = pinWorld(E);
-    let second;
-    await w.root.withScope(w.run.createRun(), async (c) => {
-      await w.hook(c, { kind: 'view', id: V1 });
-      await w.hook(c, { kind: 'view', id: V1 });
-      assert.equal(c.createRun.pinned, 1);
-      second = await refusal(w.hook(c, { kind: 'view', id: V1, artifact: 'edited' }));
-    });
-    assert.equal(w.pins.length, 1, 'one pin');
-    assert.equal(w.pins[0].released, true, 'and it is released');
-    assert.match(second, /it was materialised again in its create with another body than the one already pinned\), so it was not sent/);
-  });
-
-  test(`create run (${where}): the run's pins stop a write on every connection of the run, a write already waiting above the fence included; once released, both leave`, async () => {
-    const gate = { wait: null };
-    const w = world(E, { roles: ['dataverse', 'other'], observer: () => gate.wait || Promise.resolve() });
-    w.run.bindPinBarrier(createPublicationBarrier());
-    const hook = w.run.materialisedHook({ store: {}, families: { view: { collection: 'savedqueries', idField: 'savedqueryid' } }, prepare: async ({ id }) => ({ savedqueryid: id, name: 'Declared' }) });
-    const push = (role) => S.settle(w.root[role].post(`${S.API}/savedqueries`, { savedqueryid: V1, name: 'Other' }));
-    const results = [];
-    await w.root.withScope(w.run.createRun(), async (c) => {
-      // A write already waiting above the fence (a send observer's own store work) when the pin is set.
-      const release = deferred();
-      gate.wait = release.promise;
-      const waiting = push('dataverse');
-      await ticks();
-      gate.wait = null;
-      await hook(c, { kind: 'view', id: V1 });
-      release.resolve();
-      results.push(await waiting, await push('dataverse'), await push('other'));
-    });
-    assert.deepEqual(results, ['status 409', 'status 409', 'status 409']);
-    assert.deepEqual(w.handoffs, [], 'a stopped write is never handed off');
-    results.length = 0;
-    results.push(await push('dataverse'), await push('other'));
-    assert.deepEqual(results, ['ok', 'ok'], 'the create ended: its pin released');
-    assert.deepEqual(w.handoffs, ['POST savedqueries', 'other POST savedqueries']);
-  });
-
-  test(`create run (${where}): a hook still reading its evidence is its view's pending work; a sibling's drain does not wait for it`, async () => {
-    const hold = deferred();
-    const w = pinWorld(E, { hold });
-    await w.root.withScope(w.run.createRun(), async (c) => {
-      const hooked = w.hook(c, { kind: 'view', id: V1 });
-      assert.deepEqual([w.run.pending(c), w.run.pending('createRun'), w.run.pending(w.root)], [1, 1, 1]);
-      await w.root.withScope(w.run.configurationWrite(), async (s) => {
-        assert.equal(w.run.pending(s), 0);
-        await w.run.drain(s);
-      });
-      let drained = false;
-      const d = w.run.drain(c).then(() => { drained = true; });
-      await ticks();
-      assert.equal(drained, false, 'its own view waits for it');
-      hold.resolve();
-      await hooked;
-      await d;
-      assert.equal(w.run.pending(c), 0);
-    });
-  });
   // ---- a real configuration producer, through a set opened explicitly ----
 
   // The environment variable value the protected create driver posts after its definition (lib/configuration-create-bindings.js
@@ -690,128 +468,6 @@ for (const [where, E] of [['node', loaded], ['bare vm', bare.exports]]) {
     }
   });
 
-  // The pin screen is the last code outside the gate before a direct hand-off, so the run's own liveness is read again
-  // after it, on its own: with no dispatch facet engaged (a run made without the dispatch kit, a pin-only barrier), a run
-  // cancelled from inside a screen that then answers "no pin" still sends nothing. Control: the same screen without the
-  // cancel lets the write leave once.
-  test(`create run (${where}): a run cancelled from inside its pin screen, which then answers no pin, sends nothing — with no dispatch facet engaged; control: the same screen without the cancel lets the write leave`, async () => {
-    const r = {};
-    for (const cancel of [true, false]) {
-      const w = world(E);
-      w.run.bindPinBarrier({ pinScreen: () => () => { if (cancel) w.run.cancel(); return null; }, pinCreate: () => ({ release() {} }), ...WATCHED });
-      const out = await refusal(w.root.withScope(w.run.configurationWrite(), (v) => v.dataverse.patch(`${S.API}/accounts(${R.API})`, { name: 'a' })));
-      r[cancel ? 'cancelled in the screen' : 'control'] = [out.split(':')[0], w.handoffs];
-    }
-    assert.deepEqual(r, {
-      'cancelled in the screen': ['gate-scope-refused', []],
-      'control': ['ok', ['PATCH accounts(' + R.API + ')']],
-    });
-  });
-
-  test(`create run (${where}): a barrier whose pinScreen() answers no screen, or throws, is not bound — the protected hooks stay unavailable, and a good barrier binds after it`, () => {
-    const families = { view: { collection: 'savedqueries', idField: 'savedqueryid' } };
-    for (const [how, pinScreen] of [['no screen', () => null], ['a throw', () => { throw new Error('no screen today'); }]]) {
-      const w = world(E);
-      assert.notEqual(refusalNow(() => w.run.bindPinBarrier({ pinScreen, pinCreate: () => ({ release() {} }), ...WATCHED })), 'ok', how);
-      assert.match(refusalNow(() => w.run.materialisedHook({ store: {}, families, prepare: async () => ({}) })), /no publication barrier to pin with/, `${how}: still unbound`);
-      assert.equal(refusalNow(() => w.run.bindPinBarrier({ pinScreen: () => () => null, pinCreate: () => ({ release() {} }), ...WATCHED })), 'ok', `${how}: a good barrier binds after it`);
-    }
-  });
-
-  // A pin read is revalidated on the count of the barrier's changes the run keeps (final-leave.js rechecked), and only a
-  // barrier that tells its changes (publishScreen().watch) keeps that count moving: a barrier that cannot be watched would
-  // have its pins read once, a pass decided on a barrier that changed meanwhile, so it is not bound at all.
-  test(`create run (${where}): a barrier the run cannot watch — no publishScreen, one that answers no port, a port with no watch, or a watch that answers no cell — is not bound, the protected hooks stay unavailable; control: a watched barrier binds`, () => {
-    const families = { view: { collection: 'savedqueries', idField: 'savedqueryid' } };
-    const pinOnly = { pinScreen: () => () => null, pinCreate: () => ({ release() {} }) };
-    for (const [how, extra] of [['no publishScreen', {}], ['no port', { publishScreen: () => null }], ['no watch', { publishScreen: () => ({ screen() {} }) }], ['a watch that answers no cell', { publishScreen: () => ({ watch() {} }) }]]) {
-      const w = world(E);
-      assert.match(refusalNow(() => w.run.bindPinBarrier({ ...pinOnly, ...extra })), /^TypeError: bindPinBarrier: .*watch/, how);
-      assert.match(refusalNow(() => w.run.materialisedHook({ store: {}, families, prepare: async () => ({}) })), /no publication barrier to pin with/, `${how}: still unbound`);
-    }
-    assert.equal(refusalNow(() => world(E).run.bindPinBarrier({ ...pinOnly, ...WATCHED })), 'ok', 'control: a watched barrier binds');
-  });
-
-  // ---- every clean-up runs to its end: a step that throws is reported, and the steps after it still run ----
-
-  // The real barrier, its pins wrapped: each release and each read of `refused` is recorded, and `fail` (a `release i` or a
-  // `refused i`) throws instead — a release that throws before releasing, so its own pin stays. `answer` makes the failing
-  // release answer instead of throwing: a rejected promise (and its pin stays), or, its pin released, a promise fulfilled
-  // with nothing, a value, or a thenable (whose `then` counts its calls in `thens`).
-  function recordedBarrier(fail = null, answer = 'throw') {
-    const real = createPublicationBarrier();
-    const calls = [];
-    const thens = [];
-    let n = 0;
-    return {
-      calls,
-      thens,
-      pinScreen: () => real.pinScreen(),
-      publishScreen: () => real.publishScreen(),
-      pinCreate(a) {
-        const pin = real.pinCreate(a);
-        const i = n;
-        n += 1;
-        return {
-          release() {
-            calls.push(`release ${i}`);
-            if (fail !== `release ${i}`) return pin.release();
-            if (answer === 'throw') throw new Error('the barrier failed to release');
-            if (answer === 'rejected') return Promise.reject(new Error('the barrier failed to release, later'));
-            pin.release();
-            if (answer === 'fulfilled') return Promise.resolve();
-            if (answer === 'value') return 'released';
-            return { then() { thens.push(i); } };
-          },
-          get refused() { calls.push(`refused ${i}`); if (fail === `refused ${i}`) throw new Error('the pin could not be read'); return pin.refused; },
-        };
-      },
-    };
-  }
-  const V3 = 'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3';
-  // A create that pins `ids` over `barrier` and ends; answers how it ended, its reader's pin count after, and what a root
-  // write to each id's row answered after it (`ok`, or the 409 a pin left behind stops it with).
-  async function pinsReleased(E, ids, barrier) {
-    const w = world(E);
-    w.run.bindPinBarrier(barrier);
-    const hook = w.run.materialisedHook({ store: {}, families: { view: { collection: 'savedqueries', idField: 'savedqueryid' } }, prepare: async ({ id }) => ({ savedqueryid: id, name: 'Declared' }) });
-    let reader = null;
-    const ended = await refusal(w.root.withScope(w.run.createRun(), async (c) => { reader = c.createRun; for (const id of ids) await hook(c, { kind: 'view', id }); }));
-    const writes = [];
-    for (const id of ids) writes.push(await S.settle(w.root.dataverse.post(`${S.API}/savedqueries`, { savedqueryid: id, name: 'Other' })));
-    return { ended, pinned: reader.pinned, writes, handoffs: w.handoffs };
-  }
-
-  // Collects the rejections nobody handled while `fn` runs and a few turns after it (a release's rejected promise must be
-  // observed by the clean-up, not left to the process).
-  async function unhandledDuring(fn) {
-    const seen = [];
-    const on = (reason) => { seen.push(reason); };
-    process.on('unhandledRejection', on);
-    try {
-      const out = await fn();
-      for (let i = 0; i < 5; i += 1) await new Promise((r) => setImmediate(r));
-      return { out, seen };
-    } finally {
-      process.off('unhandledRejection', on);
-    }
-  }
-
-  test(`create run (${where}): a pin release that answers a rejected promise is a reported failure, not a success — the others are released, and its rejection is observed`, async () => {
-    // Before: the teardown's promise went unread, so the close reported success and zero pins while the first pin, never
-    // released, stopped a later root write to its row with 409.
-    const barrier = recordedBarrier('release 0', 'rejected');
-    const { out: r, seen } = await unhandledDuring(() => pinsReleased(E, [V1, V2], barrier));
-    assert.match(r.ended, /^gate-cleanup-failed: .*pin 1 release \(gate-cleanup-answered\)/, 'reported by name');
-    assert.doesNotMatch(r.ended, /pin 2 release/);
-    assert.deepEqual(barrier.calls.filter((c) => c.startsWith('release')), ['release 0', 'release 1'], 'both releases attempted once');
-    assert.notEqual(r.writes[0], 'ok', 'its pin may still be held, and is: the failure is the truth');
-    assert.equal(r.writes[1], 'ok', 'the other row is free');
-    assert.deepEqual(seen, [], 'the rejection is observed, not unhandled');
-    const control = await pinsReleased(E, [V1, V2], recordedBarrier());
-    assert.deepEqual([control.ended, control.writes], ['ok', ['ok', 'ok']]);
-  });
-
   test(`create run (${where}): a pin release that throws does not cut the others short — the next pin is released, and a later root write to its row leaves`, async () => {
     // The first release does its work and then throws: before, the second was never attempted and its pin stopped the write.
     const real = createPublicationBarrier();
@@ -900,6 +556,7 @@ for (const [where, E] of [['node', loaded], ['bare vm', bare.exports]]) {
       },
     },
   ];
+
   test(`gate clean-up (${where}): each clean-up sequence with a step that throws or answers anything but nothing first, in the middle or last — every other step ran once, the scope is cleared, nothing left blocks, the failure reported`, async () => {
     const failed = [];
     for (const row of CLEANUPS) {
@@ -1257,7 +914,7 @@ test('gate hand-off points: every point the facets\' source has is a row of the 
 });
 
 test('gate hand-off points: negative control — an outside call or an await added to a facet module is a point no row covers yet', () => {
-  const GATES = path.join(__dirname, '..', 'gates');
+  const GATES = path.join(__dirname, '..', '..', 'engine', 'gates');
   const edits = {
     'managed-create-set.js': ['    s.sealing = true;\n', '    store.flush();\n    s.sealing = true;\n'],
     'create-run.js': ['    const pin = pinCreate(', '    await settle();\n    const pin = pinCreate('],
@@ -1276,7 +933,7 @@ test('gate hand-off points: negative control — an outside call or an await add
 // An await of an exempt call is not the exempt call: `await authority(view)` before the pin gives control away after the
 // last check, and neither the exemption of `authority` nor a row of the synchronous call stands in for it.
 test('gate hand-off points: negative control — awaiting an exempt call, or a plain value, in a create is a point no row covers', () => {
-  const GATES = path.join(__dirname, '..', 'gates');
+  const GATES = path.join(__dirname, '..', '..', 'engine', 'gates');
   const anchor = '    const after = authority(view);\n';
   for (const [inserted, point] of [['    const after = await authority(view);\n', 'await authority'], ['    await 0;\n    const after = authority(view);\n', 'await 0']]) {
     const read = (file) => {

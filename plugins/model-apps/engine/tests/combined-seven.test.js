@@ -37,7 +37,8 @@
 //   - a workflow effect's dispatching mark (the effect store's): gate-run.test.js, below the root;
 //   - a managed completion effect's seal (markRowEffectDispatch) and a held seal rechecked at the hand-off:
 //     scripts/tests/gate-managed-create.test.js, below the root;
-//   - a create run's draft prepare: scripts/tests/gate-managed-create.test.js, below the root;
+//   - a create run's draft prepare: engine/tests/gate-create-run.test.js (its hand-off rows:
+//     scripts/tests/gate-managed-create.test.js), below the root;
 //   - the permit's dispatch journal (onDispatch) is answered synchronously at the send by contract (scripts/lib/publication-barrier.js).
 
 const test = require('node:test');
