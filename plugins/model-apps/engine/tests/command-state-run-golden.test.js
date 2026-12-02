@@ -94,3 +94,58 @@ test('a host that hands the engine run no url port is refused by name, before th
   }
   assert.deepEqual(asked, []);
 });
+
+// The run reads the environment's origin once, when it is made, and every approval key it decides after that — the plan's, and each row's
+// own step's just before its write — is hashed from that one canonical origin: the host's parser is never asked again mid-apply, so a parser
+// that stops answering between two approved writes cannot make the second look stale (one row written, the other refused).
+test('a run asks the url port for its origin once, so a parser that stops answering mid-apply does not refuse the next approved row', async () => {
+  const { memoryOrg, commandRow } = require('./helpers/command-state-run-cases.js');
+  const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
+  const { createCommandStateRun, createCommandStatePublicationObserver } = require('../features/commands/command-state-run.js');
+  const { createCommandStateTransport } = require('../features/commands/command-state-transport.js');
+  const origin = 'https://contoso.crm.dynamics.com';
+  const [T1, MD1, R1, R2] = ['new_ticket', '44444444-4444-4444-8444-444444444444', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'];
+  const spec = {
+    minimumPluginVersion: '2.24.0', app: { name: 'Support', uniqueName: 'contoso_Support' }, entities: [{ schemaName: T1 }],
+    commandStates: [R1, R2].map((rowId) => ({ entity: T1, location: 'MainTab', scope: 'table', rowId, hidden: true })),
+  };
+  let withdrawn = false;
+  const org = memoryOrg({ rows: [commandRow(R1, T1, MD1), commandRow(R2, T1, MD1)], afterPatch: async () => { withdrawn = true; } });
+  const transport = createCommandStateTransport({ client: org.client, apiUrl: (p) => `${origin}/api/data/v9.0${p}` }, { url: { parse: nodeUrlFacts } });
+  const planned = await createCommandStateRun({ spec, transport, origin }, { url: { parse: nodeUrlFacts } }).plan();
+  const approvals = { rows: new Set(planned.rows.map((r) => r.approval)), tables: new Set(planned.tables.map((t) => t.token)) };
+  assert.equal(approvals.rows.size, 2);
+  const asked = [];
+  const parse = (text) => { asked.push(text); return withdrawn ? null : nodeUrlFacts(text); };
+  const observer = createCommandStatePublicationObserver();
+  const run = createCommandStateRun({ spec, transport, origin, approvals, observer }, { url: { parse } });
+  org.sent.length = 0;
+  for (const step of ['preflight', 'recheckAll', 'applyRows']) await run[step]();
+  observer.observePlain([...new Set(run.requiredTables())], { ok: true });
+  await run.assertComplete();
+  assert.deepEqual(org.sent.filter(Array.isArray).map(([method, url]) => `${method} ${url}`), [R1, R2].map((id) => `PATCH ~/appactions(${id})`));
+  assert.deepEqual(run.result().rows.map((r) => r.outcome), ['acknowledged', 'acknowledged']);
+  assert.deepEqual(asked, [origin], 'the origin is parsed once, when the run is made');
+});
+
+test('a run whose origin the url port cannot read is refused by name before any request', async () => {
+  const { memoryOrg, commandRow } = require('./helpers/command-state-run-cases.js');
+  const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
+  const { createCommandStateRun, CODES } = require('../features/commands/command-state-run.js');
+  const { createCommandStateTransport } = require('../features/commands/command-state-transport.js');
+  const origin = 'https://contoso.crm.dynamics.com';
+  const R1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const spec = {
+    minimumPluginVersion: '2.24.0', app: { name: 'Support', uniqueName: 'contoso_Support' }, entities: [{ schemaName: 'new_ticket' }],
+    commandStates: [{ entity: 'new_ticket', location: 'MainTab', scope: 'table', rowId: R1, hidden: true }],
+  };
+  for (const parse of [() => null, () => { throw new Error('no parser'); }]) {
+    const org = memoryOrg({ rows: [commandRow(R1, 'new_ticket', '44444444-4444-4444-8444-444444444444')] });
+    const transport = createCommandStateTransport({ client: org.client, apiUrl: (p) => `${origin}/api/data/v9.0${p}` }, { url: { parse: nodeUrlFacts } });
+    const run = createCommandStateRun({ spec, transport, origin, approvals: { rows: new Set(), tables: new Set() } }, { url: { parse } });
+    for (const step of ['plan', 'preflight']) {
+      await assert.rejects(run[step](), { code: CODES.transport, message: /commandStates: the environment's https origin is not known/ }, step);
+    }
+    assert.deepEqual(org.sent, [], 'nothing was sent');
+  }
+});

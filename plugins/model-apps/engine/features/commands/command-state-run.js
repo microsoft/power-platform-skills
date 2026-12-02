@@ -527,14 +527,14 @@ function createCommandStateRun(options, ports) {
 }
 
 // The run itself, its options destructured exactly as the one-argument factory always did, so a call with no options fails as it did.
+// The environment's origin is read through the url port here, once, before any request; every approval key the run decides is hashed from
+// that one answer (approvalKeys.*At), so a parser that answers differently later cannot turn an approved row stale between two writes.
 function runOf({ spec, transport, origin, approvals = {}, publish = true, observer = null } = {}, url) {
-  const canonicalOrigin = (value) => approvalKeys.canonicalOrigin(value, url);
-  const commandStateApprovalKey = (fields) => approvalKeys.commandStateApprovalKey(fields, url);
-  const commandTablePublishApprovalKey = (fields) => approvalKeys.commandTablePublishApprovalKey(fields, url);
+  const { commandStateApprovalKeyAt: commandStateApprovalKey, commandTablePublishApprovalKeyAt: commandTablePublishApprovalKey } = approvalKeys;
   const states = normalizeCommandStates(spec);
   const rowApprovals = approvals.rows instanceof Set ? approvals.rows : new Set();
   const tableApprovals = approvals.tables instanceof Set ? approvals.tables : new Set();
-  const env = canonicalOrigin(origin);
+  const env = approvalKeys.canonicalOrigin(origin, url);
   // The public result of each row, in the spec's order, with its facts: the invocation's own (the observer's store), so a retry of the build
   // keeps what an earlier attempt read and sent instead of starting each row again from `planned`.
   const store = observer && observer.rowStore ? observer.rowStore : createCommandStateRowStore();
