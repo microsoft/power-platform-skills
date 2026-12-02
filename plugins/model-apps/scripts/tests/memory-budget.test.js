@@ -8,14 +8,15 @@
 //     versions and platforms.
 // Measured on Windows with Node 20, 22 and 26 (the smallest budget that completed, and the count; the count also for this plugin's
 // 2.28.0 release, S, and for the branch before this guard, O, whose admission built and probed a spec several times over):
-//   preview r128   completes at 48 on 20, 22 and 26 (40 fails); count 457-461    (S 13, O 4,323-4,547)
+//   preview r128   completes at 48 on 20, 22 and 26 (40 fails); count 24-39 (S 13, O 4,323-4,547; 457-461 while the preview was
+//                  handed the sample rows it never draws)
 //   live r128      completes at 72 on 26, at 80 on 20 (not every run) and 22; count 923-950 (S 473, O 4,497; O needs 96)
 //   download w31   count 66-81 on 20, 22 and 26 (the branch before the host's decoder reached the engine, 3,245-3,483: it decoded
 //                  the earlier spec in JavaScript, a rope of 8 KiB pieces, three times over); w48 68-84 (that branch 4,994-5,349).
 //                  Held to the count alone: their smallest budget was a boundary (w31 completed at 80 in most runs only, and one CI
 //                  run on Linux Node 22 failed there), and a budget at a path's own boundary is a coin toss, not a guard
 // A budget is 1.5 times the worst smallest budget; a count limit is about 1.5 times the highest count, the downloads' three times
-// theirs (a count that small moves by a few dozen collections between versions). Running a large spec's admission
+// theirs and the preview's (a count that small moves by a few dozen collections between versions). Running a large spec's admission
 // again the way O did fails the count by about four times. A case with a count and no budget asserts on its counted run what a bounded
 // run asserts but the output (its stdout carries the trace): the requests of the unconstrained run, and nothing left behind.
 
@@ -29,7 +30,7 @@ require('./helpers/temp-dirs.js');
 const YOUNG_1MIB = ['--max-semi-space-size=1', '--min-semi-space-size=1'];
 const CASES = [
   // A preview renders the spec alone: no request.
-  { command: 'preview', input: 'r128', budget: 80, youngAtMost: 700 },
+  { command: 'preview', input: 'r128', budget: 80, youngAtMost: 120 },
   // A live plan of 128,000 sample rows reads the environment before it plans.
   { command: 'live', input: 'r128', budget: 120, youngAtMost: 1400 },
   // A download over an earlier spec that holds a 31 MiB, or a 48 MiB, inline web resource reads that file back.
