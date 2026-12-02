@@ -93,11 +93,11 @@ const COMMAND_LINE_REACH = {
   // screen (configuration-transport.js withConfigurationWriteView, managed-create-transport.js withManagedCreateSetView hand
   // scoped views), so the configuration store is only read, empty, at each send, and neither the create set nor the barrier has a
   // store.
-  'app.build gated, protected configuration': row({ C: 'e' }),
+  'app.build gated, protected configuration': row(),
   'app.download --include-managed, protected configuration': row(),
   // create-connection-reference.js: the standalone connection reference create, a configuration write sent once through the
   // write scope's view, so the store is only read, empty, at each send.
-  'connection-reference.create (command line)': row({ C: 'e' }),
+  'connection-reference.create (command line)': row(),
 };
 // The create set rides on the requests its view sends (managed-create-transport.js withManagedCreateSetView): no store.
 const STALE_CREATE_REACH = {
@@ -121,17 +121,15 @@ const RETRIED_WRITES_REACH = {
 // applies on the engine host, which makes no managed feature contract (its plan runs on the plan host, host/build-plan-host.js, which
 // makes none either) and reads the app's theme through the theme read store (T) once.
 const INSTANCES = {
-  op: { C: 1, T: 1 },
-  read: { C: 1 },
-  'command-line': { C: 1 },
+  op: { T: 1 },
+  read: {},
+  'command-line': {},
   'stale-create': {},
   'retried-writes': {},
 };
 
 // Where an enforcing read was asked from: the store's module and the transport file that asked (lines are not pinned).
-const SCREENED_FROM = {
-  C: ['scripts/lib/configuration-transport.js <- engine/transport/send-hooks.js'],
-};
+const SCREENED_FROM = {};
 
 // What no drive here reaches: no evidence either way. A path leaves this table only when a drive above reaches it and
 // its row is pinned, and the list of ids below changes with it.
@@ -394,9 +392,9 @@ async function driveSelfCheck() {
   const before = new hooks.AsyncLocalStorage();
   const a = installAlsCensus();
   const second = codeOf(() => installAlsCensus()) || 'installed twice';
-  // A module loaded under the install has its store seen made (C); a store made before the install and used after it
+  // A module loaded under the install has its store seen made (T); a store made before the install and used after it
   // is not named after where it was used, but `unattributed`.
-  require('../lib/configuration-transport.js');
+  require('../lib/app-theme-reads.js');
   before.run({}, () => before.getStore());
   const preInstall = Object.keys(a.report().stores);
   const first = a.uninstall();
@@ -593,7 +591,7 @@ function defineTests() {
   test('the census installs once per process, uninstalls idempotently, never undoes a later install, and names no store it did not see made', opts, async () => {
     const { result } = await measured('self-check');
     assert.deepEqual(result, {
-      second: 'Error', preInstall: ['C', 'unattributed'], first: true, again: false, stale: false, bActive: true, restored: true,
+      second: 'Error', preInstall: ['T', 'unattributed'], first: true, again: false, stale: false, bActive: true, restored: true,
     });
   });
 }

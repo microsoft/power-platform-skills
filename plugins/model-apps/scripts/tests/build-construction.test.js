@@ -6,21 +6,20 @@ const test = require('node:test');
 
 // These are the ambient stores allocated while loading each graph, not scopes opened by running the producer.
 // Anything not listed here (a client, gate, store factory, timer or listener) must not be constructed by a require.
-const configuration = 'configuration-transport';
 const rows = {
   // The two entries require the barrier where a build or a verify uses it, so requiring an entry constructs no barrier store: it is
-  // constructed once, by its module's first require, as before. The workflow effect context, the managed create set and the publication
-  // barrier keep no store at all.
-  'scripts/build-model-app.js': [configuration],
+  // constructed once, by its module's first require, as before. The configuration write, the workflow effect context, the managed create
+  // set and the publication barrier keep no store at all.
+  'scripts/build-model-app.js': [],
   'scripts/verify-model-app.js': [],
   'scripts/lib/sdk-build.js': [],
   'scripts/lib/configuration-build.js': [],
   'scripts/lib/configuration-create-bridge.js': [],
-  'scripts/lib/configuration-create-writer.js': [configuration],
-  'scripts/lib/configuration-protected.js': [configuration],
+  'scripts/lib/configuration-create-writer.js': [],
+  'scripts/lib/configuration-protected.js': [],
   'scripts/lib/configuration-create-bindings.js': [],
   'scripts/lib/configuration-artifacts.js': [],
-  'scripts/lib/configuration-transport.js': [configuration],
+  'scripts/lib/configuration-transport.js': [],
   'scripts/lib/deferred-workflow-gate.js': [],
   'scripts/lib/workflow-drive.js': [],
   'scripts/lib/workflow-effect-context.js': [],

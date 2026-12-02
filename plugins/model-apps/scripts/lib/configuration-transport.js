@@ -18,10 +18,11 @@
 //     behaviour it had. An App Spec without configuration fields never enters the scope.
 // A run that sends through its own view carries the scope on every request: it builds the view with
 // `maker.withTransport((t) => scopedClient(t, configurationWriteFacets()))` (engine/context/request-scope.js), and the client
-// hands each request's scope to `configurationSendOnce` as its third argument. The command line still opens the scope
-// around an SDK call of the shared SDK (`withConfigurationWrite`); that scope follows the awaited work of the call it wraps
-// and nothing else (scripts/host/ambient-context.js, the compatibility path): two writes running side by side do not share
-// it, and it closes when the wrapped promise settles, by value or by throw. It goes once every caller sends through a view.
+// hands each request's scope to `configurationSendOnce` as its third argument. The command line sends every configuration write
+// through such a view (`withConfigurationWriteView`, from lib/configuration-artifacts.js writeScopeOf), so a scope is only ever
+// one a request carries. There is NO ambient scope (run-scope-gates.js NO_AMBIENT_SLOT): a request that carries none is outside
+// every scope, as the command line's always were, and `withConfigurationWrite` keeps its export and refuses RUN_SCOPE_MISSING
+// before `fn` runs, as it did on a host without async context.
 //
 // The build composes this predicate with any it already has (the translation export's), e.g.
 //   createAzHttpClient(env, { sendOnce: (m, u, s) => isTranslationExport(m, u) || configurationSendOnce(m, u, s) })
@@ -29,35 +30,32 @@
 
 // The rule itself is engine/context/configuration-scope.js, where the scope is a facet a caller puts on its client
 // explicitly (engine/context/request-scope.js). The client passes the request's explicit scope as the third argument.
-// Precedence is strict (engine/context/run-scope-gates.js): a request that carries a scope is judged by that scope alone, never by the
-// ambient one; a scoped WRITE that does not name the configuration facet while an ambient write is open around it is
-// refused unsent (it has no send-once scope of its own, and its operation's must not be borrowed). The ambient scope below
-// decides only a request that carries no scope.
+// Precedence is strict (engine/context/run-scope-gates.js): a request that carries a scope is judged by that scope alone; with no
+// ambient scope a request that carries none is judged outside every scope.
 
 const engine = require('../../engine/context/configuration-scope.js');
-const { ambient } = require('../host/ambient-context.js');
-const { Lifetime, gateFacet, missingScope, scopedView } = require('../../engine/context/run-scope-gates.js');
+const { Lifetime, gateFacet, missingScope, scopedView, NO_AMBIENT_SLOT } = require('../../engine/context/run-scope-gates.js');
 
-const scope = new ambient.Store();
+const scope = NO_AMBIENT_SLOT;
 
-// Run `fn` inside the send-once scope and return (or throw) exactly what it does.
+// The ambient enter: its argument is checked as it always was, then it refuses RUN_SCOPE_MISSING before `fn` runs (no scope
+// follows an awaited call). A run sends through `withConfigurationWriteView` instead.
 function withConfigurationWrite(fn) {
   if (typeof fn !== 'function') throw new TypeError('withConfigurationWrite: fn must be a function');
   return scope.run(engine.CONFIGURATION_WRITE, fn);
 }
 
 // The HTTP client's question: must this request be sent exactly once? `url` is not inspected: inside the scope the
-// method alone decides, so a write the SDK sends on a path this module never heard of is still covered. A scoped write that
-// names no send-once scope while it runs inside the ambient one is refused unsent (engine/context/run-scope-gates.js `missing`): sent as
-// an ordinary write it could be sent again, which its operation forbids.
+// method alone decides, so a write the SDK sends on a path this module never heard of is still covered. With no ambient scope
+// (`scope.read()` is always undefined) `missing` never holds: a scoped write that names no send-once scope is an ordinary write.
 function configurationSendOnce(method, url, explicitScope) {
-  const { scoped, value, missing } = gateFacet(explicitScope, 'configurationWrite', scope.getStore());
+  const { scoped, value, missing } = gateFacet(explicitScope, 'configurationWrite', scope.read());
   const m = String(method || 'GET').toUpperCase();
   if (missing && m !== 'GET' && m !== 'HEAD') throw missingScope(`a configuration ${m}`, 'send-once write scope');
   return engine.configurationSendOnce(method, url, scoped ? (value !== undefined ? { configurationWrite: value } : null) : value);
 }
 
-const inConfigurationWrite = () => engine.inConfigurationScope(scope.getStore());
+const inConfigurationWrite = () => engine.inConfigurationScope(scope.read());
 
 // The facets a run's view is built with, so every request sent through it is in the send-once scope, and the operation's
 // `end`. The send-once facet itself grants nothing (it only stops a re-send); beside it the view carries the operation's

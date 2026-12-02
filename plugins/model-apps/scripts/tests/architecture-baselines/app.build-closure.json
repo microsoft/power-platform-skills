@@ -3,6 +3,7 @@
   "lower": "node scripts/tests/helpers/op-closure-baseline.js --lower",
   "executed": [
     "scripts/build-model-app.js",
+    "scripts/host/ambient-context.js",
     "scripts/host/build-create-drivers.js",
     "scripts/host/build-lease-ports.js",
     "scripts/host/build-protected-hookup.js",

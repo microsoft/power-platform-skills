@@ -106,7 +106,7 @@ const view = (R, client, facets) => R.scope.scopedClient(client, facets);
 const throwing = (R, handle, before) => R.gates.runScoped(handle, async () => { await before(); throw Object.assign(new Error('boom'), { code: 'BOOM' }); });
 
 // The gates that still take a store from the ambient carrier; each one that reads only what it is handed leaves this list.
-const STILL_AMBIENT = new Set(['app-theme-reads', 'configuration-transport']);
+const STILL_AMBIENT = new Set(['app-theme-reads']);
 test('no gate of the seven reaches node:async_hooks itself, and only the listed ones still take a store from the ambient carrier', () => {
   for (const m of ['app-theme-reads', 'configuration-transport', 'creates-stable-build', 'managed-create-transport', 'managed-feature-contract', 'publication-barrier', 'workflow-effect-context']) {
     const source = fs.readFileSync(LIB(m), 'utf8');
@@ -117,7 +117,7 @@ test('no gate of the seven reaches node:async_hooks itself, and only the listed 
 });
 
 // ---- configuration write -------------------------------------------------------------------------------------------------
-each('configuration write: two runs through their views, a scope without the facet is not in the send-once scope, an ambient enter on bare is refused', async (realm) => {
+each('configuration write: two runs through their views, a scope without the facet is not in the send-once scope, an ambient enter is refused', async (realm) => {
   const R = REALMS[realm]('configuration-transport');
   const CT = R.lib;
   const { client, wire } = wireClient(R, (req) => CT.configurationSendOnce(req.method, req.url, req.scope));
@@ -130,21 +130,22 @@ each('configuration write: two runs through their views, a scope without the fac
   await client.post(`${API}/plain`, {});
   await view(R, client, { configurationWrite: null }).post(`${API}/null`, {});
   assert.deepEqual(plain(wire), [['POST', '/a', true], ['POST', '/b', false], ['PATCH', '/a', true], ['DELETE', '/b', false], ['POST', '/plain', false], ['POST', '/null', false]]);
-  if (realm === 'bare') {
-    let ran = false;
-    assert.equal(await settled(() => CT.withConfigurationWrite(() => { ran = true; })), 'ok', 'the thunk itself is not the enter');
-    assert.equal(await settled(Promise.resolve().then(() => CT.withConfigurationWrite(() => { ran = true; }))), 'RUN_SCOPE_MISSING');
-    assert.equal(ran, false);
-    return;
-  }
+  // No realm keeps an ambient write: the enter refuses before its call runs (as the bare realm's always did).
+  let ran = false;
+  assert.equal(await settled(() => CT.withConfigurationWrite(() => { ran = true; })), 'ok', 'the thunk itself is not the enter');
+  assert.equal(await settled(Promise.resolve().then(() => CT.withConfigurationWrite(() => { ran = true; }))), 'RUN_SCOPE_MISSING');
+  assert.equal(ran, false);
+  // On Node the base answered, inside its ambient write, [['POST', '/ambient', true], ['POST', '/scoped-other', 'refused
+  // RUN_SCOPE_MISSING'], ['POST', '/scoped-null', 'refused RUN_SCOPE_MISSING']]. Inside a write over a view each request is
+  // judged only by what it carries: the view's own is sent once; bare, another run's or a null write is an ordinary request.
   wire.length = 0;
-  await CT.withConfigurationWrite(async () => {
-    await client.post(`${API}/ambient`, {});
+  await CT.withConfigurationWriteView(async (v) => {
+    await v(client).post(`${API}/ambient`, {});
+    await client.post(`${API}/bare`, {});
     await settled(views.B.post(`${API}/scoped-other`, {}));
     await settled(view(R, client, { configurationWrite: null }).post(`${API}/scoped-null`, {}));
   });
-  // The old code judged both scoped requests by the ambient write (true); they carry no write of their own inside one: refused.
-  assert.deepEqual(plain(wire), [['POST', '/ambient', true], ['POST', '/scoped-other', 'refused RUN_SCOPE_MISSING'], ['POST', '/scoped-null', 'refused RUN_SCOPE_MISSING']]);
+  assert.deepEqual(plain(wire), [['POST', '/ambient', true], ['POST', '/bare', false], ['POST', '/scoped-other', false], ['POST', '/scoped-null', false]]);
 });
 
 // ---- workflow effect -----------------------------------------------------------------------------------------------------
@@ -588,17 +589,15 @@ test('configuration write and managed create set over views: a write through a s
   assert.deepEqual(w.socket, [['PATCH', '/systemforms', 'Contoso'], ['PATCH', '/systemforms', 'Contoso'], ['PATCH', '/systemforms', null], ['PATCH', '/systemforms', 'Contoso'], ['PATCH', '/systemforms', null]], 'each write sent once, no DELETE sent');
   assert.deepEqual(verdicts.filter((v, i) => i % 3 !== 0), Object.keys(derived).flatMap(() => ['refused-A', 'refused-B']), 'each DELETE refused unsent in its own set');
   // The old code: the same requests through the solution-bound SDK itself, inside the ambient scopes, answered 'ok' (sent
-  // once), refused-A and refused-B, and sent the one PATCH. The ambient write still answers so; the ambient set's enter has
-  // nothing to carry its set on and refuses before its operation runs, nothing sent.
+  // once), refused-A and refused-B, and sent the one PATCH — the views' answers. Neither ambient enter has anything to carry
+  // its scope on any more: the write's refuses before its operation runs, nothing sent.
   const old = make();
-  const was = [];
-  await CT.withConfigurationWrite(async () => { was.push(await why(old.sdk.dataverse.patch('/systemforms', {}))); });
+  let ran = false;
+  assert.throws(() => CT.withConfigurationWrite(async () => { ran = true; await old.sdk.dataverse.patch('/systemforms', {}); }), { code: 'RUN_SCOPE_MISSING' });
   for (const who of ['A', 'B']) {
-    let ran = false;
-    const out = await CT.withConfigurationWrite(() => M.runWithManagedCreateSet(setOf(who), async () => { ran = true; await old.sdk.dataverse.delete('/systemforms'); }));
-    assert.deepEqual([out.error && out.error.code, ran], ['RUN_SCOPE_MISSING', false]);
+    assert.throws(() => CT.withConfigurationWrite(() => M.runWithManagedCreateSet(setOf(who), async () => { ran = true; await old.sdk.dataverse.delete('/systemforms'); })), { code: 'RUN_SCOPE_MISSING' });
   }
-  assert.deepEqual([verdicts.slice(0, 3), was, old.socket], [['ok', 'refused-A', 'refused-B'], ['ok'], w.socket.slice(0, 1)], 'the same verdicts and requests as the ambient writes');
+  assert.deepEqual([verdicts.slice(0, 3), ran, old.socket, w.socket[0]], [['ok', 'refused-A', 'refused-B'], false, [], ['PATCH', '/systemforms', 'Contoso']], 'the views answer as the ambient writes did; the ambient enters send nothing');
   // Without the scope the same PATCH is retried: the view, not the client, made it send once.
   const bare = make();
   await why(bare.sdk.dataverse.patch('/systemforms', {}));

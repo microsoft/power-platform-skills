@@ -16,20 +16,22 @@ const contextFile = require.resolve('../lib/managed-create-context.js');
 const writerFile = require.resolve('../lib/configuration-create-writer.js');
 const artifactsFile = require.resolve('../lib/configuration-artifacts.js');
 
-test('configuration write scope forwards the exact synchronous answer or throw in the send turn', () => {
+test('configuration write scope over a view forwards the exact synchronous answer or throw in the send turn; the ambient enter refuses before its send', () => {
   const answer = { sent: true };
   const error = new Error('send failed');
   const events = [];
   const mark = callClock(events);
-  const send = () => {
-    assert.equal(configuration.inConfigurationWrite(), true);
+  const send = (view) => {
+    assert.equal(typeof view, 'function', 'the send is handed its view');
     mark('send');
     return answer;
   };
-  assert.equal(configuration.withConfigurationWrite(send), answer);
+  assert.equal(configuration.withConfigurationWriteView(send), answer);
   mark('returned');
-  assert.throws(() => configuration.withConfigurationWrite(() => { mark('throwing send'); throw error; }), (seen) => seen === error);
+  assert.throws(() => configuration.withConfigurationWriteView(() => { mark('throwing send'); throw error; }), (seen) => seen === error);
   mark('caught');
+  // No send-once scope follows an awaited call any more: the ambient enter refuses RUN_SCOPE_MISSING before its send runs.
+  assert.throws(() => configuration.withConfigurationWrite(() => { mark('ambient send'); return answer; }), { code: 'RUN_SCOPE_MISSING' });
   assert.deepEqual(events, [['send', 0], ['returned', 0], ['throwing send', 0], ['caught', 0]]);
   assert.equal(configuration.inConfigurationWrite(), false);
 });
