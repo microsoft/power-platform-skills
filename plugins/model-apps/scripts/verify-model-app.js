@@ -855,7 +855,7 @@ async function main() {
   // The engine judges a spec's `minimumPluginVersion` against the version it is handed: this plugin's own as the engine compares it, '0' when
   // the manifest cannot be read (lib/app-spec.js enginePluginVersion), and a refusal made with that stand-in is put back in this plugin's own
   // words (ownVersionWords) — so the command answers a spec as it did when it judged the spec itself.
-  const envelope = await createNodeVerifyEngine({ env: process.env, pluginVersion: enginePluginVersion() })
+  const envelope = await createNodeVerifyEngine({ env: process.env, pluginVersion: enginePluginVersion() }, verifyDeployment)
     .run({ op: 'app.verify', input }, { onWarning });
   const warnings = envelope.warnings;
   if (!envelope.ok && envelope.error.code === 'SPEC_INVALID') {
