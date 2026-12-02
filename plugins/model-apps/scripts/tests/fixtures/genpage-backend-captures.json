@@ -1,0 +1,677 @@
+{
+  "recordedFrom": "1988ceab6",
+  "rows": [
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "node:crypto",
+      "name": "*",
+      "moment": "load",
+      "receiver": "module"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "node:fs",
+      "name": "*",
+      "moment": "load",
+      "receiver": "module"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "node:path",
+      "name": "*",
+      "moment": "load",
+      "receiver": "module"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "node:util",
+      "name": "isDeepStrictEqual",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/app/genpage-subarea.js",
+      "name": "genPageSubArea",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/app/genpage-subarea.js",
+      "name": "genPageSubAreaId",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/transport/workspace-storage-guard.js",
+      "name": "guardWorkspaceStorage",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./app-component-scope.js",
+      "name": "makeAppComponentScope",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./temp-workspace.js",
+      "name": "makeTempWorkspace",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/transport/sdk-lifetime.js",
+      "name": "disposeSdk",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/support/hash.js",
+      "name": "sha256",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/pages/content.js",
+      "name": "genpageError",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/pages/content.js",
+      "name": "sourceText",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/pages/content.js",
+      "name": "dataSourcesOf",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/pages/content.js",
+      "name": "bindingOf",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/pages/content.js",
+      "name": "contentFingerprint",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/pages/content.js",
+      "name": "contentFieldsOf",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/pages/page-folder.js",
+      "name": "unescapePacName",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/pages/page-folder.js",
+      "name": "promptTranscript",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/pages/page-folder.js",
+      "name": "configJson",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/pages/page-folder.js",
+      "name": "pageFolderFiles",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/app/genpage-sdk.js",
+      "name": "suppliedButBlank",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/app/genpage-sdk.js",
+      "name": "missingTableOf",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/app/genpage-sdk.js",
+      "name": "holdsWhatWasSent",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/app/genpage-sdk.js",
+      "name": "describeDivergence",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/app/genpage-sdk.js",
+      "name": "genPagesOfSiteMap",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/app/genpage-sdk.js",
+      "name": "entityTablesOfSiteMap",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./retry-policy.js",
+      "name": "withCause",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/transport/throttle-budget.js",
+      "name": "makeThrottleBudget",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/transport/throttle-budget.js",
+      "name": "waitDoesNotFit",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/transport/throttle-budget.js",
+      "name": "spentNote",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./page-bindings.js",
+      "name": "mergeBindings",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/managed/system-solutions.js",
+      "name": "isRestrictedSolution",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/pages/solution.js",
+      "name": "readTargetSolution",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/pages/solution.js",
+      "name": "readPageComponentType",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/pages/solution.js",
+      "name": "pageComponent",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/support/page-nesting.js",
+      "name": "asPageNestingRefusal",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/support/page-nesting.js",
+      "name": "guardPageNesting",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/pages/typed-push.js",
+      "name": "typedPushMark",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/pages/typed-push.js",
+      "name": "finalPushError",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/pages/typed-push.js",
+      "name": "refusedToStart",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/pages/typescript-provider.js",
+      "name": "resolveTypescriptProvider",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/forms/page-reference-guard.js",
+      "name": "assertPageDeletionSafe",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./page-turn-intent.js",
+      "name": "normalizeTurnId",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./page-turn-intent.js",
+      "name": "normalizeTurnRequest",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./page-turn-intent.js",
+      "name": "hashEffectiveInputs",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./page-turn-intent.js",
+      "name": "makeTurnRecord",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./page-turn-intent.js",
+      "name": "validateTurnRecord",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./page-turn-intent.js",
+      "name": "turnDifference",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./page-turn-store.js",
+      "name": "makeTurnBindingStore",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/read/genpage-view.js",
+      "name": "GUID_RE",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/read/genpage-view.js",
+      "name": "enumerateGenPages",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/read/genpage-view.js",
+      "name": "readServerPage",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/read/genpage-view.js",
+      "name": "presentServerPage",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/read/genpage-view.js",
+      "name": "readGenPage",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./maker-sdk.js",
+      "name": "SdkError",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "(ambient)",
+      "name": "Date.now",
+      "moment": "call",
+      "receiver": "value"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./sdk-http-client.js",
+      "name": "retryAfterMs",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./sdk-http-client.js",
+      "name": "batchRetryAfterMs",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./sdk-http-client.js",
+      "name": "isBatchThrottled",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./sdk-http-client.js",
+      "name": "completeBatchStatus",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./genpage-compiler-identity.js",
+      "name": "vendoredCompiler",
+      "moment": "load",
+      "receiver": "module"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "(ambient)",
+      "name": "fs.readFileSync",
+      "moment": "load",
+      "receiver": "module"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "(ambient)",
+      "name": "path.join",
+      "moment": "load",
+      "receiver": "module"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./genpage-compiler-identity.js",
+      "name": "retiredCompilerRecord",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "(ambient)",
+      "name": "Buffer.from",
+      "moment": "call",
+      "receiver": "module"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "(ambient)",
+      "name": "TextDecoder",
+      "moment": "call",
+      "receiver": "new"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/app/sitemap-pages.js",
+      "name": "fetchSitemap",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/app/sitemap-pages.js",
+      "name": "sitemapGenPages",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "(ambient)",
+      "name": "crypto.randomUUID",
+      "moment": "call",
+      "receiver": "module"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "(ambient)",
+      "name": "Math.random",
+      "moment": "make",
+      "receiver": "value"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "(ambient)",
+      "name": "Date.now",
+      "moment": "make",
+      "receiver": "value"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "(ambient)",
+      "name": "clearTimeout",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "(ambient)",
+      "name": "setTimeout",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "(ambient)",
+      "name": "structuredClone",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./maker-sdk.js",
+      "name": "createMakerSdk",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./maker-sdk.js",
+      "name": "createNodeWorkspaceStorage",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./sdk-http-client.js",
+      "name": "createAzHttpClient",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./sdk-http-client.js",
+      "name": "throttleBackoffMs",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./sdk-http-client.js",
+      "name": "RETRY_AFTER_CAP_MS",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./cli-failure.js",
+      "name": "commandArgOrPlaceholder",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/app/sitemap-pages.js",
+      "name": "rescanWhileUnreadable",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "(ambient)",
+      "name": "fs.rmSync",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/contract/odata.js",
+      "name": "odataLit",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./app-components.js",
+      "name": "currentAppLayer",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./app-components.js",
+      "name": "appComponentRows",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "../../engine/features/app/sitemap-pages.js",
+      "name": "fetchAppsForPages",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/genpage-sdk.js",
+      "module": "./app-components.js",
+      "name": "collectionRows",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/app-component-scope.js",
+      "module": "node:buffer",
+      "name": "isUtf8",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/app-component-scope.js",
+      "module": "(ambient)",
+      "name": "URL",
+      "moment": "call",
+      "receiver": "instanceof"
+    },
+    {
+      "from": "scripts/lib/app-component-scope.js",
+      "module": "(ambient)",
+      "name": "URL",
+      "moment": "call",
+      "receiver": "new"
+    },
+    {
+      "from": "scripts/lib/app-component-scope.js",
+      "module": "./maker-sdk.js",
+      "name": "SdkError",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/app-component-scope.js",
+      "module": "(ambient)",
+      "name": "Buffer.from",
+      "moment": "call",
+      "receiver": "module"
+    },
+    {
+      "from": "scripts/lib/app-component-scope.js",
+      "module": "(ambient)",
+      "name": "Buffer.isBuffer",
+      "moment": "call",
+      "receiver": "module"
+    },
+    {
+      "from": "scripts/lib/app-component-scope.js",
+      "module": "(ambient)",
+      "name": "Buffer.byteLength",
+      "moment": "call",
+      "receiver": "module"
+    },
+    {
+      "from": "scripts/lib/app-component-scope.js",
+      "module": "node:crypto",
+      "name": "randomUUID",
+      "moment": "call",
+      "receiver": "bare"
+    }
+  ]
+}

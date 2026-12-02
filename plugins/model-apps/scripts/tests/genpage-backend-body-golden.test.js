@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=pin
 // A golden of every request the page backend (lib/genpage-sdk.js) sends for page sources of every byte shape it can be handed — text that is
 // latin1 only, UTF-8 beyond latin1, bytes that are not UTF-8, a BOM, CRLF and LF lines, an empty source and a 200,000-byte one — recorded from
 // the backend before it moved into the engine (fixtures/genpage-backend-bodies.json). Each request is kept as its method, path, headers
