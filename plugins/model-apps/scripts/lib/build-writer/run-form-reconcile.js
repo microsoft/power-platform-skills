@@ -3,7 +3,8 @@
 // Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
 const { isMainForm, declaredMainForms, listedMainForms, ordersByHand, plannedMainFormSequence } = require('../../../engine/contract/form-order.js');
-const { runBestEffort, requireSuccessfulPush } = require('../entity-provision.js');
+// From the engine half directly: lib/entity-provision.js re-exports both unchanged.
+const { runBestEffort, requireSuccessfulPush } = require('../../../engine/features/tables/entity-provision.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { formFieldLogicals, findFieldCellPointer, findFieldCellLocation, declaredSectionByField } = require('../../../engine/features/forms/artifact-intent.js');
 const { odataLit } = require('../../../engine/contract/odata.js');
@@ -12,7 +13,7 @@ const { hasUnsyncedEdits } = require('../../../engine/support/unsynced-edits.js'
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
 const { normalizeFormId } = require('../../../engine/features/forms/form-lookup.js');
-const { viewReconcileEdits } = require('./view-defs.js');
+const { viewReconcileEdits } = require('../../../engine/build/writer/view-defs.js');
 const { authorizedFormRemovalEntry } = require('./sitemap-fence.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,

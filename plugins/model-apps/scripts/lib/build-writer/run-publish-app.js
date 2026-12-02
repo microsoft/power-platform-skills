@@ -22,7 +22,7 @@ const { serviceAnswerText } = require('../command-state-contract.js');
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
 const { BuildHalt } = require('../../../engine/build/writer/common.js');
-const { pushAppHeader } = require('./app-header.js');
+const { pushAppHeader } = require('../../../engine/build/writer/app-header.js');
 const { reconciledPublishHalt } = require('./publication.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,

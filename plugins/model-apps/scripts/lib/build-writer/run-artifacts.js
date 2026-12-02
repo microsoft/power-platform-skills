@@ -3,7 +3,7 @@
 // receive. Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
 const { createAttemptState } = require('../../../engine/state/attempt-state.js');
-const { requireSuccessfulPush } = require('../entity-provision.js');
+const { requireSuccessfulPush } = require('../../../engine/features/tables/entity-provision.js');
 const { resolveMainForms } = require('../../../engine/managed/app-components.js');
 const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 const { approvalKey } = require('../../../engine/contract/declared-reconcile.js');

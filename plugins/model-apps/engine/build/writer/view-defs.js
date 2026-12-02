@@ -3,13 +3,15 @@
 // query a plan reads them by. Moved from lib/sdk-build.js unchanged.
 
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
-const { FORM_TYPE_CODE, labelText } = require('../../../engine/contract/app-spec.js');
-const { entityByLogical } = require('../../../engine/contract/_graph.js');
-const { RESET_WORKSPACE, localizedLabelLcidsInSpec } = require('../entity-provision.js');
-const { hasLabelUses, viewsForLabels, makeChoiceReader, makeGlobalChoiceReader, resolveViewFilterLabels, checkViewFilterLabelsBeforeBuild, describeProblems } = require('../../../engine/features/tables/filter-labels.js');
-const { odataLit } = require('../../../engine/contract/odata.js');
-const { RETRY, isTransientStatus, refusal, withCause, unsentDefaultView } = require('../../../engine/transport/retry-policy.js');
-const { BuildHalt } = require('../../../engine/build/writer/common.js');
+const { FORM_TYPE_CODE, labelText } = require('../../contract/app-spec.js');
+const { entityByLogical } = require('../../contract/_graph.js');
+// From the engine half directly: the library binding (lib/entity-provision.js) re-exports these unchanged and binds Node defaults only to
+// the provisioning calls, which this module does not make.
+const { RESET_WORKSPACE, localizedLabelLcidsInSpec } = require('../../features/tables/entity-provision.js');
+const { hasLabelUses, viewsForLabels, makeChoiceReader, makeGlobalChoiceReader, resolveViewFilterLabels, checkViewFilterLabelsBeforeBuild, describeProblems } = require('../../features/tables/filter-labels.js');
+const { odataLit } = require('../../contract/odata.js');
+const { RETRY, isTransientStatus, refusal, withCause, unsentDefaultView } = require('../../transport/retry-policy.js');
+const { BuildHalt } = require('./common.js');
 
 // --- phase builders (pure: spec -> SDK payloads) ---------------------------------------
 // Build a saved-query def. `v.filters[]` adds rich conditions ({ attr, op, value?/values? });

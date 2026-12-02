@@ -61,8 +61,8 @@ const OPERATIONS = Object.freeze({
   'app.teardown.engine': { recorded: ['app.teardown.engine'], entries: [TEARDOWN], minRuns: 1, steps: [{ label: 'teardown apply (engine route)', expect: [at('app.teardown.engine', `${TEARDOWN}#runEntry`)] }] },
   'data.plan': { recorded: ['data.plan'], entries: [BUILD], minRuns: 1, steps: [{ label: '--only sample-data, dry run', expect: [at('data.plan', `${BUILD}#buildModelApp`)] }] },
   'data.add': {
-    recorded: ['data.add', 'data.add.phase'], entries: [BUILD, 'scripts/lib/build-writer/sample-data.js'], minRuns: 1,
-    steps: [{ label: '--stage data, apply', expect: [at('data.add', `${BUILD}#buildModelApp`), at('data.add.phase', 'scripts/lib/build-writer/sample-data.js#sampleDataPhase')] }],
+    recorded: ['data.add', 'data.add.phase'], entries: [BUILD, 'engine/build/writer/sample-data.js'], minRuns: 1,
+    steps: [{ label: '--stage data, apply', expect: [at('data.add', `${BUILD}#buildModelApp`), at('data.add.phase', 'engine/build/writer/sample-data.js#sampleDataPhase')] }],
   },
 });
 // The engine operations the driver runs inside a scope (op-closure-driver.js): without one, the engine half of the operation is unseen.
