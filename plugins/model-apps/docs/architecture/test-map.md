@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-509 stamped files; 488 older files carry no stamp yet.
+516 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 96 | 23 | 8 | 8 | 15 | 150 |
+| build | 99 | 26 | 8 | 9 | 15 | 157 |
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 47 | 10 | 3 | 1 | 7 | 68 |
@@ -102,7 +102,10 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/engine-answer.test.js`
     - `scripts/tests/final-outcome-veto-decisions.test.js`
     - `scripts/tests/final-outcome-veto.test.js`
+    - `scripts/tests/form-page-embeds-bare.test.js`
     - `scripts/tests/old-workspaces.test.js`
+    - `scripts/tests/pages-create-bare.test.js`
+    - `scripts/tests/pages-reader-boundary.test.js`
     - `scripts/tests/reach-cli-guards.test.js`
     - `scripts/tests/sdk-build-entry.test.js`
     - `scripts/tests/stable-create-ack-facet.test.js`
@@ -141,6 +144,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-command-order.test.js`
     - `scripts/tests/build-phase-table.test.js`
     - `scripts/tests/build-step-decisions.test.js`
+    - `scripts/tests/pages-backend-lifetime.test.js`
 - root
   - behaviour
     - `engine/tests/build-host-scenarios.test.js`
@@ -220,10 +224,13 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/create-gaps-golden.test.js`
     - `scripts/tests/create-request-body-golden.test.js`
     - `scripts/tests/creates-catalog-golden.test.js`
+    - `scripts/tests/form-page-embeds-decisions-golden.test.js`
     - `scripts/tests/managed-feature-contract-golden.test.js`
+    - `scripts/tests/pages-create-decisions-golden.test.js`
     - `scripts/tests/push-outcome-golden.test.js`
     - `scripts/tests/route-oracle-build.test.js`
     - `scripts/tests/route-oracle-plan.test.js`
+    - `scripts/tests/stable-publication-golden.test.js`
     - `scripts/tests/view-continuation-golden.test.js`
     - `scripts/tests/writer-leaves-golden.test.js`
   - guard

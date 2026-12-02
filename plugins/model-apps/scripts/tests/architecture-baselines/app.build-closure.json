@@ -55,7 +55,6 @@
     "scripts/lib/process-runner.js",
     "scripts/lib/publication-barrier.js",
     "scripts/lib/publication-pin-screen.js",
-    "scripts/lib/push-outcome.js",
     "scripts/lib/safe-fs.js",
     "scripts/lib/sdk-build.js",
     "scripts/lib/temp-workspace.js",
