@@ -1182,6 +1182,10 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
     if (typeof gate[op] !== 'function') throw codedError(CODES.notSettled, `publishManagedScope needs the publication barrier (${op})`);
   }
   const producerGate = sendPermitOf(publication);
+  // Without the producer's permit the publish rides on the barrier's request permit (sendPermitFacets, at the send below). A
+  // gate that can issue neither is refused here, before anything is read, held or sent: no gate's own withSendPermit runs the
+  // publish in their place, so no publish leaves outside the view of the run that permits it.
+  if (!producerGate && typeof gate.sendPermitFacets !== 'function') throw codedError(CODES.notSettled, 'publishManagedScope needs the publication barrier (sendPermitFacets) or the producer\'s send permit');
   const want = scopeId(scope);
   if (!want) throw codedError(CODES.notSettled, 'publishManagedScope needs the table or dashboard scope it publishes');
   const waits = settleDelays(settle);
@@ -1341,9 +1345,9 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
       };
       // The barrier's permit rides on the publish request itself: `publish(undefined, view)` sends through `view(client or sdk)`,
       // scoped with the permit's facets (sendPermitFacets, run-scope-gates.js scopedView), and the permit ends with this publish (`finally`, so ending it
-      // schedules nothing the send did not). A gate that offers no request permit (a producer's port, a test's stand-in) runs its own
-      // withSendPermit; the publication barrier always offers one, and its withSendPermit, with nothing to carry a permit on, refuses.
-      const answer = await (producerGate || typeof gate.sendPermitFacets !== 'function' ? (producerGate || gate).withSendPermit(permit, publish) : (permitted = gate.sendPermitFacets(permit), publish(undefined, (target) => scopedView(target, permitted.facets))));
+      // schedules nothing the send did not). The producer half's permit (`publication`) runs the publish under its own lease's view
+      // instead; a gate offering neither was refused above, before anything was read.
+      const answer = await (producerGate ? producerGate.withSendPermit(permit, publish) : (permitted = gate.sendPermitFacets(permit), publish(undefined, (target) => scopedView(target, permitted.facets))));
       // `publish()` must throw on any failure, but a callback that only awaits the SDK's publishArtifact gets its
       // answer RETURNED, so it is judged here by `publish.kind`, never by `shipped` (see publishAnswerFailure).
       const refusal = publishAnswerFailure(answer, dispatched, want);

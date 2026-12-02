@@ -1463,3 +1463,27 @@ each('publication permit and dashboard receipt: a re-send the client scheduled i
     assert.deepEqual([await inflight, socket.length], [409, 1], `${name}: ${socket.join(', ')}`);
   }
 });
+
+// The managed scope publish rides on one permit or the other: the producer half's (`publication`) or the barrier's request
+// permit (`sendPermitFacets`, carried on the run's view). A gate that can issue neither is refused before anything is read,
+// held or sent: no gate's own withSendPermit runs the publish in their place, so no publish leaves outside a run's view.
+test('a managed scope publish with neither the producer\'s permit nor the barrier\'s request permit is refused unsent', async () => {
+  const M = require('../lib/managed-feature-contract.js');
+  const { createMemoryManagedStore } = require('../../engine/tests/helpers/memory-managed-store.js');
+  const store = createMemoryManagedStore();
+  const MAIN = '11111111-1111-4111-8111-111111111111';
+  store.seed('form', 'account/main', { generation: 1, root: { kind: 'form', key: 'account/main', id: MAIN }, records: [], publication: { scope: { type: 'table', table: 'account' }, state: 'owed', desiredSha256: 'd'.repeat(64), dispatchToken: null } });
+  const seen = [];
+  const client = { get: async (url) => { seen.push(`get ${url}`); return { statusCode: 599, headers: {}, body: '' }; } };
+  const readers = { form: async () => { seen.push('read'); return { savedSha256: 'd'.repeat(64), publishedSha256: '0'.repeat(64) }; } };
+  const gate = {};
+  for (const op of ['allowScope', 'blockScope', 'hold', 'release', 'quarantine', 'registerKnown']) gate[op] = (...a) => { seen.push(op); return store[op](...a); };
+  gate.withSendPermit = async (permit, publish) => { seen.push('withSendPermit'); permit.onDispatch(); return publish(); };
+  const publish = async () => { seen.push('publish'); return { publish: { kind: 'submitted' } }; };
+  await assert.rejects(
+    M.publishManagedScope({ store, barrier: gate, scope: { type: 'table', table: 'account' }, groups: [{ family: 'form', key: 'account/main' }], client, readers, publish, newToken: () => 'publish-1', settle: { delaysMs: [1], sleep: async () => {} } }),
+    (e) => e.code === 'managed-not-settled' && /sendPermitFacets/.test(e.message),
+  );
+  assert.deepEqual(seen, []);
+  assert.deepEqual(store.trace.filter((t) => /Dispatch|Outcome|confirm/.test(JSON.stringify(t))), []);
+});
