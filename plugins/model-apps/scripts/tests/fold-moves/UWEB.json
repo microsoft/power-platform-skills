@@ -1,0 +1,12 @@
+{
+  "splits": {
+    "scripts/lib/web-resource-reconcile.js": [
+      "scripts/lib/web-resource-reconcile.js",
+      "scripts/lib/web-resource-reconcile-core.js"
+    ],
+    "scripts/lib/web-resource-content.js": [
+      "scripts/lib/web-resource-content.js",
+      "scripts/lib/web-resource-content-core.js"
+    ]
+  }
+}
