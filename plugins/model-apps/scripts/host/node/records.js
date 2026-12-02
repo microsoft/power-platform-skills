@@ -85,7 +85,9 @@ const { ownedCopy } = require('../../../engine/support/bytes.js');
 const { acquireLease, releaseLease, writeFileAtomic, LEASE_STALE_MS, LEASE_FILE } = require('../../lib/apply-snapshot-store.js');
 const { takeLockFile, releaseLockFile, startUnderWorkspaceLease } = require('../../lib/app-operation-lease.js');
 const { ownerStamp, ownerState, processAlive } = require('../../lib/process-owner.js');
-const { LEASE_ATTEMPTS, LEASE_WAIT_MS } = require('../../lib/record-lease.js');
+// The lease's bounds are the engine lease's own constants: the library binding (lib/record-lease.js) only re-exports them, and makes a
+// Node lease this adapter does not use.
+const { LEASE_ATTEMPTS, LEASE_WAIT_MS } = require('../../../engine/state/record-lease.js');
 const { assertSafeOutputDir, writeFileSafe } = require('../../lib/safe-fs.js');
 const { redactFileData, redactOutput } = require('../../lib/output-redaction.js');
 const { physicalOf, entryClassifier } = require('./records-names.js');
