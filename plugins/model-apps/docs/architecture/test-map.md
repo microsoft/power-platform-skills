@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-501 stamped files; 488 older files carry no stamp yet.
+504 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 92 | 22 | 8 | 8 | 15 | 145 |
+| build | 94 | 23 | 8 | 8 | 15 | 148 |
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 46 | 10 | 3 | 1 | 7 | 67 |
@@ -82,6 +82,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/keep-primary.test.js`
     - `scripts/tests/app-header-bare.test.js`
     - `scripts/tests/app-spec-contract-purity.test.js`
+    - `scripts/tests/binding-groups-bare-v8.test.js`
     - `scripts/tests/build-create-drivers-sets.test.js`
     - `scripts/tests/build-create-drivers.test.js`
     - `scripts/tests/build-family-projection.test.js`
@@ -107,6 +108,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/stable-create-lane.test.js`
     - `scripts/tests/stable-create-runner.test.js`
     - `scripts/tests/typed-outcomes-home.test.js`
+    - `scripts/tests/view-continuation-bare-v8.test.js`
     - `scripts/tests/writer-host-ports.test.js`
     - `scripts/tests/writer-invocation-latches.test.js`
     - `scripts/tests/writer-leaf-waits.test.js`
@@ -220,6 +222,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/push-outcome-golden.test.js`
     - `scripts/tests/route-oracle-build.test.js`
     - `scripts/tests/route-oracle-plan.test.js`
+    - `scripts/tests/view-continuation-golden.test.js`
     - `scripts/tests/writer-leaves-golden.test.js`
   - guard
     - `scripts/tests/route-oracle-dashboard-sends.test.js`
