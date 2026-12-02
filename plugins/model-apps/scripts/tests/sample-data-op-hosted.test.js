@@ -28,6 +28,13 @@ test('sample data through the engine: the phase\'s own steps, lines, inserts and
   assert.match(s['a re-run after a lost answer'].viaOp.log[0], /inserted=0$/);
   assert.equal(s['a re-run in the same invocation'].held.viaOp.contoso_ticket.length, 2, 'the keyless rows are not inserted twice');
   assert.ok(s['insert a keyed and a keyless group'].viaOp.lines.some((l) => /contoso_ticket have no idempotency key/.test(l)));
+  for (const [answer, withheld] of Object.entries(vectors.withheld)) {
+    assert.deepEqual(withheld, { plan: { steps: [] }, add: { tables: [] }, log: [], records: {}, held: {} }, `the host answers ${answer} rows: none planned, none sent`);
+  }
+  assert.deepEqual(vectors.shared.answer, { tables: [{ table: 'contoso_customer', rows: 2 }, { table: 'contoso_ticket', rows: 2 }] }, 'this run\'s tables only');
+  assert.deepEqual(vectors.shared.keys, ['contoso_earlier', 'contoso_unreadable', 'contoso_customer', 'contoso_ticket']);
+  assert.equal(vectors.shared.ids.contoso_earlier.length, 1);
+  assert.equal(vectors.shared.ids.contoso_customer.length, 2);
   for (const [name, refusal] of Object.entries(vectors.refusals)) {
     assert.equal(refusal.code, 'CAPABILITY_UNAVAILABLE', name);
     assert.deepEqual([refusal.log, refusal.events, refusal.held], [[], [], {}], `${name}: refused before any row is read or sent`);

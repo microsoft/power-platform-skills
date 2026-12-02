@@ -5,11 +5,11 @@
 //
 // The rows are not in the request (data-add.js says why: the engine copies its request, and sample rows can be many): the input's spec
 // comes without its `sampleData`, and the rows are read from the host's own object, by reference, through the environment port:
-//   sampleRows() — the spec's sample rows, `{ <table>: [row, …] }` (undefined: none). Pinned once by the engine before run()
+//   sampleRows() — the spec's sample rows, `{ <table>: [row, …] }` (undefined or null: none, even when the request's spec still
+//                  carries some: the host's answer decides). Pinned once by the engine before run()
 //                  (bindings.js pinPorts): a host that lacks it is refused CAPABILITY_UNAVAILABLE, naming it.
 
 const { R } = require('../contract/result-schema.js');
-const { sampleSteps, withRows } = require('../build/sample-rows.js');
 
 module.exports = {
   id: 'data.plan',
@@ -31,6 +31,7 @@ module.exports = {
     },
   },
   run({ input, ports }) {
+    const { sampleSteps, withRows } = require('../build/sample-rows.js');
     const spec = withRows(input.spec, ports.environment.sampleRows());
     return { steps: sampleSteps(spec, input.dataModelInRun === true).map(({ phase, label }) => ({ phase, label })) };
   },

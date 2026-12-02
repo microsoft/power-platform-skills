@@ -10,7 +10,9 @@
 //
 // Its I/O is the environment port, each method pinned once by the engine before run() (bindings.js pinPorts): a host that lacks one is
 // refused CAPABILITY_UNAVAILABLE, naming it, before any row is read or any request is sent.
-//   sampleRows()      — the spec's sample rows, `{ <table>: [row, …] }`, the host's own object (undefined: none);
+//   sampleRows()      — the spec's sample rows, `{ <table>: [row, …] }`, the host's own object; undefined or null: none, even when the
+//                     request's spec still carries some (the host's answer decides). Not snapshotted: the host keeps them unchanged
+//                     until the operation settles;
 //   withSampleRun(work) — runs `work({ origin, sdk, provision, dataModel, seeded, records, runner })` over the host's connection to the
 //                     environment: the Maker SDK the rows are inserted with, the reads of the provisioning library, the data model the
 //                     build's data-model phase answered (or the empty one when it did not run), `seeded` the keyless inserts this
@@ -21,9 +23,6 @@
 //   line(text)        — a warning line (a group with no idempotency key), as the build writes it to stderr.
 
 const { R } = require('../contract/result-schema.js');
-const { makeRunner } = require('../features/tables/entity-provision.js');
-const { sampleDataPhase } = require('../build/writer/sample-data.js');
-const { phaseCall, sampleSteps, withRows } = require('../build/sample-rows.js');
 
 module.exports = {
   id: 'data.add',
@@ -45,15 +44,22 @@ module.exports = {
     },
   },
   async run({ input, ports }) {
+    const { makeRunner } = require('../features/tables/entity-provision.js');
+    const { sampleDataPhase } = require('../build/writer/sample-data.js');
+    const { phaseCall, sampleSteps, withRows } = require('../build/sample-rows.js');
     const spec = withRows(input.spec, ports.environment.sampleRows());
     const dataModelInRun = input.dataModelInRun === true;
     return ports.environment.withSampleRun(async ({ origin, sdk, provision, dataModel, seeded, records, runner }) => {
       const steps = runner || makeRunner({ emit: (event) => ports.environment.emit(event), total: sampleSteps(spec, dataModelInRun).length });
-      const result = { created: { records } };
+      // The phase writes this call's new ids into an object of this call's own, then they go into the host's `records` as the phase
+      // would have put them (Object.assign, at the same point: after the inserts). The answer counts this call's tables only: the host's
+      // object may hold earlier entries, or members that throw when read, and neither is this run's to report.
+      const own = {};
       const call = phaseCall({ spec, sdk, provision, dataModelInRun, seeded, origin, line: (text) => ports.environment.line(text) });
-      await sampleDataPhase(call, { runner: steps, result, dataModel });
+      await sampleDataPhase(call, { runner: steps, result: { created: { records: own } }, dataModel });
+      Object.assign(records, own);
       // Counts only: the ids stay in the host's `records`, which may hold as many as there are rows.
-      return { tables: Object.keys(records).map((table) => ({ table, rows: Array.isArray(records[table]) ? records[table].length : 0 })) };
+      return { tables: Object.keys(own).map((table) => ({ table, rows: Array.isArray(own[table]) ? own[table].length : 0 })) };
     });
   },
   // The answer (result-schema.js): each table that has new rows, and how many. The rows' ids are the host's (`records`), never this answer.

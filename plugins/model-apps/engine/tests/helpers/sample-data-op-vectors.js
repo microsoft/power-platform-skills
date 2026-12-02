@@ -167,6 +167,37 @@ async function missingPort(method) {
   return { code: envelope.ok ? null : envelope.error.code, message: envelope.ok ? null : String(envelope.error.message), log, events: out.events, held: plain(env.rows) };
 }
 
+// The host's row port decides: a request whose spec still carries rows, while the host answers none (undefined or null), plans no
+// sample-data step and inserts nothing. Through the engine only: the phase called directly has no such port.
+async function rowsWithheld(answer) {
+  const env = environment();
+  const out = { events: [], lines: [], log: [], records: {} };
+  const ports = enginePorts(env, out, { rows: answer });
+  const input = { spec: { ...SPEC, sampleData: ROWS } };
+  const planned = await engineOver({ environment: { sampleRows: () => answer } }).run({ op: 'data.plan', input });
+  const added = await engineOver(ports).run({ op: 'data.add', input });
+  return {
+    plan: planned.ok ? plain(planned.result) : failureOf(planned.error),
+    add: added.ok ? plain(added.result) : failureOf(added.error),
+    log: out.log, records: plain(out.records), held: plain(env.rows),
+  };
+}
+
+// The host's `records` already holds an entry of its own and a member that throws when read: the answer counts this run's tables only,
+// and the run's ids still land in the host's object.
+async function sharedRecords() {
+  const env = environment();
+  const out = { events: [], lines: [], log: [], records: { contoso_earlier: [GUID(900)] } };
+  Object.defineProperty(out.records, 'contoso_unreadable', { enumerable: true, get() { throw new Error('not this run\'s to read'); } });
+  const { sampleData: rows, ...rest } = { ...SPEC, sampleData: ROWS };
+  const envelope = await engineOver(enginePorts(env, out, { rows })).run({ op: 'data.add', input: { spec: rest } });
+  return {
+    answer: envelope.ok ? plain(envelope.result) : failureOf(envelope.error),
+    keys: Object.keys(out.records),
+    ids: { contoso_earlier: out.records.contoso_earlier, contoso_customer: out.records.contoso_customer, contoso_ticket: out.records.contoso_ticket },
+  };
+}
+
 async function sampleDataOpVectors() {
   const spec = { ...SPEC, sampleData: ROWS };
   // A seeded secured column: the plan secures it first, unless the data-model phase runs in the same build (it secures it itself).
@@ -183,7 +214,8 @@ async function sampleDataOpVectors() {
   scenarios.push(await both('a re-run in the same invocation', null, { spec, seeded: true }));
   const refusals = {};
   for (const method of ['sampleRows', 'withSampleRun', 'emit', 'line', null]) refusals[method || 'no environment port'] = await missingPort(method);
-  return { plans, scenarios: plain(scenarios), refusals };
+  const withheld = { undefined: await rowsWithheld(undefined), null: await rowsWithheld(null) };
+  return { plans, scenarios: plain(scenarios), refusals, withheld, shared: plain(await sharedRecords()) };
 }
 
 // One run's request and a factory of fresh ports for it (the result-schema tests): data.plan or data.add over the spec's rows, a fresh
