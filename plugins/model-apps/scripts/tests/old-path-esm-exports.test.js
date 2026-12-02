@@ -27,6 +27,9 @@ const RELEASED = {
   // them); the binding now writes all fifteen out, so an importer finds those three and the rest.
   'scripts/lib/workflow-effect-context.js': ['MISMATCH', 'WORKFLOW_STATES', 'apiPath', 'batchParts', 'classifyWorkflowRequest', 'createRunWorkflowEffectGate', 'createWorkflowEffectGate',
     'currentWorkflowContext', 'currentWorkflowEffect', 'headerValue', 'parseBatch', 'requestBodySha256', 'runWithWorkflowEffect', 'withWorkflowEffectView', 'workflowEffectFacets'],
+  'scripts/lib/form-layout-reconcile.js': ['FAMILY', 'PROOF_SCHEMA', 'declaredHostsOf', 'declaredLayoutOf', 'declaredOptions', 'declaredSlotRows', 'formCatalogIntent', 'formLayoutKey',
+    'formProjection', 'hydrateDeclaredForm', 'isDeclaredForm', 'packDeclaredLayout', 'planDeclaredFormLayout', 'projectFormComposite', 'proveFormComposite', 'publishDeclaredFormTable',
+    'reconcileDeclaredForm', 'verifyDeclaredForm'],
   'scripts/lib/managed-scope-publisher.js': ['createManagedTablePublisher'],
   'scripts/lib/view-publication-recovery.js': ['visit'],
   'scripts/lib/creates-stable-build.js': ['PROOF_SCHEMA', 'SHIPPED_KINDS', 'createStableCreates', 'stableIntents', 'stableViewIdentityFor'],

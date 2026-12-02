@@ -1,5 +1,5 @@
 'use strict'; // @test area=features layer=root kind=behaviour
-// A declared form end to end on the engine route: the family's own settle (lib/form-layout-reconcile.js reconcileDeclaredForm)
+// A declared form end to end on the engine route: the family's own settle (engine/features/forms/form-layout-reconcile.js reconcileDeclaredForm)
 // through the REAL lease publication, managed lifecycle and dispatch over a write root on Node's HTTP, and the real binding
 // store on disk (helpers/epoch-grant-lease.js). A form keeps no create receipt of its own: its apply edits the SDK workspace
 // and pushes, and the contract alone records what was saved. Its membership leaves through the child the lifecycle hands the
