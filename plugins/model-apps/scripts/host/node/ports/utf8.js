@@ -39,7 +39,9 @@ function decodeReplace(bytes) {
   const { view, length } = bytesView(bytes, 'the bytes to decode');
   const text = Buffer.from(view.buffer, view.byteOffset, length);
   return allAscii(view, length) ? text.toString('latin1') : text.toString('utf8');
-}function utf8Port() {
+}
+
+function utf8Port() {
   return Object.freeze({
     decodeReplace,
     decodeFatal(bytes) {
