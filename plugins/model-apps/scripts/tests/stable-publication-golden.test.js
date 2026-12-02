@@ -6,7 +6,7 @@
 // of a view publish an earlier run lost (lib/view-publication-recovery.js) proved, unproved and unreadable, with every word it
 // says and the halt the publisher then throws; the catalog intents of a spec's declared views and charts and the bound on the
 // bytes one view or chart change may add to the binding store (lib/creates-stable-build.js, its pure facts in
-// lib/managed/stable-create-facts.js), for keys with astral characters,
+// engine/managed/stable-create-facts.js), for keys with astral characters,
 // lone surrogates and control characters (helpers/stable-publication-vectors.js). A changed answer can publish a table twice,
 // put an unproved saved layer live or drop the approval a halt names, so the record is never regenerated to make this pass: a
 // difference is a behaviour change to explain.

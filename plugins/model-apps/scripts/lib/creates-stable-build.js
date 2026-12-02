@@ -69,7 +69,7 @@ const { assertCleanContinuation, readLocalCreateState } = require('../../engine/
 const { expectedCreateBody } = require('./create-request-body.js');
 // The stable create's advice, resume reader and refused-view companion: loaded at their first use, never on a healthy create.
 const refusal = () => require('./stable-view-refusal.js');
-// The declared views' and charts' catalog intents, their families and the completion bound (lib/managed/stable-create-facts.js):
+// The declared views' and charts' catalog intents, their families and the completion bound (engine/managed/stable-create-facts.js):
 // pure, so the engine reads the same definitions.
 const {
   SHIPPED_KINDS, PROOF_SCHEMA, FAMILY, completionBytesFor, stableIntents, viewIntentOf, isNotFound, notFoundCode, committedRecord, tableOf,
