@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-511 stamped files; 488 older files carry no stamp yet.
+512 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -20,7 +20,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 47 | 10 | 3 | 1 | 7 | 68 |
-| features | 26 | 3 | 0 | 6 | 2 | 37 |
+| features | 26 | 4 | 0 | 6 | 2 | 38 |
 | gates | 15 | 0 | 1 | 1 | 9 | 26 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
 | hosts | 51 | 2 | 6 | 3 | 12 | 74 |
@@ -416,6 +416,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/command-state-checked-text-golden.test.js`
     - `engine/tests/command-state-run-golden.test.js`
     - `engine/tests/command-state-transport-golden.test.js`
+    - `scripts/tests/form-layout-reconcile-golden.test.js`
 
 ### gates
 
