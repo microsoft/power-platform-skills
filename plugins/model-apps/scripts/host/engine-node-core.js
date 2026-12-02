@@ -33,24 +33,40 @@ const NODE_CAPABILITIES = Object.freeze({
 });
 
 // The command line's own deployment check, as this host's fixed wrapper beside its page-file check: verify-model-app.js
-// verifyDeployment (verify-spec.js reads the spec to compare it with what is deployed). It is installed only by
-// createNodeVerifyEngine, the command line's verify host, and it is not on NODE_CAPABILITIES, so no other host gains an
-// environment method it did not have. It reaches the check through the process's main module, and only when that is
-// verify-model-app.js itself — the command that verifies, which assigns its exports before it calls main() — never through
-// require(): the engine calls the port while that module's first turn is still running, and a require() of a module still
-// loading hands back its exports marked as a circular dependency (Node then warns on stderr when a missing name is read), and
-// the build route's edge check allows no require of an entry script's loader state (require.cache). In any other process it
-// refuses, and a caller's own verifyDeployment, passed in, is handed a copy of its own as always.
+// verifyDeployment (verify-spec.js reads the spec to compare it with what is deployed), which reads the spec it is handed and
+// writes nothing into it, so the engine hands it the admitted (frozen) spec without a copy. It is not on NODE_CAPABILITIES, so
+// no other host gains an environment method it did not have.
+//
+// verify-model-app.js hands its check to ownVerifyCheck once, while Node is still evaluating it as the process's main module, and
+// keeps what it gets back in a binding of its own, which it hands to createNodeVerifyEngine. ownVerifyCheck wraps the check only
+// then: when the module it is handed IS require.main, is verify-model-app.js, and has not finished loading — so it is the real
+// command, `node verify-model-app.js`, and nothing but that module's own first evaluation (and what it requires as it does) can
+// be running. The wrapper holds the check it was handed and calls only that: nothing here reads the module's public export
+// `verifyDeployment`, to recognise the check or to call it, so what the export holds later — another function, a non-function,
+// a getter, nothing — changes no verify. Asked at any other time, by any other module, or by the same script's source evaluated
+// some other way (an in-process test harness compiles it with requires of its own, and is not the command line), it hands the
+// check back as it is, and that check, as any caller's, is handed a copy of its own — as every verify was before this host had a
+// copy-free path. It wraps once per process: a second call, even one that meets every condition, gets its check back as it is.
+// It reads require.main and not require(): the engine calls the port while that module's first turn is still running, and a
+// require() of a module still loading hands back its exports marked as a circular dependency, and the build route's edge check
+// allows no require of an entry script's loader state (require.cache).
 // This file lives in scripts/host, so its folder minus 'host' is scripts/ with the platform's own separator kept (no path built-in).
 const VERIFY_ENTRY = __dirname.slice(0, -'host'.length) + 'verify-model-app.js';
-const STOCK_VERIFY_DEPLOYMENT = (args, context) => {
+const STOCK_VERIFY_CHECKS = new WeakSet();
+let verifyCheckWrapped = false;
+function ownVerifyCheck(entry, check) {
   const main = require.main;
-  if (!main || main.filename !== VERIFY_ENTRY) throw new Error('the command line\'s own deployment check runs only in verify-model-app.js');
-  return main.exports.verifyDeployment(args, context);
-};
+  if (verifyCheckWrapped || typeof check !== 'function' || !main || entry !== main || main.loaded !== false || main.filename !== VERIFY_ENTRY) return check;
+  verifyCheckWrapped = true;
+  const stock = (args, context) => check(args, context);
+  STOCK_VERIFY_CHECKS.add(stock);
+  return stock;
+}
+// With no check at all, the verify host refuses: there is nothing it could verify with.
+const NO_VERIFY_CHECK = () => { throw new Error('the command line\'s own deployment check runs only in verify-model-app.js'); };
 
 // The port methods of `ports` that are this host's own stock implementations, which only read the spec they are handed, by
-// identity with the two fixed wrappers above, which this module alone makes and installs. Nothing this module exports adds to
+// identity with the fixed wrappers above, which this module alone makes (the command's check only through ownVerifyCheck). Nothing this module exports adds to
 // them: a function a caller hands in — whatever it is called, whatever it wraps — is never one of them, so it is handed a copy of
 // its own, as it always was. scripts/tests/spec-read-only.test.js runs the page-file check on deeply frozen specs, and pins that
 // a caller's writing delegate is handed a writable copy however it is passed in; the recorders run the command line's lint and
@@ -58,7 +74,7 @@ const STOCK_VERIFY_DEPLOYMENT = (args, context) => {
 function readOnlyPorts(ports) {
   const names = [];
   if (ports.files && ports.files.appSourceFileErrors === NODE_CAPABILITIES.files.appSourceFileErrors) names.push('files.appSourceFileErrors');
-  if (ports.environment && ports.environment.verifyDeployment === STOCK_VERIFY_DEPLOYMENT) names.push('environment.verifyDeployment');
+  if (ports.environment && STOCK_VERIFY_CHECKS.has(ports.environment.verifyDeployment)) names.push('environment.verifyDeployment');
   return names;
 }
 
@@ -254,13 +270,16 @@ function createNodeEngine(options, fill = null) {
 }
 
 /**
- * The command line's verify host (verify-model-app.js): createNodeEngine's, with this host's own deployment check as the
- * environment's verifyDeployment. A verifyDeployment the caller gives in `options.environment` takes its place, and is handed a
- * copy of its own as before.
+ * The command line's verify host (verify-model-app.js): createNodeEngine's, with `check` as the environment's verifyDeployment.
+ * verify-model-app.js hands the check ownVerifyCheck gave it: this host's own wrapper, which is handed the frozen snapshot without
+ * a copy, when it is the real command; its plain check, handed a copy of its own, when it is not. Any other function is installed
+ * as it is and is handed a copy of its own, as any caller's method is. With no function, a check that refuses. A verifyDeployment
+ * the caller gives in `options.environment` takes the place of either, and is handed a copy of its own as before.
  * @param {object} options as createNodeEngine's
+ * @param {Function} [check] the command's deployment check, as ownVerifyCheck handed it back
  */
-function createNodeVerifyEngine(options) {
-  return composeNodeEngine(options, null, { verifyDeployment: STOCK_VERIFY_DEPLOYMENT });
+function createNodeVerifyEngine(options, check) {
+  return composeNodeEngine(options, null, { verifyDeployment: typeof check === 'function' ? check : NO_VERIFY_CHECK });
 }
 
 function composeNodeEngine(options, fill, stockEnvironment) {
@@ -335,4 +354,4 @@ function rethrow(envelope) {
   throw failure;
 }
 
-module.exports = { createNodeEngine, createNodeVerifyEngine, encodeRequest, ENCODED_POSITIONS, rolloutFlags, rethrow, NODE_CAPABILITIES };
+module.exports = { createNodeEngine, createNodeVerifyEngine, ownVerifyCheck, encodeRequest, ENCODED_POSITIONS, rolloutFlags, rethrow, NODE_CAPABILITIES };
