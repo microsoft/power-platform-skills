@@ -680,7 +680,7 @@ function createAttemptSendObserver(env) {
   // Its own instance per observer, so an observer never reads another's scope. The build opens it around a push of the shared
   // SDK, so it follows that call's awaits (the host's receiptStore: scripts/host/ambient-context.js, the compatibility path); a run that sends
   // through its own view carries it on its requests (dashboardReceiptFacets), under this observer's own `self` mark.
-  // Precedence is strict (lib/run-scope-gates.js): a request that carries a scope is judged by its own receipt only (none:
+  // Precedence is strict (engine/context/run-scope-gates.js): a request that carries a scope is judged by its own receipt only (none:
   // counted on the windows as any request), and the ambient receipt decides only a request that carries no scope.
   const receipts = env.receiptStore();
   const self = Object.freeze({});
@@ -755,7 +755,7 @@ function createAttemptSendObserver(env) {
         const { scoped, value: scope, missing } = requestFacet(req, RECEIPT_FACET, open);
         const mutation = method !== 'GET' && method !== 'HEAD';
         // A scoped mutation inside a push that holds a receipt, through a view that carries none of its own, is refused unsent
-        // (lib/run-scope-gates.js `missing`); so is a scoped request that is the ambient receipt's exact create but not its own
+        // (engine/context/run-scope-gates.js `missing`); so is a scoped request that is the ambient receipt's exact create but not its own
         // receipt's: either would send a receipted create unrecorded. The ambient receipt only refuses here, it never grants.
         if (mutation && missing) return receiptRefused('it carries a run scope without the create receipt the push it runs in holds (RUN_SCOPE_MISSING)');
         if (mutation && scoped && scope && open && !open.view && method === 'POST' && receiptOwns(open, req) && !receiptOwns(scope, req)) {
@@ -812,7 +812,7 @@ function createAttemptSendObserver(env) {
      * The explicit form of withDashboardCreateReceipt, same arguments without the push: `facets` to build the run's view
      * with (engine/context/request-scope.js scopedClient), so its exact create is this receipt's as one sent inside
      * withDashboardCreateReceipt's `fn` is; and `end()`, called once the push through that view has returned or thrown
-     * (lib/run-scope-gates.js runScoped), which ends the receipt — a mutation sent later through the view is answered
+     * (engine/context/run-scope-gates.js runScoped), which ends the receipt — a mutation sent later through the view is answered
      * unsent — and throws the receipt store's error as withDashboardCreateReceipt does then.
      */
     dashboardReceiptFacets(receipt = {}, kind) {

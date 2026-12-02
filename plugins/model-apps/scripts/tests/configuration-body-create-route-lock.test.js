@@ -52,7 +52,7 @@ async function createsOf(spec, opted) {
   const h = await configHarness();
   const runs = [];
   const pushes = [];
-  // The push leaves through a view of the context's SDK (lib/run-scope-gates.js scopedView): the watch is on the SDK and on
+  // The push leaves through a view of the context's SDK (engine/context/run-scope-gates.js scopedView): the watch is on the SDK and on
   // each view of it, and `inScope` is the write scope that view's requests carry.
   const scopeOf = watchViews(h.sdk, (sdk) => {
     const real = sdk.pushArtifact;

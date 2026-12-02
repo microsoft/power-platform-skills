@@ -73,7 +73,7 @@ function nameOf(labels, instance) {
 }
 
 // The gates' scoped half: a request sent through a run's view carries that run's facet (engine/context/request-scope.js), and each
-// gate reads it through lib/run-scope-gates.js gateFacet or requestFacet, named by the facet. `carried` counts, per store, the reads
+// gate reads it through engine/context/run-scope-gates.js gateFacet or requestFacet, named by the facet. `carried` counts, per store, the reads
 // whose request carried a value of that gate's facet: a run that reached a gate over a view, not through its ambient store.
 const FACETS = {
   configurationWrite: 'configuration',

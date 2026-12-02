@@ -20,5 +20,16 @@
       "scripts/lib/managed/managed-feature-contract.js",
       "engine/managed/managed-feature-contract.js"
     ]
-  ]
+  ],
+  "splits": {
+    "scripts/lib/managed-feature-contract.js": [
+      "scripts/lib/managed/managed-feature-contract.js"
+    ],
+    "scripts/lib/workflow-effect-context.js": [
+      "scripts/lib/managed/workflow-effect-context.js"
+    ],
+    "scripts/lib/dashboard-create-answers.js": [
+      "scripts/lib/managed/dashboard-create-answers.js"
+    ]
+  }
 }

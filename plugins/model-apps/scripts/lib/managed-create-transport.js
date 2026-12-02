@@ -45,11 +45,11 @@ const HEX64 = /^[0-9a-f]{64}$/;
 const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_@.]{0,127}$/;
 // The create set in force. runWithManagedCreateSet opens it around an SDK operation of the shared SDK, so it follows that
 // call's awaits (scripts/host/ambient-context.js, the compatibility path); a run's own view carries it as its facet
-// (managedCreateSetFacets). Strict precedence (lib/run-scope-gates.js): a scoped request is judged by its own set only
+// (managedCreateSetFacets). Strict precedence (engine/context/run-scope-gates.js): a scoped request is judged by its own set only
 // (none: inert, as outside every set); the ambient set decides only a request that carries no scope.
 const als = new ambient.Store();
 // The set a request is judged in. A scoped mutation that names no set while it runs inside an ambient one is refused unsent
-// (lib/run-scope-gates.js `missing`): judged as outside every set it would leave unscreened by the set its operation runs.
+// (engine/context/run-scope-gates.js `missing`): judged as outside every set it would leave unscreened by the set its operation runs.
 const setOf = (carried, method) => {
   const { value, missing } = gateFacet(carried, CREATE_SET_FACET, als.getStore());
   const m = String(method || 'GET').toUpperCase();

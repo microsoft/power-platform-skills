@@ -1,7 +1,7 @@
 'use strict'; // @test area=gates layer=unit kind=behaviour
 // The seven library gates that kept a run's state in an AsyncLocalStorage of their own take their ambient store from
 // scripts/host/ambient-context.js (the command line's compatibility path) and read a run's own facet from its requests
-// (engine/context/request-scope.js), under lib/run-scope-gates.js:
+// (engine/context/request-scope.js), under engine/context/run-scope-gates.js:
 //   - two runs in one process, interleaved A, B, A, B with an await between each step, never read each other's scope;
 //   - strict precedence: a request that carries a scope is judged by that scope alone. A scope without the gate's facet, or
 //     with the facet null, is judged as one outside the facet — unless it runs inside an ambient run of that gate, where it
@@ -1199,7 +1199,7 @@ for (const realm of Object.keys(SDK_REALMS)) {
   });
 }
 
-// The view a managed publish sends through (lib/run-scope-gates.js scopedView, handed by publishManagedScope): over a
+// The view a managed publish sends through (engine/context/run-scope-gates.js scopedView, handed by publishManagedScope): over a
 // guarded SDK it is that SDK's child over a scoped transport, and it keeps the theme read guard's mark (it sends through
 // the same guarded client), so a theme operation handed it still accepts it — the view never bypasses the guard. Every SDK
 // derived from the view (its `withTransport` child, its solution-free client) keeps the view's facets, over a solution-bound SDK too.

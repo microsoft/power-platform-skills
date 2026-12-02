@@ -26,7 +26,7 @@
 // Node's hashing, tokens, byte decoding and URL parsing, and constructs and calls the ambient context itself — so the store
 // is still made and read by this file, at the moment of each request — for callers that still open one with
 // `runWithWorkflowEffect` (scripts/host/ambient-context.js, the compatibility path, until they send through a view built with
-// `workflowEffectFacets(effect)`). Precedence is strict (lib/run-scope-gates.js): a request that carries a scope is judged
+// `workflowEffectFacets(effect)`). Precedence is strict (engine/context/run-scope-gates.js): a request that carries a scope is judged
 // by that scope's context alone (none, when the scope names none: then as a write outside every context), and the ambient
 // context is read only for a request that carries no scope, exactly as before.
 

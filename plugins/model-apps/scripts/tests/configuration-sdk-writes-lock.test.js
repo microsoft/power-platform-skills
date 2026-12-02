@@ -66,7 +66,7 @@ test('today\'s SDK configuration writes (version, membership, a writerless port\
       }
       const handed = noted('sdk', h.sdk);
       const calls = [];
-      // The write leaves through a view of the context's SDK (lib/run-scope-gates.js scopedView): the watch is on the SDK and on
+      // The write leaves through a view of the context's SDK (engine/context/run-scope-gates.js scopedView): the watch is on the SDK and on
       // each view of it; the receiver is the SDK the step was handed or a view of it, and `inScope` is the write scope that
       // view's requests carry.
       const scopeOf = watchViews(h.sdk, (sdk) => {
@@ -102,7 +102,7 @@ const FRAMES_2 = ['membership.js#ensureSolutionComponent', 'configuration-artifa
 const FRAMES_3 = ['configuration-transport.js#withConfigurationWriteView', 'creates-passthrough.js#Object.run', 'configuration-artifacts.js#applyCreate', 'configuration-artifacts.js#applyConfiguration'];
 // Every property read on the context and on the SDK it was handed, from the write step's start to its end, in order: today's
 // route reads nothing more at the three sites (a planted extra read of `ctx.edits` or `ctx.sdk` there moves this). The write
-// makes the write scope's view of the handed SDK (lib/run-scope-gates.js scopedView: `withTransport`, read twice, and the
+// makes the write scope's view of the handed SDK (engine/context/run-scope-gates.js scopedView: `withTransport`, read twice, and the
 // theme-read guard it keeps), then reads the write's member on that view, not on the handed SDK.
 const VIEW = ['sdk.withTransport', 'sdk.withTransport', 'sdk.Symbol(model-apps.app-theme-read-guarded-sdk)'];
 const READS = {
