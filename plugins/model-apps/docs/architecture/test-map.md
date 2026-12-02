@@ -11,15 +11,15 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-551 stamped files; 488 older files carry no stamp yet.
+553 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
 | build | 107 | 27 | 8 | 9 | 18 | 169 |
-| cli | 3 | 12 | 4 | 1 | 0 | 20 |
+| cli | 3 | 12 | 5 | 1 | 0 | 21 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
-| engine-core | 48 | 10 | 4 | 1 | 7 | 70 |
+| engine-core | 49 | 10 | 4 | 1 | 7 | 71 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 18 | 2 | 1 | 2 | 9 | 32 |
 | genpage | 9 | 3 | 0 | 1 | 0 | 13 |
@@ -274,6 +274,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - guard
     - `scripts/tests/entry-export-shapes.test.js`
     - `scripts/tests/entry-help-lazy.test.js`
+    - `scripts/tests/solution-settings-footprint.test.js`
   - pin
     - `scripts/tests/entry-effect-order.test.js`
 - recorded
@@ -341,6 +342,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/result-schema.test.js`
     - `engine/tests/safe-errors.test.js`
     - `engine/tests/solution-provision.test.js`
+    - `engine/tests/solution-settings-bare-v8.test.js`
     - `engine/tests/staging-publish.test.js`
     - `engine/tests/support-sdk-errors.test.js`
     - `engine/tests/write-ops-bare-v8.test.js`
