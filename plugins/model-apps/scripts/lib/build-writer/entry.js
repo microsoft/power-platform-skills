@@ -43,6 +43,11 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // choice or any request, so a direct caller gets the same refusal as the CLI and a bad value is never read as absent.
   const commandStateSpecError = commandStateSpecHalt(spec);
   if (commandStateSpecError) throw commandStateSpecError;
+  // A host whose page readers say they have no parser (engine/ports/page-views.js `parser` false), with a page the pages phase cannot read
+  // without one: refused here, typed as the phase refuses it (pages-parser-unavailable), before the lease and before any request — not
+  // after earlier phases have sent and written. Loaded only for such a host, so the command line (whose reader has its parser) loads
+  // nothing it did not load before, in the order it did.
+  if (ports.pageViews.parser === false && may('pages')) require('../../../engine/build/writer/pages-create.js').refuseParserlessBuild(ports, spec, opts, opts.phases || PHASES);
   if (!opts.apply) return runSdkBuildAttempt(spec, opts, undefined, ops, bound, ports, invocation, defaults);
   return ports.leases.withBuild({ workspaceDir: ports.leases.workspaceOf(opts), appUniqueName: appUniqueName(spec), buildLease: opts.buildLease, warn: opts.warn }, (buildLease) => {
     // #807: the configuration create receipt guard at the engine's own entry, under the lease and before the attempt sends anything, so a

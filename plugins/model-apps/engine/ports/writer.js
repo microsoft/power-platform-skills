@@ -15,7 +15,9 @@
 //                entity-provision.js provisionDataModel): a plain wait with no cancel, its own clock reading and its own jitter draws — not
 //                clock and entropy, whose sleep is cancellable and whose draws are another stream (scripts/lib/sdk-build.js says why)
 //   leases       { workspaceOf, withBuild, acquirePages, isBuildActive }   the build's locks
-//   pageViews    { guessedPageViews(src, options?) }             engine/ports/page-views.js: what a page's source names as views
+//   pageViews    { guessedPageViews(src, options?) }             engine/ports/page-views.js: what a page's source names as views; its plain
+//                `parser` marker, when a boolean, is kept on what is taken (takeWriterPorts), so the writer's entry can refuse a reader
+//                with no parser before its first request
 //   makerSdk     { load() }                                      the maker SDK module (createMakerSdk, createNodeWorkspaceStorage, SdkError,
 //                …), loaded when load() is CALLED and not before: a build that never asks loads no SDK bundle (creates-port.test.js)
 //   scratch      { make(prefix), remove(dir) }                   a throwaway folder for a run that keeps nothing (the Node host's
@@ -98,7 +100,31 @@ const WRITER_INVOCATION = Object.freeze({
  * @returns {Readonly<object>} what was read: the WriterPorts shape, each method bound to its port; the writer uses only this
  */
 function takeWriterPorts(where, ports) {
-  return takePorts(where, ports, WRITER_PORTS);
+  if (ports === null || (typeof ports !== 'object' && typeof ports !== 'function')) return takePorts(where, ports, WRITER_PORTS);
+  // The page readers' `parser` marker (engine/ports/page-views.js) is a plain value, not a method, so takePorts leaves it behind — and the
+  // writer's entry, handed only what was taken, could not see a reader with no parser before its first request. So the port set is read
+  // through a stand-in that reads each port from the host's set exactly as takePorts would (once, in the same order, a throw counting as
+  // absent), keeping the page readers' object it was answered; its marker is read from that object once, after the take, and kept on the
+  // taken readers only when it is a boolean (a getter that throws, or any other value, is unknown, and nothing is kept). A set taken
+  // before (entry-pair's first take, handed the body) carries it on, so every later take sees the host's marker.
+  let readers;
+  const heads = [...new Set(Object.keys(WRITER_PORTS).map((name) => name.split('.')[0]))];
+  const through = Object.create(null);
+  for (const head of heads) {
+    Object.defineProperty(through, head, {
+      get: head === 'pageViews' ? () => (readers = ports[head]) : () => ports[head],
+      enumerable: true,
+    });
+  }
+  const taken = takePorts(where, through, WRITER_PORTS);
+  let parser;
+  try {
+    parser = readers.parser;
+  } catch {
+    parser = undefined;
+  }
+  if (typeof parser !== 'boolean') return taken;
+  return Object.freeze({ ...taken, pageViews: Object.freeze({ ...taken.pageViews, parser }) });
 }
 
 /**

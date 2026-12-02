@@ -58,9 +58,35 @@ const STAND_IN_PAGE_ID = '00000000-0000-0000-0000-000000000000';
 // to report as it always has. With a reader that has its parser (the plugin's command line), nothing here throws and nothing is sent; the
 // reader keeps what it parsed, so the scan does not parse a source twice.
 function refuseParserlessReader(pagesRun) {
-  const readers = { pageViews: takePageReader(pagesRun) };
-  const { spec, opts } = pagesRun;
-  const { files } = pagesRun.callInputs.ports;
+  const unread = pageNeedingParser(takePageReader(pagesRun), pagesRun.callInputs.ports.files, pagesRun.spec, pagesRun.opts);
+  if (unread) throw parserlessHalt(unread, 'nothing in the pages phase was written');
+}
+
+// The same refusal at the writer's entry (lib/build-writer/entry.js runSdkBuild), before the build lease and before ANY request of the
+// build: earlier phases send, and five of them write, before the pages phase is reached. Only an apply whose phases include the pages
+// phase is asked, and only when the host's page readers say they have no parser (engine/ports/page-views.js `parser` exactly false, carried
+// on the taken ports by engine/ports/writer.js takeWriterPorts): a reader that has its parser, or says nothing, is left to the phase as
+// before. Every page the phase would read is read and asked here as the phase will ask it (the `files` port only reads, so no earlier
+// phase can change what it reads), so a source the reader can read without a parser is not refused — the build completes as it did. A
+// spec this cannot walk (it is not yet validated here) is left to the build to refuse as it always has.
+function refuseParserlessBuild(ports, spec, opts, phases) {
+  if (!opts.apply || !phases.includes('pages') || ports.pageViews.parser !== false) return;
+  let unread;
+  try {
+    unread = pageNeedingParser(ports.pageViews, ports.files, spec, opts);
+  } catch {
+    return;
+  }
+  if (unread) throw parserlessHalt(unread, 'nothing of the build was sent or written');
+}
+
+function parserlessHalt({ p, e }, written) {
+  return new BuildHalt(`page "${p.name}" cannot be read for certain on this host: its source holds a construct only the TypeScript parser settles, and the page reader the host handed the build has no parser (${e.message}) — ${written}; build it where the page reader has a TypeScript parser (the plugin's command line does)`, { phase: 'pages', code: 'pages-parser-unavailable', recoverable: false, retry: RETRY.NEVER });
+}
+
+// The first page `pageViews` cannot read without its parser, as { p, e } (e: the reader's PAGE_PARSER_UNAVAILABLE error), or undefined.
+function pageNeedingParser(pageViews, files, spec, opts) {
+  const readers = { pageViews };
   const read = [];
   for (const p of spec.pages || []) {
     const src = normalizePageSource(p);
@@ -77,9 +103,10 @@ function refuseParserlessReader(pagesRun) {
       if ((p.navigatesTo || []).length) resolvePageRefs(new Map([[p.key || p.name, { code }]]), standIns, readers);
     } catch (e) {
       if (!e || e.code !== 'PAGE_PARSER_UNAVAILABLE') continue;
-      throw new BuildHalt(`page "${p.name}" cannot be read for certain on this host: its source holds a construct only the TypeScript parser settles, and the page reader the host handed the build has no parser (${e.message}) — nothing in the pages phase was written; build it where the page reader has a TypeScript parser (the plugin's command line does)`, { phase: 'pages', code: 'pages-parser-unavailable', recoverable: false, retry: RETRY.NEVER });
+      return { p, e };
     }
   }
+  return undefined;
 }
 
 // `pagesRun` is the pages phase's one shared state object (pagesPhase in pages.js): what this reads from it was set before the call, and what a later part needs
@@ -296,4 +323,4 @@ function setupPageCreation(pagesRun) {
       pagesRun.madeUnchecked = madeUnchecked;
 }
 
-module.exports = { setupPageCreation, takePageReader, refuseParserlessReader };
+module.exports = { setupPageCreation, takePageReader, refuseParserlessReader, refuseParserlessBuild };
