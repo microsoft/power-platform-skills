@@ -22,7 +22,7 @@ const { formsPhase } = require('../../../engine/build/writer/forms.js');
 // this file moves to the engine, this line moves to lib/sdk-build.js.
 require('../form-layout-reconcile.js');
 const { businessRulesPhase } = require('../../../engine/build/writer/business-rules.js');
-const { businessProcessFlowsPhase } = require('./business-process-flows.js');
+const { businessProcessFlowsPhase } = require('../../../engine/build/writer/business-process-flows.js');
 const { commandsPhase } = require('../../../engine/build/writer/commands.js');
 const { dashboardsPhase } = require('./dashboards.js');
 const { appShellPhase } = require('../../../engine/build/writer/app-shell.js');

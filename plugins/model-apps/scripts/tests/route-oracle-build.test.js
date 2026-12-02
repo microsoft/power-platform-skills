@@ -554,7 +554,7 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   assert.throws(() => proveMarker({ ...retry, scenario: 'build/cold-representative' }), /0 stderr writes hold/);
   assert.throws(() => proveMarker({ ...marker('workflow.undeclared.pending-stop'), producer: 'engine/build/writer/business-rules.js:408', code: /runner\.skip\('business-rules'/ }), /does not print/);
   assert.throws(() => proveMarker({ ...marker('workflow.legacy.fenced-skip'), scenario: 'build/workflow-rule-undeclared-pending' }), /0 stderr writes hold/);
-  assert.throws(() => proveMarker({ ...marker('workflow.legacy.fenced-skip'), producer: 'scripts/lib/build-writer/business-process-flows.js:257', code: /runner\.skip\('business-process-flows'/ }), /does not print/);
+  assert.throws(() => proveMarker({ ...marker('workflow.legacy.fenced-skip'), producer: 'engine/build/writer/business-process-flows.js:257', code: /runner\.skip\('business-process-flows'/ }), /does not print/);
 });
 
 // A page-only app through the build's real entry, three runs over one organisation: the cold build takes the page-first route (the
@@ -614,7 +614,7 @@ test('the producers no command reaches stay unreachable — a unit that turns wo
   assert.equal(lines(/workflowConditionalEdits\s*(:\s*true|=[^=])/).length, 0, 'nothing turns the switch on');
   const callers = lines(/await settleDeclared(Rule|Bpf)\(\{/);
   // The two callers are the build writer's rules and flows phases (lib/build-writer/), each read in its own file.
-  assert.deepEqual(callers.map((l) => l.at.replace(/:\d+$/, '')), ['scripts/lib/build-writer/business-process-flows.js', 'engine/build/writer/business-rules.js']);
+  assert.deepEqual(callers.map((l) => l.at.replace(/:\d+$/, '')), ['engine/build/writer/business-process-flows.js', 'engine/build/writer/business-rules.js']);
   for (const c of callers) {
     const build = sourceOf(c.at.split(':')[0]).split(/\r?\n/);
     const at = Number(c.at.split(':')[1]);

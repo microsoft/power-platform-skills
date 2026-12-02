@@ -50,7 +50,7 @@ const { businessRuleDef } = require('../../engine/build/writer/business-rules.js
 // makes its settlement over the process's one managed feature contract when it loads, so the command still makes each here, as the
 // writer loads, before any request; the parts are handed them (nodeWriterDefaults below).
 require('./dashboard-recovery-workspace.js');
-const { applyBpfStages, inspectBpfStages } = require('./build-writer/business-process-flows.js');
+const { applyBpfStages, inspectBpfStages } = require('../../engine/build/writer/business-process-flows.js');
 const { COMMAND_DEFAULT_PARAMETERS, commandDef } = require('../../engine/build/writer/commands.js');
 const { dashboardComponent, dashboardTileOpts } = require('./build-writer/dashboards.js');
 require('./dashboard-plain-publication.js');
