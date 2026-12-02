@@ -210,3 +210,34 @@ test('with no parser, the pages phase reads the page sources the entry checked, 
   const BareBytes = vm.runInContext('Uint8Array', realm.context);
   assert.equal(await heldThrough(realm.exports.part, realm.exports.writer, realm.exports.views, (b) => BareBytes.from(b)), node);
 });
+
+// The build owns the bytes it checked: a host whose files port answers a buffer it reuses (here: one buffer per file, written over in place
+// at the lease, as a pooled reader would) cannot change what the pages phase deploys after the check. The bytes held are a copy of the
+// read, of the same kind (a Buffer stays a Buffer on Node), made before they are decoded, so the check and the deploy see one text.
+async function ownedThrough(part, writer, views, bytesOf, isKind) {
+  const memory = createMemoryWriterPorts({ root: '/memory' });
+  memory.state.ports.files.mkdirp('/memory/app');
+  for (const [name, text] of Object.entries(NEEDS_NONE)) memory.state.ports.files.writeAtomic(`/memory/app/${name}`, text);
+  const buffers = new Map();
+  const readBytes = (p) => { if (!buffers.has(p)) buffers.set(p, bytesOf(memory.ports.files.readBytes(p))); return buffers.get(p); };
+  const taken = writer.takeWriterPorts('runSdkBuild', { ...memory.ports, files: { ...memory.ports.files, readBytes }, pageViews: views.createPageViews() });
+  const held = part.refuseParserlessBuild(taken, { schemaVersion: 2, app: { name: 'Contoso' }, pages: TWO_PAGES }, { apply: true, appDir: '/memory/app' }, ['pages']);
+  const reused = buffers.get('/memory/app/overview.tsx');
+  const at = new TextDecoder().decode(reused).indexOf('Overview');
+  new TextEncoder().encodeInto('Tampered', reused.subarray(at));
+  const deployed = held.files.readBytes('/memory/app/overview.tsx');
+  return JSON.stringify({
+    hostBufferNow: new TextDecoder().decode(reused) === NEEDS_NONE['overview.tsx'].replace('Overview', 'Tampered'),
+    deployed: new TextDecoder().decode(deployed) === NEEDS_NONE['overview.tsx'],
+    sameKind: isKind(deployed),
+    sameEveryRead: held.files.readBytes('/memory/app/overview.tsx') === deployed,
+  });
+}
+
+test('with no parser, a host that reuses its read buffer after the check cannot change the page deployed, on Node and in bare V8', async () => {
+  const node = await ownedThrough(require('../../engine/build/writer/pages-create.js'), { takeWriterPorts }, { createPageViews }, (b) => Buffer.from(b), Buffer.isBuffer);
+  assert.deepStrictEqual(JSON.parse(node), { hostBufferNow: true, deployed: true, sameKind: true, sameEveryRead: true });
+  const realm = loadBare({ writer: 'ports/writer.js', part: 'build/writer/pages-create.js', views: 'features/pages/typescript-views.js' });
+  const BareBytes = vm.runInContext('Uint8Array', realm.context);
+  assert.equal(await ownedThrough(realm.exports.part, realm.exports.writer, realm.exports.views, (b) => BareBytes.from(b), (b) => b instanceof BareBytes), node);
+});

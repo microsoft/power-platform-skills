@@ -78,7 +78,7 @@ const WRITER_DID_NOTHING = 'the build\'s writer has sent nothing and written not
 //   - a source this cannot read or decode is refused here, typed and named with its read error, since a source never checked cannot be
 //     known to build (the phase would meet the parser it lacks after earlier phases wrote);
 //   - what is answered is the ports the attempt then runs on, whose `files.readBytes` answers, for each source checked here, the very
-//     bytes checked — held for this attempt, so the pages phase scans, hashes and deploys what was checked, and its own late refusal
+//     bytes checked — the build's own copy, held for this attempt, so the pages phase scans, hashes and deploys what was checked, and its own late refusal
 //     (refuseParserlessReader) meets the same text. Any other file reads through as before.
 // The command line's reader has its parser, so it never comes here: its reads, their moments and their count are unchanged.
 function refuseParserlessBuild(ports, spec, opts, phases) {
@@ -125,6 +125,7 @@ function pageNeedingParser(pageViews, files, spec, opts, held) {
     try {
       file = files.appSource(opts.appDir, src.codeFile);
       bytes = files.readBytes(file);
+      if (held !== undefined) bytes = ownCopy(bytes);
     } catch (e) {
       if (held === undefined) continue;
       return { p, file: file === undefined ? src.codeFile : file, stage: 'read', unreadable: e };
@@ -148,6 +149,15 @@ function pageNeedingParser(pageViews, files, spec, opts, held) {
     }
   }
   return undefined;
+}
+
+// The entry's own copy of a source it read, made before the copy is decoded, so the text checked is the text deployed even when the host's
+// files port answers a buffer it reuses or writes over later (a pooled reader). A typed array is copied as its own kind:
+// %TypedArray%.prototype.slice makes its result with the receiver's species, so a Node Buffer stays a Buffer (a fresh one, not a view, as
+// Buffer#slice would be) and a bare realm's Uint8Array stays one. An Array is copied; a string cannot change.
+function ownCopy(bytes) {
+  if (ArrayBuffer.isView(bytes) && !(bytes instanceof DataView)) return Uint8Array.prototype.slice.call(bytes);
+  return Array.isArray(bytes) ? bytes.slice() : bytes;
 }
 
 // `pagesRun` is the pages phase's one shared state object (pagesPhase in pages.js): what this reads from it was set before the call, and what a later part needs
