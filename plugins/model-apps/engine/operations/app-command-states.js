@@ -14,7 +14,7 @@ const { R } = require('../contract/result-schema.js');
 const { BARS } = require('../contract/command-state-contract.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { createCommandStateTransport } = lazyFunctions(() => require('../features/commands/command-state-transport.js'));
 const { listCommands } = lazyFunctions(() => require('../features/commands/command-list.js'));
-const { TABLE_NAME } = require('../managed/app-components.js');
+const { TABLE_NAME } = require('../contract/table-types.js');
 
 module.exports = {
   id: 'app.commandStates',

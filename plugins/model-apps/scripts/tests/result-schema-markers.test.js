@@ -29,6 +29,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { securedApp, recordDownload, hostAnswering, runInNode } = require('./helpers/app-read-replay.js');
 const { recordPlan, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
 const { teardownOpCase } = require('../../engine/tests/helpers/teardown-op-vectors.js');
+const { settingsWorld } = require('../../engine/tests/helpers/solution-settings-vectors.js');
 const { createSafeProjector } = require('../../engine/safe-envelope.js');
 
 const MARK = 'zqdiag';
@@ -343,6 +344,37 @@ function cases() {
       },
       planted: () => true,
     },
+    // solution.settings, through the engine over its two ports held in memory (engine/tests/helpers/solution-settings-vectors.js),
+    // every text the environment says marked: the SDK's warning that a staged copy stayed, and the refusal that sent an import to pac.
+    {
+      op: 'solution.settings',
+      label: "a template whose staged copy stayed, the SDK's words marked",
+      sources: ['warnings'],
+      run: (diagnostics) => {
+        const { input, ports } = settingsWorld('template-warned', mark);
+        return createEngine(ports, { profile: 'local', capabilities: [...CAPABILITIES], ...(diagnostics ? { diagnostics } : {}), services })
+          .run({ op: 'solution.settings', input });
+      },
+      planted: () => true,
+    },
+    {
+      op: 'solution.settings',
+      label: 'an import after a fallback to pac, the refusal marked',
+      sources: ['fallback'],
+      run: (diagnostics) => {
+        const { input, ports } = settingsWorld('import-pac', mark);
+        return createEngine(ports, { profile: 'local', capabilities: [...CAPABILITIES], ...(diagnostics ? { diagnostics } : {}), services })
+          .run({ op: 'solution.settings', input });
+      },
+      planted: () => true,
+    },
+    // Its other fields are values the run computes (a route, a count, a job id it made, what was applied, a resend's status and wait)
+    // or the path it was given: a fixture of the answer's shape plants each.
+    projectedCase('solution.settings', ['source', 'out', 'environmentVariables', 'connectionReferences', 'importJobId', 'applied', 'importAttempts', 'importRefusals'], {
+      source: mark('source'), out: mark('out'), environmentVariables: mark('variables'), connectionReferences: mark('references'),
+      importJobId: mark('job'), applied: { environmentVariables: [mark('variable')] }, importAttempts: mark('attempts'),
+      importRefusals: [{ importJobId: mark('refused job'), status: 429, code: mark('code'), waitedMs: 1000 }],
+    }),
     // The read operations, through the engine's own features over in-memory ports in the shapes the command line's bindings answer
     // (helpers/read-op-ports.js), every text the environment or the maker's files say marked.
     readCase('ai.preflight', 'a gate off, its environment value indeterminate', ['features[].setting', 'features[].effectiveValue', 'adminActions'], READ.aiPreflight),

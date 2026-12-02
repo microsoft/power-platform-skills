@@ -22,18 +22,19 @@
 // Progress lines the command line printed beside its warnings (a display name resolved) go through `warn` too.
 
 const { R } = require('../contract/result-schema.js');
-const { normalizeLanguageCode, validateAppSpec } = require('../contract/app-spec.js');
-const { priorSnapshotReaders, priorPinnedLanguageCode, reportWithheld, PRIOR_SPEC_PATH } = require('../read/prior-snapshot.js');
-const { preserveAuthoredLanguageCodeFrom } = require('../read/prior-spec.js');
-const { lazyFunctions } = require('../support/lazy-functions.js'); const { readNavigationLanguage, navigationLanguageRefusal } = lazyFunctions(() => require('../read/navigation-language.js'));
+const { PRIOR_SPEC_PATH } = require('../contract/prior-spec-path.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { normalizeLanguageCode, validateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
+const { priorSnapshotReaders, priorPinnedLanguageCode, reportWithheld } = lazyFunctions(() => require('../read/prior-snapshot.js'));
+const { preserveAuthoredLanguageCodeFrom } = lazyFunctions(() => require('../read/prior-spec.js'));
+const { readNavigationLanguage, navigationLanguageRefusal } = lazyFunctions(() => require('../read/navigation-language.js'));
 const { resolveAppId, displayNameResolved } = lazyFunctions(() => require('../read/app-identity.js'));
 const { genpageReadView } = lazyFunctions(() => require('../read/genpage-view.js'));
 const { readModelApp } = lazyFunctions(() => require('../read/model-app.js'));
 const { stagingPageSink } = lazyFunctions(() => require('../read/page-tree.js'));
-const { failureOutcome } = require('../read/staging-publish.js');
+const { failureOutcome } = lazyFunctions(() => require('../read/staging-publish.js'));
 const { notRoundTrippedReport, notRoundTrippedWarning } = lazyFunctions(() => require('../read/omissions-report.js'));
 const { subtractRestored } = lazyFunctions(() => require('../contract/managed-restore-report.js'));
-const { encodeUtf8 } = require('../support/utf8.js');
+const { encodeUtf8 } = lazyFunctions(() => require('../support/utf8.js'));
 
 const PUBLICATION_STATES = Object.freeze(['none', 'partial', 'published', 'unknown']);
 const BASELINE_STATES = Object.freeze(['written', 'not-written']);

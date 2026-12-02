@@ -1113,8 +1113,8 @@
       "note": "Passes --spec, --workspace, --apply and --allow-destructive to the scripts it runs; they are not its own."
     },
     "solution-settings.js": {
-      "servedBy": ["script:solution-settings.js"],
-      "profile": [],
+      "servedBy": ["op:solution.settings", "script:solution-settings.js"],
+      "profile": ["operations.solution.settings"],
       "commands": {
         "import": ["env", "package", "settings"],
         "template": ["env", "solution", "package", "out", "force"]

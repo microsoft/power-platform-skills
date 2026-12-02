@@ -13,8 +13,8 @@
 
 const { R } = require('../contract/result-schema.js');
 const { APP_ACCESS_STATES } = require('../contract/result-registries.js');
-const { migrateAppSpec, validateAppSpec } = require('../contract/app-spec.js');
-const { lazyFunctions } = require('../support/lazy-functions.js'); const { renderAppPreview } = lazyFunctions(() => require('../features/app/preview.js'));
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { migrateAppSpec, validateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
+const { renderAppPreview } = lazyFunctions(() => require('../features/app/preview.js'));
 const { renderForms } = lazyFunctions(() => require('../features/forms/preview.js'));
 const { renderAppSpecDoc } = lazyFunctions(() => require('../features/app/spec-doc.js'));
 const { designGaps } = lazyFunctions(() => require('../features/app/design-gaps.js'));
