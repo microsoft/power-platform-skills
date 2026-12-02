@@ -15,7 +15,7 @@
 // the cause, kept under 'full' only, so the command line prints what it always printed).
 const { R } = require('../contract/result-schema.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { planAppPromotion } = lazyFunctions(() => require('../read/promotion-plan.js'));
-const { publicError } = require('../support/readonly-operations.js');
+const { publicError } = lazyFunctions(() => require('../support/readonly-operations.js'));
 
 const INPUT_INVALID = 'PROMOTION_PLAN_INPUT_INVALID';
 

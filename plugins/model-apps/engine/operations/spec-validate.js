@@ -4,7 +4,8 @@
 
 const { R } = require('../contract/result-schema.js');
 // The strictness profiles are the contract's own frozen list, offered here as it is: one source, never a copy kept equal.
-const { migrateAppSpec, validateAppSpec, VALIDATION_PROFILES } = require('../contract/app-spec.js');
+const { VALIDATION_PROFILES } = require('../contract/app-spec-data.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { migrateAppSpec, validateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
 
 module.exports = {
   id: 'spec.validate',

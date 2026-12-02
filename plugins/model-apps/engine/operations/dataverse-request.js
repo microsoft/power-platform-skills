@@ -35,7 +35,8 @@
 // The URL is read with the host's URL parser (the `url` engine service): the engine has none of its own and hand-rolls none.
 const { R } = require('../contract/result-schema.js');
 const { dataverseOrigin, requireDataverseOrigin } = require('../contract/dataverse-origin.js');
-const { TOKEN_MARKER, MIN_SCRUBBED_TOKEN_LENGTH, scrub } = require('../support/token-scrub.js');
+// Required at the first scrub, not when the engine is created: only a run scrubs.
+const tokenScrub = () => require('../support/token-scrub.js');
 
 // Every path must stay under this root (it is the version the command line has always sent).
 const WEB_API_ROOT = '/api/data/v9.2/';
@@ -159,7 +160,7 @@ function utf8Length(text) {
 }
 
 // A text with every JWT-shaped part and every token the run obtained taken out.
-const scrubText = (text, secrets) => secrets.reduce((out, secret) => scrub(out, secret), text.replace(JWT_SHAPE, TOKEN_MARKER));
+const scrubText = (text, secrets) => secrets.reduce((out, secret) => tokenScrub().scrub(out, secret), text.replace(JWT_SHAPE, tokenScrub().TOKEN_MARKER));
 
 // Every JWT-shaped text and obtained token in a value taken out, keys included; everything else as it is. A value nested deeper
 // than an answer is, is replaced rather than walked.
@@ -179,7 +180,7 @@ function withoutSecrets(value, secrets, depth = 0) {
 // message, stack and cause are not enumerable — down its chain of causes. Read by descriptor, so no getter of the thrower's runs;
 // a value that cannot be read, or is nested deeper than MAX_THROWN_DEPTH, is treated as holding one (fail closed).
 function holdsSecret(value, secrets, depth = 0, seen = []) {
-  if (typeof value === 'string') return HAS_JWT.test(value) || secrets.some((secret) => scrub(value, secret) !== value);
+  if (typeof value === 'string') return HAS_JWT.test(value) || secrets.some((secret) => tokenScrub().scrub(value, secret) !== value);
   if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return false;
   if (seen.includes(value)) return false;
   if (depth >= MAX_THROWN_DEPTH) return true;
@@ -271,7 +272,7 @@ module.exports = {
     // no access token, and taking it out would blank every place its few letters appear.
     const secrets = [];
     const noted = (token) => {
-      if (typeof token === 'string' && token.length >= MIN_SCRUBBED_TOKEN_LENGTH && !secrets.includes(token)) secrets.push(token);
+      if (typeof token === 'string' && token.length >= tokenScrub().MIN_SCRUBBED_TOKEN_LENGTH && !secrets.includes(token)) secrets.push(token);
       return token;
     };
     const runTokens = tokens ? Object.freeze({

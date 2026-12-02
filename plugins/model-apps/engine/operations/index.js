@@ -34,34 +34,51 @@ const OPERATIONS = Object.freeze([
 // What each operation needs only to run (the requires its file makes inside a function), loaded by registry.js loadImplementation
 // before the operation's first run.
 const IMPLEMENTATIONS = Object.freeze({
-  'spec.validate': () => {},
+  'spec.validate': () => {
+    require('../contract/app-spec.js');
+  },
   'spec.lint': () => {
     require('../features/app/lint-report.js');
+    require('../contract/app-spec.js');
   },
   'spec.render': () => {
+    require('../contract/app-spec.js');
     require('../features/app/preview.js');
     require('../features/forms/preview.js');
     require('../features/app/spec-doc.js');
     require('../features/app/design-gaps.js');
   },
-  'app.plan': () => {},
-  'app.verify': () => {},
+  'app.plan': () => {
+    require('../contract/app-spec.js');
+  },
+  'app.verify': () => {
+    require('../contract/app-spec.js');
+  },
   'app.read': () => {
+    require('../contract/app-spec.js');
+    require('../read/prior-snapshot.js');
+    require('../read/prior-spec.js');
     require('../read/navigation-language.js');
     require('../read/app-identity.js');
     require('../read/genpage-view.js');
     require('../read/model-app.js');
     require('../read/page-tree.js');
+    require('../read/staging-publish.js');
     require('../read/omissions-report.js');
     require('../contract/managed-restore-report.js');
+    require('../support/utf8.js');
   },
   'app.teardown.plan': () => {
+    require('../contract/app-spec.js');
+    require('../contract/configuration-artifacts.js');
     require('../contract/field-security-notes.js');
     require('../teardown/page-readers.js');
     require('../teardown/preview.js');
     require('../teardown/run-guard.js');
   },
   'app.teardown': () => {
+    require('../contract/app-spec.js');
+    require('../contract/configuration-artifacts.js');
     require('../contract/field-security-notes.js');
     require('../features/app/op-diff.js');
     require('../teardown/apply.js');
@@ -107,6 +124,8 @@ const IMPLEMENTATIONS = Object.freeze({
     require('../read/solution-inventory.js');
   },
   'spec.writeDoc': () => {
+    require('../contract/app-spec.js');
+    require('../support/utf8.js');
     require('../features/app/preview.js');
     require('../features/forms/preview.js');
     require('../features/app/spec-doc.js');
@@ -114,11 +133,14 @@ const IMPLEMENTATIONS = Object.freeze({
   },
   'promotion.plan': () => {
     require('../read/promotion-plan.js');
+    require('../support/readonly-operations.js');
   },
   'solution.addPage': () => {
     require('../features/pages/solution.js');
   },
-  'dataverse.request': () => {},
+  'dataverse.request': () => {
+    require('../support/token-scrub.js');
+  },
   'solution.settings': () => {
     require('../features/solution/settings-run.js');
   },

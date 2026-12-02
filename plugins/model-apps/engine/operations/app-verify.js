@@ -8,7 +8,7 @@
 
 const { R } = require('../contract/result-schema.js');
 const { VERIFY_CHECK_KINDS, ENVIRONMENT_NAMED_CHECK_KINDS } = require('../contract/result-registries.js');
-const { migrateAppSpec, validateAppSpec } = require('../contract/app-spec.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { migrateAppSpec, validateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
 const { portReadsOnly } = require('../support/local-inputs.js');
 
 // The deploy profile, so a malformed spec is a structured refusal rather than a later throw when the reads dereference

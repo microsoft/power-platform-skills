@@ -75,10 +75,8 @@ const { STORAGE_PURPOSES } = require('./storage.js');
 const { STAGING_PURPOSES, STAGING_LIMITS } = require('./staging.js');
 const { COORDINATION, LEASE_FAMILIES, FAMILY_WRITES, UNGUARDED_KINDS, RECORD_NAMESPACE } = require('./records.js');
 
-// The capabilities a need or an offer can name. `staging` is the local sink app.read writes into under `local` (staging.js).
-const CAPABILITY_NAMES = Object.freeze([
-  'sources', 'sdk', 'http', 'credentials', 'clock', 'entropy', 'storage', 'records', 'compiler', 'authority', 'staging',
-]);
+// The capabilities a need or an offer can name (support/capability-names.js, data an engine reads when it is built).
+const { CAPABILITY_NAMES } = require('../support/capability-names.js');
 
 // The audience every target operation talks to.
 const TARGET_AUDIENCE = 'dataverse';
