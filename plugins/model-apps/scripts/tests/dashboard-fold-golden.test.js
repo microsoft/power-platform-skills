@@ -90,3 +90,20 @@ test('the engine\'s UTF-8 count is Buffer.byteLength\'s for every text the compl
     assert.strictEqual(utf8ByteLength(text), Buffer.byteLength(text, 'utf8'), JSON.stringify(text));
   }
 });
+
+// Each library path is a binding over its engine module: a member that holds no state is the engine module's own function, so a
+// caller of either path (a writer part that moves into the engine included) gets the same one.
+test('the library dashboard bindings hand on the engine modules\' stateless members as they are', () => {
+  const pairs = {
+    'dashboard-recovery-workspace.js': ['readRetainedCopy', 'boundRunner', 'permitFacet', 'declaredScope', 'publisherOf', 'unsentCopyMessage', 'unknownWriteMessage', 'unknownWrite', 'unknownWriteStop'],
+    'dashboard-plain-publication.js': ['recoverRecordedDashboard', 'readSavedSystemForm', 'classifyCreateAnswer'],
+    'dashboard-reconcile.js': ['KIND', 'OWNED_PARAMS', 'PROOF_SCHEMA', 'TILE_KIND', 'canonicalDeclaration', 'committedDeclaration', 'committedProjectionInput', 'dashboardKey',
+      'isDeclaredDashboard', 'layoutOf', 'liveTile', 'preservationMatches', 'projectDashboard', 'seedInPlace', 'validateDeclaredDashboard'],
+    'dashboard-create-reopen.js': ['provenRefusedCreate', 'rateLimitedWords', 'reopenedDraft'],
+  };
+  for (const [file, names] of Object.entries(pairs)) {
+    const lib = require(path.join(__dirname, '..', 'lib', file));
+    const engine = require(path.join(__dirname, '..', '..', 'engine', 'features', 'dashboards', file));
+    for (const name of names) assert.ok(engine[name] !== undefined && lib[name] === engine[name], `${file} ${name}`);
+  }
+});

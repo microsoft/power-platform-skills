@@ -352,4 +352,6 @@ function createDashboardRecoveryWorkspace(ports) {
     createWiring, retainedAdoption, unsentCopyMessage, requestRetainedDigest, requireRetainedPresent, unknownWriteMessage, unknownWrite, unknownWriteStop });
 }
 
-module.exports = { createDashboardRecoveryWorkspace };
+// The members that hold no state are the module's own as well, so a caller that needs only them requires no instance.
+module.exports = { createDashboardRecoveryWorkspace, readRetainedCopy: localCopy, boundRunner, permitFacet, declaredScope, publisherOf, unsentCopyMessage, unknownWriteMessage,
+  unknownWrite, unknownWriteStop };
