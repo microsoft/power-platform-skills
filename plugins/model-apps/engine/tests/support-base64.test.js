@@ -120,6 +120,53 @@ test('a decode is handed text and an encode is handed bytes, or the call is refu
   assert.equal(out.buffer.byteLength, out.length);
 });
 
+// The arrays one decode allocates (a view over an existing buffer is not counted), counted by putting a counting constructor where base64.js finds Uint8Array at the call (it names the
+// global at each `new`). Canonical text (padded or not, every length) is allocated once at its exact size: a web resource's published
+// content is decoded this way while its spec bytes are alive, so an upper-bound array and its copy were one resource-sized array too
+// many. Text the decoder reads leniently (a skipped character, an '=' before the end) still makes the upper bound and its exact copy.
+function decodeCounted(decode, text) {
+  const made = [];
+  const Real = globalThis.Uint8Array;
+  globalThis.Uint8Array = new Proxy(Real, { construct(target, args, newTarget) {
+    const array = Reflect.construct(target, args, newTarget === globalThis.Uint8Array ? target : newTarget);
+    if (typeof args[0] === 'number') made.push(array.length); // a new ArrayBuffer; a view over an existing one allocates none
+    return array;
+  } });
+  try {
+    return { bytes: decode(text), made };
+  } finally {
+    globalThis.Uint8Array = Real;
+  }
+}
+
+test('a canonical base64 text is decoded into one array of its exact size; every answer owns exactly its bytes', () => {
+  const canonical = [];
+  for (let length = 0; length <= 64; length += 1) {
+    const text = Buffer.from(randomBytes(seeded(307 + length), length)).toString('base64');
+    canonical.push(text, text.replace(/=+$/, ''), Buffer.from(text, 'base64').toString('base64url'));
+  }
+  canonical.push('QUJDR', 'QQ===', '\u0141\u0141\u0141\u0141');
+  const lenient = ['QUJD\nRA==', ' QUJDRA== ', 'QU*JDRA==', 'QU=JD', '=QUJD', 'QQ==QQ==', 'QUJD\u2014', 'QUJDRA==\n'];
+  for (const decode of [decodeBase64, decodeBase64Url, decodeBase64Strict]) {
+    for (const text of [...canonical, ...lenient]) {
+      if (decode === decodeBase64Strict && decodeBase64Strict(text) === null) continue;
+      const { bytes, made } = decodeCounted(decode, text);
+      const want = Buffer.from(text, 'base64');
+      assert.deepEqual(Buffer.from(bytes), want, JSON.stringify(text));
+      assert.equal(Object.getPrototypeOf(bytes), Uint8Array.prototype);
+      assert.equal(bytes.byteOffset, 0, JSON.stringify(text));
+      assert.equal(bytes.buffer.byteLength, want.length, `${JSON.stringify(text)}: the answer's buffer holds its bytes and nothing else`);
+      if (canonical.includes(text)) assert.deepEqual(made, [want.length], `${JSON.stringify(text)}: one array, at its size`);
+      // A lenient text whose skipped characters do not lower floor(3m/4) (one stray character after a whole group) still fits once.
+      else assert.ok(made.length <= 2 && made[made.length - 1] === want.length, `${JSON.stringify(text)}: ${made}`);
+      // Two decodes never share memory: a write to one answer is not seen by the next.
+      if (bytes.length) {
+        bytes[0] ^= 0xff;
+        assert.deepEqual(Buffer.from(decode(text)), want, `${JSON.stringify(text)}: a later decode is not the earlier answer`);
+      }
+    }
+  }
+});
 test('the base64 and hex helpers run in a bare V8 context with no Node global', () => {
   const b64 = bareSupport('base64').module;
   const hex = bareSupport('hex').module;

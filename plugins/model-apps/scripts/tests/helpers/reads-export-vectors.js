@@ -6,6 +6,7 @@
 // `load(name)` answers the module a script name stands for: the script itself, or (when the pins are recorded) its earlier copy.
 const fs = require('node:fs');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+const { sdkErrorName } = require('./sdk-error-name.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -35,9 +36,12 @@ const languages = (method, u) => {
   return undefined;
 };
 
+// An SDK error is named by its export (helpers/sdk-error-name.js: the bundle's minified class names move with every SDK bump).
+const className = (err) => (err && err.constructor ? sdkErrorName(err) || err.constructor.name : typeof err);
+
 const thrown = (err) => ({
   threw: {
-    class: err && err.constructor ? err.constructor.name : typeof err,
+    class: className(err),
     ...(err && err.code !== undefined ? { code: err.code } : {}),
     ...(err && err.statusCode !== undefined ? { statusCode: err.statusCode } : {}),
     message: String(err && err.message !== undefined ? err.message : err),
