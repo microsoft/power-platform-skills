@@ -1,0 +1,826 @@
+{
+  "recovery": {
+    "neverIsolated": {
+      "res": {
+        "value": {
+          "current": "source",
+          "isolated": false
+        }
+      },
+      "log": []
+    },
+    "isolatedFinished": {
+      "res": {
+        "value": {
+          "made": "isolated:scratch-1",
+          "current": "isolated:scratch-1",
+          "isolated": true,
+          "same": true
+        }
+      },
+      "log": [
+        "scratch.make dashboard-recover-",
+        "maker.storage scratch-1",
+        "maker.create {\"workspaceStorage\":{\"storageOf\":\"scratch-1\"},\"instanceUrl\":\"https://contoso.crm.dynamics.com\",\"httpClient\":\"gated-client\",\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}",
+        "isolated.initWorkspace",
+        "source.listArtifacts dashboard",
+        "source.diffArtifact dashboard 0d0d0d0d-1111-4111-8111-111111111111",
+        "isolated.dispose",
+        "scratch.remove scratch-1"
+      ]
+    },
+    "isolatedFailed": {
+      "res": {
+        "threw": "dashboard-write-unknown",
+        "message": "the settle stopped"
+      },
+      "log": [
+        "scratch.make dashboard-recover-",
+        "maker.storage scratch-2",
+        "maker.create {\"workspaceStorage\":{\"storageOf\":\"scratch-2\"},\"instanceUrl\":\"https://contoso.crm.dynamics.com\",\"httpClient\":\"gated-client\",\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}",
+        "isolated.initWorkspace",
+        "isolated.dispose",
+        "scratch.remove scratch-2"
+      ]
+    },
+    "initFails": {
+      "res": {
+        "value": {
+          "first": {
+            "threw": "EACCES",
+            "message": "the workspace could not be initialised"
+          },
+          "isolated": false,
+          "current": "source"
+        }
+      },
+      "log": [
+        "scratch.make dashboard-recover-",
+        "maker.storage scratch-3",
+        "maker.create {\"workspaceStorage\":{\"storageOf\":\"scratch-3\"},\"instanceUrl\":\"https://contoso.crm.dynamics.com\",\"httpClient\":\"gated-client\",\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}",
+        "isolated.initWorkspace",
+        "isolated.dispose",
+        "scratch.remove scratch-3"
+      ]
+    },
+    "secondActivation": {
+      "res": {
+        "value": {
+          "same": true,
+          "other": {
+            "threw": "Error",
+            "message": "the dashboard workspace scope is already isolated for another copy"
+          },
+          "bad": {
+            "threw": "TypeError",
+            "message": "activateIsolated needs the copy's id and its recorded draft hash"
+          }
+        }
+      },
+      "log": [
+        "scratch.make dashboard-recover-",
+        "maker.storage scratch-4",
+        "maker.create {\"workspaceStorage\":{\"storageOf\":\"scratch-4\"},\"instanceUrl\":\"https://contoso.crm.dynamics.com\",\"httpClient\":\"gated-client\",\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}",
+        "isolated.initWorkspace",
+        "isolated.dispose",
+        "scratch.remove scratch-4"
+      ]
+    },
+    "removalFails": {
+      "res": {
+        "value": "settled"
+      },
+      "log": [
+        "scratch.make dashboard-recover-",
+        "maker.storage scratch-5",
+        "maker.create {\"workspaceStorage\":{\"storageOf\":\"scratch-5\"},\"instanceUrl\":\"https://contoso.crm.dynamics.com\",\"httpClient\":\"gated-client\",\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}",
+        "isolated.initWorkspace",
+        "isolated.dispose",
+        "scratch.remove scratch-5"
+      ]
+    },
+    "removalFailsAfterFailure": {
+      "res": {
+        "threw": "Error",
+        "message": "the settle stopped"
+      },
+      "log": [
+        "scratch.make dashboard-recover-",
+        "maker.storage scratch-6",
+        "maker.create {\"workspaceStorage\":{\"storageOf\":\"scratch-6\"},\"instanceUrl\":\"https://contoso.crm.dynamics.com\",\"httpClient\":\"gated-client\",\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}",
+        "isolated.initWorkspace",
+        "isolated.dispose",
+        "scratch.remove scratch-6"
+      ]
+    },
+    "coordinatorFinished": {
+      "res": {
+        "value": {
+          "runner": "function",
+          "selectionChanged": true
+        }
+      },
+      "log": [
+        "coordinator.register source",
+        "scratch.make dashboard-recover-",
+        "maker.storage scratch-7",
+        "maker.create {\"workspaceStorage\":{\"storageOf\":\"scratch-7\"},\"instanceUrl\":\"https://contoso.crm.dynamics.com\",\"httpClient\":\"gated-client\",\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}",
+        "isolated.initWorkspace",
+        "coordinator.register isolated:scratch-7",
+        "coordinator.close",
+        "isolated.dispose",
+        "scratch.remove scratch-7"
+      ]
+    },
+    "closeThrowsFinished": {
+      "res": {
+        "threw": "Error",
+        "message": "the lease could not revoke the selections"
+      },
+      "log": [
+        "coordinator.register source",
+        "scratch.make dashboard-recover-",
+        "maker.storage scratch-8",
+        "maker.create {\"workspaceStorage\":{\"storageOf\":\"scratch-8\"},\"instanceUrl\":\"https://contoso.crm.dynamics.com\",\"httpClient\":\"gated-client\",\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}",
+        "isolated.initWorkspace",
+        "coordinator.register isolated:scratch-8",
+        "coordinator.close",
+        "isolated.dispose",
+        "scratch.remove scratch-8"
+      ]
+    },
+    "closeThrowsFailed": {
+      "res": {
+        "threw": "Error",
+        "message": "the settle stopped",
+        "closeError": "the lease could not revoke the selections"
+      },
+      "log": [
+        "coordinator.register source",
+        "scratch.make dashboard-recover-",
+        "maker.storage scratch-9",
+        "maker.create {\"workspaceStorage\":{\"storageOf\":\"scratch-9\"},\"instanceUrl\":\"https://contoso.crm.dynamics.com\",\"httpClient\":\"gated-client\",\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}",
+        "isolated.initWorkspace",
+        "coordinator.register isolated:scratch-9",
+        "coordinator.close",
+        "isolated.dispose",
+        "scratch.remove scratch-9"
+      ]
+    },
+    "noConnection": {
+      "res": {
+        "value": {
+          "threw": "Error",
+          "message": "the SDK exposes no connection to make an isolated workspace over"
+        }
+      },
+      "log": []
+    },
+    "noHeader": {
+      "res": {
+        "value": "isolated:scratch-10"
+      },
+      "log": [
+        "scratch.make dashboard-recover-",
+        "maker.storage scratch-10",
+        "maker.create {\"workspaceStorage\":{\"storageOf\":\"scratch-10\"},\"instanceUrl\":\"https://contoso.crm.dynamics.com\",\"httpClient\":\"gated-client\"}",
+        "isolated.initWorkspace",
+        "isolated.dispose",
+        "scratch.remove scratch-10"
+      ]
+    },
+    "sourceChanged": {
+      "res": {
+        "value": {
+          "threw": "create-completion-required",
+          "message": "the local copy of dashboard 0d0d0d0d-1111-4111-8111-111111111111 changed while the build recovered its create; the copy was kept as it is and nothing was bound. Run the build again",
+          "category": "workspace-copy-unsent-edits",
+          "id": "0d0d0d0d-1111-4111-8111-111111111111"
+        }
+      },
+      "log": [
+        "scratch.make dashboard-recover-",
+        "maker.storage scratch-11",
+        "maker.create {\"workspaceStorage\":{\"storageOf\":\"scratch-11\"},\"instanceUrl\":\"https://contoso.crm.dynamics.com\",\"httpClient\":\"gated-client\",\"languageCode\":1033,\"solutionUniqueName\":\"contoso_app\"}",
+        "isolated.initWorkspace",
+        "source.listArtifacts dashboard",
+        "source.diffArtifact dashboard 0d0d0d0d-1111-4111-8111-111111111111",
+        "isolated.dispose",
+        "scratch.remove scratch-11"
+      ]
+    },
+    "callerMakerSdk": {
+      "res": {
+        "value": "caller:scratch-12"
+      },
+      "log": [
+        "scratch.make dashboard-recover-",
+        "caller.storage scratch-12",
+        "caller.create",
+        "caller.dispose",
+        "scratch.remove scratch-12"
+      ]
+    },
+    "badArguments": {
+      "res": {
+        "threw": "TypeError",
+        "message": "withDashboardWorkspaceScope needs the source SDK and a callback"
+      },
+      "log": []
+    }
+  },
+  "members": {
+    "members": {
+      "plain": {
+        "value": {
+          "runner": true,
+          "wiring": null
+        }
+      },
+      "wired": {
+        "value": {
+          "members": [
+            "dry",
+            "prepare"
+          ],
+          "dry": "dry",
+          "prepared": "prepared",
+          "frozen": true,
+          "noReceipt": {
+            "threw": "not-composed",
+            "message": "the build's managed lifecycle is incomplete: its apply hands the create no receipt to prepare"
+          },
+          "noBarrier": {
+            "threw": "not-composed",
+            "message": "the build's managed lifecycle is incomplete: its barrier cannot pin the create to its body"
+          },
+          "runner": "function"
+        }
+      },
+      "refused": [
+        {
+          "threw": "not-composed",
+          "message": "the build's managed lifecycle is incomplete: it hands no workspace coordinators"
+        },
+        {
+          "threw": "not-composed",
+          "message": "the build's managed lifecycle is incomplete: it answers no coordinator for a dashboard workspace scope",
+          "cause": "no lease"
+        },
+        {
+          "threw": "not-composed",
+          "message": "the build's managed lifecycle is incomplete: its coordinator for a dashboard workspace scope has no managed runner"
+        }
+      ],
+      "facet": true,
+      "noFacet": {
+        "threw": "not-composed",
+        "message": "the build's managed lifecycle is incomplete: its permit hands the publish no workspace facet"
+      },
+      "declared": [
+        {
+          "purpose": "dashboard",
+          "operation": "build",
+          "base": "b",
+          "target": "0d0d0d0d-1111-4111-8111-111111111111"
+        },
+        {
+          "purpose": "dashboard",
+          "operation": "build",
+          "base": "b"
+        },
+        {
+          "purpose": "dashboard",
+          "operation": "build",
+          "base": "b"
+        },
+        {
+          "purpose": "dashboard",
+          "operation": "build",
+          "base": "b"
+        },
+        {
+          "purpose": "dashboard",
+          "operation": "build",
+          "base": "b",
+          "target": "0d0d0d0d-1111-4111-8111-111111111111"
+        },
+        {
+          "purpose": "dashboard",
+          "operation": "build",
+          "base": "b"
+        }
+      ],
+      "publisher": [
+        "ready",
+        "receiptReady",
+        "receipt",
+        "permit"
+      ],
+      "publisherFrozen": true
+    },
+    "unknownWrite": {
+      "edit": {
+        "words": "The build could not confirm the edit of dashboard 'status board' at 0d0d0d0d-1111-4111-8111-111111111111. It may have been applied. Keep the workspace copy and compare it with the saved dashboard at that ID before rebuilding."
+      },
+      "unreadable": {
+        "words": "The build could not confirm the create of dashboard 'status board'. It may exist at 0d0d0d0d-1111-4111-8111-111111111111. The build stopped rather than sending another create to find out. Keep the workspace copy and check that ID."
+      },
+      "acknowledged": {
+        "words": "Dataverse acknowledged the create of dashboard 'status board' at 0d0d0d0d-1111-4111-8111-111111111111, but the build did not finish this step. Keep the workspace copy and run the build again to check that ID."
+      },
+      "rateLimited": {
+        "words": "The create of dashboard 'status board' returned HTTP 429 (Too Many Requests). That answer does not confirm whether the row at 0d0d0d0d-1111-4111-8111-111111111111 was created. The build stopped rather than sending the create again. Keep the workspace. Check that ID."
+      },
+      "message": "The build could not confirm the create of dashboard 'status board'. It may exist at 0d0d0d0d-1111-4111-8111-111111111111. The build stopped rather than sending another create to find out. Keep the workspace copy and check that ID."
+    }
+  },
+  "reopen": {
+    "proven": {
+      "proven": true,
+      "acknowledged": false,
+      "noNote": false,
+      "staleEpoch": false,
+      "possible": false,
+      "otherRoot": false,
+      "braced": true,
+      "based": false
+    },
+    "reopened": {
+      "proven": "8b9639d085e2327f6ab6e3e97a1531ab36a4f0316f15f9b9f17f95cf5db63501",
+      "changed": null,
+      "committed": null,
+      "noScope": null,
+      "unreadable": null
+    },
+    "words": {
+      "provenRefusal": {
+        "refused": true,
+        "words": "Dataverse rate-limited this create (HTTP 429). No attempt created the row. Wait before running the build again."
+      },
+      "unprovenRefusal": {
+        "refused": false,
+        "words": "Dataverse rate-limited the create of dashboard 'status board' (HTTP 429), but this workspace does not prove that nothing the attempt sent was carried out, so the row at 0d0d0d0d-1111-4111-8111-111111111111 may exist. The build stopped rather than sending the create again. Keep the workspace."
+      },
+      "ambiguous": {
+        "refused": false,
+        "words": "The create of dashboard 'status board' returned HTTP 429 (Too Many Requests). That answer does not confirm whether the row at 0d0d0d0d-1111-4111-8111-111111111111 was created. The build stopped rather than sending the create again. Keep the workspace."
+      },
+      "notRateLimited": null,
+      "wrapped": {
+        "refused": true,
+        "words": "Dataverse rate-limited this create (HTTP 429). No attempt created the row. Wait before running the build again."
+      }
+    }
+  },
+  "plain": {
+    "savedReads": {
+      "present": {
+        "read": {
+          "state": "present",
+          "id": "0d0d0d0d-1111-4111-8111-111111111111",
+          "name": "Status board",
+          "type": 0
+        },
+        "urls": [
+          "/systemforms(0d0d0d0d-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,type"
+        ]
+      },
+      "absent": {
+        "read": {
+          "state": "absent",
+          "id": "0d0d0d0d-1111-4111-8111-111111111111"
+        },
+        "urls": [
+          "/systemforms(0d0d0d0d-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,type"
+        ]
+      },
+      "otherNotFound": {
+        "read": {
+          "state": "unreadable",
+          "id": "0d0d0d0d-1111-4111-8111-111111111111",
+          "status": 404,
+          "answered": {
+            "code": "0x80060888",
+            "message": "Resource not found"
+          },
+          "why": "HTTP 404: Resource not found"
+        },
+        "urls": [
+          "/systemforms(0d0d0d0d-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,type"
+        ]
+      },
+      "otherRow": {
+        "read": {
+          "state": "unreadable",
+          "id": "0d0d0d0d-1111-4111-8111-111111111111",
+          "status": 200,
+          "why": "HTTP 200 with no row the build can read"
+        },
+        "urls": [
+          "/systemforms(0d0d0d0d-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,type"
+        ]
+      },
+      "throttled": {
+        "read": {
+          "state": "unreadable",
+          "id": "0d0d0d0d-1111-4111-8111-111111111111",
+          "status": 429,
+          "answered": {
+            "code": "0x80072322",
+            "message": "Too many requests"
+          },
+          "why": "HTTP 429: Too many requests"
+        },
+        "urls": [
+          "/systemforms(0d0d0d0d-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,type"
+        ]
+      },
+      "thrown": {
+        "read": {
+          "threw": "ECONNRESET",
+          "message": "socket hang up"
+        },
+        "state": "unreadable"
+      },
+      "noReader": {
+        "state": "unreadable",
+        "id": "0d0d0d0d-1111-4111-8111-111111111111",
+        "why": "the SDK has no reader of the saved layer"
+      }
+    },
+    "classified": {
+      "createdHeader": {
+        "state": "created"
+      },
+      "createdHeaderGet": {
+        "state": "created"
+      },
+      "createdBody": {
+        "state": "created"
+      },
+      "rekeyBody": {
+        "state": "rekey",
+        "reported": "0d0d0d0d-2222-4222-8222-222222222222"
+      },
+      "rekeyHeader": {
+        "state": "rekey",
+        "reported": "0d0d0d0d-2222-4222-8222-222222222222"
+      },
+      "noId": {
+        "state": "unknown"
+      },
+      "duplicate": {
+        "state": "occupied"
+      },
+      "otherPrecondition": {
+        "state": "unknown"
+      },
+      "conflict": {
+        "state": "unknown"
+      },
+      "throttled": {
+        "state": "unknown"
+      },
+      "server": {
+        "state": "unknown"
+      },
+      "unauthorized": {
+        "state": "refused",
+        "status": 401
+      },
+      "badRequest": {
+        "state": "refused",
+        "status": 400
+      },
+      "lost": {
+        "state": "unknown"
+      },
+      "none": {
+        "state": "unknown"
+      },
+      "noStatus": {
+        "state": "unknown"
+      }
+    },
+    "recovered": {
+      "adopted": {
+        "res": {
+          "value": "0d0d0d0d-1111-4111-8111-111111111111"
+        },
+        "log": [
+          "get 0d0d0d0d-1111-4111-8111-111111111111",
+          "guard true",
+          "run dashboards dashboard \"Status board\" (created by an interrupted build as 0d0d0d0d-1111-4111-8111-111111111111 — added to the solution, and reused)",
+          "add {\"componentId\":\"0d0d0d0d-1111-4111-8111-111111111111\",\"componentType\":60,\"solutionUniqueName\":\"contoso_app\"}",
+          "clear Status board"
+        ]
+      },
+      "adoptedRekey": {
+        "res": {
+          "value": "0d0d0d0d-2222-4222-8222-222222222222"
+        },
+        "log": [
+          "get 0d0d0d0d-1111-4111-8111-111111111111",
+          "get 0d0d0d0d-2222-4222-8222-222222222222",
+          "guard true",
+          "run dashboards dashboard \"Status board\" (created by an interrupted build as 0d0d0d0d-2222-4222-8222-222222222222 — added to the solution, and reused)",
+          "add {\"componentId\":\"0d0d0d0d-2222-4222-8222-222222222222\",\"componentType\":60,\"solutionUniqueName\":\"contoso_app\"}",
+          "clear Status board"
+        ]
+      },
+      "absent": {
+        "res": {
+          "value": "stopped"
+        },
+        "log": [
+          "get 0d0d0d0d-1111-4111-8111-111111111111",
+          "guard false",
+          "run dashboards dashboard \"Status board\"",
+          "stopped {\"threw\":\"dashboard-create-held\",\"message\":\"held: the name is held\"}"
+        ]
+      },
+      "absentLicensed": {
+        "res": {
+          "value": "stopped"
+        },
+        "log": [
+          "get 0d0d0d0d-1111-4111-8111-111111111111",
+          "guard false",
+          "run dashboards dashboard \"Status board\"",
+          "stopped {\"threw\":\"null\"}"
+        ]
+      },
+      "unreadable": {
+        "res": {
+          "value": "stopped"
+        },
+        "log": [
+          "get 0d0d0d0d-1111-4111-8111-111111111111",
+          "run dashboards dashboard \"Status board\"",
+          "stopped {\"threw\":\"Error\",\"message\":\"dashboard \\\"Status board\\\": an earlier build created it as 0d0d0d0d-1111-4111-8111-111111111111 and stopped before adding it to solution 'contoso_app', and whether it still exists could not be read (HTTP 503: busy). Nothing was added to the solution or deleted, and no second dashboard was created; run the build again.\"}"
+        ]
+      },
+      "unreadableThrown": {
+        "res": {
+          "value": "stopped"
+        },
+        "log": [
+          "get 0d0d0d0d-1111-4111-8111-111111111111",
+          "run dashboards dashboard \"Status board\"",
+          "stopped {\"threw\":\"Error\",\"message\":\"dashboard \\\"Status board\\\": an earlier build created it as 0d0d0d0d-1111-4111-8111-111111111111 and stopped before adding it to solution 'contoso_app', and whether it still exists could not be read (socket hang up). Nothing was added to the solution or deleted, and no second dashboard was created; run the build again.\",\"cause\":\"ECONNRESET\"}"
+        ]
+      },
+      "bothPresent": {
+        "res": {
+          "value": "stopped"
+        },
+        "log": [
+          "get 0d0d0d0d-1111-4111-8111-111111111111",
+          "get 0d0d0d0d-2222-4222-8222-222222222222",
+          "run dashboards dashboard \"Status board\"",
+          "stopped {\"threw\":\"Error\",\"message\":\"dashboard \\\"Status board\\\": an earlier build stopped after creating it, and both ids it recorded for it name a row now — 0d0d0d0d-1111-4111-8111-111111111111, the id its create was sent with, and 0d0d0d0d-2222-4222-8222-222222222222, the id the service reported for the dashboard it made — so it cannot tell on its own which one is this app's. Nothing was added to the solution or deleted. Do not delete either dashboard to settle this: the other one may be another app's. Check in Maker which one this app's build made (the service reported 0d0d0d0d-2222-4222-8222-222222222222), add that one to solution 'contoso_app' and publish it there, then remove the entry 'Status board' from model-apps/dashboard-creations.json and run the build again: it then reuses the dashboard the solution holds and leaves the other as it is.\"}"
+        ]
+      },
+      "sentOnlyAfterRekey": {
+        "res": {
+          "value": "stopped"
+        },
+        "log": [
+          "get 0d0d0d0d-1111-4111-8111-111111111111",
+          "get 0d0d0d0d-2222-4222-8222-222222222222",
+          "run dashboards dashboard \"Status board\"",
+          "stopped {\"threw\":\"Error\",\"message\":\"dashboard \\\"Status board\\\": an earlier build stopped after creating it. Its create was sent as 0d0d0d0d-1111-4111-8111-111111111111, but the service reported the dashboard it made as 0d0d0d0d-2222-4222-8222-222222222222, which is gone now, and 0d0d0d0d-1111-4111-8111-111111111111 names a row this build never saw its create make. Nothing was added to the solution or deleted, and no dashboard was created. That row is not known to be this app's: do not delete or change it on this build's account. Find out whose it is, then remove the entry 'Status board' from model-apps/dashboard-creations.json and run the build again: it then finds the dashboard by name, as it does when nothing is recorded.\"}"
+        ]
+      },
+      "wrongType": {
+        "res": {
+          "value": "stopped"
+        },
+        "log": [
+          "get 0d0d0d0d-1111-4111-8111-111111111111",
+          "run dashboards dashboard \"Status board\"",
+          "stopped {\"threw\":\"Error\",\"message\":\"dashboard \\\"Status board\\\": an earlier build recorded 0d0d0d0d-1111-4111-8111-111111111111 for it before it stopped, and that id now names a systemform of type 2, not a dashboard of the kind the build creates (type 0). Nothing was added to the solution or deleted. Check the id, then remove the entry 'Status board' from model-apps/dashboard-creations.json and run the build again.\"}"
+        ]
+      },
+      "unreadableType": {
+        "res": {
+          "value": "stopped"
+        },
+        "log": [
+          "get 0d0d0d0d-1111-4111-8111-111111111111",
+          "run dashboards dashboard \"Status board\"",
+          "stopped {\"threw\":\"Error\",\"message\":\"dashboard \\\"Status board\\\": an earlier build recorded 0d0d0d0d-1111-4111-8111-111111111111 for it before it stopped, and that id now names a systemform whose type could not be read, not a dashboard of the kind the build creates (type 0). Nothing was added to the solution or deleted. Check the id, then remove the entry 'Status board' from model-apps/dashboard-creations.json and run the build again.\"}"
+        ]
+      },
+      "textType": {
+        "res": {
+          "value": "0d0d0d0d-1111-4111-8111-111111111111"
+        },
+        "log": [
+          "get 0d0d0d0d-1111-4111-8111-111111111111",
+          "guard true",
+          "run dashboards dashboard \"Status board\" (created by an interrupted build as 0d0d0d0d-1111-4111-8111-111111111111 — added to the solution, and reused)",
+          "add {\"componentId\":\"0d0d0d0d-1111-4111-8111-111111111111\",\"componentType\":60,\"solutionUniqueName\":\"contoso_app\"}",
+          "clear Status board"
+        ]
+      },
+      "renamed": {
+        "res": {
+          "value": "stopped"
+        },
+        "log": [
+          "get 0d0d0d0d-1111-4111-8111-111111111111",
+          "run dashboards dashboard \"Status board\"",
+          "stopped {\"threw\":\"Error\",\"message\":\"dashboard \\\"Status board\\\": an earlier build created it as 0d0d0d0d-1111-4111-8111-111111111111 and stopped before adding it to solution 'contoso_app', and that dashboard is now named 'Ops board'. Nothing was added to the solution or deleted. If it is this app's, rename it back to 'Status board' in Maker and run the build again: it is then added to the solution and reused. If it is not wanted, delete it in Maker and run the build again: that build holds 'Status board' and prints a --authorize relinquish:dashboard-create:… key that gives 0d0d0d0d-1111-4111-8111-111111111111 up; run the build with that key (it records the choice and stops), and the build after it creates 'Status board' afresh.\"}"
+        ]
+      },
+      "renamedCase": {
+        "res": {
+          "value": "stopped"
+        },
+        "log": [
+          "get 0d0d0d0d-1111-4111-8111-111111111111",
+          "run dashboards dashboard \"Status board\"",
+          "stopped {\"threw\":\"Error\",\"message\":\"dashboard \\\"Status board\\\": an earlier build created it as 0d0d0d0d-1111-4111-8111-111111111111 and stopped before adding it to solution 'contoso_app', and that dashboard is now named '  status BOARD '. Nothing was added to the solution or deleted. If it is this app's, rename it back to 'Status board' in Maker and run the build again: it is then added to the solution and reused. If it is not wanted, delete it in Maker and run the build again: that build holds 'Status board' and prints a --authorize relinquish:dashboard-create:… key that gives 0d0d0d0d-1111-4111-8111-111111111111 up; run the build with that key (it records the choice and stops), and the build after it creates 'Status board' afresh.\"}"
+        ]
+      },
+      "guardRefuses": {
+        "res": {
+          "value": "stopped"
+        },
+        "log": [
+          "get 0d0d0d0d-1111-4111-8111-111111111111",
+          "guard true",
+          "run dashboards dashboard \"Status board\"",
+          "stopped {\"threw\":\"dashboard-create-held\",\"message\":\"another build changed the entry\"}"
+        ]
+      },
+      "addFails": {
+        "res": {
+          "value": "0d0d0d0d-1111-4111-8111-111111111111"
+        },
+        "log": [
+          "get 0d0d0d0d-1111-4111-8111-111111111111",
+          "guard true",
+          "run dashboards dashboard \"Status board\" (created by an interrupted build as 0d0d0d0d-1111-4111-8111-111111111111 — added to the solution, and reused)",
+          "add {\"componentId\":\"0d0d0d0d-1111-4111-8111-111111111111\",\"componentType\":60,\"solutionUniqueName\":\"contoso_app\"}",
+          "stopped {\"threw\":\"Error\",\"message\":\"dashboard \\\"Status board\\\" (0d0d0d0d-1111-4111-8111-111111111111), which an earlier build created and stopped before adding to solution 'contoso_app', could not be added to it now (Principal user is missing prvAppendsolution). Nothing was deleted, and the record of it is kept: run the build again to add it.\",\"cause\":\"Principal user is missing prvAppendsolution\"}"
+        ]
+      }
+    },
+    "claim": [
+      false,
+      false
+    ]
+  },
+  "reconcile": {
+    "pure": {
+      "isDeclared": [
+        true,
+        false
+      ],
+      "key": "status board",
+      "validate": {
+        "value": []
+      },
+      "canonical": {
+        "reconcile": "declared",
+        "name": "Status board",
+        "tiles": [
+          {
+            "key": "status",
+            "type": "iframe",
+            "name": "Status",
+            "url": "https://contoso.example/status",
+            "colspan": 2
+          }
+        ]
+      },
+      "committed": [
+        {
+          "name": "x"
+        },
+        null
+      ],
+      "projectionInput": {
+        "managed": [
+          {
+            "key": "status",
+            "id": "aaaaaaaa-0000-4000-8000-000000000001"
+          }
+        ],
+        "seedIds": [
+          "t1",
+          "s1"
+        ]
+      },
+      "projection": {
+        "value": {
+          "root": {
+            "name": "Status board",
+            "dashboardType": "Standard",
+            "global": true,
+            "description": "d"
+          },
+          "invalid": [],
+          "tiles": [
+            {
+              "key": "status",
+              "id": "aaaaaaaa-0000-4000-8000-000000000001",
+              "type": "iframe",
+              "cell": "",
+              "section": "",
+              "tab": "",
+              "parts": {
+                "name": null,
+                "colspan": null,
+                "rowspan": null,
+                "parameters/Url": ""
+              }
+            }
+          ],
+          "missing": [],
+          "duplicated": [],
+          "semanticSha256": "f83bd9c686392dbb00deddf9a696b1e83a78c683559b93873b473744d584deff",
+          "preservationSha256": "6f62ba7cf4b222112ecad693c34fab44556b3ef449dff2e539edaceebf76915b",
+          "rawPreservationSha256": "6f62ba7cf4b222112ecad693c34fab44556b3ef449dff2e539edaceebf76915b"
+        }
+      },
+      "constants": {
+        "KIND": "dashboard",
+        "TILE_KIND": "dashboard-tile",
+        "PROOF_SCHEMA": "dashboard-v1",
+        "OWNED_PARAMS": {
+          "chart": [
+            "TargetEntityType",
+            "ViewId",
+            "VisualizationId"
+          ],
+          "list": [
+            "TargetEntityType",
+            "ViewId"
+          ],
+          "iframe": [
+            "Url"
+          ],
+          "webresource": [
+            "WebResourceName"
+          ]
+        }
+      }
+    },
+    "publish": {
+      "declarationMissing": {
+        "res": {
+          "threw": "create-completion-required",
+          "message": "the original declaration of dashboard \"status board\" is missing from its committed binding in the binding store; it is not reconciled, bound or published until the binding store is restored",
+          "category": "dashboard-declaration-missing"
+        },
+        "reads": [],
+        "store": [
+          "store.readGroup \"dashboard/status board\"",
+          "store.blockScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"why\":\"declared dashboard \\\"status board\\\" (its publish did not settle)\"}"
+        ]
+      },
+      "nothingOwed": {
+        "res": {
+          "value": {
+            "sent": false,
+            "withheld": false,
+            "confirmed": [],
+            "held": false
+          }
+        },
+        "reads": [],
+        "store": [
+          "store.readGroup \"dashboard/status board\"",
+          "store.snapshot",
+          "store.readGroup \"dashboard/status board\""
+        ]
+      },
+      "layersUnread": {
+        "res": {
+          "value": {
+            "sent": false,
+            "withheld": true,
+            "held": true,
+            "confirmed": [],
+            "code": "managed-publication-unverified"
+          }
+        },
+        "reads": [
+          "client.get /systemforms(0d0d0d0d-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode"
+        ],
+        "store": [
+          "store.readGroup \"dashboard/status board\"",
+          "store.snapshot",
+          "store.readGroup \"dashboard/status board\"",
+          "store.snapshot",
+          "store.blockScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"why\":\"managed dashboard \\\"status board\\\" (its layers could not be read before the publish)\"}",
+          "store.blockScope {\"scope\":{\"type\":\"dashboard\",\"id\":\"0d0d0d0d-1111-4111-8111-111111111111\"},\"why\":\"declared dashboard \\\"status board\\\" (its saved and published layers could not be read)\"}"
+        ]
+      }
+    }
+  }
+}
