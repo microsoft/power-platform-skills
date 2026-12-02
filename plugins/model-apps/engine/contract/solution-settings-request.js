@@ -17,15 +17,19 @@ const COMMAND_INPUTS = Object.freeze({
 const SOLUTION_UNIQUE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,64}$/;
 
 /**
- * The first reason `request` cannot be run as `command`, or null. An input is absent when it is undefined. The order is the command
- * line's: an import's environment, package and settings file; a template's out file, then its one source, then what a named solution
- * needs (the environment it is exported from, a unique name).
+ * The first reason `request` cannot be run as `command`, or null. An input is absent when it is undefined, and blank when it is a
+ * string of white space alone. The order is the command line's: a blank value first; an import's environment, package and settings
+ * file; a template's out file, then its one source, then what a named solution needs (the environment it is exported from, a unique name).
  * @param {'template'|'import'} command
  * @param {{ env?: string, solution?: string, packagePath?: string, outPath?: string, settingsPath?: string }} request
  * @param {(key: string) => string} nameOf  how the caller names an input
  * @returns {{ message: string, fields: string[] } | null}
  */
 function settingsRequestProblem(command, request, nameOf) {
+  // A value that is blank — empty or white space only — is a caller who named an input and did not say what it is: refused as the
+  // command line refuses such a flag (lib/dataverse-auth.js validateFlags: "--<flag> requires a value"), before what is missing.
+  const blank = COMMAND_INPUTS[command].find((key) => typeof request[key] === 'string' && !request[key].trim());
+  if (blank) return { message: `${nameOf(blank)} requires a value`, fields: [blank] };
   if (command === 'import') {
     const missing = ['env', 'packagePath', 'settingsPath'].find((key) => request[key] === undefined);
     return missing ? { message: `${nameOf(missing)} is required`, fields: [missing] } : null;

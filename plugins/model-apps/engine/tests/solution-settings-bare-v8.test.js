@@ -85,6 +85,12 @@ const CASES = [
     (r) => refusedAs('INVALID_INPUT')(r) && r.trail.length === 0],
   ['a template with no out file is refused before any port is asked', 'template-empty', (r) => refusedAs('INVALID_INPUT')(r) && r.trail.length === 0],
   ['a template naming both a solution and a package is refused before any port is asked', 'template-both', (r) => refusedAs('INVALID_INPUT')(r) && r.trail.length === 0],
+  ['an import whose environment, package or settings file is blank is refused, as the command line refuses a flag that requires a value', 'import-blank',
+    (r) => refusedAs('INVALID_INPUT')(r) && /'env' requires a value/.test(r.answer.error.message) && r.trail.length === 0],
+  ['a template whose out file is blank is refused before any port is asked', 'template-blank-out',
+    (r) => refusedAs('INVALID_INPUT')(r) && /'outPath' requires a value/.test(r.answer.error.message) && r.trail.length === 0],
+  ['a template whose environment is blank is refused, not made offline by pac', 'template-blank-env',
+    (r) => refusedAs('INVALID_INPUT')(r) && /'env' requires a value/.test(r.answer.error.message) && r.trail.length === 0],
 ];
 
 for (const [label, scenario, shows] of CASES) {

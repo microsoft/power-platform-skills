@@ -23,7 +23,8 @@
 // platform refused the import; its job log read for the reason), `import-bad-settings` (the settings file is not JSON),
 // `template-out-refused-async` / `template-write-refused-async` (a files hand-in that rejects later: the out file is there; the
 // write fails), `import-tokens-null` (the host's tokens() answers null); and requests the command cannot run — `import-empty`,
-// `template-empty`, `template-both` (a template naming a solution AND a package).
+// `template-empty`, `template-both` (a template naming a solution AND a package), and blank values: `import-blank`, `template-blank-out`,
+// `template-blank-env`.
 function settingsWorldOver(transport, scenario, mark) {
   const say = typeof mark === 'function' ? mark : (text) => text;
   const ORG = 'https://contoso.crm.dynamics.com';
@@ -48,6 +49,10 @@ function settingsWorldOver(transport, scenario, mark) {
     'template-both': { command: 'template', env: ORG, solution: 'ContosoCore', packagePath: PACKAGE, outPath: OUT },
     import: { command: 'import', env: ORG, packagePath: PACKAGE, settingsPath: SETTINGS },
     'import-empty': { command: 'import' },
+    // Blank values: what the command line refuses as a flag that "requires a value" (validateFlags), the operation refuses too.
+    'import-blank': { command: 'import', env: ' ', packagePath: '', settingsPath: '\t' },
+    'template-blank-out': { command: 'template', env: ORG, solution: 'ContosoCore', outPath: '  ' },
+    'template-blank-env': { command: 'template', env: '', solution: 'ContosoCore', outPath: OUT },
   };
   const input = INPUTS[scenario] || (scenario.startsWith('template') ? INPUTS.template : INPUTS.import);
   const trail = [];
@@ -208,6 +213,7 @@ function settingsWorld(scenario, mark) {
 const SCENARIOS = Object.freeze([
   'template', 'template-warned', 'template-offline', 'template-async', 'import', 'import-resent', 'import-pac', 'import-lost', 'import-refused', 'import-bad-settings',
   'template-out-refused-async', 'template-write-refused-async', 'import-tokens-null', 'import-empty', 'template-empty', 'template-both',
+  'import-blank', 'template-blank-out', 'template-blank-env',
 ]);
 
 module.exports = { settingsWorld, settingsWorldOver, SCENARIOS };
