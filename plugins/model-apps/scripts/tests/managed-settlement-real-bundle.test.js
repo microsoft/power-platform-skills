@@ -897,8 +897,8 @@ test('a conditional write refused 412 did not start: its effect may be sent agai
   wire.script((e) => /UpdateProcess/.test(e.path), { statusCode: 412, body: { error: { code: '0x80060882', message: 'The version of the existing record does not match' } }, unapplied: true });
   const rec0 = await withWorkflowEffect({ store, effect }, async (r, _c, view) => { await view(client).post(actionUrl('Update'), body, { headers: { 'If-Match': 'W/"7"' } }); return r; });
   assert.equal(store.readGroup('rule', 'account/hide').effects[0].state, 'definitely-unsent');
-  const { runWithWorkflowEffect } = require('../lib/workflow-effect-context.js');
-  await runWithWorkflowEffect(rec0, () => client.post(actionUrl('Update'), body, { headers: { 'If-Match': 'W/"7"' } }));
+  const { withWorkflowEffectView } = require('../lib/workflow-effect-context.js');
+  await withWorkflowEffectView(rec0, (view) => view(client).post(actionUrl('Update'), body, { headers: { 'If-Match': 'W/"7"' } }));
   assert.equal(sends(wire, (e) => /UpdateProcess/.test(e.path)), 2);
 });
 
@@ -965,15 +965,15 @@ test('a context that is not the persisted effect sends nothing; the stored effec
   const wire = createManagedWire();
   wire.workflows.set(RULE_A, { workflowid: RULE_A, statecode: 0, statuscode: 1 });
   const { store, client } = await gated(wire);
-  const { runWithWorkflowEffect } = require('../lib/workflow-effect-context.js');
+  const { withWorkflowEffectView } = require('../lib/workflow-effect-context.js');
   const token = ruleAttempt(store, 'account/hide', RULE_A);
   const stored = store.recordWorkflowEffect({ attemptToken: token, baseGeneration: null, family: 'rule', key: 'account/hide', rowId: RULE_A, effect: 'state', request: { method: 'PATCH', shape: 'workflow-patch' }, desiredState: 'Draft' });
   const before = wire.log.length;
   const active = { statecode: 1, statuscode: 2 };
   // The stored record asks for Draft; a copy that asks for Active is not that record.
-  assert.equal((await errOf(runWithWorkflowEffect({ ...stored, desiredState: 'Active' }, () => client.patch(`${API}/workflows(${RULE_A})`, active)))).code, MISMATCH);
-  assert.equal((await errOf(runWithWorkflowEffect({ ...stored, rowId: RULE_B }, () => client.patch(`${API}/workflows(${RULE_B})`, active)))).code, MISMATCH, 'another row');
-  assert.equal((await errOf(runWithWorkflowEffect({ ...stored, token: 'not-persisted' }, () => client.patch(`${API}/workflows(${RULE_A})`, { statecode: 0, statuscode: 1 })))).code, MISMATCH, 'no record');
+  assert.equal((await errOf(withWorkflowEffectView({ ...stored, desiredState: 'Active' }, (view) => view(client).patch(`${API}/workflows(${RULE_A})`, active)))).code, MISMATCH);
+  assert.equal((await errOf(withWorkflowEffectView({ ...stored, rowId: RULE_B }, (view) => view(client).patch(`${API}/workflows(${RULE_B})`, active)))).code, MISMATCH, 'another row');
+  assert.equal((await errOf(withWorkflowEffectView({ ...stored, token: 'not-persisted' }, (view) => view(client).patch(`${API}/workflows(${RULE_A})`, { statecode: 0, statuscode: 1 })))).code, MISMATCH, 'no record');
   assert.equal(wire.log.length, before, 'nothing was sent');
   assert.equal(wire.workflows.get(RULE_A).statecode, 0);
   assert.deepEqual(store.readGroup('rule', 'account/hide').effects[0], stored, 'the record is unchanged');
@@ -983,14 +983,14 @@ test('a context that is not the persisted effect sends nothing; the stored effec
   const versioned = ruleAttempt(store, 'contact/lock', RULE_B);
   wire.workflows.set(RULE_B, { workflowid: RULE_B, statecode: 0, statuscode: 1 });
   const v = store.recordWorkflowEffect({ attemptToken: versioned, baseGeneration: null, family: 'rule', key: 'contact/lock', rowId: RULE_B, effect: 'state', request: { method: 'PATCH', shape: 'workflow-patch' }, desiredState: 'Active', expectedVersion: 'W/"3"' });
-  await errOf(runWithWorkflowEffect(v, () => client.patch(`${API}/workflows(${RULE_B})`, active, { headers: { 'If-Match': 'W/"3"' } })));
+  await errOf(withWorkflowEffectView(v, (view) => view(client).patch(`${API}/workflows(${RULE_B})`, active, { headers: { 'If-Match': 'W/"3"' } })));
   assert.equal(store.readGroup('rule', 'contact/lock').effects[0].state, 'definitely-unsent');
   const sent = wire.log.length;
-  assert.equal((await errOf(runWithWorkflowEffect({ ...v, expectedVersion: 'W/"4"' }, () => client.patch(`${API}/workflows(${RULE_B})`, active, { headers: { 'If-Match': 'W/"4"' } })))).code, MISMATCH, 'a re-entry at another version');
+  assert.equal((await errOf(withWorkflowEffectView({ ...v, expectedVersion: 'W/"4"' }, (view) => view(client).patch(`${API}/workflows(${RULE_B})`, active, { headers: { 'If-Match': 'W/"4"' } })))).code, MISMATCH, 'a re-entry at another version');
   assert.equal(wire.log.length, sent);
 
   // The stored Draft record, entered as it was persisted, is sent once.
-  await runWithWorkflowEffect(stored, () => client.patch(`${API}/workflows(${RULE_A})`, { statecode: 0, statuscode: 1 }));
+  await withWorkflowEffectView(stored, (view) => view(client).patch(`${API}/workflows(${RULE_A})`, { statecode: 0, statuscode: 1 }));
   assert.equal(sends(wire, (e) => e.method === 'PATCH' && e.path === `workflows(${RULE_A})`), 1);
   assert.equal(store.readGroup('rule', 'account/hide').effects[0].state, 'dispatching');
 });

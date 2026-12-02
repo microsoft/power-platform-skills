@@ -105,11 +105,14 @@ const settled = (p) => Promise.resolve(p).then(() => 'ok', (e) => e.code || e.me
 const view = (R, client, facets) => R.scope.scopedClient(client, facets);
 const throwing = (R, handle, before) => R.gates.runScoped(handle, async () => { await before(); throw Object.assign(new Error('boom'), { code: 'BOOM' }); });
 
-test('no gate of the seven reaches node:async_hooks itself; the ambient carrier is the only one that does', () => {
+// The gates that still take a store from the ambient carrier; each one that reads only what it is handed leaves this list.
+const STILL_AMBIENT = new Set(['app-theme-reads', 'configuration-transport', 'creates-stable-build', 'managed-create-transport', 'managed-feature-contract', 'publication-barrier']);
+test('no gate of the seven reaches node:async_hooks itself, and only the listed ones still take a store from the ambient carrier', () => {
   for (const m of ['app-theme-reads', 'configuration-transport', 'creates-stable-build', 'managed-create-transport', 'managed-feature-contract', 'publication-barrier', 'workflow-effect-context']) {
     const source = fs.readFileSync(LIB(m), 'utf8');
     assert.doesNotMatch(source, /async_hooks|AsyncLocalStorage/, `${m} still names async_hooks`);
-    assert.match(source, /new ambient\.Store\(\)/, `${m} makes its store through the ambient carrier`);
+    if (STILL_AMBIENT.has(m)) assert.match(source, /new ambient\.Store\(\)/, `${m} makes its store through the ambient carrier`);
+    else assert.doesNotMatch(source, /ambient-context|new ambient\.Store\(\)/, `${m} still takes a store from the ambient carrier`);
   }
 });
 
@@ -173,21 +176,16 @@ each('workflow effect: each run is held to its own effect, a scope without the f
   assert.equal(await patch(late, 'A'), 'RUN_SCOPE_ENDED');
   assert.deepEqual(plain(wire), [['GET', `/workflows(${ROW.A})`, 'plain'], ['PATCH', `/workflows(${ROW.A})`, 'refused RUN_SCOPE_ENDED']]);
 
-  if (realm === 'bare') {
-    assert.equal(await settled(Promise.resolve().then(() => W.runWithWorkflowEffect(effectOf('A'), () => {}))), 'RUN_SCOPE_MISSING');
-    return;
-  }
+  // No realm keeps an ambient effect: the enter refuses before its call runs, and a write whose scope carries no effect, or
+  // no scope at all, is judged outside every effect.
+  let ran = false;
+  assert.equal(await settled(Promise.resolve().then(() => W.runWithWorkflowEffect(effectOf('A'), () => { ran = true; }))), 'RUN_SCOPE_MISSING');
+  assert.equal(ran, false);
   wire.length = 0;
-  await W.runWithWorkflowEffect(effectOf('A'), async () => {
-    await patch(view(R, client, { other: 1 }), 'A');
-    await patch(view(R, client, { workflowEffect: null }), 'A');
-    await patch(client, 'A');
-    await patch(views.B, 'A');
-  });
-  // The old code judged the two scoped writes by the ambient effect: the first held, and the plain write then refused as a
-  // second send. Now they carry no effect of their own inside one: refused unsent; the plain write is the effect's one send,
-  // and B's view is judged by B's effect, never A's.
-  assert.deepEqual(plain(wire).map((r) => r[2]), ['refused RUN_SCOPE_MISSING', 'refused RUN_SCOPE_MISSING', 'held', sentOnce]);
+  await patch(view(R, client, { other: 1 }), 'A');
+  await patch(view(R, client, { workflowEffect: null }), 'A');
+  await patch(client, 'A');
+  assert.deepEqual(plain(wire).map((r) => r[2]), ['plain', 'plain', 'plain']);
 });
 
 // ---- theme reads ---------------------------------------------------------------------------------------------------------
@@ -573,11 +571,11 @@ test('workflow effect over a view: a write through a solution-bound SDK, and eve
   assert.deepEqual(w.socket, [['PATCH', `/workflows(${ROW.A})`, 'Contoso'], ['PATCH', `/workflows(${ROW.A})`, 'Contoso'], ['PATCH', `/workflows(${ROW.A})`, null], ['PATCH', `/workflows(${ROW.A})`, 'Contoso'], ['PATCH', `/workflows(${ROW.A})`, null]]);
   assert.equal(await why(kept.patch(url('A', 'http'), ACTIVATE)), 'RUN_SCOPE_ENDED', 'the effect ended with its call: a later write through its view is answered unsent');
   assert.equal(w.socket.length, 5);
-  // The old code: the same writes through the solution-bound SDK itself, inside the ambient context.
+  // The ambient context these verdicts were first held to (the same writes through the solution-bound SDK itself) is gone:
+  // opening it refuses before its call runs, and nothing reaches the socket.
   const old = make();
-  const was = [];
-  await W.runWithWorkflowEffect(effectOf('A'), async () => { was.push(await why(old.sdk.dataverse.patch(url('B'), ACTIVATE)), await why(old.sdk.dataverse.patch(url('A'), ACTIVATE))); });
-  assert.deepEqual([was, old.socket], [verdicts.slice(0, 2), w.socket.slice(0, 1)], 'the same verdicts and requests as the ambient write');
+  assert.equal(await settled(Promise.resolve().then(() => W.runWithWorkflowEffect(effectOf('A'), () => old.sdk.dataverse.patch(url('A'), ACTIVATE)))), 'RUN_SCOPE_MISSING');
+  assert.deepEqual(old.socket, []);
 });
 
 test('configuration write and managed create set over views: a write through a solution-bound SDK, and every SDK derived from their views, is sent once and screened in its set, as the ambient write was', async () => {
@@ -873,14 +871,6 @@ each('workflow effect: a scoped write admitted before its operation ended, held 
     assert.equal(await inflight, 'RUN_SCOPE_ENDED');
     assert.deepEqual(socket, []);
   }
-  if (realm === 'bare') return;
-  // The command line's ambient write, held the same way: sent after runWithWorkflowEffect returned, as it always was.
-  let inflight;
-  const atMark = new Promise((r) => { reached = r; });
-  await W.runWithWorkflowEffect(effectOf('B'), async () => { inflight = settled(client.patch(`${API}/workflows(${ROW.B})`, ACTIVATE)); await atMark; });
-  mark.release();
-  assert.equal(await inflight, 'ok');
-  assert.equal(socket.length, 1);
 });
 
 each('theme reads: a read in flight when its scope ends sends no later page and counts nothing more; a nested view borrows its parent\'s scope', async (realm) => {
