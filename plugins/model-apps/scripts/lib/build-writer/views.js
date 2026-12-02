@@ -5,7 +5,7 @@
 const { requireSuccessfulPush } = require('../../../engine/features/tables/entity-provision.js');
 const { createdViewIds } = require('../../../engine/managed/app-components.js');
 const { enrichTableDefaultViews } = require('../../../engine/features/views/default-view-enrich-step.js');
-const { typedOutcomesOf } = require('../../../engine/compat/push-result.js');
+const { typedOutcomesOf } = require('../../../engine/contract/typed-outcomes.js');
 const { markFreshTable } = require('../../../engine/transport/retry-policy.js');
 const { approvalKey } = require('../../../engine/contract/declared-reconcile.js');
 const { isDeclaredView, declaredViewKey } = require('../../../engine/managed/view-reconcile.js');

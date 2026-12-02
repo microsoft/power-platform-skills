@@ -20,11 +20,11 @@
 // read. The answer itself is handed back unchanged — the same value or error object, in the same promise turn when nothing is
 // final, as engine/compat/sdk-v1-over-v2.js settles a push with ONE `then`.
 //
-// Inert on today's bundle: an SDK that answers no typed outcome (push-result.js typedOutcomesOf) is handed back as it came, and
+// Inert on today's bundle: an SDK that answers no typed outcome (contract/typed-outcomes.js typedOutcomesOf) is handed back as it came, and
 // sdk-build.js loads this module only for a typed SDK, so today's route loads and runs nothing new.
 const { neverResend, pushFactsOf, noteFinalOutcome, answerBeneath } = require('../../engine/support/push-facts.js');
 const { rateLimitedCreate } = require('../../engine/transport/answer-evidence.js');
-const { typedOutcomesOf } = require('../../engine/compat/push-result.js');
+const { typedOutcomesOf } = require('../../engine/contract/typed-outcomes.js');
 
 const PUSH_MEMBERS = new Set(['pushArtifact', 'pushPrepared', 'pushAll']);
 

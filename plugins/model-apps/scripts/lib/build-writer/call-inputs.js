@@ -2,7 +2,7 @@
 // What one call of the build is given, read once from its options. Moved from lib/sdk-build.js unchanged.
 
 const { PHASES } = require('../../../engine/support/stages.js');
-const { typedOutcomesOf } = require('../../../engine/compat/push-result.js');
+const { typedOutcomesOf } = require('../../../engine/contract/typed-outcomes.js');
 
 // One call of runSdkBuild is one attempt: a caller that retries a halted build (build-model-app.js buildModelApp) calls it again
 // with a new options bag for each attempt. Nothing in this file outlives the call. What the attempts of one invocation share is
