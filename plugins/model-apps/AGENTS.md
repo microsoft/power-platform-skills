@@ -3180,7 +3180,8 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   (`web-resource-clear-not-authorized`); the adoption approval is not consent to it. Unlike the kinds above, a declared web resource that does not settle stops the
   build at once (`managedStop`, never retried); its solution membership is added before its binding is
   recorded.
-- **Form layout** (`forms[].reconcile: "declared"`, `lib/form-layout-reconcile.js`, enabled by
+- **Form layout** (`forms[].reconcile: "declared"`, `engine/features/forms/form-layout-reconcile.js`, handed the
+  managed feature contract by its Node binding `lib/form-layout-reconcile.js`; enabled by
   `DECLARED_FEATURES.forms` in `contract/declared-features.js`): the order, section and spans of declared
   fields, the declared tabs and sections, a stated section width, stated `readOnly` / `hidden` (an
   explicit `false` clears), and a missing timeline, sub-grid, quick view or handler. Every control the spec

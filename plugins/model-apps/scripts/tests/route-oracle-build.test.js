@@ -457,7 +457,7 @@ const REACH = [
   { id: 'dashboard.settle.receipted-create', scenario: 'build/dashboard-declared-published', witness: { wire: true }, send: /^POST \/systemforms\?/, outcome: 201 },
   { id: 'dashboard.settle.unsent-copy-refused', producer: 'scripts/lib/dashboard-reconcile.js:1021', code: /throw stop\('create-completion-required'/, scenario: 'build/dashboard-declared-unacknowledged-rerun', witness: { halt: 'create-completion-required', scope: { at: 'scripts/lib/dashboard-reconcile.js#settleDeclaredDashboard' } }, absent: [/^POST \/systemforms/, /^PATCH \/systemforms/] },
   { id: 'publish.managed-scope.table', producer: 'engine/managed/managed-scope-publisher.js:122', code: /publishTablesXml\(client, \[table\]/, scenario: 'build/form-declared-published', witness: { scope: { at: 'engine/managed/managed-scope-publisher.js#createManagedTablePublisher.flush' } }, send: /^POST \/PublishXml$/, count: 2, outcome: 204, body: /<entities><entity>contoso_project<\/entity><\/entities>/ },
-  { id: 'form.declared.layout-edit', producer: 'scripts/lib/form-layout-reconcile.js:1927', code: /return pushChecked\(sdk, ARTIFACT, formId\)/, scenario: 'build/form-declared-edited', witness: { scope: { at: 'sdk.pushArtifact', by: ['scripts/lib/form-layout-reconcile.js#sendUpdate', 'scripts/lib/form-layout-reconcile.js#reconcileDeclaredForm'] } }, send: /^PATCH \/systemforms\([0-9a-f-]{36}\)\?/, outcome: 200, ifMatch: true, body: /datafieldname=\\"contoso_note\\"/, absent: [/^POST \/systemforms/] },
+  { id: 'form.declared.layout-edit', producer: 'engine/features/forms/form-layout-reconcile.js:1927', code: /return pushChecked\(sdk, ARTIFACT, formId\)/, scenario: 'build/form-declared-edited', witness: { scope: { at: 'sdk.pushArtifact', by: ['engine/features/forms/form-layout-reconcile.js#sendUpdate', 'engine/features/forms/form-layout-reconcile.js#reconcileDeclaredForm'] } }, send: /^PATCH \/systemforms\([0-9a-f-]{36}\)\?/, outcome: 200, ifMatch: true, body: /datafieldname=\\"contoso_note\\"/, absent: [/^POST \/systemforms/] },
   { id: 'configuration.data-stage.definition-create', scenario: 'data/stage-protected-configuration', witness: { wire: true }, send: /^POST \/environmentvariabledefinitions\?/, outcome: 201 },
   { id: 'configuration.data-stage.value-create', scenario: 'data/stage-protected-configuration', witness: { wire: true }, send: /^POST \/environmentvariablevalues\?/, outcome: 201, body: /"value":"https:\/\/value\.contoso\.example"/, absent: DATA_STAGE_ABSENT },
   { id: 'page.backend.create', producer: 'scripts/lib/genpage-sdk.js:974', code: /^    async create\(args = \{\}\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'scripts/lib/genpage-sdk.js#makeGenpageSdk.create', by: ['engine/build/writer/pages-create.js#createPage', 'engine/build/writer/pages.js#pagesPhase'] } }, send: /^POST \/\$batch$/, outcome: 200, body: /^POST https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/uxagentprojects /m },
@@ -525,7 +525,7 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   assert.throws(() => proveMarker(anonymousBy(['engine/build/writer/web-resource-writes.js#'])), /the witness is in engine\/build\/writer\/web-resource-writes\.js, not the producer/);
   // The form edit is the update branch, not the create.
   const formEdit = marker('form.declared.layout-edit');
-  assert.throws(() => proveMarker({ ...formEdit, witness: { scope: { ...formEdit.witness.scope, by: ['scripts/lib/form-layout-reconcile.js#sendCreate'] } } }), /0 witnessed sends/);
+  assert.throws(() => proveMarker({ ...formEdit, witness: { scope: { ...formEdit.witness.scope, by: ['engine/features/forms/form-layout-reconcile.js#sendCreate'] } } }), /0 witnessed sends/);
   // The change set's membership is the new child's, not the API's: an edit with no new child adds no member.
   assert.throws(() => proveMarker({ ...marker('configuration.protected.bound-batch-membership'), scenario: 'build/custom-api-described' }), /0 witnessed sends/);
   // A part moved out of a split (engine/verify/translation-labels.js, cut from lib/translation-labels.js) matches its folded frame by
@@ -610,7 +610,7 @@ test('the producers no command reaches stay unreachable — a unit that turns wo
   for (const dir of ['scripts', 'engine', 'hooks']) walk(path.join(PLUGIN, dir));
   const lines = (re) => files.flatMap((f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).map((text, i) => ({ at: `${path.relative(PLUGIN, f).replace(/\\/g, '/')}:${i + 1}`, text })).filter((l) => re.test(l.text) && !/^\s*(\/\/|\*)/.test(l.text)));
   // Settlement reads the switch only as opts.workflowConditionalEdits === true, and its only callers pass `opts: {}`.
-  assert.deepEqual(lines(/opts\.workflowConditionalEdits/).map((l) => l.at.replace(/:\d+$/, '')), ['scripts/lib/bpf-settlement.js', 'scripts/lib/rule-settlement.js']);
+  assert.deepEqual(lines(/opts\.workflowConditionalEdits/).map((l) => l.at.replace(/:\d+$/, '')), ['engine/features/process-flows/bpf-settlement.js', 'engine/features/process-flows/rule-settlement.js']);
   assert.equal(lines(/workflowConditionalEdits\s*(:\s*true|=[^=])/).length, 0, 'nothing turns the switch on');
   const callers = lines(/await settleDeclared(Rule|Bpf)\(\{/);
   // The two callers are the build writer's rules and flows phases (lib/build-writer/), each read in its own file.
@@ -621,8 +621,14 @@ test('the producers no command reaches stay unreachable — a unit that turns wo
     assert.ok(build.slice(at, at + 12).some((l) => /^\s*opts: \{\},$/.test(l)), `${c.at} passes the switch off`);
   }
   assert.equal(lines(/(workflow|conditional)-edits?\b/i).filter((l) => /--/.test(l.text)).length, 0, 'no command flag names the switch');
-  // publishDeclaredFormTable is defined and exported, and nothing calls it.
-  assert.deepEqual(lines(/publishDeclaredFormTable\b/).map((l) => l.text.trim()), ['async function publishDeclaredFormTable({ store, barrier, sdk, table, keys = [], settle } = {}) {', 'publishDeclaredFormTable,']);
+  // publishDeclaredFormTable is defined, bound to the handed-in contract by its factory, taken and exported by the Node binding,
+  // and nothing calls it.
+  assert.deepEqual(lines(/publishDeclaredFormTable\b/).map((l) => l.text.trim()), [
+    'const { reconcileDeclaredForm, publishDeclaredFormTable } = createFormLayoutSettlement({ runManagedFeature, publishManagedScope });',
+    'publishDeclaredFormTable,',
+    'async function publishDeclaredFormTable({ store, barrier, sdk, table, keys = [], settle } = {}, publishManagedScope) {',
+    'publishDeclaredFormTable: (args = {}) => publishDeclaredFormTable(args, publishManagedScope),',
+  ]);
 });
 
 // The whole-build retry (build-model-app.js's attempt loop): the first attempt's view existence read is answered 503 on every

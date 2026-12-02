@@ -79,7 +79,7 @@ async function formsPhase(callInputs, attemptState) {
       return { f, def };
     }));
     // Declared forms (forms[].reconcile "declared", flag on) are settled one at a time by the managed form helper
-    // (lib/form-layout-reconcile.js reconcileDeclaredForm): resolve, plan, one push, a fresh read proved against the
+    // (engine/features/forms/form-layout-reconcile.js reconcileDeclaredForm): resolve, plan, one push, a fresh read proved against the
     // expected layout, solution membership and one commit of the whole group. None of the build's own form steps runs
     // for them — the push, the event wiring, the quick-view placement, the default-form promotion and the Main Form Set
     // order — because each would write onto a form the helper just proved (its handlers and quick views are in the

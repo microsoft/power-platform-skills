@@ -3,7 +3,7 @@
 // barrier, the real send observer, the real binding store and the plugin's real client over a fake Dataverse): the
 // attempt window of a managed change (lib/managed-feature-contract.js runManagedFeature), the scope permit of a managed
 // publish (publishManagedScope) with each kind of mark, a withheld scope, the receipted create of a new dashboard
-// (lib/dashboard-reconcile.js) and the table publish of declared form layouts (lib/form-layout-reconcile.js).
+// (lib/dashboard-reconcile.js) and the table publish of declared form layouts (engine/features/forms/form-layout-reconcile.js).
 // Each case records the store, barrier and observer calls and the requests that reach the wire, as they happen, and
 // compares the whole sequence: a send that leaves before its mark, or a window ended after a commit that failed, shows
 // here as a different sequence.

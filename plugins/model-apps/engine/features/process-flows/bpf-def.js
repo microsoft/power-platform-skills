@@ -57,7 +57,7 @@ function bpfFilter(name, entityLogical) {
 }
 
 // The flow definitions — process flows and task flows alike, on any table — whose backing table is `uniqueName`: the one name a
-// new flow may not share (lib/bpf-settlement.js refuseHeldBacking; engine/contract/app-spec.js bpfUniqueName).
+// new flow may not share (./bpf-settlement.js refuseHeldBacking; engine/contract/app-spec.js bpfUniqueName).
 function bpfBackingFilter(uniqueName) {
   return `${BPF_DEFINITION} and uniquename eq '${odataLit(uniqueName)}'`;
 }
