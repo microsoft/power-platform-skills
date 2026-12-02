@@ -207,28 +207,35 @@ test('bytes: false refuses a Uint8Array before copying it, and freeze: true free
 });
 
 test('a copy of a frozen copy made here, or of one of its members, is the copy the full checks make', () => {
-  // The second copy skips the brand probes (MADE HERE in clone.js); what it gives and refuses must not change. A fresh tree of the
-  // same shape, never copied, is the reference: it takes every check.
+  // The second copy, given the same `made` set, skips the brand probes (MADE HERE in clone.js); what it gives and refuses must not
+  // change. A fresh tree of the same shape, never copied, is the reference: it takes every check.
   const tree = () => ({ spec: { rows: [{ a: 1, n: -0 }, { b: [NaN, 'x', null] }], [`__proto__`]: { kept: true }, bare: Object.assign(Object.create(null), { k: 2 }) }, list: [[], {}] });
   const reference = clonePlain(tree());
-  const frozen = clonePlain(tree(), { freeze: true });
+  const set = new WeakSet();
+  const frozen = clonePlain(tree(), { freeze: true, made: set });
+  // The top value and its own members are recorded in the caller's set, nothing deeper; a copy that is not frozen records nothing.
+  assert.deepEqual([frozen, frozen.spec, frozen.list, frozen.spec.rows].map((v) => set.has(v)), [true, true, true, false]);
+  const loose = clonePlain(tree(), { made: set });
+  assert.ok(!set.has(loose) && !set.has(loose.spec));
   for (const made of [frozen, frozen.spec, frozen.list]) {
-    const again = clonePlain(made);
+    const again = clonePlain(made, { made: set });
+    assert.deepEqual(clonePlain(made, { made: new WeakSet() }), again, 'a set that did not see the copy takes every check, to the same copy');
     const key = made === frozen ? null : made === frozen.spec ? 'spec' : 'list';
     assert.deepEqual(again, key ? reference[key] : reference);
     assert.deepEqual(Reflect.ownKeys(again), Reflect.ownKeys(key ? reference[key] : reference), 'key order');
     assert.ok(!Object.isFrozen(again) && again !== made, 'a mutable copy of its own');
   }
-  assert.equal(Object.getPrototypeOf(clonePlain(frozen.spec).bare), null);
-  assert.ok(Object.hasOwn(clonePlain(frozen.spec), '__proto__'));
+  assert.equal(Object.getPrototypeOf(clonePlain(frozen.spec, { made: set }).bare), null);
+  assert.ok(Object.hasOwn(clonePlain(frozen.spec, { made: set }), '__proto__'));
   // The options still apply under it, with the same refusals at the same paths.
-  assert.throws(() => clonePlain(frozen, { nullPrototype: false }), (err) => err.code === 'SUPPORT_NOT_PLAIN_DATA' && err.details.path.join('/') === 'spec/bare');
-  assert.throws(() => clonePlain(frozen.spec, { maxNodes: 3 }), { code: 'SUPPORT_TOO_LARGE' });
-  assert.throws(() => clonePlain(frozen, { maxDepth: 2 }), (err) => err.code === 'SUPPORT_TOO_DEEP' && err.details.path.join('/') === 'spec/rows');
+  assert.throws(() => clonePlain(frozen, { nullPrototype: false, made: set }), (err) => err.code === 'SUPPORT_NOT_PLAIN_DATA' && err.details.path.join('/') === 'spec/bare');
+  assert.throws(() => clonePlain(frozen.spec, { maxNodes: 3, made: set }), { code: 'SUPPORT_TOO_LARGE' });
+  assert.throws(() => clonePlain(frozen, { maxDepth: 2, made: set }), (err) => err.code === 'SUPPORT_TOO_DEEP' && err.details.path.join('/') === 'spec/rows');
   // An exotic object is still refused where it was never part of such a copy.
   const date = Object.setPrototypeOf(new Date(0), Object.prototype);
-  assert.throws(() => clonePlain({ spec: date }), { code: 'SUPPORT_NOT_PLAIN_DATA' });
-  assert.throws(() => clonePlain(clonePlain({ spec: { d: date } }, { freeze: true })), { code: 'SUPPORT_NOT_PLAIN_DATA' }, 'refused when the frozen copy is taken');
+  assert.throws(() => clonePlain({ spec: date }, { made: set }), { code: 'SUPPORT_NOT_PLAIN_DATA' });
+  assert.throws(() => clonePlain(clonePlain({ spec: { d: date } }, { freeze: true, made: set }), { made: set }), { code: 'SUPPORT_NOT_PLAIN_DATA' }, 'refused when the frozen copy is taken');
+  for (const made of [{}, new Set(), null, 1]) assert.throws(() => clonePlain(1, { made }), { code: 'SUPPORT_BAD_OPTION' }, 'made must be a WeakSet');
 });
 
 test('the clone helper runs in a bare V8 context with no Node global', () => {

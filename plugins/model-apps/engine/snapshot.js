@@ -20,9 +20,15 @@
 // (create-with-profile.js, `ownedInputs`); whatever else reaches the engine is copied.
 //
 // An operation that hands part of the input to code that may change it (the legacy implementations migrate a spec in place) passes
-// `copy(value)`, a mutable copy of its own, never the frozen snapshot.
+// `copy(value)`, a mutable copy of its own, never the frozen snapshot. A snapshot answers its own `copy`, which knows the frozen
+// values that snapshot made (clone.js MADE HERE) and so copies them without the brand probes; the set it keeps is the snapshot's,
+// made with it and dropped with it, so nothing one run admits is known to another.
 
 const { clonePlain } = require('./support/clone.js');
+
+// WeakSet's own methods, captured at load and called on the host's set by brand, so a set whose methods were replaced runs no code.
+const WEAK_SET_HAS = WeakSet.prototype.has;
+const WEAK_SET_DELETE = WeakSet.prototype.delete;
 
 const REFUSALS = Object.freeze({
   SUPPORT_NOT_PLAIN_DATA: 'not-plain-data', SUPPORT_CYCLE: 'cycle', SUPPORT_TOO_DEEP: 'too-deep', SUPPORT_TOO_LARGE: 'too-large',
@@ -43,14 +49,15 @@ function ownData(value, key) {
  * @param {unknown} value the untrusted input
  * @param {{ inputNodes: number, inputDepth: number|null }} limits the profile's
  * @param {boolean} [adopt] the input is the host's own, made for this run: freeze it in place instead of copying it
- * @returns {{ value: unknown } | { refusal: { code: 'not-plain-data'|'cycle'|'too-deep'|'too-large', path: Array<string|number> } }}
+ * @returns {{ value: unknown, copy: (part: unknown) => unknown } | { refusal: { code: 'not-plain-data'|'cycle'|'too-deep'|'too-large', path: Array<string|number> } }}
  *   `path` is where the copy stopped, as clone.js reports it; it can hold a caller's keys, so a safe answer filters it (safe-envelope.js)
  */
 function snapshot(value, limits, adopt = false) {
   let copy;
+  const made = new WeakSet();
   const depth = limits.inputDepth === null ? {} : { maxDepth: limits.inputDepth };
   try {
-    copy = clonePlain(value, { maxNodes: limits.inputNodes, ...depth, bytes: false, freeze: true, adopt });
+    copy = clonePlain(value, { maxNodes: limits.inputNodes, ...depth, bytes: false, freeze: true, adopt, made });
   } catch (thrown) {
     // clone.js refuses with a coded SupportError; a Proxy's trap can throw anything at all, which is a refusal too.
     const isObject = thrown !== null && typeof thrown === 'object';
@@ -60,7 +67,7 @@ function snapshot(value, limits, adopt = false) {
     const path = Array.isArray(at) ? at.filter((token) => typeof token === 'string' || Number.isSafeInteger(token)) : [];
     return { refusal: { code: code || 'not-plain-data', path } };
   }
-  return { value: copy };
+  return { value: copy, copy: (part) => clonePlain(part, { maxNodes: Number.MAX_SAFE_INTEGER, made }) };
 }
 
 /**
@@ -72,4 +79,26 @@ function copy(value) {
   return clonePlain(value, { maxNodes: Number.MAX_SAFE_INTEGER });
 }
 
-module.exports = { snapshot, copy };
+/**
+ * The local host's set of the inputs it made for its runs (createEngine's `ownedInputs`), checked once when the engine is made.
+ * @param {unknown} ownedInputs @param {string} profileName @returns {WeakSet<object>|null}
+ */
+function readOwnedInputs(ownedInputs, profileName) {
+  if (ownedInputs === undefined) return null;
+  // Only the command line's Node host makes its requests itself (engine-node-core.js); a service's engine copies whatever it is
+  // handed, so the option is a local-host choice only, as full diagnostics are.
+  if (profileName !== 'local') throw new TypeError(`createEngine: ownedInputs is a local-host choice only; the '${profileName}' profile copies every input`);
+  try {
+    Reflect.apply(WEAK_SET_HAS, ownedInputs, [{}]);
+  } catch {
+    throw new TypeError('createEngine: ownedInputs must be a WeakSet');
+  }
+  return ownedInputs;
+}
+
+// Whether an input is one the host made for this run (snapshot's `adopt`): taken out of the set as it is admitted, so no later run
+// can name it.
+const takeOwned = (ownedInputs, input) => ownedInputs !== null && input !== null && typeof input === 'object'
+  && Reflect.apply(WEAK_SET_DELETE, ownedInputs, [input]);
+
+module.exports = { snapshot, copy, readOwnedInputs, takeOwned };

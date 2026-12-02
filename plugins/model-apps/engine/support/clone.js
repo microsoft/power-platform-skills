@@ -70,11 +70,12 @@
 // a hole is still refused index by index). A value it would copy is never adopted, so nothing a maker could change afterwards is
 // frozen or kept: the engine adopts only what its host has said it made (engine/create-with-profile.js, `ownedInputs`).
 //
-// MADE HERE: a frozen copy this module made (freeze: true, copied or adopted) holds only objects and lists it made or adopted, and
-// none can be changed, so none has a slot to find. Its top value and that value's own members are remembered (a WeakSet, so a few
-// entries per copy, held no longer than the copy), and a later copy OF one of them — an operation's mutable copy of its frozen
-// input, engine/snapshot.js `copy` — skips the brand probes for everything under it: the same walk, the same checks, the same
-// result, without throwing and catching up to thirteen TypeErrors per object (seconds for a spec of a hundred thousand rows).
+// MADE HERE (made: a WeakSet the caller keeps for one run): a frozen copy this module made (freeze: true, copied or adopted) holds
+// only objects and lists it made or adopted, and none can be changed, so none has a slot to find. Its top value and that value's
+// own members are put in `made` (a few entries per copy, held no longer than the copy), and a later copy, given the same set, OF
+// one of them — an operation's mutable copy of its frozen input, engine/snapshot.js — skips the brand probes for everything under
+// it: the same walk, the same checks, the same result, without throwing and catching up to thirteen TypeErrors per object (seconds
+// for a spec of a hundred thousand rows). The set is the caller's, never this module's, so one run's copies say nothing to another.
 
 const { SUPPORT_CODES, supportError } = require('./errors.js');
 const { isBytes, ownedCopy } = require('./bytes.js');
@@ -84,8 +85,9 @@ const MAX_DEPTH_LIMIT = 100000;
 
 const apply = Reflect.apply;
 const getter = (proto, key) => Object.getOwnPropertyDescriptor(proto, key).get;
-// See MADE HERE above.
-const MADE_FROZEN = new WeakSet();
+// WeakSet's own methods, called on `made` by brand (see MADE HERE above), so a set whose methods were replaced runs no code.
+const WEAK_SET_HAS = WeakSet.prototype.has;
+const WEAK_SET_ADD = WeakSet.prototype.add;
 const objectToString = Object.prototype.toString;
 const isPrototypeOf = Object.prototype.isPrototypeOf;
 // Function.prototype.toString, reached as the prototype of Object (a function). The `Function` global is kept out of engine code,
@@ -198,10 +200,11 @@ function shellOf(value, path, ownRealm, nullPrototype, adopt, madeHere) {
  * An owned deep copy of `value`, which must be plain data (see above).
  * @template T
  * @param {T} value
- * @param {{ maxDepth?: number, maxNodes?: number, bytes?: boolean, freeze?: boolean, adopt?: boolean }} [options] maxDepth: how deep
+ * @param {{ maxDepth?: number, maxNodes?: number, bytes?: boolean, freeze?: boolean, adopt?: boolean, made?: WeakSet<object> }} [options] maxDepth: how deep
  *   objects and arrays may nest (at most MAX_DEPTH_LIMIT; default DEFAULT_MAX_DEPTH, or no depth bound when maxNodes is given);
  *   maxNodes: how many values the copy may hold in all; bytes: false refuses a Uint8Array; freeze: true freezes each object and array
- *   of the copy; adopt: true makes `value` its own copy (see ADOPTED below), and needs freeze: true and bytes: false
+ *   of the copy; adopt: true makes `value` its own copy (see ADOPTED below), and needs freeze: true and bytes: false;
+ *   made: the caller's record of the frozen copies made with it (see MADE HERE above)
  * @returns {T}
  */
 function clonePlain(value, options) {
@@ -223,6 +226,14 @@ function clonePlain(value, options) {
   if (adopt && (!freeze || bytes)) throw supportError(SUPPORT_CODES.BAD_OPTION, 'adopt needs freeze: true and bytes: false');
   const ownRealm = given('ownRealm') === true;
   const nullPrototype = given('nullPrototype') !== false;
+  const made = given('made');
+  if (made !== undefined) {
+    try {
+      apply(WEAK_SET_HAS, made, [made]);
+    } catch {
+      throw supportError(SUPPORT_CODES.BAD_OPTION, 'made must be a WeakSet');
+    }
+  }
   let nodes = 0;
   // `path` names the value being looked at; `stack` holds one frame per object or array being filled, outermost first, and
   // `ancestors` the same objects, so a value met again inside itself is a cycle and a value met twice elsewhere is two copies.
@@ -247,7 +258,7 @@ function clonePlain(value, options) {
     ancestors.add(item);
     return shell.copy;
   };
-  const madeHere = value !== null && typeof value === 'object' && MADE_FROZEN.has(value);
+  const madeHere = made !== undefined && value !== null && typeof value === 'object' && apply(WEAK_SET_HAS, made, [value]);
   const root = enter(value);
   while (stack.length) {
     const frame = stack[stack.length - 1];
@@ -278,14 +289,14 @@ function clonePlain(value, options) {
     // A leaf is done at once; an object or array keeps its key on `path` until its own frame is filled.
     if (stack.length === depth) path.pop();
   }
-  if (freeze && root !== null && typeof root === 'object' && !isBytes(root)) {
-    MADE_FROZEN.add(root);
+  if (made !== undefined && freeze && root !== null && typeof root === 'object' && !isBytes(root)) {
+    apply(WEAK_SET_ADD, made, [root]);
     // An object's own members, not a list's entries: an input is an object of a few members, and a list of many would cost an
     // entry each.
     if (!Array.isArray(root)) {
       for (const key of Object.keys(root)) {
         const member = root[key];
-        if (member !== null && typeof member === 'object' && !isBytes(member)) MADE_FROZEN.add(member);
+        if (member !== null && typeof member === 'object' && !isBytes(member)) apply(WEAK_SET_ADD, made, [member]);
       }
     }
   }

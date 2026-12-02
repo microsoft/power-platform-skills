@@ -70,25 +70,13 @@ const { SPEC_FEATURES } = require('./contract/spec-features.js');
 const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, decideOperation, decideVariants } = require('./contract/request-policy.js');
 const { createTokenCache, tokensForCall, IDENTITY_CHANGED_MESSAGE } = require('./tokens.js');
 const { createRedactionScope } = require('./redaction.js');
-const { snapshot, copy } = require('./snapshot.js');
+const { snapshot, copy, readOwnedInputs, takeOwned } = require('./snapshot.js');
 const { isObjectPrototype } = require('./support/clone.js');
 const { createSafeProjector, fallbackEnvelope, ownData, DROPPED_WARNINGS, WITHHELD_WARNINGS } = require('./safe-envelope.js');
 const { SERVICES, readServices, serviceRefusal, describeServices, assertServiceDeclarations } = require('./services.js');
 const { pinPorts, usesTokens, operationContext, assertContextDeclarations } = require('./bindings.js');
 const { admitNative, openNative, withPublication, ownedSuccess, faultFailure, NATIVE_CAPABILITY_NAMES } = require('./native-views.js');
 const PINNED = require('./sdk-safe-codes.json');
-// WeakSet's own methods, captured at load and called on the host's set by brand, so a set whose methods were replaced runs no code.
-const WEAK_SET_HAS = WeakSet.prototype.has;
-const WEAK_SET_DELETE = WeakSet.prototype.delete;
-const isWeakSet = (value) => {
-  try {
-    Reflect.apply(WEAK_SET_HAS, value, [{}]);
-    return true;
-  } catch {
-    return false;
-  }
-};
-const weakSetDelete = (set, value) => value !== null && typeof value === 'object' && Reflect.apply(WEAK_SET_DELETE, set, [value]);
 
 const CAPABILITIES = Object.freeze(['files', 'environment', 'external', 'browser', 'compiler', 'journal']);
 
@@ -182,14 +170,8 @@ function readOptions(options, profile) {
   if (diagnostics === 'full' && profile.name !== 'local') {
     throw new TypeError(`createEngine: diagnostics 'full' is a local-host choice only; the '${profile.name}' profile answers with safe projections`);
   }
-  // The inputs the host made for a run and hands over (snapshot.js `adopt`), as a WeakSet only the host and this engine hold: an input
-  // in it is frozen in place instead of copied. Only the command line's Node host makes its requests itself (engine-node-core.js);
-  // a service's engine copies whatever it is handed, so the option is a local-host choice only, as full diagnostics are.
-  const { ownedInputs } = options;
-  if (ownedInputs !== undefined) {
-    if (profile.name !== 'local') throw new TypeError(`createEngine: ownedInputs is a local-host choice only; the '${profile.name}' profile copies every input`);
-    if (!isWeakSet(ownedInputs)) throw new TypeError('createEngine: ownedInputs must be a WeakSet');
-  }
+  // The inputs the host made for a run and hands over, as a WeakSet only the host and this engine hold: one is frozen in place, not copied.
+  const ownedInputs = readOwnedInputs(options.ownedInputs, profile.name);
   const { sdk } = options;
   if (sdk !== undefined && (!sdk || typeof sdk !== 'object' || typeof sdk.SdkError !== 'function' || typeof sdk.toSafeError !== 'function')) {
     throw new TypeError('createEngine: sdk must be the maker SDK (an object with SdkError and toSafeError functions)');
@@ -199,7 +181,7 @@ function readOptions(options, profile) {
   if (!Array.isArray(named) || !named.every((name) => typeof name === 'string' && (CAPABILITIES.includes(name) || name === LEGACY))) {
     throw new TypeError(`createEngine: capabilities must be a list of capability names (known: ${CAPABILITIES.join(', ')})`);
   }
-  return { diagnostics, sdk: sdk || null, ownedInputs: ownedInputs || null, ...declare(profile, named, CAPABILITIES), services: readServices(options.services) };
+  return { diagnostics, sdk: sdk || null, ownedInputs, ...declare(profile, named, CAPABILITIES), services: readServices(options.services) };
 }
 
 // What a run is told about its warnings and failures once it settles, under each diagnostics level.
@@ -331,14 +313,10 @@ function createEngineWithProfile(ports, profile, options) {
     };
     const shell = requestShell(request);
     if (shell.refusal) return notPlain(shell.refusal, shell.path);
-    let input = shell.input;
-    if (input !== undefined) {
-      // An input the host made for this run is adopted once: taken out of the set as it is admitted, so no later run can name it.
-      const adopt = ownedInputs !== null && weakSetDelete(ownedInputs, input);
-      const snap = snapshot(input, profile.limits, adopt);
-      if (snap.refusal) return notPlain(snap.refusal.code, ['input', ...snap.refusal.path]);
-      input = snap.value;
-    }
+    const offered = shell.input;
+    const snap = offered === undefined ? { value: undefined, copy } : snapshot(offered, profile.limits, takeOwned(ownedInputs, offered));
+    if (snap.refusal) return notPlain(snap.refusal.code, ['input', ...snap.refusal.path]);
+    const input = snap.value;
     const issues = inputIssues(op.input, input);
     if (issues.length) {
       const problems = issues.map((i) => i.problem);
@@ -391,12 +369,12 @@ function createEngineWithProfile(ports, profile, options) {
     }
     // The listener is not read here: the method shapes of the declared ports are still to be checked (dispatch), and a hook that
     // throws must not answer for a request admission refuses.
-    return { op, input, hooks: given, notices: decision.notices, native };
+    return { op, input, copy: snap.copy, hooks: given, notices: decision.notices, native };
   }
 
   // Step 7 and the settlement. `evidence.published()` is what the run's staging publication is known to have done (native-views.js),
   // null until a native run opened one and while nothing was published; dispatch points it at the run's views once they are open.
-  async function dispatch({ op, input, hooks, notices, native }, evidence) {
+  async function dispatch({ op, input, copy, hooks, notices, native }, evidence) {
     const bindings = pinPorts(ports, op, input, profile.name !== 'local');
     if (bindings.refusal) return refuse(op, bindings.refusal);
     // Admitted in full (shape, profile and variants, services, declared capabilities, the bound methods' shapes): the warning

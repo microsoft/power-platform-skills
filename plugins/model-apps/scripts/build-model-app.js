@@ -1967,20 +1967,12 @@ async function main() {
       tally: createStepTally(),
     };
   }
-  // A dry run is admitted by the engine's `app.plan`, whose implementation is still runBuildCommand (its port). Either way runBuildCommand picks the build host (engine/build/host-select.js): an apply runs on the engine's; a dry run or a --preview-push on the plan host.
-  let outcome;
-  if (opts.apply) {
-    outcome = await withAppBuildLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: (m) => process.stderr.write(`⚠ ${m}\n`) },
+  // A dry run is admitted by the engine's `app.plan`, whose implementation is still runBuildCommand (its port). Either way runBuildCommand picks the build host (engine/build/host-select.js): an apply runs on the engine's; a dry run or a --preview-push on the plan host. A dry run lets go of its spec once the engine has its own copy (host/engine-node-core.js): an await would keep it alive.
+  const planning = opts.apply ? null : planThroughEngine(command, opts);
+  if (planning) spec = command = null;
+  const outcome = planning ? await planning
+    : await withAppBuildLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: (m) => process.stderr.write(`⚠ ${m}\n`) },
       (buildLease) => runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally }));
-  } else {
-    const planning = planThroughEngine(command, opts);
-    // The engine has its own copy of the spec once run() returns (host/engine-node-core.js encodes the request before it does),
-    // and nothing below reads this one: let go of it, so a large spec is not held twice for the whole plan. An async function
-    // keeps a local alive across an await whether or not it is read again.
-    spec = null;
-    command = null;
-    outcome = await planning;
-  }
   await reportCompletion(completionRun, { ok: outcome.ok, payload: outcome.payload });
   emitResult(outcome.ok, outcome.payload);
 }
@@ -1990,15 +1982,11 @@ let completionRun = null;
 
 // A dry run through the engine (`app.plan`). The engine checks the request — its shape, the capabilities, the local profile and the
 // rollout flags of every App Spec feature the spec uses — and then calls runBuildCommand exactly as main() did before, so the
-// answer, and everything printed on the way, is unchanged. A thrown error is thrown again, to reach main().catch as before.
-// Not an async function: one would keep `spec` alive across its await (see main()); the answer and a thrown error reach the caller the same.
+// answer, and everything printed on the way, is unchanged. A thrown error is thrown again, to reach main().catch as before. Not async: that would keep `spec` alive across its await (see main()).
 function planThroughEngine({ env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined }, opts) {
   return createNodeEngine({ env: process.env, legacy: { planBuild: runBuildCommand } })
     .run({ op: 'app.plan', input: { spec, env, workspaceDir, languageCode, changedOnly, acknowledgeQuarantined, options: opts } })
-    .then((envelope) => {
-      if (!envelope.ok) rethrow(envelope);
-      return envelope.result;
-    });
+    .then((envelope) => (envelope.ok ? envelope.result : rethrow(envelope)));
 }
 
 // What an apply's result says, in the closed vocabulary of lib/telemetry/skill-completed.js — never its messages.

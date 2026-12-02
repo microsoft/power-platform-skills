@@ -47,8 +47,19 @@ const portProblems = (taken, what) => {
   return taken.value;
 };
 
+// The capture's text, decoded ONCE per capture and shared by the pin (priorPinnedLanguageCode) and the readers: a run asks for both,
+// and this decoder, written for a host with none of its own, builds a spec of many megabytes in pieces and then joins them, so
+// each decode needs about twice the spec's size while it runs. Kept by the capture itself, under a key that is not enumerable (no
+// listing, copy or comparison of a capture sees it), so it lives exactly as long as the capture, which the run holds anyway.
+const TEXT = Symbol('prior spec text');
+
 function captureOf(read) {
-  if (read.bytes) return Object.freeze({ state: 'present', bytes: read.bytes });
+  const { bytes } = read;
+  if (bytes) {
+    let text;
+    const decoded = () => (text === undefined ? (text = decodeUtf8(bytes, UTF8_MODES.REPLACE)) : text);
+    return Object.freeze(Object.defineProperty({ state: 'present', bytes }, TEXT, { value: decoded }));
+  }
   if (read.problem === 'missing') return Object.freeze({ state: 'absent' });
   return Object.freeze({ state: read.problem === 'unsafe' ? 'unsafe' : 'problem', kind: read.problem });
 }
@@ -82,18 +93,8 @@ async function capturePriorSpec(sources, { maxBytes = MAX_SOURCE_BYTES, stopIfCa
   throw hostDefect('answered neither the earlier spec nor a problem for it');
 }
 
-// The capture's text, decoded ONCE per capture and shared by the pin (priorPinnedLanguageCode) and the readers: a run asks for both,
-// and this decoder, written for a host with none of its own, builds a spec of many megabytes in pieces and then joins them, so
-// each decode needs about twice the spec's size while it runs. Held as long as the capture is, which the run holds anyway.
-const DECODED = new WeakMap();
-const textOf = (capture) => {
-  let text = DECODED.get(capture);
-  if (text === undefined) {
-    text = decodeUtf8(capture.bytes, UTF8_MODES.REPLACE);
-    DECODED.set(capture, text);
-  }
-  return text;
-};
+// A capture made by captureOf decodes once (TEXT); one made some other way, as a test may, is decoded each time it is asked.
+const textOf = (capture) => (typeof capture[TEXT] === 'function' ? capture[TEXT]() : decodeUtf8(capture.bytes, UTF8_MODES.REPLACE));
 
 /**
  * The prior-data readers over a capture (see the header): `pageKeys`, `exists`, `text` as specFileReaders answers them, and
