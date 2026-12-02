@@ -48,7 +48,7 @@ const { SQL_DEADLOCK_VICTIM } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { createPublicationBarrier, describeWithheld } = require('./lib/publication-barrier.js');
 const { commandStateAuthorizationKeys } = require('./lib/command-state-contract.js');
-const { commandStateMode, createCommandStatePublicationObserver } = require('./lib/command-state-run.js');
+const { commandStateMode, createCommandStatePublicationObserver } = require('../engine/features/commands/command-state-run.js');
 const { RETRY, judgeFailure, retryPolicyFor, throttleAskOf, publishLockRefusalOf, causeChain } = require('./lib/retry-policy.js');
 const { makeThrottleBudget, waitDoesNotFit } = require('../engine/transport/throttle-budget.js');
 const { workspaceBindingError, probeWorkspaceBindingError } = require('./lib/workspace-binding.js');
@@ -628,7 +628,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       return { ok: false, errors: [msg] };
     }
   }
-  // commandStates (lib/command-state-run.js commandStateMode): an apply that cannot apply them — a partial range, no --publish, keyed
+  // commandStates (engine/features/commands/command-state-run.js commandStateMode): an apply that cannot apply them — a partial range, no --publish, keyed
   // commands[] — is refused here, before anything is read. The engine refuses the same (sdk-build.js), for a caller that does not come this way.
   const commandStateModeOfRun = commandStateMode(spec, { apply: !!opts.apply, publish: !!opts.publish, phases: opts.phases || PHASES, changedOnlyFast: !!(opts.changedOnly && opts.changedOnly.fastApply) });
   if (commandStateModeOfRun.mode === 'error') {
@@ -1235,10 +1235,10 @@ function printCommandStatePlan(plan, log) {
   }
 }
 
-// commandStates after an apply: each row's outcome and its history, worded from the row's facts (lib/command-state-run.js ROW_MESSAGES), and each
+// commandStates after an apply: each row's outcome and its history, worded from the row's facts (engine/features/commands/command-state-run.js ROW_MESSAGES), and each
 // declared table's publication, in fixed words.
 function printCommandStateResult(states, log) {
-  const { ROW_MESSAGES } = require('./lib/command-state-run.js');
+  const { ROW_MESSAGES } = require('../engine/features/commands/command-state-run.js');
   for (const row of states.rows || []) {
     log(`  ${ROW_MESSAGES.resultLine(row)}`);
   }
@@ -1250,7 +1250,7 @@ function printCommandStateResult(states, log) {
 // What a halt leaves of the command states (sdk-build.js runSdkBuildAttempt: not enumerable, so never in a serialized error or the journal):
 // moved onto the halt this run reports when that is another error, then said — which rows were written, and which tables are saved and not
 // published. The halt's own code, message and retry policy are left as they are. An approval halt's exact --authorize tokens are not in its
-// message, which the build journal stores; they ride on it as `approvalDisplay` (lib/command-state-run.js withApprovalDisplay) and are said
+// message, which the build journal stores; they ride on it as `approvalDisplay` (engine/features/commands/command-state-run.js withApprovalDisplay) and are said
 // here, to the console only.
 function reportCommandStatesOfHalt(err, halted, say) {
   if (!err || typeof err !== 'object') return;

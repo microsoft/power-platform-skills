@@ -21,10 +21,6 @@ test('the recording covers accepted and refused roots, reads, continuations and 
   assert.ok(recorded.vocabulary.codes.length > 150, 'every reason alone and every pair');
 });
 
-test('scripts/lib/command-state-transport.js gives every case the recorded answer', async () => {
-  assert.deepEqual(JSON.parse(await runCommandStateTransportCases(require('../../scripts/lib/command-state-transport.js'))), recorded.transport);
-});
-
 test('scripts/lib/command-state-contract.js says the recorded vocabulary', () => {
   assert.deepEqual(JSON.parse(runCommandStateVocabularyCases(require('../../scripts/lib/command-state-contract.js'))), recorded.vocabulary);
 });
@@ -50,12 +46,9 @@ const urlTableText = () => {
   return JSON.stringify(Object.fromEntries(PARSED_TEXTS.map((text) => [text, nodeUrlFacts(text)])));
 };
 
-test('engine/features/commands/command-state-transport.js over a url port gives every case the recorded answer; the library binds it', async () => {
+test('engine/features/commands/command-state-transport.js over a url port gives every case the recorded answer', async () => {
   const engine = require('../features/commands/command-state-transport.js');
   assert.deepEqual(JSON.parse(await runCommandStateTransportCases(engine, urlTableText())), recorded.transport);
-  const lib = require('../../scripts/lib/command-state-transport.js');
-  assert.equal(lib.READ_PATHS, engine.READ_PATHS);
-  assert.equal(lib.commandStateSendOnce, engine.commandStateSendOnce);
 });
 
 test('on the hosting worker\'s bare V8 the engine transport gives every case the recorded answer and reaches for nothing', async () => {
