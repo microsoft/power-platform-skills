@@ -139,8 +139,8 @@ const COMMAND_FLAGS = {
   import: { known: ['env', 'package', 'settings'], needValue: ['env', 'package', 'settings'] },
 };
 
-// A solution's unique name: a letter, then letters, digits and underscores (what the platform accepts; scripts/provision-solution.js enforces it too).
-const SOLUTION_UNIQUE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,64}$/;
+// The flag of each of the operation's inputs (engine/contract/solution-settings-request.js names them by input key).
+const FLAG_OF = { env: 'env', solution: 'solution', packagePath: 'package', outPath: 'out', settingsPath: 'settings' };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Arguments
@@ -170,17 +170,12 @@ function readRequest(argv) {
       return { error: err.message };
     }
   }
+  // What each command needs is the operation's own rule (one definition), said here in the command line's words: its flags.
+  const { settingsRequestProblem } = require('../engine/contract/solution-settings-request.js');
+  const problem = settingsRequestProblem(command, { env: flags.env, solution: flags.solution, packagePath: flags.package, outPath: flags.out, settingsPath: flags.settings }, (key) => `--${FLAG_OF[key]}`);
+  if (problem) return { error: problem.message };
   if (command === 'import') {
-    const missing = ['env', 'package', 'settings'].find((name) => flags[name] === undefined);
-    if (missing) return { error: `--${missing} is required` };
     return { request: { command, env, packagePath: path.resolve(flags.package), settingsPath: path.resolve(flags.settings) } };
-  }
-
-  if (flags.out === undefined) return { error: '--out is required' };
-  if ((flags.solution === undefined) === (flags.package === undefined)) return { error: 'name the solution to export with --solution, or a package with --package — one of the two' };
-  if (flags.solution !== undefined) {
-    if (!env) return { error: '--solution needs --env: the solution is exported from that environment' };
-    if (!SOLUTION_UNIQUE_NAME.test(flags.solution)) return { error: `--solution must be a solution's unique name: a letter, then letters, digits and underscores (got '${flags.solution}')` };
   }
   return {
     request: {
@@ -198,23 +193,28 @@ function readRequest(argv) {
 // The run: the engine operation
 // ---------------------------------------------------------------------------------------------------------------------
 
-// What the operation reads of a request: the keys readRequest makes. A caller's request is handed on as these keys only, so a key the
-// run never read does not make the engine refuse it as an input it does not know.
-const REQUEST_KEYS = ['env', 'solution', 'packagePath', 'outPath', 'force', 'settingsPath'];
-
 /**
  * One run of `command` through the engine (engine/operations/solution-settings.js), over this run's ports (host/solution-settings-node.js
  * settingsPorts, from the run's `given` seams). Under 'full' diagnostics a throw is kept as the envelope's `cause` (the thrown value
  * itself), so what the run threw is what this throws — its message, code, status, import job and warnings as they were — and this host
  * gives the engine no token source, so no redaction scope rewrites a result (engine-node-core.js); the answer is the run's own.
  * The engine is loaded here, at the first run: `--help` and a usage error never load it.
+ *
+ * The request is a caller's plain object as the CommonJS functions always took it: only the keys `command` reads are copied
+ * (COMMAND_INPUTS), each read once — a property the command never used is never touched, a getter included — and one that is null
+ * or undefined is absent, as the run's own truthiness tests read it; `force` is a yes or no, as `!request.force` read it. The seams
+ * in `given` are read when the run first needs them (settingsPorts), after the file preflights, as they were.
  */
 async function runThroughEngine(command, request, given) {
+  const { COMMAND_INPUTS } = require('../engine/contract/solution-settings-request.js');
+  const input = { command };
+  for (const key of COMMAND_INPUTS[command]) {
+    const value = request[key];
+    if (value !== undefined && value !== null) input[key] = key === 'force' ? Boolean(value) : value;
+  }
   const { createNodeEngine } = require('./host/engine-node-core.js');
   const { environment, files } = settingsPorts(given);
   const engine = createNodeEngine({ env: process.env, capabilities: ['environment', 'files'], environment, files });
-  const input = { command };
-  for (const key of REQUEST_KEYS) if (request[key] !== undefined) input[key] = request[key];
   const answer = await engine.run({ op: 'solution.settings', input });
   if (answer.ok) return answer.result;
   const { error } = answer;

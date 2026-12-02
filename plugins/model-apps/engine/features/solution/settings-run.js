@@ -12,7 +12,7 @@ const { templateRefusal, importRefusal, pacOnlyFeatureMessages, lookUpJob, COMPO
 const { PROOF_LOG } = require('./import-job-proof.js');
 const { scrub } = require('../../support/token-scrub.js');
 const { takePorts } = require('../../support/required-ports.js');
-const { SETTINGS_PORTS } = require('../../contract/solution-settings-ports.js');
+const { SETTINGS_PORTS, PORT_REFUSED } = require('../../contract/solution-settings-ports.js');
 // The reason pac was asked, as it is shown. The sentence for a feature of pac's that the file holds is the plugin's own: pacOnlyFeatureMessages builds it from the file's KEYS and the SDK's wording, and
 // importRefusal sent the file to pac only because the SDK's error was exactly it. It holds no value, so it is shown as it is; looked at by the sanitizer, "en" would be found in "deployment" and the
 // reason pac was asked withheld, on a successful import too. Any other reason is the SDK's own account of a staging reply it could not read — another party's text — and is sanitized like any other.
@@ -40,14 +40,15 @@ function withKnownWarnings(error, warnings) {
 
 // Writes the settings file and describes it: where, and how many entries — never what they hold. The text goes through `leaving`, the one function that takes the access tokens the run sent out of what the script writes: the
 // template is made of a package's own data — names, defaults — and holds no token, but what is written does not rest on that.
-function writeTemplate(request, text, settings, extra, deps) {
+async function writeTemplate(request, text, settings, extra, deps) {
   const { leaving } = deps;
   const writeWarnings = [];
   try {
     // Without --force the file must still be absent when it is INSTALLED, not only when the run began: the export, staging or pac work in between takes minutes, and a
     // file a maker started filling in meanwhile — or another run's — is exactly what the refusal at the start protects. The file system decides, in one step
-    // (writeFileSafe's `exclusive`), so there is no gap between a look and a write.
-    deps.writeOut(request.outPath, leaving(text), { encoding: 'utf8', exclusive: !request.force, onWarning: (warning) => writeWarnings.push(warning) });
+    // (writeFileSafe's `exclusive`), so there is no gap between a look and a write. A host's write may answer a promise: the file is written when it settles, and
+    // its rejection is this write's failure, so the run reports success only once the file is installed.
+    await deps.writeOut(request.outPath, leaving(text), { encoding: 'utf8', exclusive: !request.force, onWarning: (warning) => writeWarnings.push(warning) });
   } catch (err) {
     let failure = err;
     if (err && err.code === 'IO_ERROR' && err.reason === 'exists') failure = outExists(request.outPath, err.leftoverNote);
@@ -68,15 +69,18 @@ function writeTemplate(request, text, settings, extra, deps) {
 }
 
 /** `template`: the settings file for a package, written to `--out`. */
-async function runTemplate(request, deps) {
-  deps.checkOutTarget(request.outPath, request.force);
-  if (request.packagePath) deps.inspectPackage(request.packagePath, { withBytes: false });
+async function runTemplate(request, ports) {
+  // The file preflights first, each awaited (a host's check may answer a promise): a refused one is the run's failure, with nothing
+  // asked of the environment and nothing written.
+  await ports.checkOutTarget(request.outPath, request.force);
+  if (request.packagePath) await ports.inspectPackage(request.packagePath, { withBytes: false });
   // A template reads no settings file, so there is no sanitizer to build; what the run writes is cleaned of the tokens it sends by `deps.leaving`, and what it prints by the guard on the streams (main).
+  const deps = withTokens(ports);
 
   // No environment, nothing to stage a package in: pac reads the zip, offline.
   if (!request.env) {
     const made = await deps.templateThroughPac({ packagePath: request.packagePath }, null);
-    return { source: 'pac', ...writeTemplate(request, made.text, made.settings, made.warnings ? { warnings: made.warnings } : undefined, deps) };
+    return { source: 'pac', ...(await writeTemplate(request, made.text, made.settings, made.warnings ? { warnings: made.warnings } : undefined, deps)) };
   }
 
   let exported; // the package as the SDK exported it, when it did: pac needs it should the SDK refuse to stage it
@@ -86,7 +90,7 @@ async function runTemplate(request, deps) {
     fromSdk: async (sdk) => {
       let base64;
       if (request.packagePath) {
-        base64 = deps.inspectPackage(request.packagePath, { withBytes: true }).base64;
+        base64 = (await deps.inspectPackage(request.packagePath, { withBytes: true })).base64;
       } else {
         // Unmanaged: an installed managed solution cannot be exported, and the settings are the same either way.
         base64 = (await sdk.exportSolution({ solutionName: request.solution, managed: false })).base64;
@@ -102,12 +106,12 @@ async function runTemplate(request, deps) {
     const { settings, warnings } = outcome.value;
     return {
       source: 'sdk',
-      ...writeTemplate(request, `${JSON.stringify(settings, null, 2)}\n`, settings, warnings && warnings.length ? { warnings } : {}, deps),
+      ...(await writeTemplate(request, `${JSON.stringify(settings, null, 2)}\n`, settings, warnings && warnings.length ? { warnings } : {}, deps)),
     };
   }
   // The SDK's cleanup warnings of the attempt it refused (carried across the fallback: lib/sdk-first.js) come first, then the note of the folder pac worked in, should it have stayed.
   const warnings = [...(outcome.warnings || []), ...(outcome.value.warnings || [])];
-  return { source: 'pac', ...writeTemplate(request, outcome.value.text, outcome.value.settings, warnings.length ? { warnings } : undefined, deps), fallback: outcome.fallback };
+  return { source: 'pac', ...(await writeTemplate(request, outcome.value.text, outcome.value.settings, warnings.length ? { warnings } : undefined, deps)), fallback: outcome.fallback };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -292,17 +296,18 @@ function withoutTokens(sanitize, tokens) {
 }
 
 /** `import`: the package into `--env`, with the settings file applied in the same import. */
-async function runImport(asked, deps) {
+async function runImport(asked, ports) {
   // The settings file is read ONCE, as bytes: the sanitizer, the SDK's import, `applied` and — should the SDK refuse — the copy pac is given (importThroughPac) all come from this one reading, so
-  // nothing that reaches an output or pac is a value the sanitizer was not built from. The path is never read again.
-  const { settings, bytes } = settingsOf(deps.readSettingsBytes(asked.settingsPath), asked.settingsPath);
+  // nothing that reaches an output or pac is a value the sanitizer was not built from. The path is never read again. A host's read may answer a promise.
+  const { settings, bytes } = settingsOf(await ports.readSettingsBytes(asked.settingsPath), asked.settingsPath);
   const request = { ...asked, settingsBytes: bytes };
+  const deps = withTokens(ports);
   // What the package's own definitions say each variable is: filled in as the SDK reads the package (the StageSolution reply that passes through the client below), and looked at
   // by the sanitizer each time it is asked — see secrecyOf for why the file's `TypeId` is not what decides whether a value is a secret.
   const definitions = new Map();
   // The run's tokens: recorded as its clients are given them (recordingTokens), and taken out of every text of another party before the file's values are looked for (withoutTokens) and out of everything the run writes (`deps.leaving`).
   const sanitize = withoutTokens(sanitizer(settings, definitions), deps.tokens);
-  const { base64 } = deps.inspectPackage(request.packagePath, { withBytes: true });
+  const { base64 } = await deps.inspectPackage(request.packagePath, { withBytes: true });
   const importJobId = deps.newImportJobId();
   // The import's sends, as the client tells of them (solutionHttpClient's `onImportRefused`): `jobId` is the job the last send carried — the first send's until a refusal is sent again. `stopped` is what it
   // says when the retry ends for want of time (`onImportRetryStopped`), `unproven` what it says when it ends because the job of a refusal proves nothing (`onImportRetryUnproven`): the refusal it ended on
@@ -375,17 +380,34 @@ function describeFailure(error, readWarnings = () => undefined) {
 }
 
 /**
- * The two commands over the operation's ports, each method read once here (takePorts): the run's `deps` are the two ports' methods side
- * by side, the host's live set of the tokens the run has sent (`environment.tokens()`, asked once: the host adds to the same set as its
- * clients are given tokens), and `leaving`, the one function that takes them out of what the run writes.
+ * The run's deps once its file preflights are done: the two ports' methods side by side, the host's live set of the tokens the run
+ * has sent (`environment.tokens()`, asked once, here — the host adds to the same set as its clients are given tokens — and asked only
+ * now, after the preflights, as the command line read its seams), and `leaving`, the one function that takes them out of what the run
+ * writes. A tokens() that answers anything but a Set is refused here, typed (PORT_REFUSED: CAPABILITY_UNAVAILABLE), before the
+ * environment is asked anything or a file written: met later, it would fail as "not iterable" after an import was sent, or replace the
+ * failure the run had. The Set is recognised by its own internal slot (Object.prototype.toString), so a host realm's Set is one too.
+ */
+function withTokens(ports) {
+  const tokens = ports.tokens();
+  if (Object.prototype.toString.call(tokens) !== '[object Set]') {
+    const got = tokens === null ? 'null' : Array.isArray(tokens) ? 'an array' : typeof tokens;
+    throw Object.assign(new TypeError(`environment.tokens() must answer the live Set of the access tokens the run sends; it answered ${got}. Nothing was sent or written.`), {
+      code: 'PORT_MISSING', ports: ['environment.tokens'], [PORT_REFUSED]: true,
+    });
+  }
+  return Object.freeze({ ...ports, tokens, leaving: leavingWith(tokens) });
+}
+
+/**
+ * The two commands over the operation's ports, each method read once here (takePorts); the tokens are taken when a command has done
+ * its file preflights (withTokens).
  */
 function createSettingsRun(ports) {
   const { environment, files } = takePorts('createSettingsRun', ports, SETTINGS_PORTS);
-  const tokens = environment.tokens();
-  const deps = Object.freeze({ ...environment, ...files, tokens, leaving: leavingWith(tokens) });
+  const taken = Object.freeze({ ...environment, ...files });
   return Object.freeze({
-    runTemplate: (request) => runTemplate(request, deps),
-    runImport: (request) => runImport(request, deps),
+    runTemplate: (request) => runTemplate(request, taken),
+    runImport: (request) => runImport(request, taken),
   });
 }
 

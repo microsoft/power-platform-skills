@@ -342,21 +342,24 @@ function withLeaving(deps) {
 
 /**
  * The operation's two ports for one run, over the run's `given` seams (the script's `deps`): engine/contract/solution-settings-ports.js
- * says what each method is. Each is an arrow that reads the seam when it is called, as the script's own calls did.
+ * says what each method is. Each is an arrow that reads the seam when it is called, as the script's own calls did. `given` itself is
+ * read (withLeaving) when an environment method is first called — the run asks for its tokens after its file preflights — so a
+ * missing out folder or an unreadable settings file is refused before any seam, `given.tokens` included, is read, as it was.
  */
 function settingsPorts(given = {}) {
-  const deps = withLeaving(given);
+  let taken;
+  const seams = () => taken || (taken = withLeaving(given));
   return {
     environment: {
-      sdkFirst: (env, plan) => (deps.sdkFirst || sdkFirst)(env, plan, deps),
-      httpClient: (env, observe) => solutionHttpClient(env, deps.http, observe),
-      readJobLogFailure: (env, importJobId) => readImportJobFailure(env, importJobId, deps),
-      readCleanupWarnings: (error) => (deps.readCleanupWarnings || require('../lib/maker-sdk.js').readCleanupWarnings)(error),
+      sdkFirst: (env, plan) => { const deps = seams(); return (deps.sdkFirst || sdkFirst)(env, plan, deps); },
+      httpClient: (env, observe) => solutionHttpClient(env, seams().http, observe),
+      readJobLogFailure: (env, importJobId) => readImportJobFailure(env, importJobId, seams()),
+      readCleanupWarnings: (error) => (seams().readCleanupWarnings || require('../lib/maker-sdk.js').readCleanupWarnings)(error),
       // pac reads a file: a package the SDK exported reaches it as the base64 the SDK answered, and is written into pac's work folder.
-      templateThroughPac: (source, refusal) => templateThroughPac(source.packageBase64 === undefined ? { packagePath: source.packagePath } : { packageBytes: Buffer.from(source.packageBase64, 'base64') }, refusal, deps),
-      importThroughPac: (request, sanitize, refusal) => importThroughPac(request, sanitize, refusal, deps),
-      newImportJobId: () => deps.importJobId || crypto.randomUUID(),
-      tokens: () => deps.tokens,
+      templateThroughPac: (source, refusal) => templateThroughPac(source.packageBase64 === undefined ? { packagePath: source.packagePath } : { packageBytes: Buffer.from(source.packageBase64, 'base64') }, refusal, seams()),
+      importThroughPac: (request, sanitize, refusal) => importThroughPac(request, sanitize, refusal, seams()),
+      newImportJobId: () => seams().importJobId || crypto.randomUUID(),
+      tokens: () => seams().tokens,
       pathname: (url) => new URL(url).pathname,
     },
     files: {

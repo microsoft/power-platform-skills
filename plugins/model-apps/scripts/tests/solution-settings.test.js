@@ -3378,3 +3378,39 @@ test('a failure prints one ok:false line as ASCII with the SDK\'s cleanup warnin
   assert.strictEqual(run.emitted[0].payload.code, 'PACKAGE_UNREADABLE');
   assert.deepStrictEqual(run.emitted[0].payload.warnings, ['a staged copy was left']);
 });
+
+// --- the CommonJS functions over a caller's plain object ----------------------------------------------------------------------------
+
+// A request whose listed properties count their reads, and whose `unused` ones throw when read.
+function countedRequest(values, unused = []) {
+  const reads = {};
+  const request = {};
+  for (const [key, value] of Object.entries(values)) {
+    Object.defineProperty(request, key, { enumerable: true, get() { reads[key] = (reads[key] || 0) + 1; return value; } });
+  }
+  for (const key of unused) Object.defineProperty(request, key, { enumerable: true, get() { throw new Error(`${key} was read`); } });
+  return { request, reads };
+}
+
+test('runTemplate and runImport take a plain object as they always did: a key the command does not use is never touched, each one it uses is read once, and null is absent', async () => {
+  const dir = tempDir();
+  const { out } = files(dir);
+  const { sdk } = sdkStub();
+  const named = countedRequest({ command: 'template', env: ENV, solution: 'ContosoDemo', packagePath: null, outPath: out, force: false }, ['settingsPath']);
+  assert.strictEqual((await ss.runTemplate(named.request, { sdkFirst: stubSdkFirst(sdk) })).source, 'sdk');
+  for (const key of ['env', 'solution', 'packagePath', 'outPath', 'force']) assert.strictEqual(named.reads[key], 1, `template: ${key} is read once`);
+
+  const { request } = importFiles();
+  assert.strictEqual((await ss.runImport({ ...request, outPath: null, force: 'yes' }, { sdkFirst: stubSdkFirst(sdkStub().sdk) })).source, 'sdk');
+  const imported = countedRequest(request, ['solution', 'outPath', 'force']);
+  assert.strictEqual((await ss.runImport(imported.request, { sdkFirst: stubSdkFirst(sdkStub().sdk) })).source, 'sdk');
+  for (const key of ['env', 'packagePath', 'settingsPath']) assert.strictEqual(imported.reads[key], 1, `import: ${key} is read once`);
+});
+
+test('the file checks come before the run\'s seams are read: a missing out folder, an unreadable settings file, are refused first', async () => {
+  const dir = tempDir();
+  const given = Object.defineProperty({}, 'tokens', { enumerable: true, get() { throw new Error('the seams were read'); } });
+  await assert.rejects(ss.runTemplate(templateRequest({ solution: 'Demo', outPath: path.join(dir, 'missing', 'settings.json') }), given), (err) => err.code === 'UNSAFE_OUTPUT');
+  const { request } = importFiles();
+  await assert.rejects(ss.runImport({ ...request, settingsPath: path.join(dir, 'missing.json') }, given), (err) => err.code === 'SETTINGS_UNREADABLE');
+});
