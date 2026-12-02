@@ -85,7 +85,7 @@ const { isDeclaredView, compileViewIntent } = require('../engine/managed/view-re
 const { approvalKey } = require('../engine/contract/declared-reconcile.js');
 const { isDeclaredChart, compileChartIntent } = require('../engine/managed/chart-reconcile.js');
 const { isDeclaredForm, formLayoutKey } = require('./lib/form-layout-reconcile.js');
-const { captionSharingNoteOf } = require('./lib/form-caption-sharing.js');
+const { captionSharingNoteOf } = require('../engine/managed/form-caption-sharing.js');
 const { isDeclaredDashboard, dashboardKey } = require('./lib/dashboard-reconcile.js');
 const { declaredFeatureOn } = require('../engine/contract/declared-features.js');
 const { isDeclaredWebResource } = require('./lib/web-resource-reconcile.js');
@@ -2024,7 +2024,7 @@ function completionFor(run, { ok, payload, error }) {
 }
 
 // What the CLI prints for a failure: the error's message and then, for a halt that carries one, the display-only caption-sharing note
-// (lib/form-caption-sharing.js; a non-enumerable property on the halt or an error it wraps). The note may quote maker form names and
+// (engine/managed/form-caption-sharing.js; a non-enumerable property on the halt or an error it wraps). The note may quote maker form names and
 // captions, so it is never part of the message — the message is what buildModelApp's journal persists (build-log.jsonl and
 // build-status.json) — and is joined to it here, for the console only, after everything the message says.
 function haltDisplay(err) {

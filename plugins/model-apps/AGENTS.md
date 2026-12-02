@@ -3222,7 +3222,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   store record, and a helper that throws, is missing or answers anything else leaves the stop exactly as before.
   It cannot tell an unpublished edit from the platform's read projection (the saved layer has no version), so the
   stop still needs the printed `publication-risk` approval. Created forms and dashboards get no diagnostic.
-  **Shared form cells** (`lib/form-caption-sharing.js`, a supplement to that diagnostic, not a replacement): a cell
+  **Shared form cells** (`engine/managed/form-caption-sharing.js`, a supplement to that diagnostic, not a replacement): a cell
   id can be held by more than one form of a table (measured with form XML copied with its cell ids kept; no Maker
   copy route was checked). At the drift stop
   and at the unconfirmed-publication stops (`publishManagedScope`, `confirmUncertainPublication`, and a later run's
