@@ -1,6 +1,6 @@
 'use strict';
 // Generative pages embedded in a Main form: `forms[].genPages` in an App Spec, built as form cells whose control carries the SDK's typed
-// `genPage` binding — `cell.control.genPage = { pageId, inputData? }` (types/form.ts, FormControl.genPage). The SDK owns the rest of that
+// `genPage` binding — `cell.control.genPage = { pageId, inputData? }` (FormControl.genPage in scripts/vendor/cds-maker-sdk.v2.d.ts). The SDK owns the rest of that
 // control (class id, label, row span) and refuses a push whose embedded page is not in the environment (FORM_GENPAGE_TARGET_NOT_FOUND),
 // so a form can never be saved pointing at a page that is not there.
 //
@@ -74,7 +74,7 @@ const cellsIn = (row) => (row && Array.isArray(row.cells) ? row.cells : []);
 const fieldOf = (c) => (c && c.control && isText(c.control.fieldName) ? lower(c.control.fieldName) : null);
 const controlIdOf = (c) => (c && c.control && isText(c.control.id) ? lower(c.control.id) : null);
 
-// The row span the SDK gives a page cell when none is authored (adapters/formGenPageEmbed.ts GENPAGE_EMBED_ROWSPAN): the cell's own row and
+// The row span the SDK gives a page cell when none is authored (the SDK default PAGE_ROWSPAN below mirrors): the cell's own row and
 // a reserved slot in each of the next five. A page is therefore added as a BLOCK — its row and five empty rows under it — so the span covers
 // rows that hold nothing and every row that was below the insert point keeps the occupancy it had. Inserted as one row after the first of
 // two fields in a one-column section, the span would sit on top of the second field and make a valid section overfull (form-occupancy.js).
@@ -380,7 +380,7 @@ async function runFormPageEmbeds(spec, ctx = {}) {
 }
 
 // Whether a deployed form shows `pageId` as `embed` declares it — the verify side of a page placed on a form, which has no sitemap entry to
-// be checked by. Read from the form's own FormXML, in the shape the SDK writes (adapters/formGenPageEmbed.ts), for example
+// be checked by. Read from the form's own FormXML, in the shape the SDK writes (scripts/vendor/cds-maker-sdk.v2.core.cjs), for example
 //   <tab name="tab_general">…<section name="section_general">…<rows>
 //     <row><cell><control id="new_name" datafieldname="new_name"/></cell></row>
 //     <row><cell id="{…}" rowspan="6"><control id="{…}" uniqueid="{8e1f…}" classid="{F9A8A302-…}"/></cell></row> …
