@@ -9,7 +9,7 @@
   "classes": ["environment", "journal", "hold-only", "not-sent"],
   "kinds": [
     { "kind": "app", "path": "build app step and apps.js create", "idSource": "client-random", "uniqueKey": "appmodule uniquename", "unknownOutcomeToday": "the next run finds the app by unique name and reuses it; but a create of an app answered 404 0x80040217 although the row was committed (live), so its answer is not evidence and a lost or refused create holds", "recoveryClass": "hold-only",
-      "sites": [{ "file": "scripts/apps.js", "call": "createArtifact", "count": 1 }, { "file": "scripts/lib/sdk-build.js", "call": "createArtifact", "count": 1, "where": "appWriters.create" }] },
+      "sites": [{ "file": "scripts/apps.js", "call": "createArtifact", "count": 1 }, { "file": "engine/build/writer/run-publish-app.js", "call": "createArtifact", "count": 1, "where": "appWriters.create" }] },
 
     { "kind": "view", "path": "declared (creation port)", "idSource": "client-deterministic under stable-v1, else client-random", "uniqueKey": null, "unknownOutcomeToday": "stable-v1: pending binding record, then read by id before name; pass-through: halt, next run finds by name", "recoveryClass": "journal",
       "sites": [{ "file": "engine/managed/view-reconcile.js", "call": "createArtifact", "count": 1 }] },
