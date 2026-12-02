@@ -4,12 +4,14 @@
 // declares run when the phase calls them), so what the phase sends, and in what order, is the same.
 
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
-const { normalizePageSource } = require('../../../engine/contract/app-spec.js');
-const { pagesMadeUnchecked } = require('../../../engine/features/pages/page-binding-targets.js');
+const { normalizePageSource } = require('../../contract/app-spec.js');
+const { pagesMadeUnchecked } = require('../../features/pages/page-binding-targets.js');
 // The page backend's pure half (lib/genpage-sdk.js re-exports these same functions; the backend itself stays on the host).
-const { suppliedButBlank, sourceText } = require('../../../engine/features/app/genpage-sdk.js');
+const { suppliedButBlank, sourceText } = require('../../features/app/genpage-sdk.js');
 // Structural nav oracle — used in the §9 PAGEREF_ scan/parity/resolve pipeline. `extractNavTargets`
 // classifies every generative navigateTo pageId at a REAL call site (never a decoy string / comment GUID).
+// The engine's oracle, handed the page readers from the writer's `pageViews` port: on Node that is lib/typescript-views.js's set, the one
+// lib/pageref-resolver.js injected before, so every page is read the same way.
 const {
   extractNavTargets,
   navReferencedKeys,
@@ -19,15 +21,66 @@ const {
   describePageRefLocations,
   pageRefAdvice,
   frontierNote,
+  resolvePageRefs,
   PAGEREF_RULE,
-} = require('../pageref-resolver.js');
-const { griffelStyleProblems, describeGriffelRefusal, describeGriffelWarning } = require('../../../engine/features/pages/griffel-styles.js');
-const { createContentHash } = require('../../../engine/state/content-hash.js');
-const { RETRY } = require('../../../engine/transport/retry-policy.js');
-const { BuildHalt } = require('../../../engine/build/writer/common.js');
-const { isUnconfirmedWrite } = require('../../../engine/build/writer/web-resource-writes.js');
-const { persistPageManifest } = require('../../../engine/build/writer/app-artifacts.js');
-const { bindingCheckScope } = require('../../../engine/build/writer/page-checks.js');
+} = require('../../features/pages/pageref-resolver.js');
+const { takePorts } = require('../../support/required-ports.js');
+const { PAGE_VIEWS_METHODS } = require('../../ports/page-views.js');
+const { griffelStyleProblems, describeGriffelRefusal, describeGriffelWarning } = require('../../features/pages/griffel-styles.js');
+const { createContentHash } = require('../../state/content-hash.js');
+const { RETRY } = require('../../transport/retry-policy.js');
+const { BuildHalt } = require('./common.js');
+const { isUnconfirmedWrite } = require('./web-resource-writes.js');
+const { persistPageManifest } = require('./app-artifacts.js');
+const { bindingCheckScope } = require('./page-checks.js');
+
+// The page readers (the writer's `pageViews` port), taken ONCE per pages phase and kept on `pagesRun`: every read of a page below asks the
+// function taken here. The port is a host's object, and read again it can answer something else — a getter that hands a reader once and null
+// after, or one that throws — which would surface as an untyped TypeError (or the getter's own error) AFTER a source was read and hashed. Taken
+// here, a port that is absent, null, not a function or a getter that throws is refused at once, typed (PORT_MISSING, naming
+// `pageViews.guessedPageViews`: engine/support/required-ports.js takePorts), before anything is read.
+function takePageReader(pagesRun) {
+  if (!pagesRun.pageReader) pagesRun.pageReader = takePorts('pages phase', pagesRun.callInputs.ports, { pageViews: PAGE_VIEWS_METHODS }).pageViews;
+  return pagesRun.pageReader;
+}
+
+// A page id's shape, standing in for the ids the targets are given: the resolved copy is read again (resolvePageRefs), and what the lexer
+// guesses there depends on where each character is, and on nothing inside a double-quoted literal but its quotes and backslashes — so a copy
+// with this id in every target's place is guessed in exactly where the copy with the real ids will be.
+const STAND_IN_PAGE_ID = '00000000-0000-0000-0000-000000000000';
+
+// A host may hand page readers with no parser (typescript-views.js createPageViews with no loader: PAGE_PARSER_UNAVAILABLE where a parse is
+// needed, and only there). Such a reader reads most pages; one whose source — or the copy of it with its targets' ids in place, read after
+// those targets are created — holds a construct only the parser settles, it cannot read. Found only where the scan or the resolve meets it,
+// that failure would come after this phase took its lease, or after it created the targets. So every page the phase would read is asked here
+// first, as the scan and the resolve will ask it, and a reader that cannot read one is refused before the phase writes anything: no lease, no
+// pending record, no request. Only that failure is acted on: a source that cannot be read or decoded, or any other error, is left for the scan
+// to report as it always has. With a reader that has its parser (the plugin's command line), nothing here throws and nothing is sent; the
+// reader keeps what it parsed, so the scan does not parse a source twice.
+function refuseParserlessReader(pagesRun) {
+  const readers = { pageViews: takePageReader(pagesRun) };
+  const { spec, opts } = pagesRun;
+  const { files } = pagesRun.callInputs.ports;
+  const read = [];
+  for (const p of spec.pages || []) {
+    const src = normalizePageSource(p);
+    if (!src || src.kind !== 'tsx' || !src.codeFile) continue;
+    let code;
+    try { code = sourceText(files.readBytes(files.appSource(opts.appDir, src.codeFile))); } catch { continue; }
+    read.push({ p, code });
+  }
+  const standIns = new Map();
+  for (const { p } of read) for (const n of p.navigatesTo || []) standIns.set(n.targetKey, STAND_IN_PAGE_ID);
+  for (const { p, code } of read) {
+    try {
+      extractNavTargets(code, readers);
+      if ((p.navigatesTo || []).length) resolvePageRefs(new Map([[p.key || p.name, { code }]]), standIns, readers);
+    } catch (e) {
+      if (!e || e.code !== 'PAGE_PARSER_UNAVAILABLE') continue;
+      throw new BuildHalt(`page "${p.name}" cannot be read for certain on this host: its source holds a construct only the TypeScript parser settles, and the page reader the host handed the build has no parser (${e.message}) — nothing in the pages phase was written; build it where the page reader has a TypeScript parser (the plugin's command line does)`, { phase: 'pages', code: 'pages-parser-unavailable', recoverable: false, retry: RETRY.NEVER });
+    }
+  }
+}
 
 // `pagesRun` is the pages phase's one shared state object (pagesPhase in pages.js): what this reads from it was set before the call, and what a later part needs
 // is put back on it as soon as it is declared.
@@ -36,6 +89,8 @@ function setupPageCreation(pagesRun) {
   // The page creation records, the read of a page's source and its hash come from the writer's ports (engine/ports/writer.js): on Node
   // `files.appSource` is lib/app-source-path.js resolveAppSource, `files.readBytes` fs.readFileSync and `hash.sha256Hex` the library's
   // sha256, the calls this made itself before — so the bytes read, and the hash recorded as the source sent, are the same.
+  // The page readers are taken first (takePageReader), before the other ports are read and before any source is read or hashed.
+  const readers = { pageViews: takePageReader(pagesRun) };
   const { stores: { pageOwnership }, files, hash } = pagesRun.callInputs.ports;
   // Only its pure reader of the baseline's recorded hash is used; the factory checks the two ports it is handed before anything is read.
   const { recordedContentSha } = createContentHash({ sha256: hash.sha256Hex, resolveAppSource: files.appSource });
@@ -194,22 +249,22 @@ function setupPageCreation(pagesRun) {
           throw new BuildHalt(`page "${p.name}" cannot be deployed: ${e.message}`, { phase: 'pages', code: 'pages-source-not-utf8', recoverable: false, retry: RETRY.NEVER });
         }
         sourceByKey.set(keyOf(p), code);
-        const malformed = navMalformedRefs(code);
+        const malformed = navMalformedRefs(code, readers);
         if (malformed.length) throw new BuildHalt(`page "${p.name}" has malformed navigation reference(s): ${malformed.join(', ')} — a cross-page link must be a double-quoted "PAGEREF_<key>" pageId literal, alone or followed only by casts such as \`as const\`; ${PAGEREF_RULE}`, { phase: 'pages', code: 'pages-malformed-navref', recoverable: false, retry: RETRY.NEVER });
-        const { declaredNotReferenced, referencedNotDeclared } = navTargetParity((p.navigatesTo || []).map((n) => n.targetKey), navReferencedKeys(code));
+        const { declaredNotReferenced, referencedNotDeclared } = navTargetParity((p.navigatesTo || []).map((n) => n.targetKey), navReferencedKeys(code, readers));
         // A declared call can be absent only because the lexer cannot see it (it read a regex or a comment over it), and "declared-but-absent"
         // alone sends the author looking for a call that is plainly there: when the page has a guess, the halt names it.
-        const hidden = declaredNotReferenced.length ? frontierNote(code) : '';
+        const hidden = declaredNotReferenced.length ? frontierNote(code, readers) : '';
         if (declaredNotReferenced.length || referencedNotDeclared.length) throw new BuildHalt(`page "${p.name}" navigation parity mismatch — declared-but-absent: [${declaredNotReferenced.join(', ')}], referenced-but-undeclared: [${referencedNotDeclared.join(', ')}]${hidden ? ` — ${hidden}` : ''}`, { phase: 'pages', code: 'pages-nav-parity', recoverable: false, retry: RETRY.NEVER });
         // Fail-closed: a nav pageId must be a DECLARED "PAGEREF_<key>" — never a dynamic
         // expression (unverifiable target) or a hardcoded GUID literal in CANONICAL source (breaks cross-env
         // recreate and ships nav the design never declared). extractNavTargets classifies each nav call site's
         // pageId; 'pageref'-not-declared is already caught by navTargetParity, so here reject 'dynamic' + 'literal'.
-        const badNav = extractNavTargets(code).filter((t) => t.kind === 'dynamic' || t.kind === 'literal');
+        const badNav = extractNavTargets(code, readers).filter((t) => t.kind === 'dynamic' || t.kind === 'literal');
         if (badNav.length) throw new BuildHalt(`page "${p.name}" has ${badNav.length} undeclared/non-symbolic navigation target(s) (dynamic expression or hardcoded page GUID) — cross-page navigation must use a double-quoted "PAGEREF_<key>" pageId declared via navigatesTo`, { phase: 'pages', code: 'pages-nav-parity', recoverable: false, retry: RETRY.NEVER });
         // A PAGEREF_ token nothing resolves (anywhere but the canonical pageId of a call the checker trusts — no comment is exempt) would ship as the literal
         // string — a dead link — so it halts here, before any page is created, naming the page and where the token is.
-        const stray = strayPageRefs(code);
+        const stray = strayPageRefs(code, readers);
         if (stray.length) throw new BuildHalt(`page "${p.name}" has PAGEREF_ token(s) that no navigation rewrite will resolve, so they would ship as literal text: ${describePageRefLocations(stray)} — ${pageRefAdvice(stray)}`, { phase: 'pages', code: 'pages-stray-pageref', recoverable: false, retry: RETRY.NEVER });
         // The Griffel check, last, so a page's navigation problems — which a style fix does not touch — are reported first. The file named is the canonical source, as the spec gives it.
         // A page that is created, or whose source changed since the last recorded apply, is held to it; one that is sent again as it is gets a warning (griffelStanding above).
@@ -241,4 +296,4 @@ function setupPageCreation(pagesRun) {
       pagesRun.madeUnchecked = madeUnchecked;
 }
 
-module.exports = { setupPageCreation };
+module.exports = { setupPageCreation, takePageReader, refuseParserlessReader };

@@ -534,18 +534,18 @@ test('deploy: a call in a template line that starts with // deploys resolved, as
 // a tripwire for a defect in the checks before it. The resolver is made to leave one here — the token is put back into the resolved copy —
 // and the build must halt, naming the page and the place, before any page is created or updated.
 test('deploy: a resolved copy that still holds a PAGEREF_ token HALTs before any update, naming the page and the place', async () => {
-  const resolverPath = require.resolve('../lib/pageref-resolver.js');
+  const resolverPath = require.resolve('../../engine/features/pages/pageref-resolver.js');
   const buildPath = require.resolve('../lib/sdk-build.js');
   const resolver = require(resolverPath);
   const real = resolver.resolvePageRefs;
   const live = [{ pageId: OVERVIEW_ID, name: 'Overview' }, { pageId: DETAIL_ID, name: 'Detail' }];
   const manifest = Buffer.from(JSON.stringify({ schemaVersion: 1, pages: [{ key: 'overview', name: 'Overview', pageId: OVERVIEW_ID }, { key: 'detail', name: 'Detail', pageId: DETAIL_ID }] }), 'utf8').toString('base64');
   const proven = () => mockSdk({ pageManifest: manifest, manifestId: 'wr-manifest', liveSitemapXml: pageSitemap([OVERVIEW_ID, DETAIL_ID]), pageRows: live.map((p) => ({ uxagentprojectid: p.pageId, name: p.name })) });
-  resolver.resolvePageRefs = (sources, keyToId) => {
-    const resolved = real(sources, keyToId);
+  resolver.resolvePageRefs = (sources, keyToId, options) => {
+    const resolved = real(sources, keyToId, options);
     const deployment = new Map(resolved.deployment);
     deployment.set('overview', deployment.get('overview').replace(`"${DETAIL_ID}"`, '"PAGEREF_detail"'));
-    const { residual } = real(new Map([['overview', { code: deployment.get('overview') }]]), new Map());
+    const { residual } = real(new Map([['overview', { code: deployment.get('overview') }]]), new Map(), options);
     return { ...resolved, deployment, residual };
   };
   try {
@@ -4173,16 +4173,16 @@ for (const scenario of NAME_HALTS) {
 // as the test of that check does, and the halt it ends the build with is final for the retry too.
 test('deploy: the halt for a token left in the resolved copy of a page called "SQL Timeout Report" is final for the build\'s retry', async () => {
   const { isTransientHalt } = require('../build-model-app.js');
-  const resolverPath = require.resolve('../lib/pageref-resolver.js');
+  const resolverPath = require.resolve('../../engine/features/pages/pageref-resolver.js');
   const buildPath = require.resolve('../lib/sdk-build.js');
   const resolver = require(resolverPath);
   const real = resolver.resolvePageRefs;
   const live = [{ pageId: OVERVIEW_ID, name: HALT_NAME }, { pageId: DETAIL_ID, name: 'Detail' }];
-  resolver.resolvePageRefs = (sources, keyToId) => {
-    const resolved = real(sources, keyToId);
+  resolver.resolvePageRefs = (sources, keyToId, options) => {
+    const resolved = real(sources, keyToId, options);
     const deployment = new Map(resolved.deployment);
     deployment.set('overview', deployment.get('overview').replace(`"${DETAIL_ID}"`, '"PAGEREF_detail"'));
-    const { residual } = real(new Map([['overview', { code: deployment.get('overview') }]]), new Map());
+    const { residual } = real(new Map([['overview', { code: deployment.get('overview') }]]), new Map(), options);
     return { ...resolved, deployment, residual };
   };
   const { appDir, spec } = makeTwoPageApp();

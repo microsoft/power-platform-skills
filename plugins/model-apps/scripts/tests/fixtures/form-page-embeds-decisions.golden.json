@@ -1,0 +1,3413 @@
+{
+  "validate": {
+    "well formed": {
+      "errors": [],
+      "warnings": []
+    },
+    "no embed": {
+      "errors": [],
+      "warnings": []
+    },
+    "placement unknown": {
+      "errors": [
+        "page 'case-summary': placement must be one of sitemap, form (got \"dialog\")"
+      ],
+      "warnings": []
+    },
+    "genPages not an array": {
+      "errors": [
+        "form 'Main': genPages must be an array"
+      ],
+      "warnings": []
+    },
+    "not a Main form": {
+      "errors": [
+        "form 'Main': genPages is allowed on a Main form only (this form is QuickCreate)"
+      ],
+      "warnings": []
+    },
+    "unknown key": {
+      "errors": [
+        "form 'Main' genPages[0] 'summary': unknown key 'Tab' (the keys are key, page, tab, section, after, inputData)"
+      ],
+      "warnings": []
+    },
+    "duplicate key": {
+      "errors": [
+        "form 'Main' genPages[1] 'summary': duplicate key 'summary' in this form"
+      ],
+      "warnings": []
+    },
+    "page not declared": {
+      "errors": [
+        "form 'Main' genPages[0] 'summary': page 'nope' is not declared in pages[]"
+      ],
+      "warnings": []
+    },
+    "page embedded twice": {
+      "errors": [
+        "form 'Main' genPages[1] 'again': page 'case-summary' is embedded twice in this form"
+      ],
+      "warnings": []
+    },
+    "tab not on the form": {
+      "errors": [
+        "form 'Main' genPages[0] 'summary': tab 'tab_other' is not on this form"
+      ],
+      "warnings": []
+    },
+    "after not a field": {
+      "errors": [
+        "form 'Main' genPages[0] 'summary': after must name a field (a column logical name)"
+      ],
+      "warnings": []
+    },
+    "inputData not JSON": {
+      "errors": [
+        "form 'Main' genPages[0] 'summary': inputData must be a JSON object"
+      ],
+      "warnings": []
+    },
+    "form-only page with no embed": {
+      "errors": [
+        "page 'case-summary': placement is 'form' but no form's genPages embeds it"
+      ],
+      "warnings": []
+    },
+    "form-only page also in the sitemap": {
+      "errors": [
+        "page 'case-summary': placement is 'form' but the sitemap links it — use placement 'sitemap' for a page in both"
+      ],
+      "warnings": []
+    },
+    "form-only page embedded": {
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "phases": [
+    {
+      "phases": [
+        "solution",
+        "data-model",
+        "forms",
+        "app-shell"
+      ],
+      "answer": {
+        "failure": {
+          "name": "BuildHalt",
+          "message": "the generative pages requested on forms are embedded by the pages phase, which this run does not include: new_ticket|Main|Main#summary. The build stopped before writing anything; run it with the pages phase (a full build).",
+          "code": "form-page-embeds-incomplete",
+          "phase": "preflight",
+          "recoverable": false,
+          "retry": "never",
+          "notApplied": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "pages-phase-not-selected",
+              "outcome": "unknown"
+            }
+          ],
+          "transient": false
+        }
+      },
+      "missing": {
+        "notApplied": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "reason": "pages-phase-not-selected",
+            "outcome": "unknown"
+          }
+        ],
+        "why": "the generative pages requested on forms are embedded by the pages phase, which this run does not include: new_ticket|Main|Main#summary"
+      }
+    },
+    {
+      "phases": [
+        "forms"
+      ],
+      "answer": {
+        "failure": {
+          "name": "BuildHalt",
+          "message": "the generative pages requested on forms are embedded by the pages phase, which this run does not include: new_ticket|Main|Main#summary. The build stopped before writing anything; run it with the pages phase (a full build).",
+          "code": "form-page-embeds-incomplete",
+          "phase": "preflight",
+          "recoverable": false,
+          "retry": "never",
+          "notApplied": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "pages-phase-not-selected",
+              "outcome": "unknown"
+            }
+          ],
+          "transient": false
+        }
+      },
+      "missing": {
+        "notApplied": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "reason": "pages-phase-not-selected",
+            "outcome": "unknown"
+          }
+        ],
+        "why": "the generative pages requested on forms are embedded by the pages phase, which this run does not include: new_ticket|Main|Main#summary"
+      }
+    },
+    {
+      "phases": [
+        "forms",
+        "pages"
+      ],
+      "answer": {
+        "returned": "undefined"
+      },
+      "missing": null
+    },
+    {
+      "phases": [
+        "pages"
+      ],
+      "answer": {
+        "returned": "undefined"
+      },
+      "missing": null
+    },
+    {
+      "phases": [
+        "solution",
+        "data-model",
+        "sample-data"
+      ],
+      "answer": {
+        "returned": "undefined"
+      },
+      "missing": null
+    }
+  ],
+  "plan": {
+    "an embed is added below its field": {
+      "plan": {
+        "operations": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "destructive": false,
+            "publicationScopes": [
+              "form:00000000-0000-4000-8000-000000000001"
+            ],
+            "target": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "formKey": "new_ticket|Main|Main",
+              "table": "new_ticket",
+              "embedKey": "summary",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            },
+            "intentSha256": "b77a9ebf55b97ded081797e06d0c979aaa53bce5f401f22bc911cfc7aa4d5ff5",
+            "preconditions": {
+              "pageExists": "00000000-0000-4000-8000-00000000002a"
+            },
+            "action": "add",
+            "pointer": "/tabs/0/columns/0/sections/0/rows",
+            "index": 1,
+            "columns": 1,
+            "genPage": {
+              "pageId": "00000000-0000-4000-8000-00000000002a",
+              "inputData": {
+                "mode": "compact"
+              }
+            }
+          }
+        ],
+        "unknown": []
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ]
+    },
+    "an embed is added at the end of its section": {
+      "plan": {
+        "operations": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "destructive": false,
+            "publicationScopes": [
+              "form:00000000-0000-4000-8000-000000000001"
+            ],
+            "target": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "formKey": "new_ticket|Main|Main",
+              "table": "new_ticket",
+              "embedKey": "summary",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            },
+            "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+            "preconditions": {
+              "pageExists": "00000000-0000-4000-8000-00000000002a"
+            },
+            "action": "add",
+            "pointer": "/tabs/0/columns/0/sections/0/rows",
+            "index": 2,
+            "columns": 1,
+            "genPage": {
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            }
+          }
+        ],
+        "unknown": []
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ]
+    },
+    "two embeds at one place keep the spec order": {
+      "plan": {
+        "operations": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "destructive": false,
+            "publicationScopes": [
+              "form:00000000-0000-4000-8000-000000000001"
+            ],
+            "target": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "formKey": "new_ticket|Main|Main",
+              "table": "new_ticket",
+              "embedKey": "summary",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            },
+            "intentSha256": "83f3de63d7f3fd8f921a911a9d82c90319912f7f73a9514077612d5b31e7a8f5",
+            "preconditions": {
+              "pageExists": "00000000-0000-4000-8000-00000000002a"
+            },
+            "action": "add",
+            "pointer": "/tabs/0/columns/0/sections/0/rows",
+            "index": 1,
+            "columns": 1,
+            "genPage": {
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            }
+          },
+          {
+            "key": "new_ticket|Main|Main#notes",
+            "kind": "formPageEmbed",
+            "destructive": false,
+            "publicationScopes": [
+              "form:00000000-0000-4000-8000-000000000001"
+            ],
+            "target": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "formKey": "new_ticket|Main|Main",
+              "table": "new_ticket",
+              "embedKey": "notes",
+              "pageKey": "case-notes",
+              "pageId": "00000000-0000-4000-8000-00000000002b"
+            },
+            "intentSha256": "9417cbeff381f3754e12793b6bbea699b39a8faf0a5cac3e5b1c2ef9b8d1c33c",
+            "preconditions": {
+              "pageExists": "00000000-0000-4000-8000-00000000002b"
+            },
+            "action": "add",
+            "pointer": "/tabs/0/columns/0/sections/0/rows",
+            "index": 1,
+            "columns": 1,
+            "genPage": {
+              "pageId": "00000000-0000-4000-8000-00000000002b"
+            }
+          }
+        ],
+        "unknown": []
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#notes"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ]
+    },
+    "an embed already on the form is unchanged": {
+      "plan": {
+        "operations": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "destructive": false,
+            "publicationScopes": [
+              "form:00000000-0000-4000-8000-000000000001"
+            ],
+            "target": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "formKey": "new_ticket|Main|Main",
+              "table": "new_ticket",
+              "embedKey": "summary",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            },
+            "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+            "preconditions": {
+              "pageExists": "00000000-0000-4000-8000-00000000002a"
+            },
+            "action": "none",
+            "origin": "adopted",
+            "cellId": "cell-3",
+            "controlId": "ctl-3"
+          }
+        ],
+        "unknown": []
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ]
+    },
+    "an embed whose input changed is updated in place": {
+      "plan": {
+        "operations": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "destructive": false,
+            "publicationScopes": [
+              "form:00000000-0000-4000-8000-000000000001"
+            ],
+            "target": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "formKey": "new_ticket|Main|Main",
+              "table": "new_ticket",
+              "embedKey": "summary",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            },
+            "intentSha256": "7285f69f94d8221c99162984f1dcb09c91df0e0421a2ead7c8d6331b09457a25",
+            "preconditions": {
+              "pageExists": "00000000-0000-4000-8000-00000000002a"
+            },
+            "action": "update",
+            "origin": "adopted",
+            "cellId": "cell-3",
+            "controlId": "ctl-3",
+            "pointer": "/tabs/0/columns/0/sections/0/rows/2/cells/0/control/genPage",
+            "value": {
+              "pageId": "00000000-0000-4000-8000-00000000002a",
+              "inputData": {
+                "mode": "full"
+              }
+            }
+          }
+        ],
+        "unknown": []
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ]
+    },
+    "a bound embed whose page changed is retargeted": {
+      "plan": {
+        "operations": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "destructive": false,
+            "publicationScopes": [
+              "form:00000000-0000-4000-8000-000000000001"
+            ],
+            "target": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "formKey": "new_ticket|Main|Main",
+              "table": "new_ticket",
+              "embedKey": "summary",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            },
+            "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+            "preconditions": {
+              "pageExists": "00000000-0000-4000-8000-00000000002a"
+            },
+            "action": "update",
+            "origin": "created",
+            "cellId": "cell-3",
+            "controlId": "ctl-3",
+            "pointer": "/tabs/0/columns/0/sections/0/rows/2/cells/0/control/genPage",
+            "value": {
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            }
+          }
+        ],
+        "unknown": []
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ]
+    },
+    "a spec that removed every embed reads and writes nothing": {
+      "plan": {
+        "operations": [],
+        "unknown": []
+      },
+      "calls": []
+    },
+    "a section that is not on the form is refused": {
+      "plan": {
+        "operations": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "destructive": false,
+            "publicationScopes": [
+              "form:00000000-0000-4000-8000-000000000001"
+            ],
+            "target": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "formKey": "new_ticket|Main|Main",
+              "table": "new_ticket",
+              "embedKey": "summary",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            },
+            "intentSha256": "9bd1e9da8d9c87da02fea7da9e609e5fc022f0a3b6fd5fc08cf77322f305cac8",
+            "preconditions": {
+              "pageExists": "00000000-0000-4000-8000-00000000002a"
+            },
+            "action": "refuse",
+            "reason": "section-not-found"
+          }
+        ],
+        "unknown": []
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ]
+    },
+    "an after field that is not in the section is refused": {
+      "plan": {
+        "operations": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "destructive": false,
+            "publicationScopes": [
+              "form:00000000-0000-4000-8000-000000000001"
+            ],
+            "target": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "formKey": "new_ticket|Main|Main",
+              "table": "new_ticket",
+              "embedKey": "summary",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            },
+            "intentSha256": "2c94e7ec6cbc6c2c3f73b8dd1bd53bc71e43fe55c6292b16bd6bb3a4e4057928",
+            "preconditions": {
+              "pageExists": "00000000-0000-4000-8000-00000000002a"
+            },
+            "action": "refuse",
+            "reason": "after-field-not-found"
+          }
+        ],
+        "unknown": []
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ]
+    },
+    "a page this build has no id for is unknown": {
+      "plan": {
+        "operations": [],
+        "unknown": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "reason": "page-not-built"
+          }
+        ]
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ]
+    },
+    "a form this build has not built is unknown": {
+      "plan": {
+        "operations": [],
+        "unknown": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "reason": "form-not-built"
+          }
+        ]
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ]
+      ]
+    },
+    "no managed-binding store: every embed is unknown": {
+      "plan": {
+        "operations": [],
+        "unknown": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "reason": "managed-bindings-unavailable"
+          }
+        ]
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ]
+      ]
+    },
+    "no create port: an add is refused": {
+      "plan": {
+        "operations": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "destructive": false,
+            "publicationScopes": [
+              "form:00000000-0000-4000-8000-000000000001"
+            ],
+            "target": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "formKey": "new_ticket|Main|Main",
+              "table": "new_ticket",
+              "embedKey": "summary",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            },
+            "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+            "preconditions": {
+              "pageExists": "00000000-0000-4000-8000-00000000002a"
+            },
+            "action": "add",
+            "pointer": "/tabs/0/columns/0/sections/0/rows",
+            "index": 2,
+            "columns": 1,
+            "genPage": {
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            }
+          }
+        ],
+        "unknown": []
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ]
+    },
+    "a page shown twice on the form is refused": {
+      "plan": {
+        "operations": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "destructive": false,
+            "publicationScopes": [
+              "form:00000000-0000-4000-8000-000000000001"
+            ],
+            "target": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "formKey": "new_ticket|Main|Main",
+              "table": "new_ticket",
+              "embedKey": "summary",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            },
+            "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+            "preconditions": {
+              "pageExists": "00000000-0000-4000-8000-00000000002a"
+            },
+            "action": "refuse",
+            "reason": "page-embedded-more-than-once"
+          }
+        ],
+        "unknown": []
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ]
+    },
+    "a section of unknown geometry is refused": {
+      "plan": {
+        "operations": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "destructive": false,
+            "publicationScopes": [
+              "form:00000000-0000-4000-8000-000000000001"
+            ],
+            "target": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "formKey": "new_ticket|Main|Main",
+              "table": "new_ticket",
+              "embedKey": "summary",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            },
+            "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+            "preconditions": {
+              "pageExists": "00000000-0000-4000-8000-00000000002a"
+            },
+            "action": "refuse",
+            "reason": "section-geometry-unknown"
+          }
+        ],
+        "unknown": []
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ]
+    },
+    "a push refused by value halts with the form push wording": {
+      "plan": {
+        "operations": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "destructive": false,
+            "publicationScopes": [
+              "form:00000000-0000-4000-8000-000000000001"
+            ],
+            "target": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "formKey": "new_ticket|Main|Main",
+              "table": "new_ticket",
+              "embedKey": "summary",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            },
+            "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+            "preconditions": {
+              "pageExists": "00000000-0000-4000-8000-00000000002a"
+            },
+            "action": "add",
+            "pointer": "/tabs/0/columns/0/sections/0/rows",
+            "index": 2,
+            "columns": 1,
+            "genPage": {
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            }
+          }
+        ],
+        "unknown": []
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ]
+    },
+    "a push that throws carries the step result": {
+      "plan": {
+        "operations": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "destructive": false,
+            "publicationScopes": [
+              "form:00000000-0000-4000-8000-000000000001"
+            ],
+            "target": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "formKey": "new_ticket|Main|Main",
+              "table": "new_ticket",
+              "embedKey": "summary",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            },
+            "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+            "preconditions": {
+              "pageExists": "00000000-0000-4000-8000-00000000002a"
+            },
+            "action": "add",
+            "pointer": "/tabs/0/columns/0/sections/0/rows",
+            "index": 2,
+            "columns": 1,
+            "genPage": {
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            }
+          }
+        ],
+        "unknown": []
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ]
+    },
+    "a fresh read that fails propagates": {
+      "plan": {
+        "operations": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "destructive": false,
+            "publicationScopes": [
+              "form:00000000-0000-4000-8000-000000000001"
+            ],
+            "target": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "formKey": "new_ticket|Main|Main",
+              "table": "new_ticket",
+              "embedKey": "summary",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            },
+            "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+            "preconditions": {
+              "pageExists": "00000000-0000-4000-8000-00000000002a"
+            },
+            "action": "add",
+            "pointer": "/tabs/0/columns/0/sections/0/rows",
+            "index": 2,
+            "columns": 1,
+            "genPage": {
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            }
+          }
+        ],
+        "unknown": []
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ]
+    },
+    "a publication queue that fails carries what was saved": {
+      "plan": {
+        "operations": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "destructive": false,
+            "publicationScopes": [
+              "form:00000000-0000-4000-8000-000000000001"
+            ],
+            "target": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "formKey": "new_ticket|Main|Main",
+              "table": "new_ticket",
+              "embedKey": "summary",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            },
+            "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+            "preconditions": {
+              "pageExists": "00000000-0000-4000-8000-00000000002a"
+            },
+            "action": "add",
+            "pointer": "/tabs/0/columns/0/sections/0/rows",
+            "index": 2,
+            "columns": 1,
+            "genPage": {
+              "pageId": "00000000-0000-4000-8000-00000000002a"
+            }
+          }
+        ],
+        "unknown": []
+      },
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ]
+    }
+  },
+  "step": {
+    "an embed is added below its field": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        [
+          "creates.run",
+          {
+            "kind": "formPageEmbed",
+            "key": "new_ticket|Main|Main#summary",
+            "identity": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "intentSha256": "b77a9ebf55b97ded081797e06d0c979aaa53bce5f401f22bc911cfc7aa4d5ff5"
+            },
+            "childKeys": [
+              "cell",
+              "control"
+            ]
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": [
+              {
+                "id": "cell-new-1",
+                "colspan": 1,
+                "rowspan": 6,
+                "control": {
+                  "id": "ctl-new-1",
+                  "bag": {
+                    "a": [
+                      [
+                        "uniqueid",
+                        "{00000000-0000-4000-8000-000000000101}"
+                      ]
+                    ],
+                    "c": []
+                  },
+                  "genPage": {
+                    "pageId": "00000000-0000-4000-8000-00000000002a",
+                    "inputData": {
+                      "mode": "compact"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "position": {
+              "index": 1
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 2
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 3
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 4
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 5
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 6
+            }
+          }
+        ],
+        [
+          "pushArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        [
+          "publication.queue",
+          {
+            "kind": "form",
+            "id": "00000000-0000-4000-8000-000000000001",
+            "table": "new_ticket",
+            "label": "form new_ticket|Main|Main page embeds"
+          }
+        ]
+      ],
+      "reports": [
+        {
+          "saved": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "action": "add",
+              "id": "ctl-new-1"
+            }
+          ],
+          "unchanged": [],
+          "pendingPublish": [
+            {
+              "kind": "form",
+              "id": "00000000-0000-4000-8000-000000000001"
+            }
+          ],
+          "refused": [],
+          "unknown": [],
+          "managedBindings": [
+            {
+              "kind": "formPageEmbed",
+              "key": "new_ticket|Main|Main#summary",
+              "id": "ctl-new-1",
+              "cellId": "cell-new-1",
+              "uniqueId": "00000000-0000-4000-8000-000000000101",
+              "parentKey": "new_ticket|Main|Main",
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a",
+              "intentSha256": "b77a9ebf55b97ded081797e06d0c979aaa53bce5f401f22bc911cfc7aa4d5ff5",
+              "origin": "created"
+            }
+          ]
+        }
+      ],
+      "warnings": [],
+      "answer": {
+        "saved": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "action": "add",
+            "id": "ctl-new-1"
+          }
+        ],
+        "unchanged": [],
+        "pendingPublish": [
+          {
+            "kind": "form",
+            "id": "00000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "refused": [],
+        "unknown": [],
+        "managedBindings": [
+          {
+            "kind": "formPageEmbed",
+            "key": "new_ticket|Main|Main#summary",
+            "id": "ctl-new-1",
+            "cellId": "cell-new-1",
+            "uniqueId": "00000000-0000-4000-8000-000000000101",
+            "parentKey": "new_ticket|Main|Main",
+            "formId": "00000000-0000-4000-8000-000000000001",
+            "pageKey": "case-summary",
+            "pageId": "00000000-0000-4000-8000-00000000002a",
+            "intentSha256": "b77a9ebf55b97ded081797e06d0c979aaa53bce5f401f22bc911cfc7aa4d5ff5",
+            "origin": "created"
+          }
+        ]
+      }
+    },
+    "an embed is added at the end of its section": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        [
+          "creates.run",
+          {
+            "kind": "formPageEmbed",
+            "key": "new_ticket|Main|Main#summary",
+            "identity": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269"
+            },
+            "childKeys": [
+              "cell",
+              "control"
+            ]
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": [
+              {
+                "id": "cell-new-1",
+                "colspan": 1,
+                "rowspan": 6,
+                "control": {
+                  "id": "ctl-new-1",
+                  "bag": {
+                    "a": [
+                      [
+                        "uniqueid",
+                        "{00000000-0000-4000-8000-000000000101}"
+                      ]
+                    ],
+                    "c": []
+                  },
+                  "genPage": {
+                    "pageId": "00000000-0000-4000-8000-00000000002a"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "position": {
+              "index": 2
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 3
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 4
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 5
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 6
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 7
+            }
+          }
+        ],
+        [
+          "pushArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        [
+          "publication.queue",
+          {
+            "kind": "form",
+            "id": "00000000-0000-4000-8000-000000000001",
+            "table": "new_ticket",
+            "label": "form new_ticket|Main|Main page embeds"
+          }
+        ]
+      ],
+      "reports": [
+        {
+          "saved": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "action": "add",
+              "id": "ctl-new-1"
+            }
+          ],
+          "unchanged": [],
+          "pendingPublish": [
+            {
+              "kind": "form",
+              "id": "00000000-0000-4000-8000-000000000001"
+            }
+          ],
+          "refused": [],
+          "unknown": [],
+          "managedBindings": [
+            {
+              "kind": "formPageEmbed",
+              "key": "new_ticket|Main|Main#summary",
+              "id": "ctl-new-1",
+              "cellId": "cell-new-1",
+              "uniqueId": "00000000-0000-4000-8000-000000000101",
+              "parentKey": "new_ticket|Main|Main",
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a",
+              "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+              "origin": "created"
+            }
+          ]
+        }
+      ],
+      "warnings": [],
+      "answer": {
+        "saved": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "action": "add",
+            "id": "ctl-new-1"
+          }
+        ],
+        "unchanged": [],
+        "pendingPublish": [
+          {
+            "kind": "form",
+            "id": "00000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "refused": [],
+        "unknown": [],
+        "managedBindings": [
+          {
+            "kind": "formPageEmbed",
+            "key": "new_ticket|Main|Main#summary",
+            "id": "ctl-new-1",
+            "cellId": "cell-new-1",
+            "uniqueId": "00000000-0000-4000-8000-000000000101",
+            "parentKey": "new_ticket|Main|Main",
+            "formId": "00000000-0000-4000-8000-000000000001",
+            "pageKey": "case-summary",
+            "pageId": "00000000-0000-4000-8000-00000000002a",
+            "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+            "origin": "created"
+          }
+        ]
+      }
+    },
+    "two embeds at one place keep the spec order": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#notes"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        [
+          "creates.run",
+          {
+            "kind": "formPageEmbed",
+            "key": "new_ticket|Main|Main#notes",
+            "identity": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "intentSha256": "9417cbeff381f3754e12793b6bbea699b39a8faf0a5cac3e5b1c2ef9b8d1c33c"
+            },
+            "childKeys": [
+              "cell",
+              "control"
+            ]
+          }
+        ],
+        [
+          "creates.run",
+          {
+            "kind": "formPageEmbed",
+            "key": "new_ticket|Main|Main#summary",
+            "identity": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "intentSha256": "83f3de63d7f3fd8f921a911a9d82c90319912f7f73a9514077612d5b31e7a8f5"
+            },
+            "childKeys": [
+              "cell",
+              "control"
+            ]
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": [
+              {
+                "id": "cell-new-1",
+                "colspan": 1,
+                "rowspan": 6,
+                "control": {
+                  "id": "ctl-new-1",
+                  "bag": {
+                    "a": [
+                      [
+                        "uniqueid",
+                        "{00000000-0000-4000-8000-000000000101}"
+                      ]
+                    ],
+                    "c": []
+                  },
+                  "genPage": {
+                    "pageId": "00000000-0000-4000-8000-00000000002b"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "position": {
+              "index": 1
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 2
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 3
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 4
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 5
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 6
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": [
+              {
+                "id": "cell-new-2",
+                "colspan": 1,
+                "rowspan": 6,
+                "control": {
+                  "id": "ctl-new-2",
+                  "bag": {
+                    "a": [
+                      [
+                        "uniqueid",
+                        "{00000000-0000-4000-8000-000000000102}"
+                      ]
+                    ],
+                    "c": []
+                  },
+                  "genPage": {
+                    "pageId": "00000000-0000-4000-8000-00000000002a"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "position": {
+              "index": 1
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 2
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 3
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 4
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 5
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 6
+            }
+          }
+        ],
+        [
+          "pushArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        [
+          "publication.queue",
+          {
+            "kind": "form",
+            "id": "00000000-0000-4000-8000-000000000001",
+            "table": "new_ticket",
+            "label": "form new_ticket|Main|Main page embeds"
+          }
+        ]
+      ],
+      "reports": [
+        {
+          "saved": [
+            {
+              "key": "new_ticket|Main|Main#notes",
+              "kind": "formPageEmbed",
+              "action": "add",
+              "id": "ctl-new-1"
+            },
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "action": "add",
+              "id": "ctl-new-2"
+            }
+          ],
+          "unchanged": [],
+          "pendingPublish": [
+            {
+              "kind": "form",
+              "id": "00000000-0000-4000-8000-000000000001"
+            }
+          ],
+          "refused": [],
+          "unknown": [],
+          "managedBindings": [
+            {
+              "kind": "formPageEmbed",
+              "key": "new_ticket|Main|Main#notes",
+              "id": "ctl-new-1",
+              "cellId": "cell-new-1",
+              "uniqueId": "00000000-0000-4000-8000-000000000101",
+              "parentKey": "new_ticket|Main|Main",
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "pageKey": "case-notes",
+              "pageId": "00000000-0000-4000-8000-00000000002b",
+              "intentSha256": "9417cbeff381f3754e12793b6bbea699b39a8faf0a5cac3e5b1c2ef9b8d1c33c",
+              "origin": "created"
+            },
+            {
+              "kind": "formPageEmbed",
+              "key": "new_ticket|Main|Main#summary",
+              "id": "ctl-new-2",
+              "cellId": "cell-new-2",
+              "uniqueId": "00000000-0000-4000-8000-000000000102",
+              "parentKey": "new_ticket|Main|Main",
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a",
+              "intentSha256": "83f3de63d7f3fd8f921a911a9d82c90319912f7f73a9514077612d5b31e7a8f5",
+              "origin": "created"
+            }
+          ]
+        }
+      ],
+      "warnings": [],
+      "answer": {
+        "saved": [
+          {
+            "key": "new_ticket|Main|Main#notes",
+            "kind": "formPageEmbed",
+            "action": "add",
+            "id": "ctl-new-1"
+          },
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "action": "add",
+            "id": "ctl-new-2"
+          }
+        ],
+        "unchanged": [],
+        "pendingPublish": [
+          {
+            "kind": "form",
+            "id": "00000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "refused": [],
+        "unknown": [],
+        "managedBindings": [
+          {
+            "kind": "formPageEmbed",
+            "key": "new_ticket|Main|Main#notes",
+            "id": "ctl-new-1",
+            "cellId": "cell-new-1",
+            "uniqueId": "00000000-0000-4000-8000-000000000101",
+            "parentKey": "new_ticket|Main|Main",
+            "formId": "00000000-0000-4000-8000-000000000001",
+            "pageKey": "case-notes",
+            "pageId": "00000000-0000-4000-8000-00000000002b",
+            "intentSha256": "9417cbeff381f3754e12793b6bbea699b39a8faf0a5cac3e5b1c2ef9b8d1c33c",
+            "origin": "created"
+          },
+          {
+            "kind": "formPageEmbed",
+            "key": "new_ticket|Main|Main#summary",
+            "id": "ctl-new-2",
+            "cellId": "cell-new-2",
+            "uniqueId": "00000000-0000-4000-8000-000000000102",
+            "parentKey": "new_ticket|Main|Main",
+            "formId": "00000000-0000-4000-8000-000000000001",
+            "pageKey": "case-summary",
+            "pageId": "00000000-0000-4000-8000-00000000002a",
+            "intentSha256": "83f3de63d7f3fd8f921a911a9d82c90319912f7f73a9514077612d5b31e7a8f5",
+            "origin": "created"
+          }
+        ]
+      }
+    },
+    "an embed already on the form is unchanged": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ],
+      "reports": [
+        {
+          "saved": [],
+          "unchanged": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "id": "ctl-3"
+            }
+          ],
+          "pendingPublish": [],
+          "refused": [],
+          "unknown": [],
+          "managedBindings": [
+            {
+              "kind": "formPageEmbed",
+              "key": "new_ticket|Main|Main#summary",
+              "id": "ctl-3",
+              "cellId": "cell-3",
+              "parentKey": "new_ticket|Main|Main",
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a",
+              "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+              "origin": "adopted"
+            }
+          ]
+        }
+      ],
+      "warnings": [],
+      "answer": {
+        "saved": [],
+        "unchanged": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "id": "ctl-3"
+          }
+        ],
+        "pendingPublish": [],
+        "refused": [],
+        "unknown": [],
+        "managedBindings": [
+          {
+            "kind": "formPageEmbed",
+            "key": "new_ticket|Main|Main#summary",
+            "id": "ctl-3",
+            "cellId": "cell-3",
+            "parentKey": "new_ticket|Main|Main",
+            "formId": "00000000-0000-4000-8000-000000000001",
+            "pageKey": "case-summary",
+            "pageId": "00000000-0000-4000-8000-00000000002a",
+            "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+            "origin": "adopted"
+          }
+        ]
+      }
+    },
+    "an embed whose input changed is updated in place": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        [
+          "updateElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows/2/cells/0/control/genPage",
+          {
+            "pageId": "00000000-0000-4000-8000-00000000002a",
+            "inputData": {
+              "mode": "full"
+            }
+          }
+        ],
+        [
+          "pushArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        [
+          "publication.queue",
+          {
+            "kind": "form",
+            "id": "00000000-0000-4000-8000-000000000001",
+            "table": "new_ticket",
+            "label": "form new_ticket|Main|Main page embeds"
+          }
+        ]
+      ],
+      "reports": [
+        {
+          "saved": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "action": "update",
+              "id": "ctl-3"
+            }
+          ],
+          "unchanged": [],
+          "pendingPublish": [
+            {
+              "kind": "form",
+              "id": "00000000-0000-4000-8000-000000000001"
+            }
+          ],
+          "refused": [],
+          "unknown": [],
+          "managedBindings": [
+            {
+              "kind": "formPageEmbed",
+              "key": "new_ticket|Main|Main#summary",
+              "id": "ctl-3",
+              "cellId": "cell-3",
+              "parentKey": "new_ticket|Main|Main",
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a",
+              "intentSha256": "7285f69f94d8221c99162984f1dcb09c91df0e0421a2ead7c8d6331b09457a25",
+              "origin": "adopted"
+            }
+          ]
+        }
+      ],
+      "warnings": [],
+      "answer": {
+        "saved": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "action": "update",
+            "id": "ctl-3"
+          }
+        ],
+        "unchanged": [],
+        "pendingPublish": [
+          {
+            "kind": "form",
+            "id": "00000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "refused": [],
+        "unknown": [],
+        "managedBindings": [
+          {
+            "kind": "formPageEmbed",
+            "key": "new_ticket|Main|Main#summary",
+            "id": "ctl-3",
+            "cellId": "cell-3",
+            "parentKey": "new_ticket|Main|Main",
+            "formId": "00000000-0000-4000-8000-000000000001",
+            "pageKey": "case-summary",
+            "pageId": "00000000-0000-4000-8000-00000000002a",
+            "intentSha256": "7285f69f94d8221c99162984f1dcb09c91df0e0421a2ead7c8d6331b09457a25",
+            "origin": "adopted"
+          }
+        ]
+      }
+    },
+    "a bound embed whose page changed is retargeted": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        [
+          "updateElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows/2/cells/0/control/genPage",
+          {
+            "pageId": "00000000-0000-4000-8000-00000000002a"
+          }
+        ],
+        [
+          "pushArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        [
+          "publication.queue",
+          {
+            "kind": "form",
+            "id": "00000000-0000-4000-8000-000000000001",
+            "table": "new_ticket",
+            "label": "form new_ticket|Main|Main page embeds"
+          }
+        ]
+      ],
+      "reports": [
+        {
+          "saved": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "action": "update",
+              "id": "ctl-3"
+            }
+          ],
+          "unchanged": [],
+          "pendingPublish": [
+            {
+              "kind": "form",
+              "id": "00000000-0000-4000-8000-000000000001"
+            }
+          ],
+          "refused": [],
+          "unknown": [],
+          "managedBindings": [
+            {
+              "kind": "formPageEmbed",
+              "key": "new_ticket|Main|Main#summary",
+              "id": "ctl-3",
+              "cellId": "cell-3",
+              "parentKey": "new_ticket|Main|Main",
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a",
+              "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+              "origin": "created"
+            }
+          ]
+        }
+      ],
+      "warnings": [],
+      "answer": {
+        "saved": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "action": "update",
+            "id": "ctl-3"
+          }
+        ],
+        "unchanged": [],
+        "pendingPublish": [
+          {
+            "kind": "form",
+            "id": "00000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "refused": [],
+        "unknown": [],
+        "managedBindings": [
+          {
+            "kind": "formPageEmbed",
+            "key": "new_ticket|Main|Main#summary",
+            "id": "ctl-3",
+            "cellId": "cell-3",
+            "parentKey": "new_ticket|Main|Main",
+            "formId": "00000000-0000-4000-8000-000000000001",
+            "pageKey": "case-summary",
+            "pageId": "00000000-0000-4000-8000-00000000002a",
+            "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+            "origin": "created"
+          }
+        ]
+      }
+    },
+    "a spec that removed every embed reads and writes nothing": {
+      "calls": [],
+      "reports": [],
+      "warnings": [],
+      "answer": null
+    },
+    "a section that is not on the form is refused": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ],
+      "reports": [
+        {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "section-not-found"
+            }
+          ],
+          "unknown": [],
+          "managedBindings": []
+        }
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "the generative pages requested on forms were not all embedded: new_ticket|Main|Main#summary (refused: section-not-found)",
+        "code": "form-page-embeds-incomplete",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "notApplied": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "reason": "section-not-found",
+            "outcome": "refused"
+          }
+        ],
+        "embeds": {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "section-not-found"
+            }
+          ],
+          "unknown": [],
+          "managedBindings": []
+        },
+        "transient": false
+      }
+    },
+    "an after field that is not in the section is refused": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ],
+      "reports": [
+        {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "after-field-not-found"
+            }
+          ],
+          "unknown": [],
+          "managedBindings": []
+        }
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "the generative pages requested on forms were not all embedded: new_ticket|Main|Main#summary (refused: after-field-not-found)",
+        "code": "form-page-embeds-incomplete",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "notApplied": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "reason": "after-field-not-found",
+            "outcome": "refused"
+          }
+        ],
+        "embeds": {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "after-field-not-found"
+            }
+          ],
+          "unknown": [],
+          "managedBindings": []
+        },
+        "transient": false
+      }
+    },
+    "a page this build has no id for is unknown": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ],
+      "reports": [
+        {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [],
+          "unknown": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "page-not-built"
+            }
+          ],
+          "managedBindings": []
+        }
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "the generative pages requested on forms were not all embedded: new_ticket|Main|Main#summary (unknown: page-not-built)",
+        "code": "form-page-embeds-incomplete",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "notApplied": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "reason": "page-not-built",
+            "outcome": "unknown"
+          }
+        ],
+        "embeds": {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [],
+          "unknown": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "page-not-built"
+            }
+          ],
+          "managedBindings": []
+        },
+        "transient": false
+      }
+    },
+    "a form this build has not built is unknown": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ]
+      ],
+      "reports": [
+        {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [],
+          "unknown": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "form-not-built"
+            }
+          ],
+          "managedBindings": []
+        }
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "the generative pages requested on forms were not all embedded: new_ticket|Main|Main#summary (unknown: form-not-built)",
+        "code": "form-page-embeds-incomplete",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "notApplied": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "reason": "form-not-built",
+            "outcome": "unknown"
+          }
+        ],
+        "embeds": {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [],
+          "unknown": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "form-not-built"
+            }
+          ],
+          "managedBindings": []
+        },
+        "transient": false
+      }
+    },
+    "no managed-binding store: every embed is unknown": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ]
+      ],
+      "reports": [
+        {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [],
+          "unknown": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "managed-bindings-unavailable"
+            }
+          ],
+          "managedBindings": []
+        }
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "the generative pages requested on forms were not all embedded: new_ticket|Main|Main#summary (unknown: managed-bindings-unavailable)",
+        "code": "form-page-embeds-incomplete",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "notApplied": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "reason": "managed-bindings-unavailable",
+            "outcome": "unknown"
+          }
+        ],
+        "embeds": {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [],
+          "unknown": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "managed-bindings-unavailable"
+            }
+          ],
+          "managedBindings": []
+        },
+        "transient": false
+      }
+    },
+    "no create port: an add is refused": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ],
+      "reports": [
+        {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "create-port-unavailable"
+            }
+          ],
+          "unknown": [],
+          "managedBindings": []
+        }
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "the generative pages requested on forms were not all embedded: new_ticket|Main|Main#summary (refused: create-port-unavailable)",
+        "code": "form-page-embeds-incomplete",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "notApplied": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "reason": "create-port-unavailable",
+            "outcome": "refused"
+          }
+        ],
+        "embeds": {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "create-port-unavailable"
+            }
+          ],
+          "unknown": [],
+          "managedBindings": []
+        },
+        "transient": false
+      }
+    },
+    "a page shown twice on the form is refused": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ],
+      "reports": [
+        {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "page-embedded-more-than-once"
+            }
+          ],
+          "unknown": [],
+          "managedBindings": []
+        }
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "the generative pages requested on forms were not all embedded: new_ticket|Main|Main#summary (refused: page-embedded-more-than-once)",
+        "code": "form-page-embeds-incomplete",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "notApplied": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "reason": "page-embedded-more-than-once",
+            "outcome": "refused"
+          }
+        ],
+        "embeds": {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "page-embedded-more-than-once"
+            }
+          ],
+          "unknown": [],
+          "managedBindings": []
+        },
+        "transient": false
+      }
+    },
+    "a section of unknown geometry is refused": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ],
+      "reports": [
+        {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "section-geometry-unknown"
+            }
+          ],
+          "unknown": [],
+          "managedBindings": []
+        }
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "the generative pages requested on forms were not all embedded: new_ticket|Main|Main#summary (refused: section-geometry-unknown)",
+        "code": "form-page-embeds-incomplete",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "notApplied": [
+          {
+            "key": "new_ticket|Main|Main#summary",
+            "kind": "formPageEmbed",
+            "reason": "section-geometry-unknown",
+            "outcome": "refused"
+          }
+        ],
+        "embeds": {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "section-geometry-unknown"
+            }
+          ],
+          "unknown": [],
+          "managedBindings": []
+        },
+        "transient": false
+      }
+    },
+    "a push refused by value halts with the form push wording": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        [
+          "creates.run",
+          {
+            "kind": "formPageEmbed",
+            "key": "new_ticket|Main|Main#summary",
+            "identity": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269"
+            },
+            "childKeys": [
+              "cell",
+              "control"
+            ]
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": [
+              {
+                "id": "cell-new-1",
+                "colspan": 1,
+                "rowspan": 6,
+                "control": {
+                  "id": "ctl-new-1",
+                  "bag": {
+                    "a": [
+                      [
+                        "uniqueid",
+                        "{00000000-0000-4000-8000-000000000101}"
+                      ]
+                    ],
+                    "c": []
+                  },
+                  "genPage": {
+                    "pageId": "00000000-0000-4000-8000-00000000002a"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "position": {
+              "index": 2
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 3
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 4
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 5
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 6
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 7
+            }
+          }
+        ],
+        [
+          "pushArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ],
+      "reports": [
+        {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [],
+          "unknown": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "form-push-failed"
+            }
+          ],
+          "managedBindings": []
+        }
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "push form new_ticket|Main|Main page embeds failed: The page is not in the environment.",
+        "code": "FORM_GENPAGE_TARGET_NOT_FOUND",
+        "phase": "push",
+        "recoverable": true,
+        "retry": "never",
+        "embeds": {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [],
+          "unknown": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "form-push-failed"
+            }
+          ],
+          "managedBindings": []
+        },
+        "transient": false
+      }
+    },
+    "a push that throws carries the step result": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        [
+          "creates.run",
+          {
+            "kind": "formPageEmbed",
+            "key": "new_ticket|Main|Main#summary",
+            "identity": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269"
+            },
+            "childKeys": [
+              "cell",
+              "control"
+            ]
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": [
+              {
+                "id": "cell-new-1",
+                "colspan": 1,
+                "rowspan": 6,
+                "control": {
+                  "id": "ctl-new-1",
+                  "bag": {
+                    "a": [
+                      [
+                        "uniqueid",
+                        "{00000000-0000-4000-8000-000000000101}"
+                      ]
+                    ],
+                    "c": []
+                  },
+                  "genPage": {
+                    "pageId": "00000000-0000-4000-8000-00000000002a"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "position": {
+              "index": 2
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 3
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 4
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 5
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 6
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 7
+            }
+          }
+        ],
+        [
+          "pushArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ],
+      "reports": [
+        {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [],
+          "unknown": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "form-push-failed"
+            }
+          ],
+          "managedBindings": []
+        }
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "Error",
+        "message": "socket hang up",
+        "code": "CONNECTION_ERROR",
+        "embeds": {
+          "saved": [],
+          "unchanged": [],
+          "pendingPublish": [],
+          "refused": [],
+          "unknown": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "reason": "form-push-failed"
+            }
+          ],
+          "managedBindings": []
+        }
+      }
+    },
+    "a fresh read that fails propagates": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ],
+      "reports": [],
+      "warnings": [],
+      "failure": {
+        "name": "Error",
+        "message": "the form could not be read",
+        "code": "READ_FAILED"
+      }
+    },
+    "a publication queue that fails carries what was saved": {
+      "calls": [
+        [
+          "formIdOf",
+          "Main"
+        ],
+        [
+          "managed.lookup",
+          "formPageEmbed",
+          "new_ticket|Main|Main#summary"
+        ],
+        [
+          "fetchArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        [
+          "creates.run",
+          {
+            "kind": "formPageEmbed",
+            "key": "new_ticket|Main|Main#summary",
+            "identity": {
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269"
+            },
+            "childKeys": [
+              "cell",
+              "control"
+            ]
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": [
+              {
+                "id": "cell-new-1",
+                "colspan": 1,
+                "rowspan": 6,
+                "control": {
+                  "id": "ctl-new-1",
+                  "bag": {
+                    "a": [
+                      [
+                        "uniqueid",
+                        "{00000000-0000-4000-8000-000000000101}"
+                      ]
+                    ],
+                    "c": []
+                  },
+                  "genPage": {
+                    "pageId": "00000000-0000-4000-8000-00000000002a"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "position": {
+              "index": 2
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 3
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 4
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 5
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 6
+            }
+          }
+        ],
+        [
+          "addElement",
+          "form",
+          "00000000-0000-4000-8000-000000000001",
+          "/tabs/0/columns/0/sections/0/rows",
+          {
+            "cells": []
+          },
+          {
+            "position": {
+              "index": 7
+            }
+          }
+        ],
+        [
+          "pushArtifact",
+          "form",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      ],
+      "reports": [
+        {
+          "saved": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "action": "add",
+              "id": "ctl-new-1"
+            }
+          ],
+          "unchanged": [],
+          "pendingPublish": [
+            {
+              "kind": "form",
+              "id": "00000000-0000-4000-8000-000000000001"
+            }
+          ],
+          "refused": [],
+          "unknown": [],
+          "managedBindings": [
+            {
+              "kind": "formPageEmbed",
+              "key": "new_ticket|Main|Main#summary",
+              "id": "ctl-new-1",
+              "cellId": "cell-new-1",
+              "uniqueId": "00000000-0000-4000-8000-000000000101",
+              "parentKey": "new_ticket|Main|Main",
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a",
+              "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+              "origin": "created"
+            }
+          ]
+        }
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "Error",
+        "message": "queue full",
+        "code": "QUEUE",
+        "embeds": {
+          "saved": [
+            {
+              "key": "new_ticket|Main|Main#summary",
+              "kind": "formPageEmbed",
+              "action": "add",
+              "id": "ctl-new-1"
+            }
+          ],
+          "unchanged": [],
+          "pendingPublish": [
+            {
+              "kind": "form",
+              "id": "00000000-0000-4000-8000-000000000001"
+            }
+          ],
+          "refused": [],
+          "unknown": [],
+          "managedBindings": [
+            {
+              "kind": "formPageEmbed",
+              "key": "new_ticket|Main|Main#summary",
+              "id": "ctl-new-1",
+              "cellId": "cell-new-1",
+              "uniqueId": "00000000-0000-4000-8000-000000000101",
+              "parentKey": "new_ticket|Main|Main",
+              "formId": "00000000-0000-4000-8000-000000000001",
+              "pageKey": "case-summary",
+              "pageId": "00000000-0000-4000-8000-00000000002a",
+              "intentSha256": "03b3db24e9014acff36b764a59129e205dc02212033d86ca6f2e22e738844269",
+              "origin": "created"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "verify": {
+    "shown as declared": {
+      "ok": true
+    },
+    "CRLF line ends": {
+      "ok": true
+    },
+    "braced upper-case page id": {
+      "ok": true
+    },
+    "another page": {
+      "ok": false,
+      "reason": "not-embedded"
+    },
+    "input differs": {
+      "ok": false,
+      "reason": "input-differs"
+    },
+    "no input where one is declared": {
+      "ok": false,
+      "reason": "input-differs"
+    },
+    "not the page control class": {
+      "ok": false,
+      "reason": "not-embedded"
+    },
+    "shown twice": {
+      "ok": false,
+      "reason": "embedded-more-than-once"
+    },
+    "no field above": {
+      "ok": false,
+      "reason": "placement-differs"
+    },
+    "unreadable form": {
+      "ok": false,
+      "reason": "form-xml-unreadable"
+    },
+    "empty form": {
+      "ok": false,
+      "reason": "form-xml-unreadable"
+    },
+    "not a page id": {
+      "ok": false,
+      "reason": "form-xml-unreadable"
+    }
+  },
+  "requireApplied": {
+    "nothing missing": {
+      "returned": {
+        "saved": [
+          {
+            "key": "k",
+            "kind": "form-page-embed",
+            "action": "add",
+            "id": "c"
+          }
+        ],
+        "refused": [],
+        "unknown": []
+      }
+    },
+    "refused and unknown": {
+      "failure": {
+        "name": "BuildHalt",
+        "message": "the generative pages requested on forms were not all embedded: a (refused: section-not-found), b (unknown: page-not-built)",
+        "code": "form-page-embeds-incomplete",
+        "phase": "forms",
+        "recoverable": false,
+        "retry": "never",
+        "notApplied": [
+          {
+            "key": "a",
+            "kind": "form-page-embed",
+            "reason": "section-not-found",
+            "outcome": "refused"
+          },
+          {
+            "key": "b",
+            "kind": "form-page-embed",
+            "reason": "page-not-built",
+            "outcome": "unknown"
+          }
+        ],
+        "embeds": {
+          "saved": [],
+          "refused": [
+            {
+              "key": "a",
+              "kind": "form-page-embed",
+              "reason": "section-not-found"
+            }
+          ],
+          "unknown": [
+            {
+              "key": "b",
+              "kind": "form-page-embed",
+              "reason": "page-not-built"
+            }
+          ]
+        },
+        "transient": false
+      }
+    }
+  },
+  "constants": {
+    "EMBED_KEYS": [
+      "key",
+      "page",
+      "tab",
+      "section",
+      "after",
+      "inputData"
+    ],
+    "PLACEMENTS": [
+      "sitemap",
+      "form"
+    ],
+    "PAGE_ROWSPAN": 6
+  },
+  "formEmbedsOfPage": [],
+  "sitemapPageRefs": [
+    "case-notes",
+    "case-summary"
+  ]
+}

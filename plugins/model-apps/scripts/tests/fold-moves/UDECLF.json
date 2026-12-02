@@ -1,0 +1,13 @@
+{
+  "moves": [
+    [
+      "scripts/lib/forms/form-layout-reconcile.js",
+      "engine/features/forms/form-layout-reconcile.js"
+    ]
+  ],
+  "splits": {
+    "scripts/lib/form-layout-reconcile.js": [
+      "scripts/lib/forms/form-layout-reconcile.js"
+    ]
+  }
+}

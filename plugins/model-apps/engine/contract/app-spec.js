@@ -2162,7 +2162,7 @@ function validateDeclaredDashboards(spec, errors, findings) {
   });
 }
 
-// A declared form (forms[].reconcile: "declared", lib/form-layout-reconcile.js) is one managed group whose saved layer the build
+// A declared form (forms[].reconcile: "declared", engine/features/forms/form-layout-reconcile.js) is one managed group whose saved layer the build
 // proves and publishes per table. Refused here, before any build work, is what the declared build cannot do without breaking that:
 //   - `prune` (a declared form never deletes what the spec omits) and `genPages` (embedding a generative page edits the form after
 //     its proof) — the helper refuses both too, but only once the build has started;
@@ -2618,7 +2618,7 @@ function validateFormFieldOptions(f, entityByLower, errors, warnings, unknownKey
   }
 
   // A declared form (forms[].reconcile "declared", while its build path is enabled) owns the flags the spec states, an explicit
-  // false included: lib/form-layout-reconcile.js clears the flag and records false apart from absent. The additive path only ever
+  // false included: engine/features/forms/form-layout-reconcile.js clears the flag and records false apart from absent. The additive path only ever
   // writes the enabled state, so everywhere else false stays refused.
   const declaredFalseApplies = declaredFeatureOn('forms') && !!f && f.reconcile === 'declared';
   for (const { name, opt, where, inline } of seen) {

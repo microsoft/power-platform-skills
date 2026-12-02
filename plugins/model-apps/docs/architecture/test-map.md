@@ -11,17 +11,17 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-506 stamped files; 488 older files carry no stamp yet.
+523 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 93 | 23 | 8 | 8 | 15 | 147 |
+| build | 99 | 27 | 8 | 9 | 15 | 158 |
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 47 | 10 | 3 | 1 | 7 | 68 |
-| features | 26 | 3 | 0 | 6 | 2 | 37 |
-| gates | 15 | 0 | 1 | 1 | 9 | 26 |
+| features | 28 | 5 | 0 | 7 | 2 | 42 |
+| gates | 15 | 1 | 1 | 1 | 9 | 27 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
 | hosts | 51 | 2 | 6 | 3 | 12 | 74 |
 | support | 19 | 4 | 2 | 0 | 3 | 28 |
@@ -82,6 +82,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/keep-primary.test.js`
     - `scripts/tests/app-header-bare.test.js`
     - `scripts/tests/app-spec-contract-purity.test.js`
+    - `scripts/tests/artifact-writer-ports.test.js`
+    - `scripts/tests/binding-groups-bare-v8.test.js`
     - `scripts/tests/build-create-drivers-sets.test.js`
     - `scripts/tests/build-create-drivers.test.js`
     - `scripts/tests/build-family-projection.test.js`
@@ -100,13 +102,17 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/engine-answer.test.js`
     - `scripts/tests/final-outcome-veto-decisions.test.js`
     - `scripts/tests/final-outcome-veto.test.js`
+    - `scripts/tests/form-page-embeds-bare.test.js`
     - `scripts/tests/old-workspaces.test.js`
+    - `scripts/tests/pages-create-bare.test.js`
+    - `scripts/tests/pages-reader-boundary.test.js`
     - `scripts/tests/reach-cli-guards.test.js`
     - `scripts/tests/sdk-build-entry.test.js`
     - `scripts/tests/stable-create-ack-facet.test.js`
     - `scripts/tests/stable-create-lane.test.js`
     - `scripts/tests/stable-create-runner.test.js`
     - `scripts/tests/typed-outcomes-home.test.js`
+    - `scripts/tests/view-continuation-bare-v8.test.js`
     - `scripts/tests/writer-host-ports.test.js`
     - `scripts/tests/writer-invocation-latches.test.js`
     - `scripts/tests/writer-leaf-waits.test.js`
@@ -138,6 +144,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-command-order.test.js`
     - `scripts/tests/build-phase-table.test.js`
     - `scripts/tests/build-step-decisions.test.js`
+    - `scripts/tests/pages-backend-lifetime.test.js`
 - root
   - behaviour
     - `engine/tests/build-host-scenarios.test.js`
@@ -218,10 +225,14 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/create-request-body-golden.test.js`
     - `scripts/tests/creates-catalog-golden.test.js`
     - `scripts/tests/dashboard-fold-golden.test.js`
+    - `scripts/tests/form-page-embeds-decisions-golden.test.js`
     - `scripts/tests/managed-feature-contract-golden.test.js`
+    - `scripts/tests/pages-create-decisions-golden.test.js`
     - `scripts/tests/push-outcome-golden.test.js`
     - `scripts/tests/route-oracle-build.test.js`
     - `scripts/tests/route-oracle-plan.test.js`
+    - `scripts/tests/stable-publication-golden.test.js`
+    - `scripts/tests/view-continuation-golden.test.js`
     - `scripts/tests/writer-leaves-golden.test.js`
   - guard
     - `scripts/tests/route-oracle-dashboard-sends.test.js`
@@ -401,16 +412,22 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/configuration-sdk-writes-lock.test.js`
     - `scripts/tests/dashboard-plain-today-lock.test.js`
     - `scripts/tests/dashboard-route-lock.test.js`
+    - `scripts/tests/process-flow-hand-ins.test.js`
     - `scripts/tests/workflow-engine-locks.test.js`
 - entry
   - behaviour
+    - `scripts/tests/dashboard-body-refusal.test.js`
     - `scripts/tests/dashboard-lost-create-recovery.test.js`
+    - `scripts/tests/dashboard-old-path-lookups.test.js`
     - `scripts/tests/dashboard-refused-create.test.js`
+  - golden
+    - `scripts/tests/dashboard-settle-sends.test.js`
 - recorded
   - golden
     - `engine/tests/command-state-checked-text-golden.test.js`
     - `engine/tests/command-state-run-golden.test.js`
     - `engine/tests/command-state-transport-golden.test.js`
+    - `scripts/tests/form-layout-reconcile-golden.test.js`
 
 ### gates
 
@@ -437,6 +454,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/gate-replay.test.js`
   - guard
     - `scripts/tests/read-only-surface.test.js`
+- recorded
+  - golden
+    - `scripts/tests/workflow-settlement-golden.test.js`
 
 ### genpage
 
