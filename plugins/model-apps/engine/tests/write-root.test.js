@@ -9,8 +9,8 @@ const assert = require('node:assert/strict');
 const { createMemoryHost } = require('./helpers/memory-host.js');
 const { createWriteRoot, WRITE_ROOT_CODES: C } = require('../gates/write-root.js');
 const { compatTarget, COMMAND_READS, ROW_VERSION, EXPORT_ACTION } = require('../gates/roles.js');
-const D = require('../../scripts/tests/helpers/gate-pairs-dispatch.js');
-const S = require('../../scripts/tests/helpers/request-scope-scenarios.js');
+const D = require('./helpers/dispatch-fixtures.js');
+const S = require('./helpers/scope-fixtures.js');
 const { createPublicationBarrier } = require('../../scripts/lib/publication-barrier.js');
 const { canonicalJson } = require('../contract/canonical.js');
 const { sha256Hex } = require('../support/sha256.js');
@@ -134,7 +134,7 @@ test('compat: its own Power Apps client, GET only, on the service hosts only —
 });
 
 test('the role table\'s compat hosts are the ones the Power Apps service client allows', () => {
-  const { isAllowedHost } = require('../../scripts/lib/power-apps-service-client.js');
+  const { isAllowedHost } = require('../transport/power-apps-service-client.js');
   for (const host of ['api.bap.microsoft.com', 'test.api.bap.microsoft.com', 'api.powerapps.com', 'westus.api.powerapps.com', 'api.powerapps.com.contoso.com', 'contoso.crm.dynamics.com', 'xapi.powerapps.com']) {
     const facts = { protocol: 'https:', port: '', username: '', password: '', hostname: host };
     assert.equal(compatTarget(facts), isAllowedHost(host), host);
@@ -986,8 +986,14 @@ test('a write connection is never made without its operation\'s workflow effect 
 
 test('the role table\'s resources are the modules\' own: the command-state reads and row version, and the export action the translation reader posts', () => {
   const { READ_PATHS } = require('../features/commands/command-state-transport.js');
-  const contract = require('../../scripts/lib/command-state-contract.js');
-  const { isTranslationExport } = require('../../scripts/lib/translation-labels.js');
+  const contract = require('../contract/command-state-contract.js');
+  // The reader's own rule, bound to a url port only: deciding which request is the export reads no archive and decodes no text,
+  // so the codec and the decoder refuse if reached.
+  const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
+  const unreached = (name) => () => { throw new Error(`${name} was reached`); };
+  const { isTranslationExport } = require('../verify/translation-labels.js').createTranslationLabels({
+    url: { parse: (text) => nodeUrlFacts(text) }, codec: { inflateRaw: unreached('inflateRaw') }, utf8: { decodeFatal: unreached('decodeFatal') },
+  });
   assert.deepEqual(COMMAND_READS.map(String), READ_PATHS.map(String));
   assert.equal(String(ROW_VERSION), String(contract.ROW_VERSION));
   assert.equal(isTranslationExport('POST', `${ORIGIN}/api/data/v9.2${EXPORT_ACTION}`), true);
