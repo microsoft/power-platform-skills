@@ -20,6 +20,7 @@ const { registerEntropyConformance } = require('../../engine/tests/port-conforma
 const { registerLanguagesConformance } = require('../../engine/tests/port-conformance/languages.js');
 const { registerSdkErrorsConformance } = require('../../engine/tests/port-conformance/sdk-errors.js');
 const { registerCancelConformance } = require('../../engine/tests/port-conformance/cancel.js');
+const { registerHostBytesConformance } = require('../../engine/tests/port-conformance/host-bytes.js');
 const { checkHttpOutcome } = require('../../engine/ports/http.js');
 const { checkUrl } = require('../../engine/ports/url.js');
 const CORPUS = require('../../engine/support/url-facts.corpus.json');
@@ -130,6 +131,8 @@ registerHttpConformance('node http (TLS, engine credentials)', nodeHttpFixture({
 
 registerClockConformance('node clock', async () => ({ port: createNodeClock(), elapse: wait }));
 registerEntropyConformance('node entropy', async () => ({ port: createNodeEntropy() }));
+// Node's bytes are a Buffer: a plain Uint8Array is not, and the create pin's screen refuses it as a body it cannot read.
+registerHostBytesConformance('node', () => ({ port: require('../host/node/ports/hostBytes.js').hostBytesPort(), bytesOf: (numbers) => Buffer.from(numbers), others: [['a plain Uint8Array', new Uint8Array([0x7b, 0x7d])]] }));
 
 // The Node languages adapter over lib/dataverse-auth.js's own readers, sent on a request that answers as dataverseRequest does
 // ({ status, data } for every HTTP answer); unreachable, it answers 503 to one read and throws a refused socket for the other, so both

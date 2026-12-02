@@ -27,7 +27,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./lib/dataverse-auth.js');
 const { migrateAppSpec } = require('./lib/app-spec.js');
-const { buildPagePlan, pageKey, pageFile, planFile, pageDataMode, mdText } = require('./lib/page-plan.js');
+const { buildPagePlan, pageKey, pageFile, planFile, pageDataMode, mdText } = require('../engine/features/pages/page-plan.js');
 const { pageFileProblems } = require('./lib/page-file-targets.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 

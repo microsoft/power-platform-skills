@@ -8,7 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const businessRules = require('../lib/build-writer/business-rules.js');
+const businessRules = require('../../engine/build/writer/business-rules.js');
 const commands = require('../../engine/build/writer/commands.js');
 
 // The ports of the next phase call are replaced by what `swap` makes of the captured ones; null leaves them as captured.

@@ -338,10 +338,12 @@ test('page.baseCheck in a bare V8 host reads what it reads on Node and answers t
   await realms.realm.drain();
   assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
 });
-// table.lookupMetadata: the lookup reader is the plugin's (scripts/lib/lookup-metadata.js, over the SDK's table metadata and the
-// relationship read), which is not in the engine yet, so its HTTP cannot be set beside the command line's here. The proof is at the
-// port, as page.sharedCheck's: in the bare realm, over an in-memory reader, the operation makes the same port calls and answers the
-// same envelope as on Node for the same input, under both profiles (a refused input too); and it leaves nothing behind in the realm.
+// table.lookupMetadata: the operation reads through the `environment.lookupMetadata` port, which the command line
+// (scripts/get-lookup-metadata.js) binds over the SDK it builds and the engine's lookup reader (engine/read/lookup-metadata.js; its own
+// bare-V8 proof, over an in-memory SDK, is scripts/tests/lookup-metadata-golden.test.js), so its HTTP cannot be set beside the command
+// line's here. The proof is at the port, as page.sharedCheck's: in the bare realm, over an in-memory reader, the operation makes the
+// same port calls and answers the same envelope as on Node for the same input, under both profiles (a refused input too); and it
+// leaves nothing behind in the realm.
 function composeLookups(engineApi, outer) {
   const calls = [];
   const environment = { lookupMetadata: (tables) => { calls.push(tables.slice()); return outer.read(JSON.stringify(tables)).then((text) => JSON.parse(text)); } };

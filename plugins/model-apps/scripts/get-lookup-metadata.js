@@ -3,7 +3,7 @@
 // get-lookup-metadata: the lookup columns of the tables a generative page reads, each with its COMPLETE target set and the concrete
 // paths a page can filter a target through — what the genpage planner records in a page's `#### Lookup metadata` (and saves as
 // `lookup-metadata.json` in its working folder), so neither the planner nor the page builder guesses a lookup's targets or a
-// navigation path. Read-only: it composes the SDK's table metadata with the lookup-details relationship read (lib/lookup-metadata.js
+// navigation path. Read-only: it composes the SDK's table metadata with the lookup-details relationship read (engine/read/lookup-metadata.js
 // says how, and why a shared path such as Owner's `ownerid` is never a target discriminator).
 //
 // Like every script here it emits no telemetry of its own, prints no token and no row data.
@@ -29,7 +29,7 @@ const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { readLookupMetadata } = lazyFunctions(() => require('./lib/lookup-metadata.js'));
+const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { readLookupMetadata } = lazyFunctions(() => require('../engine/read/lookup-metadata.js'));
 // The read is the engine operation table.lookupMetadata (engine/operations/table-lookup-metadata.js), over the plugin's reader bound
 // as its port on the engine's one pipeline. tableNames stays exported from here for the callers that require it by this path.
 const { tableNames, TABLE_LOGICAL_NAME, lookupReadOf } = require('../engine/features/tables/lookup-tables.js');

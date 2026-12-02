@@ -1,0 +1,1286 @@
+{
+ "tableLookups": {
+  "complete": {
+   "value": {
+    "logicalName": "opportunity",
+    "primaryIdAttribute": "opportunityid",
+    "primaryNameAttribute": "name",
+    "lookups": [
+     {
+      "column": "customerid",
+      "readProperty": "_customerid_value",
+      "attributeType": "Customer",
+      "targets": [
+       "account",
+       "contact"
+      ],
+      "paths": [
+       {
+        "target": "account",
+        "navigationProperty": "customerid_account",
+        "referencedKey": "accountid",
+        "relationship": "opportunity_customer_accounts"
+       },
+       {
+        "target": "contact",
+        "navigationProperty": "customerid_contact",
+        "referencedKey": "contactid",
+        "relationship": "opportunity_customer_contacts"
+       }
+      ],
+      "sharedPaths": []
+     },
+     {
+      "column": "ownerid",
+      "readProperty": "_ownerid_value",
+      "attributeType": "Owner",
+      "targets": [
+       "systemuser",
+       "team"
+      ],
+      "paths": [],
+      "sharedPaths": [
+       {
+        "referencedEntity": "owner",
+        "navigationProperty": "ownerid",
+        "referencedKey": "ownerid",
+        "relationship": "owner_opportunitys"
+       }
+      ]
+     },
+     {
+      "column": "parentaccountid",
+      "readProperty": "_parentaccountid_value",
+      "attributeType": "Lookup",
+      "targets": [
+       "account"
+      ],
+      "paths": [
+       {
+        "target": "account",
+        "navigationProperty": "parentaccountid",
+        "referencedKey": "accountid",
+        "relationship": "opportunity_parent_account"
+       }
+      ],
+      "sharedPaths": []
+     }
+    ]
+   }
+  },
+  "sharedNavigation": {
+   "value": {
+    "logicalName": "opportunity",
+    "primaryIdAttribute": "opportunityid",
+    "primaryNameAttribute": "name",
+    "lookups": [
+     {
+      "column": "customerid",
+      "readProperty": "_customerid_value",
+      "attributeType": "Customer",
+      "targets": [
+       "account",
+       "contact"
+      ],
+      "paths": [],
+      "sharedPaths": [
+       {
+        "referencedEntity": "account",
+        "navigationProperty": "customerid",
+        "referencedKey": "accountid",
+        "relationship": "a"
+       },
+       {
+        "referencedEntity": "contact",
+        "navigationProperty": "customerid",
+        "referencedKey": "contactid",
+        "relationship": "b"
+       }
+      ]
+     },
+     {
+      "column": "ownerid",
+      "readProperty": "_ownerid_value",
+      "attributeType": "Owner",
+      "targets": [
+       "systemuser",
+       "team"
+      ],
+      "paths": [],
+      "sharedPaths": []
+     },
+     {
+      "column": "parentaccountid",
+      "readProperty": "_parentaccountid_value",
+      "attributeType": "Lookup",
+      "targets": [
+       "account"
+      ],
+      "paths": [],
+      "sharedPaths": []
+     }
+    ]
+   }
+  },
+  "targetTwice": {
+   "value": {
+    "logicalName": "opportunity",
+    "primaryIdAttribute": "opportunityid",
+    "primaryNameAttribute": "name",
+    "lookups": [
+     {
+      "column": "customerid",
+      "readProperty": "_customerid_value",
+      "attributeType": "Customer",
+      "targets": [
+       "account",
+       "contact"
+      ],
+      "paths": [
+       {
+        "target": "contact",
+        "navigationProperty": "customerid_contact",
+        "referencedKey": "contactid",
+        "relationship": "b"
+       }
+      ],
+      "sharedPaths": [
+       {
+        "referencedEntity": "account",
+        "navigationProperty": "customerid_account",
+        "referencedKey": "accountid",
+        "relationship": "a"
+       },
+       {
+        "referencedEntity": "account",
+        "navigationProperty": "customerid_account2",
+        "referencedKey": "accountid",
+        "relationship": "a2"
+       }
+      ]
+     },
+     {
+      "column": "ownerid",
+      "readProperty": "_ownerid_value",
+      "attributeType": "Owner",
+      "targets": [
+       "systemuser",
+       "team"
+      ],
+      "paths": [],
+      "sharedPaths": []
+     },
+     {
+      "column": "parentaccountid",
+      "readProperty": "_parentaccountid_value",
+      "attributeType": "Lookup",
+      "targets": [
+       "account"
+      ],
+      "paths": [],
+      "sharedPaths": []
+     }
+    ]
+   }
+  },
+  "upperCaseTargets": {
+   "value": {
+    "logicalName": "opportunity",
+    "primaryIdAttribute": "opportunityid",
+    "primaryNameAttribute": "name",
+    "lookups": [
+     {
+      "column": "customerid",
+      "readProperty": "_customerid_value",
+      "attributeType": "Customer",
+      "targets": [
+       "account",
+       "contact"
+      ],
+      "paths": [
+       {
+        "target": "account",
+        "navigationProperty": "customerid_account",
+        "referencedKey": "accountid",
+        "relationship": "opportunity_customer_accounts"
+       },
+       {
+        "target": "contact",
+        "navigationProperty": "customerid_contact",
+        "referencedKey": "contactid",
+        "relationship": "opportunity_customer_contacts"
+       }
+      ],
+      "sharedPaths": []
+     },
+     {
+      "column": "ownerid",
+      "readProperty": "_ownerid_value",
+      "attributeType": "Owner",
+      "targets": [
+       "systemuser",
+       "team"
+      ],
+      "paths": [],
+      "sharedPaths": [
+       {
+        "referencedEntity": "owner",
+        "navigationProperty": "ownerid",
+        "referencedKey": "ownerid",
+        "relationship": "owner_opportunitys"
+       }
+      ]
+     },
+     {
+      "column": "parentaccountid",
+      "readProperty": "_parentaccountid_value",
+      "attributeType": "Lookup",
+      "targets": [
+       "account"
+      ],
+      "paths": [
+       {
+        "target": "account",
+        "navigationProperty": "parentaccountid",
+        "referencedKey": "accountid",
+        "relationship": "opportunity_parent_account"
+       }
+      ],
+      "sharedPaths": []
+     }
+    ]
+   }
+  },
+  "noLookups": {
+   "value": {
+    "logicalName": "opportunity",
+    "primaryIdAttribute": "opportunityid",
+    "primaryNameAttribute": "name",
+    "lookups": []
+   }
+  },
+  "noPrimaryName": {
+   "value": {
+    "logicalName": "opportunity",
+    "primaryIdAttribute": "opportunityid",
+    "primaryNameAttribute": "",
+    "lookups": [
+     {
+      "column": "customerid",
+      "readProperty": "_customerid_value",
+      "attributeType": "Customer",
+      "targets": [
+       "account",
+       "contact"
+      ],
+      "paths": [
+       {
+        "target": "account",
+        "navigationProperty": "customerid_account",
+        "referencedKey": "accountid",
+        "relationship": "opportunity_customer_accounts"
+       },
+       {
+        "target": "contact",
+        "navigationProperty": "customerid_contact",
+        "referencedKey": "contactid",
+        "relationship": "opportunity_customer_contacts"
+       }
+      ],
+      "sharedPaths": []
+     },
+     {
+      "column": "ownerid",
+      "readProperty": "_ownerid_value",
+      "attributeType": "Owner",
+      "targets": [
+       "systemuser",
+       "team"
+      ],
+      "paths": [],
+      "sharedPaths": [
+       {
+        "referencedEntity": "owner",
+        "navigationProperty": "ownerid",
+        "referencedKey": "ownerid",
+        "relationship": "owner_opportunitys"
+       }
+      ]
+     },
+     {
+      "column": "parentaccountid",
+      "readProperty": "_parentaccountid_value",
+      "attributeType": "Lookup",
+      "targets": [
+       "account"
+      ],
+      "paths": [
+       {
+        "target": "account",
+        "navigationProperty": "parentaccountid",
+        "referencedKey": "accountid",
+        "relationship": "opportunity_parent_account"
+       }
+      ],
+      "sharedPaths": []
+     }
+    ]
+   }
+  },
+  "holesInAttributes": {
+   "value": {
+    "logicalName": "opportunity",
+    "primaryIdAttribute": "opportunityid",
+    "primaryNameAttribute": "name",
+    "lookups": [
+     {
+      "column": "customerid",
+      "readProperty": "_customerid_value",
+      "attributeType": "Customer",
+      "targets": [
+       "account",
+       "contact"
+      ],
+      "paths": [
+       {
+        "target": "account",
+        "navigationProperty": "customerid_account",
+        "referencedKey": "accountid",
+        "relationship": "opportunity_customer_accounts"
+       },
+       {
+        "target": "contact",
+        "navigationProperty": "customerid_contact",
+        "referencedKey": "contactid",
+        "relationship": "opportunity_customer_contacts"
+       }
+      ],
+      "sharedPaths": []
+     },
+     {
+      "column": "ownerid",
+      "readProperty": "_ownerid_value",
+      "attributeType": "Owner",
+      "targets": [
+       "systemuser",
+       "team"
+      ],
+      "paths": [],
+      "sharedPaths": [
+       {
+        "referencedEntity": "owner",
+        "navigationProperty": "ownerid",
+        "referencedKey": "ownerid",
+        "relationship": "owner_opportunitys"
+       }
+      ]
+     },
+     {
+      "column": "parentaccountid",
+      "readProperty": "_parentaccountid_value",
+      "attributeType": "Lookup",
+      "targets": [
+       "account"
+      ],
+      "paths": [
+       {
+        "target": "account",
+        "navigationProperty": "parentaccountid",
+        "referencedKey": "accountid",
+        "relationship": "opportunity_parent_account"
+       }
+      ],
+      "sharedPaths": []
+     }
+    ]
+   }
+  },
+  "attributesNotArray": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity: the metadata read did not state the table's primary id column among its attributes"
+  },
+  "rowWithoutSchemaName": {
+   "value": {
+    "logicalName": "opportunity",
+    "primaryIdAttribute": "opportunityid",
+    "primaryNameAttribute": "name",
+    "lookups": [
+     {
+      "column": "customerid",
+      "readProperty": "_customerid_value",
+      "attributeType": "Customer",
+      "targets": [
+       "account",
+       "contact"
+      ],
+      "paths": [
+       {
+        "target": "account",
+        "navigationProperty": "customerid_account",
+        "referencedKey": "accountid"
+       }
+      ],
+      "sharedPaths": []
+     },
+     {
+      "column": "ownerid",
+      "readProperty": "_ownerid_value",
+      "attributeType": "Owner",
+      "targets": [
+       "systemuser",
+       "team"
+      ],
+      "paths": [],
+      "sharedPaths": []
+     },
+     {
+      "column": "parentaccountid",
+      "readProperty": "_parentaccountid_value",
+      "attributeType": "Lookup",
+      "targets": [
+       "account"
+      ],
+      "paths": [],
+      "sharedPaths": []
+     }
+    ]
+   }
+  },
+  "rowUpperCase": {
+   "value": {
+    "logicalName": "opportunity",
+    "primaryIdAttribute": "opportunityid",
+    "primaryNameAttribute": "name",
+    "lookups": [
+     {
+      "column": "customerid",
+      "readProperty": "_customerid_value",
+      "attributeType": "Customer",
+      "targets": [
+       "account",
+       "contact"
+      ],
+      "paths": [
+       {
+        "target": "account",
+        "navigationProperty": "customerid_account",
+        "referencedKey": "accountid",
+        "relationship": "opportunity_customer_accounts"
+       }
+      ],
+      "sharedPaths": []
+     },
+     {
+      "column": "ownerid",
+      "readProperty": "_ownerid_value",
+      "attributeType": "Owner",
+      "targets": [
+       "systemuser",
+       "team"
+      ],
+      "paths": [],
+      "sharedPaths": []
+     },
+     {
+      "column": "parentaccountid",
+      "readProperty": "_parentaccountid_value",
+      "attributeType": "Lookup",
+      "targets": [
+       "account"
+      ],
+      "paths": [],
+      "sharedPaths": []
+     }
+    ]
+   }
+  },
+  "tableNameNotString": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "the metadata read did not state the table's logical name"
+  },
+  "tableNameUpper": {
+   "value": {
+    "logicalName": "opportunity",
+    "primaryIdAttribute": "opportunityid",
+    "primaryNameAttribute": "name",
+    "lookups": [
+     {
+      "column": "customerid",
+      "readProperty": "_customerid_value",
+      "attributeType": "Customer",
+      "targets": [
+       "account",
+       "contact"
+      ],
+      "paths": [
+       {
+        "target": "account",
+        "navigationProperty": "customerid_account",
+        "referencedKey": "accountid",
+        "relationship": "opportunity_customer_accounts"
+       },
+       {
+        "target": "contact",
+        "navigationProperty": "customerid_contact",
+        "referencedKey": "contactid",
+        "relationship": "opportunity_customer_contacts"
+       }
+      ],
+      "sharedPaths": []
+     },
+     {
+      "column": "ownerid",
+      "readProperty": "_ownerid_value",
+      "attributeType": "Owner",
+      "targets": [
+       "systemuser",
+       "team"
+      ],
+      "paths": [],
+      "sharedPaths": [
+       {
+        "referencedEntity": "owner",
+        "navigationProperty": "ownerid",
+        "referencedKey": "ownerid",
+        "relationship": "owner_opportunitys"
+       }
+      ]
+     },
+     {
+      "column": "parentaccountid",
+      "readProperty": "_parentaccountid_value",
+      "attributeType": "Lookup",
+      "targets": [
+       "account"
+      ],
+      "paths": [
+       {
+        "target": "account",
+        "navigationProperty": "parentaccountid",
+        "referencedKey": "accountid",
+        "relationship": "opportunity_parent_account"
+       }
+      ],
+      "sharedPaths": []
+     }
+    ]
+   }
+  },
+  "noPrimaryId": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity: the metadata read did not state the table's primary id column among its attributes"
+  },
+  "primaryIdNotListed": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity: the metadata read did not state the table's primary id column among its attributes"
+  },
+  "primaryIdNotString": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity: the metadata read did not state the table's primary id column among its attributes"
+  },
+  "relationshipColumnUnlisted": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity: relationship x references regardingid, which the attribute inventory does not list — an incomplete attribute read"
+  },
+  "relationshipColumnEmpty": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity: relationship ? references ?, which the attribute inventory does not list — an incomplete attribute read"
+  },
+  "unknownType": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity.parentaccountid: relationship opportunity_parent_account references it, but the metadata read did not classify it (attribute type \"Unknown\")"
+  },
+  "missingType": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity.parentaccountid: relationship opportunity_parent_account references it, but the metadata read did not classify it (attribute type null)"
+  },
+  "objectType": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity.parentaccountid: relationship opportunity_parent_account references it, but the metadata read did not classify it (attribute type {\"name\":\"Lookup\"})"
+  },
+  "targetsOnString": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity.regardingid: the metadata read classifies it as String, yet states lookup targets for it"
+  },
+  "partyListTargets": {
+   "value": {
+    "logicalName": "opportunity",
+    "primaryIdAttribute": "opportunityid",
+    "primaryNameAttribute": "name",
+    "lookups": [
+     {
+      "column": "customerid",
+      "readProperty": "_customerid_value",
+      "attributeType": "Customer",
+      "targets": [
+       "account",
+       "contact"
+      ],
+      "paths": [
+       {
+        "target": "account",
+        "navigationProperty": "customerid_account",
+        "referencedKey": "accountid",
+        "relationship": "opportunity_customer_accounts"
+       },
+       {
+        "target": "contact",
+        "navigationProperty": "customerid_contact",
+        "referencedKey": "contactid",
+        "relationship": "opportunity_customer_contacts"
+       }
+      ],
+      "sharedPaths": []
+     },
+     {
+      "column": "ownerid",
+      "readProperty": "_ownerid_value",
+      "attributeType": "Owner",
+      "targets": [
+       "systemuser",
+       "team"
+      ],
+      "paths": [],
+      "sharedPaths": [
+       {
+        "referencedEntity": "owner",
+        "navigationProperty": "ownerid",
+        "referencedKey": "ownerid",
+        "relationship": "owner_opportunitys"
+       }
+      ]
+     },
+     {
+      "column": "parentaccountid",
+      "readProperty": "_parentaccountid_value",
+      "attributeType": "Lookup",
+      "targets": [
+       "account"
+      ],
+      "paths": [
+       {
+        "target": "account",
+        "navigationProperty": "parentaccountid",
+        "referencedKey": "accountid",
+        "relationship": "opportunity_parent_account"
+       }
+      ],
+      "sharedPaths": []
+     }
+    ]
+   }
+  },
+  "targetsAbsent": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity.customerid: the metadata read did not state the lookup's targets"
+  },
+  "targetsEmpty": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity.customerid: the metadata read did not state the lookup's targets"
+  },
+  "targetBlank": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity.customerid: the metadata read did not state the lookup's targets"
+  },
+  "targetNumber": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity.customerid: the metadata read did not state the lookup's targets"
+  },
+  "targetSpaced": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity.customerid: the metadata read did not state the lookup's targets"
+  },
+  "targetNull": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity.customerid: the metadata read did not state the lookup's targets"
+  },
+  "targetArray": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity.customerid: the metadata read did not state the lookup's targets"
+  },
+  "columnNotString": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity: relationship opportunity_customer_accounts references customerid, which the attribute inventory does not list — an incomplete attribute read"
+  },
+  "extraLookupNotString": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity.?: the metadata read did not state the lookup's targets"
+  },
+  "extraLookupBadName": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity.bad name: the metadata read did not state the lookup's targets"
+  },
+  "metadataNull": {
+   "threw": "TypeError",
+   "code": null,
+   "message": "Cannot read properties of null (reading 'logicalName')"
+  },
+  "rowsNull": {
+   "threw": "TypeError",
+   "code": null,
+   "message": "rows is not iterable"
+  }
+ },
+ "readLookupMetadata": {
+  "twoTables": {
+   "value": {
+    "ok": true,
+    "tables": [
+     {
+      "logicalName": "opportunity",
+      "primaryIdAttribute": "opportunityid",
+      "primaryNameAttribute": "name",
+      "lookups": [
+       {
+        "column": "customerid",
+        "readProperty": "_customerid_value",
+        "attributeType": "Customer",
+        "targets": [
+         "account",
+         "contact"
+        ],
+        "paths": [
+         {
+          "target": "account",
+          "navigationProperty": "customerid_account",
+          "referencedKey": "accountid",
+          "relationship": "opportunity_customer_accounts"
+         },
+         {
+          "target": "contact",
+          "navigationProperty": "customerid_contact",
+          "referencedKey": "contactid",
+          "relationship": "opportunity_customer_contacts"
+         }
+        ],
+        "sharedPaths": []
+       },
+       {
+        "column": "ownerid",
+        "readProperty": "_ownerid_value",
+        "attributeType": "Owner",
+        "targets": [
+         "systemuser",
+         "team"
+        ],
+        "paths": [],
+        "sharedPaths": [
+         {
+          "referencedEntity": "owner",
+          "navigationProperty": "ownerid",
+          "referencedKey": "ownerid",
+          "relationship": "owner_opportunitys"
+         }
+        ]
+       },
+       {
+        "column": "parentaccountid",
+        "readProperty": "_parentaccountid_value",
+        "attributeType": "Lookup",
+        "targets": [
+         "account"
+        ],
+        "paths": [
+         {
+          "target": "account",
+          "navigationProperty": "parentaccountid",
+          "referencedKey": "accountid",
+          "relationship": "opportunity_parent_account"
+         }
+        ],
+        "sharedPaths": []
+       }
+      ]
+     },
+     {
+      "logicalName": "quote",
+      "primaryIdAttribute": "quoteid",
+      "primaryNameAttribute": "",
+      "lookups": [
+       {
+        "column": "opportunityid",
+        "readProperty": "_opportunityid_value",
+        "attributeType": "Lookup",
+        "targets": [
+         "opportunity"
+        ],
+        "paths": [
+         {
+          "target": "opportunity",
+          "navigationProperty": "opportunityid",
+          "referencedKey": "opportunityid",
+          "relationship": "opportunity_quotes"
+         }
+        ],
+        "sharedPaths": []
+       }
+      ]
+     }
+    ]
+   },
+   "log": [
+    "metadata opportunity this=true",
+    "GET /EntityDefinitions(LogicalName='opportunity')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute,ReferencedAttribute,ReferencingEntityNavigationPropertyName",
+    "metadata quote this=true",
+    "GET /EntityDefinitions(LogicalName='quote')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute,ReferencedAttribute,ReferencingEntityNavigationPropertyName"
+   ]
+  },
+  "oneTableTwice": {
+   "value": {
+    "ok": true,
+    "tables": [
+     {
+      "logicalName": "opportunity",
+      "primaryIdAttribute": "opportunityid",
+      "primaryNameAttribute": "name",
+      "lookups": [
+       {
+        "column": "customerid",
+        "readProperty": "_customerid_value",
+        "attributeType": "Customer",
+        "targets": [
+         "account",
+         "contact"
+        ],
+        "paths": [
+         {
+          "target": "account",
+          "navigationProperty": "customerid_account",
+          "referencedKey": "accountid",
+          "relationship": "opportunity_customer_accounts"
+         },
+         {
+          "target": "contact",
+          "navigationProperty": "customerid_contact",
+          "referencedKey": "contactid",
+          "relationship": "opportunity_customer_contacts"
+         }
+        ],
+        "sharedPaths": []
+       },
+       {
+        "column": "ownerid",
+        "readProperty": "_ownerid_value",
+        "attributeType": "Owner",
+        "targets": [
+         "systemuser",
+         "team"
+        ],
+        "paths": [],
+        "sharedPaths": [
+         {
+          "referencedEntity": "owner",
+          "navigationProperty": "ownerid",
+          "referencedKey": "ownerid",
+          "relationship": "owner_opportunitys"
+         }
+        ]
+       },
+       {
+        "column": "parentaccountid",
+        "readProperty": "_parentaccountid_value",
+        "attributeType": "Lookup",
+        "targets": [
+         "account"
+        ],
+        "paths": [
+         {
+          "target": "account",
+          "navigationProperty": "parentaccountid",
+          "referencedKey": "accountid",
+          "relationship": "opportunity_parent_account"
+         }
+        ],
+        "sharedPaths": []
+       }
+      ]
+     },
+     {
+      "logicalName": "opportunity",
+      "primaryIdAttribute": "opportunityid",
+      "primaryNameAttribute": "name",
+      "lookups": [
+       {
+        "column": "customerid",
+        "readProperty": "_customerid_value",
+        "attributeType": "Customer",
+        "targets": [
+         "account",
+         "contact"
+        ],
+        "paths": [
+         {
+          "target": "account",
+          "navigationProperty": "customerid_account",
+          "referencedKey": "accountid",
+          "relationship": "opportunity_customer_accounts"
+         },
+         {
+          "target": "contact",
+          "navigationProperty": "customerid_contact",
+          "referencedKey": "contactid",
+          "relationship": "opportunity_customer_contacts"
+         }
+        ],
+        "sharedPaths": []
+       },
+       {
+        "column": "ownerid",
+        "readProperty": "_ownerid_value",
+        "attributeType": "Owner",
+        "targets": [
+         "systemuser",
+         "team"
+        ],
+        "paths": [],
+        "sharedPaths": [
+         {
+          "referencedEntity": "owner",
+          "navigationProperty": "ownerid",
+          "referencedKey": "ownerid",
+          "relationship": "owner_opportunitys"
+         }
+        ]
+       },
+       {
+        "column": "parentaccountid",
+        "readProperty": "_parentaccountid_value",
+        "attributeType": "Lookup",
+        "targets": [
+         "account"
+        ],
+        "paths": [
+         {
+          "target": "account",
+          "navigationProperty": "parentaccountid",
+          "referencedKey": "accountid",
+          "relationship": "opportunity_parent_account"
+         }
+        ],
+        "sharedPaths": []
+       }
+      ]
+     }
+    ]
+   },
+   "log": [
+    "metadata opportunity this=true",
+    "GET /EntityDefinitions(LogicalName='opportunity')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute,ReferencedAttribute,ReferencingEntityNavigationPropertyName",
+    "metadata opportunity this=true"
+   ]
+  },
+  "paged": {
+   "value": {
+    "ok": true,
+    "tables": [
+     {
+      "logicalName": "opportunity",
+      "primaryIdAttribute": "opportunityid",
+      "primaryNameAttribute": "name",
+      "lookups": [
+       {
+        "column": "customerid",
+        "readProperty": "_customerid_value",
+        "attributeType": "Customer",
+        "targets": [
+         "account",
+         "contact"
+        ],
+        "paths": [
+         {
+          "target": "account",
+          "navigationProperty": "customerid_account",
+          "referencedKey": "accountid",
+          "relationship": "opportunity_customer_accounts"
+         },
+         {
+          "target": "contact",
+          "navigationProperty": "customerid_contact",
+          "referencedKey": "contactid",
+          "relationship": "opportunity_customer_contacts"
+         }
+        ],
+        "sharedPaths": []
+       },
+       {
+        "column": "ownerid",
+        "readProperty": "_ownerid_value",
+        "attributeType": "Owner",
+        "targets": [
+         "systemuser",
+         "team"
+        ],
+        "paths": [],
+        "sharedPaths": [
+         {
+          "referencedEntity": "owner",
+          "navigationProperty": "ownerid",
+          "referencedKey": "ownerid",
+          "relationship": "owner_opportunitys"
+         }
+        ]
+       },
+       {
+        "column": "parentaccountid",
+        "readProperty": "_parentaccountid_value",
+        "attributeType": "Lookup",
+        "targets": [
+         "account"
+        ],
+        "paths": [
+         {
+          "target": "account",
+          "navigationProperty": "parentaccountid",
+          "referencedKey": "accountid",
+          "relationship": "opportunity_parent_account"
+         }
+        ],
+        "sharedPaths": []
+       }
+      ]
+     }
+    ]
+   },
+   "log": [
+    "metadata opportunity this=true",
+    "GET /EntityDefinitions(LogicalName='opportunity')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute,ReferencedAttribute,ReferencingEntityNavigationPropertyName",
+    "GET absolute https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='opportunity')/ManyToOneRelationships?$skiptoken=2"
+   ]
+  },
+  "pageRepeated": {
+   "threw": "Error",
+   "code": "LOOKUP_RELATIONSHIPS_UNREADABLE",
+   "message": "opportunity: the ManyToOne relationships of opportunity: repeated @odata.nextLink",
+   "sdkErrorItself": false,
+   "log": [
+    "metadata opportunity this=true",
+    "GET /EntityDefinitions(LogicalName='opportunity')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute,ReferencedAttribute,ReferencingEntityNavigationPropertyName",
+    "GET absolute https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='opportunity')/ManyToOneRelationships?$skiptoken=2"
+   ]
+  },
+  "noTables": {
+   "threw": "Error",
+   "code": "LOOKUP_TABLES_REQUIRED",
+   "message": "name at least one table",
+   "sdkErrorItself": false,
+   "log": []
+  },
+  "tablesNotArray": {
+   "threw": "Error",
+   "code": "LOOKUP_TABLES_REQUIRED",
+   "message": "name at least one table",
+   "sdkErrorItself": false,
+   "log": []
+  },
+  "tablesNull": {
+   "threw": "Error",
+   "code": "LOOKUP_TABLES_REQUIRED",
+   "message": "name at least one table",
+   "sdkErrorItself": false,
+   "log": []
+  },
+  "nameInvalid": {
+   "threw": "Error",
+   "code": "LOOKUP_TABLE_NAME_INVALID",
+   "message": "'Opportunities!' is not a table logical name",
+   "sdkErrorItself": false,
+   "log": []
+  },
+  "nameInvalidSecond": {
+   "threw": "Error",
+   "code": "LOOKUP_TABLE_NAME_INVALID",
+   "message": "'sales order' is not a table logical name",
+   "sdkErrorItself": false,
+   "log": [
+    "metadata opportunity this=true",
+    "GET /EntityDefinitions(LogicalName='opportunity')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute,ReferencedAttribute,ReferencingEntityNavigationPropertyName"
+   ]
+  },
+  "nameNumber": {
+   "threw": "Error",
+   "code": "LOOKUP_TABLE_NAME_INVALID",
+   "message": "'7' is not a table logical name",
+   "sdkErrorItself": false,
+   "log": []
+  },
+  "tableMissing404": {
+   "threw": "Error",
+   "code": "LOOKUP_TABLE_NOT_FOUND",
+   "message": "nosuch: the environment has no table with this logical name — HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='nosuch')?$select=LogicalName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName): EntityMetadata With Id = LogicalName='nosuch' does not exist.",
+   "sdkErrorItself": false,
+   "log": [
+    "metadata nosuch this=true"
+   ]
+  },
+  "secondTableMissing": {
+   "threw": "Error",
+   "code": "LOOKUP_TABLE_NOT_FOUND",
+   "message": "nosuch: the environment has no table with this logical name — HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='nosuch')?$select=LogicalName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName): EntityMetadata With Id = LogicalName='nosuch' does not exist.",
+   "sdkErrorItself": false,
+   "log": [
+    "metadata opportunity this=true",
+    "GET /EntityDefinitions(LogicalName='opportunity')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute,ReferencedAttribute,ReferencingEntityNavigationPropertyName",
+    "metadata nosuch this=true"
+   ]
+  },
+  "otherStatus": {
+   "threw": "Error",
+   "code": "CONNECTION_ERROR",
+   "message": "HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='opportunity')?$select=LogicalName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName): Refused.",
+   "sdkErrorItself": false,
+   "log": [
+    "metadata opportunity this=true"
+   ]
+  },
+  "noToken": {
+   "threw": "Error",
+   "code": "CONNECTION_ERROR",
+   "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='opportunity')?$select=LogicalName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName): Failed to get Azure CLI token. Run 'az login' first.",
+   "sdkErrorItself": false,
+   "log": [
+    "metadata opportunity this=true"
+   ]
+  },
+  "notFoundBelowTable": {
+   "threw": "Error",
+   "code": "CONNECTION_ERROR",
+   "message": "HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='opportunity')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName,Targets: Not found.",
+   "sdkErrorItself": false,
+   "log": [
+    "metadata opportunity this=true"
+   ]
+  },
+  "notFoundOtherTable": {
+   "threw": "Error",
+   "code": "CONNECTION_ERROR",
+   "message": "HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')?$select=LogicalName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName): Not found.",
+   "sdkErrorItself": false,
+   "log": [
+    "metadata opportunity this=true"
+   ]
+  },
+  "sdkOwnCode": {
+   "threw": "Error",
+   "code": "NOT_FOUND",
+   "message": "Could not find entity nosuch",
+   "sdkErrorItself": true,
+   "log": [
+    "metadata nosuch this=true"
+   ]
+  },
+  "sdkMalformed": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity: The metadata of table 'opportunity' answered a value at attributes[0].targets[1] that is not well formed, so it was not used.",
+   "sdkErrorItself": false,
+   "log": [
+    "metadata opportunity this=true"
+   ]
+  },
+  "sdkThrowsText": {
+   "threw": "the SDK gave up",
+   "sdkErrorItself": true,
+   "log": [
+    "metadata opportunity this=true"
+   ]
+  },
+  "metadataOfAnotherTable": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity: the metadata read did not answer for this table",
+   "sdkErrorItself": false,
+   "log": [
+    "metadata opportunity this=true"
+   ]
+  },
+  "metadataNull": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity: the metadata read did not answer for this table",
+   "sdkErrorItself": false,
+   "log": [
+    "metadata opportunity this=true"
+   ]
+  },
+  "metadataWithoutAttributes": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity: the metadata read did not answer for this table",
+   "sdkErrorItself": false,
+   "log": [
+    "metadata opportunity this=true"
+   ]
+  },
+  "relationshipTableMissing": {
+   "threw": "Error",
+   "code": "LOOKUP_TABLE_NOT_FOUND",
+   "message": "opportunity: EntityMetadata With Id = LogicalName='/EntityDefinitions(LogicalName='opportunity')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute,ReferencedAttribute,ReferencingEntityNavigationPropertyName' does not exist.",
+   "sdkErrorItself": false,
+   "log": [
+    "metadata opportunity this=true",
+    "GET /EntityDefinitions(LogicalName='opportunity')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute,ReferencedAttribute,ReferencingEntityNavigationPropertyName"
+   ]
+  },
+  "relationshipRefused": {
+   "threw": "Error",
+   "code": "LOOKUP_RELATIONSHIPS_UNREADABLE",
+   "message": "opportunity: Too many requests.",
+   "sdkErrorItself": false,
+   "log": [
+    "metadata opportunity this=true",
+    "GET /EntityDefinitions(LogicalName='opportunity')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute,ReferencedAttribute,ReferencingEntityNavigationPropertyName"
+   ]
+  },
+  "relationshipNoValue": {
+   "threw": "Error",
+   "code": "LOOKUP_RELATIONSHIPS_UNREADABLE",
+   "message": "opportunity: the ManyToOne relationships of opportunity: no readable result set",
+   "sdkErrorItself": false,
+   "log": [
+    "metadata opportunity this=true",
+    "GET /EntityDefinitions(LogicalName='opportunity')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute,ReferencedAttribute,ReferencingEntityNavigationPropertyName"
+   ]
+  },
+  "relationshipThrows": {
+   "threw": "Error",
+   "code": "LOOKUP_RELATIONSHIPS_UNREADABLE",
+   "message": "opportunity: socket hang up",
+   "sdkErrorItself": false,
+   "log": [
+    "metadata opportunity this=true",
+    "GET /EntityDefinitions(LogicalName='opportunity')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute,ReferencedAttribute,ReferencingEntityNavigationPropertyName"
+   ]
+  },
+  "incompleteAfterRead": {
+   "threw": "Error",
+   "code": "LOOKUP_METADATA_INCOMPLETE",
+   "message": "opportunity.customerid: the metadata read did not state the lookup's targets",
+   "sdkErrorItself": false,
+   "log": [
+    "metadata opportunity this=true",
+    "GET /EntityDefinitions(LogicalName='opportunity')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute,ReferencedAttribute,ReferencingEntityNavigationPropertyName"
+   ]
+  }
+ }
+}

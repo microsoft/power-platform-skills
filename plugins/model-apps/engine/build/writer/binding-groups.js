@@ -27,9 +27,9 @@ function storeWorkspaceOf({ workspaceDir, ports }, where) {
 }
 
 /**
- * The two openers over the host's binding store and URL parser.
+ * The openers over the host's binding store and URL parser.
  * @param {{ stores: { managedBindings: { open(args: object): object, discover(args: object): object } }, url: { parse(text: string): object|null } }} host
- * @returns {{ openBuildBindingGroups: Function, protectedConfigurationInPlay: Function }}
+ * @returns {{ openBuildBindingGroups: Function, opensStore: Function, protectedConfigurationInPlay: Function }}
  */
 function createBindingGroupOpeners(host) {
   const taken = takePorts('createBindingGroupOpeners', host, { 'stores.managedBindings': ['open', 'discover'], url: ['parse'] });
@@ -47,6 +47,19 @@ function createBindingGroupOpeners(host) {
     }
   }
 
+  // A target a store can be kept for (isStoreEnvironment), with an app and a solution to name it by: the apply opens the binding store
+  // there (openBuildBindingGroups). Answers the solution, else null; the spec is read here exactly as the opener always read it.
+  function storeSolution(spec, apply, env) {
+    const sol = spec && spec.solution;
+    return !apply || !spec.app || !sol || !sol.uniqueName || !isStoreEnvironment(env) ? null : sol;
+  }
+
+  // Would openBuildBindingGroups open a store for this apply? The writer's entry asks it, before the lease, to know whether the run's
+  // managed table publisher may be made (engine/build/writer/run-form-retirement.js). Reads no file and sends nothing.
+  function opensStore(spec, { apply, env } = {}) {
+    return storeSolution(spec, apply, env) !== null;
+  }
+
   // The managed binding store of one apply (lib/managed-bindings.js), through its one opener, openManagedContext. The CLI calls this once
   // per invocation and hands the handle to every attempt as `opts.bindingGroups`; a direct runSdkBuild that was handed none calls it
   // itself. Opening is the read-only discovery: a workspace with no store file stays inert — nothing is created, nothing is installed
@@ -56,8 +69,8 @@ function createBindingGroupOpeners(host) {
   // can be kept for (an https origin; isStoreEnvironment), with an app and a solution to name it by, opens one; a dry run reads and
   // validates only. Answers { store, debt, absent } or null.
   function openBuildBindingGroups(spec, { apply, env, workspaceDir, appDir, barrier, ports } = {}) {
-    const sol = spec && spec.solution;
-    if (!apply || !spec.app || !sol || !sol.uniqueName || !isStoreEnvironment(env)) return null;
+    const sol = storeSolution(spec, apply, env);
+    if (!sol) return null;
     const storeWorkspace = storeWorkspaceOf({ workspaceDir, ports }, 'openBuildBindingGroups');
     try {
       return openManagedContext({ workspaceDir: storeWorkspace(appDir), environment: env, appUniqueName: appUniqueName(spec), solutionUniqueName: sol.uniqueName, barrier: barrier || null });
@@ -89,7 +102,7 @@ function createBindingGroupOpeners(host) {
     }
   }
 
-  return { openBuildBindingGroups, protectedConfigurationInPlay };
+  return { openBuildBindingGroups, opensStore, protectedConfigurationInPlay };
 }
 
 module.exports = { createBindingGroupOpeners };
