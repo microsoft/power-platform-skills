@@ -11,7 +11,7 @@ const { declaredFeatureOn } = require('../../../engine/contract/declared-feature
 // isDeclaredFormOn, and the forms the build's default-form promotion and Main Form Set order may write (formOrderForms and
 // formOrderSpecOf: the spec without its declared forms), come from engine/contract/form-order.js: verify reads the same rule.
 const { formLayoutKey } = require('../../../engine/contract/form-layout-reconcile.js');
-const { boundRunner } = require('../dashboard-recovery-workspace.js');
+const { boundRunner } = require('../../../engine/managed/bound-runner.js');
 const { readSystemFormRootPresence } = require('../../../engine/managed/systemform-published.js');
 const { createTablePublication } = require('../../../engine/build/writer/publication.js');
 
@@ -33,6 +33,9 @@ function setupFormRetirement(run) {
     bindingGroups,
     managedStop,
     unconfirmedRetirements,
+    // The stable creates and the run's managed table publisher are made by the settlements the entry handed (engine/ports/writer.js
+    // WRITER_DEFAULTS), each called only where the build makes it.
+    defaults: { stableCreates, managedContract },
   } = run;
   // Stable create identities (createIdentity: "stable-v1"; lib/creates-stable-build.js), for declared views and charts only: their
   // two call sites below are handed `stableCtx` — the composite create port, a binding lookup by id, and a settlement that records
@@ -44,7 +47,7 @@ function setupFormRetirement(run) {
   // create (declared-reconcile.js createThroughPort), so the pin scope travels with the call, not in an ambient store.
   run.stable = null;
   if (spec.createIdentity !== undefined) {
-    const { createStableCreates } = require('../creates-stable-build.js');
+    const { createStableCreates } = stableCreates;
     try {
       run.stable = createStableCreates({ spec, sdk: provision, store: bindingGroups ? bindingGroups.store : null, barrier: owed.barrier, basePort: createPort, fallback: managedArtifacts }, ...(bound ? [boundRunner(bound, 'provision'), bound.creationPort && bound.creationPort()] : []));
     } catch (err) {
@@ -164,7 +167,7 @@ function setupFormRetirement(run) {
   // the points below where the build would have published it. With no store file nothing is routed, and every request is the
   // one the build always sent.
   const managedTables = bindingGroups && bindingGroups.store && provision.dataverse
-    ? require('../managed-scope-publisher.js').createManagedTablePublisher({ store: bindingGroups.store, barrier: owed.barrier, client: provision.dataverse, halt: managedStop, settle: opts.publicationSettle }, ...(ops === undefined ? [] : [{ publication: ops.publication, workspaces: bound && bound.workspaces, provision, barrier: opts.publicationBarrier }]))
+    ? managedContract.createManagedTablePublisher({ store: bindingGroups.store, barrier: owed.barrier, client: provision.dataverse, halt: managedStop, settle: opts.publicationSettle }, ...(ops === undefined ? [] : [{ publication: ops.publication, workspaces: bound && bound.workspaces, provision, barrier: opts.publicationBarrier }]))
     : null;
   run.managedTables = managedTables;
   // Every table publication of the build below goes through this (createTablePublication), so the commandStates observer hears of each.
