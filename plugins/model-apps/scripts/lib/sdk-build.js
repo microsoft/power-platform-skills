@@ -161,8 +161,13 @@ const nodeWriterDefaults = Object.freeze({
   }),
   provisioning: Object.freeze({ provisionSolution: bare(provisionSolution) }),
   // The run required the recovery where it used it; the module makes its visit over the process's one managed feature contract when it
-  // loads, so it is still loaded only when an apply asks, and its visit is called by the run itself (no frame of this file's).
-  viewRecovery: () => require('./view-publication-recovery.js').visit,
+  // loads, so it is still loaded only when an apply asks. The run called visit as a method of the module: it is handed bound to it (a
+  // bound function adds no frame, and the export is looked up here, when the run asks).
+  viewRecovery: () => { const recovery = require('./view-publication-recovery.js'); return recovery.visit.bind(recovery); },
+  // The dry run's push preview and the engine route's workflow drive, each looked up where the run uses it, as the run required each
+  // there: the preview's two functions as they stand then, called bare; the drive's bindWorkflowPort called as a method of its module.
+  pushPreview: () => require('./push-preview.js'),
+  workflowDrive: () => require('./workflow-drive.js'),
 });
 
 // The writer's ports on the local route (engine/ports/writer.js says what each is): the ONE place they are composed for Node. Called once

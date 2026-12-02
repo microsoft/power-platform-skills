@@ -182,6 +182,11 @@ function takeWriterInvocation(where, invocation) {
 //                       (engine/features/tables/entity-provision.js); on Node the library binding's export as the writer loaded
 //   viewRecovery()      answers the view publication recovery's visit(options) (engine/managed/view-publication-recovery.js), made over
 //                       the same managed feature contract; asked only by an apply whose binding store holds a publish that may have been sent
+// And two a host may hand or not (WRITER_DEFAULTS_OPTIONAL): where it hands none the engine's own is used, so no host must.
+//   pushPreview()       answers { runPushPreview, previewItemsFromPlan } for a dry run's push preview (engine/build/push-preview.js);
+//                       else one over the writer's scratch and maker SDK ports
+//   workflowDrive()     answers a module whose bindWorkflowPort(workflowPort) the engine route's run calls on it
+//                       (engine/features/process-flows/workflow-drive.js); else that module
 const WRITER_DEFAULTS = Object.freeze({
   publicationBarrier: null,
   commandStateObserver: null,
@@ -211,6 +216,8 @@ const WRITER_DEFAULTS_WHEN_USED = Object.freeze(['genpageSdk', 'themeRun', 'mana
 // apply runs the receipt guard, the sweep and, on the engine route, the carrier. Each such member is taken alone, and one not handed is
 // held as `group.member` and refused only by a build that will call it; any other member not handed refuses the whole group, as before.
 const WRITER_DEFAULT_MEMBERS_WHEN_USED = Object.freeze({ configuration: Object.freeze(['protectedConfigurationFor', 'createConfigurationRuntime']) });
+// The makers a host may leave out (above): taken where handed, absent from the taken copy where not.
+const WRITER_DEFAULTS_OPTIONAL = Object.freeze({ pushPreview: null, workflowDrive: null });
 
 // What a member handed wrongly is taken as: in its shape, each function throwing the take's refusal, made anew where it is called.
 // `transient: false`: a whole-build retry cannot supply what the host did not hand (engine/transport/retry-policy.js, RETRY.NEVER).
@@ -270,6 +277,15 @@ function takeWriterDefaults(where, defaults) {
     }
   }
   if (missing.length > 0) throw Object.assign(new TypeError(`${where}: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+  for (const name of Object.keys(WRITER_DEFAULTS_OPTIONAL)) {
+    let handed;
+    try {
+      handed = defaults[name];
+    } catch {
+      handed = undefined;
+    }
+    if (handed !== undefined && handed !== null) Object.assign(taken, takePorts(where, defaults, { [name]: null }));
+  }
   if (unhanded.length > 0) Object.defineProperty(taken, UNHANDED, { value: Object.freeze(unhanded) });
   return Object.freeze(taken);
 }
@@ -329,4 +345,4 @@ function refuseUnhandedDefaults(where, taken, willCall) {
   if (names.length > 0) throw portMissing(`${where}: the host must supply ${names.join(', ')}`, names);
 }
 
-module.exports = { WRITER_PORTS, WRITER_INVOCATION, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, WRITER_DEFAULT_MEMBERS_WHEN_USED, takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults };
+module.exports = { WRITER_PORTS, WRITER_INVOCATION, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, WRITER_DEFAULT_MEMBERS_WHEN_USED, WRITER_DEFAULTS_OPTIONAL, takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults };

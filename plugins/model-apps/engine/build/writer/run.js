@@ -119,9 +119,13 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     // neither module and sends nothing more.
     let preview;
     if (opts.previewPush === true && canProbe) {
-      // Over the writer's scratch folder and maker SDK ports (on Node the ones lib/push-preview.js hands the same core).
-      const { createPushPreview, previewItemsFromPlan } = require('../push-preview.js');
-      const { runPushPreview } = createPushPreview({ scratch: run.ports.scratch, loadMakerSdk: run.ports.makerSdk.load });
+      // The host's preview where it hands one (WRITER_DEFAULTS_OPTIONAL pushPreview: on Node lib/push-preview.js, looked up here, its two
+      // functions as they stand now, called bare, as the run took them before it moved), else one over the writer's scratch folder and
+      // maker SDK ports.
+      const { runPushPreview, previewItemsFromPlan } = run.defaults.pushPreview ? run.defaults.pushPreview() : (() => {
+        const core = require('../push-preview.js');
+        return { runPushPreview: core.createPushPreview({ scratch: run.ports.scratch, loadMakerSdk: run.ports.makerSdk.load }).runPushPreview, previewItemsFromPlan: core.previewItemsFromPlan };
+      })();
       const { findingOf } = require('../../support/readonly-operations.js');
       // A preview failure never fails the dry run: it is reported, and the plan stands. It is reported by its code,
       // HTTP status and fixed words only — a service's or the SDK's own text can quote a record value.

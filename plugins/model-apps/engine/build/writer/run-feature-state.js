@@ -7,7 +7,7 @@ const { RESET_WORKSPACE } = require('../../features/tables/entity-provision.js')
 const { RETRY, isFreshTableReadLag, freshTableLagAnswer } = require('../../transport/retry-policy.js');
 const { createFeatureSettlement, refusal: featureRefusal, isAuthorized, approvalKey } = require('../../contract/declared-reconcile.js');
 const { createPassthroughCreates } = require('../../managed/creates-passthrough.js');
-const { bindWorkflowPort } = require('../../features/process-flows/workflow-drive.js');
+const workflowDrive = require('../../features/process-flows/workflow-drive.js');
 const { captionSharingNoteOf, attachFormCaptionSharing } = require('../../managed/form-caption-sharing.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
@@ -205,7 +205,9 @@ function setupFeatureState(run) {
   if ((ops ? ops.workflow : opts.workflowEffectGate) && workflowStore
     && ((spec.businessRules || []).some(isDeclaredRuleOn) || (spec.businessProcessFlows || []).some(isDeclaredBpfOn)
       || (workflowStore.snapshot().envelope.workflowEffects || []).length > 0)) {
-    if (ops) bindWorkflowPort(ops.workflow); else opts.workflowEffectGate.bind(workflowStore);
+    // The host's workflow drive where it hands one (WRITER_DEFAULTS_OPTIONAL workflowDrive: on Node lib/workflow-drive.js, looked up
+    // here), else the engine's; called as a method of its module, as before the run moved.
+    if (ops) (run.defaults.workflowDrive ? run.defaults.workflowDrive() : workflowDrive).bindWorkflowPort(ops.workflow); else opts.workflowEffectGate.bind(workflowStore);
   }
   // Protected configuration's deferred managed-create gate (lib/managed-create-transport.js), made only while protected configuration is
   // in play (protectedConfigurationInPlay) and installed on the shared HTTP client with the workflow gate. It is bound here, once, to the
