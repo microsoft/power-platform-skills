@@ -19,7 +19,7 @@
 // path.posix.normalize, as the engine's plain-JavaScript logical-name arithmetic answers it (the same answer for every name), so
 // this module needs nothing of Node's own.
 const { normalizePath } = require('../../engine/support/logical-path.js');
-const { pageFileProblems } = require('./page-file-targets.js');
+const { pageTargetProblems } = require('../../engine/features/pages/page-file-rules.js');
 
 // Per-page fields required by references/plan-schema.md -> `## Per-Page Specifications`.
 // Kept as a constant so the tests (and any future validator) assert against one list.
@@ -113,10 +113,11 @@ function planFile(p) {
   return implemented ? normalizePageFile(implemented) : pageFile(p);
 }
 
-// The rule is lib/page-file-targets.js, shared with /genpage's pre-dispatch gate and the plan
-// validator. No working directory is passed: this module is PURE, so only the lexical and collision
-// checks run here — the realpath check is I/O and belongs to check-page-files.js, which the genpage
-// flow runs before it dispatches workers. Collisions are named apart because they involve two pages.
+// The rule is the one lib/page-file-targets.js applies, shared with /genpage's pre-dispatch gate and the plan
+// validator; its lexical half is engine/features/pages/page-file-rules.js. No disk check is handed in: this
+// module is PURE, so only the lexical and collision checks run here — the realpath check is I/O and belongs
+// to check-page-files.js, which the genpage flow runs before it dispatches workers. Collisions are named
+// apart because they involve two pages.
 //
 // Only a page a worker will WRITE (an intent page) is held to the whole rule. An implemented page is in
 // the plan for the navigation graph only, and its codeFile already passed the spec gate's own
@@ -129,7 +130,7 @@ function validatePageTargets(pages) {
     const implemented = Boolean(p.source && p.source.kind === 'tsx' && p.source.codeFile);
     return { key: pageKey(p), file: planFile(p), implemented };
   });
-  const [problem] = pageFileProblems(targets.filter((t) => !t.implemented).map((t) => t.file),
+  const [problem] = pageTargetProblems(targets.filter((t) => !t.implemented).map((t) => t.file),
     { built: targets.filter((t) => t.implemented).map((t) => t.file) });
   if (!problem) return;
   if (problem.code === 'collision') throw new Error(`buildPagePlan: case-insensitive page file collision — ${problem.message}`);
