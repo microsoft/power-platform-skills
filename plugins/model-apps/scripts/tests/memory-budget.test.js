@@ -14,8 +14,11 @@
 //   live r128      17.5x (the branch before the engine host dropped its request copies: 83x); completes at 72-80 MiB
 //   download w31   1.0-1.2x (the branch before the host decoder reached the engine: 48-51x); completes at 40 MiB (that branch: 80)
 //   download w48   1.0-1.2x (that branch: 73-78x); completes at 48 MiB (that branch: 128)
-// Each count limit leaves at least 40% head-room over the highest measured ratio and fails the earlier branch by over twice; each
-// limit's margin leaves at least 20 MiB over the largest smallest limit measured, and fails the earlier download at w48.
+//   download pw48  1.2x (that branch: 73x); completes at 64 MiB (that branch fails at 64, 80 and 128 and leaves its staged pages)
+// Each count limit leaves at least 40% head-room over the highest measured ratio and fails the earlier branch by over twice. Each
+// limit's margin leaves at least 20 MiB over the largest smallest limit measured; the downloads' at least 44 MiB (about 108 MiB in
+// all), as one run of w48 under heavy machine load aborted at the reference's peak + 32 MiB, where 14 runs after it, 10 of them at
+// once, passed: a limit near what a path is seen to need is that coin toss again. The earlier download needed 128 MiB at w48.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -32,8 +35,10 @@ const CASES = [
   // A live plan of 128,000 sample rows reads the environment before it plans.
   { command: 'live', input: 'r128', margin: 64, countTimes: 25 },
   // A download over an earlier spec that holds a 31 MiB, or a 48 MiB, inline web resource reads that file back.
-  { command: 'download', input: 'w31', margin: 32, countTimes: 3 },
-  { command: 'download', input: 'w48', margin: 32, countTimes: 3 },
+  { command: 'download', input: 'w31', margin: 64, countTimes: 3 },
+  { command: 'download', input: 'w48', margin: 64, countTimes: 3 },
+  // The same over an app with pages, whose earlier spec holds a 48 MiB SVG: the pages are staged on disk before the spec is published.
+  { command: 'download', input: 'pw48', margin: 64, countTimes: 3 },
 ];
 
 const references = new Map();
