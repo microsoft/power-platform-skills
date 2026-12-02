@@ -41,7 +41,7 @@ const { nodeTransport } = require('./host/node-transport.js');
 // The listing is the engine read operation app.commandStates (engine/operations/app-command-states.js, over
 // engine/features/commands/command-list.js): this script builds the clients it reads through, binds them as the operation's port, runs it
 // on the engine's one pipeline and prints its answer.
-const { BARS } = require('../engine/features/commands/command-list.js');
+const { BARS } = require('../engine/contract/command-state-contract.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { TABLE_NAME } = require('../engine/managed/app-components.js');
 const { createCommandStateTransport } = require('../engine/features/commands/command-state-transport.js');

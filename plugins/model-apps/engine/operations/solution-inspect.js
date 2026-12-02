@@ -10,7 +10,8 @@
 // az-token client and throwaway SDK; a hosted host binds its own. A host that binds no environment port, or one without these methods,
 // is refused CAPABILITY_UNAVAILABLE naming the port before any read.
 const { R } = require('../contract/result-schema.js');
-const { inspectSolution, SUPPORTED_KINDS, LIMITS } = require('../read/solution-inventory.js');
+const { SUPPORTED_KINDS, LIMITS } = require('../contract/solution-inventory-kinds.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { inspectSolution } = lazyFunctions(() => require('../read/solution-inventory.js'));
 
 module.exports = {
   id: 'solution.inspect',

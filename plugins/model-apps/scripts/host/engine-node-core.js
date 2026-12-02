@@ -13,11 +13,9 @@
 // loads only what it injects. The one-process dispatcher's default ports, which load the scripts on first use, are wired by
 // host/engine-node-host.js over this module; only a caller that wants those defaults requires it.
 
-const { createEngine } = require('../../engine/index.js');
-const featureFlags = require('../lib/feature-flags.js');
-const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
-const { createNodeUrl } = require('./node/url.js');
-const { pluginVersion } = require('../lib/app-spec.js');
+// The engine and what only creating one needs are required by the function that uses them, not here: a CLI requires this module at
+// its top, and its `--help`, its usage and its argument refusals never create an engine, so they must not pay for loading one (the
+// engine and every operation descriptor are some 140 modules). A module that fails to load throws the same error, at the first creation.
 
 // The capabilities a machine with the plugin installed has. In this first cut the legacy implementations still do their own file,
 // network and process work, so these objects say only THAT the host can — they are not yet the conduit the work goes through,
@@ -40,6 +38,8 @@ const NODE_CAPABILITIES = Object.freeze({
  * @param {Record<string, string | undefined>} env
  */
 function rolloutFlags(env) {
+  const featureFlags = require('../lib/feature-flags.js');
+  const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
   const flags = {};
   for (const name of featureFlags.KNOWN_FLAGS) flags[name] = featureFlags.isEnabled(name, { env });
   for (const [name, on] of Object.entries(DECLARED_FEATURES)) flags[`declared:${name}`] = on === true;
@@ -249,13 +249,13 @@ function createNodeEngine(options, fill = null) {
   // need it by name (SERVICE_UNAVAILABLE) — an unreadable running version is not a finding about the spec. `options.pluginVersion`
   // is a caller's version in its place: app-teardown-plan.js, which has shown the version is never compared, and verify-model-app.js,
   // which hands the version as the engine compares it ('0' when the manifest's is unusable) and puts a refusal back in its own words.
-  const version = options.pluginVersion !== undefined ? options.pluginVersion : pluginVersion();
-  const services = { url: createNodeUrl(), facts: { pluginVersion: version } };
+  const version = options.pluginVersion !== undefined ? options.pluginVersion : require('../lib/app-spec.js').pluginVersion();
+  const services = { url: require('./node/url.js').createNodeUrl(), facts: { pluginVersion: version } };
   // The input of each request this host encodes entirely of its own fresh objects (encode: `owned`) is handed over to the engine
   // to freeze in place rather than copy again: no one else holds it, so the copy would only double the memory a large spec takes
   // (a 220,000-row sample table is ~13 MiB per copy). A request with anything passed on as it is is copied by the engine as before.
   const ownedInputs = new WeakSet();
-  const engine = createEngine(ports, { profile, capabilities, rollout: rolloutFlags(env), diagnostics: 'full', services, ownedInputs });
+  const engine = require('../../engine/index.js').createEngine(ports, { profile, capabilities, rollout: rolloutFlags(env), diagnostics: 'full', services, ownedInputs });
   const run = (request, hooks) => {
     const { value, owned } = encode(request);
     const input = owned && value !== null && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, 'input') ? value.input : null;

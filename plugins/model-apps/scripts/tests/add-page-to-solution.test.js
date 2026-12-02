@@ -11,6 +11,8 @@ const scriptSrc = fs.readFileSync(scriptPath, 'utf8');
 const operationSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'operations', 'solution-add-page.js'), 'utf8');
 // How a page joins a solution — the read of its component type and its add — is engine/features/pages/solution.js, shared by every path that adds a page.
 const pageSolutionSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'pages', 'solution.js'), 'utf8');
+// The table a page is a row of is data the operation's descriptor reads too, so it is defined in the data-only contract module.
+const operationInputsSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'contract', 'operation-inputs.js'), 'utf8');
 
 test('adds appmodule (80) with required components', () => {
   assert.match(operationSrc, /APPMODULE_COMPONENT_TYPE\s*=\s*80/);
@@ -25,7 +27,7 @@ test('discovers connection-reference component type from environment metadata', 
 });
 
 test('discovers the GenPage component type from environment metadata', () => {
-  assert.match(pageSolutionSrc, /UXAGENTPROJECT_LOGICAL_NAME\s*=\s*'uxagentproject'/);
+  assert.match(operationInputsSrc, /UXAGENTPROJECT_LOGICAL_NAME\s*=\s*'uxagentproject'/);
   assert.match(scriptSrc, /flags\['page-ids'\]/);
 });
 

@@ -7,6 +7,9 @@ const appSpec = () => require('./app-spec.js');
 
 // The App Spec's name of a bar -> the row's `location` value, and back.
 const LOCATION_BY_BAR = Object.freeze({ MainTab: 0, HomeTab: 1, ContextualTab: 2 });
+// The bars a listing may be held to, by the App Spec's names. Here, with the data, so that app.commandStates' descriptor (its input and
+// result schemas name them) reads them without evaluating the listing (features/commands/command-list.js passes this on).
+const BARS = Object.freeze(Object.keys(LOCATION_BY_BAR));
 
 // A row id as the App Spec and the listing write it: lower case, hyphenated, no braces, not all zeros.
 const ZERO_GUID = '00000000-0000-0000-0000-000000000000';
@@ -340,6 +343,7 @@ function checkedDisplay(error) {
 
 module.exports = {
   LOCATION_BY_BAR,
+  BARS,
   canonicalRowId,
   COMMAND_STATES_MIN_VERSION,
   own,

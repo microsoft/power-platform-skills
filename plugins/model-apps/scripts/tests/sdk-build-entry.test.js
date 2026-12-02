@@ -402,7 +402,9 @@ test('the connection inventory\'s refusal brand tells an error it marked from a 
 // itself while it was a library module; the engine's part loads no Node module, so the command loads that module just before the part
 // (lib/build-writer/steps.js), and the part, with its first require, now comes after the backend's module rather than before it. Every
 // other module keeps its place: the publication barrier before the command states and the backend's module before both, the refusal
-// brand never loaded (no refusal is marked or told here), the theme's reads by an apply only.
+// brand never loaded (no refusal is marked or told here), the theme's reads by an apply only. The reference was re-recorded when the
+// entries and the engine's operations started loading what they need at the point of use: a help now loads no writer, barrier or
+// engine, and a dry run or an apply loads an operation's implementation at its first run rather than when the engine is created.
 test('a help, a dry run and an apply load every module they loaded before, in the same order', async () => {
   const { loadOrders, sharedOrder } = require('./helpers/entry-load-order.js');
   const reference = require('./fixtures/entry-load-order.json');
@@ -414,6 +416,14 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
     assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);
     const at = (name) => names.indexOf(name);
+    if (what === 'help') {
+      // A help prints its usage before the entry requires the writer, the barrier or the engine (each where a build uses it), so it
+      // loads none of them; entry-help-lazy.test.js guards the same for every entry.
+      assert.deepEqual(names.filter((name) => name.startsWith('writer/')), [], 'help: no writer module was loaded');
+      assert.equal(at('scripts/lib/publication-barrier.js'), -1, 'help: the barrier was not loaded');
+      assert.equal(at('scripts/lib/connection-inventory-refusals.js'), -1, 'help: the refusal brand was not loaded');
+      continue;
+    }
     assert.ok(at('writer/command-states.js') > 0, `${what}: the writer was loaded (control)`);
     assert.equal(at('scripts/lib/connection-inventory-refusals.js'), -1, `${what}: the refusal brand was not loaded`);
     assert.ok(at('scripts/lib/genpage-sdk.js') > 0 && at('scripts/lib/genpage-sdk.js') < at('scripts/lib/publication-barrier.js'), `${what}: the page backend's module before the barrier`);

@@ -48,13 +48,35 @@ test('generating writes the index, the policy lists and the profile rows, keepin
   const root = plant();
   catalog.write(root);
   const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
-  assert.match(read('engine/operations/index.js'), /const OPERATIONS = Object\.freeze\(\[\n {2}require\('\.\/a-run\.js'\),\n\]\);\nmodule\.exports = \{ OPERATIONS \};/);
+  assert.match(read('engine/operations/index.js'), /const OPERATIONS = Object\.freeze\(\[\n {2}require\('\.\/a-run\.js'\),\n\]\);\n(\/\/.*\n)*const IMPLEMENTATIONS = Object\.freeze\(\{\n {2}'a\.run': \(\) => \{\},\n\}\);\nmodule\.exports = \{ OPERATIONS, IMPLEMENTATIONS \};/);
   assert.match(read('engine/contract/request-operations.js'), /REQUEST_OPERATIONS = Object\.freeze\(\['a\.run', 'b\.only'\]\);\nconst POLICY_ONLY_OPERATIONS = Object\.freeze\(\['b\.only'\]\);/);
   const hosting = JSON.parse(read('engine/profiles/hosting.json'));
   assert.deepEqual(hosting.operations, { 'a.run': 'off', 'b.only': 'off' });
   // b.only's reason is dropped (its catalogue file gives none); a.run's new one goes after the last operation reason, before the rule.
   assert.deepEqual(Object.keys(hosting.reasons), ['feature', 'a.run', 'rule']);
   assert.deepEqual(catalog.stale(root), []);
+});
+
+test('an operation\'s implementation is the requires its file makes inside a function, with those of an operation file it uses', () => {
+  const root = plant();
+  const write = (rel, text) => fs.writeFileSync(path.join(root, rel), text);
+  write('engine/operations/a-run.js', [
+    "const { R } = require('../contract/r.js');",
+    "const lint = (...args) => require('../features/lint.js').lint(...args);",
+    "// require('../features/in-a-comment.js')",
+    "module.exports = { id: 'a.run', async run({ input }) { require('../features/in-run.js'); require('../features/lint.js'); return lint(input, R, 'require(\\'../x.js\\')'); } };",
+    '',
+  ].join('\n'));
+  fs.writeFileSync(path.join(root, 'engine/operations/catalog/c.use.json'), JSON.stringify({ id: 'c.use', order: 30, module: 'c-use.js', policyOnly: false, variants: [], local: { 'c.use': 'on' }, hosting: { 'c.use': 'off' }, reasons: { local: {}, hosting: {} } }));
+  write('engine/operations/c-use.js', "const { lint } = require('./a-run.js');\nmodule.exports = { id: 'c.use', async run() { return require('../features/own.js'); } };\n");
+  assert.deepEqual(catalog.implementationRequires(root), {
+    'a.run': ['../features/lint.js', '../features/in-run.js'],
+    'c.use': ['../features/own.js', '../features/lint.js', '../features/in-run.js'],
+  });
+  write('engine/operations/c-use.js', "module.exports = { id: 'c.use', async run({ input }) { return require(input.which); } };\n");
+  assert.deepEqual(catalog.implementationRequires(root)['c.use'], []);
+  write('engine/operations/c-use.js', "module.exports = { id: 'c.use', async run() { return require('node:fs'); } };\n");
+  assert.throws(() => catalog.implementationRequires(root), /a lazy require of 'node:fs' is not a relative \.js file/);
 });
 
 test('a declaration whose module and policyOnly disagree, or that lacks a profile cell, is refused before anything is written', () => {

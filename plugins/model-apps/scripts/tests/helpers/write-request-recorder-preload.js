@@ -76,3 +76,6 @@ process.on('exit', () => {
   const out = log.map((r) => ({ via: r.via, method: r.method, url: rename(r.url), headers: Object.fromEntries(Object.entries(r.headers).map(([k, v]) => [k, rename(v)])), body: rename(r.body) }));
   fs.writeFileSync(process.env.WRITE_PIN_REQUEST_LOG, JSON.stringify(out));
 });
+
+// The requests so far, for a preload that records where its own events fall among them (helpers/effect-order-preload.js).
+module.exports = { log };

@@ -10,7 +10,8 @@
 // error with its code and the reason pac was asked (OPERATION_FAILED, kept whole under full diagnostics, so the command line prints
 // its own words).
 const { R } = require('../contract/result-schema.js');
-const { FORMS, SOURCES, CONNECTION_ID, plainValue, connectorShortName, answerOf } = require('../features/app/connector-request.js');
+const { FORMS, SOURCES, CONNECTION_ID, plainValue } = require('../contract/operation-inputs.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { connectorShortName, answerOf } = lazyFunctions(() => require('../features/app/connector-request.js'));
 
 module.exports = {
   id: 'connector.describe',

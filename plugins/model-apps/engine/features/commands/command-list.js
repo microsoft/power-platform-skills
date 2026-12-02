@@ -4,10 +4,8 @@
 // (command-state-read.js), and each row shaped as the listing prints it. Moved here from the script. Read-only: the reader it is handed
 // is the read-only command-state transport, built over a client with no write.
 const { resolveCommandStateContext, listCommandStateRows } = require('./command-state-read.js');
-const { LOCATION_BY_BAR } = require('../../contract/command-state-contract.js');
-
-// The bars a listing may be held to, by the App Spec's names.
-const BARS = Object.freeze(Object.keys(LOCATION_BY_BAR));
+// BARS, the bars a listing may be held to by the App Spec's names, is defined with the data it is read from.
+const { LOCATION_BY_BAR, BARS } = require('../../contract/command-state-contract.js');
 
 // One listed button, for the output.
 function itemOf({ table, eligible, reasons, details, sameCaption, row }) {
