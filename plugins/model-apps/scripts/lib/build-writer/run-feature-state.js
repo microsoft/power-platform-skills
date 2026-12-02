@@ -7,7 +7,7 @@ const { RESET_WORKSPACE } = require('../entity-provision.js');
 const { RETRY, isFreshTableReadLag, freshTableLagAnswer } = require('../../../engine/transport/retry-policy.js');
 const { createFeatureSettlement, refusal: featureRefusal, isAuthorized, approvalKey } = require('../../../engine/contract/declared-reconcile.js');
 const { createPassthroughCreates } = require('../creates-passthrough.js');
-const { captionSharingNoteOf, attachFormCaptionSharing } = require('../form-caption-sharing.js');
+const { captionSharingNoteOf, attachFormCaptionSharing } = require('../../../engine/managed/form-caption-sharing.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
@@ -261,7 +261,7 @@ function setupFeatureState(run) {
       : ` — this declared artifact did not settle, and nothing more was written for it. ${tail}`;
     const err = new BuildHalt(`${label}: ${said.length ? said.join('; ') : stopCode}${footer}`, { phase, code: stopCode, recoverable: false, retry: freshLag ? RETRY.SERVICE : RETRY.NEVER, cause });
     Object.defineProperty(err, 'findings', { value: findings, enumerable: false, configurable: true });
-    // A caption-sharing observation (lib/form-caption-sharing.js) rides on the stop's error, or an error it wraps, as a non-enumerable
+    // A caption-sharing observation (engine/managed/form-caption-sharing.js) rides on the stop's error, or an error it wraps, as a non-enumerable
     // `formCaptionSharingNote`: display-only text that may quote maker names and captions. It is carried up onto this halt, the same
     // way, and is NEVER part of its message: the message is what the build journal persists (build-log.jsonl, build-status.json) and
     // what the approval discovery above reads, so the note can neither name an approval nor reach a file. The CLI prints it after the
