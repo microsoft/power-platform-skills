@@ -19,7 +19,7 @@ const { compileFormIntent } = require('../../engine/features/forms/artifact-inte
 const { slotGrid, rowOccupancy } = require('../../engine/contract/form-occupancy.js');
 const { openManagedContext, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('../lib/managed-bindings.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createIntentCatalog } = require('../lib/creates-catalog.js');
+const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
 const flr = require('../lib/form-layout-reconcile.js');
 const { systemFormLayerSha256 } = require('../../engine/managed/systemform-published.js');
 

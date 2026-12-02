@@ -656,13 +656,22 @@ function installReach({ emit, pluginDir, fold, Module, spec }) {
     return /^(scripts|engine)\//.test(rel) && !/^scripts\/(vendor|tests)\//.test(rel) ? rel : null;
   };
   const transport = spec.transport || [];
+  // A transport file the fold cut in two (a split recorded in scripts/tests/fold-moves, e.g. scripts/lib/managed-feature-contract.js:
+  // its old file is now a binding, its code lives in engine/managed/managed-feature-contract.js) is still the transport: the part's
+  // frames are the cut file's own code, so they are skipped as its frames were. Read whatever the strict switch says — which code
+  // carries a send is a fact of the tree, not a relaxation of a check.
+  const splits = require('./fold-switch.js').readSplits();
+  const isTransport = (rel) => {
+    const origin = splits.get(rel);
+    return transport.some((prefix) => rel.startsWith(prefix) || (origin !== undefined && origin.startsWith(prefix)));
+  };
   const depth = spec.depth || 12;
   const producers = (fn) => {
     const out = [];
     for (const { file, name } of framesOf(fn, 60)) {
       if (out.length === depth) break;
       const rel = own(file);
-      if (!rel || transport.some((prefix) => rel.startsWith(prefix))) continue;
+      if (!rel || isTransport(rel)) continue;
       const last = out[out.length - 1];
       if (!last || last[0] !== rel || last[1] !== name) out.push([rel, name]);
     }

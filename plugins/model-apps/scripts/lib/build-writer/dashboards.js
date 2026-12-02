@@ -138,7 +138,7 @@ async function dashboardsPhase(callInputs, attemptState) {
       const label = `declared dashboard "${key}"`;
       return runner.run('dashboards', label, async () => {
         if (!dashboardCatalog) {
-          const { createIntentCatalog } = require('../creates-catalog.js');
+          const { createIntentCatalog } = require('../../../engine/contract/creates-catalog.js');
           dashboardCatalog = createIntentCatalog((spec.dashboards || []).filter(isDeclaredDashboardOn).map((d) => ({
             catalogKind: 'dashboard',
             key: declaredDashboardKey(d),

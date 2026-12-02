@@ -1,13 +1,13 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 
-// The build's two entries (lib/sdk-build-entry.js): the ambient prologue every caller uses today, and the engine pair whose
+// The build's two entries (engine/build/entry-pair.js): the ambient prologue every caller uses today, and the engine pair whose
 // `run` takes only operations its own `seal` saw for a lease that is still ready. Each refusal is decided before anything of the
 // caller's is read, so the traps below count every read of a refused call's arguments: they must stay at zero.
 
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { entriesOver, BUILD_ENTRY_CODES, ROOT_OWNED_OPTS } = require('../lib/sdk-build-entry.js');
+const { entriesOver, BUILD_ENTRY_CODES, ROOT_OWNED_OPTS } = require('../../engine/build/entry-pair.js');
 const sdkBuild = require('../lib/sdk-build.js');
 
 const REFUSED = (e) => e && e.code === BUILD_ENTRY_CODES.REFUSED;
@@ -340,4 +340,132 @@ test('the build body keeps what the root carries in its call inputs only when it
   assert.equal(sdkBuild.createCallInputs({}, opts, bound).bound, bound);
   assert.equal(Object.hasOwn(sdkBuild.createCallInputs({}, opts), 'bound'), false);
   assert.equal(Object.hasOwn(sdkBuild.createCallInputs({}, opts, undefined), 'bound'), false);
+});
+// The entry pair is engine code (engine/build/entry-pair.js): it loads in a V8 context with no Node built-in, and there it hands the
+// body its ports taken once, the invocation's latches and the composition's default makers (taken once for each entry, like the ports),
+// on both entries; a lib binding at the old path re-exports the same objects.
+test('in a bare V8 context too, both entries hand the body the ports taken once, one invocation\'s latches and the default makers', async () => {
+  const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
+  const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
+  const { exports } = loadBare({ pair: 'build/entry-pair.js', writer: 'ports/writer.js' });
+  const made = { publicationBarrier: {}, commandStateObserver: {}, genpageSdk: {} };
+  const defaults = Object.freeze(Object.fromEntries(Object.keys(made).map((name) => [name, () => made[name]])));
+  const seen = [];
+  const body = async (spec, opts, ops, bound, ports, invocation, given) => {
+    seen.push([ports, invocation, given]);
+    exports.writer.takeWriterDefaults('probe', given);
+    return { ok: true };
+  };
+  const pair = exports.pair.entriesOver(body, { portsOf: () => createMemoryWriterPorts().ports, defaults });
+  await pair.runSdkBuild({}, {});
+  await pair.runSdkBuild({}, {});
+  const entry = pair.createEngineEntry();
+  const sealed = entry.seal(Object.freeze({}), { state: () => 'ready', creates: Object.freeze({ run: async () => ({}) }), bound: {} });
+  await entry.run({}, {}, sealed);
+  assert.equal(seen.length, 3);
+  assert.equal(seen[0][0], seen[1][0], 'the ambient entry\'s ports are taken once');
+  assert.equal(seen[0][1], seen[1][1], 'and its attempts share one invocation');
+  assert.notEqual(seen[2][1], seen[0][1], 'the engine pair is an invocation of its own');
+  assert.equal(seen[0][2], seen[1][2], 'the ambient entry\'s default makers are taken once');
+  assert.notEqual(seen[2][2], seen[0][2], 'and the engine pair takes its own');
+  for (const [, , given] of seen) {
+    assert.ok(given !== defaults && Object.isFrozen(given), 'a frozen copy of what the composition gave');
+    for (const name of Object.keys(made)) assert.equal(given[name](), made[name], name);
+  }
+  assert.ok(Object.isFrozen(seen[0][0]) && Object.isFrozen(seen[2][0]));
+  const lib = require('../lib/sdk-build-entry.js');
+  const engine = require('../../engine/build/entry-pair.js');
+  for (const name of Object.keys(engine)) assert.equal(lib[name], engine[name], name);
+});
+// The build's legacy path (lib/sdk-build-entry.js) answers every name it had before the pair moved to the engine: the pair's own
+// objects, and the connection inventory's refusal brand from its one owner (lib/connection-inventory-refusals.js) — one WeakSet, so an
+// error marked through either path is told through the other, and an error that only looks like one is not.
+test('the legacy path lib/sdk-build-entry.js answers every name it had, the refusal brand from its one owner', () => {
+  const lib = require('../lib/sdk-build-entry.js');
+  const engine = require('../../engine/build/entry-pair.js');
+  const brand = require('../lib/connection-inventory-refusals.js');
+  assert.deepEqual(Object.keys(lib), ['entriesOver', 'BUILD_ENTRY_CODES', 'ROOT_OWNED_OPTS', 'inventoryRefusal', 'isInventoryRefusal']);
+  for (const name of Object.keys(engine)) assert.equal(lib[name], engine[name], name);
+  for (const name of Object.keys(brand)) assert.equal(lib[name], brand[name], name);
+  const viaLib = lib.inventoryRefusal(new Error('the lease ended'));
+  const viaOwner = brand.inventoryRefusal(new Error('the lease ended'));
+  assert.ok(brand.isInventoryRefusal(viaLib) && lib.isInventoryRefusal(viaOwner), 'marked through either path, told through the other');
+  const lookalike = Object.assign(new Error('the lease ended'), { code: viaLib.code });
+  assert.ok(!lib.isInventoryRefusal(lookalike) && !brand.isInventoryRefusal(lookalike), 'a look-alike is not a refusal');
+});
+
+// What a command loads at start, and in what order, is what it loaded before the pair moved: the refusal brand only when a refusal is
+// marked or told (none is, here), and the publication barrier before the command states, where the writer's entry required it. Each
+// command runs in an OS process of its own, its loaded modules listed at exit (helpers/loaded-modules-preload.js), in the order Node
+// loaded them (require.cache keeps insertion order).
+test('a help, a dry run and an apply load the modules they loaded before, in the same order: no refusal brand, the barrier first', async () => {
+  const path = require('node:path');
+  const fs = require('node:fs');
+  const { spawnSync } = require('node:child_process');
+  const org = require('./helpers/route-oracle-org.js');
+  const L = require('./helpers/dashboard-lost-create.js');
+  const { appFolder } = require('./helpers/build-command-harness.js');
+  const { makeTempDir } = require('./helpers/temp-dirs.js');
+  const LIB = path.join(__dirname, '..', 'lib');
+  const preload = path.join(__dirname, 'helpers', 'loaded-modules-preload.js').split(path.sep).join('/');
+  const check = (what, list) => {
+    const keys = fs.readFileSync(list, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)).at(-1);
+    const at = (rel) => keys.indexOf(path.join(LIB, rel));
+    // The command states part is a writer part: it lives in the engine's writer folder once it has moved, in lib/build-writer
+    // before. The control and the order check follow it to wherever it is loaded from, so a later move does not turn them stale.
+    const ENGINE_WRITER = path.join(__dirname, '..', '..', 'engine', 'build', 'writer');
+    const commandStates = Math.max(at(path.join('build-writer', 'command-states.js')), keys.indexOf(path.join(ENGINE_WRITER, 'command-states.js')));
+    assert.ok(commandStates > 0, `${what}: the writer was loaded (control)`);
+    assert.equal(at('connection-inventory-refusals.js'), -1, `${what}: the refusal brand was not loaded`);
+    assert.ok(at('publication-barrier.js') > 0 && at('publication-barrier.js') < commandStates, `${what}: the barrier before the command states`);
+  };
+  const dir = makeTempDir('entry-load-order');
+  fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify(org.spec({})));
+  const { NODE_TEST_CONTEXT, ...env } = process.env;
+  for (const [what, args] of [['help', ['--help']], ['dry run', ['--env', 'https://contoso.crm.dynamics.com', '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan']]]) {
+    const list = path.join(dir, `${what.replace(' ', '-')}.jsonl`);
+    const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'build-model-app.js'), ...args], { cwd: dir, encoding: 'utf8', env: { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS || ''} --require "${preload}"`.trim(), LOADED_MODULES_FILE: list } });
+    assert.ok(fs.existsSync(list), `${what}: ${r.stderr}`);
+    check(what, list);
+  }
+  const was = { options: process.env.NODE_OPTIONS, file: process.env.LOADED_MODULES_FILE };
+  try {
+    for (const route of L.ROUTES) {
+      const app = org.spec({});
+      const folder = appFolder(app);
+      const list = path.join(path.dirname(folder.appDir), 'loaded.jsonl');
+      process.env.NODE_OPTIONS = `${was.options || ''} --require "${preload}"`.trim();
+      process.env.LOADED_MODULES_FILE = list;
+      const orgOf = org.makeOrg();
+      const run = await L.build(route, { app, folder, orgOf });
+      assert.strictEqual(run.exit, 0, `${route}: ${run.stderr.slice(-1500)}`);
+      check(`${route} apply`, list);
+    }
+  } finally {
+    for (const [name, value] of [['NODE_OPTIONS', was.options], ['LOADED_MODULES_FILE', was.file]]) {
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    }
+  }
+});
+// The makers of an attempt's defaults are read once per entry, as its ports are: the ambient entry at its first call, an engine pair at
+// its first run, and every attempt after runs on what was read then — a host whose makers changed between attempts would otherwise hand
+// a retry other makers than the first attempt had. The body takes them again, from that frozen copy.
+test('both entries read the default makers once, and hand every attempt the same frozen copy', async () => {
+  const { takeWriterDefaults } = require('../../engine/ports/writer.js');
+  const reads = [];
+  const defaults = {};
+  for (const name of Object.keys(sdkBuild.nodeWriterDefaults)) Object.defineProperty(defaults, name, { enumerable: true, get() { reads.push(name); return () => ({}); } });
+  const seen = [];
+  const body = async (spec, opts, ops, bound, ports, invocation, given) => { seen.push(given); takeWriterDefaults('probe', given); return { ok: true }; };
+  const pair = entriesOver(body, { portsOf: sdkBuild.nodeWriterPorts, defaults });
+  await pair.runSdkBuild({}, {});
+  await pair.runSdkBuild({}, {});
+  const entry = pair.createEngineEntry();
+  const sealed = entry.seal(Object.freeze({}), lease().ref);
+  await entry.run({}, {}, sealed);
+  await entry.run({}, {}, sealed);
+  const names = Object.keys(sdkBuild.nodeWriterDefaults);
+  assert.deepEqual(reads, [...names, ...names], 'each maker read once by the ambient entry and once by the engine pair');
+  assert.ok(seen[0] === seen[1] && seen[2] === seen[3] && seen[0] !== seen[2], 'one copy per entry');
+  assert.ok(seen.every((given) => Object.isFrozen(given) && given !== defaults));
 });

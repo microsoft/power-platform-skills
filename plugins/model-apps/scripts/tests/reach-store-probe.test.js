@@ -20,7 +20,7 @@ module.exports = { within: (fn) => scope.run('in', fn), current: () => scope.get
 `;
 // The same calls from a lib file that is not one of the seven store modules.
 const OTHER_MODULE = STORE_MODULE;
-// The gates' facet readers the probe wraps to count a scoped run (lib/run-scope-gates.js gateFacet, requestFacet), reduced to
+// The gates' facet readers the probe wraps to count a scoped run (engine/context/run-scope-gates.js gateFacet, requestFacet), reduced to
 // an unscoped answer: this checkout's store module reads no facet.
 const GATES_MODULE = `'use strict';
 module.exports = { gateFacet: () => ({ scoped: false }), requestFacet: () => ({ scoped: false }) };
@@ -34,7 +34,8 @@ for (const folder of ['path with spaces', 'copy (2)', 'a (b) c']) {
     fs.copyFileSync(PROBE, path.join(root, 'tests', 'helpers', 'reach-store-probe.js'));
     fs.writeFileSync(path.join(root, 'lib', 'configuration-transport.js'), STORE_MODULE);
     fs.writeFileSync(path.join(root, 'lib', 'not-a-store.js'), OTHER_MODULE);
-    fs.writeFileSync(path.join(root, 'lib', 'run-scope-gates.js'), GATES_MODULE);
+    fs.mkdirSync(path.join(root, '..', 'engine', 'context'), { recursive: true });
+    fs.writeFileSync(path.join(root, '..', 'engine', 'context', 'run-scope-gates.js'), GATES_MODULE);
 
     const { installStoreProbe, touched } = require(path.join(root, 'tests', 'helpers', 'reach-store-probe.js'));
     const probe = installStoreProbe();

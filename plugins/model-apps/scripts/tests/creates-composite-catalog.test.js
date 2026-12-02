@@ -9,8 +9,8 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { chartDef } = require('../lib/sdk-build.js');
 const { createCreatesPort, createCompositeCreatesPort, createCompositePortForSpec, interpretCompositePush } = require('../lib/creates-port.js');
-const { createIntentCatalog, identityFor, reserveChildren, compositeCapability, routeIntent } = require('../lib/creates-catalog.js');
-const { intentFor } = require('../lib/creates-capabilities.js');
+const { createIntentCatalog, identityFor, reserveChildren, compositeCapability, routeIntent } = require('../../engine/contract/creates-catalog.js');
+const { intentFor } = require('../../engine/contract/creates-capabilities.js');
 const { stableChildIdV1 } = require('../../engine/contract/creates-identity.js');
 
 const BUNDLE = path.join(__dirname, '..', 'lib', 'sdk-bundle.js');

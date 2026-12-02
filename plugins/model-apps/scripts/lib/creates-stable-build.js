@@ -62,7 +62,7 @@
 // nothing is persisted: a rerun finds the row by its derived id the same way, and an observed row is unbound the same way.
 
 const { ambient } = require('../host/ambient-context.js');
-const { openPins, releasePins, trackPush, fenceLate } = require('./create-pin-scope.js');
+const { openPins, releasePins, trackPush, fenceLate } = require('../../engine/managed/create-pin-scope.js');
 const { createCompositePortForSpec, markPreSend } = require('./creates-port.js');
 const { createStop } = require('../../engine/contract/creates-identity.js');
 const { assertCleanContinuation, readLocalCreateState } = require('../../engine/managed/creates-local.js');
