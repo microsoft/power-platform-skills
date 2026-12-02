@@ -1,15 +1,21 @@
 'use strict'; // @test area=cli layer=unit kind=behaviour
 // Memory: the sample-data operations must not need more memory than the build's sample-data phase called directly, as the command line
 // runs it today. Sample rows can be many, and the engine copies its request once; the Node host (scripts/host/sample-data-run.js) keeps
-// the rows out of that copy and hands them by reference. Each run here is its own process under an 80 MB heap: a plan and an insert of
-// 128,000 keyless rows, through the engine and directly. Each must finish (a heap that runs out aborts the process) and answer the same.
-const test = require('node:test');
+// the rows out of that copy and hands them by reference. A plan and an insert of 128,000 keyless rows, through the engine and directly.
+//
+// Relative, never a fixed limit (helpers/heap-ladder.js): the direct phase's smallest passing heap is found on THIS Node, and the run
+// through the engine must finish under that limit plus MARGIN_MB, in a fresh process each, and answer the same. The margin is one rung:
+// V8's noise near a limit, and the engine's own code, which every command-line route through the engine loads. A copy of the 128,000
+// rows costs more than that. The plan and the insert checks run at once: each is a ladder of whole processes.
+const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawn } = require('node:child_process');
+const { smallestPassing } = require('./helpers/heap-ladder.js');
 
 const PLUGIN = path.resolve(__dirname, '..', '..');
 const ROWS = 128000;
+const MARGIN_MB = 8;
 
 // The child: a spec of ROWS keyless rows, a stand-in SDK that answers one id per row and keeps nothing, and one of the four runs.
 const CHILD = `
@@ -45,28 +51,48 @@ const quiet = { emit: () => {}, line: () => {} };
 })().catch((error) => { process.stderr.write(String(error && error.stack || error)); process.exit(3); });
 `;
 
-function run(mode) {
-  const child = spawnSync(process.execPath, ['--max-old-space-size=80', '-e', CHILD, mode, String(ROWS)], {
-    cwd: PLUGIN, encoding: 'utf8', timeout: 240000,
+// One run in a fresh child under `limitMb`: { status, out, err } (a heap that runs out aborts the child, so status is not 0).
+function run(mode, limitMb) {
+  const child = spawn(process.execPath, [`--max-old-space-size=${limitMb}`, '-e', CHILD, mode, String(ROWS)], {
+    cwd: PLUGIN,
     env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
   });
-  return { status: child.status, signal: child.signal, out: child.stdout ? JSON.parse(child.stdout || 'null') : null, err: String(child.stderr || '').slice(0, 2000) };
+  const out = [];
+  const err = [];
+  child.stdout.on('data', (c) => out.push(c));
+  child.stderr.on('data', (c) => err.push(c));
+  return new Promise((resolve) => child.on('close', (status) => resolve({
+    status,
+    out: status === 0 ? JSON.parse(Buffer.concat(out).toString('utf8') || 'null') : null,
+    err: Buffer.concat(err).toString('utf8').slice(0, 2000),
+  })));
 }
 
-test(`sample data under an 80 MB heap: a plan of ${ROWS} rows through the engine finishes and answers as the phase's plan does`, () => {
-  const direct = run('direct-plan');
-  const viaOp = run('op-plan');
-  assert.equal(direct.status, 0, direct.err);
-  assert.equal(viaOp.status, 0, viaOp.err);
-  assert.deepEqual(viaOp.out, direct.out);
-  assert.deepEqual(viaOp.out.answer.steps, [{ phase: 'sample-data', label: `${ROWS} sample record(s) -> contoso_project` }]);
-});
+// The direct mode's smallest passing rung, then the engine's mode under it plus the margin; the direct answer is the one at that rung.
+async function compare(t, direct, viaEngine) {
+  let answer = null;
+  const limit = await smallestPassing(async (limitMb) => {
+    const r = await run(direct, limitMb);
+    if (r.status === 0) answer = r.out;
+    return r.status === 0;
+  });
+  const directRun = await run(direct, limit);
+  const engineRun = await run(viaEngine, limit + MARGIN_MB);
+  t.diagnostic(`${direct}: finishes under ${limit} MB`);
+  t.diagnostic(`${viaEngine}: under ${limit + MARGIN_MB} MB exits ${engineRun.status}`);
+  assert.equal(engineRun.status, 0, engineRun.err);
+  assert.deepEqual(engineRun.out, directRun.status === 0 ? directRun.out : answer);
+  return engineRun.out;
+}
 
-test(`sample data under an 80 MB heap: an insert of ${ROWS} rows through the engine finishes and sends as the phase does`, () => {
-  const direct = run('direct-add');
-  const viaOp = run('op-add');
-  assert.equal(direct.status, 0, direct.err);
-  assert.equal(viaOp.status, 0, viaOp.err);
-  assert.deepEqual(viaOp.out, direct.out);
-  assert.deepEqual(viaOp.out, { answer: { tables: [{ table: 'contoso_project', rows: ROWS }] }, sends: 1 });
+describe(`sample data through the engine, ${ROWS} rows, needs no more heap than the phase called directly (margin ${MARGIN_MB} MB)`, { concurrency: true }, () => {
+  test('a plan', async (t) => {
+    const out = await compare(t, 'direct-plan', 'op-plan');
+    assert.deepEqual(out.answer.steps, [{ phase: 'sample-data', label: `${ROWS} sample record(s) -> contoso_project` }]);
+  });
+
+  test('an insert', async (t) => {
+    const out = await compare(t, 'direct-add', 'op-add');
+    assert.deepEqual(out, { answer: { tables: [{ table: 'contoso_project', rows: ROWS }] }, sends: 1 });
+  });
 });
