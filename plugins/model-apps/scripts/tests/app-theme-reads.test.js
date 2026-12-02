@@ -457,7 +457,23 @@ test('bare V8: the engine policy over a handed url port answers as the command l
     assert.deepEqual(await run(bare, bare.guardThemeReadsOver({ url }), scene), onNode, scene[0]);
   }
   assert.equal(bare.guardThemeReadsOver({ url }).length, guardAppThemeReads.length);
-  assert.throws(() => bare.guardThemeReadsOver({}), /url/);
+  // The entry takes its port first (engine/support/required-ports.js takePorts): an absent, empty, non-function or unreadable
+  // port is refused by name (PORT_MISSING) before anything is sent, a throwing getter counting as absent; the port and its
+  // method are each read once, and a guard made from them never reads the port set again.
+  for (const [entry, name, ports] of [
+    ['guardThemeReadsOver', 'url.parse', [{}, { url: {} }, { url: { parse: null } }, { url: { parse: 'x' } }, { get url() { throw new Error('unreadable'); } }, { url: { get parse() { throw new Error('unreadable'); } } }]],
+    ['guardThemeReadsOverSplit', 'themeUrl.split', [{}, { themeUrl: {} }, { themeUrl: { split: null } }, { get themeUrl() { throw new Error('unreadable'); } }]],
+  ]) {
+    for (const p of ports) {
+      assert.throws(() => bare[entry](p), (e) => e.name === 'TypeError' && e.code === 'PORT_MISSING' && JSON.stringify(e.ports) === JSON.stringify([name]), `${entry} ${Object.keys(p)}`);
+    }
+  }
+  const reads = [];
+  const counted = { get url() { reads.push('url'); return { get parse() { reads.push('parse'); return url.parse; } }; } };
+  const once = bare.guardThemeReadsOver(counted);
+  assert.deepEqual(reads, ['url', 'parse']);
+  for (const scene of SCENES) assert.deepEqual(await run(bare, once, scene), await run(require('../lib/app-theme-reads.js'), guardAppThemeReads, scene), scene[0]);
+  assert.deepEqual(reads, ['url', 'parse'], 'the guard reads the port set only when it is made');
 });
 
 // The command line's guard reads the host's URL as it always did: one `new URL(url)` of the URL global at the read, then its

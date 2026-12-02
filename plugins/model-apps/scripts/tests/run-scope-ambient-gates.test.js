@@ -30,11 +30,14 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
 // realm's request-scope and run-scope-gates (a private-field stamp is read only by the class that made it, so a view must
 // be made by the same module instance the gate reads). These are the command line's modules: they parse a URL with the
 // WHATWG `URL` global and decode bytes with `Buffer`, which a bare realm lacks, so the realm is handed Node's two (a hosted
-// build answers paths and bytes through the engine's own ports instead). Nothing async is handed in.
+// build answers paths and bytes through the engine's own ports instead). Nothing async is handed in. A gate folded into the
+// engine (FOLDED) is loaded in the bare realm from its engine file, the module its command-line path re-exports, with no host
+// global at all: an empty realm, so the proof is the engine code's own.
+const FOLDED = { 'configuration-transport': path.join(PLUGIN, 'engine', 'context', 'configuration-transport.js') };
 const REALMS = {
   node: (m) => ({ name: 'node', lib: require(LIB(m)), scope: require(RS), gates: require(GATES), load: require }),
-  bare: (m, extra = [], host = { URL, Buffer }) => {
-    const b = loadLibBare(LIB(m), [RS, GATES, ...extra], host);
+  bare: (m, extra = [], host = FOLDED[m] ? {} : { URL, Buffer }) => {
+    const b = loadLibBare(FOLDED[m] || LIB(m), [RS, GATES, ...extra], host);
     return { name: 'bare', lib: b.exports, scope: b.load(RS), gates: b.load(GATES), load: b.load };
   },
 };
