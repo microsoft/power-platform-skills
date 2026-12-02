@@ -1,0 +1,17 @@
+{
+  "moves": [],
+  "splits": {
+    "scripts/lib/dashboard-reconcile.js": [
+      "scripts/lib/dashboards/dashboard-reconcile.js"
+    ],
+    "scripts/lib/dashboard-plain-publication.js": [
+      "scripts/lib/dashboards/dashboard-plain-publication.js"
+    ],
+    "scripts/lib/dashboard-create-reopen.js": [
+      "scripts/lib/dashboards/dashboard-create-reopen.js"
+    ],
+    "scripts/lib/dashboard-recovery-workspace.js": [
+      "scripts/lib/dashboards/dashboard-recovery-workspace.js"
+    ]
+  }
+}

@@ -379,17 +379,26 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // The flow reader likewise, through one lazy accessor called only for a committed flow group.
   assert.match(fs.readFileSync(path.join(SCRIPTS, 'lib', 'declared-bpf-io.js'), 'utf8'), /^const settlement = \(\) => require\('\.\/bpf-settlement\.js'\);$/m);
   assert.equal(fs.readFileSync(path.join(SCRIPTS, 'lib', 'declared-bpf-io.js'), 'utf8').match(/require\('\.\/bpf-settlement\.js'\)/g).length, 1);
-  // The dashboard helper likewise, through one lazy accessor that only a declared dashboard's create calls.
-  const dashboardHelper = fs.readFileSync(path.join(SCRIPTS, 'lib', 'dashboard-reconcile.js'), 'utf8');
-  assert.match(dashboardHelper, /^const identity = \(\) => require\('\.\.\/\.\.\/engine\/contract\/creates-identity\.js'\);$/m);
-  assert.equal(dashboardHelper.match(/require\('\.\.\/\.\.\/engine\/contract\/creates-identity\.js'\)/g).length, 1);
-  const dashboardScope = fs.readFileSync(path.join(SCRIPTS, 'lib', 'dashboard-recovery-workspace.js'), 'utf8');
-  assert.match(dashboardScope, /^const createsLocal = \(\) => require\('\.\.\/\.\.\/engine\/managed\/creates-local\.js'\);$/m);
-  assert.equal(dashboardScope.match(/require\('\.\.\/\.\.\/engine\/managed\/creates-local\.js'\)/g).length, 1);
+  // The dashboard helper likewise, through one lazy accessor that only a declared dashboard's create calls. Its rules are the
+  // dashboards folder's modules (the library paths are bindings over them), so each names the stable module by a path relative to
+  // where it lives.
+  const DASHBOARDS = path.join(SCRIPTS, 'lib', 'dashboards');
+  const IDENTITY = String.raw`require\('(?:\.\.\/)+(?:engine\/)?contract\/creates-identity\.js'\)`;
+  const LOCAL = String.raw`require\('(?:\.\.\/)+(?:engine\/)?managed\/creates-local\.js'\)`;
+  const dashboardHelper = fs.readFileSync(path.join(DASHBOARDS, 'dashboard-reconcile.js'), 'utf8');
+  assert.match(dashboardHelper, new RegExp(String.raw`^const identity = \(\) => ${IDENTITY};$`, 'm'));
+  assert.equal(dashboardHelper.match(new RegExp(IDENTITY, 'g')).length, 1);
+  const dashboardScope = fs.readFileSync(path.join(DASHBOARDS, 'dashboard-recovery-workspace.js'), 'utf8');
+  assert.match(dashboardScope, new RegExp(String.raw`^const createsLocal = \(\) => ${LOCAL};$`, 'm'));
+  assert.equal(dashboardScope.match(new RegExp(LOCAL, 'g')).length, 1);
   // A refused create's continuation reads the copy the same way, only inside the decision that reopens it.
-  const reopen = fs.readFileSync(path.join(SCRIPTS, 'lib', 'dashboard-create-reopen.js'), 'utf8');
-  assert.match(reopen, /^ {4}local = await require\('\.\.\/\.\.\/engine\/managed\/creates-local\.js'\)\.readLocalCreateState\(/m);
-  assert.equal(reopen.match(/require\('\.\.\/\.\.\/engine\/managed\/creates-local\.js'\)/g).length, 1);
+  const reopen = fs.readFileSync(path.join(DASHBOARDS, 'dashboard-create-reopen.js'), 'utf8');
+  assert.match(reopen, new RegExp(String.raw`^ {4}local = await ${LOCAL}\.readLocalCreateState\(`, 'm'));
+  assert.equal(reopen.match(new RegExp(LOCAL, 'g')).length, 1);
+  // The library paths are bindings: none of them reaches a stable-identity module itself.
+  for (const name of ['dashboard-reconcile.js', 'dashboard-recovery-workspace.js', 'dashboard-create-reopen.js']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(SCRIPTS, 'lib', name), 'utf8'), /creates-(?:identity|local)\.js/, name);
+  }
   // Verify loads the protected configuration only behind the opt-in.
   const verifier = fs.readFileSync(path.join(SCRIPTS, 'verify-model-app.js'), 'utf8');
   assert.match(verifier, /spec\.configurationIdentity === 'stable-v1'\r?\n\s*\? require\('\.\/lib\/configuration-protected\.js'\)/);
