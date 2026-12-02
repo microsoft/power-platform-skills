@@ -52,7 +52,9 @@ const CONDITION = {
 // `push(sdk, id)` sends the second push (a consumer's own push call); it answers the settled outcome.
 async function pushRuleUpdate(bundle, { state = { statecode: 0, statuscode: 1 }, update = { statusCode: 204, headers: {}, body: '' }, patches, push }) {
   const org = H.scriptedOrg([
-    { method: 'GET', path: /workflows\(/, answer: () => H.json(200, { workflowid: RULE, ...state }, { etag: 'W/"10"' }) },
+    // The row read answers the row asked for, as Dataverse does: since SDK commit 4e3a1001250e a read whose `workflowid` is
+    // another row's is no evidence of the rule's version (its row-identity check), and the SDK refuses the update.
+    { method: 'GET', path: /workflows\(/, answer: (sent) => H.json(200, { workflowid: idIn(sent), ...state }, { etag: 'W/"10"' }) },
     { method: 'POST', path: /CreateProcessWithWfomJson/, answer: H.json(200, { ProcessId: RULE }) },
     { method: 'POST', path: /UpdateProcessWithWfomJson/, answer: update },
     { method: 'PATCH', path: /workflows\(/, answer: patches },

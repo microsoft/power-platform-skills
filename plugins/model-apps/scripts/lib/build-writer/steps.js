@@ -21,12 +21,12 @@ const { businessRulesPhase } = require('./business-rules.js');
 const { businessProcessFlowsPhase } = require('./business-process-flows.js');
 const { commandsPhase } = require('./commands.js');
 const { dashboardsPhase } = require('./dashboards.js');
-const { appShellPhase } = require('./app-shell.js');
+const { appShellPhase } = require('../../../engine/build/writer/app-shell.js');
 const { pagesPhase } = require('./pages.js');
 const { appHeaderNavigationRefreshPhase, appNewLookPhase } = require('../../../engine/build/writer/app-settings.js');
 const { aiFeaturesPhase } = require('../../../engine/build/writer/ai-features.js');
 const { publishPhase } = require('../../../engine/build/writer/publish.js');
-const { configurationPhase, dataModelPhase } = require('./data-model.js');
+const { configurationPhase, dataModelPhase } = require('../../../engine/build/writer/data-model.js');
 
 // The steps of a build, in the order they run. The table fixes the ORDER and nothing else: every step decides for itself, when it is
 // reached, whether it does anything, by the very test the build always made at that point (`if (has('views'))`, `if (publishInPhase8)`

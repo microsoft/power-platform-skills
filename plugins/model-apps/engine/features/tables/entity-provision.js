@@ -823,12 +823,20 @@ function outcomeUnknown(err) {
 // Answers { map, terminal?, fallback? }: `map` holds the columns confirmed, keyed by the column object, each with the id createColumn would have
 // answered; `terminal`, when there is one, is the failure the column loop stops with at the first column the map does not hold (it sends nothing
 // more); `fallback`, when there is one, is the lag's own one-by-one fallback (recoverRefusedBatch), whose creates the table's budget gates.
+const BATCH_OUTCOME_UNKNOWN_CODES = new Set(['SCHEMA_WRITE_UNKNOWN', 'CHANGE_SET_OUTCOME_UNKNOWN']);
 async function createColumnsInOneRequest({ sdk, provision, table, tableSchemaName, columns, optionsFor, warn, sleep, stop, lagTable }) {
   try {
     // The options are built inside the try: a column the options cannot be built for fails the way it always did, in its own step
     // on the per-column path, instead of failing the phase from here.
     await sdk.createColumns(table.logicalName, columns.map(optionsFor));
   } catch (err) {
+    // Since SDK commit 4e3a1001250e a 200 the SDK cannot read as a change-set answer is a write whose outcome is unknown — e.g. the
+    // platform's own multipart success bytes arriving without the envelope's `Content-Type: multipart/mixed; boundary=…` (the SDK
+    // reads no part of an answer whose boundary it was not told): SCHEMA_WRITE_UNKNOWN, or CHANGE_SET_OUTCOME_UNKNOWN for the set as a
+    // whole. The bundle before it resolved that same answer as a success, so it takes exactly the confirmation a success takes below
+    // (up to three reads a second apart, each column the table shows adopted with its id) and only a column still not read back is
+    // created one by one — never the read-once-or-nothing of a lost answer (afterRefusedBatch), which would send a committed column again.
+    if (err && BATCH_OUTCOME_UNKNOWN_CODES.has(err.code)) return { map: await confirmInlineColumns(provision, table, columns, { warn, sleep }) };
     if (typeof stop === 'function') stop();
     const code = lagTable ? batchLagCodeOf(err) : null;
     if (code) return recoverRefusedBatch({ sdk, provision, table, tableSchemaName, columns, optionsFor, warn, sleep, stop, lagTable, original: err, code });

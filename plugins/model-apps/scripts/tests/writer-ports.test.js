@@ -14,6 +14,7 @@ const { WRITER_PORTS, takeWriterPorts, takeWriterInvocation } = require('../../e
 const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
 const { registerLeasesConformance } = require('../../engine/tests/port-conformance/leases.js');
 const { registerClockConformance } = require('../../engine/tests/port-conformance/clock.js');
+const { registerLagConformance } = require('../../engine/tests/port-conformance/lag.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { nodeWriterPorts } = require('../lib/sdk-build.js');
 const lease = require('../lib/app-operation-lease.js');
@@ -30,6 +31,61 @@ registerClockConformance('memory writer ports', async () => {
   return { port: ports.clock, elapse: time.advance, pendingTimers: time.pendingTimers };
 });
 registerClockConformance('node writer ports', async () => ({ port: nodeWriterPorts().clock, elapse: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }) }));
+
+// The `lag` port either composition hands the writer is held to the lag port's conformance.
+registerLagConformance('memory writer ports', async () => {
+  const { ports, time } = createMemoryWriterPorts();
+  return { port: ports.lag, elapse: time.advance };
+});
+registerLagConformance('node writer ports', async () => ({ port: nodeWriterPorts().lag, elapse: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }) }));
+
+// The Node lag is what the library binding of entity-provision hands provisionDataModel: Date.now, a plain setTimeout and Math.random,
+// each looked up when CALLED — the replay and frozen-clock helpers patch these three globals after the ports are made, and a lag that had
+// captured the originals would read the real clock under a frozen one.
+test('the node lag looks Date.now, setTimeout and Math.random up when called, not when made', async () => {
+  const lag = nodeWriterPorts().lag;
+  const saved = { now: Date.now, setTimeout: global.setTimeout, random: Math.random };
+  const timers = [];
+  try {
+    Date.now = () => 1234;
+    Math.random = () => 0.25;
+    global.setTimeout = (fn, ms) => { timers.push(ms); return saved.setTimeout(fn, 0); };
+    assert.equal(lag.now(), 1234);
+    assert.equal(lag.random(), 0.25);
+    assert.equal(await lag.sleep(5000), undefined);
+    assert.deepEqual(timers, [5000]);
+  } finally {
+    Date.now = saved.now;
+    Math.random = saved.random;
+    global.setTimeout = saved.setTimeout;
+  }
+});
+
+test('the memory lag reads the memory clock, and its jitter is its own seeded stream: it moves no entropy and reads no Math.random', async () => {
+  const { ports, time } = createMemoryWriterPorts();
+  assert.equal(ports.lag.now(), ports.clock.now());
+  await time.advance(2500);
+  assert.equal(ports.lag.now(), ports.clock.now());
+
+  const draws = (made) => Array.from({ length: 8 }, () => made.ports.lag.random());
+  const saved = Math.random;
+  let mathRandomCalls = 0;
+  Math.random = () => { mathRandomCalls += 1; return saved(); };
+  try {
+    assert.deepEqual(draws(createMemoryWriterPorts()), draws(createMemoryWriterPorts()), 'one seed, one stream');
+    assert.notDeepEqual(draws(createMemoryWriterPorts({ seed: 1 })), draws(createMemoryWriterPorts({ seed: 2 })), 'another seed, another stream');
+  } finally {
+    Math.random = saved;
+  }
+  assert.equal(mathRandomCalls, 0);
+
+  const plain = createMemoryWriterPorts().ports;
+  const jittered = createMemoryWriterPorts().ports;
+  for (let i = 0; i < 16; i += 1) jittered.lag.random();
+  assert.deepEqual([jittered.entropy.uuid(), Array.from(jittered.entropy.bytes(16))], [plain.entropy.uuid(), Array.from(plain.entropy.bytes(16))], 'a jitter draw shifts no entropy answer');
+  await assert.rejects(ports.lag.sleep(-1), TypeError);
+  await assert.rejects(ports.lag.sleep('5'), TypeError);
+});
 
 test('both compositions\' clocks refuse a sleep the Node clock refuses: a bad time, or no cancel port', async () => {
   const { createCancelController } = require('../../engine/ports/cancel.js');

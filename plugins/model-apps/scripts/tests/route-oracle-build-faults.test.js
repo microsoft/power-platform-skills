@@ -195,3 +195,148 @@ test('dashboard-declared-unacknowledged-rerun recorded over a create that was ne
   assert.equal(committedLines.find((l, n) => n > probe && l.ev === 'answer' && l.op === lines[probe].op).status, 200);
   assert.notEqual(fs.readFileSync(path.join(out, 'build', `${name}.jsonl`), 'utf8'), fs.readFileSync(committed, 'utf8'));
 });
+
+// A column change set answered with the platform's own multipart success bytes but without the envelope's Content-Type (the header
+// removed from the response, nothing else). Since SDK commit 4e3a1001250e the SDK cannot read a boundary it was not told and reports the
+// write as unknown (SCHEMA_WRITE_UNKNOWN); the bundle before it took that same answer as a success. So the build must do exactly what
+// it did then: up to three reads of the table's columns a second apart, adopt each column a read shows, and create one by one only
+// the columns still not shown — never a column a read showed. Each row's state is made by the preload below: a column renamed in the
+// change set's body (same length, so its Content-Length still holds) is one the fake service never got; a column hidden from, or a
+// status put on, the n-th read of the table's columns is a read that lags or fails. The counts are those of the released bundle
+// (physical requests and writes, the change set once; an individual create of a new column answers 204, of an existing one 400),
+// judged on the physical sends and on what the run wrote to its workspace, not only on its exit code.
+const unknownBatchPreload = (state) => `'use strict';
+const https = require('node:https');
+const { unapplied = [], reads = [] } = ${JSON.stringify(state)};
+const request = https.request;
+let read = 0;
+https.request = function productRequest(target, options, ...rest) {
+  const req = request.call(this, target, options, ...rest);
+  const url = String(target);
+  if (/\\/\\$batch$/.test(url)) {
+    const swap = (chunk) => {
+      if (chunk === undefined || chunk === null) return chunk;
+      let text = Buffer.from(chunk).toString('utf8');
+      for (const name of unapplied) text = text.split('"SchemaName":"' + name + '"').join('"SchemaName":"' + name.slice(0, -1) + 'x"');
+      return Buffer.from(text, 'utf8');
+    };
+    const write = req.write;
+    const end = req.end;
+    req.write = (chunk, ...more) => write.call(req, swap(chunk), ...more);
+    req.end = (chunk, ...more) => end.call(req, swap(chunk), ...more);
+    const emit = req.emit;
+    req.emit = function (event, res, ...more) {
+      if (event === 'response' && res) {
+        delete res.headers['content-type'];
+        const raw = [];
+        for (let i = 0; i < res.rawHeaders.length; i += 2) if (res.rawHeaders[i].toLowerCase() !== 'content-type') raw.push(res.rawHeaders[i], res.rawHeaders[i + 1]);
+        res.rawHeaders = raw;
+      }
+      return emit.call(this, event, res, ...more);
+    };
+    return req;
+  }
+  if (!/\\/Attributes\\?\\$select=MetadataId,LogicalName$/.test(url) || !reads.length) return req;
+  const plan = reads[Math.min(read, reads.length - 1)];
+  read += 1;
+  const emit = req.emit;
+  req.emit = function (event, res, ...more) {
+    if (event === 'response' && res) {
+      const pieces = [];
+      const resEmit = res.emit;
+      if (plan.status) res.statusCode = plan.status;
+      res.emit = function (what, ...args) {
+        if (what === 'data') { pieces.push(Buffer.from(args[0])); return true; }
+        if (what === 'end') {
+          let body = Buffer.concat(pieces).toString('utf8');
+          if (plan.status) body = JSON.stringify({ error: { code: '0x80040220', message: 'the read of the columns failed (HTTP ' + plan.status + ')' } });
+          else if (plan.hide) { const list = JSON.parse(body); list.value = list.value.filter((a) => !plan.hide.includes(a.LogicalName)); body = JSON.stringify(list); }
+          resEmit.call(this, 'data', Buffer.from(body, 'utf8'));
+        }
+        return resEmit.call(this, what, ...args);
+      };
+    }
+    return emit.call(this, event, res, ...more);
+  };
+  return req;
+};
+`;
+const BUDGET = 'contoso_budget';
+const DUE = 'contoso_due';
+const UNKNOWN_BATCH_ROWS = [
+  { what: 'both applied, the first read shows both', state: {}, requests: 19, writes: 5, reads: 1, posted: [], ok: 5, skip: 0 },
+  { what: 'neither applied', state: { unapplied: [BUDGET, DUE] }, requests: 23, writes: 7, reads: 3, posted: [BUDGET, DUE], ok: 5, skip: 0 },
+  { what: 'only budget applied', state: { unapplied: [DUE] }, requests: 22, writes: 6, reads: 3, posted: [DUE], ok: 5, skip: 0 },
+  { what: 'both applied, only budget on the first read', state: { reads: [{ hide: [DUE] }, {}] }, requests: 20, writes: 5, reads: 2, posted: [], ok: 5, skip: 0 },
+  { what: 'both applied, only budget on every read', state: { reads: [{ hide: [DUE] }] }, requests: 22, writes: 6, reads: 3, posted: [DUE], ok: 4, skip: 1 },
+  { what: 'both applied, the first read 404, then both', state: { reads: [{ status: 404 }, {}] }, requests: 20, writes: 5, reads: 2, posted: [], ok: 5, skip: 0 },
+  { what: 'both applied, the first read 403, then both', state: { reads: [{ status: 403 }, {}] }, requests: 20, writes: 5, reads: 2, posted: [], ok: 5, skip: 0 },
+  { what: 'both applied, every read 403', state: { reads: [{ status: 403 }] }, requests: 23, writes: 7, reads: 3, posted: [BUDGET, DUE], ok: 3, skip: 2 },
+];
+for (const row of UNKNOWN_BATCH_ROWS) {
+  test(`data/stage-cold, a column change set whose success answer lost its Content-Type — ${row.what}: confirmed as the released bundle confirmed a success`, { skip }, (t) => {
+    const work = tempDir(t, 'fault-batch-type');
+    const preload = path.join(work, 'fault.js');
+    fs.writeFileSync(preload, unknownBatchPreload(row.state));
+    const name = 'stage-cold';
+    const sha = kit.linesOf(path.join(kit.ORACLE, 'data'), name)[0].source.sha;
+    const out = path.join(work, 'out');
+    const run = runner(['--operation', 'data', '--only', name, '--source-sha', sha, '--out-dir', out, '--preload', preload], { work });
+    assert.equal(run.status, 0, run.out);
+    const lines = kit.linesOf(path.join(out, 'data'), name);
+    assert.deepEqual(lines.filter((l) => l.ev === 'end').map((l) => l.status), [0], 'the run ends 0');
+    const sends = lines.filter((l) => l.ev === 'send');
+    const ops = sends.map((l) => l.op);
+    const batch = ops.findIndex((op) => /^POST \S*\/\$batch$/.test(op));
+    assert.ok(batch > 0, 'the columns went out in one change set');
+    const isRead = (op) => /^GET \S*\/EntityDefinitions\([^)]+\)\/Attributes\?\$select=MetadataId,LogicalName$/.test(op);
+    assert.ok(ops.slice(batch + 1, batch + 1 + row.reads).every(isRead), 'the change set is followed by the reads of the table\'s columns, nothing between');
+    assert.equal(ops.filter(isRead).length, row.reads, 'as many reads as the released confirmation makes');
+    const posted = sends.filter((l) => /^POST \S*\/Attributes$/.test(l.op)).map((l) => JSON.parse(l.body.text).SchemaName);
+    assert.deepEqual(posted, row.posted, 'only the columns no read showed are created one by one');
+    assert.equal(ops.length, row.requests, 'physical requests');
+    assert.equal(ops.filter((op) => !/^GET /.test(op)).length, row.writes, 'physical writes');
+    if (!row.posted.length) {
+      // Confirmed in full, the run says what the run whose answer was read says, on stdout and stderr: no warning a success does not give.
+      const printed = (l) => (l.ev === 'stdout' || l.ev === 'stderr' ? [`${l.ev} ${l.text}`] : []);
+      assert.deepEqual(lines.flatMap(printed), kit.linesOf(path.join(kit.ORACLE, 'data'), name).flatMap(printed), 'printed as the committed run printed');
+    }
+    const file = (suffix) => lines.find((l) => l.ev === 'file' && l.path.endsWith(suffix)).text;
+    const runEnd = file('/.maker-workspace/build-log.jsonl').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((e) => e.event === 'run-end');
+    const status = JSON.parse(file('/.maker-workspace/build-status.json'));
+    for (const [where, counts] of [['build-log.jsonl', runEnd], ['build-status.json', status]]) {
+      assert.deepEqual({ ok: counts.ok, skip: counts.skip, error: counts.error }, { ok: row.ok, skip: row.skip, error: 0 }, `${where}: created / skipped as released`);
+    }
+  });
+}
+
+// The two interrupted-apply reruns count their ids on from CHAINED_IDS, as a new process mints new ids. Restarted at zero instead,
+// the rerun mints the very view id the interrupted apply left in its workspace — a collision no real process makes (a randomUUID
+// does not repeat). Since SDK commit 4e3a1001250e the SDK refuses that create before it sends it, whether or not the service carried
+// out the first: the build stops, says so, and sends no view create (the released bundle re-sent the id and recovered on the
+// answer). An accepted, safer refusal, pinned here because the recorded reruns no longer reach it. The runner is loaded through a
+// wrapper that takes the scenario's idsFrom away and states the facts of the refusal, so the recorder holds them too.
+for (const name of ['interrupted-rerun-unsent', 'interrupted-rerun-applied']) {
+  test(`build/${name} with the id counter restarted at zero: the minted view id the workspace already holds is refused, no view is created`, { skip }, (t) => {
+    const work = tempDir(t, 'id-collision');
+    const wrapper = path.join(work, 'same-ids.js');
+    const scenariosPath = path.join(__dirname, 'fixtures', 'route-oracle', 'build', 'scenarios.js');
+    const viewCreate = require(scenariosPath).scenarios['interrupted-rerun-unsent'].facts.find((f) => f.kind === 'sends').op;
+    fs.writeFileSync(wrapper, [
+      "'use strict';",
+      `const scenario = require(${JSON.stringify(scenariosPath)}).scenarios[${JSON.stringify(name)}];`,
+      'delete scenario.idsFrom;',
+      `scenario.facts = [{ kind: 'end', status: 1 }, { kind: 'sends', op: ${JSON.stringify(viewCreate)}, count: 0 }];`,
+      `process.argv[1] = ${JSON.stringify(path.join(__dirname, 'record-route-oracle.js'))};`,
+      "require('node:module').runMain();",
+    ].join('\n'));
+    const sha = kit.linesOf(path.join(kit.ORACLE, 'build'), name)[0].source.sha;
+    const out = path.join(work, 'out');
+    const run = runner(['--operation', 'build', '--only', name, '--source-sha', sha, '--out-dir', out], { work, runnerPath: wrapper });
+    assert.equal(run.status, 0, run.out);
+    const lines = kit.linesOf(path.join(out, 'build'), name);
+    assert.equal(lines.find((l) => l.ev === 'end').status, 1);
+    assert.deepEqual(lines.filter((l) => l.ev === 'send' && l.op === viewCreate).map((l) => l.op), [], 'no view create is sent');
+    assert.match(lines.filter((l) => l.ev === 'stderr').map((l) => l.text).join(''), /views failed: The new view's minted id '[0-9a-f-]{36}' is already held in this workspace: the connection host's randomUUID repeated an id\. Nothing was written; give each new artifact its own id\.\n$/);
+  });
+}

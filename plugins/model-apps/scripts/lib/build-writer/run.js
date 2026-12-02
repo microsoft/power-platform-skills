@@ -39,9 +39,9 @@ const {
   checkNavigationInPlan,
   checkPageBindingsBeforeWriting,
   checkPageBindingsInPlan,
-} = require('./page-checks.js');
+} = require('../../../engine/build/writer/page-checks.js');
 const { commandStateModeOf, commandStateTransportFor, planCommandStatesForDryRun } = require('./command-states.js');
-const { annotateLivePlan, planFor, previewItemsForPlan } = require('./plan.js');
+const { annotateLivePlan, planFor, previewItemsForPlan } = require('../../../engine/build/writer/plan.js');
 const { BUILD_STEPS, driveBuildSteps } = require('./steps.js');
 const { createCallInputs } = require('./call-inputs.js');
 const { setupFeatureState } = require('./run-feature-state.js');
@@ -52,7 +52,7 @@ const { setupFormGrids } = require('../../../engine/build/writer/run-form-grids.
 const { setupFormFields } = require('../../../engine/build/writer/run-form-fields.js');
 const { setupFormTopology } = require('../../../engine/build/writer/run-form-topology.js');
 const { setupFormCells } = require('../../../engine/build/writer/run-form-cells.js');
-const { setupFormReconcile } = require('./run-form-reconcile.js');
+const { setupFormReconcile } = require('../../../engine/build/writer/run-form-reconcile.js');
 const { setupArtifacts } = require('./run-artifacts.js');
 
 

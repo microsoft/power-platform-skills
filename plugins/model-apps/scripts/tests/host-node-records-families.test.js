@@ -35,7 +35,9 @@ const dashboardsOf = (...list) => kinds.dashboardText(new Map(list.map(([name, i
 const unconfirmedOf = (...list) => kinds.unconfirmedText(new Map(list.map(([name, id, rev]) => [name.toLowerCase(), { name, id, ...(rev ? { rev } : {}) }])));
 const LIVE_LOCK = (record) => (root) => plant(root, `${record}.lock`, JSON.stringify(ownerStamp()));
 const DEAD_LOCK = (record) => (root) => plant(root, `${record}.lock`, JSON.stringify(ownerStamp({ pid: deadPid() })));
-const KIND_BUSY = /could not be written \(its lock .+\.lock is held by another build of this workspace \(lease held by pid \d+ \(age \d+ms\)\)\)/;
+// A lease's age as the lease store prints it: whole for a token (`now() - at`), fractional for a lock with none (its mtime), and below
+// zero when that time is ahead of the clock (a wall clock stepped back since the lock was written).
+const KIND_BUSY = /could not be written \(its lock .+\.lock is held by another build of this workspace \(lease held by pid \d+ \(age -?\d+(?:\.\d+)?ms\)\)\)/;
 for (const [kind, record, recordOf] of [['dashboard', kinds.DASHBOARD_RECORD, dashboardsOf], ['unconfirmed', kinds.UNCONFIRMED_RECORD, unconfirmedOf]]) {
   const one = (root) => plant(root, record, recordOf(['Sales', ID[0]]));
   const two = (root) => plant(root, record, recordOf(['Sales', ID[0]], ['Accounts', ID[1]]));
@@ -67,7 +69,7 @@ for (const prefix of ['managed-bindings', 'journal']) {
     { title: `protocol, ${prefix} name: written over a dead writer's lock`, setup: DEAD_LOCK(name), pattern: 'record-write', arg: { name, text: '{}\n' }, outcome: 'done' },
     {
       title: `protocol, ${prefix} name: a live writer's lock (waited for, then busy)`, setup: LIVE_LOCK(name), pattern: 'record-write', arg: { name, text: '{}\n' }, outcome: 'busy',
-      reasons: { legacy: [['busy', null, /^its lock .+\.lock is held by another build of this workspace \(lease held by pid \d+ \(age \d+ms\)\)$/]] },
+      reasons: { legacy: [['busy', null, /^its lock .+\.lock is held by another build of this workspace \(lease held by pid \d+ \(age -?\d+(?:\.\d+)?ms\)\)$/]] },
     },
   );
 }

@@ -1,14 +1,20 @@
 'use strict';
 // The data model and configuration phases. Moved from lib/sdk-build.js unchanged.
 
-const { provisionDataModel } = require('../entity-provision.js');
+// The engine half of the table provisioning, not its library binding (lib/entity-provision.js): the binding's one addition to this call
+// is Node's Date.now, setTimeout and Math.random for the waits after a table is made, and this phase hands the writer's lag port
+// instead, which on the local route is those same three, each looked up when called (sdk-build.js nodeWriterPorts).
+const { provisionDataModel } = require('../../features/tables/entity-provision.js');
+const { takePorts } = require('../../support/required-ports.js');
 
 // The data-model phase: the tables, columns and relationships.
 async function dataModelPhase(callInputs, attemptState) {
+  // The port first, read once: a caller that hands none is refused by name before the phase reads the spec or sends anything.
+  const { now, sleep, random } = takePorts('dataModelPhase', callInputs.ports, { lag: ['now', 'sleep', 'random'] }).lag;
   const { spec, opts, sdk, apply, provision } = callInputs;
   const { createdTables, owed, runner, checkLabelLanguagesEarly, result } = attemptState;
   {
-    attemptState.dataModel = await provisionDataModel({ sdk, provision, runner, spec, apply, languageCode: opts.languageCode, warn: opts.warn, provisionedLanguages: opts.provisionedLanguages, preResolvedLanguageCode: opts.preResolvedLanguageCode, reconcileLookupLabels: true, owedLengths: owed.lengths, createdTables, dateBehaviorPreflight: true, authorizedDestructive: opts.authorizedDestructive, publicationBarrier: owed.barrier, localizedLabelsChecked: checkLabelLanguagesEarly });
+    attemptState.dataModel = await provisionDataModel({ sdk, provision, runner, spec, apply, languageCode: opts.languageCode, warn: opts.warn, provisionedLanguages: opts.provisionedLanguages, preResolvedLanguageCode: opts.preResolvedLanguageCode, reconcileLookupLabels: true, owedLengths: owed.lengths, createdTables, dateBehaviorPreflight: true, now, sleep, random, authorizedDestructive: opts.authorizedDestructive, publicationBarrier: owed.barrier, localizedLabelsChecked: checkLabelLanguagesEarly });
     Object.assign(result.created.entities, attemptState.dataModel.entities);
   }
 }

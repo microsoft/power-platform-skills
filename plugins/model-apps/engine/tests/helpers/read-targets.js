@@ -255,9 +255,23 @@ function returnedLiteral(unit, name) {
   return /^\s*;?\s*\}/.test(unit.code.slice(literal.end, closing(unit.code, body) + 1)) ? literal : null;
 }
 
+// The SDK's OData query builder (`/solutions${R(…)}`). The minifier renames it with every SDK update (`R` became `S`), so it is
+// found by its one fixed caller, queryRecords' options builder: `function x(t){return t?.fetchXml?<builder>([["fetchXml",…` .
+// null when that body changes, so a caller fails rather than walking with a stale name.
+const queryBuilders = new WeakMap();
+function sdkQueryBuilder(sdk) {
+  if (!queryBuilders.has(sdk)) {
+    const m = /function [\w$]+\(t\)\{return t\?\.fetchXml\?([\w$]+)\(/.exec(sdk.src);
+    queryBuilders.set(sdk, m ? m[1] : null);
+  }
+  return queryBuilders.get(sdk);
+}
+
 // Replace each hole the source resolves (a bound constant, a path builder's return), to a depth of three.
 function resolve(units, unit, pattern, depth = 0) {
   if (depth > 3) return pattern;
+  // The SDK's OData query builder returns a computed query, never a path literal, so it is never looked through.
+  const builder = unit.name === 'sdk' ? sdkQueryBuilder(unit) : null;
   const out = [];
   for (const part of pattern) {
     if (typeof part === 'string') { out.push(part); continue; }
@@ -278,7 +292,7 @@ function resolve(units, unit, pattern, depth = 0) {
       }
     };
     if (name) look((u) => boundLiteral(u, name), false);
-    else if (call && call[1] !== 'R') look((u) => returnedLiteral(u, call[1]), true);
+    else if (call && call[1] !== builder) look((u) => returnedLiteral(u, call[1]), true);
     if (literal) out.push(...resolve(units, owner, patternOf(owner, literal), depth + 1));
     else out.push(part);
   }
@@ -441,5 +455,5 @@ const resolvedText = (units, unit, text) => resolve(units, unit, [{ hole: text }
 
 module.exports = {
   engineUnits, sdkUnit, pathCandidates, pathsOf, callArguments, queryOptionNames, boundString, declarationAt, parametersOf, resolvedText,
-  returnedLiteral, show, ENGINE_ENTRIES, GUID,
+  returnedLiteral, sdkQueryBuilder, show, ENGINE_ENTRIES, GUID,
 };

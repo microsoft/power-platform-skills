@@ -37,13 +37,13 @@ const { resolveRoleBusinessUnit, roleBuClause } = require('../../engine/features
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 const { BuildHalt, FORM_EVENTS, SDK_COLUMN_TYPE, WEB_RESOURCE_KINDS } = require('../../engine/build/writer/common.js');
 const { artifactIdentityQuery, chartDef, subgridLabel } = require('../../engine/build/writer/view-defs.js');
-const { existingAppSitemapIsWritten, pagesFirstRule } = require('./build-writer/page-checks.js');
+const { existingAppSitemapIsWritten, pagesFirstRule } = require('../../engine/build/writer/page-checks.js');
 const { appDef, applyAppAiDescription, applyAppHeader, applyAppHeaderText, haltOnUnpublishedAppHeader, pushAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('../../engine/build/writer/app-header.js');
 const { assertAuthorizedSitemapRewrite } = require('../../engine/build/writer/sitemap-fence.js');
 const { collectOwedPublishes, createTablePublication, publishTargets, reconciledPublishHalt, settleOwedPublishes } = require('./build-writer/publication.js');
 const { openBuildBindingGroups, protectedConfigurationInPlay } = require('./build-writer/binding-groups.js');
 const { resolveRoleGrantTarget, roleGrantLabel } = require('../../engine/build/writer/security.js');
-const { annotateLivePlan, planFor, previewItemsForPlan, previewTargetOf } = require('./build-writer/plan.js');
+const { annotateLivePlan, planFor, previewItemsForPlan, previewTargetOf } = require('../../engine/build/writer/plan.js');
 const { businessRuleDef } = require('./build-writer/business-rules.js');
 const { applyBpfStages, inspectBpfStages } = require('./build-writer/business-process-flows.js');
 const { COMMAND_DEFAULT_PARAMETERS, commandDef } = require('./build-writer/commands.js');
@@ -85,6 +85,16 @@ function nodeWriterPorts() {
     hash: node.hash,
     files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource }),
     diagnostics: Object.freeze({ line: reportToStderr }),
+    // The table provisioning's waits for a table just made (engine/features/tables/entity-provision.js provisionDataModel): what the
+    // library binding (lib/entity-provision.js) hands it — Date.now, a plain setTimeout and Math.random — each looked up when called,
+    // since the build's replay and frozen-clock helpers patch exactly these three after this module loads. Not `clock` and `entropy`:
+    // the clock's sleep needs a cancel and re-arms until its own now() passes, which a frozen Date.now never lets happen, and taking the
+    // jitter from `entropy` would draw from the crypto stream and shift every id and nonce after it.
+    lag: Object.freeze({
+      now: () => Date.now(),
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      random: () => Math.random(),
+    }),
     leases: Object.freeze({
       workspaceOf: appOperationLease.applyWorkspaceOf,
       withBuild: appOperationLease.withAppBuildLease,

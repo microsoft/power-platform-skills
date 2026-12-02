@@ -1,4 +1,4 @@
-# 417 requests, 12 publishes
+# 412 requests, 12 publishes
 ## up to publish 1: importexportxml(webresources(webresource=#id))
   2x GET /EntityDefinitions(<id>)/Attributes?$select=MetadataId,LogicalName -> 200
   3x GET /EntityDefinitions(<id>)?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute -> 200
@@ -81,9 +81,9 @@
   1x GET /EntityDefinitions(LogicalName='contoso_project')?$select=ObjectTypeCode -> 200
   2x GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,AttributeType,DisplayName&$filter=LogicalName eq 'contoso_title' or LogicalName eq 'contoso_hours' or LogicalName eq 'contoso_done' or LogicalName eq 'contoso_projectid' -> 200
   2x GET /EntityDefinitions(LogicalName='contoso_task')?$select=ObjectTypeCode -> 200
-  3x GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName -> 200
+  1x GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName -> 200
   1x GET /EntityDefinitions(LogicalName='savedqueryvisualization')?$select=EntitySetName -> 200
-  4x GET /EntityDefinitions(LogicalName='systemform')?$select=EntitySetName -> 200
+  1x GET /EntityDefinitions(LogicalName='systemform')?$select=EntitySetName -> 200
   1x GET /appactions?$select=appactionid,buttonlabeltext&$filter=contextvalue eq 'contoso_project'&$top=1 -> 200
   4x GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault -> 200
   4x GET /savedqueries(<id>)?$select=savedqueryid -> 200

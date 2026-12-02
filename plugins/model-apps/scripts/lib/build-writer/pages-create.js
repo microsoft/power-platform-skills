@@ -27,7 +27,7 @@ const { RETRY } = require('../../../engine/transport/retry-policy.js');
 const { BuildHalt } = require('../../../engine/build/writer/common.js');
 const { isUnconfirmedWrite } = require('../../../engine/build/writer/web-resource-writes.js');
 const { persistPageManifest } = require('../../../engine/build/writer/app-artifacts.js');
-const { bindingCheckScope } = require('./page-checks.js');
+const { bindingCheckScope } = require('../../../engine/build/writer/page-checks.js');
 
 // `pagesRun` is the pages phase's one shared state object (pagesPhase in pages.js): what this reads from it was set before the call, and what a later part needs
 // is put back on it as soon as it is declared.

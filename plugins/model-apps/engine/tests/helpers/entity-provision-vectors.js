@@ -561,4 +561,4 @@ async function entityProvisionVectors(ep, { seams = seamsFor } = {}) {
   };
 }
 
-module.exports = { entityProvisionVectors, optionBagVectors, dataModelRun, seamsFor, environment, ticketSpec, twoTables, plain };
+module.exports = { entityProvisionVectors, optionBagVectors, dataModelRun, seamsFor, environment, serviceError, ticketSpec, twoTables, plain };

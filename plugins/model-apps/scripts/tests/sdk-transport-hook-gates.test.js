@@ -185,9 +185,11 @@ const CONFIGURATION_EXPECTED = {
     outcomes: ['status 429', 'ok'],
   },
   parallel: {
-    // Metadata reads interleave with the writes; a read keeps its retry inside the gate.
-    trail: [META('customapi', 1), META('solution', 1), META('solution', 2), 'POST duplicaterules #1', META('customapi', 2),
-      META('solution', 3), 'GET solutions #1', 'POST customapis #1', `PATCH solutions(${ROW_A}) #1`, 'GET solutions #2'],
+    // Metadata reads interleave with the writes; a read keeps its retry inside the gate. The update and the query of `solution`
+    // ask its collection name together and share the one lookup in flight (the SDK's per-connection cache, since SDK commit
+    // 4e3a1001250e): one throttled send and its retry, for both.
+    trail: [META('customapi', 1), META('solution', 1), 'POST duplicaterules #1', META('customapi', 2),
+      META('solution', 2), 'POST customapis #1', `PATCH solutions(${ROW_A}) #1`, 'GET solutions #1', 'GET solutions #2'],
     outcomes: ['status 429', 'status 429', 'ok', 'status 429'],
   },
   deferred: {

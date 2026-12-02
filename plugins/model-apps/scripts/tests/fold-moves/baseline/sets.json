@@ -1032,12 +1032,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/build-writer/data-model.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
     "scripts/lib/build-writer/entry.js": [
       "async_hooks",
       "child_process",

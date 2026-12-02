@@ -225,7 +225,9 @@ function captureClient() {
       if (/EntityDefinitions\(LogicalName=/i.test(url)) return { status: 200, headers: {}, body: metaBody(url) };
       return { status: 200, headers: {}, body: { value: [] } };
     },
-    post: async (url, body) => { reqs.push({ method: 'POST', url, body }); return { status: 204, headers: { 'odata-entityid': 'https://x/y(44444444-4444-4444-4444-444444444444)' }, body: {} }; },
+    // Dataverse names the created row in the collection it was posted to (`…/RelationshipDefinitions(<id>)`); the SDK
+    // proves a schema create only by an id in that collection, so the fake answers the same way.
+    post: async (url, body) => { reqs.push({ method: 'POST', url, body }); return { status: 204, headers: { 'odata-entityid': `${url.split('?')[0]}(44444444-4444-4444-4444-444444444444)` }, body: {} }; },
     patch: async (url, body) => { reqs.push({ method: 'PATCH', url, body }); return { status: 204, headers: {}, body: {} }; },
     delete: async (url) => { reqs.push({ method: 'DELETE', url }); return { status: 204, headers: {}, body: {} }; },
     put: async (url, body) => { reqs.push({ method: 'PUT', url, body }); return { status: 204, headers: {}, body: {} }; },
@@ -617,7 +619,7 @@ test('CONTRACT: createGlobalOptionSet is idempotent by Name — reuses an existi
   const created = [];
   const absentClient = {
     get: async (url) => { if (/GlobalOptionSetDefinitions\(Name=/i.test(url)) return { status: 404, headers: {}, body: {} }; return { status: 200, headers: {}, body: { value: [] } }; },
-    post: async (url, body) => { created.push({ url, body }); return { status: 204, headers: { 'odata-entityid': 'https://x/y(cccccccc-cccc-cccc-cccc-cccccccccccc)' }, body: {} }; },
+    post: async (url, body) => { created.push({ url, body }); return { status: 204, headers: { 'odata-entityid': `${url.split('?')[0]}(cccccccc-cccc-cccc-cccc-cccccccccccc)` }, body: {} }; },
     patch: async () => ({ status: 204, headers: {}, body: {} }),
     delete: async () => ({ status: 204, headers: {}, body: {} }),
     put: async () => ({ status: 204, headers: {}, body: {} }),
