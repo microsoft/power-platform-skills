@@ -195,3 +195,37 @@ test('with --spec, a value the --input file gives only at the top reaches the bu
   assert.strictEqual(seen.workspaceDir, path.join(dir, '.maker-workspace'));
   assert.strictEqual(seen.opts.workspaceDir, path.join(dir, '.maker-workspace'));
 });
+
+test('a batch whose operation cannot load its implementation fails before its first command, as when every implementation loaded with the engine', (t) => {
+  // A damaged install: one module only spec.render's implementation loads (features/forms/preview.js) throws when it is required.
+  // The batch names app.plan first, whose dry run answers and prints: before the implementations loaded lazily, the engine (and
+  // every implementation) loaded before any command ran, so the batch did nothing but fail with the module's error. It still must:
+  // nothing printed, no file written, and the same error (class, code, message) out of the dispatcher.
+  const dir = workdir(t);
+  const broken = path.join(SCRIPTS, '..', 'engine', 'features', 'forms', 'preview.js');
+  fs.writeFileSync(path.join(dir, 'damage.js'), `'use strict';
+    const Module = require('node:module'); const load = Module._load;
+    Module._load = function (request, parent, isMain) {
+      if (Module._resolveFilename(request, parent, isMain) === ${JSON.stringify(broken)}) throw Object.assign(new TypeError('damaged install'), { code: 'DAMAGED_INSTALL' });
+      return load.apply(this, arguments);
+    };`);
+  fs.writeFileSync(path.join(dir, 'batch.json'), JSON.stringify([
+    ['app.plan', '--env', ENV_URL, '--spec', '@app-spec.json', '--no-live-plan'],
+    ['spec.render', '--spec', '@app-spec.json', '--view', 'form'],
+  ]));
+  const before = fs.readdirSync(dir).sort();
+  // The dispatcher is required and its main() called, so the error object itself is seen wherever it is thrown (on require, when
+  // the engine loaded every implementation; at the batch's start now).
+  const script = `(async () => {
+    let failure = null;
+    try { await require(${JSON.stringify(path.join(SCRIPTS, 'modelapps.js'))}).main(['--batch', '@batch.json']); } catch (e) { failure = { name: e.name, code: e.code, message: e.message }; }
+    require('node:fs').writeFileSync(3, JSON.stringify(failure));
+  })();`;
+  const r = spawnSync(process.execPath, ['--require', path.join(dir, 'damage.js'), '-e', script], {
+    cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe', 'pipe'], env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
+  });
+  assert.deepStrictEqual(JSON.parse(r.output[3]), { name: 'TypeError', code: 'DAMAGED_INSTALL', message: 'damaged install' });
+  assert.strictEqual(r.stdout, '', 'no envelope: the first command did not run');
+  assert.strictEqual(r.stderr, '');
+  assert.deepStrictEqual(fs.readdirSync(dir).sort(), before, 'no file written');
+});

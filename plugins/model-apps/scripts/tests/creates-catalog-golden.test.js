@@ -23,30 +23,12 @@ test('one create\'s pin scope releases, records and fences exactly as recorded',
   assert.deepStrictEqual(await V.pinScopeAnswers(require('../../engine/managed/create-pin-scope.js')), GOLDEN.pinScope);
 });
 
-// The library path stays as a binding for any caller that still names it: it answers the same, from the engine's own functions.
-test('the library path of the catalog answers exactly as recorded, with the engine module\'s own functions', () => {
-  const L = require('../lib/creates-catalog.js');
-  const E = require('../../engine/contract/creates-catalog.js');
-  assert.deepStrictEqual(Object.keys(L), Object.keys(E));
-  for (const name of Object.keys(E)) assert.ok(L[name] === E[name], `${name} is not the engine module's own`);
-  assert.deepStrictEqual(V.catalogAnswers(L), GOLDEN.catalog);
-});
-
-// An ES module importing the library path by name finds every export the module has: the binding writes them out, since a spread
-// or a whole-module re-export hides them from the named-export scan.
-test('the library path keeps every named export an ES module import finds', async () => {
-  const { pathToFileURL } = require('node:url');
-  const ns = await import(pathToFileURL(require.resolve('../lib/creates-catalog.js')).href);
-  for (const name of Object.keys(require('../../engine/contract/creates-catalog.js'))) assert.ok(name in ns, name);
-});
-
-// The brands are private fields the engine module stamps on what it makes, so the identity is the engine module's whichever path
-// made the object: an entry or catalog made through the library path is recognised through the engine path and the reverse, a
-// look-alike through neither, and the stamp adds no key an inspection, a copy or JSON could see.
-test('an entry or catalog made through either path is recognised through the other, and a look-alike through neither', () => {
-  const L = require('../lib/creates-catalog.js');
-  const E = require('../../engine/contract/creates-catalog.js');
-  for (const [made, read] of [[L, E], [E, L]]) {
+// The brands are private fields the engine module stamps on what it makes: an entry or catalog it made is recognised, a look-alike is
+// not, and the stamp adds no key an inspection, a copy or JSON could see.
+test('an entry or catalog the module made is recognised, and a look-alike is not', () => {
+  const made = require('../../engine/contract/creates-catalog.js');
+  const read = made;
+  {
     const catalog = made.createIntentCatalog(V.writerIntents());
     const entry = catalog.get('form', 'contoso_item|main|item main');
     assert.strictEqual(read.isIntentCatalog(catalog), true);

@@ -247,14 +247,7 @@
       "fs",
       "path"
     ],
-    "scripts/lib/dashboard-create-reopen.js": [
-      "crypto"
-    ],
-    "scripts/lib/dashboard-reconcile.js": [
-      "crypto"
-    ],
     "scripts/lib/dashboard-recovery-workspace.js": [
-      "crypto",
       "fs"
     ],
     "scripts/lib/dataverse-auth.js": [
@@ -1040,31 +1033,6 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/build-writer/pages-create.js": [
-      "fs",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/build-writer/pages.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/build-writer/run-artifacts.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
     "scripts/lib/build-writer/run-feature-state.js": [
       "async_hooks",
       "child_process",
@@ -1082,9 +1050,6 @@
       "os",
       "vm",
       "zlib"
-    ],
-    "scripts/lib/build-writer/run-notes.js": [
-      "async_hooks"
     ],
     "scripts/lib/build-writer/run.js": [
       "async_hooks",
@@ -1221,10 +1186,6 @@
       "fs",
       "os"
     ],
-    "scripts/lib/dashboard-create-reopen.js": [
-      "fs",
-      "os"
-    ],
     "scripts/lib/dashboard-decision-command.js": [
       "fs",
       "os"
@@ -1354,9 +1315,6 @@
       "https",
       "os"
     ],
-    "scripts/lib/form-page-embeds.js": [
-      "fs"
-    ],
     "scripts/lib/genpage-sdk.js": [
       "async_hooks",
       "child_process",
@@ -1450,15 +1408,6 @@
     "scripts/lib/ordinary-view-continuation.js": [
       "fs",
       "os"
-    ],
-    "scripts/lib/ordinary-view-proof.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "vm",
-      "zlib"
     ],
     "scripts/lib/pac-fallback.js": [
       "child_process",
@@ -1977,6 +1926,9 @@
     "scripts/lib/interaction-mode.js": [
       "process.true"
     ],
+    "scripts/lib/lexer-alone.js": [
+      "process.true"
+    ],
     "scripts/lib/maker-sdk.js": [
       "process.true"
     ],
@@ -2070,9 +2022,6 @@
     ],
     "scripts/lib/typescript-compiler.js": [
       "node:fs"
-    ],
-    "scripts/lib/typescript-views.js": [
-      "process.true"
     ],
     "scripts/lib/web-resource-content.js": [
       "node:fs"

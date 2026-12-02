@@ -1,0 +1,31 @@
+{
+  "moves": [
+    [
+      "scripts/lib/views/ordinary-view-proof.js",
+      "engine/features/views/ordinary-view-proof.js"
+    ],
+    [
+      "scripts/lib/views/ordinary-view-continuation.js",
+      "engine/features/views/ordinary-view-continuation.js"
+    ],
+    [
+      "scripts/lib/build-writer/run-artifacts.js",
+      "engine/build/writer/run-artifacts.js"
+    ],
+    [
+      "scripts/lib/writer/binding-groups.js",
+      "engine/build/writer/binding-groups.js"
+    ]
+  ],
+  "splits": {
+    "scripts/lib/ordinary-view-proof.js": [
+      "scripts/lib/views/ordinary-view-proof.js"
+    ],
+    "scripts/lib/ordinary-view-continuation.js": [
+      "scripts/lib/views/ordinary-view-continuation.js"
+    ],
+    "scripts/lib/build-writer/binding-groups.js": [
+      "scripts/lib/writer/binding-groups.js"
+    ]
+  }
+}

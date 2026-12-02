@@ -15,7 +15,9 @@
 //                entity-provision.js provisionDataModel): a plain wait with no cancel, its own clock reading and its own jitter draws — not
 //                clock and entropy, whose sleep is cancellable and whose draws are another stream (scripts/lib/sdk-build.js says why)
 //   leases       { workspaceOf, withBuild, acquirePages, isBuildActive }   the build's locks
-//   pageViews    { guessedPageViews(src, options?) }             engine/ports/page-views.js: what a page's source names as views
+//   pageViews    { guessedPageViews(src, options?) }             engine/ports/page-views.js: what a page's source names as views; its plain
+//                `parser` marker, when a boolean, is kept on what is taken (takeWriterPorts), so the writer's entry can refuse a reader
+//                with no parser before its first request
 //   makerSdk     { load() }                                      the maker SDK module (createMakerSdk, createNodeWorkspaceStorage, SdkError,
 //                …), loaded when load() is CALLED and not before: a build that never asks loads no SDK bundle (creates-port.test.js)
 //   scratch      { make(prefix), remove(dir) }                   a throwaway folder for a run that keeps nothing (the Node host's
@@ -53,11 +55,11 @@
 // (`opts.publicationBarrier`) and the command states' publication observer (`opts.commandStateObserver`). The composition hands them
 // (scripts/lib/sdk-build.js nodeWriterDefaults: lib/publication-barrier.js createPublicationBarrier and lib/command-state-run.js
 // createCommandStatePublicationObserver), and the attempt calls one exactly where it made its own before — so the object is the same
-// and is made at the same moment — and the writer requires neither module. A third, the genpage SDK of a pages part handed none
-// (`opts.genpage`: lib/genpage-sdk.js makeGenpageSdk, called with the part's arguments), is handed the same way and not yet called:
-// the pages part still makes its own, and comes to call this one when it is folded.
+// and is made at the same moment — and the writer requires neither module. Two more are handed the same way and called only where
+// they are used: the genpage SDK of a pages part handed none (`opts.genpage`: lib/genpage-sdk.js makeGenpageSdk, called by the pages
+// phase with the part's arguments) and the ambient route's theme run (lib/app-theme-reads.js ambientThemeRunFor, called by run-notes).
 
-const { takePorts } = require('../support/required-ports.js');
+const { takePorts, PORT_MISSING } = require('../support/required-ports.js');
 const { LEASE_METHODS } = require('./leases.js');
 const { PAGE_VIEWS_METHODS } = require('./page-views.js');
 
@@ -98,7 +100,31 @@ const WRITER_INVOCATION = Object.freeze({
  * @returns {Readonly<object>} what was read: the WriterPorts shape, each method bound to its port; the writer uses only this
  */
 function takeWriterPorts(where, ports) {
-  return takePorts(where, ports, WRITER_PORTS);
+  if (ports === null || (typeof ports !== 'object' && typeof ports !== 'function')) return takePorts(where, ports, WRITER_PORTS);
+  // The page readers' `parser` marker (engine/ports/page-views.js) is a plain value, not a method, so takePorts leaves it behind — and the
+  // writer's entry, handed only what was taken, could not see a reader with no parser before its first request. So the port set is read
+  // through a stand-in that reads each port from the host's set exactly as takePorts would (once, in the same order, a throw counting as
+  // absent), keeping the page readers' object it was answered; its marker is read from that object once, after the take, and kept on the
+  // taken readers only when it is a boolean (a getter that throws, or any other value, is unknown, and nothing is kept). A set taken
+  // before (entry-pair's first take, handed the body) carries it on, so every later take sees the host's marker.
+  let readers;
+  const heads = [...new Set(Object.keys(WRITER_PORTS).map((name) => name.split('.')[0]))];
+  const through = Object.create(null);
+  for (const head of heads) {
+    Object.defineProperty(through, head, {
+      get: head === 'pageViews' ? () => (readers = ports[head]) : () => ports[head],
+      enumerable: true,
+    });
+  }
+  const taken = takePorts(where, through, WRITER_PORTS);
+  let parser;
+  try {
+    parser = readers.parser;
+  } catch {
+    parser = undefined;
+  }
+  if (typeof parser !== 'boolean') return taken;
+  return Object.freeze({ ...taken, pageViews: Object.freeze({ ...taken.pageViews, parser }) });
 }
 
 /**
@@ -114,21 +140,97 @@ function takeWriterInvocation(where, invocation) {
 
 // Each a function that makes a new one: publicationBarrier() → the attempt's publication barrier, commandStateObserver() → the command
 // states' publication observer of an attempt that applies command states, genpageSdk(...args) → the genpage SDK of a pages part, made
-// from the arguments lib/genpage-sdk.js makeGenpageSdk takes.
+// from the arguments lib/genpage-sdk.js makeGenpageSdk takes. themeRun(sdk) answers the ambient route's theme run of that SDK (on Node
+// lib/app-theme-reads.js ambientThemeRunFor: one run per SDK, so a whole-build retry with the same SDK keeps what the theme proved); the
+// engine route asks its lease's theme port instead, and never this.
+// A member is a function (null here) or a group of functions (the list of the methods the writer calls on it, as WRITER_PORTS names a
+// port's), taken as takePorts takes a port: read once, each function bound to what held it, all frozen as handed.
 const WRITER_DEFAULTS = Object.freeze({
   publicationBarrier: null,
   commandStateObserver: null,
   genpageSdk: null,
+  themeRun: null,
 });
 
-/**
- * Take the makers of an attempt's defaults once (the same refusal, naming `publicationBarrier`, `commandStateObserver` or `genpageSdk`).
- * @param {string} where
- * @param {{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object }} defaults
- * @returns {Readonly<{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object }>}
- */
-function takeWriterDefaults(where, defaults) {
-  return takePorts(where, defaults, WRITER_DEFAULTS);
+// The members only some builds use: the page backend's maker (a build whose pages part is handed `opts.genpage`, or runs no pages
+// phase, never calls it) and the theme run (asked only where a declared theme is applied, on the ambient route). A host that hands
+// none still builds what needs none, as it did when the composition handed only the makers it then called. A build that will need one
+// the host did not hand is refused at the writer's entry, before any request (refuseUnhandedDefaults); the member itself refuses,
+// typed as any other (PORT_MISSING, naming it), where it is called — the backstop for a need the entry cannot see from the spec.
+const WRITER_DEFAULTS_WHEN_USED = Object.freeze(['genpageSdk', 'themeRun']);
+
+// What a member handed wrongly is taken as: in its shape, each function throwing the take's refusal, made anew where it is called.
+// `transient: false`: a whole-build retry cannot supply what the host did not hand (engine/transport/retry-policy.js, RETRY.NEVER).
+// The when-used members a taken copy holds in place of what the host did not hand, kept on that copy under this module's own symbol,
+// not enumerable: the copy's keys, a spread of it and a deep comparison stay as they were, and a copy taken again from it
+// (engine/build/entry-pair.js hands the body the pair's copy, which the body takes again) keeps the list although its stand-ins are then
+// the take's bound copies of them. A symbol and not a table by copy: a table filled per build would outlive the build in the module.
+const UNHANDED = Symbol('when-used defaults not handed');
+
+function carriedUnhanded(defaults) {
+  if (defaults === null || (typeof defaults !== 'object' && typeof defaults !== 'function')) return [];
+  try {
+    const carried = defaults[UNHANDED];
+    return Array.isArray(carried) ? [...carried] : [];
+  } catch {
+    return [];
+  }
 }
 
-module.exports = { WRITER_PORTS, WRITER_INVOCATION, WRITER_DEFAULTS, takeWriterPorts, takeWriterInvocation, takeWriterDefaults };
+function portMissing(message, ports) {
+  return Object.assign(new TypeError(message), { code: PORT_MISSING, ports: Object.freeze([...ports]), transient: false });
+}
+
+function refusedWhenUsed(refusal, shape) {
+  const refuse = () => {
+    throw portMissing(refusal.message, refusal.ports);
+  };
+  return shape === null ? refuse : Object.freeze(Object.fromEntries(shape.map((method) => [method, refuse])));
+}
+
+/**
+ * Take the makers of an attempt's defaults once: every member read once, in WRITER_DEFAULTS order. One every build calls missing is
+ * refused at once (the same refusal, naming `publicationBarrier` or `commandStateObserver`); one only some builds use
+ * (WRITER_DEFAULTS_WHEN_USED) is refused when it is called.
+ * @param {string} where
+ * @param {{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk?: (...args) => object, themeRun?: (sdk) => object }} defaults
+ * @returns {Readonly<{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object, themeRun: (sdk) => object }>}
+ */
+function takeWriterDefaults(where, defaults) {
+  const taken = {};
+  const missing = [];
+  const unhanded = carriedUnhanded(defaults);
+  for (const [name, shape] of Object.entries(WRITER_DEFAULTS)) {
+    try {
+      Object.assign(taken, takePorts(where, defaults, { [name]: shape }));
+    } catch (error) {
+      if (!error || error.code !== PORT_MISSING) throw error;
+      if (WRITER_DEFAULTS_WHEN_USED.includes(name)) {
+        taken[name] = refusedWhenUsed(error, shape);
+        if (!unhanded.includes(name)) unhanded.push(name);
+      }
+      else missing.push(...error.ports);
+    }
+  }
+  if (missing.length > 0) throw Object.assign(new TypeError(`${where}: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+  if (unhanded.length > 0) Object.defineProperty(taken, UNHANDED, { value: Object.freeze(unhanded) });
+  return Object.freeze(taken);
+}
+
+/**
+ * Refuse, before the build sends anything, a build that will call a when-used member its host did not hand: `willCall(name)` answers
+ * whether the build will call that member (lib/build-writer/entry.js, from the spec, the options and the route). It is asked only of a
+ * member the host did not hand, so a host that handed them all (the command line) has nothing of its spec or options read here. The
+ * refusal is the one the member would throw where it is called (PORT_MISSING, naming each such member in WRITER_DEFAULTS order, never
+ * retried).
+ * @param {string} where
+ * @param {object} taken - what takeWriterDefaults answered
+ * @param {(name: string) => boolean} willCall
+ */
+function refuseUnhandedDefaults(where, taken, willCall) {
+  const unhanded = carriedUnhanded(taken);
+  const names = Object.keys(WRITER_DEFAULTS).filter((name) => unhanded.includes(name) && willCall(name));
+  if (names.length > 0) throw portMissing(`${where}: the host must supply ${names.join(', ')}`, names);
+}
+
+module.exports = { WRITER_PORTS, WRITER_INVOCATION, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults };

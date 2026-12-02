@@ -95,8 +95,9 @@ jobs:
         runs-on: ${{ matrix.os }}
         # On a hosted runner, which has few cores, the whole suite takes about 40 minutes on Linux, 50 on macOS and an hour on
         # Windows: one job a cell was cancelled at this limit half way through. So each system / Node version cell runs it in
-        # four parts side by side (`shard` below; run-tests.js --shard deals the sorted file list round-robin, so the four parts
-        # of a cell together run every file exactly once), each about a quarter of that. A test that hangs (a child process
+        # four parts side by side (`shard` below; run-tests.js --shard deals the files by the seconds each took in CI, recorded in
+        # scripts/tests/helpers/test-durations.json, so the four parts of a cell take about as long and together run every file
+        # exactly once), each about a quarter of that. A test that hangs (a child process
         # waiting on stdin, say) would otherwise hold the job for the six-hour default.
         timeout-minutes: 30
         # Defense-in-depth: opt this CI job out of telemetry transmission so a test

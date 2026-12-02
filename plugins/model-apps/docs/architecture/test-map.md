@@ -11,20 +11,20 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-510 stamped files; 488 older files carry no stamp yet.
+535 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 93 | 22 | 8 | 8 | 15 | 146 |
-| cli | 7 | 13 | 1 | 0 | 0 | 21 |
+| build | 104 | 27 | 8 | 9 | 16 | 164 |
+| cli | 3 | 12 | 4 | 1 | 0 | 20 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
-| engine-core | 47 | 10 | 3 | 1 | 7 | 68 |
-| features | 26 | 3 | 0 | 6 | 2 | 37 |
-| gates | 15 | 0 | 1 | 1 | 9 | 26 |
+| engine-core | 47 | 10 | 4 | 1 | 7 | 69 |
+| features | 28 | 5 | 0 | 7 | 2 | 42 |
+| gates | 15 | 1 | 1 | 1 | 9 | 27 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
 | hosts | 51 | 2 | 6 | 3 | 12 | 74 |
-| support | 19 | 4 | 2 | 0 | 3 | 28 |
+| support | 20 | 4 | 2 | 0 | 3 | 29 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
 
 ## By area
@@ -82,6 +82,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/keep-primary.test.js`
     - `scripts/tests/app-header-bare.test.js`
     - `scripts/tests/app-spec-contract-purity.test.js`
+    - `scripts/tests/artifact-writer-ports.test.js`
+    - `scripts/tests/binding-groups-bare-v8.test.js`
     - `scripts/tests/build-create-drivers-sets.test.js`
     - `scripts/tests/build-create-drivers.test.js`
     - `scripts/tests/build-family-projection.test.js`
@@ -100,13 +102,22 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/engine-answer.test.js`
     - `scripts/tests/final-outcome-veto-decisions.test.js`
     - `scripts/tests/final-outcome-veto.test.js`
+    - `scripts/tests/form-page-embeds-bare.test.js`
     - `scripts/tests/old-workspaces.test.js`
+    - `scripts/tests/pages-create-bare.test.js`
+    - `scripts/tests/pages-parserless-entry.test.js`
+    - `scripts/tests/pages-phase-bare-v8.test.js`
+    - `scripts/tests/pages-reader-boundary.test.js`
     - `scripts/tests/reach-cli-guards.test.js`
+    - `scripts/tests/run-notes-bare-v8.test.js`
     - `scripts/tests/sdk-build-entry.test.js`
     - `scripts/tests/stable-create-ack-facet.test.js`
     - `scripts/tests/stable-create-lane.test.js`
     - `scripts/tests/stable-create-runner.test.js`
     - `scripts/tests/typed-outcomes-home.test.js`
+    - `scripts/tests/view-continuation-bare-v8.test.js`
+    - `scripts/tests/writer-defaults-group.test.js`
+    - `scripts/tests/writer-defaults-reach.test.js`
     - `scripts/tests/writer-host-ports.test.js`
     - `scripts/tests/writer-invocation-latches.test.js`
     - `scripts/tests/writer-leaf-waits.test.js`
@@ -138,6 +149,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-command-order.test.js`
     - `scripts/tests/build-phase-table.test.js`
     - `scripts/tests/build-step-decisions.test.js`
+    - `scripts/tests/pages-backend-lifetime.test.js`
 - root
   - behaviour
     - `engine/tests/build-host-scenarios.test.js`
@@ -217,10 +229,15 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/create-gaps-golden.test.js`
     - `scripts/tests/create-request-body-golden.test.js`
     - `scripts/tests/creates-catalog-golden.test.js`
+    - `scripts/tests/dashboard-fold-golden.test.js`
+    - `scripts/tests/form-page-embeds-decisions-golden.test.js`
     - `scripts/tests/managed-feature-contract-golden.test.js`
+    - `scripts/tests/pages-create-decisions-golden.test.js`
     - `scripts/tests/push-outcome-golden.test.js`
     - `scripts/tests/route-oracle-build.test.js`
     - `scripts/tests/route-oracle-plan.test.js`
+    - `scripts/tests/stable-publication-golden.test.js`
+    - `scripts/tests/view-continuation-golden.test.js`
     - `scripts/tests/writer-leaves-golden.test.js`
   - guard
     - `scripts/tests/route-oracle-dashboard-sends.test.js`
@@ -228,17 +245,14 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 ### cli
 
 - unit
-  - behaviour
-    - `scripts/tests/data-fix-op-hosted.test.js`
-    - `scripts/tests/sample-data-memory.test.js`
-    - `scripts/tests/sample-data-op-hosted.test.js`
+  - guard
+    - `scripts/tests/lazy-functions.test.js`
 - root
   - guard
     - `scripts/tests/cli-goldens-host-tools.test.js`
 - entry
   - behaviour
     - `scripts/tests/dashboard-decision-cli.test.js`
-    - `scripts/tests/data-fix-memory.test.js`
     - `scripts/tests/engine-dispatcher.test.js`
     - `scripts/tests/page-write-pin-preload.test.js`
   - golden
@@ -247,13 +261,17 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/cli-goldens-env-writes-apps.test.js`
     - `scripts/tests/cli-goldens-env-writes-pages.test.js`
     - `scripts/tests/cli-goldens-page-files.test.js`
-    - `scripts/tests/data-fix-entry-pins.test.js`
     - `scripts/tests/engine-cli-parity.test.js`
     - `scripts/tests/page-write-scripts-pinned.test.js`
     - `scripts/tests/read-scripts-pinned.test.js`
     - `scripts/tests/reads-exports-pinned.test.js`
     - `scripts/tests/reads-pinned.test.js`
     - `scripts/tests/write-scripts-pinned.test.js`
+  - guard
+    - `scripts/tests/entry-export-shapes.test.js`
+    - `scripts/tests/entry-help-lazy.test.js`
+  - pin
+    - `scripts/tests/entry-effect-order.test.js`
 - recorded
   - golden
     - `scripts/tests/engine-facade-goldens.test.js`
@@ -344,6 +362,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/zip-read-corpus.test.js`
   - guard
     - `engine/tests/port-types.test.js`
+    - `scripts/tests/engine-lazy-operations.test.js`
     - `scripts/tests/result-registries.test.js`
     - `scripts/tests/sdk-codes-real-bundle.test.js`
   - pin
@@ -407,16 +426,22 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/configuration-sdk-writes-lock.test.js`
     - `scripts/tests/dashboard-plain-today-lock.test.js`
     - `scripts/tests/dashboard-route-lock.test.js`
+    - `scripts/tests/process-flow-hand-ins.test.js`
     - `scripts/tests/workflow-engine-locks.test.js`
 - entry
   - behaviour
+    - `scripts/tests/dashboard-body-refusal.test.js`
     - `scripts/tests/dashboard-lost-create-recovery.test.js`
+    - `scripts/tests/dashboard-old-path-lookups.test.js`
     - `scripts/tests/dashboard-refused-create.test.js`
+  - golden
+    - `scripts/tests/dashboard-settle-sends.test.js`
 - recorded
   - golden
     - `engine/tests/command-state-checked-text-golden.test.js`
     - `engine/tests/command-state-run-golden.test.js`
     - `engine/tests/command-state-transport-golden.test.js`
+    - `scripts/tests/form-layout-reconcile-golden.test.js`
 
 ### gates
 
@@ -443,6 +468,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/gate-replay.test.js`
   - guard
     - `scripts/tests/read-only-surface.test.js`
+- recorded
+  - golden
+    - `scripts/tests/workflow-settlement-golden.test.js`
 
 ### genpage
 
@@ -555,6 +583,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/support-memory-storage.test.js`
     - `engine/tests/support-time.test.js`
     - `engine/tests/teardown.test.js`
+    - `scripts/tests/nested-test-run.test.js`
     - `scripts/tests/pid-helpers.test.js`
     - `scripts/tests/posix-cells.test.js`
     - `scripts/tests/record-ungated-sdk-trace.test.js`
@@ -640,6 +669,7 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
   - `scripts/tests/hold-route-locks.test.js`
   - `scripts/tests/push-consumers-differential.test.js`
   - `scripts/tests/standalone-command-setup.test.js`
+  - `scripts/tests/theme-run-default.test.js`
   - `scripts/tests/token-helper-lifetime.test.js`
   - `scripts/tests/ungated-token-hook.test.js`
   - `scripts/tests/verify-theme-root.test.js`

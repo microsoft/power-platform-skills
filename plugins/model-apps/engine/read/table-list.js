@@ -7,8 +7,7 @@
 // table). `options` is `{ customOnly: true }` for --type custom (the SDK's own option, the platform's IsCustomEntity flag) and
 // absent otherwise. scripts/list-tables.js says what each flag means to the planner; this module is that script's logic, unchanged.
 
-const TABLE_TYPES = ['custom', 'standard', 'all'];
-const TYPE_CHOICES = 'custom, standard or all';
+const { TABLE_TYPES, TYPE_CHOICES } = require('../contract/table-types.js');
 
 /**
  * The terms of a --search value: its comma-separated pieces, trimmed, with the empty ones dropped and a term given twice (in any letter case)

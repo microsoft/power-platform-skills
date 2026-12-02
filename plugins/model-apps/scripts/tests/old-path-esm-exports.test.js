@@ -14,6 +14,8 @@ const RELEASED = {
   'scripts/lib/data-fix-runner.js': ['DataFixRunnerError', 'MAX_ROWS', 'OPERATIONS_DIR', 'OPERATION_SUCCESS', 'applyApprovedPlan', 'approvePlan', 'canonical', 'checkRequest', 'planDataFix', 'readIdentity', 'resumeRemaining', 'revertApplied'],
   'scripts/lib/translation-labels.js': ['CAPTION_COLUMN', 'LABELS_SHEET', 'WORKBOOK_ENTRY', 'isTranslationExport', 'parseTranslationWorkbook', 'readTranslationLabels', 'settleCaption'],
   'scripts/lib/push-preview.js': ['DISCLAIMER', 'PREVIEW_TYPES', 'preparePushPreview', 'previewItemsFromPlan', 'previewPreparedArtifacts', 'runPushPreview', 'summarizePreview', 'validatePreviewItems'],
+  'scripts/lib/ordinary-view-continuation.js': ['PREFIX', 'amendRecord', 'assertClear', 'forBuild', 'holdsDraftFile', 'readRecord'],
+  'scripts/lib/build-writer/binding-groups.js': ['openBuildBindingGroups', 'protectedConfigurationInPlay'],
   'scripts/lib/managed-feature-contract.js': ['CREATION_RECORD_UNSETTLED', 'LAYER_READER_MISSING', 'PUBLICATION_REFUSED', 'PUBLICATION_SETTLE_DELAYS_MS', 'PUBLICATION_UNCONFIRMED', 'PUBLICATION_UNVERIFIED',
     'WORKFLOW_EDIT_REFUSED', 'WORKFLOW_EFFECT_FULFILLED', 'attemptProvenUnsent', 'confirmUncertainPublication', 'createAnswered', 'createAttemptSendObserver', 'dataverseErrorCode',
     'editSwitchRequired', 'existingRowDispatches', 'notStartedAnswer', 'publishAnswerProvesPublication', 'publishManagedScope', 'receiptOwns', 'receiptRefused', 'rowsCreatedByAttempt',
@@ -23,6 +25,25 @@ const RELEASED = {
   // them); the binding now writes all fifteen out, so an importer finds those three and the rest.
   'scripts/lib/workflow-effect-context.js': ['MISMATCH', 'WORKFLOW_STATES', 'apiPath', 'batchParts', 'classifyWorkflowRequest', 'createRunWorkflowEffectGate', 'createWorkflowEffectGate',
     'currentWorkflowContext', 'currentWorkflowEffect', 'headerValue', 'parseBatch', 'requestBodySha256', 'runWithWorkflowEffect', 'withWorkflowEffectView', 'workflowEffectFacets'],
+  'scripts/lib/dashboard-create-reopen.js': ['provenRefusedCreate', 'rateLimitedWords', 'reopenedDraft'],
+  'scripts/lib/dashboard-recovery-workspace.js': ['boundCoordinator', 'boundRunner', 'createWiring', 'declaredScope', 'permitFacet', 'publisherOf', 'readRetainedCopy', 'requestRetainedDigest',
+    'requireRetainedPresent', 'retainedAdoption', 'runnerOf', 'unknownWrite', 'unknownWriteMessage', 'unknownWriteStop', 'unsentCopyMessage', 'withDashboardWorkspaceScope'],
+  'scripts/lib/dashboard-reconcile.js': ['KIND', 'OWNED_PARAMS', 'PROOF_SCHEMA', 'TILE_KIND', 'canonicalDeclaration', 'committedDeclaration', 'committedProjectionInput', 'dashboardKey',
+    'isDeclaredDashboard', 'layoutOf', 'liveTile', 'preservationMatches', 'projectDashboard', 'publishDeclaredDashboard', 'seedInPlace', 'settleDeclaredDashboard', 'validateDeclaredDashboard'],
+  'scripts/lib/dashboard-plain-publication.js': ['classifyCreateAnswer', 'consumeOrdinaryClaim', 'openPlainDashboardPublication', 'readSavedSystemForm', 'recoverRecordedDashboard'],
+  'scripts/lib/form-layout-reconcile.js': ['FAMILY', 'PROOF_SCHEMA', 'declaredHostsOf', 'declaredLayoutOf', 'declaredOptions', 'declaredSlotRows', 'formCatalogIntent', 'formLayoutKey',
+    'formProjection', 'hydrateDeclaredForm', 'isDeclaredForm', 'packDeclaredLayout', 'planDeclaredFormLayout', 'projectFormComposite', 'proveFormComposite', 'publishDeclaredFormTable',
+    'reconcileDeclaredForm', 'verifyDeclaredForm'],
+  'scripts/lib/workflow-drive.js': ['ACTIVE', 'COMPLETION_TOO_LARGE', 'DRAFT', 'HASH_BOUND', 'NAME_BOUND', 'STATE_BODY', 'activationDraftAt', 'answeredRefusal',
+    'bindWorkflowPort', 'causeChain', 'coded', 'completionBytesFor', 'completionWithin', 'createCopyGuard', 'createWorkflowDriver', 'isTypedFinal', 'leavesOutcomeOpen',
+    'workflowLifecycleRunner', 'workflowPortBound'],
+  'scripts/lib/rule-settlement.js': ['EDIT_REFUSED_REMEDY', 'PROOF_SCHEMA', 'compileRuleIntent', 'editsOf', 'isAvailabilityRefusal', 'isDeclaredRule', 'projectRule',
+    'ruleKey', 'ruleShapeErrors', 'settleDeclaredRule', 'validateDeclaredRule', 'wholeBodyErrors'],
+  'scripts/lib/bpf-settlement.js': ['EDIT_REFUSED_REMEDY', 'PROOF_SCHEMA', 'bpfKey', 'editsOf', 'isDeclaredBpf', 'projectBpf', 'settleDeclaredBpf', 'structureErrors',
+    'validateDeclaredBpf', 'wholeBodyErrors'],
+  'scripts/lib/managed-scope-publisher.js': ['createManagedTablePublisher'],
+  'scripts/lib/view-publication-recovery.js': ['visit'],
+  'scripts/lib/creates-stable-build.js': ['PROOF_SCHEMA', 'SHIPPED_KINDS', 'createStableCreates', 'stableIntents', 'stableViewIdentityFor'],
 };
 
 for (const [file, names] of Object.entries(RELEASED)) {
@@ -30,5 +51,42 @@ for (const [file, names] of Object.entries(RELEASED)) {
     const namespace = await import(pathToFileURL(path.join(__dirname, '..', '..', file)).href);
     assert.deepEqual(Object.keys(namespace).filter((k) => k !== 'default' && k !== 'module.exports').sort(), names);
     assert.deepEqual(Object.keys(require(path.join(__dirname, '..', '..', file))).sort(), names);
+  });
+}
+
+// What each export of an old path IS, read by the same script from the released module: its typeof and, for a function,
+// `length/kind/name`, the kind `new` where Reflect.construct accepts it as a constructor (an ordinary function) and `call` where it
+// does not (an arrow, a method or an async function). A caller that constructs, reads `.length` or `.name` finds what it found.
+const SHAPES = {
+  'scripts/lib/workflow-drive.js': {
+    ACTIVE: 'string', COMPLETION_TOO_LARGE: 'string', DRAFT: 'string', HASH_BOUND: 'string', NAME_BOUND: 'string', STATE_BODY: 'object',
+    activationDraftAt: '3/call/activationDraftAt', answeredRefusal: '1/new/answeredRefusal', bindWorkflowPort: '1/new/bindWorkflowPort',
+    causeChain: '1/new/causeChain', coded: '2/new/coded', completionBytesFor: '1/new/completionBytesFor', completionWithin: '4/new/completionWithin',
+    createCopyGuard: '1/new/createCopyGuard', createWorkflowDriver: '1/new/createWorkflowDriver', isTypedFinal: '1/call/isTypedFinal',
+    leavesOutcomeOpen: '1/new/leavesOutcomeOpen', workflowLifecycleRunner: '1/new/workflowLifecycleRunner', workflowPortBound: '1/new/workflowPortBound',
+  },
+  'scripts/lib/rule-settlement.js': {
+    EDIT_REFUSED_REMEDY: 'string', PROOF_SCHEMA: 'string', compileRuleIntent: '1/new/compileRuleIntent', editsOf: '2/new/editsOf',
+    isAvailabilityRefusal: '1/new/isAvailabilityRefusal', isDeclaredRule: '1/new/isDeclaredRule', projectRule: '1/new/projectRule', ruleKey: '1/new/ruleKey',
+    ruleShapeErrors: '1/new/ruleShapeErrors', settleDeclaredRule: '1/call/settleDeclaredRule', validateDeclaredRule: '2/new/validateDeclaredRule',
+    wholeBodyErrors: '2/new/wholeBodyErrors',
+  },
+  'scripts/lib/bpf-settlement.js': {
+    EDIT_REFUSED_REMEDY: 'string', PROOF_SCHEMA: 'string', bpfKey: '1/call/bpfKey', editsOf: '2/new/editsOf', isDeclaredBpf: '1/call/isDeclaredBpf',
+    projectBpf: '1/new/projectBpf', settleDeclaredBpf: '1/call/settleDeclaredBpf', structureErrors: '2/new/structureErrors',
+    validateDeclaredBpf: '1/new/validateDeclaredBpf', wholeBodyErrors: '2/new/wholeBodyErrors',
+  },
+};
+const shapeOf = (v) => {
+  if (typeof v !== 'function') return typeof v;
+  let constructible = true;
+  try { Reflect.construct(String, [], v); } catch { constructible = false; }
+  return `${v.length}/${constructible ? 'new' : 'call'}/${v.name}`;
+};
+
+for (const [file, shapes] of Object.entries(SHAPES)) {
+  test(`every export of ${file} is the kind of value, of the length and name, it was before the move`, () => {
+    const mod = require(path.join(__dirname, '..', '..', file));
+    assert.deepEqual(Object.fromEntries(Object.keys(mod).sort().map((k) => [k, shapeOf(mod[k])])), shapes);
   });
 }

@@ -7,7 +7,8 @@
 // CAPABILITY_UNAVAILABLE naming the port before any read. A failed readiness read is the thrown error, which the dispatcher reports as
 // OPERATION_FAILED, kept whole under full diagnostics (the command line rethrows it, so its output is the script's own).
 const { R } = require('../contract/result-schema.js');
-const { FEATURE_META, readAiPreflight } = require('../features/app/ai-preflight.js');
+const { FEATURE_META } = require('../contract/ai-feature-meta.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { readAiPreflight } = lazyFunctions(() => require('../features/app/ai-preflight.js'));
 
 module.exports = {
   id: 'ai.preflight',

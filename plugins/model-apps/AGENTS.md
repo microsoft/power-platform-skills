@@ -3180,7 +3180,8 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   (`web-resource-clear-not-authorized`); the adoption approval is not consent to it. Unlike the kinds above, a declared web resource that does not settle stops the
   build at once (`managedStop`, never retried); its solution membership is added before its binding is
   recorded.
-- **Form layout** (`forms[].reconcile: "declared"`, `lib/form-layout-reconcile.js`, enabled by
+- **Form layout** (`forms[].reconcile: "declared"`, `engine/features/forms/form-layout-reconcile.js`, handed the
+  managed feature contract by its Node binding `lib/form-layout-reconcile.js`; enabled by
   `DECLARED_FEATURES.forms` in `contract/declared-features.js`): the order, section and spans of declared
   fields, the declared tabs and sections, a stated section width, stated `readOnly` / `hidden` (an
   explicit `false` clears), and a missing timeline, sub-grid, quick view or handler. Every control the spec
@@ -4655,7 +4656,7 @@ What the skills ran through `pac model genpage` — the listing, the download, t
 - **The pages lease.** `add-to-app` and `remove-from-app` write an app's navigation the way a build's pages phase does, so they hold the same pages lease (`lib/standalone-page-lease.js`) for the whole edit, in `<app folder>/.maker-workspace` — `--app-dir <folder>`, default the current folder — and the app's build lease with it (taken first, as a build takes them), because a build's views and charts phases, which can leave managed debt the edit must see, run outside its pages lease. While a build of the app, or another edit of it from that folder, holds either lease, the command refuses with `build-locked` or `pages-locked` (exit 1, `outcome: "nothing"`) instead of interleaving its writes, and a build started during the edit is refused at once with `build-locked`: wait for the other run to finish and run again, and pass `--app-dir` when the command is not run from the build's folder. The edit takes the lease before it reads or writes anything, so its refusal wrote nothing; a full build takes the lease only at its pages phase, so a build halted `pages-locked` wrote no page but its earlier phases may already have saved theirs (the next build reconciles them). The lease costs one read (the app's unique name, which names the lock; an app not found, or a read of the name that fails, → `GENPAGE_APP_LEASE_UNRESOLVED`, `outcome: "nothing"`, nothing written). It is a single-machine advisory lock, not a compare-and-swap on the service: an edit from another folder or machine is not serialised with it.
 - **`prepare-compiler-refresh`** is only for a page the maker NAMES whose loops over a Map, a Set or a string misbehave after it was built by an older version — the SDK keeps a page's compiled output while its source is unchanged, so re-uploading the same source compiles nothing. It reads the page once, checks that `--file` holds what the page holds (and, with `--expected-base-sha256`, that the page still holds the source the review was made against), appends one comment line (`// model-apps compiler refresh: iterator-v1`, `lib/compiler-refresh.js`), checks the source parses before and after, and prints the diff, the proposed source and both hashes; `--output-file` writes the proposed source (never over `--file`, which is a usage error). It writes nothing to the environment. Show the maker the one-line diff, get approval, then upload the proposed source the ordinary way (`genpage-upload.js`, which takes the pages lease when given `--app-id`). Nothing picks pages for a refresh — no output proves which compiler made a page — so never run it in bulk. Refusals (exit 1, `outcome: "nothing"`): `COMPILER_REFRESH_SOURCE_UNREADABLE`, `COMPILER_REFRESH_BASE_MISMATCH` (download and review again), `COMPILER_REFRESH_PARSE_FAILED`, `COMPILER_REFRESH_MARKER_UNPROVEN` (the source already carries the line and the CLI has no receipt that proves the page was compiled from it — make a new reviewed source revision instead).
 - **Preparing a page without deploying it** is a library call, not a verb: `lib/prepare-genpage.js` `prepareGenpage({ source, name?, config?, bindings?, navigation?, runtimeTypes? }, { typescript? })` hashes and checks a page exactly as create and update do, with the caller's compiler when one is given (`engine/features/pages/typescript-provider.js`; the build passes `deps.typescript` through). Every `genpage.js` verb talks to an environment (`--env`), so a verb with none is not added.
-- **Generative pages on forms** (`pages[].placement: "form"`, `forms[].genPages`; `lib/form-page-embeds.js`) embed a page in a Main form — for a page that only makes sense next to one record (a case summary on the Case form). The embed step runs in the pages phase after the pages exist; a run with the forms phase but not the pages phase is refused (`form-page-embeds-incomplete`, preflight), and the dry run says so. A form-placed page is verified through the form that embeds it (`verify-spec`), not the navigation. **Limits in this release:** an embed is matched to the one an earlier build made through the build's managed-binding store, and `build-model-app.js` has none yet — so the CLI build fails closed: it builds everything else, then halts `form-page-embeds-incomplete` naming each key (`managed-bindings-unavailable`) and is never reported as done. Offer the maker a navigation page instead. A download does not read embeds back (`forms[].genPages` and `placement: "form"` must be re-authored), and teardown refuses to delete a page a form still embeds.
+- **Generative pages on forms** (`pages[].placement: "form"`, `forms[].genPages`; `features/app/form-page-embeds.js`) embed a page in a Main form — for a page that only makes sense next to one record (a case summary on the Case form). The embed step runs in the pages phase after the pages exist; a run with the forms phase but not the pages phase is refused (`form-page-embeds-incomplete`, preflight), and the dry run says so. A form-placed page is verified through the form that embeds it (`verify-spec`), not the navigation. **Limits in this release:** an embed is matched to the one an earlier build made through the build's managed-binding store, and `build-model-app.js` has none yet — so the CLI build fails closed: it builds everything else, then halts `form-page-embeds-incomplete` naming each key (`managed-bindings-unavailable`) and is never reported as done. Offer the maker a navigation page instead. A download does not read embeds back (`forms[].genPages` and `placement: "form"` must be re-authored), and teardown refuses to delete a page a form still embeds.
 - **The documents** run these commands, and `pac-replaced-docs.test.js` holds every command one gives for `genpage.js` to this table (the script's own `VERBS`: the commands and their flags) and the text around it to what the script does: the edit flow lists and downloads with `list` and `download` (the folder's files, no `page.js`, no byte order mark or line break added, `replaced` and `removed`, a `prompt.txt` only for a page that has a prompt), the type generator is `types`, and the three verbs that change an app or delete a page are offered where a document used to send the maker to Maker — an uncertain create (`add-to-app`, `delete`), the build's `pages-shared-across-apps` halt (`remove-from-app`) and its unproven-page halt (`add-to-app`, `delete`) — each with the instruction to ask the user first, since `delete` deletes nothing until it is run again with `--allow-destructive` and an unattended run never does. The build's and the upload's own messages print the command ready to run (`node scripts/genpage.js remove-from-app --env … --app-id … --page-id …` with the other app's id from the scan, `add-to-app`, `delete … --allow-destructive`) where they used to say "in Maker".
 
 ## Feature Flags
@@ -5954,6 +5955,16 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   **CI runs this command in four parts per cell (`--shard=<n>/4`)** (`.github/workflows/model-apps-script-tests.yml`) on any PR into `main`
   touching `plugins/model-apps/**`, `evals/model-apps/**`, `shared/telemetry/**`, `shared/skills/**` or the
   workflow itself, across ubuntu × windows × macos and Node 20 × 22.
+  The parts are dealt by the seconds each test file took in CI, recorded in
+  `scripts/tests/helpers/test-durations.json` (`helpers/test-shard.js`): heaviest first, each file to the
+  lightest part, and each part starts its heaviest files first, so the four take about as long. A new
+  file weighs the record's median. A malformed record (not an object of test file → seconds, 0 or more)
+  stops the launcher before any test starts, and no part may come out empty.
+  **Refresh the record** when `run-tests.test.js` says it is due: over 5% of the test files unrecorded or
+  over 5% of its names gone, one file predicted over 15 minutes, or the slowest part predicted over 20 on the
+  slowest cell (Windows, Node 20). Download the job logs of one CI run of every part of every cell and run
+  `node scripts/tests/helpers/test-durations-refresh.js <log>...` from `plugins/model-apps`, newest logs
+  first; `--check` prints each part's predicted minutes. Commit the rewritten file as it comes out.
   Keep `POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"` on any new job that could run a
   telemetry-emitting hook or script.
 - **The build has one route, held by its recordings.** An apply (a build or a data-stage apply) runs on the engine
@@ -7219,7 +7230,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   a record it cannot write and read back stops with "Do not rerun or reset this workspace"), and the maker's next build reads
   that one path before a name hit or a mint: an unchanged definition and kept draft are sent once more through the SDK's prepared
   push at the same id (absent: created; there: its 412 and exact judge); a clean synced copy at that id is instead confirmed by
-  reads alone (`lib/ordinary-view-proof.js`: the SDK's create judge over a private in-memory draft, never a write), and anything
+  reads alone (`engine/features/views/ordinary-view-proof.js`: the SDK's create judge over a private in-memory draft, never a write), and anything
   else stops with the id. The record then turns `proved` (a confirmation it cannot save stops, and the next build checks the id
   by reads); a later build retires it only on a name hit at that id or two genuine "Does Not Exist" answers (saved, unpublished-inclusive, and
   published layers), then takes the fresh-create path. `--clear-workspace` clears past `proved` silently and keeps a workspace that
@@ -7523,7 +7534,7 @@ in `docs/architecture/guardrails.md`, "Folding the writer into the engine"; how 
 
 Line 1 of every test file names what it covers: `'use strict'; // @test area=<area> layer=<layer> kind=<kind>`.
 `scripts/tests/test-stamps.test.js` fails on a new file without one, or with a label outside these lists
-(`scripts/lib/test-stamp.js` holds them and the one parser, which the runner's selection below reads too); older files sit on the shrink-only
+(`scripts/tests/helpers/test-stamp.js` holds them and the one parser, which the runner's selection below reads too); older files sit on the shrink-only
 `scripts/tests/architecture-baselines/unstamped-tests.json` until they are stamped. That list may name only files on
 the frozen `unstamped-tests-origin.json` (its digest is pinned in the helper), so swapping a stamped older file for a
 new unstamped one fails even though the count stays the same. The stamps are mapped in
@@ -7552,7 +7563,7 @@ node scripts/run-tests.js --kind pin --shard=1/2                  # --shard deal
 node scripts/run-tests.js --area teardown --list                  # print the files it would run (stdout), run nothing
 ```
 
-The run (`scripts/lib/test-select.js`) prints how many stamped files it selected and how many unstamped files it did not
+The run (`scripts/tests/helpers/test-select.js`) prints how many stamped files it selected and how many unstamped files it did not
 consider: an unstamped (or wrongly stamped) file is never selected, so an area's selection misses its older tests. It refuses
 an unknown label (listing the valid ones), a selection that matches nothing, `--with-sdk`, and a stray word (`--area build
 gates` — the labels of one option are a comma list), each with exit code 2, and

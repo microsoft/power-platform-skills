@@ -33,4 +33,104 @@ const OPERATIONS = Object.freeze([
   require('./solution-add-page.js'),
   require('./dataverse-request.js'),
 ]);
-module.exports = { OPERATIONS };
+// What each operation needs only to run (the requires its file makes inside a function), loaded by registry.js loadImplementation
+// before the operation's first run.
+const IMPLEMENTATIONS = Object.freeze({
+  'spec.validate': () => {},
+  'spec.lint': () => {
+    require('../features/app/lint-report.js');
+  },
+  'spec.render': () => {
+    require('../features/app/preview.js');
+    require('../features/forms/preview.js');
+    require('../features/app/spec-doc.js');
+    require('../features/app/design-gaps.js');
+  },
+  'app.plan': () => {},
+  'app.verify': () => {},
+  'app.read': () => {
+    require('../read/navigation-language.js');
+    require('../read/app-identity.js');
+    require('../read/genpage-view.js');
+    require('../read/model-app.js');
+    require('../read/page-tree.js');
+    require('../read/omissions-report.js');
+    require('../contract/managed-restore-report.js');
+  },
+  'app.teardown.plan': () => {
+    require('../contract/field-security-notes.js');
+    require('../teardown/page-readers.js');
+    require('../teardown/preview.js');
+    require('../teardown/run-guard.js');
+  },
+  'app.teardown': () => {
+    require('../contract/field-security-notes.js');
+    require('../features/app/op-diff.js');
+    require('../teardown/apply.js');
+    require('../teardown/apply-end.js');
+    require('../teardown/lines.js');
+  },
+  'data.plan': () => {
+    require('../build/sample-rows.js');
+  },
+  'data.add': () => {
+    require('../features/tables/entity-provision.js');
+    require('../build/writer/sample-data.js');
+    require('../build/sample-rows.js');
+  },
+  'data.fix': () => {
+    require('../data/fix-runner.js');
+  },
+  'solution.provision': () => {
+    require('../features/solution/provision.js');
+  },
+  'app.list': () => {
+    require('../features/app/app-list.js');
+  },
+  'ai.preflight': () => {
+    require('../features/app/ai-preflight.js');
+  },
+  'page.sharedCheck': () => {
+    require('../features/app/page-shared-check.js');
+  },
+  'page.baseCheck': () => {
+    require('../features/pages/base-check.js');
+  },
+  'table.lookupMetadata': () => {},
+  'app.commandStates': () => {
+    require('../features/commands/command-state-transport.js');
+    require('../features/commands/command-list.js');
+  },
+  'connector.describe': () => {
+    require('../features/app/connector-request.js');
+  },
+  'connection.list': () => {
+    require('../features/app/connection-list.js');
+  },
+  'customApi.list': () => {
+    require('../read/custom-apis.js');
+  },
+  'language.list': () => {
+    require('../support/lcid-cultures.js');
+  },
+  'table.list': () => {
+    require('../read/table-list.js');
+  },
+  'solution.inspect': () => {
+    require('../read/solution-inventory.js');
+  },
+  'spec.writeDoc': () => {
+    require('../features/app/preview.js');
+    require('../features/forms/preview.js');
+    require('../features/app/spec-doc.js');
+    require('../features/app/design-gaps.js');
+  },
+  'promotion.plan': () => {
+    require('../read/promotion-plan.js');
+  },
+  'solution.addPage': () => {
+    require('../features/pages/solution.js');
+  },
+  'dataverse.request': () => {},
+});
+module.exports = { OPERATIONS, IMPLEMENTATIONS };

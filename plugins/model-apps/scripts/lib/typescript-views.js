@@ -9,10 +9,10 @@
 // The tests that hold the LEXER to its own rules — what it reads for certain, what it reports as a guess, and what a guess costs a page when nothing else can
 // settle it — read pages with the lexer alone: they turn the parser off for their process (`setParserCheck(false)`), or for a script they run, with
 // MODEL_APPS_LEXER_ALONE=1 in its environment. Everything else runs with it on. Off, the gates only refuse more: the lexer's guesses stand, as they did.
-// `process` is read through typeof: this module is on the injected preparation path (prepare-genpage.js), which may run where there is no Node process object.
+// The variable is sampled by lexer-alone.js, once per process, when it first loads.
 const { createPageViews, readAnotherWay } = require('../../engine/features/pages/typescript-views.js');
 
-let parserCheck = !(typeof process !== 'undefined' && process.env && process.env.MODEL_APPS_LEXER_ALONE === '1');
+let parserCheck = !require('./lexer-alone.js').LEXER_ALONE;
 function setParserCheck(enabled) {
   parserCheck = Boolean(enabled);
 }

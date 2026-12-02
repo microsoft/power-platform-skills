@@ -9,7 +9,7 @@
 // (OPERATION_FAILED, kept whole under full diagnostics, so the command line prints the reader's own code and words) — never a shorter
 // candidate list.
 const { R } = require('../contract/result-schema.js');
-const { TABLE_LOGICAL_NAME } = require('../features/tables/lookup-tables.js');
+const { TABLE_LOGICAL_NAME } = require('../contract/operation-inputs.js');
 
 module.exports = {
   id: 'table.lookupMetadata',

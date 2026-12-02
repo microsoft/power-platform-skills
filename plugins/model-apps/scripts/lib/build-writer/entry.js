@@ -3,7 +3,7 @@
 // Moved from lib/sdk-build.js unchanged.
 
 // The build lease an apply holds is the lease port's (engine/ports/leases.js; on the local route lib/app-operation-lease.js).
-const { takeWriterPorts, takeWriterInvocation, takeWriterDefaults } = require('../../../engine/ports/writer.js');
+const { takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults } = require('../../../engine/ports/writer.js');
 const { assertConfigurationCreatesClear } = require('../configuration-create-guard.js');
 const { PHASES } = require('../../../engine/support/stages.js');
 // Required for its place in the load order only: the build has always loaded the publication barrier here, before the command states,
@@ -25,10 +25,11 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // Its ports and its invocation's latches first, before the spec or an option is read: a host that composed the writer without one is
   // refused by name, with nothing read, sent or written, and the attempt keeps only what was taken here (engine/ports/writer.js): it is
   // `run.ports` and `callInputs.ports` for the whole attempt, and the host's own objects are never read again.
-  const ports = takeWriterPorts('runSdkBuild', givenPorts);
+  let ports = takeWriterPorts('runSdkBuild', givenPorts);
   const invocation = takeWriterInvocation('runSdkBuild', givenInvocation);
-  // The makers of the attempt's publication barrier and command states' observer when its options hand none (engine/ports/writer.js
-  // WRITER_DEFAULTS): the composition's, called where the attempt made its own before, so each is the same object made at the same moment.
+  // The makers of what the attempt uses when its options hand none (engine/ports/writer.js WRITER_DEFAULTS): its publication barrier, the
+  // command states' observer, the pages part's page backend and the ambient route's theme run — the composition's, called where the
+  // attempt made its own before, so each is the same object made at the same moment. The last two a host may leave out (below).
   const defaults = takeWriterDefaults('runSdkBuild', givenDefaults);
   // On the engine route the body reads and sends only through what the lease hands it, so it refuses before anything is read: a command
   // rows' reader of the caller's own (the root puts the lease's client in `commandStateClient`; today's route still takes one, tests inject
@@ -43,6 +44,26 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // choice or any request, so a direct caller gets the same refusal as the CLI and a bad value is never read as absent.
   const commandStateSpecError = commandStateSpecHalt(spec);
   if (commandStateSpecError) throw commandStateSpecError;
+  // A composition that handed no page backend maker or no theme run (engine/ports/writer.js WRITER_DEFAULTS_WHEN_USED), for a build that
+  // will call it, is refused here, typed as the member refuses (PORT_MISSING, never retried), before the lease and before any request —
+  // not in the step that calls it, after the solution, the tables and the app were written. What the build will call is read from the
+  // spec and the options as the steps read them: the pages phase makes a backend for declared pages unless `opts.genpage` hands one
+  // (lib/build-writer/steps.js pagesStep), and the app step asks the theme run for a declared theme on the ambient route only (the engine
+  // route asks its lease's theme port; engine/build/writer/run-notes.js). A dry run calls neither. An existing app whose spec dropped
+  // every page still has its backend made, which the spec cannot show: there the member's own refusal, where it is called, stands.
+  // Asked only of a member the host did not hand: the command line hands them all, so nothing more of its spec or options is read.
+  const declares = (read) => { try { return Boolean(read()); } catch { return false; } };
+  const willCall = {
+    genpageSdk: () => may('pages') && !opts.genpage && declares(() => (spec.pages || []).length),
+    themeRun: () => ops === undefined && may('app-shell') && declares(() => spec.app && spec.app.theme !== undefined),
+  };
+  refuseUnhandedDefaults('runSdkBuild', defaults, (name) => willCall[name]());
+  // A host whose page readers say they have no parser (engine/ports/page-views.js `parser` false), with a page the pages phase cannot read
+  // without one: refused here, typed as the phase refuses it (pages-parser-unavailable), before the lease and before any request — not
+  // after earlier phases have sent and written. Loaded only for such a host, so the command line (whose reader has its parser) loads
+  // nothing it did not load before, in the order it did. Such a host's attempt runs on what the check answers: its ports, with each page
+  // source answering the bytes that were checked (a source saved again after this read is not the one built).
+  if (ports.pageViews.parser === false && may('pages')) ports = require('../../../engine/build/writer/pages-create.js').refuseParserlessBuild(ports, spec, opts, opts.phases || PHASES);
   if (!opts.apply) return runSdkBuildAttempt(spec, opts, undefined, ops, bound, ports, invocation, defaults);
   return ports.leases.withBuild({ workspaceDir: ports.leases.workspaceOf(opts), appUniqueName: appUniqueName(spec), buildLease: opts.buildLease, warn: opts.warn }, (buildLease) => {
     // #807: the configuration create receipt guard at the engine's own entry, under the lease and before the attempt sends anything, so a
@@ -89,7 +110,7 @@ async function runSdkBuildAttempt(spec, opts, buildLease, ops, bound, ports, inv
     owed.carriedIn += 1;
   }
   try {
-    return await runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation);
+    return await runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation, defaults);
   } catch (err) {
     // A step's failure had its debts settled by the driver (driveBuildSteps) once that step's promise settled, and keeps them; a failure
     // outside the steps (the prologue, the preflights, what runs after the last step) is settled here.

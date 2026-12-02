@@ -14,8 +14,6 @@
   "constants": [
     "scripts/host/ambient-context.js",
     "scripts/host/engine-build-deps.js",
-    "scripts/lib/changed-only-flow.js",
-    "scripts/lib/managed-bindings.js",
     "scripts/lib/retry-policy.js",
     "scripts/lib/sdk-http-client.js"
   ]

@@ -15,7 +15,9 @@
 //   reasons     per profile, why a cell is what it is (engine/policy.js says which cells need one).
 //
 // Generated (never edit by hand; `--write` rewrites them, `--check` exits 1 when one is stale):
-//   engine/operations/index.js             the registered operations' requires, in catalogue order (registry.js loads it);
+//   engine/operations/index.js             the registered operations' requires, in catalogue order (registry.js loads it), and
+//                                          per operation the requires its file makes inside a function, which load on its first
+//                                          run (implementationRequires, below);
 //   engine/contract/request-operations.js  REQUEST_OPERATIONS and POLICY_ONLY_OPERATIONS (request-policy.js re-exports them);
 //   engine/profiles/<profile>.json         its `operations` rows and the operations' and variants' `reasons`; every other part of
 //                                          the profile (features, rules, limits, the other reasons, the key order) is kept as is.
@@ -93,14 +95,61 @@ function readCatalog(root = PLUGIN_ROOT) {
   return entries.sort((a, b) => a.order - b.order);
 }
 
-function renderIndex(catalog) {
+// What each registered operation needs only to RUN: the relative requires its file makes inside a function (a lazy binding such as
+// `const lintReport = (...args) => require('../features/app/lint-report.js').lintReport(...args);`, or a require in `run`), in
+// source order, each once. A require at the top level of the file is what its descriptor needs, and the registry loads it with the
+// descriptor. Read with the plugin's vendored TypeScript parser, so a require in a string, a comment or a template is not one.
+//   { 'spec.lint': ['../features/app/lint-report.js'], 'spec.validate': [], … }
+function implementationRequires(root = PLUGIN_ROOT, catalog = readCatalog(root)) {
+  const { loadVendoredTypeScript } = require(path.join(PLUGIN_ROOT, 'scripts', 'lib', 'typescript-compiler.js'));
+  const ts = loadVendoredTypeScript();
+  const out = {};
+  for (const e of catalog.filter((c) => c.module)) {
+    const file = rel(root, 'operations', e.module);
+    const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+    const specs = [];
+    (function visit(node, inFunction) {
+      if (inFunction && ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'require'
+        && node.arguments.length === 1 && ts.isStringLiteral(node.arguments[0])) {
+        const spec = node.arguments[0].text;
+        // The index lists only literal relative specifiers, so nothing outside the plugin's engine can be written into it.
+        if (!/^\.\.?\/[\w./-]+\.js$/.test(spec)) throw new Error(`engine/operations/${e.module}: a lazy require of '${spec}' is not a relative .js file`);
+        if (!specs.includes(spec)) specs.push(spec);
+      }
+      ts.forEachChild(node, (child) => visit(child, inFunction || ts.isFunctionLike(node)));
+    })(source, false);
+    out[e.id] = specs;
+  }
+  // An operation that uses another operation's file (spec.writeDoc renders through spec-render.js renderDoc) may reach that file's
+  // lazy requires in its run, so its implementation includes the other's.
+  for (const e of catalog.filter((c) => c.module)) {
+    const text = fs.readFileSync(rel(root, 'operations', e.module), 'utf8');
+    for (const other of catalog.filter((c) => c.module && c !== e)) {
+      if (!text.includes(`require('./${other.module}')`)) continue;
+      for (const spec of out[other.id]) if (!out[e.id].includes(spec)) out[e.id].push(spec);
+    }
+  }
+  return out;
+}
+
+function renderIndex(catalog, implementations = {}) {
   return [
     ...HEADER('the operations the engine runs, in catalogue order.'),
     // One `module.exports = { … }`: the only export form the engine-crossings scan allows a file in engine/operations.
     'const OPERATIONS = Object.freeze([',
     ...catalog.filter((e) => e.module).map((e) => `  require('./${e.module}'),`),
     ']);',
-    'module.exports = { OPERATIONS };',
+    // The descriptors above load with the registry; what each operation needs only to run loads on its first run
+    // (registry.js loadImplementation), so a process that runs one operation does not load (and hold) every operation's code.
+    "// What each operation needs only to run (the requires its file makes inside a function), loaded by registry.js loadImplementation",
+    '// before the operation\'s first run.',
+    'const IMPLEMENTATIONS = Object.freeze({',
+    ...catalog.filter((e) => e.module).map((e) => {
+      const specs = implementations[e.id] || [];
+      return specs.length === 0 ? `  '${e.id}': () => {},` : [`  '${e.id}': () => {`, ...specs.map((s) => `    require('${s}');`), '  },'].join('\n');
+    }),
+    '});',
+    'module.exports = { OPERATIONS, IMPLEMENTATIONS };',
     '',
   ].join('\n');
 }
@@ -148,7 +197,7 @@ function renderProfile(catalog, profile, text) {
 function generated(root = PLUGIN_ROOT) {
   const catalog = readCatalog(root);
   return [
-    { file: rel(root, 'operations', 'index.js'), text: renderIndex(catalog) },
+    { file: rel(root, 'operations', 'index.js'), text: renderIndex(catalog, implementationRequires(root, catalog)) },
     { file: rel(root, 'contract', 'request-operations.js'), text: renderRequestOperations(catalog) },
     ...PROFILES.map((p) => {
       const file = rel(root, 'profiles', `${p}.json`);
@@ -176,7 +225,7 @@ function write(root = PLUGIN_ROOT) {
   return changed;
 }
 
-module.exports = { readCatalog, renderIndex, renderRequestOperations, renderProfile, generated, stale, write };
+module.exports = { readCatalog, implementationRequires, renderIndex, renderRequestOperations, renderProfile, generated, stale, write };
 
 if (require.main === module) {
   if (process.argv[2] === '--write') {

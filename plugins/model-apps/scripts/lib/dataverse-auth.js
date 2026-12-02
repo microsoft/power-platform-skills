@@ -5,8 +5,9 @@
 // All operation scripts (provision-entities.js, provision-solution.js, etc.) import from this module.
 
 // Shared with the App Spec + CLI so the provisioned-language probe and the validator cannot disagree
-// about what counts as an LCID. app-spec.js does not require this module, so there is no cycle.
-const { normalizeLanguageCode } = require('./app-spec.js');
+// about what counts as an LCID. app-spec.js does not require this module, so there is no cycle. Required at the call: app-spec.js
+// and the contract it loads are some 35 modules, and a script's `--help` and argument refusals, which load this module, never use it.
+const { normalizeLanguageCode } = require('../../engine/support/lazy-functions.js').lazyFunctions(() => require('./app-spec.js'));
 const { nearestName } = require('../../engine/contract/nearest-name.js');
 const { execFileAsync, runSync, endCall } = require('./process-runner.js');
 const { azTimeoutMs, azTimeoutAdvice, cliFailureKind } = require('./cli-failure.js');
@@ -21,7 +22,7 @@ const { mayResend } = require('../../engine/transport/answer-evidence.js');
 
 // The environment origin and the Web API URL checks (lib/dataverse-origin.js): every token below is requested only for such an origin, and every request URL is built with them.
 const { dataverseOrigin, requireDataverseOrigin, webApiUrl } = require('./dataverse-origin.js');
-const { ORG_LANGUAGE_QUERY, orgLanguageCode } = require('../../engine/read/navigation-language.js');
+const navigationLanguage = () => require('../../engine/read/navigation-language.js'); // loaded at the first organization-language read
 
 /**
  * Gets an Azure CLI access token for the given Dataverse environment URL.
@@ -685,7 +686,7 @@ function readOrgLanguageCode(envUrl, request = dataverseRequest, failed) {
   // response, so an error envelope would otherwise read as "no rows": a language the organization lacks (orgLanguageCode).
   // Not `async`: it hands on orgLanguageCode's own promise, so the read settles on the promise turn it did before it moved to
   // engine/read (an `async` wrapper returning a promise adds turns, which reorders a run's concurrent reads).
-  return orgLanguageCode(() => request(envUrl, 'GET', ORG_LANGUAGE_QUERY), failed && { failed });
+  const { ORG_LANGUAGE_QUERY, orgLanguageCode } = navigationLanguage(); return orgLanguageCode(() => request(envUrl, 'GET', ORG_LANGUAGE_QUERY), failed && { failed });
 }
 
 /**
