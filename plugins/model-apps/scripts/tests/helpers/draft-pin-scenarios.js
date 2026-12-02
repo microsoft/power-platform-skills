@@ -28,7 +28,7 @@ const PIN_STORE = Object.freeze({ snapshot: () => ({ envelope: { attempts: [{ fa
 const bodyText = (b) => (b === undefined || b === null ? '' : Buffer.isBuffer(b) ? b.toString('utf8') : typeof b === 'string' ? b : JSON.stringify(b));
 
 // The workspace (the maker SDK's listArtifacts / diffArtifact of a local draft), one barrier, one client over its gate, and
-// the stable creates' port: `create(fn)` runs fn in one create's pin scope (port.run), `materialise(id, name)` writes the
+// the stable creates' port: `create(fn)` runs fn in one create's pin scope (port.runScoped), `materialise(id, name)` writes the
 // local draft { id, name } and tells the port it was made.
 function world({ createStableCreates, createPublicationBarrier }) {
   const trace = [];
@@ -45,13 +45,19 @@ function world({ createStableCreates, createPublicationBarrier }) {
   };
   const client = createAzHttpClient(ORG, { getToken: () => 'test-token', sleep: async () => {}, random: () => 0, now: () => 0, request: barrier.gateRequest(socket) });
   const stable = createStableCreates({ spec: {}, sdk, store: PIN_STORE, barrier, basePort: { run: (request, execute) => execute() } });
+  // A create runs scoped (port.runScoped): its own `materialised` is handed to its work, so `materialise` pins through the
+  // create running now (`current`); outside one it asks the port itself, which ties the draft to no create.
+  let current = null;
   const materialise = (id, name) => {
     const artifact = { id, name };
     drafts.set(id, { kind: 'view', artifact });
-    return outcome(stable.port.materialised({ kind: 'view', id, artifact }));
+    return outcome((current || stable.port).materialised({ kind: 'view', id, artifact }));
   };
   const push = (id, name) => outcome(client.post(`${API}/savedqueries`, { name, savedqueryid: id }));
-  const create = (fn) => stable.port.run({ kind: 'view', key: 'any' }, fn);
+  const create = (fn) => stable.port.runScoped({ kind: 'view', key: 'any' }, async (ids, own) => {
+    current = own;
+    try { return await fn(); } finally { current = null; }
+  });
   return { trace, materialise, push, create };
 }
 

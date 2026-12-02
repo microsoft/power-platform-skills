@@ -106,7 +106,7 @@ const view = (R, client, facets) => R.scope.scopedClient(client, facets);
 const throwing = (R, handle, before) => R.gates.runScoped(handle, async () => { await before(); throw Object.assign(new Error('boom'), { code: 'BOOM' }); });
 
 // The gates that still take a store from the ambient carrier; each one that reads only what it is handed leaves this list.
-const STILL_AMBIENT = new Set(['app-theme-reads', 'configuration-transport', 'creates-stable-build', 'managed-create-transport', 'publication-barrier']);
+const STILL_AMBIENT = new Set(['app-theme-reads', 'configuration-transport', 'managed-create-transport', 'publication-barrier']);
 test('no gate of the seven reaches node:async_hooks itself, and only the listed ones still take a store from the ambient carrier', () => {
   for (const m of ['app-theme-reads', 'configuration-transport', 'creates-stable-build', 'managed-create-transport', 'managed-feature-contract', 'publication-barrier', 'workflow-effect-context']) {
     const source = fs.readFileSync(LIB(m), 'utf8');
@@ -395,9 +395,9 @@ each('publication send permit: each run publishes under its own permit only; one
 
 // ---- stable create runs --------------------------------------------------------------------------------------------------
 // creates-stable-build.js's per-create pin scope is read by the reconcilers' callbacks (materialised, push), never by a
-// transport. `port.run` carries it ambient (the command line); `port.runScoped` hands it to `execute` as the create's own
-// `{ materialised, push }`. Its closure derives a namespace id with SHA-1 over bytes as it loads, so the bare realm is handed
-// Buffer and a hash port (helpers/bare-lib.js `host`); it still has no async context.
+// transport. `port.runScoped` hands it to `execute` as the create's own `{ materialised, push }` (the command line); `port.run`,
+// which carried it ambient, keeps its export and refuses RUN_SCOPE_MISSING. Its closure derives a namespace id with SHA-1 over
+// bytes as it loads, so the bare realm is handed Buffer and a hash port (helpers/bare-lib.js `host`); it still has no async context.
 const V = { A: 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', B: 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2' };
 function stableWorld(realm) {
   const extra = [LIB('create-request-body'), LIB('publication-barrier')];
@@ -427,7 +427,7 @@ function stableWorld(realm) {
   return { stable, draft, push, socket, gated };
 }
 
-each('stable create runs: each create pins in its own scope through runScoped, the explicit scope wins over an ambient one, and a create that throws ends its pins', async (realm) => {
+each('stable create runs: each create pins in its own scope through runScoped, a create that throws ends its pins, and the ambient run is refused before its create runs', async (realm) => {
   const w = stableWorld(realm);
   const out = [];
   const create = (who) => (steps) => w.stable.port.runScoped({ kind: 'view', key: who }, (ids, own) => steps(async (k) => {
@@ -451,18 +451,13 @@ each('stable create runs: each create pins in its own scope through runScoped, t
   assert.equal(await settled(kept.materialised({ kind: 'view', id: V.A, artifact: w.draft(V.A, 'Late') })), 'create-local-draft-changed');
   assert.equal(await w.push(V.A, 'After again'), 204, 'the refused late materialise left no pin');
 
-  if (realm === 'bare') {
-    assert.equal(await settled(w.stable.port.run({ kind: 'view', key: 'A' }, async () => {})), 'RUN_SCOPE_MISSING');
-    return;
-  }
-  // Inside the ambient create A, create B's explicit scope decides B's pin: B's end releases it while A is still open.
-  const seen = [];
-  await w.stable.port.run({ kind: 'view', key: 'A' }, async () => {
-    await w.stable.port.materialised({ kind: 'view', id: V.A, artifact: w.draft(V.A, 'Ambient A') });
-    await w.stable.port.runScoped({ kind: 'view', key: 'B' }, (ids, own) => own.materialised({ kind: 'view', id: V.B, artifact: w.draft(V.B, 'Scoped B') }));
-    seen.push(await w.push(V.B, 'Other B'), await w.push(V.A, 'Other A'));
-  });
-  assert.deepEqual(seen, [204, 409]);
+  // `port.run` has no scope to carry on either realm: refused before its create runs, nothing pinned or sent. A draft
+  // materialised outside every create is tied to none, as it was outside an ambient one.
+  const sent = w.socket.length;
+  let ran = 0;
+  assert.equal(await settled(w.stable.port.run({ kind: 'view', key: 'A' }, async () => { ran += 1; })), 'RUN_SCOPE_MISSING');
+  assert.equal(await settled(w.stable.port.materialised({ kind: 'view', id: V.A, artifact: w.draft(V.A, 'Outside') })), 'create-local-draft-changed');
+  assert.deepEqual([ran, w.socket.length, await w.push(V.A, 'Unpinned')], [0, sent, 204]);
 });
 
 // The build hands the stable port's scoped run to the view and chart reconcilers (engine/build/writer/run-form-retirement.js stableCtx), and the

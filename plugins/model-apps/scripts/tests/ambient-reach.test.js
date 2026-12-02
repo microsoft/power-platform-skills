@@ -78,8 +78,8 @@ const READ_DRIVER_REACH = {
 // The command lines this file drives over the strict lifecycle org.
 const COMMAND_LINE_REACH = {
   // A gated build of stable creates (views and charts declared, createIdentity "stable-v1"): each create runs scoped, its pin
-  // scope handed to the view and chart reconcilers' create (creates-stable-build.js runScoped), so no create run store is entered
-  // or read; the publication permit rides on each publish
+  // scope handed to the view and chart reconcilers' create (creates-stable-build.js runScoped): the create run has no
+  // store; the publication permit rides on each publish
   // request (publishManagedScope hands its publish a scoped view), so the barrier only reads its store, empty, at each send.
   'app.build gated, stable creates': row({ P: 'e' }),
   'app.download --include-managed': row(),
@@ -111,14 +111,14 @@ const RETRIED_WRITES_REACH = {
   'publish under a send permit, service protection 429': row({ P: 'EAX' }),
 };
 
-// Store instances per drive process. The module-level stores are made once per process; the create run (R) is made per
-// stable build, so its count follows what the drive ran (the dashboard receipt has no store: its push is handed a view). The op driver's build
+// Store instances per drive process. The module-level stores are made once per process (the create run, the dashboard receipt and
+// the workflow effect have no store: each create's pin scope, each receipted push and each effect is handed a view or a scope). The op driver's build
 // applies on the engine host, which makes no managed feature contract (its plan runs on the plan host, host/build-plan-host.js, which
 // makes none either) and reads the app's theme through the theme read store (T) once.
 const INSTANCES = {
   op: { C: 1, M: 1, P: 1, T: 1 },
   read: { C: 1, M: 1, P: 1 },
-  'command-line': { C: 1, M: 1, P: 1, R: 1 },
+  'command-line': { C: 1, M: 1, P: 1 },
   'stale-create': { M: 1 },
   'retried-writes': { P: 1 },
 };
@@ -138,7 +138,6 @@ const UNKNOWN = [
   { id: 'theme', path: 'a build or a verify of a spec that declares an app theme (lib/app-theme-reads.js through engine/features/app/app-theme.js): it enters no theme store now (ambientThemeReads.open hands each theme operation a theme read view), so only the read each request of the guarded client makes', stores: 'T', evidence: 'none', settle: 'a gated build and a verify of a theme spec over helpers/app-theme-server.js, under the census' },
   { id: 'teardown-managed-debt', path: 'a teardown that finds managed debt left by a build (lib/managed-standalone-fence.js withholding a publish)', stores: 'P', evidence: 'none', settle: 'the command line teardown over a workspace whose binding store holds an unconfirmed publish, under the census' },
   { id: 'gated-build-retry', path: 'a whole gated build whose writes are retried (5xx or a service-protection 429 on a gated build client); the client-and-gate rows of the retried-writes drive pin the screen per send', stores: 'C, M, P', evidence: 'none', settle: 'a gated build whose org answers 503 to the first send of each write, under the census, counting screens per logical call' },
-  { id: 'two-live-entries', path: 'two entries of one store alive at once in an operation (declared views and charts reconciled side by side)', stores: 'R', evidence: 'none', settle: 'a gated build that reconciles a view and a chart concurrently, under the census (concurrent count per cell)' },
 ];
 
 // ---- Drives (run in a child, under the census) ----------------------------------------------------------------------
@@ -533,7 +532,7 @@ function defineTests() {
   });
 
   test('every path no drive reaches stays listed as unknown — no evidence, never unreachable — with what would settle it', () => {
-    assert.deepEqual(UNKNOWN.map((u) => u.id), ['page-fence', 'data-stage-standalone', 'theme', 'teardown-managed-debt', 'gated-build-retry', 'two-live-entries']);
+    assert.deepEqual(UNKNOWN.map((u) => u.id), ['page-fence', 'data-stage-standalone', 'theme', 'teardown-managed-debt', 'gated-build-retry']);
     const driven = new Set([OP_DRIVER_REACH, READ_DRIVER_REACH, COMMAND_LINE_REACH, STALE_CREATE_REACH, RETRIED_WRITES_REACH].flatMap(Object.keys));
     for (const entry of UNKNOWN) {
       assert.deepEqual(Object.keys(entry), ['id', 'path', 'stores', 'evidence', 'settle']);
