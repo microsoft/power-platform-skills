@@ -129,7 +129,37 @@ function holderOf(store) {
     }
     return members;
   };
-  return Object.freeze({ [HELD]: take });
+  // Once a build has taken the members they are kept, so nothing is left to ask.
+  return Object.freeze({ [HELD]: take, [PLAIN]: () => members !== undefined || plainlyComplete(store) });
+}
+
+// Does the store hold every member as a plain function (a data property of it or of its prototypes)? Read by property descriptor, so
+// no getter runs and nothing is called: a store that answers yes cannot be refused, and the writer's entry need not ask whether the
+// build uses it (which reads the spec and the options) — the first opener that uses it takes the members there. A getter, a missing
+// member, or a store whose descriptors cannot be read answers no.
+const PLAIN = Symbol('every member a plain function, read without a getter');
+function plainlyComplete(store) {
+  try {
+    return MANAGED_BINDINGS_STORE_METHODS.every((name) => {
+      for (let at = store; at !== null; at = Object.getPrototypeOf(at)) {
+        const own = Object.getOwnPropertyDescriptor(at, name);
+        if (own) return 'value' in own && typeof own.value === 'function';
+      }
+      return false;
+    });
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether the store's members need no asking (plainlyComplete, or a holder that already took them): reads no getter, calls nothing.
+ * @param {object} store - the store as handed, or its holder
+ * @returns {boolean}
+ */
+function storeAsksNothing(store) {
+  if (!present(store)) return false;
+  return isHolder(store) ? store[PLAIN]() : plainlyComplete(store);
 }
 
 /**
@@ -143,4 +173,4 @@ function takeStoreMembers(where, store) {
   return isHolder(store) ? store[HELD](where) : membersOf(where, store);
 }
 
-module.exports = { MANAGED_BINDINGS_STORE_METHODS, takePortsWithStore, takeStoreMembers };
+module.exports = { MANAGED_BINDINGS_STORE_METHODS, takePortsWithStore, takeStoreMembers, storeAsksNothing };

@@ -4,7 +4,7 @@
 
 // The build lease an apply holds is the lease port's (engine/ports/leases.js; on the local route lib/app-operation-lease.js).
 const { takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults } = require('../../ports/writer.js');
-const { takeStoreMembers } = require('../../ports/managed-bindings-store.js');
+const { takeStoreMembers, storeAsksNothing } = require('../../ports/managed-bindings-store.js');
 const { PHASES } = require('../../support/stages.js');
 const { commandStateSpecHalt } = require('../../features/commands/command-state-run.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
@@ -113,9 +113,10 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // mayStore, as the defaults' check asks it): a store that lacks one is refused typed (PORT_MISSING), before the lease and any request.
   // Every other build reads none of them, as before the store had thirteen: a getter's side effect does not run, and nothing is kept
   // from a build that did not use the store, so a dry run before an apply on the same sealed pair leaves that apply's take to the apply.
-  // The openers take the members themselves (before they read anything) should a store be opened after all. The command line's store
-  // has them all.
-  if (opts.apply && !opts.bindingGroups && mayStore()) takeStoreMembers('runSdkBuild', ports.stores.managedBindings);
+  // Asked first, by property descriptor and running no getter (storeAsksNothing): a store whose thirteen members are plain functions
+  // cannot be refused, so nothing more of the spec or the options is read for it (the command line's store, whose spec is never
+  // wrapped) — the openers take its members themselves, before they read anything, when the build opens it.
+  if (!storeAsksNothing(ports.stores.managedBindings) && opts.apply && !opts.bindingGroups && mayStore()) takeStoreMembers('runSdkBuild', ports.stores.managedBindings);
   if (checked.size > 0) spec = view;
   // A host whose page readers say they have no parser (engine/ports/page-views.js `parser` false), with a page the pages phase cannot read
   // without one: refused here, typed as the phase refuses it (pages-parser-unavailable), before the lease and before any request — not
