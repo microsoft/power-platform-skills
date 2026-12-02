@@ -1834,7 +1834,7 @@ async function main() {
     process.exit(1);
   }
   const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
-  let spec = migrateAppSpec(readJsonArg('@' + specPath));
+  const spec = migrateAppSpec(readJsonArg('@' + specPath));
   const workspaceDir = flags.workspace || path.join(path.dirname(specPath), '.maker-workspace');
   const decided = await require('./lib/dashboard-decision-command.js').recordDashboardDecision(argv, { apply: flags.apply === true, workspaceDir, env, appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution && spec.solution.uniqueName, warn: (m) => process.stderr.write(`⚠ ${m}\n`) }); if (decided) return emitResult(decided.ok, decided.ok ? { ok: true, message: decided.message } : new Error(`✗ ${decided.message}`)); // a dashboard key: record it, then stop
   const authorization = authorizationKeys(argv, spec);
@@ -1957,7 +1957,7 @@ async function main() {
   // --acknowledge-quarantined-configuration: the raw quarantine ids, validated against the workspace inside runBuildCommand (under the
   // lease) and never saved: an acknowledgment is good for this invocation only.
   const acknowledgeQuarantined = typeof flags['acknowledge-quarantined-configuration'] === 'string' ? flags['acknowledge-quarantined-configuration'] : undefined;
-  let command = { env, spec, languageCode, changedOnly, workspaceDir, ...(acknowledgeQuarantined !== undefined ? { acknowledgeQuarantined } : {}) };
+  const command = { env, spec, languageCode, changedOnly, workspaceDir, ...(acknowledgeQuarantined !== undefined ? { acknowledgeQuarantined } : {}) };
   // skill_completed telemetry, for an APPLY only: a dry run changes nothing in the environment. Set before the run so a halt thrown out of
   // it (main().catch) is reported too; reportCompletion awaits at most a short WhoAmI and never throws.
   if (opts.apply) {
@@ -1967,14 +1967,14 @@ async function main() {
       tally: createStepTally(),
     };
   }
-  // A dry run is admitted by the engine's `app.plan`, whose implementation is still runBuildCommand (its port). Either way runBuildCommand picks the build host (engine/build/host-select.js): an apply runs on the engine's; a dry run or a --preview-push on the plan host. A dry run lets go of its spec once the engine has its own copy (host/engine-node-core.js): an await would keep it alive.
-  const planning = opts.apply ? null : planThroughEngine(command, opts);
-  if (planning) spec = command = null;
-  const outcome = planning ? await planning
-    : await withAppBuildLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: (m) => process.stderr.write(`⚠ ${m}\n`) },
-      (buildLease) => runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally }));
-  await reportCompletion(completionRun, { ok: outcome.ok, payload: outcome.payload });
-  emitResult(outcome.ok, outcome.payload);
+  // A dry run is admitted by the engine's `app.plan`, whose implementation is still runBuildCommand (its port). Either way runBuildCommand picks the build host (engine/build/host-select.js): an apply runs on the engine's; a dry run or a --preview-push on the plan host. A dry run hands back its plan's promise rather than awaiting it here, so this frame, and the spec it holds, is let go once the engine has its own copy (host/engine-node-core.js).
+  if (!opts.apply) return planThroughEngine(command, opts).then(finishBuild);
+  return finishBuild(await withAppBuildLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: (m) => process.stderr.write(`⚠ ${m}\n`) }, (buildLease) => runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally })));
+}
+
+// The end of main(), for an apply and a dry run alike: skill_completed for an apply (completionRun), then the result.
+async function finishBuild(outcome) {
+  await reportCompletion(completionRun, { ok: outcome.ok, payload: outcome.payload }); emitResult(outcome.ok, outcome.payload);
 }
 
 // The apply this process is running, for skill_completed telemetry; null for a dry run or before an apply starts.

@@ -130,7 +130,7 @@ async function main() {
     return usageError(`could not read spec ${specArg}: ${err.message}`);
   }
 
-  const linting = createNodeEngine({ env: process.env, files: { appSourceFileErrors } }).run({ op: 'spec.lint',
+  const linting = createNodeEngine({ env: process.env, files: { appSourceFileErrors }, startAfterCall: true }).run({ op: 'spec.lint',
     input: { spec: rawSpec, profile: flags.profile, appDir: path.dirname(path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg)) } });
   rawSpec = null; // the engine has its own copy once run() returns (host/engine-node-core.js); an await would keep this one alive
   const envelope = await linting;
