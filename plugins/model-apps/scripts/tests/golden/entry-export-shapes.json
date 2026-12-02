@@ -24,7 +24,8 @@
         "constructible": false,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "ai-preflight.js": {
     "exports": {
@@ -42,7 +43,8 @@
         "constructible": true,
         "reexported": true
       }
-    }
+    },
+    "envAtLoad": []
   },
   "apps.js": {
     "exports": {
@@ -77,7 +79,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "build-model-app.js": {
     "exports": {
@@ -200,7 +203,10 @@
         "constructible": false,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": [
+      "MODEL_APPS_LEXER_ALONE"
+    ]
   },
   "capture-fixture.js": {
     "exports": {
@@ -248,7 +254,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "check-auth.js": {
     "exports": {
@@ -259,7 +266,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "check-griffel-styles.js": {
     "exports": {
@@ -270,7 +278,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "check-page-files.js": {
     "exports": {
@@ -281,7 +290,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "check-version.js": {
     "exports": {
@@ -313,7 +323,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "configuration-recovery.js": {
     "exports": {
@@ -338,7 +349,8 @@
         "constructible": false,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "connector.js": {
     "exports": {
@@ -391,7 +403,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "create-connection-reference.js": {
     "exports": {
@@ -409,7 +422,8 @@
         "constructible": false,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "data-fix.js": {
     "exports": {
@@ -420,7 +434,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "download-model-app.js": {
     "exports": {
@@ -718,7 +733,10 @@
         "constructible": true,
         "reexported": true
       }
-    }
+    },
+    "envAtLoad": [
+      "MODEL_APPS_LEXER_ALONE"
+    ]
   },
   "generate-page-manifest.js": {
     "exports": {
@@ -770,7 +788,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "genpage-base.js": {
     "exports": {
@@ -781,7 +800,8 @@
         "constructible": false,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "genpage-plan-provenance.js": {
     "exports": {
@@ -813,7 +833,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "genpage-shared-check.js": {
     "exports": {
@@ -855,7 +876,8 @@
         "constructible": true,
         "reexported": true
       }
-    }
+    },
+    "envAtLoad": []
   },
   "genpage-upload.js": {
     "exports": {
@@ -887,7 +909,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "genpage-worker-output.js": {
     "exports": {
@@ -915,7 +938,10 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": [
+      "MODEL_APPS_LEXER_ALONE"
+    ]
   },
   "genpage.js": {
     "exports": {
@@ -943,7 +969,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "get-lookup-metadata.js": {
     "exports": {
@@ -961,7 +988,8 @@
         "constructible": true,
         "reexported": true
       }
-    }
+    },
+    "envAtLoad": []
   },
   "launch-playwright-mcp.js": {
     "exports": {
@@ -979,7 +1007,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "lint-app-spec.js": {
     "exports": {
@@ -990,7 +1019,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "list-command-states.js": {
     "exports": {
@@ -1001,7 +1031,8 @@
         "constructible": false,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "list-connections.js": {
     "exports": {
@@ -1110,7 +1141,8 @@
         "constructible": false,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "list-custom-apis.js": {
     "exports": {
@@ -1155,7 +1187,8 @@
         "constructible": true,
         "reexported": true
       }
-    }
+    },
+    "envAtLoad": []
   },
   "list-dataverse-operations.js": {
     "exports": {
@@ -1168,7 +1201,8 @@
       "USAGE": {
         "type": "string"
       }
-    }
+    },
+    "envAtLoad": []
   },
   "list-languages.js": {
     "exports": {
@@ -1179,7 +1213,8 @@
         "constructible": false,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "list-tables.js": {
     "exports": {
@@ -1197,7 +1232,8 @@
         "constructible": true,
         "reexported": true
       }
-    }
+    },
+    "envAtLoad": []
   },
   "modelapps.js": {
     "exports": {
@@ -1222,7 +1258,8 @@
         "constructible": false,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "plan-app-promotion.js": {
     "exports": {
@@ -1233,7 +1270,8 @@
         "constructible": false,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "preview-app.js": {
     "exports": {
@@ -1244,7 +1282,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "preview-form.js": {
     "exports": {
@@ -1255,7 +1294,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "promote-intent-pages.js": {
     "exports": {
@@ -1280,7 +1320,10 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": [
+      "MODEL_APPS_LEXER_ALONE"
+    ]
   },
   "provision-entities.js": {
     "exports": {
@@ -1291,7 +1334,8 @@
         "constructible": false,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "provision-solution.js": {
     "exports": {
@@ -1316,7 +1360,8 @@
         "constructible": false,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "resolve-interaction-mode.js": {
     "exports": {
@@ -1327,7 +1372,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "run-tests.js": {
     "exports": {
@@ -1380,7 +1426,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "smoke-eval.js": {
     "exports": {
@@ -1412,7 +1459,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "solution-settings.js": {
     "exports": {
@@ -1618,7 +1666,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "solutions.js": {
     "exports": {
@@ -1629,7 +1678,8 @@
         "constructible": false,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "teardown-model-app.js": {
     "exports": {
@@ -1661,7 +1711,8 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "verify-model-app.js": {
     "exports": {
@@ -1721,7 +1772,10 @@
         "constructible": false,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": [
+      "MODEL_APPS_LEXER_ALONE"
+    ]
   },
   "write-app-spec-doc.js": {
     "exports": {
@@ -1746,7 +1800,8 @@
         "constructible": false,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   },
   "write-page-plan.js": {
     "exports": {
@@ -1757,6 +1812,7 @@
         "constructible": true,
         "reexported": false
       }
-    }
+    },
+    "envAtLoad": []
   }
 }

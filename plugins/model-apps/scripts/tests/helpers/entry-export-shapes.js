@@ -13,17 +13,26 @@ const { execFile } = require('node:child_process');
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..', '..');
 const GOLDEN = path.join(__dirname, '..', 'golden', 'entry-export-shapes.json');
 
+// The environment variables of the plugin's own (not Node's or the OS's, which differ per machine) that requiring the entry reads:
+// an entry that loads a module later must still read at its load what that module read then, or a caller that requires the entry and
+// then changes the variable sees the later value. The children run with none of them set except the telemetry opt-out, so a read
+// that depends on another variable's value (`a || b`) reads the same keys on every machine.
+const ENV_OF_PLUGIN = /^(?:POWER_PLATFORM_SKILLS_|MODEL_APPS_|GENPAGE_)/;
+
 // Run in the child: require the entry, describe each export. `Reflect.construct(String, [], f)` asks whether `f` is a constructor
 // without calling it.
 const PROBE = `
+const envRead = new Set();
+process.env = new Proxy(process.env, { get(o, k) { if (typeof k === 'string') envRead.add(k); return Reflect.get(o, k); }, has(o, k) { if (typeof k === 'string') envRead.add(k); return Reflect.has(o, k); } });
 const net = require('node:net'); const cp = require('node:child_process');
 const deny = () => { throw Object.assign(new Error('entry-export-shapes: refused'), { code: 'EREFUSED' }); };
 net.Socket.prototype.connect = deny; for (const k of ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork']) cp[k] = deny;
 let wrote = false; for (const s of [process.stdout, process.stderr]) { const w = s.write.bind(s); s.write = (...a) => { wrote = true; return w(...a); }; s.__w = w; }
 const constructible = (f) => { try { Reflect.construct(String, [], f); return true; } catch { return false; } };
-let shape;
+let shape; let atLoad = [];
 try {
   const m = require(process.argv[1]);
+  atLoad = [...envRead]; // before an export is read: a lazy export's getter loads its module
   const values = Object.fromEntries(Object.keys(m).map((k) => [k, m[k]]));
   // Identity: whether another loaded module exports the very same function (a library function the entry passes on), so a forwarder
   // standing in for it is told from it. Which modules hold it depends on what happens to be loaded, so only the yes / no is kept.
@@ -34,6 +43,7 @@ try {
   shape = { exports: Object.fromEntries(Object.keys(values).sort().map((k) => [k, typeof values[k] === 'function'
     ? { type: 'function', name: values[k].name, length: values[k].length, constructible: constructible(values[k]), reexported: from(values[k]).length > 0 } : { type: typeof values[k] }])) };
 } catch (error) { shape = { throws: error && error.code ? error.code : String(error && error.name) }; }
+if (shape.exports) shape.envAtLoad = atLoad.filter((k) => ${ENV_OF_PLUGIN}.test(k)).sort();
 process.exitCode = 0;
 process.stdout.__w(JSON.stringify(wrote ? { writes: true } : shape));
 process.exit(0);
@@ -49,7 +59,7 @@ function shapeOf(root, entry) {
   return new Promise((resolve) => {
     const child = execFile(process.execPath, ['-e', PROBE, path.join(root, 'scripts', entry)], {
       cwd: root, encoding: 'utf8', timeout: 60000, maxBuffer: 16 * 1024 * 1024,
-      env: { ...process.env, NODE_OPTIONS: '', POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
+      env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !ENV_OF_PLUGIN.test(k))), NODE_OPTIONS: '', POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     }, (error, stdout) => {
       try { resolve(JSON.parse(stdout)); } catch { resolve({ exit: error ? error.code : 0 }); }
     });

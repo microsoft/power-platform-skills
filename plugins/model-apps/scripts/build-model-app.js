@@ -36,7 +36,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { sha256 } = require('../engine/support/hash.js');
-const { lazyFunctions, lazyExport } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, normalizePageSource, normalizeLanguageCode, specDeclaresAttribute } = lazyFunctions(() => require('./lib/app-spec.js'));
+require('./lib/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions, lazyExport } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, normalizePageSource, normalizeLanguageCode, specDeclaresAttribute } = lazyFunctions(() => require('./lib/app-spec.js'));
 const { createEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths } = lazyFunctions(() => require('./lib/sdk-build.js'));
 const { authorizeFlag } = require('./lib/cli-failure.js');
 const { specTables } = lazyFunctions(() => require('../engine/managed/table-publish.js'));

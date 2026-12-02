@@ -14,6 +14,7 @@
       "scripts/lib/entity-provision.js": 1,
       "scripts/lib/feature-flags.js": 1,
       "scripts/lib/interaction-mode.js": 1,
+      "scripts/lib/lexer-alone.js": 1,
       "scripts/lib/maker-sdk.js": 1,
       "scripts/lib/output-redaction.js": 1,
       "scripts/lib/private-folder.js": 1,
@@ -31,7 +32,6 @@
       "scripts/lib/telemetry/region/region-cache.js": 1,
       "scripts/lib/telemetry/skill-completed.js": 1,
       "scripts/lib/temp-workspace.js": 1,
-      "scripts/lib/typescript-views.js": 1,
       "scripts/lib/windows-folder-acl.js": 1
     },
     "fs": {
