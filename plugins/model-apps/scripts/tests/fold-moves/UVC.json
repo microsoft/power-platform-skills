@@ -8,5 +8,13 @@
       "scripts/lib/views/ordinary-view-continuation.js",
       "engine/features/views/ordinary-view-continuation.js"
     ]
-  ]
+  ],
+  "splits": {
+    "scripts/lib/ordinary-view-proof.js": [
+      "scripts/lib/views/ordinary-view-proof.js"
+    ],
+    "scripts/lib/ordinary-view-continuation.js": [
+      "scripts/lib/views/ordinary-view-continuation.js"
+    ]
+  }
 }

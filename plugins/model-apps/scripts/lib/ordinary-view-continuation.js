@@ -1,6 +1,6 @@
 'use strict';
 // The Node store and binding of the ordinary view continuation. Its decisions (when a kept create is resent at its id, adopted, refused or
-// halted on) and the record's shape are lib/views/ordinary-view-continuation.js, which takes its record files as the writer's
+// halted on) and the record's shape are engine/features/views/ordinary-view-continuation.js, which takes its record files as the writer's
 // `stores.viewContinuations` port; this file is that store on the local route — the records in the workspace folder, each change under
 // the record's lease — and composes the decisions over it with the Node ports (scripts/host/node/ports.js) and node:crypto's UUID, so
 // every caller keeps the API it had. What a record is, and why, is said there; --clear-workspace's check (assertClear) is the store's.

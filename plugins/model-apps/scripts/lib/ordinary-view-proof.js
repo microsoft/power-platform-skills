@@ -1,5 +1,5 @@
 'use strict';
-// The Node binding of the ordinary view proof: its logic is lib/views/ordinary-view-proof.js, which takes the maker SDK as a port
+// The Node binding of the ordinary view proof: its logic is engine/features/views/ordinary-view-proof.js, which takes the maker SDK as a port
 // (`makerSdk`, { load() }); this file hands it the module the library required before it was split — ./maker-sdk.js, loaded only when
 // the proof reaches the point it was required at — or the SDK module a test passes as `make`, so every caller keeps the API it had.
 // What the proof does, and why, is said there.
