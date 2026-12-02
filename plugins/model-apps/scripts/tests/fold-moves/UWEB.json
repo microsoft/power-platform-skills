@@ -7,6 +7,10 @@
     [
       "scripts/lib/web-resource-content-core.js",
       "engine/features/web-resources/web-resource-content.js"
+    ],
+    [
+      "scripts/lib/build-writer/web-resources.js",
+      "engine/build/writer/web-resources.js"
     ]
   ],
   "splits": {

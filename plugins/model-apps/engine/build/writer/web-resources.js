@@ -1,13 +1,13 @@
 'use strict';
 // The web resources phase. Moved from lib/sdk-build.js unchanged.
 
-const { odataLit } = require('../../../engine/contract/odata.js');
-const { isDeclaredWebResource, webResourceReads, readWebResourceDependents, planWebResourceUpdate, applyWebResourceUpdate, settleWebResourceReceipt } = require('../../../engine/features/web-resources/web-resource-reconcile.js');
+const { odataLit } = require('../../contract/odata.js');
+const { isDeclaredWebResource, webResourceReads, readWebResourceDependents, planWebResourceUpdate, applyWebResourceUpdate, settleWebResourceReceipt } = require('../../features/web-resources/web-resource-reconcile.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
-const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
-const { createWebResourceContent } = require('../../../engine/features/web-resources/web-resource-content.js');
-const { keepRowOf, writeOwnedWebResource } = require('../../../engine/build/writer/web-resource-writes.js');
+const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
+const { createWebResourceContent } = require('../../features/web-resources/web-resource-content.js');
+const { keepRowOf, writeOwnedWebResource } = require('./web-resource-writes.js');
 
 // The web-resources phase.
 async function webResourcesPhase(callInputs, attemptState) {
