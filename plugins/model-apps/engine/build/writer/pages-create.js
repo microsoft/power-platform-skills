@@ -104,7 +104,9 @@ function parserlessHalt({ p, e }, written) {
 // such a source): never retried within the build, as the parser refusal is not — the maker re-runs once the file reads.
 function unreadableHalt({ p, file, stage, unreadable: e }) {
   const why = stage === 'decode' ? `${e.message}` : `its source ${file} could not be read (${e.message})`;
-  return new BuildHalt(`page "${p.name}" cannot be deployed: ${why} — the page reader the host handed the build has no parser, so a source it has not read cannot be known to build; ${WRITER_DID_NOTHING}`, { phase: 'pages', code: stage === 'decode' ? 'pages-source-not-utf8' : 'pages-source-unreadable', recoverable: false, retry: RETRY.NEVER });
+  const message = `page "${p.name}" cannot be deployed: ${why} — the page reader the host handed the build has no parser, so a source it has not read cannot be known to build; ${WRITER_DID_NOTHING}`;
+  if (stage === 'decode') return new BuildHalt(message, { phase: 'pages', code: 'pages-source-not-utf8', recoverable: false, retry: RETRY.NEVER });
+  return new BuildHalt(message, { phase: 'pages', code: 'pages-source-unreadable', recoverable: false, retry: RETRY.NEVER });
 }
 
 // The first page `pageViews` cannot read without its parser, as { p, e } (e: the reader's PAGE_PARSER_UNAVAILABLE error), or undefined.

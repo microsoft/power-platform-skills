@@ -47,6 +47,9 @@ const UNREADABLE = {
   recoverable: false,
   retry: 'never',
 };
+// A files port that answers overview.tsx with bytes that are not UTF-8 (0xff 0xfe): the scan's own refusal, met at the entry.
+const NOT_UTF8_BYTES = (read) => (p) => (p.endsWith('/overview.tsx') ? Uint8Array.from([0x65, 0xff, 0xfe, 0x66]) : read(p));
+const NOT_UTF8 = { ...UNREADABLE, message: `page "Overview" cannot be deployed: the page source is not valid UTF-8 — a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again. — the page reader the host handed the build has no parser, so a source it has not read cannot be known to build; the build's writer has sent nothing and written nothing`, code: 'pages-source-not-utf8' };
 // A files port whose first read of overview.tsx fails (ENOENT), and reads it after: the file a build met while an editor saved it.
 const FAILS_FIRST = (read) => { let first = true; return (p) => { if (first && p.endsWith('/overview.tsx')) { first = false; throw ENOENT(p); } return read(p); }; };
 
@@ -55,6 +58,7 @@ const CASES = {
   'no parser, a page that needs one: refused at the entry': { readers: (views) => views.createPageViews(), files: NEEDS_PARSER },
   'no parser, a source whose first read fails: refused at the entry': { readers: (views) => views.createPageViews(), files: NEEDS_PARSER, reads: FAILS_FIRST, refused: UNREADABLE },
   'no parser, a source needing none whose first read fails: refused at the entry': { readers: (views) => views.createPageViews(), files: NEEDS_NONE, reads: FAILS_FIRST, refused: UNREADABLE },
+  'no parser, a source that is not UTF-8: refused at the entry': { readers: (views) => views.createPageViews(), files: NEEDS_NONE, reads: NOT_UTF8_BYTES, refused: NOT_UTF8 },
   'no parser, pages that need none: the entry passes': { readers: (views) => views.createPageViews(), files: NEEDS_NONE },
   'no parser, a dry run: the entry passes': { readers: (views) => views.createPageViews(), files: NEEDS_PARSER, opts: { apply: false } },
   'no parser, an apply without the pages phase: the entry passes': { readers: (views) => views.createPageViews(), files: NEEDS_PARSER, opts: { phases: ['solution', 'tables'] } },
@@ -109,7 +113,7 @@ test('a page reader with no parser and a page that needs one is refused at the w
 test('with no parser, a page source the entry cannot read is refused there, named with its read error, before the lease and any request', async () => {
   for (const [name, c] of Object.entries(CASES)) {
     if (!c.refused) continue;
-    assert.deepStrictEqual(await onNode(c), { failure: UNREADABLE, sent: [], leased: [], sourcesKept: true, diagnostics: [] }, name);
+    assert.deepStrictEqual(await onNode(c), { failure: c.refused, sent: [], leased: [], sourcesKept: true, diagnostics: [] }, name);
   }
 });
 
