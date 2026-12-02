@@ -6,6 +6,9 @@
 //   scratch   the isolate's folder: made by lib/temp-workspace.js, removed whole (`fs.rmSync` looked up at the call, recursive
 //             and forced, so a folder already gone is not an error)
 //   makerSdk  lib/maker-sdk.js, required only when an isolate is made
+//   flags, reopen, facts  cli-failure.js authorizeFlag, dashboard-create-reopen.js rateLimitedWords and managed-bindings.js
+//             dashboardCreateAcknowledged, each looked up on its module at the call, as this module did before (a replacement of
+//             one of those exports after this module loaded is the one called)
 const fs = require('node:fs');
 const { makeTempWorkspace } = require('./temp-workspace.js');
 const { createDashboardRecoveryWorkspace } = require('../../engine/features/dashboards/dashboard-recovery-workspace.js');
@@ -16,6 +19,9 @@ const {
 } = createDashboardRecoveryWorkspace({
   scratch: { make: (prefix) => makeTempWorkspace(prefix), remove: (dir) => fs.rmSync(dir, { recursive: true, force: true }) },
   makerSdk: { load: () => require('./maker-sdk.js') },
+  flags: { authorizeFlag(...args) { return require('./cli-failure.js').authorizeFlag(...args); } },
+  reopen: { rateLimitedWords(...args) { return require('./dashboard-create-reopen.js').rateLimitedWords(...args); } },
+  facts: { dashboardCreateAcknowledged(...args) { return require('./managed-bindings.js').dashboardCreateAcknowledged(...args); } },
 });
 
 module.exports = {

@@ -46,6 +46,7 @@ test('the engine\'s dashboard modules in a bare-V8 realm, handed memory ports an
       answers: 'managed/dashboard-create-answers.js',
       effect: 'managed/workflow-effect-context.js',
       facts: 'managed/binding-facts.js',
+      flags: 'contract/cli-failure.js',
       sha256: 'support/sha256.js',
       utf8: 'support/utf8.js',
       entropy: 'ports/entropy.js',
@@ -64,21 +65,49 @@ test('the engine\'s dashboard modules in a bare-V8 realm, handed memory ports an
   assert.deepStrictEqual(hosted.trespass(), []);
 });
 
-// A host that composes a dashboard module without one of its ports is refused at once, by name, before anything is made or sent.
-test('each dashboard factory refuses a missing port by name before it does anything', () => {
+// A host that composes a dashboard module wrongly is refused at once, with ONE PORT_MISSING naming every member it lacks, before anything is
+// made, loaded or sent: no hand-in at all, a member whose read throws (counted absent, as takePorts counts it), and members missing from
+// two hand-ins at once. Every function of a complete hand-in set counts its calls; none may be called by the factory, refused or not.
+test('each dashboard factory refuses missing hand-ins by name, all at once, before it does anything', () => {
   const { createDashboardRecoveryWorkspace } = require('../../engine/features/dashboards/dashboard-recovery-workspace.js');
   const { createDashboardReconcile } = require('../../engine/features/dashboards/dashboard-reconcile.js');
   const { createDashboardPlainPublication } = require('../../engine/features/dashboards/dashboard-plain-publication.js');
-  const refused = (fn, ports) => assert.throws(fn, (e) => e instanceof TypeError && e.code === 'PORT_MISSING' && assert.deepStrictEqual(e.ports, ports) === undefined);
-  let made = 0;
-  refused(() => createDashboardRecoveryWorkspace({ makerSdk: { load() {} }, scratch: { make() { made += 1; } } }), ['scratch.remove']);
-  assert.strictEqual(made, 0);
-  const recovery = createDashboardRecoveryWorkspace({ makerSdk: { load() {} }, scratch: { make() {}, remove() {} } });
-  refused(() => createDashboardReconcile({ contract: { runManagedFeature() {} }, recovery, expectedCreateBody() {}, makerSdk: { load() {} } }), ['contract.publishManagedScope']);
-  refused(() => createDashboardReconcile({ contract: { runManagedFeature() {}, publishManagedScope() {} }, recovery: {}, makerSdk: { load() {} } }),
-    ['recovery.readRetainedCopy', 'recovery.runnerOf', 'recovery.permitFacet', 'recovery.createWiring', 'recovery.retainedAdoption', 'recovery.unsentCopyMessage',
-      'recovery.requestRetainedDigest', 'recovery.requireRetainedPresent', 'recovery.unknownWriteStop', 'expectedCreateBody']);
-  refused(() => createDashboardPlainPublication({ contract: {}, journal: { openDashboardJournal() {}, declarationOf() {} } }), ['contract.settleSleep']);
+  const calls = [];
+  const port = (name, methods) => Object.fromEntries(methods.map((m) => [m, () => { calls.push(`${name}.${m}`); }]));
+  const factories = {
+    createDashboardRecoveryWorkspace: [createDashboardRecoveryWorkspace, {
+      makerSdk: ['load'], scratch: ['make', 'remove'], flags: ['authorizeFlag'], reopen: ['rateLimitedWords'], facts: ['dashboardCreateAcknowledged'],
+    }],
+    createDashboardReconcile: [createDashboardReconcile, {
+      contract: ['runManagedFeature', 'publishManagedScope'],
+      recovery: ['readRetainedCopy', 'runnerOf', 'permitFacet', 'createWiring', 'retainedAdoption', 'unsentCopyMessage', 'requestRetainedDigest', 'requireRetainedPresent', 'unknownWriteStop'],
+      expectedCreateBody: null, reopen: ['reopenedDraft'], makerSdk: ['load'],
+    }],
+    createDashboardPlainPublication: [createDashboardPlainPublication, { contract: ['settleSleep'], journal: ['openDashboardJournal', 'declarationOf'] }],
+  };
+  for (const [where, [factory, spec]] of Object.entries(factories)) {
+    const whole = () => Object.fromEntries(Object.entries(spec).map(([name, methods]) => [name, methods === null ? () => { calls.push(name); } : port(name, methods)]));
+    const all = Object.entries(spec).flatMap(([name, methods]) => (methods === null ? [name] : methods.map((m) => `${name}.${m}`)));
+    const refused = (ports, missing) => assert.throws(() => factory(ports), (e) => {
+      assert.ok(e instanceof TypeError, where);
+      assert.strictEqual(e.code, 'PORT_MISSING', where);
+      assert.deepStrictEqual([...e.ports], missing, where);
+      assert.strictEqual(e.message, `${where}: the host must supply ${missing.join(', ')}`);
+      return true;
+    });
+    refused(null, all);
+    refused(undefined, all);
+    const [first, second] = Object.keys(spec).filter((name) => spec[name] !== null);
+    const throwing = whole();
+    Object.defineProperty(throwing[first], spec[first][0], { get() { throw new Error('gone'); } });
+    refused(throwing, [`${first}.${spec[first][0]}`]);
+    const lacking = whole();
+    delete lacking[first][spec[first].at(-1)];
+    delete lacking[second];
+    refused(lacking, [`${first}.${spec[first].at(-1)}`, ...spec[second].map((m) => `${second}.${m}`)]);
+    assert.strictEqual(typeof factory(whole()), 'object', where);
+    assert.deepStrictEqual(calls, [], where);
+  }
 });
 
 // The declared reconcile bounds a completion record by its UTF-8 size, counted on every host by the engine's own count where the
@@ -91,11 +120,26 @@ test('the engine\'s UTF-8 count is Buffer.byteLength\'s for every text the compl
   }
 });
 
+// The dashboard modules hash a create body's text and count a completion record's bytes where the library asked crypto and Buffer, and
+// a value that is no text is refused as those refused it: the same error class, code, message and printed form, in a bare-V8 realm too.
+test('the engine\'s text digest refuses what crypto and Buffer refused, word for word, in a bare-V8 realm', () => {
+  const crypto = require('node:crypto');
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const hosted = createHostedRealm({ entries: { digest: 'features/dashboards/text-digest.js' }, helpers: {} });
+  const said = (fn) => { try { return ['ok', fn()]; } catch (e) { return [e.name, e.code, e.message, String(e)]; } };
+  for (const value of [undefined, null, Symbol('bad-body'), function named() {}, () => {}, {}, [], 1, true, 10n, 'Status \u00e9 \ud800 board']) {
+    const at = typeof value === 'symbol' ? 'symbol' : String(value);
+    assert.deepStrictEqual(said(() => hosted.engine.digest.textSha256(value)), said(() => crypto.createHash('sha256').update(value).digest('hex')), `sha256 ${at}`);
+    assert.deepStrictEqual(said(() => hosted.engine.digest.textByteLength(value)), said(() => Buffer.byteLength(value, 'utf8')), `byteLength ${at}`);
+  }
+  assert.deepStrictEqual(hosted.trespass(), []);
+});
+
 // Each library path is a binding over its engine module: a member that holds no state is the engine module's own function, so a
 // caller of either path (a writer part that moves into the engine included) gets the same one.
 test('the library dashboard bindings hand on the engine modules\' stateless members as they are', () => {
   const pairs = {
-    'dashboard-recovery-workspace.js': ['readRetainedCopy', 'boundRunner', 'permitFacet', 'declaredScope', 'publisherOf', 'unsentCopyMessage', 'unknownWriteMessage', 'unknownWrite', 'unknownWriteStop'],
+    'dashboard-recovery-workspace.js': ['readRetainedCopy', 'boundRunner', 'permitFacet', 'declaredScope', 'publisherOf'],
     'dashboard-plain-publication.js': ['recoverRecordedDashboard', 'readSavedSystemForm', 'classifyCreateAnswer'],
     'dashboard-reconcile.js': ['KIND', 'OWNED_PARAMS', 'PROOF_SCHEMA', 'TILE_KIND', 'canonicalDeclaration', 'committedDeclaration', 'committedProjectionInput', 'dashboardKey',
       'isDeclaredDashboard', 'layoutOf', 'liveTile', 'preservationMatches', 'projectDashboard', 'seedInPlace', 'validateDeclaredDashboard'],
@@ -109,16 +153,15 @@ test('the library dashboard bindings hand on the engine modules\' stateless memb
 });
 
 // The factories changed what each library path is made of, never how it is called: an export that was an ordinary function stays one
-// (constructible), an async one stays async, and each keeps its name and declared arity, as the merge-base had them.
+// (constructible), an async one stays async by the native predicate (a bound async function is not one, though it keeps the tag), and
+// each keeps its name and declared arity, as the merge-base had them (helpers/dashboard-old-path-shapes.js recorded them there).
 test('the library dashboard paths keep the call surface they had before the move', () => {
-  const pinned = require('./fixtures/dashboard-old-path-shapes.json');
-  const constructible = (f) => { try { Reflect.construct(String, [], f); return true; } catch { return false; } };
-  for (const [file, want] of Object.entries(pinned)) {
-    if (file === '//') continue;
-    const mod = require(path.join(__dirname, '..', '..', file));
-    const got = Object.fromEntries(Object.keys(mod).sort().map((k) => [k, typeof mod[k] === 'function' ? ['function', mod[k].length, mod[k].name, constructible(mod[k]), mod[k].constructor.name] : [typeof mod[k]]]));
-    assert.deepStrictEqual(got, want, file);
-  }
+  const { PATHS, shapes } = require('./helpers/dashboard-old-path-shapes.js');
+  const { '//': note, ...pinned } = require('./fixtures/dashboard-old-path-shapes.json');
+  assert.ok(note);
+  assert.deepStrictEqual(Object.keys(pinned), PATHS);
+  const got = shapes();
+  for (const file of PATHS) assert.deepStrictEqual(got[file], pinned[file], file);
 });
 
 // The factories read each hand-in and each member once, when made: a getter that answers once and then nothing cannot split a
@@ -143,4 +186,45 @@ test('the dashboard factories take each hand-in once, call the library\'s import
     const message = (fn) => { try { fn(); } catch (e) { return [e.constructor.name, e.code, e.message, e.ports]; } return null; };
     assert.deepStrictEqual(message(() => takeHandIns('where', ports, spec, ['contract'])), message(() => takePorts('where', ports, spec)));
   }
+});
+
+// The one hand-in check is takePorts': over every spec form it knows (a port with methods, one with none (`[]`, a plain object), a function
+// port, and ports kept in a dotted group) and every way a hand-in set can be wrong, takeHandIns refuses exactly when takePorts refuses,
+// with the same error word for word, and otherwise answers the same ports; only a port named bare keeps its functions unbound.
+test('takeHandIns is takePorts for every spec form, bare ports aside', () => {
+  const { takeHandIns } = require('../../engine/features/dashboards/hand-ins.js');
+  const { takePorts } = require('../../engine/support/required-ports.js');
+  const spec = { env: [], fn: null, port: ['a', 'b'], 'group.inner': ['c'], 'group.other': null };
+  const valid = () => ({ env: { k: 1 }, fn() { return this; }, port: { a() { return this; }, b() { return this; } }, group: { inner: { c() { return this; } }, other() { return this; } } });
+  const variants = [undefined, null, {}, 1, 'text'];
+  for (const env of [[], () => {}, null, 1, { k: 1 }]) variants.push({ ...valid(), env });
+  for (const group of [1, null, {}, { inner: [], other: 1 }, { inner: { c: 1 }, other() {} }]) variants.push({ ...valid(), group });
+  variants.push({ ...valid(), port: { a() {} } }, { ...valid(), fn: {} }, valid());
+  const throwing = valid();
+  Object.defineProperty(throwing, 'group', { get() { throw new Error('gone'); } });
+  Object.defineProperty(throwing.port, 'b', { get() { throw new Error('gone'); } });
+  variants.push(throwing);
+  const outcome = (fn) => {
+    try {
+      const got = fn();
+      return ['taken', Object.keys(got), got.env, Object.keys(got.group), Object.keys(got.port)];
+    } catch (e) {
+      return [e.constructor.name, e.code, e.message, e.ports && [...e.ports]];
+    }
+  };
+  for (const ports of variants) {
+    const want = outcome(() => takePorts('where', ports, spec));
+    for (const bare of [[], ['port'], ['fn'], ['port', 'fn', 'env']]) {
+      assert.deepStrictEqual(outcome(() => takeHandIns('where', ports, spec, bare)), want, `${JSON.stringify(bare)} ${String(ports && Object.keys(ports))}`);
+    }
+  }
+  const ports = valid();
+  const plain = takePorts('where', ports, spec);
+  const loose = takeHandIns('where', ports, spec, ['port', 'fn']);
+  assert.strictEqual(plain.port.a(), ports.port);
+  assert.strictEqual((0, loose.port.a)(), undefined);
+  assert.strictEqual((0, loose.fn)(), undefined);
+  assert.strictEqual(takeHandIns('where', ports, spec, ['port']).fn(), ports);
+  assert.strictEqual(takeHandIns('where', ports, spec, ['port']).group.other(), ports.group);
+  assert.strictEqual(takeHandIns('where', ports, spec, ['port']).group.inner.c(), ports.group.inner);
 });

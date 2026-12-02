@@ -17,7 +17,7 @@
 //     await publishDeclaredDashboard({ ..., sdk: scope.currentSdk });
 //   });
 const { takePorts } = require('../../support/required-ports.js');
-const { sha256Hex } = require('../../support/sha256.js');
+const { textSha256 } = require('./text-digest.js');
 const { authorizeFlag } = require('../../contract/cli-failure.js');
 const { dashboardCreateAcknowledged } = require('../../managed/binding-facts.js');
 const { disposeSdk } = require('../../transport/sdk-lifetime.js');
@@ -50,40 +50,55 @@ const changedSource = (id) => unsent(`the local copy of dashboard ${id} changed 
 // row must read present. The adoption commit records the draft's digest (dashboard-retained-draft.js), so the next build isolates the same copy.
 // Every refusal keeps the copy, the receipt and the attempt as they are, and sends nothing.
 const retainedDraft = () => require('../../managed/dashboard-retained-draft.js');
-const adoptFlag = (key) => authorizeFlag(`adopt:dashboard:${key}`);
-const sha = (v) => sha256Hex(canonicalJson(v));
+const sha = (v) => textSha256(canonicalJson(v));
 const refused = (key, id, why) => unsent(`the workspace copy of dashboard "${key}" at ${id} ${why}. Nothing was sent, adopted or bound. Keep the workspace copy and check that ID, then save the copy's edits into the spec or discard the copy before running the build again`, id);
-const absentAt = (key, id) => unsent(`Dashboard '${key}' was not found at ${id} in either the saved or published layer. The earlier create may still complete. No new create was sent. To keep this copy, wait and run the build again with ${adoptFlag(key)} to check for the row and adopt it if it matches. To try creating it again instead, back up any local work, discard only this dashboard's local copy using the maker SDK's deleteArtifact('dashboard', '${id}'), then rerun the unchanged spec without the adoption approval. Keep the binding store; do not delete the dashboard in Dataverse or clear the workspace.`, id);
 // The hash of the maker's copy at `id` read as a still-pending create, never as a dirty synced copy; none when unreadable.
 const pendingDraft = (sdk, id) => createsLocal().readLocalCreateState(sdk, KIND, id).catch(() => ({ state: 'unreadable' }))
   .then((local) => ({ dirty: local.state === 'synced' && !!local.dirty, hash: local.state === 'pending' && local.draft && typeof local.draft === 'object' ? sha(local.draft) : null }));
 
-/** The unsent-edits refusal's message when the copy at `id` in `sdk`'s workspace is, unedited, the draft of a create whose answer was lost (only then can the approval adopt it); undefined otherwise. */
-async function unsentCopyMessage(key, id, pending, sdk) {
-  if (!pending || !pending.root || guid(pending.root.id) !== id || !retainedDraft().unacknowledgedCreateReceipt(pending) || (await pendingDraft(sdk, id)).hash !== pending.dashboardCreate.draftSha256) return undefined;
-  return `the workspace copy of dashboard "${key}" is this build's create draft for ${id}. The build could not confirm that create, so it may have been carried out; no second create was sent. Keep the workspace copy and check dashboard ${id}; if it is the dashboard you want, run the build again with ${adoptFlag(key)} to adopt it`;
-}
+// The words of a refusal or a stop that name the maker's next step, made over the three functions they read: the approval flag's spelling
+// (cli-failure.js authorizeFlag), the words for a create the service protection limits refused (dashboard-create-reopen.js
+// rateLimitedWords) and whether a create receipt was acknowledged (binding-facts.js dashboardCreateAcknowledged). Before the move the
+// library looked each of them up on its sibling module at the call, so the Node route hands in functions that still do; a host without
+// one hands in the engine's own. The module's own set (below) reads the engine's.
+function recoveryWords(deps) {
+  const adoptFlag = (key) => (0, deps.authorizeFlag)(`adopt:dashboard:${key}`);
+  const absentAt = (key, id) => unsent(`Dashboard '${key}' was not found at ${id} in either the saved or published layer. The earlier create may still complete. No new create was sent. To keep this copy, wait and run the build again with ${adoptFlag(key)} to check for the row and adopt it if it matches. To try creating it again instead, back up any local work, discard only this dashboard's local copy using the maker SDK's deleteArtifact('dashboard', '${id}'), then rerun the unchanged spec without the adoption approval. Keep the binding store; do not delete the dashboard in Dataverse or clear the workspace.`, id);
+  /** The unsent-edits refusal's message when the copy at `id` in `sdk`'s workspace is, unedited, the draft of a create whose answer was lost (only then can the approval adopt it); undefined otherwise. */
+  async function unsentCopyMessage(key, id, pending, sdk) {
+    if (!pending || !pending.root || guid(pending.root.id) !== id || !retainedDraft().unacknowledgedCreateReceipt(pending) || (await pendingDraft(sdk, id)).hash !== pending.dashboardCreate.draftSha256) return undefined;
+    return `the workspace copy of dashboard "${key}" is this build's create draft for ${id}. The build could not confirm that create, so it may have been carried out; no second create was sent. Keep the workspace copy and check dashboard ${id}; if it is the dashboard you want, run the build again with ${adoptFlag(key)} to adopt it`;
+  }
 
-/** dashboard-reconcile.js applyDashboard's message for a write whose outcome the SDK did not report; `failure` is the push's own (pushChecked), whose 429 is worded by what it and the store prove (dashboard-create-reopen.js rateLimitedWords). */
-const unknownWriteMessage = (s, r, failure) => unknownWrite(s, r, failure).words;
-// The stop for a dashboard push whose outcome is unknown, built with the reconciler's own `stop`. A create the store proves never started
-// stops without the push's write receipt: that receipt's 'not known: dashboard <id>' would contradict the proof.
-const unknownWriteStop = (s, r, pushed, stop) => {
-  const said = unknownWrite(s, r, pushed.failure);
-  return said.refused ? stop('dashboard-write-unknown', said.words) : withWriteReceipt(stop('dashboard-write-unknown', said.words), pushed);
-};
-// The same, with whether the store proved the create never started (`refused`): a stop that says so carries no write receipt, whose
-// "not known: dashboard <id>" would contradict "No attempt created the row".
-function unknownWrite({ key, store }, { id, create }, failure) {
-  if (!create) return { words: `The build could not confirm the edit of dashboard '${key}' at ${id}. It may have been applied. Keep the workspace copy and compare it with the saved dashboard at that ID before rebuilding.` };
-  let pending = null, effects;
-  try { ({ pending = null, effects } = store.readGroup(KIND, key)); } catch { /* an unreadable store holds no usable receipt */ }
-  const limited = require('./dashboard-create-reopen.js').rateLimitedWords(failure, key, id, pending, effects); if (limited && limited.refused) return { words: limited.words, refused: true };
-  const named = !!pending && !!pending.root && guid(pending.root.id) === guid(id);
-  if (named && dashboardCreateAcknowledged(pending)) return { words: `Dataverse acknowledged the create of dashboard '${key}' at ${id}, but the build did not finish this step. Keep the workspace copy and run the build again to check that ID.` };
-  const unconfirmed = limited ? `${limited.words} Check that ID.` : `The build could not confirm the create of dashboard '${key}'. It may exist at ${id}. The build stopped rather than sending another create to find out. Keep the workspace copy and check that ID.`;
-  return { words: named && retainedDraft().unacknowledgedCreateReceipt(pending) ? `${unconfirmed} If it is the dashboard you want to adopt, run the build again with ${adoptFlag(key)}.` : unconfirmed };
+  /** dashboard-reconcile.js applyDashboard's message for a write whose outcome the SDK did not report; `failure` is the push's own (pushChecked), whose 429 is worded by what it and the store prove (dashboard-create-reopen.js rateLimitedWords). */
+  const unknownWriteMessage = (s, r, failure) => unknownWrite(s, r, failure).words;
+  // The stop for a dashboard push whose outcome is unknown, built with the reconciler's own `stop`. A create the store proves never started
+  // stops without the push's write receipt: that receipt's 'not known: dashboard <id>' would contradict the proof.
+  const unknownWriteStop = (s, r, pushed, stop) => {
+    const said = unknownWrite(s, r, pushed.failure);
+    return said.refused ? stop('dashboard-write-unknown', said.words) : withWriteReceipt(stop('dashboard-write-unknown', said.words), pushed);
+  };
+  // The same, with whether the store proved the create never started (`refused`): a stop that says so carries no write receipt, whose
+  // "not known: dashboard <id>" would contradict "No attempt created the row".
+  function unknownWrite({ key, store }, { id, create }, failure) {
+    if (!create) return { words: `The build could not confirm the edit of dashboard '${key}' at ${id}. It may have been applied. Keep the workspace copy and compare it with the saved dashboard at that ID before rebuilding.` };
+    let pending = null, effects;
+    try { ({ pending = null, effects } = store.readGroup(KIND, key)); } catch { /* an unreadable store holds no usable receipt */ }
+    const limited = (0, deps.rateLimitedWords)(failure, key, id, pending, effects); if (limited && limited.refused) return { words: limited.words, refused: true };
+    const named = !!pending && !!pending.root && guid(pending.root.id) === guid(id);
+    if (named && (0, deps.dashboardCreateAcknowledged)(pending)) return { words: `Dataverse acknowledged the create of dashboard '${key}' at ${id}, but the build did not finish this step. Keep the workspace copy and run the build again to check that ID.` };
+    const unconfirmed = limited ? `${limited.words} Check that ID.` : `The build could not confirm the create of dashboard '${key}'. It may exist at ${id}. The build stopped rather than sending another create to find out. Keep the workspace copy and check that ID.`;
+    return { words: named && retainedDraft().unacknowledgedCreateReceipt(pending) ? `${unconfirmed} If it is the dashboard you want to adopt, run the build again with ${adoptFlag(key)}.` : unconfirmed };
+  }
+  return { adoptFlag, absentAt, unsentCopyMessage, unknownWriteMessage, unknownWrite, unknownWriteStop };
 }
+// The engine's own set: the create reopen is required at the call, as before, because it requires this module's neighbours in turn.
+const ownWords = recoveryWords({
+  authorizeFlag,
+  rateLimitedWords: (...args) => require('./dashboard-create-reopen.js').rateLimitedWords(...args),
+  dashboardCreateAcknowledged,
+});
+const { unsentCopyMessage, unknownWriteMessage, unknownWrite, unknownWriteStop } = ownWords;
 
 // The managed runners a family's build site takes from the engine route's carrier (`callInputs.bound`, sealed by the engine
 // entry: `runners(base)` for a lease base's bound runner, `workspaces(scope)` for a workspace scope's coordinator, both
@@ -141,13 +156,22 @@ const publisherOf = (face) => Object.freeze({ ready: face.ready, receiptReady: f
  * be asked of: a scope opened through one instance is not known to another.
  *   makerSdk  { load() }        the maker SDK module (createMakerSdk, createNodeWorkspaceStorage), loaded when an isolate is made
  *                               and only then, unless the scope's caller hands its own (`deps.makerSdk`)
+ *   flags     { authorizeFlag }               the spelling of the approval a refusal names (contract/cli-failure.js)
+ *   reopen    { rateLimitedWords }            the words for a create the service protection limits refused (dashboard-create-reopen.js)
+ *   facts     { dashboardCreateAcknowledged } whether a create receipt was acknowledged (managed/binding-facts.js)
  *   scratch   { make, remove }  the isolate's throwaway folder (engine/ports/writer.js `scratch`): made after the arguments and the
  *                               source's connection are checked, removed when the scope ends (a failed removal is not the
  *                               scope's failure) or at once when the isolate cannot be made
- * @param {{ makerSdk: { load: Function }, scratch: { make: Function, remove: Function } }} ports
+ * @param {{ makerSdk: { load: Function }, scratch: { make: Function, remove: Function }, flags: { authorizeFlag: Function },
+ *   reopen: { rateLimitedWords: Function }, facts: { dashboardCreateAcknowledged: Function } }} ports
  */
 function createDashboardRecoveryWorkspace(ports) {
-  const { makerSdk, scratch } = takePorts('createDashboardRecoveryWorkspace', ports, { makerSdk: ['load'], scratch: ['make', 'remove'] });
+  const { makerSdk, scratch, flags, reopen, facts } = takePorts('createDashboardRecoveryWorkspace', ports, {
+    makerSdk: ['load'], scratch: ['make', 'remove'], flags: ['authorizeFlag'], reopen: ['rateLimitedWords'], facts: ['dashboardCreateAcknowledged'],
+  });
+  const { absentAt, unsentCopyMessage, unknownWriteMessage, unknownWrite, unknownWriteStop } = recoveryWords({
+    authorizeFlag: flags.authorizeFlag, rateLimitedWords: reopen.rateLimitedWords, dashboardCreateAcknowledged: facts.dashboardCreateAcknowledged,
+  });
   // The bound runner of each scope opened over a coordinator (runnerOf below).
   const runners = new WeakMap();
   // The lease's publication a coordinator was answered with (boundCoordinator), and so of each scope opened over it: a scope's

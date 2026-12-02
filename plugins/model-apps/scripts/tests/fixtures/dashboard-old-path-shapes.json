@@ -1,52 +1,282 @@
 {
-  "//": "typeof / .length / name / constructible / constructor name of every export of the four library dashboard paths, as they were before their logic moved into engine/features/dashboards (read from the merge-base by script). The library paths keep exactly this call surface.",
+  "//": "typeof / .length / name / constructible / util.types.isAsyncFunction of every export of the four library dashboard paths, as they were before their logic moved into engine/features/dashboards (recorded from the merge-base by helpers/dashboard-old-path-shapes.js). The library paths keep exactly this call surface.",
   "scripts/lib/dashboard-reconcile.js": {
-    "KIND": ["string"],
-    "OWNED_PARAMS": ["object"],
-    "PROOF_SCHEMA": ["string"],
-    "TILE_KIND": ["string"],
-    "canonicalDeclaration": ["function", 1, "canonicalDeclaration", true, "Function"],
-    "committedDeclaration": ["function", 1, "committedDeclaration", true, "Function"],
-    "committedProjectionInput": ["function", 1, "committedProjectionInput", true, "Function"],
-    "dashboardKey": ["function", 1, "dashboardKey", true, "Function"],
-    "isDeclaredDashboard": ["function", 1, "isDeclaredDashboard", true, "Function"],
-    "layoutOf": ["function", 1, "layoutOf", true, "Function"],
-    "liveTile": ["function", 2, "liveTile", true, "Function"],
-    "preservationMatches": ["function", 2, "preservationMatches", true, "Function"],
-    "projectDashboard": ["function", 1, "projectDashboard", true, "Function"],
-    "publishDeclaredDashboard": ["function", 0, "publishDeclaredDashboard", false, "AsyncFunction"],
-    "seedInPlace": ["function", 2, "seedInPlace", true, "Function"],
-    "settleDeclaredDashboard": ["function", 1, "settleDeclaredDashboard", false, "AsyncFunction"],
-    "validateDeclaredDashboard": ["function", 1, "validateDeclaredDashboard", true, "Function"]
+    "KIND": [
+      "string"
+    ],
+    "OWNED_PARAMS": [
+      "object"
+    ],
+    "PROOF_SCHEMA": [
+      "string"
+    ],
+    "TILE_KIND": [
+      "string"
+    ],
+    "canonicalDeclaration": [
+      "function",
+      1,
+      "canonicalDeclaration",
+      true,
+      false
+    ],
+    "committedDeclaration": [
+      "function",
+      1,
+      "committedDeclaration",
+      true,
+      false
+    ],
+    "committedProjectionInput": [
+      "function",
+      1,
+      "committedProjectionInput",
+      true,
+      false
+    ],
+    "dashboardKey": [
+      "function",
+      1,
+      "dashboardKey",
+      true,
+      false
+    ],
+    "isDeclaredDashboard": [
+      "function",
+      1,
+      "isDeclaredDashboard",
+      true,
+      false
+    ],
+    "layoutOf": [
+      "function",
+      1,
+      "layoutOf",
+      true,
+      false
+    ],
+    "liveTile": [
+      "function",
+      2,
+      "liveTile",
+      true,
+      false
+    ],
+    "preservationMatches": [
+      "function",
+      2,
+      "preservationMatches",
+      true,
+      false
+    ],
+    "projectDashboard": [
+      "function",
+      1,
+      "projectDashboard",
+      true,
+      false
+    ],
+    "publishDeclaredDashboard": [
+      "function",
+      0,
+      "publishDeclaredDashboard",
+      false,
+      true
+    ],
+    "seedInPlace": [
+      "function",
+      2,
+      "seedInPlace",
+      true,
+      false
+    ],
+    "settleDeclaredDashboard": [
+      "function",
+      1,
+      "settleDeclaredDashboard",
+      false,
+      true
+    ],
+    "validateDeclaredDashboard": [
+      "function",
+      1,
+      "validateDeclaredDashboard",
+      true,
+      false
+    ]
   },
   "scripts/lib/dashboard-plain-publication.js": {
-    "classifyCreateAnswer": ["function", 2, "classify", true, "Function"],
-    "consumeOrdinaryClaim": ["function", 1, "consumeOrdinaryClaim", true, "Function"],
-    "openPlainDashboardPublication": ["function", 0, "openPlainDashboardPublication", true, "Function"],
-    "readSavedSystemForm": ["function", 2, "readSavedSystemForm", false, "AsyncFunction"],
-    "recoverRecordedDashboard": ["function", 2, "recoverRecordedDashboard", false, "AsyncFunction"]
+    "classifyCreateAnswer": [
+      "function",
+      2,
+      "classify",
+      true,
+      false
+    ],
+    "consumeOrdinaryClaim": [
+      "function",
+      1,
+      "consumeOrdinaryClaim",
+      true,
+      false
+    ],
+    "openPlainDashboardPublication": [
+      "function",
+      0,
+      "openPlainDashboardPublication",
+      true,
+      false
+    ],
+    "readSavedSystemForm": [
+      "function",
+      2,
+      "readSavedSystemForm",
+      false,
+      true
+    ],
+    "recoverRecordedDashboard": [
+      "function",
+      2,
+      "recoverRecordedDashboard",
+      false,
+      true
+    ]
   },
   "scripts/lib/dashboard-recovery-workspace.js": {
-    "boundCoordinator": ["function", 3, "boundCoordinator", true, "Function"],
-    "boundRunner": ["function", 2, "boundRunner", true, "Function"],
-    "createWiring": ["function", 3, "createWiring", true, "Function"],
-    "declaredScope": ["function", 2, "declaredScope", true, "Function"],
-    "permitFacet": ["function", 1, "permitFacet", true, "Function"],
-    "publisherOf": ["function", 1, "publisherOf", false, "Function"],
-    "readRetainedCopy": ["function", 2, "localCopy", false, "AsyncFunction"],
-    "requestRetainedDigest": ["function", 3, "requestRetainedDigest", true, "Function"],
-    "requireRetainedPresent": ["function", 2, "requireRetainedPresent", false, "Function"],
-    "retainedAdoption": ["function", 4, "retainedAdoption", false, "AsyncFunction"],
-    "runnerOf": ["function", 1, "runnerOf", false, "Function"],
-    "unknownWrite": ["function", 3, "unknownWrite", true, "Function"],
-    "unknownWriteMessage": ["function", 3, "unknownWriteMessage", false, "Function"],
-    "unknownWriteStop": ["function", 4, "unknownWriteStop", false, "Function"],
-    "unsentCopyMessage": ["function", 4, "unsentCopyMessage", false, "AsyncFunction"],
-    "withDashboardWorkspaceScope": ["function", 0, "withDashboardWorkspaceScope", false, "AsyncFunction"]
+    "boundCoordinator": [
+      "function",
+      3,
+      "boundCoordinator",
+      true,
+      false
+    ],
+    "boundRunner": [
+      "function",
+      2,
+      "boundRunner",
+      true,
+      false
+    ],
+    "createWiring": [
+      "function",
+      3,
+      "createWiring",
+      true,
+      false
+    ],
+    "declaredScope": [
+      "function",
+      2,
+      "declaredScope",
+      true,
+      false
+    ],
+    "permitFacet": [
+      "function",
+      1,
+      "permitFacet",
+      true,
+      false
+    ],
+    "publisherOf": [
+      "function",
+      1,
+      "publisherOf",
+      false,
+      false
+    ],
+    "readRetainedCopy": [
+      "function",
+      2,
+      "localCopy",
+      false,
+      true
+    ],
+    "requestRetainedDigest": [
+      "function",
+      3,
+      "requestRetainedDigest",
+      true,
+      false
+    ],
+    "requireRetainedPresent": [
+      "function",
+      2,
+      "requireRetainedPresent",
+      false,
+      false
+    ],
+    "retainedAdoption": [
+      "function",
+      4,
+      "retainedAdoption",
+      false,
+      true
+    ],
+    "runnerOf": [
+      "function",
+      1,
+      "runnerOf",
+      false,
+      false
+    ],
+    "unknownWrite": [
+      "function",
+      3,
+      "unknownWrite",
+      true,
+      false
+    ],
+    "unknownWriteMessage": [
+      "function",
+      3,
+      "unknownWriteMessage",
+      false,
+      false
+    ],
+    "unknownWriteStop": [
+      "function",
+      4,
+      "unknownWriteStop",
+      false,
+      false
+    ],
+    "unsentCopyMessage": [
+      "function",
+      4,
+      "unsentCopyMessage",
+      false,
+      true
+    ],
+    "withDashboardWorkspaceScope": [
+      "function",
+      0,
+      "withDashboardWorkspaceScope",
+      false,
+      true
+    ]
   },
   "scripts/lib/dashboard-create-reopen.js": {
-    "provenRefusedCreate": ["function", 4, "provenRefusedCreate", true, "Function"],
-    "rateLimitedWords": ["function", 5, "rateLimitedWords", true, "Function"],
-    "reopenedDraft": ["function", 3, "reopenedDraft", false, "AsyncFunction"]
+    "provenRefusedCreate": [
+      "function",
+      4,
+      "provenRefusedCreate",
+      true,
+      false
+    ],
+    "rateLimitedWords": [
+      "function",
+      5,
+      "rateLimitedWords",
+      true,
+      false
+    ],
+    "reopenedDraft": [
+      "function",
+      3,
+      "reopenedDraft",
+      false,
+      true
+    ]
   }
 }

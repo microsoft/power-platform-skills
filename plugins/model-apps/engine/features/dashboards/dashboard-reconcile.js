@@ -77,8 +77,8 @@
 // (sdk-build.js), injected as `resolveTile` / `toComponent` so that mapping exists once.
 
 const { takeHandIns } = require('./hand-ins.js');
-const { sha256Hex } = require('../../support/sha256.js');
-const { utf8ByteLength } = require('../../support/utf8.js');
+// A text's hash and length refused for a non-text as crypto and Buffer refused it before the fold (text-digest.js).
+const { textSha256, textByteLength } = require('./text-digest.js');
 const {
   canonicalJson,
   isApproved,
@@ -119,7 +119,7 @@ const tileChildren = (tileKey) => [
 ];
 const bareId = (id) => String(id == null ? '' : id).replace(/[{}]/g, '').toLowerCase();
 const braced = (id) => `{${bareId(id)}}`;
-const sha = (value) => sha256Hex(canonicalJson(value));
+const sha = (value) => textSha256(canonicalJson(value));
 const isNotFound = (err) => !!err && (err.statusCode === 404 || err.status === 404);
 // A declared dashboard is a GLOBAL one: the SDK reads a row's `objecttypecode` into `entityLogicalName`, null for
 // "none" and the table's logical name for a dashboard that belongs to a table.
@@ -1052,7 +1052,7 @@ async function retainedCreateDraft(s, id, { committed, pending, effects }) {
     const marker = rootRec && rootRec.origin === 'created' ? rootRec.localCreateDraft : null;
     if (marker && normalizeGuid(marker.rootId) === id) recorded = marker.draftSha256;
   }
-  if (!recorded) return (effects && pending?.sendWindow?.notStarted > 0 && await require('./dashboard-create-reopen.js').reopenedDraft(s, id, { committed, pending, effects })) || (0, s.env.recovery.retainedAdoption)(s, id, { committed, pending }, readSystemFormRootPresence);
+  if (!recorded) return (effects && pending?.sendWindow?.notStarted > 0 && await s.env.reopen.reopenedDraft(s, id, { committed, pending, effects })) || (0, s.env.recovery.retainedAdoption)(s, id, { committed, pending }, readSystemFormRootPresence);
   try {
     const art = await (0, s.env.recovery.readRetainedCopy)(sourceSdkOf(s), id);
     return art && typeof art === 'object' && sha(art) === recorded ? recorded : null;
@@ -1338,11 +1338,11 @@ const COMPLETION_FIXED_BYTES = 64 * 1024;
 const COMPLETION_CREATE_EVIDENCE_BYTES = 2048;
 const COMPLETION_COPY_DEPTH = 8;
 function completionBound(s, entries, declaration) {
-  const app = utf8ByteLength(String((s.ctx && s.ctx.appUniqueName) || ''));
+  const app = textByteLength(String((s.ctx && s.ctx.appUniqueName) || ''));
   let bytes = COMPLETION_FIXED_BYTES + COMPLETION_CREATE_EVIDENCE_BYTES;
-  for (const e of entries) bytes += COMPLETION_TILE_BYTES + 4 * (utf8ByteLength(`${s.key}/${e.tileKey}`) + app);
+  for (const e of entries) bytes += COMPLETION_TILE_BYTES + 4 * (textByteLength(`${s.key}/${e.tileKey}`) + app);
   const text = JSON.stringify(declaration, null, 2);
-  return bytes + utf8ByteLength(text) + text.split('\n').length * 2 * COMPLETION_COPY_DEPTH;
+  return bytes + textByteLength(text) + text.split('\n').length * 2 * COMPLETION_COPY_DEPTH;
 }
 
 /**
@@ -1423,7 +1423,7 @@ async function createReceipted(s, r, { token, sendEpoch }, wire) {
   // when the scope is not isolated, so a create from the maker's own workspace takes no turn more than it did.
   if (s.workspaceScope && s.workspaceScope.isolated) await s.workspaceScope.assertSourceUnchanged();
   const want = canonicalJson(body);
-  const bodySha256 = sha256Hex(want);
+  const bodySha256 = textSha256(want);
   const runReceipt = wire ? wire.prepare({ rootId: id, draftSha256: sha(r.createDraft), bodySha256 }) : void store.noteDashboardCreateDraft(token, { sendEpoch, rootId: id, draftSha256: sha(r.createDraft), bodySha256 });
   const pin = barrier.pinCreate({ collection: 'systemforms', idField: 'formid', id, matches: (b) => canonicalJson(b) === want });
   let pushed;
@@ -1660,14 +1660,17 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
  *   recovery            the recovery workspace instance (dashboard-recovery-workspace.js) whose scopes the build opens: a scope
  *                       one instance opened is unknown to another, so its runner, publication and recovered draft would be lost
  *   expectedCreateBody  (sdk, family, id, draft, dry?) the body a create would send (engine/managed/create-request-body.js)
+ *   reopen              { reopenedDraft } the create reopen (dashboard-create-reopen.js), asked only for a create the store proves
+ *                       never started; called as a method of its port, as the library called it on its sibling module
  *   makerSdk            { load() } the maker SDK module, whose dashboard row codec reads and writes a row (dashboardAdapter)
- * @param {{ contract: object, recovery: object, expectedCreateBody: Function, makerSdk: { load: Function } }} ports
+ * @param {{ contract: object, recovery: object, expectedCreateBody: Function, reopen: { reopenedDraft: Function }, makerSdk: { load: Function } }} ports
  */
 function createDashboardReconcile(ports) {
   const env = takeHandIns('createDashboardReconcile', ports, {
     contract: ['runManagedFeature', 'publishManagedScope'],
     recovery: ['readRetainedCopy', 'runnerOf', 'permitFacet', 'createWiring', 'retainedAdoption', 'unsentCopyMessage', 'requestRetainedDigest', 'requireRetainedPresent', 'unknownWriteStop'],
     expectedCreateBody: null,
+    reopen: ['reopenedDraft'],
     makerSdk: ['load'],
   }, ['contract', 'recovery', 'expectedCreateBody']);
 

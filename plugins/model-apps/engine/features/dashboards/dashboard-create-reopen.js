@@ -14,12 +14,12 @@
 const { canonicalJson } = require('../../contract/declared-reconcile.js');
 const { rateLimitedCreate } = require('../../transport/answer-evidence.js'); const { answerBeneath } = require('../../support/push-facts.js');
 const { attemptProvenUnsent } = require('../../managed/binding-facts.js');
-const { sha256Hex } = require('../../support/sha256.js');
+const { textSha256 } = require('./text-digest.js');
 
 const KIND = 'dashboard';
 const HEX64 = /^[0-9a-f]{64}$/;
 const guid = (v) => (typeof v === 'string' ? v.replace(/[{}]/g, '').toLowerCase() : '');
-const sha = (v) => sha256Hex(canonicalJson(v));
+const sha = (v) => textSha256(canonicalJson(v));
 
 /**
  * Is the pending attempt `a` the create of dashboard `key`'s new root `id` that the store proves never started? All of:
