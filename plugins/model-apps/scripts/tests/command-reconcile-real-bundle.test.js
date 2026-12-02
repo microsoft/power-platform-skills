@@ -11,6 +11,7 @@ const {
   validateManagedCommands, planCommandReconcile, applyCommandReconcile, expectedCommandQueries, isManagedEntity,
 } = require('../../engine/features/commands/reconcile.js');
 const { commandDef } = require('../lib/sdk-build.js');
+const { createNodeEntropy } = require('../host/node/entropy.js');
 
 const WR = '66666666-6666-6666-6666-666666666666';
 const WEB = { cr_lib: WR };
@@ -62,7 +63,7 @@ test('a new keyed bar is created with ids from the creation port and explicit fa
 });
 
 test('the legacy builder drops an explicit false — the managed path is what sends it (neighbour pin)', () => {
-  const def = commandDef('account', [{ entity: 'account', label: 'X', hidden: false, disabled: false }], {});
+  const def = commandDef('account', [{ entity: 'account', label: 'X', hidden: false, disabled: false }], {}, { entropy: createNodeEntropy() });
   const control = def.commandBars[0].groups[0].controls[0];
   assert.strictEqual('hidden' in control, false);
   assert.strictEqual('disabled' in control, false);

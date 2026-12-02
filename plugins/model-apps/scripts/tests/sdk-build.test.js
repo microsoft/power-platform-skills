@@ -8320,12 +8320,14 @@ test('app.headerNavigationRefresh must be a boolean', () => {
 // The codes come from the platform's own maker-authored commands on a live org:
 //   form (location 0)    [{"type":5}]               PrimaryControl
 //   grid (location 1)    [{"type":12},{"type":24}]  SelectedControl + SelectedControlSelectedItemIds
+// commandDef draws its control ids from the entropy port it is handed: here the Node host's, as a caller outside the build hands it.
+const NODE_ENTROPY = { entropy: require('../host/node/entropy.js').createNodeEntropy() };
 test('a JS command defaults to receiving the primary control', () => {
   const spec = {
     webResources: [{ name: 'x.js', type: 'js', content: '//' }],
     commands: [{ entity: 'new_t', label: 'Go', library: 'x.js', function: 'Ns.go' }],
   };
-  const def = commandDef('new_t', spec.commands, { 'x.js': 'wr-1' });
+  const def = commandDef('new_t', spec.commands, { 'x.js': 'wr-1' }, NODE_ENTROPY);
   const control = def.commandBars[0].groups[0].controls[0];
   assert.strictEqual(control.action.parameters, '[{"type":5,"value":null}]',
     'without this the handler is called with no arguments and the button does nothing');
@@ -8337,14 +8339,14 @@ test('flyout CHILDREN also receive the primary control', () => {
     entity: 'new_t', label: 'Set status', type: 'FlyoutAnchor',
     children: [{ label: 'Closed', library: 'x.js', function: 'Ns.close' }],
   }];
-  const def = commandDef('new_t', cmds, { 'x.js': 'wr-1' });
+  const def = commandDef('new_t', cmds, { 'x.js': 'wr-1' }, NODE_ENTROPY);
   const child = def.commandBars[0].groups[0].controls[0].children[0];
   assert.strictEqual(child.action.parameters, '[{"type":5,"value":null}]');
 });
 
 test('a grid command gets the grid shape, not the form one', () => {
   const cmds = [{ entity: 'new_t', label: 'Bulk', location: 'HomeTab', library: 'x.js', function: 'Ns.bulk' }];
-  const def = commandDef('new_t', cmds, { 'x.js': 'wr-1' });
+  const def = commandDef('new_t', cmds, { 'x.js': 'wr-1' }, NODE_ENTROPY);
   assert.strictEqual(def.commandBars[0].groups[0].controls[0].action.parameters,
     '[{"type":12,"value":null},{"type":24,"value":null}]');
 });
@@ -8355,7 +8357,7 @@ test('an explicit parameters value always wins, including empty', () => {
     { entity: 'new_t', label: 'A', library: 'x.js', function: 'Ns.a', parameters: '[{"type":99,"value":1}]' },
     { entity: 'new_t', label: 'B', library: 'x.js', function: 'Ns.b', parameters: '' },
   ];
-  const def = commandDef('new_t', cmds, { 'x.js': 'wr-1' });
+  const def = commandDef('new_t', cmds, { 'x.js': 'wr-1' }, NODE_ENTROPY);
   const [a, b] = def.commandBars[0].groups[0].controls;
   assert.strictEqual(a.action.parameters, '[{"type":99,"value":1}]');
   assert.strictEqual(b.action.parameters, '');
@@ -8367,7 +8369,7 @@ test('a flyout ANCHOR has no action at all', () => {
     entity: 'new_t', label: 'Menu', type: 'FlyoutAnchor',
     children: [{ label: 'One', library: 'x.js', function: 'Ns.one' }],
   }];
-  const def = commandDef('new_t', cmds, { 'x.js': 'wr-1' });
+  const def = commandDef('new_t', cmds, { 'x.js': 'wr-1' }, NODE_ENTROPY);
   assert.strictEqual(def.commandBars[0].groups[0].controls[0].action, undefined);
 });
 
