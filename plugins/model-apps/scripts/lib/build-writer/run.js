@@ -39,9 +39,9 @@ const {
   checkNavigationInPlan,
   checkPageBindingsBeforeWriting,
   checkPageBindingsInPlan,
-} = require('./page-checks.js');
+} = require('../../../engine/build/writer/page-checks.js');
 const { commandStateModeOf, commandStateTransportFor, planCommandStatesForDryRun } = require('./command-states.js');
-const { annotateLivePlan, planFor, previewItemsForPlan } = require('./plan.js');
+const { annotateLivePlan, planFor, previewItemsForPlan } = require('../../../engine/build/writer/plan.js');
 const { BUILD_STEPS, driveBuildSteps } = require('./steps.js');
 const { createCallInputs } = require('./call-inputs.js');
 const { setupFeatureState } = require('./run-feature-state.js');
