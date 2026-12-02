@@ -118,16 +118,57 @@ test('the command line host hands a port a caller injects a copy of its own, and
   assert.equal(stockLint.ok, true, JSON.stringify(stockLint.error));
   assert.equal(stockLint.result.errors.filter((e) => /codeFile 'Page\d\.tsx' does not exist/.test(e)).length, 2);
 });
-test('verify-model-app.js marks its deployment check as a stock read-only port before main() runs, so the host recognises it', () => {
-  // readOnlyPorts recognises the ports this plugin marked; marked only after main() started (or not at all), the command line's own
-  // check was not recognised and every verify copied the spec once more (verify r128 needed 80 MiB instead of 64).
+test('a caller cannot make its own port a stock read-only one: however it is passed in, a writing delegate is handed a writable copy of its own', async () => {
+  const core = require('../host/engine-node-core.js');
+  const deepFreeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) deepFreeze(v); } return o; };
+  const spec = deepFreeze(structuredClone(CORPUS.find((c) => c.name === 'page files').spec));
+  const handed = [];
+  const verifyDeployment = ({ spec: s }) => { handed.push(['verify', Object.isFrozen(s)]); s.app.name = 'edited by host'; return { ok: true, report: { app: s.app } }; };
+  const appSourceFileErrors = (s) => { handed.push(['files', Object.isFrozen(s)]); s.app.name = 'edited by host'; return []; };
+  const ports = { env: {}, environment: { verifyDeployment }, files: { appSourceFileErrors } };
+  // Every way the host's exports offer: each exported function is handed the delegates, alone and as ports (whatever it does with them).
+  for (const [name, value] of Object.entries(core)) {
+    if (typeof value !== 'function') continue;
+    for (const arg of [verifyDeployment, appSourceFileErrors, ports, ports.environment, ports.files]) {
+      try { value(arg); } catch { /* an export that refuses the argument enrols nothing either */ }
+    }
+    assert.ok(name, 'every export was called');
+  }
+  const makers = [core.createNodeEngine, core.createNodeVerifyEngine].filter((make) => typeof make === 'function');
+  for (const make of makers) {
+    const engine = make(ports);
+    for (let i = 0; i < 2; i++) {
+      const lint = await engine.run({ op: 'spec.lint', input: { spec, appDir: path.join(__dirname, 'fixtures', 'no-such-app-folder') } });
+      assert.equal(lint.ok, true, JSON.stringify(lint.error));
+      const verify = await engine.run({ op: 'app.verify', input: { spec, env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: 'w' } });
+      assert.equal(verify.ok, true, JSON.stringify(verify.error));
+      assert.equal(verify.result.report.app.name, 'edited by host');
+      verify.result.report.app.callerWrote = true;
+    }
+  }
+  assert.deepEqual(handed, makers.flatMap(() => [['files', false], ['verify', false], ['files', false], ['verify', false]]), 'every call handed the delegate a copy it could write into');
+  assert.equal(spec.app.name, 'Memory Review');
+});
+test("the command line's verify host hands its own deployment check the frozen snapshot, and verify-model-app.js exports it before main() runs", async () => {
+  // The host's fixed wrapper loads verify-model-app.js's export at the call; exported only after main() started, the command line's
+  // own check would not be reached through it.
   const source = require('node:fs').readFileSync(path.join(__dirname, '..', 'verify-model-app.js'), 'utf8');
   const exported = source.indexOf('module.exports = {');
   assert.ok(exported > 0 && exported < source.indexOf('if (require.main === module)'), 'module.exports precedes the main() call');
-  const { readOnlyPorts, NODE_CAPABILITIES } = require('../host/engine-node-core.js');
-  const { verifyDeployment } = require('../verify-model-app.js');
-  assert.deepEqual(readOnlyPorts({ files: NODE_CAPABILITIES.files, environment: { verifyDeployment } }), ['files.appSourceFileErrors', 'environment.verifyDeployment']);
-  assert.deepEqual(readOnlyPorts({ files: { appSourceFileErrors: () => [] }, environment: { verifyDeployment: (...a) => verifyDeployment(...a) } }), []);
+  const { createNodeVerifyEngine } = require('../host/engine-node-core.js');
+  const verifyModule = require('../verify-model-app.js');
+  const stock = verifyModule.verifyDeployment;
+  const handed = [];
+  verifyModule.verifyDeployment = ({ spec: s }) => { handed.push(Object.isFrozen(s) && Object.isFrozen(s.app)); return { ok: true, report: { app: s.app } }; };
+  try {
+    const spec = CORPUS.find((c) => c.name === 'page files').spec;
+    const verify = await createNodeVerifyEngine({ env: {} }).run({ op: 'app.verify', input: { spec, env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: 'w' } });
+    assert.equal(verify.ok, true, JSON.stringify(verify.error));
+    verify.result.report.app.callerWrote = true;
+  } finally {
+    verifyModule.verifyDeployment = stock;
+  }
+  assert.deepEqual(handed, [true], 'the stock check read the admitted snapshot itself, with no copy');
 });
 test('the same in a hosted realm (bare V8) as on Node', async () => {
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');

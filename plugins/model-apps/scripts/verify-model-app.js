@@ -60,7 +60,7 @@ const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { enginePluginVersion, ownVersionWords } = require('./lib/app-spec.js');
 const { readRelationshipsOf, findRelationshipHolder } = require('../engine/features/tables/relationship-metadata.js');
 const { odataLit } = require('../engine/contract/odata.js');
-const { createNodeEngine, rethrow, markStockReadOnly } = require('./host/engine-node-core.js');
+const { createNodeVerifyEngine, rethrow } = require('./host/engine-node-core.js');
 const { makeGenpageSdk } = require('./lib/genpage-sdk.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
@@ -855,7 +855,7 @@ async function main() {
   // The engine judges a spec's `minimumPluginVersion` against the version it is handed: this plugin's own as the engine compares it, '0' when
   // the manifest cannot be read (lib/app-spec.js enginePluginVersion), and a refusal made with that stand-in is put back in this plugin's own
   // words (ownVersionWords) — so the command answers a spec as it did when it judged the spec itself.
-  const envelope = await createNodeEngine({ env: process.env, environment: { verifyDeployment }, pluginVersion: enginePluginVersion() })
+  const envelope = await createNodeVerifyEngine({ env: process.env, pluginVersion: enginePluginVersion() })
     .run({ op: 'app.verify', input }, { onWarning });
   const warnings = envelope.warnings;
   if (!envelope.ok && envelope.error.code === 'SPEC_INVALID') {
@@ -901,7 +901,7 @@ async function main() {
   emitResult(ok, { ok, present: r.checks.length - r.missing.length, total: r.checks.length, missing, errors: components ? [...missing, ...componentProblems] : missing, ...(unverified.length ? { unverified } : {}), ...(components ? { components: { ok: components.ok, summary: components.summary, problems: componentProblems, ...(components.note ? { note: components.note } : {}) } } : {}), ...(warnings.length ? { warnings } : {}) }, RESULT_AS_ASCII);
 }
 
-module.exports = { sitemapXmlFor, readerFor, verifyDeployment: markStockReadOnly(verifyDeployment), appIdFor, appRoleIdsFor, isolatedReaderFor, componentTargetsFor, inspectComponents };
+module.exports = { sitemapXmlFor, readerFor, verifyDeployment, appIdFor, appRoleIdsFor, isolatedReaderFor, componentTargetsFor, inspectComponents };
 
 if (require.main === module) {
   main().catch((err) => emitResult(false, err));

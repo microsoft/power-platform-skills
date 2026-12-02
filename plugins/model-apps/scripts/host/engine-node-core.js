@@ -36,24 +36,23 @@ const NODE_CAPABILITIES = Object.freeze({
   journal: Object.freeze({ kind: 'workspace-files' }),
 });
 
-// This plugin's own stock port methods that only read the spec they are handed, by identity: this host's page-file check
-// (content-hash.js appSourceFileErrors stats the files a spec names) and the command line's deployment check (verify-model-app.js
-// verifyDeployment, which that module marks as it exports it, before it calls main(), and hands this host as its environment port;
-// verify-spec.js reads the spec to compare it with what is deployed). A WeakSet of the functions themselves, not a lookup of another
-// module's loader cache: the build route's edge check allows no require.cache, and a host that never verifies loads nothing for it.
-// scripts/tests/spec-read-only.test.js runs the page-file check on deeply frozen specs and pins the mark; the recorders run the
-// command line's lint and verify through both with the engine's frozen snapshot. A caller's own function in their place — whatever
-// it is called — is never one of them, and is handed a copy of its own.
-const STOCK_READ_ONLY = new WeakSet([NODE_CAPABILITIES.files.appSourceFileErrors]);
-/** Marks one of this plugin's own read-only port methods; answers the function itself. @template F @param {F} fn @returns {F} */
-function markStockReadOnly(fn) {
-  STOCK_READ_ONLY.add(fn);
-  return fn;
-}
+// The command line's own deployment check, as this host's fixed wrapper beside its page-file check: verify-model-app.js
+// verifyDeployment (verify-spec.js reads the spec to compare it with what is deployed). It is installed only by
+// createNodeVerifyEngine, the command line's verify host, and it is not on NODE_CAPABILITIES, so no other host gains an
+// environment method it did not have. verify-model-app.js is loaded at the call, not here: by then it has run (it is the
+// command that verifies, and assigns its exports before it calls main()), and a host that never verifies loads nothing for it.
+const STOCK_VERIFY_DEPLOYMENT = (args, context) => require('../verify-model-app.js').verifyDeployment(args, context);
+
+// The port methods of `ports` that are this host's own stock implementations, which only read the spec they are handed, by
+// identity with the two fixed wrappers above, which this module alone makes and installs. Nothing this module exports adds to
+// them: a function a caller hands in — whatever it is called, whatever it wraps — is never one of them, so it is handed a copy of
+// its own, as it always was. scripts/tests/spec-read-only.test.js runs the page-file check on deeply frozen specs, and pins that
+// a caller's writing delegate is handed a writable copy however it is passed in; the recorders run the command line's lint and
+// verify through both with the engine's frozen snapshot.
 function readOnlyPorts(ports) {
   const names = [];
-  if (ports.files && STOCK_READ_ONLY.has(ports.files.appSourceFileErrors)) names.push('files.appSourceFileErrors');
-  if (ports.environment && STOCK_READ_ONLY.has(ports.environment.verifyDeployment)) names.push('environment.verifyDeployment');
+  if (ports.files && ports.files.appSourceFileErrors === NODE_CAPABILITIES.files.appSourceFileErrors) names.push('files.appSourceFileErrors');
+  if (ports.environment && ports.environment.verifyDeployment === STOCK_VERIFY_DEPLOYMENT) names.push('environment.verifyDeployment');
   return names;
 }
 
@@ -238,6 +237,20 @@ function encodeRequest(request) {
  *   each is called only at the point that needs it, so a capability that is not supplied never has its default made or its port read
  */
 function createNodeEngine(options, fill = null) {
+  return composeNodeEngine(options, fill, null);
+}
+
+/**
+ * The command line's verify host (verify-model-app.js): createNodeEngine's, with this host's own deployment check as the
+ * environment's verifyDeployment. A verifyDeployment the caller gives in `options.environment` takes its place, and is handed a
+ * copy of its own as before.
+ * @param {object} options as createNodeEngine's
+ */
+function createNodeVerifyEngine(options) {
+  return composeNodeEngine(options, null, { verifyDeployment: STOCK_VERIFY_DEPLOYMENT });
+}
+
+function composeNodeEngine(options, fill, stockEnvironment) {
   // `options` is read property by property, by name, in this order — never copied or spread — so an inherited profile or capability
   // list counts and an own property this function does not name is never evaluated (a getter included).
   const { legacy = {}, environment = {}, files = {}, journal = {}, defaults = false, profile = 'local' } = options;
@@ -250,7 +263,7 @@ function createNodeEngine(options, fill = null) {
   const supplied = options.capabilities || Object.keys(NODE_CAPABILITIES);
   const ports = { legacy: { ...(filled ? filled.legacy() : {}), ...legacy } };
   for (const name of supplied) if (Object.prototype.hasOwnProperty.call(NODE_CAPABILITIES, name)) ports[name] = NODE_CAPABILITIES[name];
-  if (ports.environment) ports.environment = { ...ports.environment, ...(filled ? filled.environment() : {}), ...environment };
+  if (ports.environment) ports.environment = { ...ports.environment, ...stockEnvironment, ...(filled ? filled.environment() : {}), ...environment };
   if (ports.files) ports.files = { ...ports.files, ...files };
   if (ports.journal) ports.journal = { ...ports.journal, ...journal };
   // The capability names are read off the bindings just made, so the metadata and the ports cannot disagree (one source). The
@@ -308,4 +321,4 @@ function rethrow(envelope) {
   throw failure;
 }
 
-module.exports = { createNodeEngine, encodeRequest, ENCODED_POSITIONS, rolloutFlags, rethrow, NODE_CAPABILITIES, markStockReadOnly, readOnlyPorts };
+module.exports = { createNodeEngine, createNodeVerifyEngine, encodeRequest, ENCODED_POSITIONS, rolloutFlags, rethrow, NODE_CAPABILITIES };
