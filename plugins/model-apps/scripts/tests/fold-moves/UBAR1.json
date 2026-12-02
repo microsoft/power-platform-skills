@@ -1,0 +1,14 @@
+{
+  "moves": [],
+  "splits": {
+    "scripts/lib/publication-pin-screen.js": [
+      "scripts/lib/publication-pin-screen.js",
+      "scripts/lib/publication-pin-screen-core.js",
+      "scripts/host/node/ports/hostBytes.js"
+    ],
+    "scripts/lib/withhold-all-batch.js": [
+      "scripts/lib/withhold-all-batch.js",
+      "scripts/lib/withhold-all-batch-core.js"
+    ]
+  }
+}
