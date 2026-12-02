@@ -16,6 +16,7 @@ const { resolveExistingFormId, normalizeFormId } = require('../../features/forms
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
+const { takePorts } = require('../../support/required-ports.js');
 
 // One workflow row read by its EXACT id, through the plugin's client (the one every state change of a declared workflow goes through):
 //   GET <envUrl>/api/data/v9.2/workflows(<id>)?$select=workflowid
@@ -115,8 +116,25 @@ function setupArtifacts(run) {
     applyMainFormOrder,
     createInPlace,
   } = run;
+  // Every port this setup and its artifact builder use, taken once, here, before anything is read or sent: a run without one — none at
+  // all, or a member whose getter throws — is refused by name (PORT_MISSING) at setup. Read later, a port that failed only after a create
+  // was sent would replace the stop that names the id the create may have made (ARTIFACT_CREATE_OUTCOME_UNKNOWN) with its own error.
+  // The run's `ports` member itself is read once too: a getter that throws is a run with no ports.
+  let given;
+  try {
+    given = run.ports;
+  } catch {
+    given = undefined;
+  }
+  const ports = takePorts('setupArtifacts', given, {
+    url: ['parse'],
+    leases: ['workspaceOf'],
+    makerSdk: ['load'],
+    'stores.viewContinuations': ['readRecord', 'amendRecord', 'holdsDraftFile'],
+    entropy: ['uuid'],
+  }, { hash: ['sha256Hex'] });
   // An ordinary view create an earlier run stopped with its outcome unknown is sent again at its own id, never minted afresh (engine/features/views/ordinary-view-continuation.js, its records the writer's stores.viewContinuations; the proof's SDK the writer's makerSdk). Made on an ordinary view's first lookup, so a build with none loads, reads and writes nothing more; the language is read by a proof alone.
-  let views = null; const viewCreates = { resolve: (...a) => (views = views || require('../../managed/push-outcome.js').createPushOutcomeReaders({ url: run.ports.url }).viewCreatesIn({ dir: run.ports.leases.workspaceOf(opts), env: opts.env, app: appUniqueName(spec), solution: sol.uniqueName, sdk: provision, prove: (job) => require('../../features/views/ordinary-view-proof.js').proveViewCreate({ ...job, language: opts.preResolvedLanguageCode || opts.languageCode || undefined, makerSdk: run.ports.makerSdk }) }, (scope) => require('../../features/views/ordinary-view-continuation.js').createViewContinuations(run.ports).forBuild(scope))).resolve(...a), kept: (d) => views && views.kept(d), drafted: (d, made) => (views ? views.drafted(d, made) : made), push: (d, send, what) => (views ? views.push(d, send, what) : send()), lost: (d, error, what) => (views ? views.lost(d, error, what) : require('../../managed/push-outcome.js').createPushOutcomeReaders({ url: run.ports.url }).unansweredCreateHalt(error, what) || error) };
+  let views = null; const viewCreates = { resolve: (...a) => (views = views || require('../../managed/push-outcome.js').createPushOutcomeReaders(ports).viewCreatesIn({ dir: ports.leases.workspaceOf(opts), env: opts.env, app: appUniqueName(spec), solution: sol.uniqueName, sdk: provision, prove: (job) => require('../../features/views/ordinary-view-proof.js').proveViewCreate({ ...job, language: opts.preResolvedLanguageCode || opts.languageCode || undefined, makerSdk: ports.makerSdk }) }, (scope) => require('../../features/views/ordinary-view-continuation.js').createViewContinuations(ports).forBuild(scope))).resolve(...a), kept: (d) => views && views.kept(d), drafted: (d, made) => (views ? views.drafted(d, made) : made), push: (d, send, what) => (views ? views.push(d, send, what) : send()), lost: (d, error, what) => (views ? views.lost(d, error, what) : require('../../managed/push-outcome.js').createPushOutcomeReaders(ports).unansweredCreateHalt(error, what) || error) };
   const buildArtifact = (type, def, meta) => runner.run(`${type}s`, `${type} "${def.name}"`, async () => {
     // Update-in-place: editing a deployed spec must land, so a form is reconciled (fields +
     // sub-grids) and a view has its columns reconciled, instead of the artifact being reused
