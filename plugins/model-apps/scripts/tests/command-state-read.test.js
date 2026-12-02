@@ -1,12 +1,12 @@
 'use strict';
-// engine/features/commands/command-state-read.js and lib/command-state-transport.js: the strict reading of a modern command row (every column of its kind, a
+// engine/features/commands/command-state-read.js and engine/features/commands/command-state-transport.js: the strict reading of a modern command row (every column of its kind, a
 // missing column never a null, a null never a false), the app/table context it is judged against, the listing of every row of a table over
 // every page, and the read-only transport's allowlist. Driven through the plugin's real raw client (`createAzHttpClient`) over a fake
 // Dataverse that answers in the platform's shapes (helpers/command-state-org.js), so the requests counted are the ones that reach the wire.
 const test = require('node:test');
 const assert = require('node:assert');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createCommandStateTransport } = require('../lib/command-state-transport.js');
+const { createCommandStateTransport } = require('./helpers/command-state-node-transport.js');
 const { resolveCommandStateContext, readCommandStateRow, decodeCommandStateRow, listCommandStateRows, verifyCommandStates } = require('../../engine/features/commands/command-state-read.js');
 const { REASONS, codeForReasons, canonicalRowId, ROW_SELECT } = require('../lib/command-state-contract.js');
 const { createCommandStateOrg, commandRow, json, ORIGIN, APP_ID, OTHER_APP_ID, SELECT_ALL } = require('./helpers/command-state-org.js');

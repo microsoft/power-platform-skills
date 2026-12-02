@@ -1,5 +1,5 @@
 'use strict';
-// What the command-state writer (lib/command-state-run.js) says about a row after its step, and the outcome it records for it.
+// What the command-state writer (engine/features/commands/command-state-run.js) says about a row after its step, and the outcome it records for it.
 //   - Every message words a row from its FACTS (each read and what it found, each write and how it was answered), through one renderer
 //     (renderRowHistory) and one publication kind (rowKind). The table below builds every history of facts the writer can produce — no write,
 //     an answered, unanswered or refused write; each read after it matched, other or unreadable; a later read; a retry of the build — and
@@ -18,7 +18,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
 const { blankLiterals, commentRanges } = require('../../engine/features/pages/source-literals.js');
-const LIB = path.join(__dirname, '..', 'lib', 'command-state-run.js');
+// The writer's source itself, not the binding that hands it Node's URL parser: the scans below read its text and recompile it.
+const LIB = path.join(__dirname, '..', '..', 'engine', 'features', 'commands', 'command-state-run.js');
+const { NODE_PORTS } = require('./helpers/command-state-node-transport.js');
 const { ROW_OUTCOMES, DRIFT_BEFORE, ROW_MESSAGES, renderRowHistory, checkRowRecord, createCommandStatePublicationObserver } = require(LIB);
 
 const read = (result, phase, attempt = 1) => ({
@@ -201,17 +203,17 @@ const ROW = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 // then — when `drift` — the build's publication answered ok, the row changed, and the final proof.
 async function throughWriter(writer, { hidden = false, patch, drift = false } = {}) {
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { createCommandStateTransport, commandStateSendOnce } = require('../lib/command-state-transport.js');
+  const { createCommandStateTransport, commandStateSendOnce } = require('./helpers/command-state-node-transport.js');
   const { createCommandStateOrg, commandRow, ORIGIN } = require('./helpers/command-state-org.js');
   const spec = { app: { name: 'Support', uniqueName: 'contoso_Support' }, commandStates: [{ entity: T, location: 'MainTab', scope: 'table', rowId: ROW, hidden: true }] };
   const rows = [commandRow(ROW, T, MD, { hidden })];
   const org = createCommandStateOrg({ writable: true, tables: { [T]: { metadataId: MD } }, rows, overrides: (req) => (req.method === 'PATCH' && patch ? patch() : undefined) });
   const client = createAzHttpClient(ORIGIN, { getToken: () => 'test-token', request: org.request, sleep: async () => {}, sendOnce: commandStateSendOnce });
   const transport = createCommandStateTransport({ client, apiUrl: (p) => `${ORIGIN}/api/data/v9.2${p}` });
-  const plan = await writer.createCommandStateRun({ spec, transport, origin: ORIGIN }).plan();
+  const plan = await writer.createCommandStateRun({ spec, transport, origin: ORIGIN }, NODE_PORTS).plan();
   const approvals = { rows: new Set(plan.rows.map((r) => r.approval).filter(Boolean)), tables: new Set(plan.tables.map((t) => t.token)) };
   const observer = writer.createCommandStatePublicationObserver();
-  const run = writer.createCommandStateRun({ spec, transport, origin: ORIGIN, approvals, observer });
+  const run = writer.createCommandStateRun({ spec, transport, origin: ORIGIN, approvals, observer }, NODE_PORTS);
   await run.preflight();
   await run.recheckAll();
   await run.applyRows();
@@ -267,7 +269,7 @@ function writerSources() {
   const to = cli.indexOf('const PREVIEW_REASON_WORDS');
   assert.ok(from > 0 && to > from, 'the CLI\'s command-state printing is where this reads it');
   return [
-    ['lib/command-state-run.js', run, ...vocabularyOf(run)],
+    ['engine/features/commands/command-state-run.js', run, ...vocabularyOf(run)],
     ['engine/features/commands/command-state-transport.js', fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'commands', 'command-state-transport.js'), 'utf8'), 0, 0],
     ['build-model-app.js (command states)', cli.slice(from, to), 0, 0],
   ];

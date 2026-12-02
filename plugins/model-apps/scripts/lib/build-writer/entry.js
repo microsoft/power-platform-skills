@@ -11,7 +11,7 @@ const { commandStateSpecHalt, createCommandStatePublicationObserver } = require(
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { commandStateModeOf } = require('./command-states.js');
+const { commandStateModeOf } = require('../../../engine/build/writer/command-states.js');
 const { settleHaltDebts } = require('../../../engine/build/writer/halt-debts.js');
 const { runSdkBuildPhases } = require('./run.js');
 

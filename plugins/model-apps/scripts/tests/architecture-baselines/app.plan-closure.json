@@ -25,7 +25,6 @@
     "scripts/lib/creates-passthrough.js",
     "scripts/lib/default-view-holds.js",
     "scripts/lib/deployed-baseline.js",
-    "scripts/lib/final-outcome-veto.js",
     "scripts/lib/process-owner.js",
     "scripts/lib/publication-barrier.js",
     "scripts/lib/safe-fs.js",

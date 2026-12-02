@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createCommandStateTransport, commandStateSendOnce } = require('../lib/command-state-transport.js');
+const { createCommandStateTransport, commandStateSendOnce } = require('./helpers/command-state-node-transport.js');
 const { createCommandStateRun, createCommandStatePublicationObserver, CODES } = require('../lib/command-state-run.js');
 const { BuildHalt } = require('../lib/entity-provision.js');
 const { RETRY } = require('../lib/retry-policy.js');

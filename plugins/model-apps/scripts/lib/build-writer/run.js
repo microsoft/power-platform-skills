@@ -40,10 +40,10 @@ const {
   checkPageBindingsBeforeWriting,
   checkPageBindingsInPlan,
 } = require('../../../engine/build/writer/page-checks.js');
-const { commandStateModeOf, commandStateTransportFor, planCommandStatesForDryRun } = require('./command-states.js');
+const { commandStateModeOf, commandStateTransportFor, planCommandStatesForDryRun } = require('../../../engine/build/writer/command-states.js');
 const { annotateLivePlan, planFor, previewItemsForPlan } = require('../../../engine/build/writer/plan.js');
 const { BUILD_STEPS, driveBuildSteps } = require('./steps.js');
-const { createCallInputs } = require('./call-inputs.js');
+const { createCallInputs } = require('../../../engine/build/writer/call-inputs.js');
 const { setupFeatureState } = require('./run-feature-state.js');
 const { setupFormRetirement } = require('./run-form-retirement.js');
 const { setupPublishAndApp } = require('../../../engine/build/writer/run-publish-app.js');
@@ -131,7 +131,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
         preview = { ok: false, allEvaluated: false, error: findingOf(err, 'PREVIEW_FAILED') };
       }
     }
-    const commandStatePlan = await planCommandStatesForDryRun(spec, opts, provision, has), appExists = await appExistsForDryRun(appSeen, { spec, provision, ask: opts.probeAppExistence === true && canProbe && !has('app-shell') });
+    const commandStatePlan = await planCommandStatesForDryRun(spec, opts, provision, has, run.ports), appExists = await appExistsForDryRun(appSeen, { spec, provision, ask: opts.probeAppExistence === true && canProbe && !has('app-shell') });
     return Object.defineProperty({ // appExists is for the closing line only, never printed with the result
       ok: true,
       dryRun: true,
@@ -332,7 +332,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   // commandStates (lib/command-state-run.js), before the first write too: every declared row read and judged and every approval present, or
   // the build stops having written nothing. Only a full apply with --publish gets here with a run (commandStateModeOf, above).
   const commandStateRun = commandStateModeOfRun.mode === 'apply'
-    ? createCommandStateRun({ spec, transport: commandStateTransportFor(opts, provision), origin: opts.env, approvals: opts.commandStateApprovals, publish: true, observer: owed.commandStateObserver })
+    ? createCommandStateRun({ spec, transport: commandStateTransportFor(opts, provision, run.ports), origin: opts.env, approvals: opts.commandStateApprovals, publish: true, observer: owed.commandStateObserver })
     : null;
   run.commandStateRun = commandStateRun;
   if (commandStateRun) await commandStateRun.preflight();
