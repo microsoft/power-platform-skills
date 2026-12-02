@@ -58,15 +58,83 @@ const STAND_IN_PAGE_ID = '00000000-0000-0000-0000-000000000000';
 // to report as it always has. With a reader that has its parser (the plugin's command line), nothing here throws and nothing is sent; the
 // reader keeps what it parsed, so the scan does not parse a source twice.
 function refuseParserlessReader(pagesRun) {
-  const readers = { pageViews: takePageReader(pagesRun) };
-  const { spec, opts } = pagesRun;
-  const { files } = pagesRun.callInputs.ports;
+  const unread = pageNeedingParser(takePageReader(pagesRun), pagesRun.callInputs.ports.files, pagesRun.spec, pagesRun.opts);
+  if (unread) throw parserlessHalt(unread, 'nothing in the pages phase was written');
+}
+
+// What the writer has done when the entry refuses: nothing. A command line may have read the environment before it handed the build its
+// spec (its own preflight reads), so this speaks for the writer, not for the whole command.
+const WRITER_DID_NOTHING = 'the build\'s writer has sent nothing and written nothing';
+
+// The same refusal at the writer's entry (lib/build-writer/entry.js runSdkBuild), before the build lease and before ANY request of the
+// build: earlier phases send, and five of them write, before the pages phase is reached. Only an apply whose phases include the pages
+// phase is asked, and only when the host's page readers say they have no parser (engine/ports/page-views.js `parser` exactly false, carried
+// on the taken ports by engine/ports/writer.js takeWriterPorts): a reader that has its parser, or says nothing, is left to the phase as
+// before, and is answered the very ports it was handed. Every page the phase would read is read and asked here as the phase will ask it,
+// so a source the reader can read without a parser is not refused — the build completes as it did. A spec this cannot walk (it is not yet
+// validated here) is left to the build to refuse as it always has.
+// A port that only reads does not make the files still: a source can fail to read once and then read, or be saved again (an editor's
+// atomic replace) between this read and the pages phase's. So, on this path only:
+//   - a source this cannot read or decode is refused here, typed and named with its read error, since a source never checked cannot be
+//     known to build (the phase would meet the parser it lacks after earlier phases wrote);
+//   - what is answered is the ports the attempt then runs on, whose `files.readBytes` answers, for each source checked here, the very
+//     bytes checked — the build's own copy, held for this attempt, so the pages phase scans, hashes and deploys what was checked, and its own late refusal
+//     (refuseParserlessReader) meets the same text. Any other file reads through as before.
+// The command line's reader has its parser, so it never comes here: its reads, their moments and their count are unchanged.
+function refuseParserlessBuild(ports, spec, opts, phases) {
+  if (!opts.apply || !phases.includes('pages') || ports.pageViews.parser !== false) return ports;
+  const held = new Map();
+  let unread;
+  try {
+    unread = pageNeedingParser(ports.pageViews, ports.files, spec, opts, held);
+  } catch {
+    return ports;
+  }
+  if (unread && unread.unreadable) throw unreadableHalt(unread);
+  if (unread) throw parserlessHalt(unread, WRITER_DID_NOTHING);
+  const { readBytes } = ports.files;
+  return Object.freeze({ ...ports, files: Object.freeze({ ...ports.files, readBytes: (file) => (held.has(file) ? held.get(file) : readBytes(file)) }) });
+}
+
+function parserlessHalt({ p, e }, written) {
+  return new BuildHalt(`page "${p.name}" cannot be read for certain on this host: its source holds a construct only the TypeScript parser settles, and the page reader the host handed the build has no parser (${e.message}) — ${written}; build it where the page reader has a TypeScript parser (the plugin's command line does)`, { phase: 'pages', code: 'pages-parser-unavailable', recoverable: false, retry: RETRY.NEVER });
+}
+
+// A source the entry's check could not read (`pages-source-unreadable`) or decode (`pages-source-not-utf8`, the scan's own refusal of
+// such a source): never retried within the build, as the parser refusal is not — the maker re-runs once the file reads.
+function unreadableHalt({ p, file, stage, unreadable: e }) {
+  const why = stage === 'decode' ? `${e.message}` : `its source ${file} could not be read (${e.message})`;
+  const message = `page "${p.name}" cannot be deployed: ${why} — the page reader the host handed the build has no parser, so a source it has not read cannot be known to build; ${WRITER_DID_NOTHING}`;
+  if (stage === 'decode') return new BuildHalt(message, { phase: 'pages', code: 'pages-source-not-utf8', recoverable: false, retry: RETRY.NEVER });
+  return new BuildHalt(message, { phase: 'pages', code: 'pages-source-unreadable', recoverable: false, retry: RETRY.NEVER });
+}
+
+// The first page `pageViews` cannot read without its parser, as { p, e } (e: the reader's PAGE_PARSER_UNAVAILABLE error), or undefined.
+// Handed `held` (the entry's check), a source that cannot be read or decoded is answered first, as { p, file, stage, unreadable }, and
+// the bytes of every source read are kept in `held` by the path the phase reads them by (`files.appSource`, as its canonicalPath);
+// without it (the phase's own check), such a source is left to the scan to report as it always has.
+function pageNeedingParser(pageViews, files, spec, opts, held) {
+  const readers = { pageViews };
   const read = [];
   for (const p of spec.pages || []) {
     const src = normalizePageSource(p);
     if (!src || src.kind !== 'tsx' || !src.codeFile) continue;
+    let file;
+    let bytes;
     let code;
-    try { code = sourceText(files.readBytes(files.appSource(opts.appDir, src.codeFile))); } catch { continue; }
+    try {
+      file = files.appSource(opts.appDir, src.codeFile);
+      bytes = files.readBytes(file);
+      if (held !== undefined) bytes = ownCopy(bytes);
+    } catch (e) {
+      if (held === undefined) continue;
+      return { p, file: file === undefined ? src.codeFile : file, stage: 'read', unreadable: e };
+    }
+    try { code = sourceText(bytes); } catch (e) {
+      if (held === undefined) continue;
+      return { p, file, stage: 'decode', unreadable: e };
+    }
+    if (held !== undefined) held.set(file, bytes);
     read.push({ p, code });
   }
   const standIns = new Map();
@@ -77,9 +145,19 @@ function refuseParserlessReader(pagesRun) {
       if ((p.navigatesTo || []).length) resolvePageRefs(new Map([[p.key || p.name, { code }]]), standIns, readers);
     } catch (e) {
       if (!e || e.code !== 'PAGE_PARSER_UNAVAILABLE') continue;
-      throw new BuildHalt(`page "${p.name}" cannot be read for certain on this host: its source holds a construct only the TypeScript parser settles, and the page reader the host handed the build has no parser (${e.message}) — nothing in the pages phase was written; build it where the page reader has a TypeScript parser (the plugin's command line does)`, { phase: 'pages', code: 'pages-parser-unavailable', recoverable: false, retry: RETRY.NEVER });
+      return { p, e };
     }
   }
+  return undefined;
+}
+
+// The entry's own copy of a source it read, made before the copy is decoded, so the text checked is the text deployed even when the host's
+// files port answers a buffer it reuses or writes over later (a pooled reader). A typed array is copied as its own kind:
+// %TypedArray%.prototype.slice makes its result with the receiver's species, so a Node Buffer stays a Buffer (a fresh one, not a view, as
+// Buffer#slice would be) and a bare realm's Uint8Array stays one. An Array is copied; a string cannot change.
+function ownCopy(bytes) {
+  if (ArrayBuffer.isView(bytes) && !(bytes instanceof DataView)) return Uint8Array.prototype.slice.call(bytes);
+  return Array.isArray(bytes) ? bytes.slice() : bytes;
 }
 
 // `pagesRun` is the pages phase's one shared state object (pagesPhase in pages.js): what this reads from it was set before the call, and what a later part needs
@@ -296,4 +374,4 @@ function setupPageCreation(pagesRun) {
       pagesRun.madeUnchecked = madeUnchecked;
 }
 
-module.exports = { setupPageCreation, takePageReader, refuseParserlessReader };
+module.exports = { setupPageCreation, takePageReader, refuseParserlessReader, refuseParserlessBuild };

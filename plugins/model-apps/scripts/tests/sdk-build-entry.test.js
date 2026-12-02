@@ -343,13 +343,16 @@ test('the build body keeps what the root carries in its call inputs only when it
 });
 // The entry pair is engine code (engine/build/entry-pair.js): it loads in a V8 context with no Node built-in, and there it hands the
 // body its ports taken once, the invocation's latches and the composition's default makers (taken once for each entry, like the ports),
-// on both entries; a lib binding at the old path re-exports the same objects.
+// on both entries.
 test('in a bare V8 context too, both entries hand the body the ports taken once, one invocation\'s latches and the default makers', async () => {
   const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
   const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
   const { exports } = loadBare({ pair: 'build/entry-pair.js', writer: 'ports/writer.js' });
-  const made = { publicationBarrier: {}, commandStateObserver: {}, genpageSdk: {} };
-  const defaults = Object.freeze(Object.fromEntries(Object.keys(made).map((name) => [name, () => made[name]])));
+  // One maker per member of the contract, in its shape (a function, or a group of functions): helpers/writer-defaults-of.js.
+  const { WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
+  const { madeFor, defaultsFor, assertMakes } = require('./helpers/writer-defaults-of.js');
+  const made = madeFor(WRITER_DEFAULTS);
+  const defaults = defaultsFor(WRITER_DEFAULTS, made);
   const seen = [];
   const body = async (spec, opts, ops, bound, ports, invocation, given) => {
     seen.push([ports, invocation, given]);
@@ -370,91 +373,64 @@ test('in a bare V8 context too, both entries hand the body the ports taken once,
   assert.notEqual(seen[2][2], seen[0][2], 'and the engine pair takes its own');
   for (const [, , given] of seen) {
     assert.ok(given !== defaults && Object.isFrozen(given), 'a frozen copy of what the composition gave');
-    for (const name of Object.keys(made)) assert.equal(given[name](), made[name], name);
+    assertMakes(WRITER_DEFAULTS, given, made, 'bare V8');
   }
   assert.ok(Object.isFrozen(seen[0][0]) && Object.isFrozen(seen[2][0]));
-  const lib = require('../lib/sdk-build-entry.js');
-  const engine = require('../../engine/build/entry-pair.js');
-  for (const name of Object.keys(engine)) assert.equal(lib[name], engine[name], name);
 });
-// The build's legacy path (lib/sdk-build-entry.js) answers every name it had before the pair moved to the engine: the pair's own
-// objects, and the connection inventory's refusal brand from its one owner (lib/connection-inventory-refusals.js) — one WeakSet, so an
-// error marked through either path is told through the other, and an error that only looks like one is not.
-test('the legacy path lib/sdk-build-entry.js answers every name it had, the refusal brand from its one owner', () => {
-  const lib = require('../lib/sdk-build-entry.js');
-  const engine = require('../../engine/build/entry-pair.js');
+// The connection inventory's refusal brand has one owner (lib/connection-inventory-refusals.js), one WeakSet: an error it marked is
+// told as a refusal, and an error that only looks like one is not.
+test('the connection inventory\'s refusal brand tells an error it marked from a look-alike', () => {
   const brand = require('../lib/connection-inventory-refusals.js');
-  assert.deepEqual(Object.keys(lib), ['entriesOver', 'BUILD_ENTRY_CODES', 'ROOT_OWNED_OPTS', 'inventoryRefusal', 'isInventoryRefusal']);
-  for (const name of Object.keys(engine)) assert.equal(lib[name], engine[name], name);
-  for (const name of Object.keys(brand)) assert.equal(lib[name], brand[name], name);
-  const viaLib = lib.inventoryRefusal(new Error('the lease ended'));
-  const viaOwner = brand.inventoryRefusal(new Error('the lease ended'));
-  assert.ok(brand.isInventoryRefusal(viaLib) && lib.isInventoryRefusal(viaOwner), 'marked through either path, told through the other');
-  const lookalike = Object.assign(new Error('the lease ended'), { code: viaLib.code });
-  assert.ok(!lib.isInventoryRefusal(lookalike) && !brand.isInventoryRefusal(lookalike), 'a look-alike is not a refusal');
+  const marked = brand.inventoryRefusal(new Error('the lease ended'));
+  assert.ok(brand.isInventoryRefusal(marked), 'an error the owner marked is a refusal');
+  const lookalike = Object.assign(new Error('the lease ended'), { code: marked.code });
+  assert.ok(!brand.isInventoryRefusal(lookalike), 'a look-alike is not a refusal');
 });
 
-// What a command loads at start, and in what order, is what it loaded before the pair moved: the refusal brand only when a refusal is
-// marked or told (none is, here), and the publication barrier before the command states, where the writer's entry required it. Each
-// command runs in an OS process of its own, its loaded modules listed at exit (helpers/loaded-modules-preload.js), in the order Node
-// loaded them (require.cache keeps insertion order).
-test('a help, a dry run and an apply load the modules they loaded before, in the same order: no refusal brand, the barrier first', async () => {
-  const path = require('node:path');
-  const fs = require('node:fs');
-  const { spawnSync } = require('node:child_process');
-  const org = require('./helpers/route-oracle-org.js');
-  const L = require('./helpers/dashboard-lost-create.js');
-  const { appFolder } = require('./helpers/build-command-harness.js');
-  const { makeTempDir } = require('./helpers/temp-dirs.js');
-  const LIB = path.join(__dirname, '..', 'lib');
-  const preload = path.join(__dirname, 'helpers', 'loaded-modules-preload.js').split(path.sep).join('/');
-  const check = (what, list) => {
-    const keys = fs.readFileSync(list, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)).at(-1);
-    const at = (rel) => keys.indexOf(path.join(LIB, rel));
-    // The command states part is a writer part: it lives in the engine's writer folder once it has moved, in lib/build-writer
-    // before. The control and the order check follow it to wherever it is loaded from, so a later move does not turn them stale.
-    const ENGINE_WRITER = path.join(__dirname, '..', '..', 'engine', 'build', 'writer');
-    const commandStates = Math.max(at(path.join('build-writer', 'command-states.js')), keys.indexOf(path.join(ENGINE_WRITER, 'command-states.js')));
-    assert.ok(commandStates > 0, `${what}: the writer was loaded (control)`);
-    assert.equal(at('connection-inventory-refusals.js'), -1, `${what}: the refusal brand was not loaded`);
-    assert.ok(at('publication-barrier.js') > 0 && at('publication-barrier.js') < commandStates, `${what}: the barrier before the command states`);
-  };
-  const dir = makeTempDir('entry-load-order');
-  fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify(org.spec({})));
-  const { NODE_TEST_CONTEXT, ...env } = process.env;
-  for (const [what, args] of [['help', ['--help']], ['dry run', ['--env', 'https://contoso.crm.dynamics.com', '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan']]]) {
-    const list = path.join(dir, `${what.replace(' ', '-')}.jsonl`);
-    const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'build-model-app.js'), ...args], { cwd: dir, encoding: 'utf8', env: { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS || ''} --require "${preload}"`.trim(), LOADED_MODULES_FILE: list } });
-    assert.ok(fs.existsSync(list), `${what}: ${r.stderr}`);
-    check(what, list);
-  }
-  const was = { options: process.env.NODE_OPTIONS, file: process.env.LOADED_MODULES_FILE };
-  try {
-    for (const route of L.ROUTES) {
-      const app = org.spec({});
-      const folder = appFolder(app);
-      const list = path.join(path.dirname(folder.appDir), 'loaded.jsonl');
-      process.env.NODE_OPTIONS = `${was.options || ''} --require "${preload}"`.trim();
-      process.env.LOADED_MODULES_FILE = list;
-      const orgOf = org.makeOrg();
-      const run = await L.build(route, { app, folder, orgOf });
-      assert.strictEqual(run.exit, 0, `${route}: ${run.stderr.slice(-1500)}`);
-      check(`${route} apply`, list);
-    }
-  } finally {
-    for (const [name, value] of [['NODE_OPTIONS', was.options], ['LOADED_MODULES_FILE', was.file]]) {
-      if (value === undefined) delete process.env[name]; else process.env[name] = value;
-    }
+// WHY this pin, and what it does NOT protect. The order in which modules load is not itself a behaviour the build keeps: a change that
+// makes loading lazier may move modules on purpose. What is protected is the order of observable effects — requests, output, files,
+// signals — which the effect-order pins of the entry and the recorders (route-oracle, schedule-replays) hold. The assertions by name
+// below are the part of loading that can reach such an effect: the publication barrier is loaded before the command states (it is the
+// one authority over what a run may publish, so nothing the command states set up may come first); the refusal brand is not loaded by
+// a run that marks no refusal; the theme's reads (their write guard and per-SDK runs) are loaded by an apply only. The comparison of the
+// whole order against the reference is a tripwire for an UNINTENDED change while modules move between folders: a change to loading
+// made on purpose re-records the reference (record-entry-load-order.js) and keeps the named assertions, rather than being refused here.
+// What a command loads at start, and in what order, is what it loaded before: every module a help, a dry run and an apply on each route
+// load (helpers/entry-load-order.js, each command in an OS process of its own) is loaded in the order the reference checkout loaded it
+// (fixtures/entry-load-order.json, recorded from that checkout by record-entry-load-order.js), counting every module both load. Two are
+// exempt, by name: the pages part and the first module it requires. The part loaded the page backend's module (lib/genpage-sdk.js)
+// itself while it was a library module; the engine's part loads no Node module, so the command loads that module just before the part
+// (lib/build-writer/steps.js), and the part, with its first require, now comes after the backend's module rather than before it. Every
+// other module keeps its place: the publication barrier before the command states and the backend's module before both, the refusal
+// brand never loaded (no refusal is marked or told here), the theme's reads by an apply only.
+test('a help, a dry run and an apply load every module they loaded before, in the same order', async () => {
+  const { loadOrders, sharedOrder } = require('./helpers/entry-load-order.js');
+  const reference = require('./fixtures/entry-load-order.json');
+  const MOVED_WITH_THE_PAGES_PART = new Set(['writer/pages.js', 'engine/support/left-on-disk.js']);
+  const orders = await loadOrders();
+  assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
+  for (const [what, names] of Object.entries(orders)) {
+    const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name));
+    const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
+    assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);
+    const at = (name) => names.indexOf(name);
+    assert.ok(at('writer/command-states.js') > 0, `${what}: the writer was loaded (control)`);
+    assert.equal(at('scripts/lib/connection-inventory-refusals.js'), -1, `${what}: the refusal brand was not loaded`);
+    assert.ok(at('scripts/lib/genpage-sdk.js') > 0 && at('scripts/lib/genpage-sdk.js') < at('scripts/lib/publication-barrier.js'), `${what}: the page backend's module before the barrier`);
+    assert.ok(at('scripts/lib/publication-barrier.js') < at('scripts/lib/command-state-run.js'), `${what}: the barrier before the command states`);
+    assert.equal(at('scripts/lib/app-theme-reads.js') > 0, what.endsWith('apply'), `${what}: the theme's reads are loaded by an apply only`);
   }
 });
 // The makers of an attempt's defaults are read once per entry, as its ports are: the ambient entry at its first call, an engine pair at
 // its first run, and every attempt after runs on what was read then — a host whose makers changed between attempts would otherwise hand
 // a retry other makers than the first attempt had. The body takes them again, from that frozen copy.
 test('both entries read the default makers once, and hand every attempt the same frozen copy', async () => {
-  const { takeWriterDefaults } = require('../../engine/ports/writer.js');
+  const { takeWriterDefaults, WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
+  const { defaultsFor } = require('./helpers/writer-defaults-of.js');
   const reads = [];
   const defaults = {};
-  for (const name of Object.keys(sdkBuild.nodeWriterDefaults)) Object.defineProperty(defaults, name, { enumerable: true, get() { reads.push(name); return () => ({}); } });
+  const handed = defaultsFor(WRITER_DEFAULTS);
+  for (const name of Object.keys(WRITER_DEFAULTS)) Object.defineProperty(defaults, name, { enumerable: true, get() { reads.push(name); return handed[name]; } });
   const seen = [];
   const body = async (spec, opts, ops, bound, ports, invocation, given) => { seen.push(given); takeWriterDefaults('probe', given); return { ok: true }; };
   const pair = entriesOver(body, { portsOf: sdkBuild.nodeWriterPorts, defaults });
@@ -464,7 +440,7 @@ test('both entries read the default makers once, and hand every attempt the same
   const sealed = entry.seal(Object.freeze({}), lease().ref);
   await entry.run({}, {}, sealed);
   await entry.run({}, {}, sealed);
-  const names = Object.keys(sdkBuild.nodeWriterDefaults);
+  const names = Object.keys(WRITER_DEFAULTS);
   assert.deepEqual(reads, [...names, ...names], 'each maker read once by the ambient entry and once by the engine pair');
   assert.ok(seen[0] === seen[1] && seen[2] === seen[3] && seen[0] !== seen[2], 'one copy per entry');
   assert.ok(seen.every((given) => Object.isFrozen(given) && given !== defaults));

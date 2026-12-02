@@ -5955,6 +5955,16 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   **CI runs this command in four parts per cell (`--shard=<n>/4`)** (`.github/workflows/model-apps-script-tests.yml`) on any PR into `main`
   touching `plugins/model-apps/**`, `evals/model-apps/**`, `shared/telemetry/**`, `shared/skills/**` or the
   workflow itself, across ubuntu × windows × macos and Node 20 × 22.
+  The parts are dealt by the seconds each test file took in CI, recorded in
+  `scripts/tests/helpers/test-durations.json` (`helpers/test-shard.js`): heaviest first, each file to the
+  lightest part, and each part starts its heaviest files first, so the four take about as long. A new
+  file weighs the record's median. A malformed record (not an object of test file → seconds, 0 or more)
+  stops the launcher before any test starts, and no part may come out empty.
+  **Refresh the record** when `run-tests.test.js` says it is due: over 5% of the test files unrecorded or
+  over 5% of its names gone, one file predicted over 15 minutes, or the slowest part predicted over 20 on the
+  slowest cell (Windows, Node 20). Download the job logs of one CI run of every part of every cell and run
+  `node scripts/tests/helpers/test-durations-refresh.js <log>...` from `plugins/model-apps`, newest logs
+  first; `--check` prints each part's predicted minutes. Commit the rewritten file as it comes out.
   Keep `POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"` on any new job that could run a
   telemetry-emitting hook or script.
 - **The build has one route, held by its recordings.** An apply (a build or a data-stage apply) runs on the engine
@@ -7220,7 +7230,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   a record it cannot write and read back stops with "Do not rerun or reset this workspace"), and the maker's next build reads
   that one path before a name hit or a mint: an unchanged definition and kept draft are sent once more through the SDK's prepared
   push at the same id (absent: created; there: its 412 and exact judge); a clean synced copy at that id is instead confirmed by
-  reads alone (`lib/ordinary-view-proof.js`: the SDK's create judge over a private in-memory draft, never a write), and anything
+  reads alone (`engine/features/views/ordinary-view-proof.js`: the SDK's create judge over a private in-memory draft, never a write), and anything
   else stops with the id. The record then turns `proved` (a confirmation it cannot save stops, and the next build checks the id
   by reads); a later build retires it only on a name hit at that id or two genuine "Does Not Exist" answers (saved, unpublished-inclusive, and
   published layers), then takes the fresh-create path. `--clear-workspace` clears past `proved` silently and keeps a workspace that
@@ -7524,7 +7534,7 @@ in `docs/architecture/guardrails.md`, "Folding the writer into the engine"; how 
 
 Line 1 of every test file names what it covers: `'use strict'; // @test area=<area> layer=<layer> kind=<kind>`.
 `scripts/tests/test-stamps.test.js` fails on a new file without one, or with a label outside these lists
-(`scripts/lib/test-stamp.js` holds them and the one parser, which the runner's selection below reads too); older files sit on the shrink-only
+(`scripts/tests/helpers/test-stamp.js` holds them and the one parser, which the runner's selection below reads too); older files sit on the shrink-only
 `scripts/tests/architecture-baselines/unstamped-tests.json` until they are stamped. That list may name only files on
 the frozen `unstamped-tests-origin.json` (its digest is pinned in the helper), so swapping a stamped older file for a
 new unstamped one fails even though the count stays the same. The stamps are mapped in
@@ -7553,7 +7563,7 @@ node scripts/run-tests.js --kind pin --shard=1/2                  # --shard deal
 node scripts/run-tests.js --area teardown --list                  # print the files it would run (stdout), run nothing
 ```
 
-The run (`scripts/lib/test-select.js`) prints how many stamped files it selected and how many unstamped files it did not
+The run (`scripts/tests/helpers/test-select.js`) prints how many stamped files it selected and how many unstamped files it did not
 consider: an unstamped (or wrongly stamped) file is never selected, so an area's selection misses its older tests. It refuses
 an unknown label (listing the valid ones), a selection that matches nothing, `--with-sdk`, and a stray word (`--area build
 gates` — the labels of one option are a comma list), each with exit code 2, and
