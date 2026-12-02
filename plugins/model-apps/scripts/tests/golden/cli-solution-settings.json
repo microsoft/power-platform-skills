@@ -140,6 +140,141 @@
     "stderr": "✗ unknown command 'export': use template or import\nUsage:\n  node scripts/solution-settings.js template --env <envUrl> --solution <uniqueName> --out <settings.json> [--force]\n  node scripts/solution-settings.js template --package <solution.zip> --out <settings.json> [--env <envUrl>] [--force]\n  node scripts/solution-settings.js import --env <envUrl> --package <solution.zip> --settings <settings.json>\n",
     "files": {}
   },
+  "fake/import": {
+    "argv": [
+      "import",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--package",
+      "pkg.zip",
+      "--settings",
+      "settings.json"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"source\":\"sdk\",\"importJobId\":\"<guid>\",\"applied\":{\"environmentVariables\":[\"new_Url\"],\"connectionReferences\":[\"new_Dataverse\"]}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/import-error": {
+    "argv": [
+      "import",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--package",
+      "pkg.zip",
+      "--settings",
+      "settings.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution: The import of new_Url failed.\",\"code\":\"CONNECTION_ERROR\",\"status\":400,\"importJobId\":\"<guid>\"}\n",
+    "stderr": "HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution: The import of new_Url failed.\n",
+    "files": {}
+  },
+  "fake/import-lost-answer": {
+    "argv": [
+      "import",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--package",
+      "pkg.zip",
+      "--settings",
+      "settings.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution: ImportSolution got no answer (socket hang up). It was not sent again: the environment may still be working on it, or may have finished. Look up import job <guid> (importjobs(<guid>) in the Web API, or the solution history in Maker) before importing again.\",\"code\":\"CONNECTION_ERROR\",\"importJobId\":\"<guid>\"}\n",
+    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution: ImportSolution got no answer (socket hang up). It was not sent again: the environment may still be working on it, or may have finished. Look up import job <guid> (importjobs(<guid>) in the Web API, or the solution history in Maker) before importing again.\n",
+    "files": {}
+  },
+  "fake/import-not-a-zip": {
+    "argv": [
+      "import",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--package",
+      "pkg.zip",
+      "--settings",
+      "settings.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--package: <RUN>/pkg.zip is not a solution package: it is not a .zip file (it does not begin with PK).\",\"code\":\"PACKAGE_UNREADABLE\"}\n",
+    "stderr": "--package: <RUN>/pkg.zip is not a solution package: it is not a .zip file (it does not begin with PK).\n",
+    "files": {}
+  },
+  "fake/import-pac-only-feature": {
+    "argv": [
+      "import",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--package",
+      "pkg.zip",
+      "--settings",
+      "settings.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"`pac solution import` could not run: spawn pac ENOENT: not found on PATH. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).\",\"code\":\"PAC_MISSING\",\"fallback\":{\"code\":\"INVALID_ARGUMENT\",\"message\":\"importSolution: deploymentSettings is not a deployment-settings file this SDK applies \\u2014 deploymentSettings.Workflows is a pac feature this SDK does not apply: only an empty list is accepted. Nothing was imported.\"}}\n",
+    "stderr": "`pac solution import` could not run: spawn pac ENOENT: not found on PATH. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).\n",
+    "files": {}
+  },
+  "fake/import-settings-not-json": {
+    "argv": [
+      "import",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--package",
+      "pkg.zip",
+      "--settings",
+      "settings.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--settings <RUN>/settings.json is not valid JSON.\",\"code\":\"SETTINGS_INVALID\"}\n",
+    "stderr": "--settings <RUN>/settings.json is not valid JSON.\n",
+    "files": {}
+  },
+  "fake/import-throttled-out": {
+    "argv": [
+      "import",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--package",
+      "pkg.zip",
+      "--settings",
+      "settings.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution: Cannot start the requested operation [Import] because there is another [Publish] running at this moment. Use Solution History for more details. ImportSolution was sent 5 times. Each send before the last was refused before it started (HTTP 429, code 0x8004F064: another operation held the environment's customization lock) and the job it named did not exist (importjobs(<id>) answered 404). The run waited 10 s, 20 s, 40 s, 60 s before sending again. It sends at most 5 times: run the import again when the other operation has finished.\",\"code\":\"CONNECTION_ERROR\",\"status\":429,\"importJobId\":\"<guid>\",\"importAttempts\":5,\"importRefusals\":[{\"importJobId\":\"<guid>\",\"status\":429,\"code\":\"0x8004F064\",\"waitedMs\":10000},{\"importJobId\":\"<guid>\",\"status\":429,\"code\":\"0x8004F064\",\"waitedMs\":20000},{\"importJobId\":\"<guid>\",\"status\":429,\"code\":\"0x8004F064\",\"waitedMs\":40000},{\"importJobId\":\"<guid>\",\"status\":429,\"code\":\"0x8004F064\",\"waitedMs\":60000}]}\n",
+    "stderr": "HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution: Cannot start the requested operation [Import] because there is another [Publish] running at this moment. Use Solution History for more details. ImportSolution was sent 5 times. Each send before the last was refused before it started (HTTP 429, code 0x8004F064: another operation held the environment's customization lock) and the job it named did not exist (importjobs(<id>) answered 404). The run waited 10 s, 20 s, 40 s, 60 s before sending again. It sends at most 5 times: run the import again when the other operation has finished.\n",
+    "files": {}
+  },
+  "fake/import-throttled-then-taken": {
+    "argv": [
+      "import",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--package",
+      "pkg.zip",
+      "--settings",
+      "settings.json"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"source\":\"sdk\",\"importJobId\":\"<guid>\",\"applied\":{\"environmentVariables\":[\"new_Url\"],\"connectionReferences\":[\"new_Dataverse\"]},\"importAttempts\":2,\"importRefusals\":[{\"importJobId\":\"<guid>\",\"status\":429,\"code\":\"0x8004F064\",\"waitedMs\":10000}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/import-unknown-entry": {
+    "argv": [
+      "import",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--package",
+      "pkg.zip",
+      "--settings",
+      "settings.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"importSolution: deploymentSettings does not match the package \\u2014 EnvironmentVariables: 'new_Missing' is not a variable of the package. The package's variables: new_Secret, new_Url; its connection references: new_Dataverse. Nothing was imported.\",\"code\":\"INVALID_ARGUMENT\",\"importJobId\":\"<guid>\"}\n",
+    "stderr": "importSolution: deploymentSettings does not match the package — EnvironmentVariables: 'new_Missing' is not a variable of the package. The package's variables: new_Secret, new_Url; its connection references: new_Dataverse. Nothing was imported.\n",
+    "files": {}
+  },
   "fake/template-401": {
     "argv": [
       "template",
@@ -172,6 +307,24 @@
       "out/settings.json": "a188f583f12730fd59125ad808b2678056223678cde6f584125dc9a86afeb780"
     }
   },
+  "fake/template-force": {
+    "argv": [
+      "template",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore",
+      "--out",
+      "out/settings.json",
+      "--force"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"source\":\"sdk\",\"out\":\"<RUN>/out/settings.json\",\"environmentVariables\":2,\"connectionReferences\":1}\n",
+    "stderr": "",
+    "files": {
+      "out/settings.json": "271e036841659315f6c904bbed698629001000e32bb809d4aa9b6a00c28d98da"
+    }
+  },
   "fake/template-no-dataverse-token": {
     "argv": [
       "template",
@@ -185,6 +338,87 @@
     "exit": 1,
     "stdout": "{\"ok\":false,\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.\",\"code\":\"CONNECTION_ERROR\"}\n",
     "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.\n",
+    "files": {}
+  },
+  "fake/template-out-exists": {
+    "argv": [
+      "template",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore",
+      "--out",
+      "out/settings.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--out: <RUN>/out/settings.json already exists. Choose another file, or pass --force to replace it (a replaced file loses every value already filled in).\",\"code\":\"OUT_EXISTS\"}\n",
+    "stderr": "--out: <RUN>/out/settings.json already exists. Choose another file, or pass --force to replace it (a replaced file loses every value already filled in).\n",
+    "files": {}
+  },
+  "fake/template-package": {
+    "argv": [
+      "template",
+      "--package",
+      "pkg.zip",
+      "--out",
+      "out/settings.json",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"source\":\"sdk\",\"out\":\"<RUN>/out/settings.json\",\"environmentVariables\":2,\"connectionReferences\":1}\n",
+    "stderr": "",
+    "files": {
+      "out/settings.json": "271e036841659315f6c904bbed698629001000e32bb809d4aa9b6a00c28d98da"
+    }
+  },
+  "fake/template-solution": {
+    "argv": [
+      "template",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore",
+      "--out",
+      "out/settings.json"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"source\":\"sdk\",\"out\":\"<RUN>/out/settings.json\",\"environmentVariables\":2,\"connectionReferences\":1}\n",
+    "stderr": "",
+    "files": {
+      "out/settings.json": "271e036841659315f6c904bbed698629001000e32bb809d4aa9b6a00c28d98da"
+    }
+  },
+  "fake/template-staging-delete-fails": {
+    "argv": [
+      "template",
+      "--package",
+      "pkg.zip",
+      "--out",
+      "out/settings.json",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"source\":\"sdk\",\"out\":\"<RUN>/out/settings.json\",\"environmentVariables\":2,\"connectionReferences\":1,\"warnings\":[\"The staged copy of the package (stagesolutionupload <guid>) could not be deleted (CONNECTION_ERROR, HTTP 500: The request failed). It stays until it is deleted (DELETE /stagesolutionuploads(<guid>)).\"]}\n",
+    "stderr": "",
+    "files": {
+      "out/settings.json": "271e036841659315f6c904bbed698629001000e32bb809d4aa9b6a00c28d98da"
+    }
+  },
+  "fake/template-staging-failed": {
+    "argv": [
+      "template",
+      "--package",
+      "pkg.zip",
+      "--out",
+      "out/settings.json",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"`pac solution create-settings` could not run: spawn pac ENOENT: not found on PATH. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).\",\"code\":\"PAC_MISSING\",\"fallback\":{\"code\":\"SOLUTION_STAGING_FAILED\",\"message\":\"getDeploymentSettingsTemplate: the package did not pass StageSolution in this environment (status \\\"Failed\\\"). Missing dependencies: {\\\"RequiredComponentSchemaName\\\":\\\"new_other\\\"}. Validation: none. Stage it in the environment it was exported from.\"}}\n",
+    "stderr": "`pac solution create-settings` could not run: spawn pac ENOENT: not found on PATH. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).\n",
     "files": {}
   }
 }
