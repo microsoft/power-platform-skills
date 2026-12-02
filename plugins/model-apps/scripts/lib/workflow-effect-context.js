@@ -39,12 +39,9 @@ const { MISMATCH, WORKFLOW_STATES, headerValue } = engine;
 
 const kit = engine.createWorkflowEffectKit({
   sha256Hex: (text) => crypto.createHash('sha256').update(text, 'utf8').digest('hex'),
-  // A dispatch token from sixteen bytes of crypto.randomBytes, as a build's run transport minted its own over the Node entropy port
-  // (host/node/entropy.js: the same call): the transport is handed this kit (host/build-write-parts.js `effectGates`), so a build
-  // draws the same bytes, in the same order, as when it made a kit of its own. crypto is looked up at the call, as a replay's seeded
-  // randomBytes is installed on the module; the version-4 shaper is required at the first token, so loading this module loads no more
-  // than it did (sdk-build-entry.test.js pins a build's module load order).
-  newToken: () => require('../../engine/ports/entropy.js').uuidV4FromBytes(new Uint8Array(crypto.randomBytes(16))),
+  // The kit's own dispatch token, for the gates of the library's callers. A build's run transport, which is handed this kit
+  // (host/build-write-parts.js `effectGates`), asks its gates to mint with its own entropy port instead, as when it made a kit of its own.
+  newToken: () => crypto.randomUUID(),
   decodeText: (raw) => (Buffer.isBuffer(raw) ? raw.toString('utf8') : String(raw)),
   pathnameOf: (url) => {
     try { return new URL(url, 'https://contoso.crm.dynamics.com').pathname; } catch { return null; }

@@ -288,12 +288,15 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
   // The store gates of the gated sessions' no-effect screen: the run host's one kit's when it handed them (run-settlements.js, whose
   // kit answers as this one does: only a path's pathname is read, the same against any origin), else those of a kit of this
   // transport's own over the engine's hashing, text, entropy and url ports (no Node, no URL). A dispatch token is a lowercase v4
-  // UUID as today's route mints it: the binding store charges its serialized length.
+  // UUID as today's route mints it: the binding store charges its serialized length. Either way the tokens are this transport's own,
+  // sixteen bytes of its entropy port each: a handed kit's gate is asked to mint with them, so sharing the kit moves no draw from
+  // the kit's token source to this port's, or back (record-download-oracle.js --check pins the draws of both).
+  const mintToken = () => uuidV4FromBytes(entropy.bytes(16));
   const handedGates = takeEffectGates(parts.effectGates);
-  const effectGateOf = handedGates !== null ? handedGates : (() => {
+  const effectGateOf = handedGates !== null ? (options) => handedGates({ ...options, newToken: mintToken }) : (() => {
     const effectKit = createWorkflowEffectKit({
       sha256Hex,
-      newToken: () => uuidV4FromBytes(entropy.bytes(16)),
+      newToken: mintToken,
       decodeText: (raw) => (typeof raw === 'string' ? raw : raw === null || raw === undefined ? '' : decodeUtf8(raw, UTF8_MODES.REPLACE) || ''),
       pathnameOf: (text) => { const facts = url.parse(String(text), origin); return facts ? facts.pathname : null; },
     });

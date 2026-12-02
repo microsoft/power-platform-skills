@@ -28,7 +28,7 @@
       "scripts/genpage.js": 630,
       "scripts/get-lookup-metadata.js": 116,
       "scripts/launch-playwright-mcp.js": 75,
-      "scripts/lint-app-spec.js": 181,
+      "scripts/lint-app-spec.js": 180,
       "scripts/list-command-states.js": 142,
       "scripts/list-connections.js": 479,
       "scripts/list-custom-apis.js": 119,
