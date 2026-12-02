@@ -24,8 +24,8 @@ test('every decision of a kept view create, its record and its requests, on the 
 });
 
 test('every answer of the proof by reads alone, and what reached its SDK and client, are exactly as recorded', async () => {
-  const { proveViewCreate } = require('../lib/ordinary-view-proof.js');
-  const answers = await V.proofTraces((args, maker) => proveViewCreate({ ...args, make: maker }));
+  const { proveViewCreate } = require('../../engine/features/views/ordinary-view-proof.js');
+  const answers = await V.proofTraces((args, maker) => proveViewCreate({ ...args, makerSdk: Object.freeze({ load: () => maker }) }));
   assert.deepStrictEqual(answers, GOLDEN.proof);
 });
 
