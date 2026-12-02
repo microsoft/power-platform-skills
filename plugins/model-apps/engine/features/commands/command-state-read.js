@@ -120,7 +120,7 @@ async function as(code, what, reader, run) {
  *   3. GET /appmodulecomponents?...componenttype eq 1  (appComponentRows, strict)             the complete list of its tables
  *   4. the tables: each named one by logical name (tableRefs), or, when none is named, each table component by its metadata id
  *   5. GET /EntityDefinitions(LogicalName='appaction')?$select=IsOptimisticConcurrencyEnabled
- * @param {object} reader - lib/command-state-transport.js
+ * @param {object} reader - engine/features/commands/command-state-transport.js
  * @param {{ appUniqueName: string, entities?: string[] }} args - no entities: every table of the app
  * @returns {Promise<{ appId: string, appUniqueName: string, appModuleIdUnique: string, optimisticConcurrency: boolean,
  *   tables: Map<string, { entity: string, metadataId: string, inApp: boolean }> }>}
@@ -423,7 +423,7 @@ const STORED_ONLY = 'stored flags of the exact row; how the button renders is no
  * Whether each declared `commandStates[]` entry holds in the environment: its row exists, is the table-scoped row of the declared table and bar
  * in this app, and stores every flag the entry declares. A flag the entry leaves out is not checked. Read only: no approval is needed.
  * Anything that cannot be read fails the entry's check — never a pass, never left out.
- * @param {object} reader - lib/command-state-transport.js
+ * @param {object} reader - engine/features/commands/command-state-transport.js
  * @param {object} spec
  * @returns {Promise<Array<{ name: string, present: boolean, detail: string }>>} one per declared entry, in spec order
  */

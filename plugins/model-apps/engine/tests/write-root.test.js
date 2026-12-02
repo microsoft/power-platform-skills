@@ -985,7 +985,7 @@ test('a write connection is never made without its operation\'s workflow effect 
 });
 
 test('the role table\'s resources are the modules\' own: the command-state reads and row version, and the export action the translation reader posts', () => {
-  const { READ_PATHS } = require('../../scripts/lib/command-state-transport.js');
+  const { READ_PATHS } = require('../features/commands/command-state-transport.js');
   const contract = require('../../scripts/lib/command-state-contract.js');
   const { isTranslationExport } = require('../../scripts/lib/translation-labels.js');
   assert.deepEqual(COMMAND_READS.map(String), READ_PATHS.map(String));

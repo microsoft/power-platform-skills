@@ -34,10 +34,18 @@ const TABLE_TOKEN_PREFIX = 'publish:command-state-table:';
  * so a new version of the row, another environment, app or table incarnation, or another intent each needs a new approval.
  * `url` is the url port the origin is read with (canonicalOrigin).
  */
-function commandStateApprovalKey({ origin, appId, tableId, entity, location, rowId, ifMatch, desired }, url) {
+function commandStateApprovalKey(fields, url) {
+  return commandStateApprovalKeyAt({ ...fields, origin: canonicalOrigin(fields.origin, url) });
+}
+
+/**
+ * commandStateApprovalKey for an origin already read: `origin` is canonicalOrigin's answer (or null), hashed as it is. A run reads its
+ * environment's origin once and hashes every key it decides from that answer, so the host's parser is not asked again between two writes.
+ */
+function commandStateApprovalKeyAt({ origin, appId, tableId, entity, location, rowId, ifMatch, desired }) {
   const hash = digest({
     contract: 'command-state-v1',
-    origin: canonicalOrigin(origin, url),
+    origin,
     appId: guidOf(appId),
     tableId: guidOf(tableId),
     entity: String(entity).toLowerCase(),
@@ -55,9 +63,14 @@ function commandStateApprovalKey({ origin, appId, tableId, entity, location, row
  *   publish:command-state-table:<entity>/<sha256 of { contract: "command-table-publish-v1", origin, appId, tableId, entity }>
  * `url` is the url port the origin is read with (canonicalOrigin).
  */
-function commandTablePublishApprovalKey({ origin, appId, tableId, entity }, url) {
+function commandTablePublishApprovalKey(fields, url) {
+  return commandTablePublishApprovalKeyAt({ ...fields, origin: canonicalOrigin(fields.origin, url) });
+}
+
+/** commandTablePublishApprovalKey for an origin already read (canonicalOrigin's answer), as commandStateApprovalKeyAt. */
+function commandTablePublishApprovalKeyAt({ origin, appId, tableId, entity }) {
   const hash = digest({
-    contract: 'command-table-publish-v1', origin: canonicalOrigin(origin, url), appId: guidOf(appId), tableId: guidOf(tableId), entity: String(entity).toLowerCase(),
+    contract: 'command-table-publish-v1', origin, appId: guidOf(appId), tableId: guidOf(tableId), entity: String(entity).toLowerCase(),
   });
   return `${TABLE_TOKEN_PREFIX}${String(entity).toLowerCase()}/${hash}`;
 }
@@ -102,7 +115,9 @@ function commandStateAuthorizationKeys(raw, spec) {
 module.exports = {
   canonicalOrigin,
   commandStateApprovalKey,
+  commandStateApprovalKeyAt,
   commandTablePublishApprovalKey,
+  commandTablePublishApprovalKeyAt,
   commandStateAuthorizationKeys,
   isCommandStateToken,
 };
