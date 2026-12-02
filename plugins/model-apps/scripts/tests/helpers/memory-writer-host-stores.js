@@ -27,9 +27,10 @@
 //     viewContinuations: { port, plantUntrusted(dir, file, text?), putDraft(dir, id), holdLease(dir, file) }
 //       plantUntrusted leaves `text` at the record's name (by default `{}`, not a record this build can read), putDraft the SDK's views/<id>.json, and
 //       holdLease takes the record's lease as another build would, and keeps it.
-//     managedBindings: { port, fileOf(scope), plant(scope, envelope | text), plantUnreadable(scope) }
-//       fileOf names the scope's store file as the library does; plant writes an envelope (JSON-encoded as the library writes it) or
-//       a text there, making the workspace; plantUnreadable writes a text that is not a store.
+//     managedBindings: { port, rules(), fileOf(scope), plant(scope, envelope | text), plantUnreadable(scope) }
+//       port is the file store; rules() the store's rules made over it (engine/managed/managed-bindings.js, made once per composition, at
+//       the first call); fileOf names the scope's store file as the rules do; plant writes an envelope (JSON-encoded as the store writes it)
+//       or a text there, making the workspace; plantUnreadable writes a text that is not a store.
 //     refusedViewCreates: { port, plant(at, text), holdLease(at) }
 //       plant leaves `text` at the companion's place `at` (making its folder); holdLease takes its lease as another build would, and keeps it.
 
@@ -136,10 +137,8 @@ function createMemoryWriterHostStores(state, records) {
       holdLease: (dir, file) => { files.mkdirp(dir); state.ports.locks.takeRecordLock(files.resolve(dir), `${file}.lock`, {}); },
     },
     managedBindings: {
-      port: Object.freeze({
-        open: (...args) => bindings().openManagedContext(...args),
-        discover: (...args) => bindings().discoverManagedStore(...args),
-      }),
+      port: fileStore,
+      rules: bindings,
       fileOf,
       plant: (scope, envelope) => write(fileOf(scope), typeof envelope === 'string' ? envelope : `${JSON.stringify(envelope, null, 2)}\n`),
       plantUnreadable: (scope) => write(fileOf(scope), 'not a store'),

@@ -24,8 +24,8 @@
 //                scripts/host/node/scratch.js: make answers a fresh folder whose name starts with `prefix`, remove takes it and all it
 //                holds, a folder already gone being no error)
 //   stores       { pageOwnership, pagePublish, webResources, dashboardCreations, defaultViewHolds }   the workspace records the writer
-//                keeps, each the shape its engine/state (or engine/features/views) factory makes; and three host stores with no engine
-//                factory yet, each the shape its library binding's store half has:
+//                keeps, each the shape its engine/state (or engine/features/views) factory makes; and three host stores, each the
+//                shape its host's store half has (two with no engine factory yet; the managed binding store's rules are the engine's):
 //                  viewContinuations { readRecord(dir, file), amendRecord(dir, file, change), holdsDraftFile(dir, id) }   the record
 //                  of an ordinary view create that stopped with its outcome unknown (lib/ordinary-view-continuation.js):
 //                    readRecord      the record `file` of workspace `dir`, or null when there is none; throws for one it cannot trust
@@ -33,9 +33,9 @@
 //                                    remove, an object: write), read back; throws when the lease is not taken, change throws, or the
 //                                    result does not read back as asked
 //                    holdsDraftFile  whether the workspace holds a plain file views/<id>.json (false when it cannot be read)
-//                  managedBindings   { open(args), discover(args) }   the binding store of record (lib/managed-bindings.js
-//                  openManagedContext / discoverManagedStore): discover answers { absent: true } or { loaded, debt } and never writes;
-//                  open answers args.existing when given, else { store, debt, absent }, installing the debt on args.barrier
+//                  managedBindings   { workspaceRoot, fingerprint, join, inspect, readText, writeAtomic, withLease, epochHold,
+//                  sha256Hex, uuid, now, parseUrl, redact }   the FILE side of the binding store of record, whose rules the engine holds
+//                  (engine/managed/managed-bindings.js createManagedBindings(store)); each member's contract is engine/ports/managed-bindings-store.js
 //                  refusedViewCreates { placeOf(store, token), readAt(at), underLease(at, change), fileOf(at) }   the companion record of
 //                  a stable view create that service protection limits refused before it ran (lib/stable-view-refusal.js):
 //                    placeOf     where attempt `token`'s companion of binding store `store` lives ({ root, base, name, storeSha256 },
@@ -71,6 +71,7 @@
 const { takePorts, PORT_MISSING } = require('../support/required-ports.js');
 const { LEASE_METHODS } = require('./leases.js');
 const { PAGE_VIEWS_METHODS } = require('./page-views.js');
+const { MANAGED_BINDINGS_STORE_METHODS } = require('./managed-bindings-store.js');
 
 const WRITER_PORTS = Object.freeze({
   clock: Object.freeze(['now', 'sleep']),
@@ -91,7 +92,7 @@ const WRITER_PORTS = Object.freeze({
   'stores.dashboardCreations': Object.freeze(['openDashboardCreations']),
   'stores.defaultViewHolds': Object.freeze(['defaultViewHolds', 'holdPersistedDefaultViews']),
   'stores.viewContinuations': Object.freeze(['readRecord', 'amendRecord', 'holdsDraftFile']),
-  'stores.managedBindings': Object.freeze(['open', 'discover']),
+  'stores.managedBindings': MANAGED_BINDINGS_STORE_METHODS,
   'stores.refusedViewCreates': Object.freeze(['placeOf', 'readAt', 'underLease', 'fileOf']),
 });
 

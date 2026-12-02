@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // The binding-group openers the engine now holds (engine/build/writer/binding-groups.js) in a bare V8 context
-// (engine/tests/helpers/bare-vm.js: no Node built-in, no require outside engine/), over the in-memory binding store
-// (`stores.managedBindings`, helpers/memory-writer-ports.js), answer what their Node binding (lib/build-writer/binding-groups.js) answers
+// (engine/tests/helpers/bare-vm.js: no Node built-in, no require outside engine/), making the store's rules
+// (engine/managed/managed-bindings.js) there over the in-memory binding file store (`stores.managedBindings`, helpers/memory-writer-ports.js), answer what their Node binding (lib/build-writer/binding-groups.js) answers
 // over a store on disk holding the same envelope: no store, a pending attempt (a hold on the barrier), an attempt the store cannot vouch
 // for (a quarantine), a file that is not a store (the unreadable halt, and "in play" fail-closed), and a caller that names no workspace
 // and hands no lease port (PORT_MISSING). Results cross realms, so they are compared as JSON text.
@@ -15,6 +15,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { storeFileName } = require('../lib/managed-bindings.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
 const node = require('../lib/build-writer/binding-groups.js');
+const { MANAGED_BINDINGS_STORE_METHODS } = require('../../engine/ports/managed-bindings-store.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const TOKEN = '11111111-2222-4333-8444-555555555555';
@@ -89,7 +90,7 @@ test('in bare V8 the openers refuse a host without the binding store, and a call
   const engine = loadBare({ openers: 'build/writer/binding-groups.js' }).exports.openers;
   const { ports } = createMemoryWriterPorts();
   assert.throws(() => engine.createBindingGroupOpeners({ url: ports.url }), (e) => e.code === 'PORT_MISSING'
-    && text(e.ports) === text(['stores.managedBindings.open', 'stores.managedBindings.discover']));
+    && text(e.ports) === text(MANAGED_BINDINGS_STORE_METHODS.map((m) => `stores.managedBindings.${m}`)));
   const openers = engine.createBindingGroupOpeners({ stores: { managedBindings: ports.stores.managedBindings }, url: ports.url });
   for (const [name, call] of [['openBuildBindingGroups', (o) => o.openBuildBindingGroups(SPEC, { apply: true, env: ENV, appDir: 'app' })],
     ['protectedConfigurationInPlay', (o) => o.protectedConfigurationInPlay(SPEC, { apply: true, env: ENV, appDir: 'app' })]]) {

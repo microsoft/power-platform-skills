@@ -89,9 +89,11 @@ const pagePublishRecords = require('./page-publish-records.js');
 const webResourceRecords = require('./web-resource-records.js');
 const dashboardCreationRecords = require('./dashboard-creation-records.js');
 // Loaded with the facade already (the pages part and the binding-group openers load them), so handed by identity: what the page readers
-// guess, and the binding store of record's openers (lib/managed-bindings.js).
+// guess, and the binding store of record's file store (scripts/host/node/managed-bindings-store.js), with the old path of its rules
+// (lib/managed-bindings.js) loaded where it always was.
 const typescriptViews = require('./typescript-views.js');
-const managedBindings = require('./managed-bindings.js');
+require('./managed-bindings.js');
+const { managedBindingsStore } = require('../host/node/managed-bindings-store.js');
 // The makers of an attempt's publication barrier and command states' observer when its options hand none (engine/ports/writer.js
 // WRITER_DEFAULTS), handed to the body by both entries (engine/build/entry-pair.js entriesOver), which calls one where it made its own before.
 // Both modules are loaded already (above), in the order the build always loaded them. The genpage SDK maker and the
@@ -231,7 +233,7 @@ function nodeWriterPorts() {
         amendRecord: (...args) => continuations().amendRecord(...args),
         holdsDraftFile: (...args) => continuations().holdsDraftFile(...args),
       }),
-      managedBindings: Object.freeze({ open: managedBindings.openManagedContext, discover: managedBindings.discoverManagedStore }),
+      managedBindings: managedBindingsStore,
       refusedViewCreates: Object.freeze({
         placeOf: (...args) => refusals().placeOf(...args),
         readAt: (...args) => refusals().readAt(...args),

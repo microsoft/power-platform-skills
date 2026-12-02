@@ -17,11 +17,18 @@ const assert = require('node:assert/strict');
 // with `gate` it gates the fake org's transport, standing in for the gated barrier the root hands; without, it gates no
 // transport, and a stable create stops at its draft's tie to the request (creates-stable-build.js materialised): pinned below.
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-// A test that reads the store's writes sets `storeTap`: the store the build opens is then handed out through it.
-const bindings = require('../lib/managed-bindings.js');
-const { openManagedContext } = bindings;
+// A test that reads the store's writes sets `storeTap`: the store the build opens is then handed out through it. The build opens it
+// through the rules its binding-group openers make over the writer's file store (engine/build/writer/binding-groups.js), so each set
+// of rules made from here on has its opener wrapped.
+const rulesModule = require('../../engine/managed/managed-bindings.js');
+const { createManagedBindings } = rulesModule;
 let storeTap = null;
-bindings.openManagedContext = (...a) => { const ctx = openManagedContext(...a); return storeTap && ctx && ctx.store ? { ...ctx, store: storeTap(ctx.store) } : ctx; };
+rulesModule.createManagedBindings = (...args) => {
+  const rules = createManagedBindings(...args);
+  const { openManagedContext } = rules;
+  rules.openManagedContext = (...a) => { const ctx = openManagedContext(...a); return storeTap && ctx && ctx.store ? { ...ctx, store: storeTap(ctx.store) } : ctx; };
+  return rules;
+};
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { runSdkBuild, createEngineEntry } = require('../lib/sdk-build.js');

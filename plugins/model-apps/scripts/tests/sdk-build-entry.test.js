@@ -420,10 +420,13 @@ test('the connection inventory\'s refusal brand tells an error it marked from a 
 // the steps loaded just before the pages part, now comes after every part, with the modules it loads first, and the two of those the
 // pages part requires itself (with the one module the first of them loads first) now come with the part. The backend is still loaded
 // before the barrier, which is still loaded before the command states.
-// Exempt too, by name, since the managed binding store was cut into its rules (engine) and its file store (host): the rules' one
-// engine dependency, which the store module required after its file helpers and now comes first, and the record lease's library
+// Exempt too, by name, since the managed binding store was cut into its rules (engine) and its file store (host): the rules' engine
+// dependencies, which the store module required after its file helpers and now come where the rules are first made (before the file
+// helpers on one route, after them on another), and the record lease's library
 // binding, which the store module required at load and the file store does not (it takes the engine lease over the Node ports), so
-// the binding now comes where its next requirer loads it.
+// the binding now comes where its next requirer loads it; and the store's library binding itself, which the build's binding-group
+// openers required and no longer do (they make the rules over the writer's `stores.managedBindings` file store), so on a dry run it
+// too comes where its next requirer loads it.
 test('a help, a dry run and an apply load every module they loaded before, in the same order', async () => {
   const { loadOrders, sharedOrder } = require('./helpers/entry-load-order.js');
   const reference = require('./fixtures/entry-load-order.json');
@@ -437,7 +440,8 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     'scripts/lib/page-turn-store.js', 'engine/features/pages/page-turn-store.js', 'engine/read/genpage-view.js',
     'scripts/lib/genpage-compiler-identity.js', 'engine/features/pages/compiler-identity.js', 'engine/ports/writer.js',
     'engine/ports/leases.js', 'engine/features/commands/command-state-transport.js', 'scripts/lib/creates-passthrough.js']);
-  const CUT_WITH_THE_BINDING_STORE = new Set(['engine/managed/binding-facts.js', 'scripts/lib/record-lease.js']);
+  const CUT_WITH_THE_BINDING_STORE = new Set(['engine/managed/binding-facts.js', 'engine/contract/declared-reconcile.js',
+    'engine/support/unsynced-edits.js', 'scripts/lib/record-lease.js', 'scripts/lib/managed-bindings.js']);
   const orders = await loadOrders();
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {

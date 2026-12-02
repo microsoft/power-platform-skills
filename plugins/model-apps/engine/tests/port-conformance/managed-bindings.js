@@ -1,23 +1,36 @@
 'use strict';
-// Conformance cases for the writer's `stores.managedBindings` port (engine/ports/writer.js: the binding store of record), for any host.
+// Conformance cases for the writer's `stores.managedBindings` port (engine/ports/managed-bindings-store.js: the FILE side of the binding
+// store of record), for any host: ONE table, run on the Node store (scripts/host/node/managed-bindings-store.js) and the memory one
+// (scripts/tests/helpers/memory-writer-host-stores.js) by scripts/tests/writer-host-ports.test.js.
 //
-//   registerManagedBindingsConformance(label, async () => ({ port, workspace(), missing(), plantUnreadable(scope), plant(scope, envelope) }))
-//     workspace() answers a fresh, empty workspace; missing() one that was never made; plantUnreadable(scope) leaves, for that
+//   registerManagedBindingsConformance(label, async () => ({ port, workspace(), missing(), obtain(token), plantUnreadable(scope), plant(scope, envelope) }))
+//     workspace() answers a fresh, empty workspace; missing() one that was never made; obtain(token) makes `token` one this process
+//     obtained (what a write must not keep); plantUnreadable(scope) leaves, for that
 //     { workspaceDir, environment, appUniqueName, solutionUniqueName }, a store the host cannot trust; plant(scope, envelope) leaves that
-//     store holding `envelope`, as the library binding writes it.
+//     store holding `envelope`, as the store writes it.
 //
-// What a host must answer alike: discovery reads and never writes, a store that is not there is absent and installs nothing, a scope
-// with no app or solution is refused (`managed-not-settled`), an unreadable store is refused (`managed-binding-store-unreadable`), and a
-// handle already open is answered as it is; the store of one environment is found by any spelling of its origin; what a store holds is
-// discovered as its units and its debt, and opening installs that debt on the barrier it is handed — a pending attempt held under its
-// token, a group the store cannot vouch for quarantined — in the same calls, with the same labels; the handle answers the reads the
-// writer makes (snapshot, refresh, readGroup, observeRetirement), refuses a barrier call when it was opened without one, and its
-// writes reach the store. Every rule of the store's records is the library binding's own tests' (scripts/tests/managed-bindings*.test.js).
+// Two parts. The file store's own members, each held to its contract: a workspace never made is none and is made when asked; one name
+// for every spelling of an origin; what is not there is null to inspect and an error to read; a write replaces the file whole, its
+// tokens this process obtained masked, and is what a read answers next; a lease has one holder, and a change it could not run is not run; the
+// epoch-hold registry is one object; the hash, ids, clock, URL parse and redaction answer as the contract says. Then the store's rules
+// (engine/managed/managed-bindings.js) made over the port, which must answer alike over any conforming store: discovery reads and
+// never writes, a store that is not there is absent and installs nothing, a scope with no app or solution is refused
+// (`managed-not-settled`), an unreadable store is refused (`managed-binding-store-unreadable`), and a handle already open is answered
+// as it is; the store of one environment is found by any spelling of its origin; what a store holds is discovered as its units and its
+// debt, and opening installs that debt on the barrier it is handed — a pending attempt held under its token, a group the store cannot
+// vouch for quarantined — in the same calls, with the same labels; the handle answers the reads the writer makes (snapshot, refresh,
+// readGroup, observeRetirement), refuses a barrier call when it was opened without one, and its writes reach the store. Every other
+// rule of the store's records is the rules' own tests' (scripts/tests/managed-bindings*.test.js).
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
+const { MANAGED_BINDINGS_STORE_METHODS } = require('../../ports/managed-bindings-store.js');
+const { createManagedBindings } = require('../../managed/managed-bindings.js');
+
 const ENV = 'https://contoso.crm.dynamics.com';
+// A value the command line never prints and the store never keeps (engine/contract/output-redaction.js): a JSON Web Token.
+const JWT = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${'eyJzdWIiOiIxMjM0NTY3ODkwIn0'}.${'S'.repeat(43)}`;
 const codeOf = (fn) => { try { fn(); return 'ok'; } catch (e) { return (e && e.code) || e; } };
 // The store names its environment by the SHA-256 of its lowercased origin (lib/page-ownership-records.js environmentFingerprint).
 const FINGERPRINT = 'e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15';
@@ -48,11 +61,95 @@ function recordingBarrier() {
 }
 
 function registerManagedBindingsConformance(label, makeFixture) {
-  const run = (name, body) => test(`${label}: managedBindings: ${name}`, async () => body(await makeFixture()));
+  const fileCase = (name, body) => test(`${label}: managedBindings: ${name}`, async () => body(await makeFixture()));
+  // A rules case runs on the rules made over the fixture's port, through their opener and discovery.
+  const run = (name, body) => test(`${label}: managedBindings: rules: ${name}`, async () => {
+    const fixture = await makeFixture();
+    const rules = createManagedBindings(fixture.port);
+    return body({ ...fixture, port: { open: rules.openManagedContext, discover: rules.discoverManagedStore } });
+  });
   const scopeIn = (workspaceDir) => ({ workspaceDir, environment: ENV, appUniqueName: 'contoso_app', solutionUniqueName: 'contososolution' });
 
-  run('the store has open and discover', async ({ port }) => {
-    for (const method of ['open', 'discover']) assert.equal(typeof port[method], 'function', method);
+  fileCase('the store has every member the writer takes', async ({ port }) => {
+    for (const method of MANAGED_BINDINGS_STORE_METHODS) assert.equal(typeof port[method], 'function', method);
+  });
+
+  fileCase('a workspace never made is none, and is made when asked; a store needs one', async ({ port, workspace, missing }) => {
+    const never = missing();
+    assert.equal(port.workspaceRoot(never), null);
+    const made = port.workspaceRoot(never, true);
+    assert.equal(typeof made, 'string');
+    assert.equal(port.workspaceRoot(never), made, 'made once, found after');
+    const folder = port.inspect(made);
+    assert.deepEqual([folder.symbolicLink, folder.file], [false, false], 'a folder');
+    assert.equal(typeof port.workspaceRoot(workspace()), 'string');
+    assert.equal(port.workspaceRoot(''), null);
+    assert.throws(() => port.workspaceRoot('', true), /workspace is required/);
+  });
+
+  fileCase('an environment has one name for every spelling of its origin', async ({ port }) => {
+    for (const environment of [ENV, 'HTTPS://Contoso.CRM.Dynamics.com/', 'https://contoso.crm.dynamics.com:443/main.aspx?appid=1']) {
+      assert.equal(port.fingerprint(environment), FINGERPRINT, environment);
+    }
+    assert.notEqual(port.fingerprint('https://fabrikam.crm.dynamics.com'), FINGERPRINT);
+  });
+
+  fileCase('what is not there is null to inspect and an error to read; a write replaces the file whole, and a read answers it', async ({ port, workspace }) => {
+    const root = port.workspaceRoot(workspace());
+    const file = port.join(root, 'managed-bindings.test.json');
+    assert.equal(port.inspect(file), null);
+    assert.throws(() => port.readText(file), (e) => e.code === 'ENOENT');
+    // A size is the UTF-8 byte count: 'é' is two bytes, so 13 characters are 14 bytes.
+    port.writeAtomic(file, '{"name":"é"}\n');
+    assert.deepEqual(port.inspect(file), { symbolicLink: false, file: true, links: 1, size: 14 });
+    assert.equal(port.readText(file), '{"name":"é"}\n');
+    port.writeAtomic(file, '{}\n');
+    assert.deepEqual([port.readText(file), port.inspect(file).size], ['{}\n', 3], 'replaced whole, nothing of the longer text left');
+  });
+
+  fileCase('a write keeps no token this process obtained, and redact answers the text the command line prints', async ({ port, workspace, obtain }) => {
+    const file = port.join(port.workspaceRoot(workspace()), 'managed-bindings.test.json');
+    obtain(JWT);
+    port.writeAtomic(file, `{"note":"${JWT}"}\n`);
+    assert.ok(!port.readText(file).includes(JWT), 'the token is not kept');
+    assert.ok(!port.redact(`got ${JWT}`).includes(JWT), 'nor printed');
+    assert.equal(port.redact('nothing secret'), 'nothing secret');
+  });
+
+  fileCase('a lease has one holder: a change runs under it, and a second take while it is held is refused without running', async ({ port, workspace }) => {
+    const root = port.workspaceRoot(workspace());
+    const once = { attempts: 1, sleep: () => {} };
+    const ran = [];
+    const outer = port.withLease(root, 'managed-bindings.test.json', () => {
+      ran.push('outer');
+      const inner = port.withLease(root, 'managed-bindings.test.json', () => { ran.push('inner'); }, once);
+      assert.equal(inner.ok, false);
+      assert.match(inner.reason, /managed-bindings\.test\.json\.lock/);
+      return 'value';
+    }, once);
+    assert.deepEqual([outer, ran], [{ ok: true, value: 'value' }, ['outer']]);
+    assert.deepEqual(port.withLease(root, 'managed-bindings.test.json', () => 'again', once), { ok: true, value: 'again' }, 'let go after the change');
+    assert.throws(() => port.withLease(root, 'managed-bindings.test.json', () => { throw new Error('the change failed'); }, once), /the change failed/);
+    assert.deepEqual(port.withLease(root, 'managed-bindings.test.json', () => 'after a throw', once), { ok: true, value: 'after a throw' }, 'let go after a throw');
+  });
+
+  fileCase('the epoch-hold registry is one object, with the calls the rules make', async ({ port }) => {
+    const registry = port.epochHold();
+    assert.equal(port.epochHold(), registry);
+    for (const name of ['holdAttemptEpoch', 'arm', 'carry', 'witnessedAt', 'markClaim', 'admitUnwindowed']) assert.equal(typeof registry[name], 'function', name);
+  });
+
+  fileCase('the hash, the ids, the clock and the URL parse answer as the contract says', async ({ port }) => {
+    assert.equal(port.sha256Hex('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+    assert.equal(port.sha256Hex('\u00e9'), '4a99557e4033c3539de2eb65472017cad5f9557f7a0625a09f1c3f6e2ba69c4c', 'of the UTF-8 bytes');
+    const [a, b] = [port.uuid(), port.uuid()];
+    for (const id of [a, b]) assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.notEqual(a, b);
+    const [t1, t2] = [port.now(), port.now()];
+    assert.ok(Number.isFinite(t1) && t2 >= t1);
+    const url = port.parseUrl('https://contoso.crm.dynamics.com/main.aspx');
+    assert.deepEqual([url.protocol, url.hostname, url.username], ['https:', 'contoso.crm.dynamics.com', '']);
+    assert.equal(port.parseUrl('not a url'), null);
   });
 
   run('with no store, discovery answers absent, and opening answers an empty debt over a handle', async ({ port, workspace, missing }) => {
