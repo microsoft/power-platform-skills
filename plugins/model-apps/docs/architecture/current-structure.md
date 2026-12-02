@@ -42,7 +42,7 @@ classified.
 
 | Folder | Tier | Modules | Lines |
 |---|---:|---:|---:|
-| `(root files: the facade)` | top | 13 | ~2,600 |
+| `(root files: the facade)` | top | 13 | ~2,700 |
 | `engine/operations/` | 7 | 28 | ~3,000 |
 | `engine/build/` | 6 | 61 | ~14,100 |
 | `engine/data/` | 6 | 1 | ~630 |
