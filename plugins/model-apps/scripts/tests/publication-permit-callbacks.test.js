@@ -7,7 +7,28 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { withRequestScope } = require('../../engine/context/request-scope.js');
 const { SCENARIOS } = require('./helpers/permit-callback-scenarios.js');
+
+// The scenarios publish inside `withSendPermit(args, fn)` through their world's one client. The barrier carries no permit beside
+// the requests (its withSendPermit refuses before `fn` runs), so this barrier hands the permit the way a run's view does: it takes
+// the barrier's sendPermitFacets, and while `fn` runs each request the gated transport is handed carries those facets, as a
+// request of the permit's view carries them; the permit ends when `fn` settles. Every other member is the real barrier's.
+function permitOnTheRequest() {
+  const barrier = createPublicationBarrier();
+  let carried = null;
+  return Object.assign(Object.create(barrier), {
+    gateRequest(socket) {
+      const gated = barrier.gateRequest(socket);
+      return (req) => gated(carried ? withRequestScope(req, carried) : req);
+    },
+    async withSendPermit(args, fn) {
+      const { facets, end } = barrier.sendPermitFacets(args);
+      carried = facets;
+      try { return await fn(); } finally { carried = null; end(); }
+    },
+  });
+}
 
 const PUBLISH_ACCOUNT = 'send POST PublishXml {"ParameterXml":"<importexportxml><entities><entity>account</entity></entities></importexportxml>"}';
 const SENT_ONCE = '409 publication-withheld: a second publish request of the managed publication of account was not sent: it is sent once';
@@ -54,12 +75,12 @@ test('every permit callback scenario has its expected outcome and trace', () => 
 
 for (const [name, scenario] of Object.entries(SCENARIOS)) {
   test(`publish permit: ${name}`, async () => {
-    assert.deepEqual(await scenario(createPublicationBarrier), EXPECTED[name]);
+    assert.deepEqual(await scenario(permitOnTheRequest), EXPECTED[name]);
   });
 }
 
 test('a throwing onRefused is told once and leaves the permit refused: a swallowed failure and the exact publish after it send nothing', async () => {
-  const { out, trace } = await SCENARIOS['a throwing onRefused, its failure swallowed, then the exact publish'](createPublicationBarrier);
+  const { out, trace } = await SCENARIOS['a throwing onRefused, its failure swallowed, then the exact publish'](permitOnTheRequest);
   assert.equal(trace.filter((l) => l === 'permit refused').length, 1, 'no repeated notification');
   assert.ok(!trace.some((l) => l.startsWith('send ')), 'no publish');
   assert.ok(!trace.includes('permit dispatch'));
@@ -67,7 +88,7 @@ test('a throwing onRefused is told once and leaves the permit refused: a swallow
 });
 
 test('a throwing onDispatch leaves the permit spent: a swallowed failure and a second publish send nothing and are not marked again', async () => {
-  const { out, trace } = await SCENARIOS['a throwing onDispatch, its failure swallowed, then a second publish'](createPublicationBarrier);
+  const { out, trace } = await SCENARIOS['a throwing onDispatch, its failure swallowed, then a second publish'](permitOnTheRequest);
   assert.equal(trace.filter((l) => l === 'permit dispatch').length, 1, 'the dispatch is marked once');
   assert.ok(!trace.some((l) => l.startsWith('send ')), 'no second publish (and the first was never sent)');
   assert.equal(out[1], SENT_ONCE);

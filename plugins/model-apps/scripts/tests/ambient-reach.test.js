@@ -1,10 +1,11 @@
 'use strict'; // @test area=architecture layer=entry kind=pin
 // Which operation reaches which ambient gate store today, measured (helpers/als-census.js) and pinned.
 //
-// Seven stores in scripts/lib still carry a gate's context through AsyncLocalStorage: C configuration-transport.js,
+// Seven stores in scripts/lib once carried a gate's context through AsyncLocalStorage: C configuration-transport.js,
 // W workflow-effect-context.js, T app-theme-reads.js, R creates-stable-build.js, M managed-create-transport.js,
-// D managed-feature-contract.js and P publication-barrier.js. Before a store can be replaced by an explicit route, every
-// operation that enters or reads it has to be known, and so has every path no drive here reaches. This file pins both:
+// D managed-feature-contract.js and P publication-barrier.js; W, R, M, D and P keep none now, their scope handed on a view.
+// Before a store can be replaced by an explicit route, every operation that enters or reads it has to be known, and so has every
+// path no drive here reaches. This file pins both:
 //
 //   - REACH: per drive and operation, what each store did, as flags: E entered, A read while it held a value, e read
 //     while empty, X held a value while the transport screened a send (enforcing), `-` driven and never touched. An
@@ -49,12 +50,12 @@ const row = (flags = {}) => ({ ...NONE, ...flags });
 // created (lib/dashboard-plain-publication.js) carries its permit on the request (a scoped view), so it enters no permit store either.
 const OP_DRIVER_REACH = {
   // The plan runs on the plan host (host/build-plan-host.js): no root and no gates, so it reads none of the configuration, workflow
-  // or dashboard-receipt stores the older route read (always empty there); the publication barrier is still read, empty.
-  'app.plan': row({ P: 'e' }),
-  // The build applies on the engine host, which reads none of those stores either (the older route read them, always empty).
-  'app.build': row({ P: 'e' }),
-  'app.build>app.verify': row({ P: 'e' }),
-  'app.build>data.add.phase': row({ P: 'e' }),
+  // or dashboard-receipt stores the older route read (always empty there), nor a publication permit store (the barrier reads its
+  // permit from the request it screens).
+  'app.plan': row(),
+  // The build applies on the engine host, which reads none of those stores either (the older route read them, always empty). The verify
+  // and the data phase inside it reach no store at all, so the census has no row for them: one appears here if either starts to.
+  'app.build': row(),
   'app.verify': row(),
   // The data phase runs only inside a build here (the row above); on its own it never touched a store.
   'data.add.phase': row(),
@@ -71,8 +72,8 @@ const OP_DRIVER_REACH = {
 const READ_DRIVER_REACH = {
   'app.read': row(),
   // Outside any operation: the builds of the lifecycle trail the driver downloads from. They are gated, as the command line's are, and
-  // publish the plain dashboard they create with its permit on the request (lib/dashboard-plain-publication.js); no read reaches a store.
-  none: row({ P: 'e' }),
+  // publish the plain dashboard they create with its permit on the request (lib/dashboard-plain-publication.js); they reach no store, so
+  // the census has no row outside an operation: one appears here if they start to.
 };
 
 // The command lines this file drives over the strict lifecycle org.
@@ -80,8 +81,8 @@ const COMMAND_LINE_REACH = {
   // A gated build of stable creates (views and charts declared, createIdentity "stable-v1"): each create runs scoped, its pin
   // scope handed to the view and chart reconcilers' create (creates-stable-build.js runScoped): the create run has no
   // store; the publication permit rides on each publish
-  // request (publishManagedScope hands its publish a scoped view), so the barrier only reads its store, empty, at each send.
-  'app.build gated, stable creates': row({ P: 'e' }),
+  // request (publishManagedScope hands its publish a scoped view), and the barrier has no store.
+  'app.build gated, stable creates': row(),
   'app.download --include-managed': row(),
   // The plan is the engine's registered operation over the fake org (its socket stood in for), reading the workspace's receipts only.
   'app.teardown.plan (command line)': row(),
@@ -90,9 +91,9 @@ const COMMAND_LINE_REACH = {
   'app.teardown (command line)': row(),
   // A gated build of protected configuration: the configuration write and the managed create set ride on each request they
   // screen (configuration-transport.js withConfigurationWriteView, managed-create-transport.js withManagedCreateSetView hand
-  // scoped views), so the configuration store is only read, empty, at each send, and the create set has no store; the barrier is
-  // read, empty (no stable creates, so no permit).
-  'app.build gated, protected configuration': row({ C: 'e', P: 'e' }),
+  // scoped views), so the configuration store is only read, empty, at each send, and neither the create set nor the barrier has a
+  // store.
+  'app.build gated, protected configuration': row({ C: 'e' }),
   'app.download --include-managed, protected configuration': row(),
   // create-connection-reference.js: the standalone connection reference create, a configuration write sent once through the
   // write scope's view, so the store is only read, empty, at each send.
@@ -105,31 +106,31 @@ const STALE_CREATE_REACH = {
   'managed create, outside a create set': row(),
 };
 const RETRIED_WRITES_REACH = {
-  'stable view create, 503': row({ P: 'e' }),
-  'stable view create, 429': row({ P: 'e' }),
-  'stable view create, service protection 429': row({ P: 'e' }),
-  'stable view create, deadlock victim': row({ P: 'e' }),
-  'publish, service protection 429': row({ P: 'e' }),
-  'publish under a send permit, service protection 429': row({ P: 'EAX' }),
+  // The barrier keeps no store: a permit rides on the requests of its view (sendPermitFacets), re-read at every physical send.
+  'stable view create, 503': row(),
+  'stable view create, 429': row(),
+  'stable view create, service protection 429': row(),
+  'stable view create, deadlock victim': row(),
+  'publish, service protection 429': row(),
+  'publish under a send permit, service protection 429': row(),
 };
 
 // Store instances per drive process. The module-level stores are made once per process (the create run, the dashboard receipt,
 // the workflow effect and the managed create set have no store: each create's pin scope, each receipted push, each effect and
-// each create set is handed a view or a scope). The op driver's build
+// each create set is handed a view or a scope; the publication barrier reads a permit from the request). The op driver's build
 // applies on the engine host, which makes no managed feature contract (its plan runs on the plan host, host/build-plan-host.js, which
 // makes none either) and reads the app's theme through the theme read store (T) once.
 const INSTANCES = {
-  op: { C: 1, P: 1, T: 1 },
-  read: { C: 1, P: 1 },
-  'command-line': { C: 1, P: 1 },
+  op: { C: 1, T: 1 },
+  read: { C: 1 },
+  'command-line': { C: 1 },
   'stale-create': {},
-  'retried-writes': { P: 1 },
+  'retried-writes': {},
 };
 
 // Where an enforcing read was asked from: the store's module and the transport file that asked (lines are not pinned).
 const SCREENED_FROM = {
   C: ['scripts/lib/configuration-transport.js <- engine/transport/send-hooks.js'],
-  P: ['scripts/lib/publication-barrier.js <- engine/transport/http-client.js'],
 };
 
 // What no drive here reaches: no evidence either way. A path leaves this table only when a drive above reaches it and
@@ -375,7 +376,10 @@ async function driveRetriedWrites(census) {
     const events = [];
     const gate = barrier.gateRequest(async (req) => { wire.push(entitiesOf(String(req.body))); return { statusCode: 429, headers: { 'Retry-After': '0' }, body: SERVICE_PROTECTION }; });
     const client = clientOver((req) => gate(req).then((a) => { events.push(a.statusCode); return a; }));
-    const answer = await census.operation('publish under a send permit, service protection 429', () => barrier.withSendPermit({ token: 'own', scope, onDispatch: () => events.push('dispatch') }, () => answered(client.post(`${ENV}/api/data/v9.2/PublishXml`, publishOf(['contact'])))));
+    // The permit rides on the requests of its view, as a run's publish carries it (sendPermitFacets), and ends once the publish settles.
+    const { scopedClient } = require('../../engine/context/request-scope.js');
+    const permit = barrier.sendPermitFacets({ token: 'own', scope, onDispatch: () => events.push('dispatch') });
+    const answer = await census.operation('publish under a send permit, service protection 429', () => answered(scopedClient(client, permit.facets).post(`${ENV}/api/data/v9.2/PublishXml`, publishOf(['contact']))).finally(() => permit.end()));
     out.permit = { answer, wire, events };
   }
   return out;

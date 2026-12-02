@@ -139,30 +139,38 @@ test('a publish the barrier trims is sent in the scope of the request it trims (
   assert.equal(sent[0][1], scope);
 });
 
+// A publish under a send permit: while `fn` runs, `stamp(req)` is the request carrying the barrier's permit (sendPermitFacets), as a
+// request of the permit's view carries it; the permit ends when `fn` settles.
+async function underPermit(b, args, fn) {
+  const { withRequestScope } = require('../../engine/context/request-scope.js');
+  const { facets, end } = b.sendPermitFacets(args);
+  try { return await fn((req) => withRequestScope(req, facets)); } finally { end(); }
+}
+
 test('a send permit lets one publish through its own hold only: once, recorded at the send, never past another hold or block', async () => {
   const b = createPublicationBarrier();
   const sent = [];
   const gate = b.gateRequest(async (req) => { sent.push(req.body); return { statusCode: 204, headers: {}, body: '' }; });
-  const pub = (tables) => gate({ url: `${ENV}/api/data/v9.0/PublishXml`, method: 'POST', headers: {}, body: JSON.stringify({ ParameterXml: `<importexportxml><entities>${tables.map((t) => `<entity>${t}</entity>`).join('')}</entities></importexportxml>` }) });
+  const pub = (tables, stamp = (req) => req) => gate(stamp({ url: `${ENV}/api/data/v9.0/PublishXml`, method: 'POST', headers: {}, body: JSON.stringify({ ParameterXml: `<importexportxml><entities>${tables.map((t) => `<entity>${t}</entity>`).join('')}</entities></importexportxml>` }) }));
   b.hold('own', [ACCOUNT], [MAIN], 'form main (its publish is being sent)');
   const events = [];
   const permit = { token: 'own', scope: ACCOUNT, onDispatch: () => events.push('dispatch'), onWithheld: () => events.push('withheld') };
   await pub(['account']);
   assert.equal(sent.length, 0, 'outside the permit the hold withholds the table');
-  await b.withSendPermit(permit, async () => {
-    assert.equal((await pub(['account'])).statusCode, 204);
-    assert.equal((await pub(['account'])).statusCode, 409, 'a second publish under one permit is not sent');
+  await underPermit(b, permit, async (stamp) => {
+    assert.equal((await pub(['account'], stamp)).statusCode, 204);
+    assert.equal((await pub(['account'], stamp)).statusCode, 409, 'a second publish under one permit is not sent');
   });
   assert.deepEqual(events, ['dispatch']);
   assert.equal(sent.length, 1);
 
   const refused = [];
-  await assert.rejects(b.withSendPermit({ ...permit, onDispatch: () => { throw Object.assign(new Error('disk full'), { code: 'store-write' }); } }, () => pub(['account'])), { code: 'store-write' });
+  await assert.rejects(underPermit(b, { ...permit, onDispatch: () => { throw Object.assign(new Error('disk full'), { code: 'store-write' }); } }, (stamp) => pub(['account'], stamp)), { code: 'store-write' });
   assert.equal(sent.length, 1, 'a dispatch that cannot be recorded is not sent');
 
   b.hold('sibling', [ACCOUNT], [QUICK], 'form quick (being saved)');
-  await b.withSendPermit({ ...permit, onDispatch: () => refused.push('dispatch'), onWithheld: () => refused.push('withheld') }, async () => {
-    await pub(['account']);
+  await underPermit(b, { ...permit, onDispatch: () => refused.push('dispatch'), onWithheld: () => refused.push('withheld') }, async (stamp) => {
+    await pub(['account'], stamp);
   });
   assert.deepEqual(refused, ['withheld']);
   assert.equal(sent.length, 1);
@@ -514,7 +522,7 @@ test('a send permit sends only a request whose whole publish target set is the p
   b.hold('dash', [dashScope(DASH)], [DASH], 'dashboard sales (its publish is being sent)');
   const refusedFor = async (scope, token, req) => {
     const events = [];
-    const answer = await b.withSendPermit({ token, scope, onDispatch: () => events.push('dispatch'), onWithheld: () => events.push('withheld'), onRefused: () => events.push('refused') }, () => gate(req));
+    const answer = await underPermit(b, { token, scope, onDispatch: () => events.push('dispatch'), onWithheld: () => events.push('withheld'), onRefused: () => events.push('refused') }, (stamp) => gate(stamp(req)));
     return { status: answer.statusCode, events };
   };
   const refusals = [

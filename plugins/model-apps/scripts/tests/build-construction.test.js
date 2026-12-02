@@ -7,13 +7,13 @@ const test = require('node:test');
 // These are the ambient stores allocated while loading each graph, not scopes opened by running the producer.
 // Anything not listed here (a client, gate, store factory, timer or listener) must not be constructed by a require.
 const configuration = 'configuration-transport';
-const publication = 'publication-barrier';
 const rows = {
   // The two entries require the barrier where a build or a verify uses it, so requiring an entry constructs no barrier store: it is
-  // constructed once, by its module's first require, as before. The workflow effect context and the managed create set keep no store at all.
+  // constructed once, by its module's first require, as before. The workflow effect context, the managed create set and the publication
+  // barrier keep no store at all.
   'scripts/build-model-app.js': [configuration],
   'scripts/verify-model-app.js': [],
-  'scripts/lib/sdk-build.js': [publication],
+  'scripts/lib/sdk-build.js': [],
   'scripts/lib/configuration-build.js': [],
   'scripts/lib/configuration-create-bridge.js': [],
   'scripts/lib/configuration-create-writer.js': [configuration],
@@ -37,7 +37,7 @@ const rows = {
   'scripts/lib/managed-feature-contract.js': [],
   'scripts/lib/managed-scope-publisher.js': [],
   'scripts/lib/form-layout-reconcile.js': [],
-  'scripts/lib/publication-barrier.js': [publication],
+  'scripts/lib/publication-barrier.js': [],
   'scripts/lib/app-theme-reads.js': ['app-theme-reads'],
   'scripts/lib/genpage-sdk.js': [],
   'scripts/lib/command-state-run.js': [],

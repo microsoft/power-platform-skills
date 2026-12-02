@@ -411,15 +411,19 @@ test('the connection inventory\'s refusal brand tells an error it marked from a 
 // the command loads the binding just after the part (lib/sdk-build.js, lib/build-writer/steps.js), after the engine module, not before.
 // The dashboards part is exempt the other way: its two bindings load much of the contract, so the command loads them just before the
 // part, which keeps each of those modules in its place and moves the part alone, to just after them.
+// Exempt last, by name: the ambient carrier the gates once made their stores through (scripts/host/ambient-context.js), and the gates'
+// shared refusals (engine/context/run-scope-gates.js). No gate keeps a store now, so nothing loads the carrier; and the publication
+// barrier, which now takes its refusing enter from those refusals, loads them earlier than the first gate that loaded them before.
 test('a help, a dry run and an apply load every module they loaded before, in the same order', async () => {
   const { loadOrders, sharedOrder } = require('./helpers/entry-load-order.js');
   const reference = require('./fixtures/entry-load-order.json');
   const MOVED_WITH_THE_PAGES_PART = new Set(['writer/pages.js', 'engine/support/left-on-disk.js']);
   const HANDED_SETTLEMENT_BINDINGS = new Set(['scripts/lib/form-layout-reconcile.js', 'engine/managed/bound-runner.js', 'writer/dashboards.js']);
+  const AMBIENT_CARRIER = new Set(['scripts/host/ambient-context.js', 'engine/context/run-scope-gates.js']);
   const orders = await loadOrders();
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {
-    const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name));
+    const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name) && !AMBIENT_CARRIER.has(name));
     const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
     assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);
     const at = (name) => names.indexOf(name);

@@ -31,17 +31,22 @@ function receiptStandIn({ store, observer, sdk, arg, events = [], prepared = [] 
 }
 
 // The face a lease's publication answers a dashboard scope that names its target (scripts/host/build-lease-ports.js), stood in for
-// over the build's own SDK and barrier: its permit hands the work a facet of the SDK's own fetch and publish under the barrier's
-// send permit (`onPermit(args, holder)` first, `holder` the object the permit was called on), and its `dry` answers the body
-// today's route works out for a declared create.
+// over the build's own SDK and barrier: its permit hands the work a facet of the fetch and publish of the SDK's view that carries the
+// barrier's send permit (sendPermitFacets, ended when the work settles; `onPermit(args, holder)` first, `holder` the object the permit
+// was called on), and its `dry` answers the body today's route works out for a declared create.
 function faceStandIn({ sdk, barrier, onPermit = () => undefined }) {
   const { expectedCreateBody } = require('../../lib/create-request-body.js');
-  const facet = Object.freeze({ fetchArtifact: (k, id) => sdk.fetchArtifact(k, id), publishArtifact: (k, id) => sdk.publishArtifact(k, id) });
+  const { scopedView } = require('../../../engine/context/run-scope-gates.js');
   return Object.freeze({
     ready: () => true,
     receiptReady: () => false,
     receipt: () => { throw new Error('no receipt is asked for here'); },
-    permit(args, fn) { onPermit(args, this); return barrier.withSendPermit(args, () => fn(facet)); },
+    async permit(args, fn) {
+      onPermit(args, this);
+      const { facets, end } = barrier.sendPermitFacets(args);
+      const own = scopedView(sdk, facets);
+      try { return await fn(Object.freeze({ fetchArtifact: (k, id) => own.fetchArtifact(k, id), publishArtifact: (k, id) => own.publishArtifact(k, id) })); } finally { end(); }
+    },
     dry: (kind, id, artifact) => expectedCreateBody(sdk, { kind, collection: 'systemforms', idField: 'formid', load: 'write' }, id, artifact),
   });
 }

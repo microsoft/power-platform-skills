@@ -106,7 +106,7 @@ const view = (R, client, facets) => R.scope.scopedClient(client, facets);
 const throwing = (R, handle, before) => R.gates.runScoped(handle, async () => { await before(); throw Object.assign(new Error('boom'), { code: 'BOOM' }); });
 
 // The gates that still take a store from the ambient carrier; each one that reads only what it is handed leaves this list.
-const STILL_AMBIENT = new Set(['app-theme-reads', 'configuration-transport', 'publication-barrier']);
+const STILL_AMBIENT = new Set(['app-theme-reads', 'configuration-transport']);
 test('no gate of the seven reaches node:async_hooks itself, and only the listed ones still take a store from the ambient carrier', () => {
   for (const m of ['app-theme-reads', 'configuration-transport', 'creates-stable-build', 'managed-create-transport', 'managed-feature-contract', 'publication-barrier', 'workflow-effect-context']) {
     const source = fs.readFileSync(LIB(m), 'utf8');
@@ -338,7 +338,7 @@ each('dashboard create receipt: each run notes only its own create; a scope with
 const TABLE = { A: 'contact', B: 'account' };
 const publishOf = (who) => ({ ParameterXml: `<importexportxml><entities><entity>${TABLE[who]}</entity></entities></importexportxml>` });
 
-each('publication send permit: each run publishes under its own permit only; one run\'s ambient permit never sends a scoped publish; an ended permit sends nothing', async (realm) => {
+each('publication send permit: each run publishes under its own permit only; an ended permit sends nothing; the ambient permit is refused before its publish runs', async (realm) => {
   const R = REALMS[realm]('publication-barrier');
   const make = () => {
     const barrier = R.lib.createPublicationBarrier();
@@ -368,19 +368,13 @@ each('publication send permit: each run publishes under its own permit only; one
   assert.deepEqual([x.socket, x.events], [[], []]);
   assert.equal(plain(x.wire)[0][2], 409);
 
-  if (realm === 'bare') {
-    assert.equal(await settled(Promise.resolve().then(() => w.barrier.withSendPermit(w.permit('A'), async () => {}))), 'RUN_SCOPE_MISSING');
-    return;
-  }
+  // The ambient permit has no carrier on either realm now: refused before its publish runs, nothing dispatched or sent. (On Node it
+  // once sent the plain publish inside it, answered 204 with 'dispatch A', and answered both scoped publishes 409 unsent; the command
+  // line never entered it, its permits ride on the run's view as above.)
   const a = make();
-  await a.barrier.withSendPermit(a.permit('A'), async () => {
-    await publish(view(R, a.client, { other: 1 }), 'A');
-    await publish(view(R, a.client, { publicationSendPermit: null }), 'A');
-    assert.deepEqual(a.socket, [], 'the old code sent both scoped publishes under the ambient permit');
-    await publish(a.client, 'A');
-  });
-  assert.deepEqual([a.socket, a.events], [['contact'], ['dispatch A']]);
-  assert.deepEqual(plain(a.wire).map((r) => r[2]), [409, 409, 204], 'a scoped publish with no permit inside one is answered unsent');
+  let ran = false;
+  assert.equal(await settled(Promise.resolve().then(() => a.barrier.withSendPermit(a.permit('A'), async () => { ran = true; await publish(a.client, 'A'); }))), 'RUN_SCOPE_MISSING');
+  assert.deepEqual([ran, a.socket, a.events, plain(a.wire).length], [false, [], [], 0]);
 });
 
 // ---- stable create runs --------------------------------------------------------------------------------------------------
@@ -699,7 +693,7 @@ each('requireFacet: a request that carries no scope, a scope without the facet, 
 // (its enter is refused, pinned above), so there only the scoped cases apply; the ambient ones run on Node.
 const deferred = () => { let release; const p = new Promise((r) => { release = r; }); return { p, release }; };
 
-each('publication permit: a scoped publish without this barrier\'s permit inside its ambient one, or under an ended permit of any barrier, is answered unsent', async (realm) => {
+each('publication permit: a scoped publish under an ended permit of any barrier is answered unsent; the ambient permit is refused before its publishes run', async (realm) => {
   const R = REALMS[realm]('publication-barrier');
   const barrier = R.lib.createPublicationBarrier();
   barrier.hold('B', [{ type: 'table', table: 'account' }], [], 'B\'s publish is being sent');
@@ -718,22 +712,29 @@ each('publication permit: a scoped publish without this barrier\'s permit inside
   // With no ambient permit, a scoped publish with none is an ordinary request: contact is not held, so it is sent.
   await publish(view(R, client, { other: 1 }));
   assert.deepEqual(socket, ['contact']);
-  if (realm === 'bare') return;
   wire.length = 0;
   socket.length = 0;
+  // B's ambient permit has no carrier now, on either realm: refused before its publishes run, nothing sent or noted. (On Node the
+  // five publishes below once ran inside it and were answered 409, 409, 409, 204, 409 — only A's own sent, with 'dispatch A' and
+  // 'refused B'.) Outside it each is what it is anywhere else: an ordinary publish of an unheld table, an ended permit's refusal, or
+  // A's own permit.
   const live = R.lib.createPublicationBarrier().sendPermitFacets(permit('Y', 'contact'));
   const mine = barrier.sendPermitFacets(permit('A', 'contact'));
-  await barrier.withSendPermit(permit('B', 'account'), async () => {
+  const five = async () => {
     await publish(view(R, client, {}));
     await publish(view(R, client, { publicationSendPermit: null }));
     await publish(view(R, client, live.facets));
     // A valid permit of this barrier is its own authority: A's publish of contact is sent and recorded as A's.
     await publish(view(R, client, mine.facets));
-    // The old code's own refusal: the plain publish of contact under B's account permit.
     await publish(client);
-  });
-  assert.deepEqual(plain(wire).map((r) => r[2]), [409, 409, 409, 204, 409]);
-  assert.deepEqual([socket, events], [['contact'], ['dispatch A', 'refused B']]);
+  };
+  let ran = false;
+  assert.equal(await settled(Promise.resolve().then(() => barrier.withSendPermit(permit('B', 'account'), async () => { ran = true; await five(); }))), 'RUN_SCOPE_MISSING');
+  assert.deepEqual([ran, plain(wire).length, socket, events], [false, 0, [], []]);
+  await five();
+  // Contact is not held and another barrier's live permit is no authority here, so all five are sent; only A's is recorded as A's.
+  assert.deepEqual(plain(wire).map((r) => r[2]), [204, 204, 204, 204, 204]);
+  assert.deepEqual([socket, events], [['contact', 'contact', 'contact', 'contact', 'contact'], ['dispatch A']]);
 });
 
 // The old code also answered unsent a scoped create with no receipt, a null one or another root's sent inside an ambient push
@@ -768,10 +769,12 @@ test('dashboard receipt: beside a push over a receipt\'s view, a scoped create w
   assert.deepEqual(socket, ['6', '6', '6', '6']);
 });
 
-test('ambient permit: a continuation started inside the operation still sends after it ends — the old command line behaviour, kept; the scoped counterparts are refused, and a receipt has no ambient form', async () => {
-  // OLD-compatible exception: an ambient store's value follows every async descendant of its run(), even one released after
-  // run() returned or threw. The command line has always behaved so and its route must not change; a run that sends through
-  // its own view gets the full rule instead (its facet ends with its operation).
+test('ambient permit and receipt: neither has an ambient form, so no continuation of one exists to send; the scoped counterparts are refused once their operation ends', async () => {
+  // An ambient store's value followed every async descendant of its run(), even one released after run() returned or threw: a
+  // continuation started inside an ambient permit once sent its publish after the permit ended (answered 204, 'dispatch'). The
+  // command line never entered that permit (its publishes ride on the run's view), and the ambient enter now refuses before its
+  // publish runs, so no such continuation exists. A run that sends through its own view gets the full rule: its facet ends with
+  // its operation.
   const P = REALMS.node('publication-barrier');
   const barrier = P.lib.createPublicationBarrier();
   barrier.hold('A', [{ type: 'table', table: 'contact' }], [], 'A');
@@ -782,15 +785,14 @@ test('ambient permit: a continuation started inside the operation still sends af
   const permit = () => ({ token: 'A', scope: { type: 'table', table: 'contact' }, onDispatch: () => events.push('dispatch') });
   const gate = deferred();
   let later;
-  await barrier.withSendPermit(permit(), async () => { later = gate.p.then(() => settled(client.post(`${API}/PublishXml`, publishOf('A')))); });
+  assert.throws(() => barrier.withSendPermit(permit(), async () => { later = gate.p.then(() => settled(client.post(`${API}/PublishXml`, publishOf('A')))); }), { code: 'RUN_SCOPE_MISSING' });
   gate.release();
-  assert.equal(await later, 'ok');
-  assert.deepEqual([socket, events], [['contact'], ['dispatch']]);
+  assert.deepEqual([later, socket, events], [undefined, [], []]);
   const scoped = barrier.sendPermitFacets(permit());
   const kept = view(P, client, scoped.facets);
   await P.gates.runScoped(scoped, async () => {});
   await settled(kept.post(`${API}/PublishXml`, publishOf('A')));
-  assert.deepEqual([plain(wire).map((r) => r[2]), socket, events], [[204, 409], ['contact'], ['dispatch']]);
+  assert.deepEqual([plain(wire).map((r) => r[2]), socket, events], [[409], [], []]);
 
   const F = REALMS.node('managed-feature-contract');
   const observer = F.lib.createAttemptSendObserver();

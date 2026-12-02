@@ -714,16 +714,19 @@ test('barrier differential: publishScreen screens exactly what gateRequest scree
     assert.deepEqual(explicit.barrier.withheld(), ambient.barrier.withheld(), `${holds.length} hold(s): the withheld records`);
     if (holds.length) assert.ok(ambient.sent.length < corpus.length, 'the corpus meets the holds (a screen that lets everything through fails here)');
   }
-  // The permit answers: the texts permitted answers on the ambient route are the port's.
+  // The permit answers: the texts the barrier's own gate answers a permitted publish with are the port's. The permit rides on each
+  // request, as a request of the permit's view carries it (sendPermitFacets), and ends once the publishes have settled.
+  const { withRequestScope } = require('../../engine/context/request-scope.js');
   const port = createPublicationBarrier().publishScreen();
   const ambientPermit = async (holds, permitScope, bodies) => {
     const barrier = createPublicationBarrier();
     holds.forEach(([token, scopes]) => barrier.hold(token, scopes, [], token));
     const gate = barrier.gateRequest(() => Promise.resolve({ statusCode: 204, headers: {}, body: '' }));
     const out = [];
-    await barrier.withSendPermit({ token: 'p1', scope: permitScope, onDispatch: () => {} }, async () => {
-      for (const b of bodies) out.push(await gate(post('PublishXml', json(b))));
-    });
+    const { facets, end } = barrier.sendPermitFacets({ token: 'p1', scope: permitScope, onDispatch: () => {} });
+    try {
+      for (const b of bodies) out.push(await gate(withRequestScope(post('PublishXml', json(b)), facets)));
+    } finally { end(); }
     return out;
   };
   const [, again] = await ambientPermit([], ACCOUNT, [D.publishOf(['account']), D.publishOf(['account'])]);

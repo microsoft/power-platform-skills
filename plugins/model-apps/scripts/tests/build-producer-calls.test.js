@@ -295,8 +295,9 @@ test('configuration artifacts look up four write scopes at call time without giv
   assert.deepEqual(org.unexpected, []);
 });
 
-test('a publication permit does not join its dispatch mark, but a synchronous mark throw prevents the send', async () => {
+test('a publication permit over a view does not join its dispatch mark, but a synchronous mark throw prevents the send; with no view it refuses before the publish', async () => {
   const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { withRequestScope } = require('../../engine/context/request-scope.js');
   const barrier = createPublicationBarrier();
   const events = [];
   const error = new Error('dispatch mark failed');
@@ -311,7 +312,8 @@ test('a publication permit does not join its dispatch mark, but a synchronous ma
   for (const failing of [false, true]) {
     events.length = 0;
     mark = callClock(events);
-    const result = barrier.withSendPermit({
+    // The publish carries the permit as a request of its view does (sendPermitFacets), ended once the call has returned.
+    const permit = barrier.sendPermitFacets({
       token: 'publish', scope,
       onDispatch() {
         assert.notEqual(this, undefined, 'the permit supplies the dispatch mark receiver');
@@ -320,7 +322,9 @@ test('a publication permit does not join its dispatch mark, but a synchronous ma
         // A thenable is sufficient to detect a join and cannot leave a rejection after this test.
         return { then(resolve) { mark('join'); resolve(); } };
       },
-    }, () => request(req));
+    });
+    let result;
+    try { result = request(withRequestScope(req, permit.facets)); } finally { permit.end(); }
     mark('returned');
     if (failing) {
       await result.catch((seen) => { assert.equal(seen, error); mark('rejected'); });
@@ -328,6 +332,10 @@ test('a publication permit does not join its dispatch mark, but a synchronous ma
     else assert.equal(result, answer);
     assert.deepEqual(events, failing ? [['mark', 0], ['returned', 0], ['rejected', 1]] : [['mark', 0], ['send', 0], ['returned', 0]]);
   }
+  // The ambient enter has nothing to carry its permit on: refused before the publish runs, nothing marked or sent.
+  events.length = 0;
+  assert.throws(() => barrier.withSendPermit({ token: 'publish', scope, onDispatch: () => mark('mark') }, () => request(req)), { code: 'RUN_SCOPE_MISSING' });
+  assert.deepEqual(events, []);
 });
 
 test('a dashboard receipt over a view opens before the send, forwards the same answer and rejects a throwing push; with no view it refuses before the push', async () => {
