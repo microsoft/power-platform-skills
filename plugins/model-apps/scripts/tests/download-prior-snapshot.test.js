@@ -119,6 +119,25 @@ test('the Node sources answer a symbolic link and a hard link at app-spec.json u
   assert.strictEqual(await stateOf(), 'present');
 });
 
+test('a capture is the bytes read and nothing more, and each reader set decodes them once, when first asked', async () => {
+  // Through the Node sources: the bytes are exactly the file's — their buffer included — and the capture has no key but its own two.
+  const dir = makeTempDir('dl-prior-bytes-');
+  fs.writeFileSync(path.join(dir, 'app-spec.json'), '{"languageCode":1033}');
+  const capture = await capturePriorSpec(taken(createNodeSources({ root: dir }).port));
+  assert.deepStrictEqual([capture.bytes.byteLength, capture.bytes.buffer.byteLength], [21, 21]);
+  assert.deepStrictEqual(Reflect.ownKeys(capture), ['state', 'bytes']);
+  // The pin reads the bytes as they are then; a reader set made afterwards reads them as they are when it is first asked.
+  assert.strictEqual(priorPinnedLanguageCode(capture), 1033);
+  capture.bytes.set(Buffer.from('2052'), 16);
+  assert.strictEqual(JSON.parse(priorSnapshotReaders(capture).text()).languageCode, 2052);
+  // A reader set keeps the text it first decoded; another reader set decodes afresh.
+  const made = { state: 'present', bytes: new Uint8Array([0x22, 65, 0x22]) };
+  const readers = priorSnapshotReaders(made);
+  const first = readers.text();
+  made.bytes[1] = 66;
+  assert.deepStrictEqual([first, readers.text(), priorSnapshotReaders(made).text()], ['"A"', '"A"', '"B"']);
+});
+
 // One download of the app with pages and a hidden table (so the authored options are read late, and app.tables is written), with
 // `prior` as the earlier spec's readers.
 async function download(prior, { pages = true } = {}) {
