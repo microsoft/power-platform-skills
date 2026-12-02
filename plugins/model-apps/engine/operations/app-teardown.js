@@ -43,10 +43,10 @@
 // handed to the run, and a kept snapshot is worded for that route (engine/teardown/apply-end.js keptSnapshot).
 
 const { R } = require('../contract/result-schema.js');
-const { validateAppSpec } = require('../contract/app-spec.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { validateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
 const { appUniqueName } = require('../contract/app-unique-name.js');
-const { configurationTeardownNotes } = require('../contract/configuration-artifacts.js');
-const { lazyFunctions } = require('../support/lazy-functions.js'); const { fieldSecurityTeardownNotes } = lazyFunctions(() => require('../contract/field-security-notes.js'));
+const { configurationTeardownNotes } = lazyFunctions(() => require('../contract/configuration-artifacts.js'));
+const { fieldSecurityTeardownNotes } = lazyFunctions(() => require('../contract/field-security-notes.js'));
 const { classifyOps } = lazyFunctions(() => require('../features/app/op-diff.js'));
 const { planTeardown } = lazyFunctions(() => require('../teardown/apply.js'));
 const { keptSnapshot } = lazyFunctions(() => require('../teardown/apply-end.js'));

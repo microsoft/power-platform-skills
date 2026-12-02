@@ -35,7 +35,7 @@ const SCRIPTS = [
   'add-page-to-solution.js', 'ai-preflight.js', 'apps.js', 'build-model-app.js', 'connector.js', 'data-fix.js', 'dataverse-request.js',
   'download-model-app.js', 'genpage-base.js', 'genpage-shared-check.js', 'get-lookup-metadata.js', 'lint-app-spec.js', 'list-command-states.js',
   'list-connections.js', 'list-custom-apis.js', 'list-languages.js', 'list-tables.js', 'modelapps.js', 'plan-app-promotion.js',
-  'preview-app.js', 'preview-form.js', 'provision-solution.js', 'solutions.js', 'teardown-model-app.js', 'verify-model-app.js',
+  'preview-app.js', 'preview-form.js', 'provision-solution.js', 'solution-settings.js', 'solutions.js', 'teardown-model-app.js', 'verify-model-app.js',
   'write-app-spec-doc.js',
 ];
 

@@ -31,7 +31,7 @@ const { UTF8_MODES, decodeUtf8 } = require('../support/utf8.js');
 const { normalizeLanguageCode } = require('../contract/app-spec.js');
 const { pageKeysRead } = require('./prior-spec.js');
 
-const PRIOR_SPEC_PATH = 'app-spec.json';
+const { PRIOR_SPEC_PATH } = require('../contract/prior-spec-path.js');
 const PRIOR_SPEC_UNSAFE_NOT_PRESERVED = 'PRIOR_SPEC_UNSAFE_NOT_PRESERVED';
 const NOT_PRESERVED = Object.freeze(['languageCode', 'minimumPluginVersion']);
 // The CEILING on the earlier spec's bytes for a LOCAL host's run, near what the command line's own read of the file allowed. It

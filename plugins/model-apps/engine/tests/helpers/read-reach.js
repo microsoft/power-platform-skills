@@ -178,7 +178,8 @@ function reachedRanges(units, entries, requireOf) {
   };
   // A `require` inside reached code (a lazy load in a function body): `const { f } = require('./m')` reaches `f` of that module, any
   // other shape all of it — that binding is local, so the identifier pass below cannot follow it. The top-level requires are the
-  // module map's imports, followed by name instead.
+  // module map's imports, followed by name instead. `const { f } = lazyFunctions(() => require('./m'))` (support/lazy-functions.js)
+  // binds the same named members, loaded at their first call, so it reaches `f` too.
   const nested = (unit, s, body) => {
     for (const m of body.matchAll(/\brequire\(\s*\)/g)) {
       const at = s + m.index;
@@ -186,7 +187,7 @@ function reachedRanges(units, entries, requireOf) {
       const literal = unit.literals.find((l) => l.kind === 'string' && l.start > at && l.end < at + m[0].length);
       const target = literal ? requireOf(unit, literal.value) : null;
       if (!target) continue;
-      const bound = /\{([^{}]*)\}\s*=\s*$/.exec(unit.code.slice(Math.max(0, at - 400), at));
+      const bound = /\{([^{}]*)\}\s*=\s*(?:lazyFunctions\(\s*\(\)\s*=>\s*)?$/.exec(unit.code.slice(Math.max(0, at - 400), at));
       if (bound && !/^\s*\./.test(unit.code.slice(at + m[0].length, at + m[0].length + 4))) {
         for (const part of bound[1].split(',').map((p) => p.split(':')[0].trim()).filter(Boolean)) exportOf(target, part);
       } else { load(target); whole(target); }

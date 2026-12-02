@@ -1,0 +1,19 @@
+{
+  "id": "solution.settings",
+  "order": 320,
+  "module": "solution-settings.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "solution.settings": "on"
+  },
+  "hosting": {
+    "solution.settings": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "solution.settings": "the environment port is pac and an az token, and the files port reads the package and the settings file and writes the template on the local file system, with work folders removed at the end of the process; no host binds those ports, and offering the import, which changes an environment, is its own reviewed change"
+    }
+  }
+}

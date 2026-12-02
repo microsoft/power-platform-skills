@@ -21,7 +21,7 @@
 // identity a 401 was refused for — a host concern, so the host words it). A host that supplies neither is refused
 // CAPABILITY_UNAVAILABLE, naming the port, before any request.
 const { R } = require('../contract/result-schema.js');
-const { FORM_GUID_RE } = require('../contract/app-spec.js');
+const { FORM_GUID_RE } = require('../contract/app-spec-data.js');
 const { odataLit } = require('../contract/odata.js');
 const { UXAGENTPROJECT_LOGICAL_NAME, PAGE_ADD_REQUIRED_COMPONENTS } = require('../contract/operation-inputs.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { componentTypePath, componentTypeOf } = lazyFunctions(() => require('../features/pages/solution.js'));
