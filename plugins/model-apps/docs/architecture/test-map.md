@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-540 stamped files; 488 older files carry no stamp yet.
+541 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -19,7 +19,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | build | 104 | 27 | 8 | 9 | 16 | 164 |
 | cli | 3 | 12 | 4 | 1 | 0 | 20 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
-| engine-core | 47 | 10 | 4 | 1 | 7 | 69 |
+| engine-core | 48 | 10 | 4 | 1 | 7 | 70 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 17 | 1 | 1 | 2 | 9 | 30 |
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
@@ -337,6 +337,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/result-schema.test.js`
     - `engine/tests/safe-errors.test.js`
     - `engine/tests/solution-provision.test.js`
+    - `engine/tests/solution-settings-bare-v8.test.js`
     - `engine/tests/staging-publish.test.js`
     - `engine/tests/support-sdk-errors.test.js`
     - `engine/tests/write-ops-bare-v8.test.js`
