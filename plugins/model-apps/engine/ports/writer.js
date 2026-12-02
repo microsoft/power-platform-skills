@@ -183,6 +183,11 @@ function takeWriterInvocation(where, invocation) {
 //                       (engine/features/tables/entity-provision.js); on Node the library binding's export as the writer loaded
 //   viewRecovery()      answers the view publication recovery's visit(options) (engine/managed/view-publication-recovery.js), made over
 //                       the same managed feature contract; asked only by an apply whose binding store holds a publish that may have been sent
+// And two a host may hand or not (WRITER_DEFAULTS_OPTIONAL): where it hands none the engine's own is used, so no host must.
+//   pushPreview()       answers { runPushPreview, previewItemsFromPlan } for a dry run's push preview (engine/build/push-preview.js);
+//                       else one over the writer's scratch and maker SDK ports
+//   workflowDrive()     answers a module whose bindWorkflowPort(workflowPort) the engine route's run calls on it
+//                       (engine/features/process-flows/workflow-drive.js); else that module
 const WRITER_DEFAULTS = Object.freeze({
   publicationBarrier: null,
   commandStateObserver: null,
@@ -207,6 +212,13 @@ const WRITER_DEFAULTS = Object.freeze({
 // configuration kinds' host half: only an apply runs the receipt guard and the configuration runtime (a dry run returns its plan first).
 // So are the solution's provisioning (an apply's solution step) and the view publication recovery (an apply with a binding store).
 const WRITER_DEFAULTS_WHEN_USED = Object.freeze(['genpageSdk', 'themeRun', 'managedContract', 'formSettlement', 'workflowSettlement', 'dashboardSettlement', 'stableCreates', 'configuration', 'provisioning', 'viewRecovery']);
+// The members of a group only some of its builds call, where every apply calls the group's others (engine/build/writer/when-used.js):
+// the configuration runtime (a spec that uses configuration) and the protected hookup (an apply handed a managed-create gate), where every
+// apply runs the receipt guard, the sweep and, on the engine route, the carrier. Each such member is taken alone, and one not handed is
+// held as `group.member` and refused only by a build that will call it; any other member not handed refuses the whole group, as before.
+const WRITER_DEFAULT_MEMBERS_WHEN_USED = Object.freeze({ configuration: Object.freeze(['protectedConfigurationFor', 'createConfigurationRuntime']) });
+// The makers a host may leave out (above): taken where handed, absent from the taken copy where not.
+const WRITER_DEFAULTS_OPTIONAL = Object.freeze({ pushPreview: null, workflowDrive: null });
 
 // What a member handed wrongly is taken as: in its shape, each function throwing the take's refusal, made anew where it is called.
 // `transient: false`: a whole-build retry cannot supply what the host did not hand (engine/transport/retry-policy.js, RETRY.NEVER).
@@ -250,6 +262,10 @@ function takeWriterDefaults(where, defaults) {
   const missing = [];
   const unhanded = carriedUnhanded(defaults);
   for (const [name, shape] of Object.entries(WRITER_DEFAULTS)) {
+    if (Object.hasOwn(WRITER_DEFAULT_MEMBERS_WHEN_USED, name)) {
+      takeMembers(where, defaults, name, shape, taken, unhanded);
+      continue;
+    }
     try {
       Object.assign(taken, takePorts(where, defaults, { [name]: shape }));
     } catch (error) {
@@ -262,8 +278,55 @@ function takeWriterDefaults(where, defaults) {
     }
   }
   if (missing.length > 0) throw Object.assign(new TypeError(`${where}: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+  for (const name of Object.keys(WRITER_DEFAULTS_OPTIONAL)) {
+    let handed;
+    try {
+      handed = defaults[name];
+    } catch {
+      handed = undefined;
+    }
+    if (handed !== undefined && handed !== null) Object.assign(taken, takePorts(where, defaults, { [name]: null }));
+  }
   if (unhanded.length > 0) Object.defineProperty(taken, UNHANDED, { value: Object.freeze(unhanded) });
   return Object.freeze(taken);
+}
+
+// A group with members only some builds call (WRITER_DEFAULT_MEMBERS_WHEN_USED): the group read once, each member read once, alone, and
+// bound to the group as takePorts binds it. What is missing is listed in the group's order, as one take of the whole group lists it, so a
+// group that lacks one of its every-apply members is refused whole, by the same words; one that lacks only members some builds call holds
+// each as a stand-in of its own, named `group.member`.
+function takeMembers(where, defaults, name, shape, taken, unhanded) {
+  let group;
+  try {
+    group = defaults === null || defaults === undefined ? undefined : defaults[name];
+  } catch {
+    group = undefined;
+  }
+  const own = {};
+  const missing = [];
+  for (const method of shape) {
+    try {
+      own[method] = takePorts(where, { [name]: group }, { [name]: [method] })[name][method];
+    } catch (error) {
+      if (!error || error.code !== PORT_MISSING) throw error;
+      missing.push(...error.ports);
+    }
+  }
+  if (missing.length === 0) {
+    taken[name] = Object.freeze(own);
+    return;
+  }
+  const optional = WRITER_DEFAULT_MEMBERS_WHEN_USED[name];
+  if (missing.some((port) => !optional.includes(port.slice(name.length + 1)))) {
+    taken[name] = refusedWhenUsed({ message: `${where}: the host must supply ${missing.join(', ')}`, ports: missing }, shape);
+    if (!unhanded.includes(name)) unhanded.push(name);
+    return;
+  }
+  for (const port of missing) {
+    own[port.slice(name.length + 1)] = refusedWhenUsed({ message: `${where}: the host must supply ${port}`, ports: [port] }, null);
+    if (!unhanded.includes(port)) unhanded.push(port);
+  }
+  taken[name] = Object.freeze(Object.fromEntries(shape.map((method) => [method, own[method]])));
 }
 
 /**
@@ -278,8 +341,9 @@ function takeWriterDefaults(where, defaults) {
  */
 function refuseUnhandedDefaults(where, taken, willCall) {
   const unhanded = carriedUnhanded(taken);
-  const names = Object.keys(WRITER_DEFAULTS).filter((name) => unhanded.includes(name) && willCall(name));
+  const names = Object.keys(WRITER_DEFAULTS).flatMap((name) => [name, ...(WRITER_DEFAULT_MEMBERS_WHEN_USED[name] || []).map((member) => `${name}.${member}`)])
+    .filter((name) => unhanded.includes(name) && willCall(name));
   if (names.length > 0) throw portMissing(`${where}: the host must supply ${names.join(', ')}`, names);
 }
 
-module.exports = { WRITER_PORTS, WRITER_INVOCATION, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults };
+module.exports = { WRITER_PORTS, WRITER_INVOCATION, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, WRITER_DEFAULT_MEMBERS_WHEN_USED, WRITER_DEFAULTS_OPTIONAL, takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults };

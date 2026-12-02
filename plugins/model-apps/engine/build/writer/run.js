@@ -24,7 +24,7 @@ const { createCommandStateRun } = require('../../features/commands/command-state
 // The configuration kinds (environment variables, connection references, Custom APIs, duplicate rules) and the solution's version:
 // the helper plans, applies and reads them back; the runtime closes over what only the build has (its create port, BuildHalt and
 // retry policy, the --authorize keys) so this file calls three methods and keeps no configuration state of its own.
-const { usesConfiguration } = require('../../contract/configuration-artifacts.js');
+const { reachesViews, callsConfigurationRuntime } = require('./when-used.js');
 const { dashboardKey: declaredDashboardKey } = require('../../contract/dashboard-reconcile.js');
 const { readSystemFormRootPresence } = require('../../managed/systemform-published.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
@@ -119,9 +119,13 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     // neither module and sends nothing more.
     let preview;
     if (opts.previewPush === true && canProbe) {
-      // Over the writer's scratch folder and maker SDK ports (on Node the ones lib/push-preview.js hands the same core).
-      const { createPushPreview, previewItemsFromPlan } = require('../push-preview.js');
-      const { runPushPreview } = createPushPreview({ scratch: run.ports.scratch, loadMakerSdk: run.ports.makerSdk.load });
+      // The host's preview where it hands one (WRITER_DEFAULTS_OPTIONAL pushPreview: on Node lib/push-preview.js, looked up here, its two
+      // functions as they stand now, called bare, as the run took them before it moved), else one over the writer's scratch folder and
+      // maker SDK ports.
+      const { runPushPreview, previewItemsFromPlan } = run.defaults.pushPreview ? run.defaults.pushPreview() : (() => {
+        const core = require('../push-preview.js');
+        return { runPushPreview: core.createPushPreview({ scratch: run.ports.scratch, loadMakerSdk: run.ports.makerSdk.load }).runPushPreview, previewItemsFromPlan: core.previewItemsFromPlan };
+      })();
       const { findingOf } = require('../../support/readonly-operations.js');
       // A preview failure never fails the dry run: it is reported, and the plan stands. It is reported by its code,
       // HTTP status and fixed words only — a service's or the SDK's own text can quote a record value.
@@ -298,7 +302,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     Object.defineProperty(halt, 'stopsServiceWrites', { value: true, enumerable: false, configurable: true });
     throw halt;
   }
-  const storedUncertain = managedTables ? managedTables.routeStored() : null, pubRecovery = storedUncertain && PHASES.slice(PHASES.indexOf('views')).some(has) ? await defaults.viewRecovery()({ store: bindingGroups.store, barrier: owed.barrier, client: provision.dataverse, units: storedUncertain, publisher: managedTables }) : null;
+  const storedUncertain = managedTables ? managedTables.routeStored() : null, pubRecovery = storedUncertain && reachesViews(has) ? await defaults.viewRecovery()({ store: bindingGroups.store, barrier: owed.barrier, client: provision.dataverse, units: storedUncertain, publisher: managedTables }) : null;
   run.pubRecovery = pubRecovery;
   const isRouted = (logical) => !!managedTables && managedTables.routed(logical);
   run.isRouted = isRouted;
@@ -325,7 +329,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   // (`ops` given) first takes its lease's carried view and write scope once, used or not (carriedConfiguration; null on a plain lease); today's call is exact.
   const configuration = defaults.configuration;
   let cv, scope; if (ops !== undefined) ({ view: cv, scope } = configuration.carriedConfiguration(bound, ops));
-  const configurationRun = usesConfiguration(spec) ? (ops === undefined ? configuration.createConfigurationRuntime({ spec, sdk, provision, opts: run.configurationOpts, appUniqueName: appUniqueName(spec) }) : configuration.createConfigurationRuntime({ spec, sdk, provision, opts: run.configurationOpts, appUniqueName: appUniqueName(spec) }, cv, scope)) : null;
+  const configurationRun = callsConfigurationRuntime(spec) ? (ops === undefined ? configuration.createConfigurationRuntime({ spec, sdk, provision, opts: run.configurationOpts, appUniqueName: appUniqueName(spec) }) : configuration.createConfigurationRuntime({ spec, sdk, provision, opts: run.configurationOpts, appUniqueName: appUniqueName(spec) }, cv, scope)) : null;
   run.configurationRun = configurationRun;
   // Protected configuration ("stable-v1") is checked whole and read-only before the first write (preflight; a no-op without the opt-in). The store's
   // debt is read first either way: an App Spec with no runtime still stops on an attempt an earlier build left unfinished (sweepPendingConfiguration),

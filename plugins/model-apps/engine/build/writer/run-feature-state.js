@@ -7,12 +7,13 @@ const { RESET_WORKSPACE } = require('../../features/tables/entity-provision.js')
 const { RETRY, isFreshTableReadLag, freshTableLagAnswer } = require('../../transport/retry-policy.js');
 const { createFeatureSettlement, refusal: featureRefusal, isAuthorized, approvalKey } = require('../../contract/declared-reconcile.js');
 const { createPassthroughCreates } = require('../../managed/creates-passthrough.js');
-const { bindWorkflowPort } = require('../../features/process-flows/workflow-drive.js');
+const workflowDrive = require('../../features/process-flows/workflow-drive.js');
 const { captionSharingNoteOf, attachFormCaptionSharing } = require('../../managed/form-caption-sharing.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { BuildHalt, isDeclaredBpfOn, isDeclaredRuleOn } = require('./common.js');
+const { callsProtectedHookup } = require('./when-used.js');
 const { createBindingGroupOpeners } = require('./binding-groups.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
@@ -204,7 +205,9 @@ function setupFeatureState(run) {
   if ((ops ? ops.workflow : opts.workflowEffectGate) && workflowStore
     && ((spec.businessRules || []).some(isDeclaredRuleOn) || (spec.businessProcessFlows || []).some(isDeclaredBpfOn)
       || (workflowStore.snapshot().envelope.workflowEffects || []).length > 0)) {
-    if (ops) bindWorkflowPort(ops.workflow); else opts.workflowEffectGate.bind(workflowStore);
+    // The host's workflow drive where it hands one (WRITER_DEFAULTS_OPTIONAL workflowDrive: on Node lib/workflow-drive.js, looked up
+    // here), else the engine's; called as a method of its module, as before the run moved.
+    if (ops) (run.defaults.workflowDrive ? run.defaults.workflowDrive() : workflowDrive).bindWorkflowPort(ops.workflow); else opts.workflowEffectGate.bind(workflowStore);
   }
   // Protected configuration's deferred managed-create gate (lib/managed-create-transport.js), made only while protected configuration is
   // in play (protectedConfigurationInPlay) and installed on the shared HTTP client with the workflow gate. It is bound here, once, to the
@@ -216,7 +219,7 @@ function setupFeatureState(run) {
   // a retry over the same gate and store looks up and reads nothing, a new gate looks the context module up again (none is kept across
   // gates), and a build without that gate loads none of these modules.
   run.configurationOpts = opts;
-  if (opts.managedCreateGate && workflowStore && !opts.protectedConfiguration) {
+  if (callsProtectedHookup(opts, workflowStore)) {
     opts.managedCreateGate.bind(workflowStore);
     const { ...given } = opts;
     const hookupArgs = [opts.managedCreateGate, workflowStore, { env: opts.env, approvals: opts.configurationApprovals, retirements: opts.configurationRetirements }];

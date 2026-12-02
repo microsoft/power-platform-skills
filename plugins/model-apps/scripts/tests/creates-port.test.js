@@ -430,7 +430,9 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   assert.match(command, /managed: \(\) => opts\.apply && protectedConfigurationInPlay\(spec, \{ apply: true, env, workspaceDir, appDir: opts\.appDir, ports: OPENER_PORTS \}\),/);
   assert.equal(command.match(/managed-create-transport\.js/g), null, 'the command no longer requires it itself');
   const featureState = part('run-feature-state.js');
-  assert.match(featureState, /if \(opts\.managedCreateGate && workflowStore && !opts\.protectedConfiguration\) \{\n {4}opts\.managedCreateGate\.bind\(workflowStore\);\n {4}const \{ \.\.\.given \} = opts;\n {4}const hookupArgs = \[opts\.managedCreateGate, workflowStore, [^\n]*\];\n {4}const made = run\.invocation\.protectedHookups\.get\(opts\.managedCreateGate\);\n {4}const hookup = made && made\.store === workflowStore \? made : run\.defaults\.configuration\.protectedConfigurationFor\(\.\.\.hookupArgs\);\n/);
+  // The guard is the one the writer's entry asks too (engine/build/writer/when-used.js), so the entry requires the hookup factory only where this calls it.
+  assert.match(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'build', 'writer', 'when-used.js'), 'utf8'), /^const callsProtectedHookup = \(opts, store\) => Boolean\(opts\.managedCreateGate && store && !opts\.protectedConfiguration\);$/m);
+  assert.match(featureState, /if \(callsProtectedHookup\(opts, workflowStore\)\) \{\n {4}opts\.managedCreateGate\.bind\(workflowStore\);\n {4}const \{ \.\.\.given \} = opts;\n {4}const hookupArgs = \[opts\.managedCreateGate, workflowStore, [^\n]*\];\n {4}const made = run\.invocation\.protectedHookups\.get\(opts\.managedCreateGate\);\n {4}const hookup = made && made\.store === workflowStore \? made : run\.defaults\.configuration\.protectedConfigurationFor\(\.\.\.hookupArgs\);\n/);
   // The hookup factory is the host's (engine/ports/writer.js WRITER_DEFAULTS configuration): on Node the facade's forwarder looks the
   // context up and, inside the factory, the not-found code and the protected maker.
   const facadeText = fs.readFileSync(path.join(SCRIPTS, 'lib', 'sdk-build.js'), 'utf8').replace(/\r\n/g, '\n');
@@ -534,7 +536,7 @@ function hookupBlockRunner(t, events, ctl = {}) {
   // The block is the run's feature state's (engine/build/writer/run-feature-state.js); it asks the handed configuration default, whose
   // forwarder (lib/sdk-build.js) looks the modules up.
   const engine = fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'build', 'writer', 'run-feature-state.js'), 'utf8').replace(/\r\n/g, '\n');
-  const start = engine.indexOf('  if (opts.managedCreateGate && workflowStore && !opts.protectedConfiguration) {');
+  const start = engine.indexOf('  if (callsProtectedHookup(opts, workflowStore)) {');
   const block = engine.slice(start, engine.indexOf('\n  }\n', start) + 4);
   assert.ok(start > 0 && block.includes('protectedConfigurationFor('), 'the guarded block is found (control)');
   // The hookup factory the block asks for is the host's: on Node the facade's forwarder (lib/sdk-build.js nodeWriterDefaults
@@ -571,7 +573,8 @@ function hookupBlockRunner(t, events, ctl = {}) {
   // eslint-disable-next-line no-new-func
   const protectedConfigurationFor = new Function('require', `return ${supplier[1]};`)(tracedRequire);
   const defaults = Object.freeze({ configuration: Object.freeze({ protectedConfigurationFor }) });
-  return new Function('require', 'defaults', `${memo.join('\n')}\nconst invocation = Object.freeze({ protectedHookups: new WeakMap(), spentAcks: new WeakSet() });\nreturn (opts, workflowStore) => { const run = { configurationOpts: opts, invocation, defaults };\n${block}\nreturn run.configurationOpts; };`)(tracedRequire, defaults);
+  const { callsProtectedHookup } = require('../../engine/build/writer/when-used.js');
+  return new Function('require', 'defaults', 'callsProtectedHookup', `${memo.join('\n')}\nconst invocation = Object.freeze({ protectedHookups: new WeakMap(), spentAcks: new WeakSet() });\nreturn (opts, workflowStore) => { const run = { configurationOpts: opts, invocation, defaults };\n${block}\nreturn run.configurationOpts; };`)(tracedRequire, defaults, callsProtectedHookup);
 }
 
 // Reading the hookup factory off the context module right after looking the module up is the one read a cold call adds to what the
