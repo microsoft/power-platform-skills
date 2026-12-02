@@ -15,7 +15,7 @@ const S = require('../lib/configuration-create-state.js');
 const { acknowledgeQuarantines } = require('../lib/configuration-create-guard.js');
 const sdkBuild = require('../lib/sdk-build.js');
 const { entriesOver } = require('../../engine/build/entry-pair.js');
-const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
+const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
 const { settleHaltDebts } = require('../../engine/build/writer/halt-debts.js');
 const { WRITER_PORTS, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, takeWriterPorts } = require('../../engine/ports/writer.js');
 const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
@@ -79,7 +79,7 @@ test('the ambient entry is one invocation per pair of entries: its attempts shar
   assert.ok(Object.isFrozen(seen[0][0]) && Object.isFrozen(seen[0][1]));
 });
 
-// Protected configuration's hookup (build-writer/run-feature-state.js) is made once per gate and store for the whole invocation: its
+// Protected configuration's hookup (engine/build/writer/run-feature-state.js) is made once per gate and store for the whole invocation: its
 // retry reuses it (`run.invocation.protectedHookups`), and another invocation makes its own. The gate and the store reach the body as
 // options of the command line's build; the engine route hands neither (they are root-owned options, and its root holds the one hookup:
 // host/build-protected-hookup.js), so for it they are added past the entry, which is where the invocation's latches are read.

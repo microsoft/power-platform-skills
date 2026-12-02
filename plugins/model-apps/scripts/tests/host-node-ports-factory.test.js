@@ -13,7 +13,7 @@ const { nodePorts } = require('../host/node/ports.js');
 test('the factory hands out its keys in one order, a fresh frozen set per call, and the same port on every read of a set', () => {
   const a = nodePorts();
   const b = nodePorts();
-  assert.deepEqual(Object.keys(a), ['clock', 'entropy', 'url', 'hash', 'redact', 'files', 'locks', 'utf8']);
+  assert.deepEqual(Object.keys(a), ['clock', 'entropy', 'url', 'hash', 'redact', 'files', 'locks', 'utf8', 'hostBytes']);
   assert.ok(Object.isFrozen(a) && a !== b);
   for (const key of Object.keys(a)) {
     assert.equal(a[key], a[key], `${key}: one port per set`);
@@ -26,7 +26,7 @@ test('the factory hands out its keys in one order, a fresh frozen set per call, 
 test('the languages key is in a set only when the caller hands in its reads, last, and a read that is not a function is refused by the call', () => {
   const languageReads = { load: () => ({}), request: async () => null };
   const set = nodePorts({ languageReads });
-  assert.deepEqual(Object.keys(set), ['clock', 'entropy', 'url', 'hash', 'redact', 'files', 'locks', 'utf8', 'languages']);
+  assert.deepEqual(Object.keys(set), ['clock', 'entropy', 'url', 'hash', 'redact', 'files', 'locks', 'utf8', 'hostBytes', 'languages']);
   assert.equal(set.languages, set.languages);
   assert.deepEqual(Object.keys(set.languages), ['orgLanguageCode', 'provisionedLanguages']);
   assert.equal('languages' in nodePorts(), false);

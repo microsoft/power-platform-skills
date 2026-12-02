@@ -46,7 +46,7 @@ const { resolveRoleGrantTarget, roleGrantLabel } = require('../../engine/build/w
 const { annotateLivePlan, planFor, previewItemsForPlan, previewTargetOf } = require('../../engine/build/writer/plan.js');
 const { businessRuleDef } = require('../../engine/build/writer/business-rules.js');
 // The library bindings of the managed settlements a feature part required at its top while it was a library module, each loaded just
-// after the part that loaded it first (the forms part's in lib/build-writer/steps.js). A binding makes its settlement over the process's
+// after the part that loaded it first (the forms part's in engine/build/writer/steps.js). A binding makes its settlement over the process's
 // one managed feature contract when it loads, so the command still makes each here, as the writer loads, before any request. The parts
 // took these functions when they loaded, so they are taken here, as the writer loads: a library export replaced after that does not
 // reach a build, as it did not before (nodeWriterDefaults below hands them to the parts).
@@ -58,11 +58,30 @@ const { COMMAND_DEFAULT_PARAMETERS, commandDef } = require('../../engine/build/w
 const { openPlainDashboardPublication } = require('./dashboard-plain-publication.js');
 const { settleDeclaredDashboard, publishDeclaredDashboard } = require('./dashboard-reconcile.js');
 const { dashboardComponent, dashboardTileOpts } = require('../../engine/build/writer/dashboards.js');
-const { BUILD_STEPS, driveBuildSteps } = require('./build-writer/steps.js');
-// Loaded by build-writer/steps.js, where it loaded the forms part, which took the function then.
-const { reconcileDeclaredForm } = require('./form-layout-reconcile.js');
+const { BUILD_STEPS, driveBuildSteps } = require('../../engine/build/writer/steps.js');
 const { createCallInputs } = require('../../engine/build/writer/call-inputs.js');
-const { runSdkBuild } = require('./build-writer/entry.js');
+// The library modules the writer's steps, entry and run loaded while they were library modules, each loaded here, just after the steps,
+// for its place in the load order (sdk-build-entry.test.js): the declared form's reconcile (the forms part took the function then), the
+// page backend's module (whose makeGenpageSdk is the genpageSdk maker below), the configuration receipt guard, the publication barrier
+// (always loaded before the command states), the command states' library binding, the app settings' and the configuration runtime's.
+// The entry and its run took the receipt guard (the entry) and the runtime and its sweep (the run) when they loaded, so these are taken
+// here, as the writer loads, for the same reason (nodeWriterDefaults configuration).
+const { reconcileDeclaredForm } = require('./form-layout-reconcile.js');
+require('./genpage-sdk.js');
+// Taken where the writer's retained paths take them too (build-writer/taken-at-load.js): the first to load decides for the process.
+const { takeAtLoad } = require('./build-writer/taken-at-load.js');
+const assertConfigurationCreatesClear = takeAtLoad('assertConfigurationCreatesClear', require('./configuration-create-guard.js').assertConfigurationCreatesClear);
+require('./publication-barrier.js');
+require('./command-state-run.js');
+require('./ai-app-settings.js');
+// Its members by name (protected-operation-seam.test.js: a requirer that keeps the whole module could reach its entry unnamed).
+const { createConfigurationRuntime: runtimeAtLoad, sweepPendingConfiguration: sweepAtLoad } = require('./configuration-build.js');
+const createConfigurationRuntime = takeAtLoad('createConfigurationRuntime', runtimeAtLoad);
+const sweepPendingConfiguration = takeAtLoad('sweepPendingConfiguration', sweepAtLoad);
+const { runSdkBuild } = require('../../engine/build/writer/entry.js');
+// Loaded with the facade already (above); the solution step took it when the writer loaded, so it is taken here (nodeWriterDefaults
+// provisioning): a library export replaced before the writer loads is the one a build calls, as before (build-phase-table.test.js).
+const provisionSolution = takeAtLoad('provisionSolution', require('./entity-provision.js').provisionSolution);
 // Loaded by the entry already (its run loads the part).
 const { loadFailure } = require('../../engine/build/writer/run-form-retirement.js');
 const { nodePorts } = require('../host/node/ports.js');
@@ -80,7 +99,7 @@ const typescriptViews = require('./typescript-views.js');
 const managedBindings = require('./managed-bindings.js');
 // The makers of an attempt's publication barrier and command states' observer when its options hand none (engine/ports/writer.js
 // WRITER_DEFAULTS), handed to the body by both entries (engine/build/entry-pair.js entriesOver), which calls one where it made its own before.
-// Both modules are loaded already, by build-writer/entry.js, in the order the build always loaded them. The genpage SDK maker and the
+// Both modules are loaded already (above), in the order the build always loaded them. The genpage SDK maker and the
 // ambient theme run look lib/genpage-sdk.js makeGenpageSdk and lib/app-theme-reads.js ambientThemeRunFor up when they are called (each
 // module loaded then, as the pages and theme parts loaded them before), so a test that stubs one reaches it.
 const { createPublicationBarrier } = require('./publication-barrier.js');
@@ -128,6 +147,28 @@ const nodeWriterDefaults = Object.freeze({
       return createStableCreates(...args);
     },
   }),
+  // The configuration kinds' host half: what the writer took as it loaded (the guard, the runtime and its sweep) bare, as it called them;
+  // the engine lease's carried view looked up when called, where the run required it. The protected hookup is made over the managed
+  // create context with this host's not-found code and protected maker, each module looked up in the order the build always looked
+  // them up: the context and its factory first, the other two only inside the factory, when it makes a new hookup.
+  // The not-found code is read off its module where the factory runs, never destructured in this file's text: a plan runs this file,
+  // and takes no data from that module (op-closure.test.js).
+  configuration: Object.freeze({
+    assertCreatesClear: bare(assertConfigurationCreatesClear),
+    protectedConfigurationFor: (...args) => require('./managed-create-context.js').protectedConfigurationFor(...args, () => { const notFoundCode = require('./configuration-create-bindings.js').NOT_FOUND_CODE; const { createProtectedConfiguration } = require('./configuration-protected.js'); return { notFoundCode, createProtectedConfiguration }; }),
+    createConfigurationRuntime: bare(createConfigurationRuntime),
+    sweepPendingConfiguration: bare(sweepPendingConfiguration),
+    carriedConfiguration: (...args) => { const { carriedConfiguration } = require('./configuration-build.js'); return carriedConfiguration(...args); },
+  }),
+  provisioning: Object.freeze({ provisionSolution: bare(provisionSolution) }),
+  // The run required the recovery where it used it; the module makes its visit over the process's one managed feature contract when it
+  // loads, so it is still loaded only when an apply asks. The run called visit as a method of the module: it is handed bound to it (a
+  // bound function adds no frame, and the export is looked up here, when the run asks).
+  viewRecovery: () => { const recovery = require('./view-publication-recovery.js'); return recovery.visit.bind(recovery); },
+  // The dry run's push preview and the engine route's workflow drive, each looked up where the run uses it, as the run required each
+  // there: the preview's two functions as they stand then, called bare; the drive's bindWorkflowPort called as a method of its module.
+  pushPreview: () => require('./push-preview.js'),
+  workflowDrive: () => require('./workflow-drive.js'),
 });
 
 // The writer's ports on the local route (engine/ports/writer.js says what each is): the ONE place they are composed for Node. Called once

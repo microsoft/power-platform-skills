@@ -48,7 +48,7 @@ test('the ambient theme run is asked for between the same requests as before, of
 
 test('the build asks the composition\'s themeRun default for it, at the same moments, and never looks the ambient run up itself', async (t) => {
   const { entriesOver } = require('../../engine/build/entry-pair.js');
-  const { runSdkBuild: writerBody } = require('../lib/build-writer/entry.js');
+  const { runSdkBuild: writerBody } = require('../../engine/build/writer/entry.js');
   const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
   const server = appThemeServer(t, { engine: true });
   await server.sdk.initWorkspace();
@@ -84,7 +84,7 @@ const EXPECTED = [
 // after the solution, the tables and the app had been written.
 test('a composition that hands no theme run builds an app without a theme, and refuses one with a theme at the entry, before any request', async (t) => {
   const { entriesOver } = require('../../engine/build/entry-pair.js');
-  const { runSdkBuild: writerBody } = require('../lib/build-writer/entry.js');
+  const { runSdkBuild: writerBody } = require('../../engine/build/writer/entry.js');
   const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
   const { RETRY, retryPolicyFor } = require('../../engine/transport/retry-policy.js');
   const server = appThemeServer(t, { engine: true });

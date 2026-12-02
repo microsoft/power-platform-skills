@@ -160,6 +160,41 @@ test('bound: the build root is screened by the latched store\'s gate — the eff
   }
 });
 
+// A run host that makes its managed settlements from its own ports (engine/build/run-settlements.js) hands its transport their ONE
+// effect kit's gates (`effectGates`), so the build's workflow writes are screened by the kit the run's effect context is made over,
+// never by a second kit the transport would make of its own; the answers are the ones its own kit gives (the bound test above).
+test('bound over the run host\'s one effect kit: a build root handed the run settlements\' gates is screened by them, and answers as with its own kit', async () => {
+  const server = await org();
+  try {
+    const { createRunSettlements } = require('../../engine/build/run-settlements.js');
+    const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
+    const memory = createMemoryWriterPorts();
+    const settlements = createRunSettlements({ clock: memory.ports.clock, entropy: memory.ports.entropy, url: memory.ports.url, hash: memory.ports.hash, redact: (x) => x });
+    let asked = 0;
+    const effectGates = { createRunWorkflowEffectGate(options) { asked += 1; return settlements.effectGates.createRunWorkflowEffectGate(options); } };
+    const probe = evidencedBuildRoot(server.origin, sources());
+    const b = probe.make({ ...probe.parts, transport: { ...probe.parts.transport, effectGates } });
+    b.workflow.mode('deferred');
+    b.root.connect('dataverse');
+    const f = storeOf();
+    b.workflow.latch({ store: f.store });
+    assert.equal(b.workflow.bind(), true);
+    assert.equal(asked, 1, 'the build\'s one gate was made from the run host\'s kit');
+    const top = b.root.views();
+    const out = await top.withScope(b.root.run.workflowEffect(f.effect), async (v) => [await outcome(v.dataverse.patch(server.row, f.body)), await outcome(v.dataverse.patch(server.row, f.body))]);
+    assert.deepEqual(out, ['ok', MISMATCH]);
+    assert.equal(server.writes(), 1);
+    assert.deepEqual(f.marks.slice(0, 1), ['dispatching effect-1']);
+    assert.equal(asked, 1);
+    await b.root.end();
+    for (const odd of [{}, { createRunWorkflowEffectGate: 1 }, null]) {
+      assert.throws(() => probe.make({ ...probe.parts, transport: { ...probe.parts.transport, effectGates: odd } }), { name: 'TypeError', message: /effectGates\.createRunWorkflowEffectGate/ }, String(odd));
+    }
+  } finally {
+    await server.close();
+  }
+});
+
 test('an ordinary write root handed a holder-shaped store is screened against it as a store, as today: none of its latch members is called', async () => {
   const server = await org();
   try {
