@@ -13,6 +13,7 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `app.verify` | Verify a deployed app against its App Spec: report what is present, missing or could not be checked. | no | `environment`; `files` |
 | `app.read` | Read a deployed model-driven app back into an App Spec, and publish it with its page tree into the output folder. | files in the output folder | the host's ports, given with each call |
 | `app.teardown.plan` | Preview a teardown: list what removing an App Spec's app would delete, reading the environment and changing nothing. | no | the host's ports, given with each call |
+| `app.teardown` | Tear down an App Spec's app: delete what the spec declares from the environment, in dependency-safe order. | yes | `environment`; `journal` |
 | `solution.provision` | Create a Dataverse solution under a named publisher, or the environment's default publisher. | yes | `environment` |
 | `app.list` | List the model-driven apps of the environment, drafts included, with whether each is published and has unpublished changes. | no | `environment` |
 | `ai.preflight` | Report which AI features are ready in the environment (or for one app), each feature's effective setting, and the admin actions for the ones that are off. | no | `environment` |
@@ -34,7 +35,6 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
 
 - `app.build` — on: policy only: the command line's build (scripts/build-model-app.js) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE
-- `app.teardown` — on: policy only: the command line's teardown (scripts/teardown-model-app.js --apply) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE
 - `data.plan` — on: policy only: the command line's build runs it (--stage data, as a dry run), not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE
 - `data.add` — on: policy only: the command line's build runs it (--stage data), not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE
 
@@ -123,6 +123,17 @@ Every App Spec feature the spec uses must be allowed (see the feature list below
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `spec` | any | yes | the App Spec as read from app-spec.json (a legacy spec is migrated first) |
+
+## `app.teardown`
+
+Tear down an App Spec's app: delete what the spec declares from the environment, in dependency-safe order.
+
+Every App Spec feature the spec uses must be allowed (see the feature list below).
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `spec` | any | yes | the App Spec, as the command line read and migrated it |
+| `options` | any | no | { apply, allowDestructive, workspaceDir, env, engineRoute, tally }: what to do, where, and how the host prints |
 
 ## `solution.provision`
 

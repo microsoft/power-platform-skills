@@ -34,6 +34,7 @@ const { membershipSpec } = require('./helpers/app-membership-sdk.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { securedApp, recordDownload, hostAnswering, runInNode } = require('./helpers/app-read-replay.js');
 const { recordPlan, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
+const { teardownOpCase } = require('../../engine/tests/helpers/teardown-op-vectors.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const failingSdk = () => new Proxy({}, {
@@ -277,6 +278,28 @@ BRANCHES.push(
     (r) => r.ok === false && r.plan.ready === false && (Array.isArray(r.plan.refusals) ? r.plan.refusals.length === 1 : r.plan.refusals === 1)),
   readBranch('promotion.plan', 'a plan that could not be made', (say) => READ.promotionPlan(say, { failing: true }),
     (r) => r.ok === false && (r.error === true || r.error.code === 'PROMOTION_READ_FAILED')),
+);
+
+// app.teardown answers what the run (engine/teardown/run.js over engine/teardown/apply.js) and its refusals (engine/teardown/lines.js)
+// answer: here over an SDK that records each call and a workspace journal held in memory (engine/tests/helpers/teardown-op-vectors.js),
+// a fresh workspace per run.
+const teardownBranch = (label, how, shows) => ({
+  op: 'app.teardown',
+  label,
+  input: teardownOpCase(services.url, how).input,
+  ports: () => teardownOpCase(services.url, how).ports,
+  facts: readServices(services).facts,
+  shows,
+});
+BRANCHES.push(
+  teardownBranch('a clean teardown in a workspace it makes', {}, (r) => r.ok === true && r.dryRun === false && Object.keys(r.deleted).length > 0),
+  teardownBranch('a delete that fails in the middle', { failAt: 2 }, (r) => r.ok === false && r.errors.length === 1),
+  teardownBranch('a dry run', { options: { apply: false } }, (r) => r.dryRun === true),
+  teardownBranch('not authorized', { options: { allowDestructive: false } }, (r) => r.ok === false && /requires --allow-destructive/.test(r.errors[0])),
+  teardownBranch('configuration create evidence', { worldOver: { evidence: true } }, (r) => r.ok === false && r.code === 'configuration-create-pending' && r.retry === 'never' && typeof r.nextStep === 'string'),
+  teardownBranch('a tombstone that cannot be written', { worldOver: { tombstoneRefused: true } }, (r) => r.ok === false && /could not fence/.test(r.errors[0])),
+  teardownBranch('a release that keeps the snapshot for another teardown', { worldOver: { othersRunning: true }, options: { engineRoute: true } },
+    (r) => r.ok === true && typeof r.snapshotKept === 'string'),
 );
 
 async function rawAnswers(branch) {

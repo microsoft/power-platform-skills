@@ -1,7 +1,7 @@
 'use strict';
 // V8 precise coverage around each step of op-closure-driver.js (OP_CLOSURE_COVERAGE=1): which lines of each first-party module an
 // operation executes, and which top-level functions of the build writer — scripts/lib/sdk-build.js and the modules it was cut into,
-// scripts/lib/build-writer/*.js, read as one. The call measurement (op-closure.js) sees only calls that cross a module's exports; inside the
+// scripts/lib/build-writer/*.js and engine/build/writer/*.js, read as one. The call measurement (op-closure.js) sees only calls that cross a module's exports; inside the
 // writer (eleven thousand lines, most of it closures behind a few exports) only coverage can say what share of it each operation runs. Analysis only: a coverage count changes with every refactor of a function's body, so no test asserts it.
 //
 // A line counts as executed when the innermost coverage range around its first non-blank character ran at least once in the step's
@@ -15,8 +15,10 @@ const { fileURLToPath } = require('node:url');
 const { PLUGIN } = require('./op-closure.js');
 
 const SDK_BUILD = 'scripts/lib/sdk-build.js';
-// Every part of the writer, read from the folder so a part a later cut adds is counted without a change here.
-const WRITER = [SDK_BUILD, ...fs.readdirSync(path.join(PLUGIN, 'scripts', 'lib', 'build-writer')).filter((f) => f.endsWith('.js')).sort().map((f) => `scripts/lib/build-writer/${f}`)];
+// Every part of the writer, read from its folders so a part a later cut adds is counted without a change here: the parts cut into
+// scripts/lib/build-writer/ and the ones since moved on into engine/build/writer/ (a moved part must stay in the writer it measures).
+const partsIn = (dir) => (fs.existsSync(path.join(PLUGIN, dir)) ? fs.readdirSync(path.join(PLUGIN, dir)).filter((f) => f.endsWith('.js')).sort().map((f) => `${dir}/${f}`) : []);
+const WRITER = [SDK_BUILD, ...partsIn('scripts/lib/build-writer'), ...partsIn('engine/build/writer')];
 const inWriter = (key) => WRITER.includes(key);
 const rel = (file) => path.relative(PLUGIN, file).split(path.sep).join('/');
 const measured = (key) => !key.startsWith('..') && !path.isAbsolute(key) && !key.includes('node_modules/') && !key.startsWith('scripts/tests/') && !key.startsWith('engine/tests/') && !key.startsWith('scripts/vendor/');

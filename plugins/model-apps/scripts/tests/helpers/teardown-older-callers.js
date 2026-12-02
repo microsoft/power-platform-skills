@@ -43,6 +43,7 @@ const OLDER_CALLERS = Object.freeze({
   'sdk-build-declared.test.js': { kind: 'older', reason: BODY },
   'teardown-page-readers.test.js': { kind: 'older', reason: `${BODY}; the page readers' refusals on the engine route are teardown-apply-page-readers.test.js's` },
   'teardown-row-summary-removal.test.js': { kind: 'older', reason: BODY },
+  'teardown-helper-reads.test.js': { kind: 'older', reason: 'pins what the exported teardownModelApp reads before a refusal (the spec first; never the options or the SDK), as the command line\'s run always read it' },
   'teardown-model-app.test.js': { kind: 'older', reason: 'pins the shared body through teardownModelApp with its own SDK; the entry\'s wiring (its SDK workspace, lease and clear) runs through main with the teardown root stood in for' },
   'helpers/op-closure.js': { kind: 'both', reason: 'records teardownModelApp (app.teardown, the older body) beside runEntry with a host (app.teardown.engine, shipped)' },
   'helpers/op-closure-baseline.js': { kind: 'both', reason: 'the closure baselines of app.teardown (older) and app.teardown.engine (shipped)' },

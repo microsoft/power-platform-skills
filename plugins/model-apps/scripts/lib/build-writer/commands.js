@@ -1,13 +1,13 @@
 'use strict';
 // The commands phase and a command's definition. Moved from lib/sdk-build.js unchanged.
 
-const { randomUUID } = require('node:crypto');
 const { requireSuccessfulPush } = require('../entity-provision.js');
 const { RETRY, refusal } = require('../../../engine/transport/retry-policy.js');
 const { isManagedEntity, planCommandReconcile, applyCommandReconcile } = require('../../../engine/features/commands/reconcile.js');
 const { CODES: COMMAND_STATE_CODES, REMEDY: COMMAND_STATE_REMEDY } = require('../command-state-run.js');
 const { commandsByEntity } = require('../../../engine/features/commands/commands-by-entity.js');
 const { BuildHalt } = require('../../../engine/build/writer/common.js');
+const { takePorts } = require('../../../engine/support/required-ports.js');
 
 // Command-bar locations (CommandBarJson.location). MainTab = the entity's form/grid command bar.
 const COMMAND_LOCATIONS = new Set(['MainTab', 'HomeTab', 'ContextualTab']);
@@ -45,8 +45,10 @@ const COMMAND_DEFAULT_PARAMETERS = {
 // carries `children` instead of an action — the SDK's CommandAdapter synthesizes the required
 // intervening Group between a flyout and its buttons (Dataverse forbids a button parented directly
 // to a flyout). Throws if a referenced web resource wasn't created.
-function buildCommandControl(c, webResources, location = 'MainTab') {
-  const id = randomUUID();
+// `uuid` is the entropy port's uuid(): one id is drawn per control, before its web resource is looked up, and an anchor's before its
+// children's — a replay that answers ids from a fixed sequence gives each control the id it gave before.
+function buildCommandControl(c, webResources, location, uuid) {
+  const id = uuid();
   const type = c.type || 'Button';
   const control = { id, type, label: c.label, command: id };
   if (c.icon) control.icon = c.icon;
@@ -65,7 +67,7 @@ function buildCommandControl(c, webResources, location = 'MainTab') {
   if (c.disabled) control.disabled = true;
   if ((type === 'FlyoutAnchor' || type === 'SplitButton') && Array.isArray(c.children)) {
     // Children live on the same command bar as their anchor, so they inherit its location.
-    control.children = c.children.map((ch) => buildCommandControl(ch, webResources, location));
+    control.children = c.children.map((ch) => buildCommandControl(ch, webResources, location, uuid));
   }
   return control;
 }
@@ -77,12 +79,16 @@ function buildCommandControl(c, webResources, location = 'MainTab') {
 // TITLED groups are intentionally NOT emitted — a from-scratch titled group is a Group appaction
 // that needs a parent command-bar row the adapter doesn't synthesize (Dataverse 400 "Group button
 // must have parentappactionid", confirmed live on a fresh entity), so grouping stays deferred.
-function commandDef(entityLogical, cmds, webResources) {
+// `ports` holds the entropy port (`{ entropy: { uuid } }`, the writer's ports or what its phase took of them), taken before any id is
+// drawn; without a callable entropy.uuid it is refused (PORT_MISSING) with nothing drawn. A caller outside the build hands it the
+// Node host's entropy (scripts/host/node/entropy.js).
+function commandDef(entityLogical, cmds, webResources, ports) {
+  const { uuid } = takePorts('commandDef', ports, { entropy: ['uuid'] }).entropy;
   const byLocation = new Map(); // location -> controls[]
   for (const c of cmds) {
     const location = c.location || 'MainTab';
     if (!byLocation.has(location)) byLocation.set(location, []);
-    byLocation.get(location).push(buildCommandControl(c, webResources, location));
+    byLocation.get(location).push(buildCommandControl(c, webResources, location, uuid));
   }
   const commandBars = [...byLocation.entries()].map(([location, controls]) => ({
     location,
@@ -94,6 +100,8 @@ function commandDef(entityLogical, cmds, webResources) {
 // The commands phase.
 async function commandsPhase(callInputs, attemptState) {
   const { spec, opts, provision } = callInputs;
+  // Taken once, before the first request: every command bar of the phase draws from this, never from callInputs.ports again.
+  const entropyPorts = takePorts('commandsPhase', callInputs.ports, { entropy: ['uuid'] });
   const { runner, result, featureCtx, settleFeatureResult, commandStateRun } = attemptState;
 
   {
@@ -131,7 +139,7 @@ async function commandsPhase(callInputs, attemptState) {
           { phase: 'commands', code: COMMAND_STATE_CODES.legacyCreateConflict, recoverable: false, retry: RETRY.NEVER });
       }
       await runner.run('commands', `command bar for ${entityLogical} (${cmds.length} button(s))`, async () => {
-        const def = commandDef(entityLogical, cmds, result.created.webResources);
+        const def = commandDef(entityLogical, cmds, result.created.webResources, entropyPorts);
         const art = await provision.createArtifact('command', def);
         const pushed = requireSuccessfulPush(await provision.pushArtifact('command', art.id), `command ${entityLogical}`, opts.warn);
         result.created.commands[entityLogical] = pushed.id;

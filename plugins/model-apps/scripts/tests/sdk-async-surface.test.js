@@ -51,6 +51,10 @@ const fs = require('node:fs');
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const SCRIPTS_DIR = path.resolve(__dirname, '..');
+const ENGINE_WRITER_DIR = path.resolve(__dirname, '..', '..', 'engine', 'build', 'writer');
+// The SDK calls the scan finds in engine/build/writer once the leaf parts (forms grids, site map fence, …) and the table parts
+// (view-defs, security, publish, …) had moved in; see the floor assertion in the scan test. Raise it as parts move in; never lower it.
+const WRITER_CALLS_FLOOR = 77;
 
 // The generic-surface methods that became async. Keep in sync with the dynamic check below — that
 // test fails if the bundle disagrees with this list, in either direction.
@@ -354,6 +358,9 @@ function pluginSourceFiles() {
     }
   };
   walk(SCRIPTS_DIR);
+  // The build writer's parts are held to the same rule where they moved: a part moved from scripts/lib/build-writer into
+  // engine/build/writer must not drop out of the scan when it moves.
+  walk(ENGINE_WRITER_DIR);
   return out;
 }
 
@@ -361,6 +368,7 @@ test('every SDK generic-surface call in the plugin is awaited', () => {
   const findings = [];
   let scanned = 0;
   let calls = 0;
+  let writerCalls = 0;
   let waived = 0;
 
   for (const file of pluginSourceFiles()) {
@@ -371,6 +379,7 @@ test('every SDK generic-surface call in the plugin is awaited', () => {
     scanned++;
     const hits = findUnawaitedCalls(raw);
     calls += hits.candidates;
+    if (file.startsWith(ENGINE_WRITER_DIR + path.sep)) writerCalls += hits.candidates;
     waived += hits.waived || 0;
     for (const h of hits) {
       const finding = `${path.relative(SCRIPTS_DIR, file)}:${h.line}: [${h.kind}] ${h.text}`;
@@ -381,6 +390,9 @@ test('every SDK generic-surface call in the plugin is awaited', () => {
   // Positive assertions first: a scan that silently matched nothing would "pass" forever.
   assert.ok(scanned > 50, `the scan walked the plugin source (saw ${scanned} files)`);
   assert.ok(calls > 30, `the scan found the SDK calls it is meant to guard (saw ${calls})`);
+  // The parts of the build writer that moved into the engine hold most of the form and site map calls; seeing them proves the
+  // second root is walked. A floor, not an exact count: a part moving in adds calls, and none should ever silently leave.
+  assert.ok(writerCalls >= WRITER_CALLS_FLOOR, `the scan found the SDK calls in engine/build/writer (saw ${writerCalls})`);
   // The waiver must stay RARE and deliberate. If this ever grows large, the rule is being routed
   // around rather than followed.
   assert.ok(waived <= 5, `only a handful of deliberate ${OPT_OUT} waivers exist (saw ${waived})`);

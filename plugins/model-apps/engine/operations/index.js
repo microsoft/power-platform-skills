@@ -11,6 +11,7 @@ const OPERATIONS = Object.freeze([
   require('./app-verify.js'),
   require('./app-read.js'),
   require('./app-teardown-plan.js'),
+  require('./app-teardown.js'),
   require('./solution-provision.js'),
   require('./app-list.js'),
   require('./ai-preflight.js'),

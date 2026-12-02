@@ -28,6 +28,7 @@ const { membershipSpec } = require('./helpers/app-membership-sdk.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { securedApp, recordDownload, hostAnswering, runInNode } = require('./helpers/app-read-replay.js');
 const { recordPlan, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
+const { teardownOpCase } = require('../../engine/tests/helpers/teardown-op-vectors.js');
 const { createSafeProjector } = require('../../engine/safe-envelope.js');
 
 const MARK = 'zqdiag';
@@ -329,6 +330,19 @@ function cases() {
       },
       planted: () => true,
     },
+    {
+      // app.teardown, through the engine over an SDK whose second delete fails with a marked message (engine/tests/helpers/
+      // teardown-op-vectors.js): the run's error carries what the service said, so a safe answer counts it and never says it.
+      op: 'app.teardown',
+      label: 'a delete that fails in the middle, the service\'s words marked',
+      sources: ['errors'],
+      run: (diagnostics) => {
+        const { input, ports } = teardownOpCase(services.url, { failAt: 2, failMessage: `HTTP 503: ${mark('service')}` });
+        return createEngine(ports, { profile: 'local', capabilities: [...CAPABILITIES], ...(diagnostics ? { diagnostics } : {}), services })
+          .run({ op: 'app.teardown', input });
+      },
+      planted: () => true,
+    },
     // The read operations, through the engine's own features over in-memory ports in the shapes the command line's bindings answer
     // (helpers/read-op-ports.js), every text the environment or the maker's files say marked.
     readCase('ai.preflight', 'a gate off, its environment value indeterminate', ['features[].setting', 'features[].effectiveValue', 'adminActions'], READ.aiPreflight),
@@ -374,6 +388,13 @@ function cases() {
     }),
     projectedCase('page.baseCheck', ['deployedSha256', 'localSha256'], {
       comparison: { marker: 'absent', deployed: 'unknown', local: 'no-base' }, deployedSha256: mark('deployed'), localSha256: mark('local'), contentSame: false,
+    }),
+    // app.teardown's other answers name what the environment and the workspace hold (a deleted artifact, a survivor, a refusal's unit):
+    // a fixture of each of its shapes, every field planted.
+    projectedCase('app.teardown', ['plan', 'deleted', 'skipped', 'warnings', 'survivors', 'settled', 'code', 'retry', 'unitId', 'nextStep', 'snapshotKept'], {
+      ok: false, dryRun: false, plan: [mark('step')], deleted: { [mark('kind')]: [mark('name')] }, skipped: [mark('skipped')], warnings: [mark('warning')],
+      survivors: [mark('survivor')], settled: [mark('settled')], code: mark('code'), retry: mark('retry'), unitId: mark('unit'), nextStep: mark('next'),
+      snapshotKept: mark('snapshot kept'),
     }),
     projectedCase('app.commandStates', ['app.uniqueName', 'app.appId', 'tables'], {
       app: { uniqueName: mark('app'), appId: mark('app id') }, optimisticConcurrency: true,
