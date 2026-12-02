@@ -1,7 +1,8 @@
 'use strict';
 // The writer's two host stores (engine/ports/writer.js `stores.viewContinuations`, `stores.managedBindings`) over memory, for the
-// in-memory composition (memory-writer-ports.js). Neither has an engine factory yet (their library bindings are folded later), so the
-// memory stores ARE the library bindings — scripts/lib/ordinary-view-continuation.js and scripts/lib/managed-bindings.js, their own
+// in-memory composition (memory-writer-ports.js). Both stores stay host code (the view continuation's decisions are
+// engine/features/views/ordinary-view-continuation.js; only its record files are this store), so the memory stores ARE the library
+// bindings — scripts/lib/ordinary-view-continuation.js and scripts/lib/managed-bindings.js, their own
 // source, loaded afresh for each composition — with their I/O pointed at the composition's memory files and locks rather than the disk:
 // every refusal, schema check, message, barrier call and write rule is the library's, so a proof over memory holds of the Node store
 // too, and the later fold has a faithful double to drive from a bare V8 context. What is pointed elsewhere, by the module's own

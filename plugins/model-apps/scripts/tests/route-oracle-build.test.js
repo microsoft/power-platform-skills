@@ -474,7 +474,7 @@ const REACH = [
   // re-sends the read that failed; an unproved workflow effect whose declaration is gone stops the build with nothing read or
   // written for the rule, and a legacy (unreconciled) rule over that effect is skipped by the phase before any request.
   { id: 'build.attempt.transient-retry', producer: 'scripts/build-model-app.js:1002', code: /retrying \(attempt \$\{retriesUsed\}\/\$\{maxRetries\}\)/, scenario: 'build/whole-build-retry', witness: { printed: { words: ' — retrying (attempt ', text: /^\n⟳ transient error in views — retrying \(attempt 1\/3\) after \d+ms/, cause: VIEW_LOOKUP, causeOutcome: 503 } }, send: VIEW_LOOKUP, outcome: 200 },
-  { id: 'workflow.undeclared.pending-stop', producer: 'scripts/lib/build-writer/run-artifacts.js:400', code: /is still waiting to be proved, and the spec no longer declares it/, scenario: 'build/workflow-rule-undeclared-pending', witness: { printed: { words: 'is still waiting to be proved, and the spec no longer declares it, so this run did not finish it', text: /declared business rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
+  { id: 'workflow.undeclared.pending-stop', producer: 'engine/build/writer/run-artifacts.js:418', code: /is still waiting to be proved, and the spec no longer declares it/, scenario: 'build/workflow-rule-undeclared-pending', witness: { printed: { words: 'is still waiting to be proved, and the spec no longer declares it, so this run did not finish it', text: /declared business rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
   { id: 'workflow.legacy.fenced-skip', producer: 'scripts/lib/build-writer/business-rules.js:408', code: /runner\.skip\('business-rules'/, scenario: 'build/workflow-rule-legacy-fenced', witness: { printed: { words: '(not read, created or changed: declared rule "', text: /business rule "Hide notes when closed" on contoso_project \(not read, created or changed: declared rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
 ];
 const PLUGIN = path.join(__dirname, '..', '..');
@@ -682,7 +682,7 @@ test('a transient halt runs every phase again in the same process, re-reading wh
 // entry, chained in the same workspace, not itself a recording) declared a business rule and lost the answer to its
 // activation, which the organisation did not carry out (`unapplied: true`); the rerun's spec no longer declares the rule.
 // What the two reruns pin, and only this:
-//   - workflow-rule-undeclared-pending: the pending stop of lib/build-writer/run-artifacts.js (~:404, `managed-not-settled`, "still waiting to be
+//   - workflow-rule-undeclared-pending: the pending stop of engine/build/writer/run-artifacts.js (~:422, `managed-not-settled`, "still waiting to be
 //     proved, and the spec no longer declares it") — nothing reads or writes the rule, and the build ends 1 naming it
 //     (workflow.undeclared.pending-stop). The product route records no verdict of the workflow effect screen; that a build whose
 //     store holds such an effect binds the latched store and sends nothing for it is workflow-engine-build.test.js ("an engine
