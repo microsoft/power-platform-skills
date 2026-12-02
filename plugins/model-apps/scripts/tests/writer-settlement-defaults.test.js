@@ -6,6 +6,10 @@
 // loads; the settlements the parts required at their top are made then too, before any request; the ones they required where they
 // first used them are not made by loading the writer (a build that never settles a declared rule loads no rule settlement).
 
+// A temp folder of this file's own, before anything reads os.tmpdir(): the builds below make throwaway workspaces (helpers/own-temp-folder.js).
+require('./helpers/own-temp-folder.js');
+// Required at the top, so its removal of the folders the tests make runs when the file's tests are done (helpers/temp-dirs.js).
+const { makeTempDir } = require('./helpers/temp-dirs.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -199,8 +203,6 @@ test('a composition that does not hand a settlement builds what does not use it,
   const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
   const { PHASES } = require('../../engine/support/stages.js');
   const { RETRY, retryPolicyFor } = require('../../engine/transport/retry-policy.js');
-  const { makeTempDir } = require('./helpers/temp-dirs.js');
-  require('./helpers/own-temp-folder.js');
   const base = {
     schemaVersion: 2, minimumPluginVersion: '2.21.0', solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' }, app: { name: 'Defaults Probe' },
     entities: [{ schemaName: 'contoso_order', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] }],
@@ -272,8 +274,6 @@ test('the stable creates\' refusal of a createIdentity is the making\'s own: a m
   const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
   const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
   const { PHASES } = require('../../engine/support/stages.js');
-  const { makeTempDir } = require('./helpers/temp-dirs.js');
-  require('./helpers/own-temp-folder.js');
   const spec = Object.freeze({
     schemaVersion: 2, minimumPluginVersion: '2.21.0', createIdentity: 'stable-v1', solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' }, app: { name: 'Defaults Probe' },
     entities: [{ schemaName: 'contoso_order', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] }],
