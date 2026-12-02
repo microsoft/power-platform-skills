@@ -1,6 +1,7 @@
 'use strict';
 // The spec operations read the App Spec they are handed as it is — the engine's frozen snapshot, never a second copy of their own
-// (engine/snapshot.js) — so each must change nothing in it, nor in anything it hands the spec to inside the engine. Proved here as
+// (engine/snapshot.js), save app.plan, whose delegate is handed a copy it may change — so each must change nothing in it, nor in
+// anything it hands the spec to inside the engine. Proved here as
 // data, not by reading: every operation that reads a spec (spec.validate, spec.lint, spec.render's three views, app.verify, app.plan
 // and app.teardown.plan) runs on each spec of the caller's corpus three ways —
 //   - through the engine itself (engine/index.js createEngine, the local profile), whose snapshot is deeply frozen, with in-memory

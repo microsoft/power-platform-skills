@@ -60,8 +60,14 @@ test('each spec operation reads the spec it is handed and changes nothing in it,
     assert.equal(v.frozen, v.mutable, `${v.name}: the frozen run answers as the mutable one`);
     assert.ok(!/"threw"/.test(v.frozen), `${v.name}: nothing threw: ${v.frozen.slice(0, 300)}`);
     assert.equal(v.unchanged, true, `${v.name}: the mutable copy is as it was`);
-    // A legacy spec's ports are handed the migration's new object (its own, mutable); every other spec's, the frozen snapshot.
-    if (!v.name.startsWith('legacy')) for (const [port, frozen] of v.handed) assert.equal(frozen, true, `${v.name}: ${port} was handed a deeply frozen spec`);
+    // A legacy spec's ports are handed the migration's new object (its own, mutable); every other spec's, the frozen snapshot — but
+    // app.plan's delegate, which is handed a copy of its own it may change (pinned in scripts/tests/engine-admission-pins.test.js).
+    if (!v.name.startsWith('legacy')) {
+      for (const [port, frozen] of v.handed) {
+        const owned = port === 'legacy.planBuild';
+        assert.equal(frozen, !owned, `${v.name}: ${port} was handed ${owned ? 'a copy of its own' : 'a deeply frozen spec'}`);
+      }
+    }
     if (v.engine !== null) assert.ok(JSON.parse(v.engine).ok !== undefined, v.name);
   }
   // Every port that takes a spec was reached somewhere, frozen; and the engine answered every family that is not native.

@@ -172,21 +172,15 @@ test('values that are not plain data are refused as invalid input, under both pr
   }
 });
 
-test('the operation is handed the frozen snapshot, read-only: a write throws, and changes neither the caller nor a later run', async () => {
-  const handed = [];
+test('the operation is handed a copy it may change, and changing it changes neither the caller nor a later run', async () => {
   const mutating = {
-    legacy: { planBuild: ({ spec: s }) => { handed.push(s); s.app.name = 'changed by the operation'; return { ok: true, payload: {} }; } },
+    legacy: { planBuild: ({ spec: s }) => { s.app.name = 'changed by the operation'; return { ok: true, payload: {} }; } },
     files: {},
   };
   const original = spec();
-  const engine = engineOf(mutating);
-  const envelope = await engine.run(plan(original, { options: { livePlan: false } }));
-  assert.equal(envelope.ok, false, 'the write to a frozen spec fails the run');
+  const envelope = await engineOf(mutating).run(plan(original, { options: { livePlan: false } }));
+  assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
   assert.equal(original.app.name, 'Task Tracker');
-  assert.ok(handed[0] !== original && Object.isFrozen(handed[0]) && Object.isFrozen(handed[0].app), 'the delegate is handed the snapshot');
-  const again = await engine.run(plan(spec(), { options: { livePlan: false } }));
-  assert.equal(handed[1].app.name, 'Task Tracker', 'a later run sees its own input');
-  assert.equal(again.ok, false);
 });
 
 test('admission order: the operation name, then the input snapshot and its shape, then the operation cell, then any feature', async () => {
@@ -949,7 +943,7 @@ test('an input the local host made and handed over is frozen in place, once; any
   assert.equal((await engine.run(handed)).ok, true);
   assert.ok(Object.isFrozen(handed.input) && Object.isFrozen(handed.input.spec.entities[0]), 'adopted: frozen where it is');
   assert.ok(!ownedInputs.has(handed.input), 'taken out of the set as it is admitted');
-  assert.equal(seen[0].spec, handed.input.spec, 'the operation reads the adopted spec where it is, never a second copy');
+  assert.notEqual(seen[0].spec, handed.input.spec, 'the operation still changes a copy of its own');
   assert.deepEqual(seen[0].spec, spec());
   const kept = plan(spec());
   assert.equal((await engine.run(kept)).ok, true);

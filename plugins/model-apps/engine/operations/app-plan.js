@@ -184,10 +184,7 @@ module.exports = {
     // A live plan's reads are signed with the run's tokens when the host gave the engine a token source (the dispatcher), so a batch
     // reads each plan's token under the identity signed in when that plan started, as app.verify does. A CLI
     // shim's call is unchanged.
-    // The spec is handed on as the engine's frozen snapshot, not copied: a dry run of the legacy build only reads it, and a second copy
-    // of a large spec (tens of thousands of sample rows) would only double what the run holds. The options are rebuilt above, in
-    // objects the delegate owns.
-    return ports.legacy.planBuild({ env, spec: input.spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts }, ...(tokens ? [{ tokens }] : []));
+    return ports.legacy.planBuild({ env, spec: copy(input.spec), languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts }, ...(tokens ? [{ tokens }] : []));
   },
   PLAN_OPTIONS,
 };
