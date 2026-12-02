@@ -61,8 +61,11 @@ function judged(preview, id) {
  *   fingerprint of the draft the earlier run made, `makerSdk` the port that loads the maker SDK module.
  * @returns {Promise<string|null>} null when the row at `id` is proved the view that run's create sent, else why not.
  */
-async function proveViewCreate({ client, env, language, def, id, draftSha256, makerSdk }) {
-  const ports = takePorts('proveViewCreate', { makerSdk }, { makerSdk: ['load'] });
+async function proveViewCreate(args) {
+  // The port first, read once and before the job: no argument, a missing or null `makerSdk`, or one whose getter throws is refused by
+  // name (PORT_MISSING) with nothing of the job read — not even a `client` getter — and the getter's own error never escapes.
+  const ports = takePorts('proveViewCreate', args, { makerSdk: ['load'] });
+  const { client, env, language, def, id, draftSha256 } = args;
   if (!client || typeof client.get !== 'function') return 'the build has no client to read that ID with';
   const { createMakerSdk } = ports.makerSdk.load();
   const ro = readOnlyHttpClient(savedLayerProbe(client, id));

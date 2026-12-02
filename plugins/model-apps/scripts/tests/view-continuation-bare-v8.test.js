@@ -75,3 +75,27 @@ test('the continuation and the proof refuse a host that hands them no store or S
     (e) => e.code === 'PORT_MISSING' && text(e.ports) === text(['makerSdk.load']));
   assert.equal(read, 0);
 });
+
+// The proof takes its port before it reads the job: no argument at all, a `makerSdk` that is null or whose getter throws, and a job with
+// no port whose `client` is a getter are each refused by name, and the job is never read — on Node as in bare V8.
+test('the proof takes its SDK port before it reads the job, on Node and in bare V8', async () => {
+  const engines = [['node', require('../../engine/features/views/ordinary-view-proof.js')], ['bare', bare().proof]];
+  for (const [where, proof] of engines) {
+    const reads = [];
+    const job = (extra) => Object.defineProperties({ env: 'https://contoso.crm.dynamics.com', def: {}, id: 'x', draftSha256: 'y' }, {
+      client: { enumerable: true, get() { reads.push('client'); return { get: async () => ({ status: 200, body: {} }) }; } },
+      ...extra,
+    });
+    const cases = [
+      ['no argument', undefined],
+      ['a null argument', null],
+      ['no port', job({})],
+      ['a null port', job({ makerSdk: { enumerable: true, value: null } })],
+      ['a throwing port getter', job({ makerSdk: { enumerable: true, get() { throw new Error('the getter ran'); } } })],
+    ];
+    for (const [name, args] of cases) {
+      await assert.rejects(proof.proveViewCreate(args), (e) => e.code === 'PORT_MISSING' && text(e.ports) === text(['makerSdk.load']), `${where}: ${name}`);
+    }
+    assert.deepEqual(reads, [], `${where}: the job was read before the port`);
+  }
+});
