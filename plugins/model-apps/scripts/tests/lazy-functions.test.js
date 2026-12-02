@@ -170,3 +170,21 @@ test('an export passed on lazily is the library function itself and loads at its
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// A consumer that read the export once keeps that function, as with a plain export: replacing the library's export afterwards (a
+// test double, a Node caller patching the library) does not change what the entry exports. Each entry is required in a fresh child.
+test('an entry export passed on lazily is captured at its first read: replacing the library export later does not change it', () => {
+  const { spawnSync } = require('node:child_process');
+  for (const [entry, lib, name] of [
+    ['./scripts/write-app-spec-doc.js', './engine/features/app/design-gaps.js', 'designGaps'],
+    ['./scripts/build-model-app.js', './scripts/lib/sdk-build.js', 'planFor'],
+  ]) {
+    const probe = `const e = require(${JSON.stringify(entry)}); const lib = require(${JSON.stringify(lib)});
+      const A = e[${JSON.stringify(name)}]; const same = A === lib[${JSON.stringify(name)}];
+      lib[${JSON.stringify(name)}] = function B() {};
+      process.stdout.write(JSON.stringify([same, e[${JSON.stringify(name)}] === A]));`;
+    const r = spawnSync(process.execPath, ['-e', probe], { cwd: PLUGIN, encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), [true, true], `${entry} ${name}: the library function at the first read, and still it after the library export is replaced`);
+  }
+});

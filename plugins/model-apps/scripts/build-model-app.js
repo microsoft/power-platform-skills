@@ -956,7 +956,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       collectOwedPublishes(owedAcrossAttempts, err && err.owedPublishes);
       if (err && Array.isArray(err.owedLengths)) owedLengths = err.owedLengths;
       let halted = err;
-      const transient = isTransientHalt(err, { spec }) && !finalOutcomesOf(publicationBarrier).length; // a push answered final (push-facts.js, filled by lib/final-outcome-veto.js) vetoes every further attempt, whichever error this one reports
+      const transient = isTransientHalt(err, { spec }) && !finalOutcomesOf(publicationBarrier).length; // a push answered final (push-facts.js, filled by engine/managed/final-outcome-veto.js) vetoes every further attempt, whichever error this one reports
       const ask = transient ? throttleAskOf(err) : null;
       // The words of the halt for a wait that does not fit: stop, and say what the service asked. The build is idempotent, so a later run goes on from here.
       const budgetHalt = (askedMs, waitMs) => new BuildHalt(`${err && err.phase ? `${err.phase} stopped` : 'the build stopped'}: ${waitDoesNotFit(throttle, { askedMs, waitMs })}`, {

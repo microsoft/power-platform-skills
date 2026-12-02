@@ -47,13 +47,21 @@ function lazyFunctions(load) {
 // An export of an entry script that passes a library function on, loading the library when a caller first reads it: the caller gets
 // THE library function (same identity, arity and constructibility), not a forwarder. Write the name in the entry's export literal
 // with an `undefined` placeholder (`module.exports = { a, name: undefined, b }`) so the key keeps its place and Node's ESM named-export
-// detection still finds it, then hand it here. Assigning the export replaces it with that value, as assigning a plain export does.
+// detection still finds it, then hand it here. The first successful read turns the key into the ordinary writable property a plain
+// export is, holding what was read then: a library export replaced afterwards does not change it, as it does not change a plain
+// export. A read that throws leaves the getter in place, so the next read tries again. Assigning the export replaces it, as for a
+// plain export.
 function lazyExport(target, name, read) {
+  const settle = (value) => Object.defineProperty(target, name, { value, writable: true, enumerable: true, configurable: true });
   Object.defineProperty(target, name, {
     enumerable: true,
     configurable: true,
-    get: () => read(),
-    set(value) { Object.defineProperty(target, name, { value, writable: true, enumerable: true, configurable: true }); },
+    get: () => {
+      const value = read();
+      settle(value);
+      return value;
+    },
+    set: settle,
   });
 }
 
