@@ -92,13 +92,53 @@ const heapString = (file) => JSON.parse('"' + fs.readFileSync(file, 'latin1') + 
 })().then((answer) => process.stdout.write(answer), (err) => { process.stdout.write('ERR ' + err.message); });
 `;
 
-function largeDir() {
+// The same scenarios, counting the arrays that hold a whole copy of the content's bytes (within a tenth of its size) as they are
+// made: a byte array the engine allocates (it names the global Uint8Array at each `new`; a view over an existing buffer allocates
+// none), a Buffer.from copy, a Buffer a read answers. The released modules made two for a resource the build leaves alone — the spec's
+// bytes and the published bytes (Buffer.from twice) — and so does the engine: a canonical base64 answer is decoded into one array
+// at its size. A decode into an upper-bound array then copied to its size was a third, a resource-sized array alive while the
+// content compares (a 31 MiB script's unchanged rerun peaked ~21 MiB higher). The arrays the hash makes of the base64 text's codes
+// are a third larger than the content and not counted here: they replace the released modules' base64 strings of that length,
+// which the heap budgets above pin. A count, not a peak, so it is the same on every platform.
+const COUNTING = String.raw`
+const RESOURCE = Number(process.argv[4]);
+const made = [];
+const note = (length) => { if (length >= RESOURCE * 0.9 && length <= RESOURCE * 1.1) made.push(length); };
+const RealUint8Array = globalThis.Uint8Array;
+globalThis.Uint8Array = new Proxy(RealUint8Array, { construct(target, args, newTarget) {
+  const array = Reflect.construct(target, args, newTarget === globalThis.Uint8Array ? target : newTarget);
+  if (typeof args[0] === 'number') note(array.length);
+  return array;
+} });
+const bufferFrom = Buffer.from;
+Buffer.from = function (value, ...rest) {
+  const copy = bufferFrom.call(this, value, ...rest);
+  if (!(value instanceof ArrayBuffer)) note(copy.length);
+  return copy;
+};
+const readFile = require('node:fs').readFileSync;
+require('node:fs').readFileSync = function (...args) {
+  const answer = readFile.apply(this, args);
+  if (typeof answer !== 'string') note(answer.length);
+  return answer;
+};
+process.on('exit', () => process.stdout.write(' ' + made.length));
+`;
+
+function countLarge(lib, dir, scenario, mib) {
+  const env = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' };
+  delete env.NODE_TEST_CONTEXT;
+  delete env.NODE_OPTIONS;
+  return spawnSync(process.execPath, ['-e', COUNTING + CHILD, lib, scenario, dir, String(mib * MIB)], { encoding: 'utf8', env });
+}
+
+function largeDir(mib = 16) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'web-resource-large-'));
   const line = 'var x = "abcdefghijklmnopqrstuvwxyz0123456789";\n';
-  const textBytes = Buffer.from(line.repeat(Math.ceil((16 * MIB) / line.length)).slice(0, 16 * MIB), 'latin1');
+  const textBytes = Buffer.from(line.repeat(Math.ceil((mib * MIB) / line.length)).slice(0, mib * MIB), 'latin1');
   fs.writeFileSync(path.join(dir, 'big.js'), textBytes);
   fs.writeFileSync(path.join(dir, 'text.b64'), textBytes.toString('base64'));
-  const binBytes = Buffer.alloc(16 * MIB);
+  const binBytes = Buffer.alloc(mib * MIB);
   for (let i = 0; i < binBytes.length; i += 1) binBytes[i] = (i * 31 + 7) & 0xff;
   fs.writeFileSync(path.join(dir, 'bin.b64'), binBytes.toString('base64'));
   return dir;
@@ -191,6 +231,21 @@ if (process.argv.includes('--write')) {
     assert.deepStrictEqual(await named('web-resource-reconcile.js'), [
       'KIND', 'WEB_RESOURCE_COMPONENT_TYPE', 'applyWebResourceUpdate', 'isDeclaredWebResource', 'planWebResourceUpdate', 'readWebResourceDependents', 'settleWebResourceReceipt', 'webResourceReads',
     ]);
+  });
+
+  test('a resource the build leaves alone is held as two whole copies of its bytes, as the released modules held it', () => {
+    for (const { mib, scenarios } of [{ mib: 16, scenarios: LARGE.map((large) => large.scenario) }, { mib: 48, scenarios: ['bin-state'] }]) {
+      const dir = largeDir(mib);
+      try {
+        for (const scenario of scenarios) {
+          const run = countLarge(LIB, dir, scenario, mib);
+          assert.strictEqual(run.status, 0, `${scenario} ${mib} MiB: ${run.stderr.slice(0, 400)}`);
+          assert.strictEqual(run.stdout, `${LARGE.find((large) => large.scenario === scenario).answer} 2`, `${scenario} ${mib} MiB`);
+        }
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }
   });
 
   test('a 16 MiB web resource is compared and planned in the heap the released modules needed', () => {
