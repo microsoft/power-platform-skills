@@ -9,7 +9,9 @@ const vm = require('node:vm');
 
 const ENGINE_ROOT = path.resolve(__dirname, '..', '..');
 
-function loadBare(entries) {
+// `transform(abs, source)` (optional) rewrites a module's source before it runs: a test plants a mutant with it to show the proof
+// fails when engine code reaches a Node global.
+function loadBare(entries, { transform = (abs, source) => source } = {}) {
   const context = vm.createContext({});
   const cache = new Map();
   function load(abs) {
@@ -18,7 +20,7 @@ function loadBare(entries) {
     if (rel.startsWith('..') || path.isAbsolute(rel)) throw new Error(`bare engine: ${abs} is outside engine/`);
     const module = { exports: {} };
     cache.set(abs, module);
-    const wrapper = vm.runInContext(`(function (module, exports, require) {${fs.readFileSync(abs, 'utf8')}\n})`, context, { filename: abs });
+    const wrapper = vm.runInContext(`(function (module, exports, require) {${transform(abs, fs.readFileSync(abs, 'utf8'))}\n})`, context, { filename: abs });
     wrapper(module, module.exports, (spec) => {
       if (!spec.startsWith('.')) throw new Error(`bare engine: require('${spec}') is not available`);
       return load(path.resolve(path.dirname(abs), spec));
