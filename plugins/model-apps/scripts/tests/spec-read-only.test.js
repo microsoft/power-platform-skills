@@ -1,7 +1,7 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // The spec operations read the admitted App Spec as it is, with no second copy of their own (engine/snapshot.js), so each must
 // change nothing in it. engine/tests/helpers/spec-read-only-vectors.js runs every one of them over a corpus of specs — the route
-// oracle's build families, a legacy (version 1) spec, and the memory review's shapes (sample rows, many tables, an inline web
+// oracle's build families, a legacy (version 1) spec, and the memory budget's shapes (sample rows, many tables, an inline web
 // resource, page files) at a small size — through the engine and directly on a deeply frozen and on a mutable copy. Each answers the
 // same frozen as mutable, leaves the mutable copy as it was, and hands every port a deeply frozen spec; and does so on Node's modules
 // and in a hosted realm (bare V8) alike.
@@ -13,7 +13,7 @@ const { specs } = require('./fixtures/route-oracle/build/scenarios.js');
 
 const urlText = (text, base) => JSON.stringify(nodeUrlFacts(text, base));
 
-// The memory review's inputs (helpers/memory-budget.js generate), each at a size a unit test runs in milliseconds.
+// The memory budget's inputs (helpers/memory-budget.js generate), each at a size a unit test runs in milliseconds.
 function memoryShapes() {
   const base = () => ({
     schemaVersion: 2,
