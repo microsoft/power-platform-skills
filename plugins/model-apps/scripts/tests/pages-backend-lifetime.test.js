@@ -11,16 +11,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const GENPAGE_SDK = require.resolve('../lib/genpage-sdk.js');
-const PAGES = require.resolve('../lib/build-writer/pages.js');
+const { pagesPhase: phaseOfDefaults } = require('../lib/build-writer/pages.js');
 
-// Loads the pages phase over a stand-in for the backend's maker. The phase binds the maker when it is loaded, so it is loaded again here.
+// The pages phase over a stand-in for the backend's maker: the phase makes its backend with the composition's maker, handed in the call
+// inputs (`callInputs.defaults.genpageSdk`, engine/ports/writer.js WRITER_DEFAULTS), which on Node is lib/genpage-sdk.js makeGenpageSdk.
 function withMaker(maker) {
-  const real = require(GENPAGE_SDK);
-  const saved = require.cache[GENPAGE_SDK];
-  require.cache[GENPAGE_SDK] = { ...saved, exports: { ...real, makeGenpageSdk: maker } };
-  delete require.cache[PAGES];
-  try { return require(PAGES).pagesPhase; } finally { require.cache[GENPAGE_SDK] = saved; delete require.cache[PAGES]; }
+  const defaults = Object.freeze({ genpageSdk: maker });
+  return (callInputs, attemptState) => phaseOfDefaults({ ...callInputs, defaults }, attemptState);
 }
 
 const ENV = 'https://contoso.crm.dynamics.com';

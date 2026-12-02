@@ -6,8 +6,8 @@ const { leftOnDiskWarning } = require('../../../engine/support/left-on-disk.js')
 const { formIdentityKey, statedPageBindings } = require('../../../engine/contract/app-spec.js');
 const { pagesStatingBindings } = require('../../../engine/features/pages/page-binding-targets.js');
 const { requireSuccessfulPush, reportPartialPush } = require('../../../engine/features/tables/entity-provision.js');
-// The page backend stays on the host (the engine route hands it as opts.genpage); its pure helpers are the engine's, which lib/genpage-sdk.js re-exports.
-const { makeGenpageSdk } = require('../genpage-sdk.js');
+// The page backend stays on the host: the engine route hands it as opts.genpage, else the phase makes one with the composition's maker
+// (`callInputs.defaults.genpageSdk`, lib/genpage-sdk.js makeGenpageSdk on Node). Its pure helpers are the engine's, which lib/genpage-sdk.js re-exports.
 const { unescapePacName, holdsWhatWasSent, describeDivergence } = require('../../../engine/features/app/genpage-sdk.js');
 const { hasFormPageEmbeds } = require('../../../engine/contract/form-page-embeds.js');
 const { runFormPageEmbeds } = require('../../../engine/features/app/form-page-embeds.js');
@@ -89,7 +89,9 @@ async function pagesPhase(callInputs, attemptState) {
     const ownGenpage = !opts.genpage;
     // `opts.typescript` is the caller's TypeScript provider (engine/features/pages/typescript-provider.js): the backend takes it as `typescript` — the namespace or the SDK's
     // provider function, as given — and compiles every page with it. Absent, the backend loads the vendored compiler lazily, as before.
-    const genpage = opts.genpage || makeGenpageSdk(opts.env, { throttle: opts.throttle, publicationBarrier: opts.publicationBarrier, ...(opts.transport || {}), ...typescriptProviderOptions(opts.typescript).backend });
+    // The maker is the composition's (engine/ports/writer.js WRITER_DEFAULTS genpageSdk), called here with the arguments the phase always
+    // handed lib/genpage-sdk.js makeGenpageSdk, so the backend is made at the same moment, from the same options.
+    const genpage = opts.genpage || callInputs.defaults.genpageSdk(opts.env, { throttle: opts.throttle, publicationBarrier: opts.publicationBarrier, ...(opts.transport || {}), ...typescriptProviderOptions(opts.typescript).backend });
     pagesRun.genpage = genpage;
     const appUnique = appUniqueName(spec);
     pagesRun.appUnique = appUnique;
