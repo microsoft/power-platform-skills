@@ -89,7 +89,7 @@ async function runSdkBuildAttempt(spec, opts, buildLease, ops, bound, ports, inv
     owed.carriedIn += 1;
   }
   try {
-    return await runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation);
+    return await runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation, defaults);
   } catch (err) {
     // A step's failure had its debts settled by the driver (driveBuildSteps) once that step's promise settled, and keeps them; a failure
     // outside the steps (the prologue, the preflights, what runs after the last step) is settled here.
