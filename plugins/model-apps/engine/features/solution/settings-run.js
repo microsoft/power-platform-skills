@@ -385,17 +385,24 @@ function describeFailure(error, readWarnings = () => undefined) {
  * now, after the preflights, as the command line read its seams), and `leaving`, the one function that takes them out of what the run
  * writes. A tokens() that answers anything but a Set is refused here, typed (PORT_REFUSED: CAPABILITY_UNAVAILABLE), before the
  * environment is asked anything or a file written: met later, it would fail as "not iterable" after an import was sent, or replace the
- * failure the run had. The Set is recognised by its own internal slot (Object.prototype.toString), so a host realm's Set is one too.
+ * failure the run had. The Set is checked by USE — the one Set operation the run needs (values), called as the intrinsic on what
+ * was answered, which reads the Set's own internal slot — so a Set of a host's realm is one, and a proxy around a Set or an object
+ * that only carries the Set tag is not. The run then reads the tokens through that same intrinsic, never through what the answer
+ * says its iterator is, so what was checked is what is used.
  */
+const SET_VALUES = Set.prototype.values;
 function withTokens(ports) {
   const tokens = ports.tokens();
-  if (Object.prototype.toString.call(tokens) !== '[object Set]') {
-    const got = tokens === null ? 'null' : Array.isArray(tokens) ? 'an array' : typeof tokens;
+  try {
+    Reflect.apply(SET_VALUES, tokens, []);
+  } catch {
+    const got = tokens === null ? 'null' : Array.isArray(tokens) ? 'an array' : typeof tokens === 'object' ? 'an object that is not a Set' : typeof tokens;
     throw Object.assign(new TypeError(`environment.tokens() must answer the live Set of the access tokens the run sends; it answered ${got}. Nothing was sent or written.`), {
       code: 'PORT_MISSING', missing: ['environment.tokens'], [PORT_REFUSED]: true,
     });
   }
-  return Object.freeze({ ...ports, tokens, leaving: leavingWith(tokens) });
+  const live = Object.freeze({ [Symbol.iterator]: () => Reflect.apply(SET_VALUES, tokens, []) });
+  return Object.freeze({ ...ports, tokens: live, leaving: leavingWith(live) });
 }
 
 /**

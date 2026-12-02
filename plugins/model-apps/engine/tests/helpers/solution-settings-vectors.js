@@ -22,7 +22,8 @@
 // `import-lost` (the import got no answer: the job's log is read, and finds nothing); refused writes — `import-refused` (the
 // platform refused the import; its job log read for the reason), `import-bad-settings` (the settings file is not JSON),
 // `template-out-refused-async` / `template-write-refused-async` (a files hand-in that rejects later: the out file is there; the
-// write fails), `import-tokens-null` (the host's tokens() answers null); and requests the command cannot run — `import-empty`,
+// write fails), `import-tokens-null` (the host's tokens() answers null), `import-tokens-proxy` / `import-tokens-lookalike` (a proxy
+// around the Set; an object tagged as one); and requests the command cannot run — `import-empty`,
 // `template-empty`, `template-both` (a template naming a solution AND a package), and blank values: `import-blank`, `template-blank-out`,
 // `template-blank-env`.
 function settingsWorldOver(transport, scenario, mark) {
@@ -172,7 +173,12 @@ function settingsWorldOver(transport, scenario, mark) {
       return {};
     },
     newImportJobId: () => JOB_IDS[0],
-    tokens: () => (scenario === 'import-tokens-null' ? null : tokens),
+    // A proxy around the live Set, and an object that only says it is one: both pass a look at the type tag, and neither can be
+    // iterated as a Set is — the run would fail after its sends.
+    tokens: () => (scenario === 'import-tokens-null' ? null
+      : scenario === 'import-tokens-proxy' ? new Proxy(tokens, {})
+        : scenario === 'import-tokens-lookalike' ? { [Symbol.toStringTag]: 'Set', [Symbol.iterator]: () => { throw new TypeError('not iterable'); } }
+          : tokens),
     pathname,
   };
   const files = {
@@ -213,7 +219,7 @@ function settingsWorld(scenario, mark) {
 const SCENARIOS = Object.freeze([
   'template', 'template-warned', 'template-offline', 'template-async', 'import', 'import-resent', 'import-pac', 'import-lost', 'import-refused', 'import-bad-settings',
   'template-out-refused-async', 'template-write-refused-async', 'import-tokens-null', 'import-empty', 'template-empty', 'template-both',
-  'import-blank', 'template-blank-out', 'template-blank-env',
+  'import-tokens-proxy', 'import-tokens-lookalike', 'import-blank', 'template-blank-out', 'template-blank-env',
 ]);
 
 module.exports = { settingsWorld, settingsWorldOver, SCENARIOS };
