@@ -397,6 +397,14 @@ test('the legacy path lib/sdk-build-entry.js answers every name it had, the refu
   assert.ok(!lib.isInventoryRefusal(lookalike) && !brand.isInventoryRefusal(lookalike), 'a look-alike is not a refusal');
 });
 
+// WHY this pin, and what it does NOT protect. The order in which modules load is not itself a behaviour the build keeps: a change that
+// makes loading lazier may move modules on purpose. What is protected is the order of observable effects — requests, output, files,
+// signals — which the effect-order pins of the entry and the recorders (route-oracle, schedule-replays) hold. The assertions by name
+// below are the part of loading that can reach such an effect: the publication barrier is loaded before the command states (it is the
+// one authority over what a run may publish, so nothing the command states set up may come first); the refusal brand is not loaded by
+// a run that marks no refusal; the theme's reads (their write guard and per-SDK runs) are loaded by an apply only. The comparison of the
+// whole order against the reference is a tripwire for an UNINTENDED change while modules move between folders: a change to loading
+// made on purpose re-records the reference (record-entry-load-order.js) and keeps the named assertions, rather than being refused here.
 // What a command loads at start, and in what order, is what it loaded before: every module a help, a dry run and an apply on each route
 // load (helpers/entry-load-order.js, each command in an OS process of its own) is loaded in the order the reference checkout loaded it
 // (fixtures/entry-load-order.json, recorded from that checkout by record-entry-load-order.js), counting every module both load. Two are
