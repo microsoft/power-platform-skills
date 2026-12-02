@@ -46,6 +46,31 @@ test('the ambient theme run is asked for between the same requests as before, of
   assert.ok(runs.every((run) => run === runs[0]), 'one run per SDK');
 });
 
+test('the build asks the composition\'s themeRun default for it, at the same moments, and never looks the ambient run up itself', async (t) => {
+  const { entriesOver } = require('../../engine/build/entry-pair.js');
+  const { runSdkBuild: writerBody } = require('../lib/build-writer/entry.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
+  const server = appThemeServer(t, { engine: true });
+  await server.sdk.initWorkspace();
+  await server.sdk.fetchArtifact('app', APP);
+  const opts = () => ({ apply: true, phases: ['app-shell'], creates: createPassthroughCreates(), warn: () => {} });
+  await inOwnFolder(runSdkBuild)(specWith(THEME), { ...opts(), sdk: server.sdk, provisionSdk: server.sdk });
+  const mark = server.theme.requests.length;
+  const asked = [];
+  const real = owner.ambientThemeRunFor;
+  let ambient = 0;
+  t.mock.method(owner, 'ambientThemeRunFor', () => { ambient += 1; throw new Error('the ambient theme run was looked up'); });
+  const themeRun = (sdk) => {
+    const sent = server.theme.requests.slice(mark);
+    asked.push({ afterRequests: sent.length, last: (sent[sent.length - 1] || '').replace(GUID, '<id>').split(' ').slice(0, 2).join(' '), sdk: sdk === server.sdk ? 'provision' : 'another' });
+    return real(sdk);
+  };
+  const composed = entriesOver(writerBody, { portsOf: nodeWriterPorts, defaults: Object.freeze({ ...nodeWriterDefaults, themeRun }) });
+  await inOwnFolder(composed.runSdkBuild)(specWith(THEME_CHANGED), { ...opts(), sdk: server.sdk, provisionSdk: server.sdk });
+  assert.deepStrictEqual(asked, EXPECTED);
+  assert.equal(ambient, 0);
+});
+
 // Captured from the build before the theme run became the composition's default: the apply asks after the solution's components are
 // read, the proof after the sitemap is found — 12 and 71 requests into the measured build.
 const EXPECTED = [

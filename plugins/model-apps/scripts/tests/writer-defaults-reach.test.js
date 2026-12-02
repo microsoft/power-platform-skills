@@ -45,7 +45,7 @@ const spec = Object.freeze({
 
 // Makers that answer an object of their own, so what a part would make through the copy can be told from anything else.
 function makers() {
-  const made = { publicationBarrier: sdkBuild.nodeWriterDefaults.publicationBarrier(), commandStateObserver: Object.freeze({}), genpageSdk: Object.freeze({}) };
+  const made = { publicationBarrier: sdkBuild.nodeWriterDefaults.publicationBarrier(), commandStateObserver: Object.freeze({}), genpageSdk: Object.freeze({}), themeRun: Object.freeze({}) };
   const defaults = Object.freeze(Object.fromEntries(Object.keys(made).map((name) => [name, () => made[name]])));
   return { made, defaults };
 }

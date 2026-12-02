@@ -36,7 +36,8 @@ function setupNotes(run) {
   run.themeDone = false;
   run.themeAppId = null;
   // Kept per SDK, not per attempt: a whole-build retry with the same SDK keeps what the theme proved (app-theme-reads.js). On the engine route the run is the lease's theme port's, per base across leases; a lease with none hands no run (the feature refuses), never the SDK's.
-  const themeRunOf = () => (ops ? ops.theme && ops.theme.open('provision') : require('../app-theme-reads.js').ambientThemeRunFor(provision));
+  // On the ambient route it is the composition's (engine/ports/writer.js WRITER_DEFAULTS themeRun), asked here, where the build looked it up before.
+  const themeRunOf = () => (ops ? ops.theme && ops.theme.open('provision') : run.defaults.themeRun(provision));
   run.themeRunOf = themeRunOf;
   const ensureThemeApplied = async (appId) => {
     if (!declaresTheme || run.themeDone || !appId) return;

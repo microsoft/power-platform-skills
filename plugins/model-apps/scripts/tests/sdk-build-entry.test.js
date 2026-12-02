@@ -348,7 +348,7 @@ test('in a bare V8 context too, both entries hand the body the ports taken once,
   const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
   const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
   const { exports } = loadBare({ pair: 'build/entry-pair.js', writer: 'ports/writer.js' });
-  const made = { publicationBarrier: {}, commandStateObserver: {}, genpageSdk: {} };
+  const made = { publicationBarrier: {}, commandStateObserver: {}, genpageSdk: {}, themeRun: {} };
   const defaults = Object.freeze(Object.fromEntries(Object.keys(made).map((name) => [name, () => made[name]])));
   const seen = [];
   const body = async (spec, opts, ops, bound, ports, invocation, given) => {

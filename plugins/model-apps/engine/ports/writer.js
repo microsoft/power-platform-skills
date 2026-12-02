@@ -140,18 +140,21 @@ function takeWriterInvocation(where, invocation) {
 
 // Each a function that makes a new one: publicationBarrier() → the attempt's publication barrier, commandStateObserver() → the command
 // states' publication observer of an attempt that applies command states, genpageSdk(...args) → the genpage SDK of a pages part, made
-// from the arguments lib/genpage-sdk.js makeGenpageSdk takes.
+// from the arguments lib/genpage-sdk.js makeGenpageSdk takes. themeRun(sdk) answers the ambient route's theme run of that SDK (on Node
+// lib/app-theme-reads.js ambientThemeRunFor: one run per SDK, so a whole-build retry with the same SDK keeps what the theme proved); the
+// engine route asks its lease's theme port instead, and never this.
 const WRITER_DEFAULTS = Object.freeze({
   publicationBarrier: null,
   commandStateObserver: null,
   genpageSdk: null,
+  themeRun: null,
 });
 
 /**
- * Take the makers of an attempt's defaults once (the same refusal, naming `publicationBarrier`, `commandStateObserver` or `genpageSdk`).
+ * Take the makers of an attempt's defaults once (the same refusal, naming `publicationBarrier`, `commandStateObserver`, `genpageSdk` or `themeRun`).
  * @param {string} where
- * @param {{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object }} defaults
- * @returns {Readonly<{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object }>}
+ * @param {{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object, themeRun: (sdk) => object }} defaults
+ * @returns {Readonly<{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object, themeRun: (sdk) => object }>}
  */
 function takeWriterDefaults(where, defaults) {
   return takePorts(where, defaults, WRITER_DEFAULTS);
