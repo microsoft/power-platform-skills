@@ -1409,15 +1409,6 @@
       "fs",
       "os"
     ],
-    "scripts/lib/ordinary-view-proof.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "vm",
-      "zlib"
-    ],
     "scripts/lib/pac-fallback.js": [
       "child_process",
       "fs"
