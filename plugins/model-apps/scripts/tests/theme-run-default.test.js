@@ -77,3 +77,34 @@ const EXPECTED = [
   { afterRequests: 12, last: 'GET /solutioncomponents?$select=objectid,componenttype,rootcomponentbehavior&$filter=_solutionid_value', sdk: 'provision' },
   { afterRequests: 71, last: 'GET /sitemaps?$select=sitemapid&$filter=sitemapnameunique', sdk: 'provision' },
 ];
+
+// The theme run is asked of the composition only where a declared theme is applied (engine/ports/writer.js WRITER_DEFAULTS_WHEN_USED):
+// a host that hands the makers every build calls and no theme run builds an app without a theme as before, and one with a theme is
+// refused there — typed, naming the member, never retried — at the moment the build would have asked: after the same 12 requests,
+// before the theme's first.
+test('a composition that hands no theme run builds an app without a theme, and refuses one with a theme where the run is asked', async (t) => {
+  const { entriesOver } = require('../../engine/build/entry-pair.js');
+  const { runSdkBuild: writerBody } = require('../lib/build-writer/entry.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
+  const { RETRY } = require('../../engine/transport/retry-policy.js');
+  const server = appThemeServer(t, { engine: true });
+  await server.sdk.initWorkspace();
+  await server.sdk.fetchArtifact('app', APP);
+  const opts = () => ({ apply: true, phases: ['app-shell'], creates: createPassthroughCreates(), warn: () => {} });
+  const { themeRun: _, ...withoutTheme } = nodeWriterDefaults;
+  const composed = entriesOver(writerBody, { portsOf: nodeWriterPorts, defaults: Object.freeze(withoutTheme) });
+  const themeless = specWith(THEME);
+  delete themeless.app.theme;
+  await inOwnFolder(composed.runSdkBuild)(themeless, { ...opts(), sdk: server.sdk, provisionSdk: server.sdk });
+  await inOwnFolder(runSdkBuild)(specWith(THEME), { ...opts(), sdk: server.sdk, provisionSdk: server.sdk });
+  const mark = server.theme.requests.length;
+  await assert.rejects(inOwnFolder(composed.runSdkBuild)(specWith(THEME_CHANGED), { ...opts(), sdk: server.sdk, provisionSdk: server.sdk }), (error) => {
+    // The app step's halt around the theme step's, around the refusal (as any failure of the theme step is said).
+    let refusal = error;
+    while (refusal.cause) refusal = refusal.cause;
+    assert.deepEqual([error.code, error.phase, error.retry, /the host must supply themeRun$/.test(error.message)], ['PORT_MISSING', 'app-shell', RETRY.NEVER, true]);
+    assert.deepEqual([refusal instanceof TypeError, refusal.code, [...refusal.ports]], [true, 'PORT_MISSING', ['themeRun']]);
+    return true;
+  });
+  assert.equal(server.theme.requests.length - mark, EXPECTED[0].afterRequests, 'refused before the theme\'s first request');
+});

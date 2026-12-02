@@ -10,6 +10,7 @@ const assert = require('node:assert/strict');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const node = require('../../engine/build/writer/pages.js');
+const { takeWriterDefaults } = require('../../engine/ports/writer.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const LISTING_FAILED = { ok: false, error: 'the page listing answered 503', cause: { status: 503 } };
@@ -22,6 +23,7 @@ const CASES = {
   'a workspace the backend could not remove': { left: ['/memory/genpage-x1'] },
   'a lent backend': { lent: true },
   'a lent backend on the engine route': { lent: true, bound: true },
+  'a composition that handed no page backend maker': { noMaker: true },
 };
 
 async function trace(pagesPhase, c) {
@@ -53,7 +55,8 @@ async function trace(pagesPhase, c) {
     has: () => true,
     ...(c.bound ? { bound: true } : {}),
     ports: { ...ports, leases: recorded },
-    defaults: Object.freeze({ genpageSdk: (env, options) => { events.push(['genpageSdk', env, Object.keys(options).sort()]); return backend('made'); } }),
+    // A composition that handed none is refused where the phase would make the backend (engine/ports/writer.js WRITER_DEFAULTS_WHEN_USED).
+    defaults: c.noMaker ? takeWriterDefaults('runSdkBuild', { publicationBarrier: () => ({}), commandStateObserver: () => ({}) }) : Object.freeze({ genpageSdk: (env, options) => { events.push(['genpageSdk', env, Object.keys(options).sort()]); return backend('made'); } }),
   };
   const attemptState = { result: { created: c.noApp ? {} : { app: 'app-1' } } };
   let halt = null;
@@ -72,8 +75,9 @@ test('in bare V8 over the memory writer ports, the pages phase makes, leases, as
     assert.equal(await trace(bare.pagesPhase, c), underNode, name);
     const { events, halt } = JSON.parse(underNode);
     // The case itself, so a trace that went the same wrong way in both still fails.
-    assert.equal(events.some(([e]) => e === 'genpageSdk'), !c.lent, `${name}: the composition's maker makes the backend unless one is lent`);
-    assert.equal(halt.code, c.noApp ? 'pages-requires-app' : c.locked ? 'pages-locked' : 'pages-existence-failed', name);
+    assert.equal(events.some(([e]) => e === 'genpageSdk'), !c.lent && !c.noMaker, `${name}: the composition's maker makes the backend unless one is lent`);
+    assert.equal(halt.code, c.noMaker ? 'PORT_MISSING' : c.noApp ? 'pages-requires-app' : c.locked ? 'pages-locked' : 'pages-existence-failed', name);
+    if (c.noMaker) assert.deepEqual([events, halt.message], [[], 'runSdkBuild: the host must supply genpageSdk'], `${name}: refused before the workspace, the lease or a request`);
     if (c.left) assert.ok(events.some(([e, line]) => e === 'warn' && line.includes(c.left[0])), `${name}: the folder left is said`);
   }
 });

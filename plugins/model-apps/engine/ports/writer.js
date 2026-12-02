@@ -55,11 +55,11 @@
 // (`opts.publicationBarrier`) and the command states' publication observer (`opts.commandStateObserver`). The composition hands them
 // (scripts/lib/sdk-build.js nodeWriterDefaults: lib/publication-barrier.js createPublicationBarrier and lib/command-state-run.js
 // createCommandStatePublicationObserver), and the attempt calls one exactly where it made its own before — so the object is the same
-// and is made at the same moment — and the writer requires neither module. A third, the genpage SDK of a pages part handed none
-// (`opts.genpage`: lib/genpage-sdk.js makeGenpageSdk, called with the part's arguments), is handed the same way and not yet called:
-// the pages part still makes its own, and comes to call this one when it is folded.
+// and is made at the same moment — and the writer requires neither module. Two more are handed the same way and called only where
+// they are used: the genpage SDK of a pages part handed none (`opts.genpage`: lib/genpage-sdk.js makeGenpageSdk, called by the pages
+// phase with the part's arguments) and the ambient route's theme run (lib/app-theme-reads.js ambientThemeRunFor, called by run-notes).
 
-const { takePorts } = require('../support/required-ports.js');
+const { takePorts, PORT_MISSING } = require('../support/required-ports.js');
 const { LEASE_METHODS } = require('./leases.js');
 const { PAGE_VIEWS_METHODS } = require('./page-views.js');
 
@@ -143,6 +143,8 @@ function takeWriterInvocation(where, invocation) {
 // from the arguments lib/genpage-sdk.js makeGenpageSdk takes. themeRun(sdk) answers the ambient route's theme run of that SDK (on Node
 // lib/app-theme-reads.js ambientThemeRunFor: one run per SDK, so a whole-build retry with the same SDK keeps what the theme proved); the
 // engine route asks its lease's theme port instead, and never this.
+// A member is a function (null here) or a group of functions (the list of the methods the writer calls on it, as WRITER_PORTS names a
+// port's), taken as takePorts takes a port: read once, each function bound to what held it, all frozen as handed.
 const WRITER_DEFAULTS = Object.freeze({
   publicationBarrier: null,
   commandStateObserver: null,
@@ -150,14 +152,43 @@ const WRITER_DEFAULTS = Object.freeze({
   themeRun: null,
 });
 
+// The members only some builds use: the page backend's maker (a build whose pages part is handed `opts.genpage`, or runs no pages
+// phase, never calls it) and the theme run (asked only where a declared theme is applied, on the ambient route). A host that hands
+// none still builds what needs none, as it did when the composition handed only the makers it then called; the refusal, typed as any
+// other (PORT_MISSING, naming the member), comes when the member is first called — before the work that needed it sends anything.
+const WRITER_DEFAULTS_WHEN_USED = Object.freeze(['genpageSdk', 'themeRun']);
+
+// What a member handed wrongly is taken as: in its shape, each function throwing the take's refusal, made anew where it is called.
+// `transient: false`: a whole-build retry cannot supply what the host did not hand (engine/transport/retry-policy.js, RETRY.NEVER).
+function refusedWhenUsed(refusal, shape) {
+  const refuse = () => {
+    throw Object.assign(new TypeError(refusal.message), { code: refusal.code, ports: refusal.ports, transient: false });
+  };
+  return shape === null ? refuse : Object.freeze(Object.fromEntries(shape.map((method) => [method, refuse])));
+}
+
 /**
- * Take the makers of an attempt's defaults once (the same refusal, naming `publicationBarrier`, `commandStateObserver`, `genpageSdk` or `themeRun`).
+ * Take the makers of an attempt's defaults once: every member read once, in WRITER_DEFAULTS order. One every build calls missing is
+ * refused at once (the same refusal, naming `publicationBarrier` or `commandStateObserver`); one only some builds use
+ * (WRITER_DEFAULTS_WHEN_USED) is refused when it is called.
  * @param {string} where
- * @param {{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object, themeRun: (sdk) => object }} defaults
+ * @param {{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk?: (...args) => object, themeRun?: (sdk) => object }} defaults
  * @returns {Readonly<{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object, themeRun: (sdk) => object }>}
  */
 function takeWriterDefaults(where, defaults) {
-  return takePorts(where, defaults, WRITER_DEFAULTS);
+  const taken = {};
+  const missing = [];
+  for (const [name, shape] of Object.entries(WRITER_DEFAULTS)) {
+    try {
+      Object.assign(taken, takePorts(where, defaults, { [name]: shape }));
+    } catch (error) {
+      if (!error || error.code !== PORT_MISSING) throw error;
+      if (WRITER_DEFAULTS_WHEN_USED.includes(name)) taken[name] = refusedWhenUsed(error, shape);
+      else missing.push(...error.ports);
+    }
+  }
+  if (missing.length > 0) throw Object.assign(new TypeError(`${where}: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+  return Object.freeze(taken);
 }
 
-module.exports = { WRITER_PORTS, WRITER_INVOCATION, WRITER_DEFAULTS, takeWriterPorts, takeWriterInvocation, takeWriterDefaults };
+module.exports = { WRITER_PORTS, WRITER_INVOCATION, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, takeWriterPorts, takeWriterInvocation, takeWriterDefaults };
