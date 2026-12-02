@@ -1032,7 +1032,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   EXISTING app is refused for neither.
   Its navigation is written from the whole spec once the pages exist, so a page entry counts; and an empty navigation is
   built (Dataverse accepts it on an update) with a WARNING that the app is left with no navigation entries — any it has
-  now are removed, which the destructive-operation gate (`lib/op-diff.js`, wired in `buildModelApp`) asks
+  now are removed, which the destructive-operation gate (`engine/features/app/op-diff.js`, wired in `buildModelApp`) asks
   `--allow-destructive` for. That is said only when the run writes the navigation to the existing app
   (`existingAppSitemapIsWritten`: the pages finalizer with the pages phase in range, except in a changed-only
   re-upload; the app step without it, for a spec with no page entry); a run that writes none leaves the app as it is
@@ -1425,7 +1425,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   and excludes conflicting explicit Main pins by ID. Create is exact; update adds only listed forms
   and never removes old ones — unless `app.mainFormsOnUpdate` is `"exact"` (2.21.0): then every app
   push of the build asks the SDK to take the table's other Main forms out of the app (no form is
-  deleted). On an app that already exists that is a removal: `lib/op-diff.js` lists one
+  deleted). On an app that already exists that is a removal: `engine/features/app/op-diff.js` lists one
   `app-main-forms-removal` op per listed table (the dry run lists the same ops as plan items with
   `op`/`destructive`/`description`/`publication`, so the removal shows before `--apply`; on an app the live plan
   finds new it is listed as removing nothing), the CLI refuses it without `--allow-destructive`
@@ -1692,7 +1692,16 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   FAILED PREVIEW (`dryRun: true`, `ok: false`, exit 1); there is no other plan to fall back to. The spawned command-line
   scenarios (`scripts/tests/teardown-plan-command-pairs.test.js`, and `scripts/tests/teardown-plan-command-records.test.js`
   where the page-ownership records are read) and the recorded cases hold it; the differences from the plan it replaced
-  are listed in `docs/architecture/guardrails.md`. `--apply` keeps the command line's own code.
+  are listed in `docs/architecture/guardrails.md`. **`--apply` is the engine's `app.teardown`**
+  (`engine/operations/app-teardown.js`, mutating; its hosting cell is off until a hosted apply is live-verified): the entry reads
+  its arguments through `engine/teardown/arguments.js` (typed refusals; the printing and exit tail stays `lib/teardown-arguments.js`)
+  and runs the operation through the Node host (`scripts/host/teardown-app-run.js`, `teardownHostOver` over the modules the entry
+  requires) on the same pipeline as the other operations. The operation's I/O is two ports read once: `environment` (the steps on the
+  host's SDK — `runTeardown`, now `engine/teardown/run.js` bound by `lib/sdk-teardown.js` —, the fence re-read, the printer, the
+  host's end under the lease) and `journal` (the build lease, the tombstone, its heartbeat and release, the configuration create
+  evidence, the folder a lease made), so a host can own the lease, the holds and the unresolved writes. Its output, requests and
+  files are the command line's, byte for byte (`scripts/tests/teardown-entry-golden.test.js`); a bare-V8 realm runs it with
+  in-memory ports to the same answer (`scripts/tests/teardown-op-hosted.test.js`).
   Best-effort continue (a failed step is recorded, teardown proceeds). A not-found (already-gone)
   error is never a failure, the table delete's **not-found-on-success** is tolerated (`tolerateNotFound`),
   and system/managed artifacts that cannot be deleted are recorded as `skipped` rather than failing.
@@ -4347,7 +4356,6 @@ scripts/
     command-state-run.js       ← the build's `commandStates` writer. `commandStateMode` (off / plan for a dry run / data-stage / apply = a full build with `--publish`; anything else is refused before a read), `createCommandStateRun` (per attempt: the earliest preflight reads the app context and every declared row and checks the exact approvals before the build's first write; the commands phase re-reads each row and sends one conditional flag-only PATCH per changed row, never resent — a 412 is `command-state-version-conflict`, a lost answer `command-state-write-unknown`; a refusal or unknown outcome is a `BuildHalt` with `retry: never`) and `createCommandStatePublicationObserver` (one per invocation: records whether the existing before-app table publication — plain, or the managed publisher's flush — named each declared table after its latest row write; an apply succeeds only when every declared table is confirmed, else `command-state-publish-unconfirmed`; it adds no store and no cross-run fence)
     app-pin-recovery.js        ← settles an app push whose component pin answered `APP_PIN_OUTCOME_UNKNOWN` (`pinIntentOf`, `pinWarningOf`, `reconcileUnconfirmedPin`): confirm from a read, repair with one more push of the same writer, or report it unconfirmed; never a second repair
     table-publish.js           ← the tables a spec names (`specTables`, the wide READ-ONLY list a halted build reads), the tables the build publishes before the app (`preAppTables`: what it changed — reconciled tables, the tables of the charts it wrote — the tables whose Main forms its own write of the app adds (`appWriteTables`: the navigation's tables, from the spec and how the SDK writes the app, honouring `app.mainForms` — for a writer that sends the spec's navigation; `appPushTables` takes the Entity tables of the navigation a writer does send, the placement's and the routing-description push's, and the Main-form list that push carries), and the tables the app is PROVEN to hold a form or chart of; the spec decides nothing else, so never a table that is only declared, a lookup's target, read only by a page or only pinned in `app.tables`), the proof (`readAppFormChartTables`: the app's form and chart components on the server, looked up in the saved layer, complete and unambiguous or nothing), the ONE `PublishXml` that publishes tables by name (`publishTablesXml`: the build's pre-app publish, and the lookup-label repair's), the read of which of the spec's views, forms and charts are saved but not published (`readSavedNotPublished`, the SAVED layer through `RetrieveUnpublishedMultiple`, `componentstate` 1 and 3) with the line a halted build prints from it (`describeSavedNotPublished`), and the warnings for a refused pre-app publish and for an app whose components could not be read (`describePreAppRefusal`, `describeUnreadAppComponents`); every doubt in a read says so and names the tables, never a shorter list
-    op-diff.js                 ← destructive-op diff + --allow-destructive / --non-interactive gating
     form-occupancy.js          ← pure row occupancy (own cells + columns reserved by row-spanning cells above), shared by build and verify
     form-timeline.js           ← pure: the shape Dynamics renders the Notes timeline in (control id, tall cell, spacer rows), what a deployed one lacks, and how to read it in the SDK tree and in published FormXML (shared by the compiler, the build's repair and verify)
     form-subgrid-placement.js  ← pure: where a form's sub-grid sections go (`tab`/`column`/`after`/`before`) — resolving a placement against the declared layout, the order of a column's sections and grids, finding a grid's section in either tree shape (shared by the spec gate, build, verify and the wireframe)

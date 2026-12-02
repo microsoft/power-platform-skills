@@ -84,8 +84,8 @@
     },
     "Teardown": {
       "status": "✅ verified live",
-      "servedBy": ["op:app.teardown.plan", "script:teardown-model-app.js"],
-      "profile": ["operations.app.teardown.plan"],
+      "servedBy": ["op:app.teardown.plan", "op:app.teardown", "script:teardown-model-app.js"],
+      "profile": ["operations.app.teardown.plan", "operations.app.teardown"],
       "tests": ["scripts/tests/teardown-model-app.test.js", "scripts/tests/sdk-teardown.test.js"]
     },
     "Tooling & internals": {

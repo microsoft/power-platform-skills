@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-484 stamped files; 488 older files carry no stamp yet.
+485 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 85 | 17 | 8 | 8 | 15 | 133 |
+| build | 84 | 16 | 8 | 8 | 15 | 131 |
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 45 | 10 | 3 | 1 | 7 | 66 |
@@ -25,7 +25,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | genpage | 9 | 1 | 0 | 1 | 0 | 11 |
 | hosts | 51 | 2 | 5 | 3 | 12 | 73 |
 | support | 19 | 4 | 2 | 0 | 3 | 28 |
-| teardown | 16 | 6 | 4 | 2 | 4 | 32 |
+| teardown | 18 | 7 | 4 | 2 | 4 | 35 |
 
 ## By area
 
@@ -106,7 +106,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/stable-create-lane.test.js`
     - `scripts/tests/stable-create-runner.test.js`
     - `scripts/tests/writer-invocation-latches.test.js`
-    - `scripts/tests/writer-leaf-waits.test.js`
     - `scripts/tests/writer-ports.test.js`
     - `scripts/tests/writer-tables-bare-v8.test.js`
     - `scripts/tests/writer-tables-ports.test.js`
@@ -208,7 +207,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/push-outcome-golden.test.js`
     - `scripts/tests/route-oracle-build.test.js`
     - `scripts/tests/route-oracle-plan.test.js`
-    - `scripts/tests/writer-leaves-golden.test.js`
   - guard
     - `scripts/tests/route-oracle-dashboard-sends.test.js`
 
@@ -557,6 +555,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - unit
   - behaviour
     - `scripts/tests/app-teardown-plan.test.js`
+    - `scripts/tests/teardown-op-hosted.test.js`
     - `scripts/tests/teardown-plan-admission.test.js`
     - `scripts/tests/teardown-plan-bounds.test.js`
     - `scripts/tests/teardown-plan-composed-evidence.test.js`
@@ -576,6 +575,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/teardown-apply-page-readers.test.js`
     - `scripts/tests/teardown-apply-routes.test.js`
     - `scripts/tests/teardown-delete-outcomes.test.js`
+    - `scripts/tests/teardown-helper-reads.test.js`
     - `scripts/tests/teardown-managed-debt.test.js`
     - `scripts/tests/teardown-page-readers.test.js`
     - `scripts/tests/teardown-resume.test.js`
@@ -588,6 +588,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/teardown-plan-command-pairs.test.js`
     - `scripts/tests/teardown-plan-command-records.test.js`
     - `scripts/tests/teardown-socket-scenarios.test.js`
+  - golden
+    - `scripts/tests/teardown-entry-golden.test.js`
   - guard
     - `scripts/tests/teardown-entry-arguments.test.js`
 - recorded

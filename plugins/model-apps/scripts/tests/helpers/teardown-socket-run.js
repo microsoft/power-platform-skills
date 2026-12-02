@@ -148,7 +148,8 @@ async function runOn(scenarios, name, start, options) {
   };
   const failure = (what, detail = '') => new Error(`${name} on the engine route: ${what}${detail ? `\n${detail}` : ''}`);
   // Its own process group off Windows, so the run limit can end the whole tree (killTree).
-  const child = spawn(process.execPath, [CHILD, configFile, '--', ...scenario.argv], {
+  // A scenario's `execArgv` (a smaller heap, --max-old-space-size) goes to Node ahead of the child's script.
+  const child = spawn(process.execPath, [...(scenario.execArgv || []), CHILD, configFile, '--', ...scenario.argv], {
     cwd: path.join(run, 'app'), env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32',
   });
   const stdout = [];
@@ -173,7 +174,10 @@ async function runOn(scenarios, name, start, options) {
   const events = fs.existsSync(transcript) ? fs.readFileSync(transcript, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)) : [];
   const entered = events.filter((e) => e.ev === 'entered');
   if (entered.length !== 1) throw failure(`it did not reach its entry once (${entered.length} entry witnesses; status ${status})`, tail());
-  if (!events.some((e) => e.ev === 'route' && e.name === 'openTeardownApply')) throw failure(`it never called its route's own sender, openTeardownApply (status ${status})`, tail());
+  // A preview (no --apply) has no apply route to witness: its scenario says so (`preview: true`), and then the route is never called.
+  if (scenario.preview === true) {
+    if (events.some((e) => e.ev === 'route')) throw failure(`a preview called the apply route's sender (status ${status})`, tail());
+  } else if (!events.some((e) => e.ev === 'route' && e.name === 'openTeardownApply')) throw failure(`it never called its route's own sender, openTeardownApply (status ${status})`, tail());
   const seen = {
     // In the order the requests arrived (`n`, taken as each header block was parsed), not the order their bodies ended.
     requests: events.filter((e) => e.ev === 'request').sort((a, b) => a.n - b.n)
