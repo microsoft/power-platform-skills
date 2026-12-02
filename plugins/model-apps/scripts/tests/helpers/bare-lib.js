@@ -7,7 +7,7 @@
 // processes, a token cache). So each such require is answered with a stub that loads but throws BARE_NODE_API on any use: a
 // gate decision that touched one fails the test instead of passing on Node's back. `node:crypto` is the one exception, answered
 // with the engine's own plain-JavaScript SHA-256 (engine/support/sha256.js, byte-identical to Node's) and a counter for
-// randomUUID, because the gates hash the bodies they screen: a host offers a hash port, never Node's module.
+// randomUUID and randomBytes, because the gates hash the bodies they screen: a host offers a hash port, never Node's module.
 //
 //   const { exports, load } = loadLibBare(path.join(PLUGIN, 'scripts', 'lib', 'configuration-transport.js'));
 
@@ -54,6 +54,7 @@ function shimSource(file, name) {
   return `'use strict';${STUB}
 const { sha256Hex } = require('${relative(file, SHA256)}');
 let uuids = 0;
+let bytesDrawn = 0;
 const own = {
   createHash(alg) {
     if (alg !== 'sha256') throw new Error('bare realm: only sha256 is offered');
@@ -62,6 +63,9 @@ const own = {
     return h;
   },
   randomUUID() { uuids += 1; return '00000000-0000-4000-8000-' + String(uuids).padStart(12, '0'); },
+  // The library's workflow-effect kit mints its dispatch token from sixteen bytes (scripts/host/node/entropy.js): a counter's, so
+  // two tokens differ, as the UUIDs above do.
+  randomBytes(n) { bytesDrawn += 1; const out = new Uint8Array(n); for (let i = 0; i < n; i += 1) out[i] = (bytesDrawn >> (8 * (i % 4))) & 0xff; return out; },
 };
 // A host may offer its own hash port (globalThis.bareHostCrypto, see loadLibBare's host argument): every call then goes there.
 module.exports = typeof bareHostCrypto === 'object' && bareHostCrypto ? bareHostCrypto : new Proxy(own, { get: (t, p) => (p in t ? t[p] : stub('node:crypto.' + String(p))) });

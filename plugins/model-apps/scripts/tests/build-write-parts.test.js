@@ -113,7 +113,8 @@ test('each invocation\'s write parts are its own, carry the production kits and 
     for (const key of ['transport', 'evidence', 'sources', 'barrier']) assert.notEqual(one[key], two[key], `a fresh ${key} per invocation`);
     assert.notEqual(one.transport.http, two.transport.http);
     assert.ok(one.evidence.covers(one.transport.http) && !one.evidence.covers(two.transport.http), 'each evidence covers its own port only');
-    assert.deepEqual(Reflect.ownKeys(one.transport).sort(), ['cancel', 'clock', 'dataverseOrigin', 'deadlineMs', 'entropy', 'http', 'makeError', 'maxResponseBytes', 'reading', 'target', 'throttle', 'tokenFailure', 'url']);
+    assert.deepEqual(Reflect.ownKeys(one.transport).sort(), ['cancel', 'clock', 'dataverseOrigin', 'deadlineMs', 'effectGates', 'entropy', 'http', 'makeError', 'maxResponseBytes', 'reading', 'target', 'throttle', 'tokenFailure', 'url']);
+    assert.equal(one.transport.effectGates, two.transport.effectGates, 'the process\'s one workflow-effect kit, not one per invocation');
     assert.deepEqual(Reflect.ownKeys(two.sources), ['dataverse', 'powerapps']);
     assert.equal(two.sources.powerapps.audience, 'powerapps');
     assert.equal(typeof two.sources.powerapps.get, 'function');
