@@ -6,13 +6,13 @@
 // host's `url` port. Both are taken once, by createBindingGroupOpeners: a host that hands an incomplete set is refused (PORT_MISSING)
 // before any opener runs. lib/build-writer/binding-groups.js is the Node binding.
 
-const { RETRY } = require('../../../engine/transport/retry-policy.js');
-const { ROW_FAMILIES } = require('../../../engine/managed/binding-facts.js');
+const { RETRY } = require('../../transport/retry-policy.js');
+const { ROW_FAMILIES } = require('../../managed/binding-facts.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
-const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { BuildHalt } = require('../../../engine/build/writer/common.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
+const { BuildHalt } = require('./common.js');
+const { takePorts } = require('../../support/required-ports.js');
 
 // The workspace the store is kept in: the one the caller names (the lease port answers a named workspace unchanged:
 // lib/app-operation-lease.js applyWorkspaceOf), else the lease port's answer (`ports`, engine/ports/writer.js) for the app folder. The

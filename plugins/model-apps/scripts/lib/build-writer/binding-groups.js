@@ -6,7 +6,7 @@
 // had, the opener's contract on the workspace and lease port included. What the openers do, and why, is said there.
 const { openManagedContext, discoverManagedStore } = require('../managed-bindings.js');
 const { nodePorts } = require('../../host/node/ports.js');
-const { createBindingGroupOpeners } = require('../writer/binding-groups.js');
+const { createBindingGroupOpeners } = require('../../../engine/build/writer/binding-groups.js');
 
 const { openBuildBindingGroups, protectedConfigurationInPlay } = createBindingGroupOpeners({
   stores: { managedBindings: { open: openManagedContext, discover: discoverManagedStore } },

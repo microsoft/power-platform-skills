@@ -11,6 +11,10 @@
     [
       "scripts/lib/build-writer/run-artifacts.js",
       "engine/build/writer/run-artifacts.js"
+    ],
+    [
+      "scripts/lib/writer/binding-groups.js",
+      "engine/build/writer/binding-groups.js"
     ]
   ],
   "splits": {
