@@ -1,15 +1,15 @@
 'use strict';
 // The Node binding of the binding-group openers (openBuildBindingGroups, protectedConfigurationInPlay): their logic is
 // engine/build/writer/binding-groups.js, which makes the binding store's rules over the writer's `stores.managedBindings` file store and
-// reads the target's URL through its `url` port; this file hands it the Node file store (scripts/host/node/managed-bindings-store.js,
+// reads the target's URL through its `url` port; this file hands it the Node file store (scripts/host/node/ports/managedBindings.js,
 // the object the writer's Node port is: lib/sdk-build.js nodeWriterPorts) and the Node url port, so every caller keeps the API it had,
 // the opener's contract on the workspace and lease port included. What the openers do, and why, is said there.
-const { managedBindingsStore } = require('../../host/node/managed-bindings-store.js');
+const { managedBindingsPort } = require('../../host/node/ports/managedBindings.js');
 const { nodePorts } = require('../../host/node/ports.js');
 const { createBindingGroupOpeners } = require('../../../engine/build/writer/binding-groups.js');
 
 const { openBuildBindingGroups, protectedConfigurationInPlay } = createBindingGroupOpeners({
-  stores: { managedBindings: managedBindingsStore },
+  stores: { managedBindings: managedBindingsPort() },
   url: nodePorts().url,
 });
 
