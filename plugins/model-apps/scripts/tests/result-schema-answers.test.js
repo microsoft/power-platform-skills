@@ -36,6 +36,7 @@ const { securedApp, recordDownload, hostAnswering, runInNode } = require('./help
 const { recordPlan, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
 const { teardownOpCase } = require('../../engine/tests/helpers/teardown-op-vectors.js');
 const { dataFixVerbCase } = require('../../engine/tests/helpers/data-fix-op-vectors.js');
+const { sampleDataCase } = require('../../engine/tests/helpers/sample-data-op-vectors.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const failingSdk = () => new Proxy({}, {
@@ -313,6 +314,12 @@ BRANCHES.push(
   dataFixBranch('a revert reviewed', 'revert review', ['plan', 'apply'], (r) => r.approvalNeeded === true && typeof r.revertDigest === 'string' && r.continuation === false && r.rows === 2),
 );
 
+// data.plan and data.add answer the build's sample-data phase: here over a stand-in environment and SDK
+// (engine/tests/helpers/sample-data-op-vectors.js), a keyed and a keyless group of two rows each, the rows by reference through the port.
+BRANCHES.push(
+  { op: 'data.plan', label: 'a plan of two tables', ...sampleDataCase('data.plan'), shows: (r) => r.steps.length === 2 && r.steps.every((s) => s.phase === 'sample-data') },
+  { op: 'data.add', label: 'a keyed and a keyless group inserted', ...sampleDataCase('data.add'), shows: (r) => r.tables.length === 2 && r.tables.every((t) => t.rows === 2) },
+);
 async function rawAnswers(branch) {
   const op = OPERATIONS.find((o) => o.id === branch.op);
   if (branch.native) {

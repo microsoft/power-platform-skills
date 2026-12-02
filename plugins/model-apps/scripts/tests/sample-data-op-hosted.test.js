@@ -1,0 +1,49 @@
+'use strict'; // @test area=cli layer=unit kind=behaviour
+// The engine's sample-data operations: data.plan previews the build's sample-data steps, data.add WRITES sample rows in a user's
+// environment. Their vectors (engine/tests/helpers/sample-data-op-vectors.js) run each scenario twice over its own copy of a stand-in
+// environment: through the engine, and as the build's sample-data phase called directly. The steps, warning lines, inserts sent, ids
+// recorded and refusals must be the phase's own: a keyed and a keyless group, the data model in the same build or not, an insert whose
+// answer is lost (stopped, not sent again), a re-run after it (the keyed rows found, none inserted twice) and a re-run in one invocation
+// (the keyless group's proved insert not sent again). A host missing a port is refused by name before any row is read or sent.
+// Run on Node's modules and inside a hosted realm (the hosting worker's globals only, the engine one bundle), both answer the same.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { sampleDataOpVectors } = require('../../engine/tests/helpers/sample-data-op-vectors.js');
+
+const byName = (vectors) => Object.fromEntries(vectors.scenarios.map((s) => [s.name, s]));
+
+test('sample data through the engine: the phase\'s own steps, lines, inserts and refusals, call for call', async () => {
+  const vectors = await sampleDataOpVectors();
+  for (const [name, plan] of Object.entries(vectors.plans)) assert.deepEqual(plan.viaOp, plan.direct, name);
+  assert.equal(vectors.plans.secured.viaOp.steps[0].label, 'secured columns before sample data');
+  assert.ok(!vectors.plans.securedWithDataModel.viaOp.steps.some((s) => s.label === 'secured columns before sample data'));
+  for (const scenario of vectors.scenarios) {
+    assert.deepEqual(scenario.viaOp, scenario.direct, scenario.name);
+    assert.deepEqual(scenario.held.viaOp, scenario.held.direct, `${scenario.name}: the environment holds the same rows`);
+  }
+  const s = byName(vectors);
+  assert.equal(s['an insert whose answer is lost'].viaOp.failure.code, 'SAMPLE_DATA_OUTCOME_UNKNOWN');
+  assert.deepEqual(s['an insert whose answer is lost'].viaOp.log, ['seed contoso_customer matchOn=contoso_name rows=2 inserted=2'], 'stopped: not sent again, the next table not sent');
+  assert.equal(s['a re-run after a lost answer'].held.viaOp.contoso_customer.length, 2, 'the keyed rows are not inserted twice');
+  assert.match(s['a re-run after a lost answer'].viaOp.log[0], /inserted=0$/);
+  assert.equal(s['a re-run in the same invocation'].held.viaOp.contoso_ticket.length, 2, 'the keyless rows are not inserted twice');
+  assert.ok(s['insert a keyed and a keyless group'].viaOp.lines.some((l) => /contoso_ticket have no idempotency key/.test(l)));
+  for (const [name, refusal] of Object.entries(vectors.refusals)) {
+    assert.equal(refusal.code, 'CAPABILITY_UNAVAILABLE', name);
+    assert.deepEqual([refusal.log, refusal.events, refusal.held], [[], [], {}], `${name}: refused before any row is read or sent`);
+    assert.match(refusal.message, /environment/, name);
+  }
+});
+
+test('sample data through the engine: the same in a hosted realm (bare V8) as on Node', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const hosted = createHostedRealm({
+    entries: { index: 'index.js', provision: 'features/tables/entity-provision.js', phase: 'build/writer/sample-data.js', rows: 'build/sample-rows.js' },
+    helpers: { vectors: 'sample-data-op-vectors.js' },
+  });
+  const copy = createRealmCopy({ realm: hosted.realm });
+  const inRealm = await copy.toHost(hosted.helpers.vectors.sampleDataOpVectors)();
+  assert.deepEqual(inRealm, await sampleDataOpVectors());
+  assert.deepEqual(hosted.trespass(), [], 'the operation reached for nothing the hosting worker lacks');
+});

@@ -356,6 +356,11 @@ function cases() {
       },
       planted: () => true,
     })),
+    // data.plan and data.add answer plan lines, table names and counts with no diagnostic field (their run over a stand-in environment
+    // is engine/tests/helpers/sample-data-op-vectors.js, and result-schema-answers.test.js's): the values they compute — a step's phase,
+    // a table's row count — are planted in a fixture of the answer's shape and projected by the engine's own safe projector.
+    projectedCase('data.plan', ['[].phase'], [{ phase: mark('phase'), label: 'Customers (2 rows)' }]),
+    projectedCase('data.add', ['tables[].rows'], { tables: [{ table: 'contoso_customer', rows: mark('rows') }] }),
     // The read operations, through the engine's own features over in-memory ports in the shapes the command line's bindings answer
     // (helpers/read-op-ports.js), every text the environment or the maker's files say marked.
     readCase('ai.preflight', 'a gate off, its environment value indeterminate', ['features[].setting', 'features[].effectiveValue', 'adminActions'], READ.aiPreflight),

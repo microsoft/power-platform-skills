@@ -84,9 +84,7 @@
     "sampleDataBounded": "off"
   },
   "reasons": {
-    "app.build": "policy only: the command line's build (scripts/build-model-app.js) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE",
-    "data.plan": "policy only: the command line's build runs it (--stage data, as a dry run), not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE",
-    "data.add": "policy only: the command line's build runs it (--stage data), not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
+    "app.build": "policy only: the command line's build (scripts/build-model-app.js) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
   },
   "limits": {
     "inputNodes": 2147483648,

@@ -12,6 +12,8 @@ const OPERATIONS = Object.freeze([
   require('./app-read.js'),
   require('./app-teardown-plan.js'),
   require('./app-teardown.js'),
+  require('./data-plan.js'),
+  require('./data-add.js'),
   require('./data-fix.js'),
   require('./solution-provision.js'),
   require('./app-list.js'),

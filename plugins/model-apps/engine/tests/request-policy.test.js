@@ -28,6 +28,10 @@ function spec(over = {}) {
 }
 const codes = (decision) => (decision.refusals || []).map((r) => r.code);
 const decide = (profile, operation, s, extra = {}) => decideRequest(PROFILES[profile], { operation, spec: s, ...extra });
+// The sample-data insert's hosting cell is off (no hosted host hands it its rows yet), but the hosted rules for its rows — bounded,
+// keyed, encodable — are the policy a host gets once the cell is on: they are proved over a copy of the hosting profile that turns it on.
+const HOSTING_ADD = { ...PROFILES.hosting, operations: { ...PROFILES.hosting.operations, 'data.add': 'on' } };
+const hostingAdd = (s, extra = {}) => decideRequest(HOSTING_ADD, { operation: 'data.add', spec: s, ...extra });
 const clone = (v) => JSON.parse(JSON.stringify(v));
 // A made-up profile: hosting with one rule switched. decideRequest is pure, so it decides any profile; no host can run one.
 const withRule = (rule, value) => { const p = clone(PROFILES.hosting); p.rules[rule] = value; return p; };
@@ -36,7 +40,7 @@ const withRule = (rule, value) => { const p = clone(PROFILES.hosting); p.rules[r
 // independent probe of its guards passes (their profile cells are off), nor the page base check, which compares a page file with the
 // base marker beside it in the maker's working tree — a tree a hosted run does not have — nor writing an app spec's document, which
 // writes a file in the maker's working tree. Those are the only refusals, and they are the profile's.
-const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'dataverse.request', 'spec.writeDoc', 'data.fix']) });
+const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'dataverse.request', 'spec.writeDoc', 'data.fix', 'data.plan', 'data.add']) });
 
 // The teardown apply is a registered engine operation that changes the environment (it deletes), and hosting does not offer it: its
 // cell is off, so a hosted request is refused by name before any port. The apply has not been verified against a live environment
@@ -57,6 +61,20 @@ test('hosting does not offer the data fix: it is a registered mutating operation
   assert.deepEqual(codes(decide('hosting', 'data.fix', {})), ['NOT_ENABLED_IN_PROFILE']);
   assert.equal(PROFILES.local.operations['data.fix'], 'on');
   assert.equal(findOperation('data.fix').mutates, true);
+});
+
+// The sample-data operations hand the engine their rows by reference through the host's own port (environment.sampleRows), which no
+// hosted host supplies, and the insert WRITES rows; neither has been verified through a hosted host. Hosting does not offer them: a hosted
+// request is refused by name before any port.
+test('hosting does not offer the sample-data operations: data.add is a registered mutating operation, and both cells are off', () => {
+  for (const id of ['data.plan', 'data.add']) {
+    assert.equal(PROFILES.hosting.operations[id], 'off', id);
+    assert.equal(typeof PROFILES.hosting.reasons[id], 'string', id);
+    assert.deepEqual(codes(decide('hosting', id, spec())), ['NOT_ENABLED_IN_PROFILE'], id);
+    assert.equal(PROFILES.local.operations[id], 'on', id);
+  }
+  assert.equal(findOperation('data.add').mutates, true);
+  assert.equal(findOperation('data.plan').mutates, false);
 });
 
 test('a plain spec is allowed for every request operation under every shipped profile, except one its profile turns off', () => {
@@ -122,14 +140,14 @@ test('an AI row summary is refused only on an existing table the build selects, 
 
 test('sample rows are bounded per table by count and by the length of the query that matches them', () => {
   const rows = (n, name = (i) => `Task ${i}`) => Array.from({ length: n }, (_, i) => ({ contoso_name: name(i) }));
-  assert.equal(decide('hosting', 'data.add', spec({ sampleData: { contoso_task: rows(200) } })).allowed, true);
-  assert.equal(decide('hosting', 'data.add', spec({ sampleData: { contoso_task: rows(201) } })).code, 'HOSTED_SAMPLE_DATA_TOO_LARGE');
+  assert.equal(hostingAdd(spec({ sampleData: { contoso_task: rows(200) } })).allowed, true);
+  assert.equal(hostingAdd(spec({ sampleData: { contoso_task: rows(201) } })).code, 'HOSTED_SAMPLE_DATA_TOO_LARGE');
   const long = rows(120, (i) => `${'x'.repeat(200)} ${i}`);
-  assert.equal(decide('hosting', 'data.add', spec({ sampleData: { contoso_task: long } })).code, 'HOSTED_SAMPLE_DATA_TOO_LARGE');
+  assert.equal(hostingAdd(spec({ sampleData: { contoso_task: long } })).code, 'HOSTED_SAMPLE_DATA_TOO_LARGE');
   // A single-column alternate key every row fills is a key, whatever the primary name holds.
   const keyed = spec({ sampleData: { contoso_task: [{ contoso_code: 'T1' }, { contoso_code: 'T2' }] } });
   keyed.entities[0].alternateKeys = [{ columns: ['contoso_code'] }];
-  assert.equal(decide('hosting', 'data.add', keyed).allowed, true);
+  assert.equal(hostingAdd(keyed).allowed, true);
 });
 
 test('kinds are checked only against the list a server supplies, and every present kind it leaves out is named', () => {
@@ -143,10 +161,10 @@ test('kinds are checked only against the list a server supplies, and every prese
 
 test('the coarse switches refuse first: an operation or a feature the profile does not have on, and a rollout flag that is off', () => {
   const later = clone(PROFILES.hosting);
-  // data.add is on under hosting, so this turns a cell off rather than restating one that is already off.
-  later.operations['data.add'] = 'off';
-  later.reasons['data.add'] = 'not offered here';
-  const off = decideRequest(later, { operation: 'data.add', spec: spec({ solution: {} }) });
+  // app.build is on under hosting, so this turns a cell off rather than restating one that is already off.
+  later.operations['app.build'] = 'off';
+  later.reasons['app.build'] = 'not offered here';
+  const off = decideRequest(later, { operation: 'app.build', spec: spec({ solution: {} }) });
   assert.deepEqual({ code: off.code, refusals: codes(off) }, { code: 'NOT_ENABLED_IN_PROFILE', refusals: ['NOT_ENABLED_IN_PROFILE'] });
   assert.match(off.message, /not offered here/);
 
@@ -202,7 +220,7 @@ test('an unknown operation is refused by name, and a profile not in the one sche
 
 test('rows into a table the app does not create are allowed with a warning that a teardown leaves them', () => {
   const s = spec({ entities: [{ schemaName: 'account', existing: true, primaryAttribute: { schemaName: 'name' } }], sampleData: { account: [{ name: 'Fabrikam' }] } });
-  const decision = decide('hosting', 'data.add', s);
+  const decision = hostingAdd(s);
   assert.equal(decision.allowed, true);
   // A notice is engine-owned: a fixed message, and the table's position among the sampleData keys and the row count as typed details.
   assert.deepEqual(decision.notices.map((n) => [n.code, n.details]), [['TEARDOWN_LEAVES_ROWS', { section: 'sampleData', index: 0, rows: 1 }]]);
@@ -371,7 +389,7 @@ test('a sample key the seed query cannot encode (a lone surrogate) is a typed fi
   // JSON.parse('"\\ud800"') is a valid string with a lone UTF-16 surrogate, which encodeURIComponent refuses with a URIError.
   const lone = JSON.parse('"Task \\ud800"');
   const s = spec({ sampleData: { contoso_task: [{ contoso_name: 'Task 1' }, { contoso_name: lone }] } });
-  const pure = decide('hosting', 'data.add', s);
+  const pure = hostingAdd(s);
   assert.equal(pure.code, 'SPEC_MALFORMED');
   assert.deepEqual(pure.refusals[0].details.findings, [{ code: 'unencodable', path: ['sampleData', 'contoso_task', 1] }]);
   const hosted = await admit('hosting', plan(s));
@@ -379,8 +397,8 @@ test('a sample key the seed query cannot encode (a lone surrogate) is a typed fi
   assert.deepEqual(hosted.envelope.error.details.findings, [{ code: 'unencodable', path: ['spec', 'sampleData', '*', 1] }]);
   assert.deepEqual(hosted.touched, []);
   // A value that is not in the key column is not part of the query, and a well-formed pair is encoded as usual.
-  assert.equal(decide('hosting', 'data.add', spec({ sampleData: { contoso_task: [{ contoso_name: 'Task 1', contoso_note: lone }] } })).allowed, true);
-  assert.equal(decide('hosting', 'data.add', spec({ sampleData: { contoso_task: [{ contoso_name: 'Task \u{1F600}' }] } })).allowed, true);
+  assert.equal(hostingAdd(spec({ sampleData: { contoso_task: [{ contoso_name: 'Task 1', contoso_note: lone }] } })).allowed, true);
+  assert.equal(hostingAdd(spec({ sampleData: { contoso_task: [{ contoso_name: 'Task \u{1F600}' }] } })).allowed, true);
   // Under local no rule is on: the policy does not read the rows at all.
   assert.equal(decide('local', 'data.add', s).allowed, true);
 });
@@ -417,7 +435,7 @@ test('generated: every string the policy encodes or coerces, given a lone surrog
       const s = position.build(value);
       const what = `${position.name}: ${label}`;
       let pure;
-      assert.doesNotThrow(() => { pure = decide('hosting', 'data.add', s); }, what);
+      assert.doesNotThrow(() => { pure = hostingAdd(s); }, what);
       assert.equal(pure.code, 'SPEC_MALFORMED', what);
       assert.deepEqual(pure.refusals[0].details.findings, [{ code: isString ? 'unencodable' : 'wrong-type', path: position.path }], what);
       if (label.includes('toString')) continue; // a function is not plain data: run() refuses it at its snapshot, before the policy

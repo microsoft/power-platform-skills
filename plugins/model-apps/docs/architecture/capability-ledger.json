@@ -263,9 +263,9 @@
       "tests": ["scripts/tests/role-grants.test.js", "scripts/tests/app-spec-doc-access.test.js"]
     },
     "sampleData": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.sampleData", "operations.app.plan", "operations.app.verify"],
-      "tests": ["scripts/tests/entity-provision.test.js", "scripts/tests/sdk-build.test.js"]
+      "servedBy": ["op:app.plan", "op:app.verify", "op:data.add", "op:data.plan", "script:build-model-app.js"],
+      "profile": ["features.sampleData", "operations.app.plan", "operations.app.verify", "operations.data.add", "operations.data.plan"],
+      "tests": ["scripts/tests/entity-provision.test.js", "scripts/tests/sdk-build.test.js", "scripts/tests/sample-data-memory.test.js"]
     },
     "schemaVersion": {
       "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],

@@ -14,6 +14,8 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `app.read` | Read a deployed model-driven app back into an App Spec, and publish it with its page tree into the output folder. | files in the output folder | the host's ports, given with each call |
 | `app.teardown.plan` | Preview a teardown: list what removing an App Spec's app would delete, reading the environment and changing nothing. | no | the host's ports, given with each call |
 | `app.teardown` | Tear down an App Spec's app: delete what the spec declares from the environment, in dependency-safe order. | yes | `environment`; `journal` |
+| `data.plan` | Preview the sample-data steps a build would run: securing the seeded columns, then each table's rows and how many. | no | `environment` |
+| `data.add` | Insert the spec's sample rows, parents first; a keyed group finds its rows already there and inserts only the missing ones. | yes | `environment` |
 | `data.fix` | Repair existing rows in bulk: plan a change (read only), apply or resume an approved plan, or revert an applied one. | yes | `environment`; `files`; `journal` |
 | `solution.provision` | Create a Dataverse solution under a named publisher, or the environment's default publisher. | yes | `environment` |
 | `app.list` | List the model-driven apps of the environment, drafts included, with whether each is published and has unpublished changes. | no | `environment` |
@@ -36,8 +38,6 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
 
 - `app.build` — on: policy only: the command line's build (scripts/build-model-app.js) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE
-- `data.plan` — on: policy only: the command line's build runs it (--stage data, as a dry run), not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE
-- `data.add` — on: policy only: the command line's build runs it (--stage data), not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE
 
 ## `spec.validate`
 
@@ -135,6 +135,28 @@ Every App Spec feature the spec uses must be allowed (see the feature list below
 |---|---|---|---|
 | `spec` | any | yes | the App Spec, as the command line read and migrated it |
 | `options` | any | no | { apply, allowDestructive, workspaceDir, env, engineRoute, tally }: what to do, where, and how the host prints |
+
+## `data.plan`
+
+Preview the sample-data steps a build would run: securing the seeded columns, then each table's rows and how many.
+
+Every App Spec feature the spec uses must be allowed (see the feature list below).
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `spec` | object | yes | the App Spec, without its sampleData (the rows are read through environment.sampleRows) |
+| `dataModelInRun` | boolean | no | true when the build's data-model phase runs before this one (it then secures the seeded columns itself) |
+
+## `data.add`
+
+Insert the spec's sample rows, parents first; a keyed group finds its rows already there and inserts only the missing ones.
+
+Every App Spec feature the spec uses must be allowed (see the feature list below).
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `spec` | object | yes | the App Spec, without its sampleData (the rows are read through environment.sampleRows) |
+| `dataModelInRun` | boolean | no | true when the build's data-model phase runs before this one (it then secures the seeded columns itself) |
 
 ## `data.fix`
 
