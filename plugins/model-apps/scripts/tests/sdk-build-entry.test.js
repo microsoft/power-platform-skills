@@ -419,7 +419,9 @@ test('the connection inventory\'s refusal brand tells an error it marked from a 
 // states' transport) and the library binding the run's feature state loaded its passthrough through; the page backend's module, which
 // the steps loaded just before the pages part, now comes after every part, with the modules it loads first, and the two of those the
 // pages part requires itself (with the one module the first of them loads first) now come with the part. The backend is still loaded
-// before the barrier, which is still loaded before the command states.
+// before the barrier, which is still loaded before the command states. Since the engine's operations load at their first run, the
+// input contract (engine/contract/operation-inputs.js) is first loaded by the pages part's solution module, which the page backend's
+// module loaded first while the steps lived in the library: it now comes with the part too.
 // Exempt too, by name, since the managed binding store was cut into its rules (engine) and its file store (host): the rules' engine
 // dependencies, which the store module required after its file helpers and now come where the rules are first made (before the file
 // helpers on one route, after them on another), and the record lease's library
@@ -439,7 +441,8 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     'engine/managed/systemform-inventory.js', 'scripts/lib/page-turn-intent.js', 'engine/features/pages/page-turn-intent.js',
     'scripts/lib/page-turn-store.js', 'engine/features/pages/page-turn-store.js', 'engine/read/genpage-view.js',
     'scripts/lib/genpage-compiler-identity.js', 'engine/features/pages/compiler-identity.js', 'engine/ports/writer.js',
-    'engine/ports/leases.js', 'engine/features/commands/command-state-transport.js', 'scripts/lib/creates-passthrough.js']);
+    'engine/ports/leases.js', 'engine/features/commands/command-state-transport.js', 'scripts/lib/creates-passthrough.js',
+    'engine/contract/operation-inputs.js']);
   const CUT_WITH_THE_BINDING_STORE = new Set(['engine/managed/binding-facts.js', 'engine/contract/declared-reconcile.js',
     'engine/support/unsynced-edits.js', 'scripts/lib/record-lease.js', 'scripts/lib/managed-bindings.js']);
   const orders = await loadOrders();
