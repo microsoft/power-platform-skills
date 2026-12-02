@@ -164,7 +164,7 @@ const MISSING_WORDS = "command \"B\" references web resource 'missing.js' which 
 // The Node host's entropy port takes `randomUUID` out of node:crypto when it loads, so the counter is swapped in for a fresh load of
 // it (and of the part) alone.
 function loadCommandsWithCounter() {
-  const files = [path.join(__dirname, '..', 'lib', 'build-writer', 'commands.js'), path.join(__dirname, '..', 'host', 'node', 'entropy.js')];
+  const files = [path.join(__dirname, '..', '..', 'engine', 'build', 'writer', 'commands.js'), path.join(__dirname, '..', 'host', 'node', 'entropy.js')];
   const counter = { draws: 0 };
   const real = crypto.randomUUID;
   crypto.randomUUID = () => id(++counter.draws);
