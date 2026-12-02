@@ -18,8 +18,9 @@ const { manifestResourceName, reconcilePageIds } = require('../../../engine/feat
 // shared, since a genpage has no appmodulecomponent row (grounded live probe).
 const { fetchSitemap, navigationProof } = require('../../../engine/features/app/sitemap-pages.js');
 // Structural nav oracle — used in the §9 PAGEREF_ scan/parity/resolve pipeline. `extractNavTargets`
-// classifies every generative navigateTo pageId at a REAL call site (never a decoy string / comment GUID).
-const { resolvePageRefs, describePageRefLocations, pageRefAdvice } = require('../pageref-resolver.js');
+// classifies every generative navigateTo pageId at a REAL call site (never a decoy string / comment GUID). The engine's oracle: the resolve is
+// handed the page readers from the writer's `pageViews` port, the set lib/pageref-resolver.js injected before (lib/typescript-views.js on Node).
+const { resolvePageRefs, describePageRefLocations, pageRefAdvice } = require('../../../engine/features/pages/pageref-resolver.js');
 const { isRestrictedSolution } = require('../../../engine/managed/system-solutions.js');
 const { noteAppPublishLock } = require('../../../engine/features/app/app-publication-policy.js');
 const { createSolutionMembership } = require('../../../engine/managed/membership.js');
@@ -56,8 +57,8 @@ async function pagesPhase(callInputs, attemptState) {
   // two files (one keyed without regard to case, one spelled as every earlier release spells it), each taken through the snapshot lease's
   // exclusive create-and-reclaim and reclaimed only from a build that is provably gone. The diagnostics line the cleanup reports through is read here too,
   // and the `files` and `hash` ports: on Node `files.join` / `files.resolve` are path.join / path.resolve (which reads the process's working folder,
-  // as the halts that name the pending records always did) and `hash.sha256Hex` the library's sha256.
-  const { leases, stores: { pageOwnership }, diagnostics: { line: reportLine }, files, hash } = callInputs.ports;
+  // as the halts that name the pending records always did) and `hash.sha256Hex` the library's sha256; `pageViews` is the page readers the navigation resolve reads pages by.
+  const { leases, stores: { pageOwnership }, diagnostics: { line: reportLine }, files, hash, pageViews } = callInputs.ports;
   pagesRun.phases = phases;
   pagesRun.provision = provision;
   pagesRun.opts = opts;
@@ -366,7 +367,7 @@ async function pagesPhase(callInputs, attemptState) {
           }
           const navSources = new Map();
           for (const p of implemented) if ((p.navigatesTo || []).length) navSources.set(keyOf(p), { code: sourceByKey.get(keyOf(p)) });
-          const { deployment: dep, unresolved, residual } = resolvePageRefs(navSources, keyToId);
+          const { deployment: dep, unresolved, residual } = resolvePageRefs(navSources, keyToId, { pageViews });
           if (unresolved.length) throw new BuildHalt(`unresolved cross-page navigation target(s): ${unresolved.join(', ')} — a page navigates to a key that isn't a built page`, { phase: 'pages', code: 'pages-dangling-navref', recoverable: false, retry: RETRY.NEVER });
           // The resolved copy is checked again, because the lexer can read it differently from the source: each token became a longer page id,
           // which can move a `(` out of the lexer's look-behind (see lexNavigation in pageref-resolver.js). The check is a plain scan of the text

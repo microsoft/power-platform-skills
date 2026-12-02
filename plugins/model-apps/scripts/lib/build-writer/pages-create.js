@@ -10,6 +10,8 @@ const { pagesMadeUnchecked } = require('../../../engine/features/pages/page-bind
 const { suppliedButBlank, sourceText } = require('../../../engine/features/app/genpage-sdk.js');
 // Structural nav oracle — used in the §9 PAGEREF_ scan/parity/resolve pipeline. `extractNavTargets`
 // classifies every generative navigateTo pageId at a REAL call site (never a decoy string / comment GUID).
+// The engine's oracle, handed the page readers from the writer's `pageViews` port: on Node that is lib/typescript-views.js's set, the one
+// lib/pageref-resolver.js injected before, so every page is read the same way.
 const {
   extractNavTargets,
   navReferencedKeys,
@@ -20,7 +22,7 @@ const {
   pageRefAdvice,
   frontierNote,
   PAGEREF_RULE,
-} = require('../pageref-resolver.js');
+} = require('../../../engine/features/pages/pageref-resolver.js');
 const { griffelStyleProblems, describeGriffelRefusal, describeGriffelWarning } = require('../../../engine/features/pages/griffel-styles.js');
 const { createContentHash } = require('../../../engine/state/content-hash.js');
 const { RETRY } = require('../../../engine/transport/retry-policy.js');
@@ -36,7 +38,8 @@ function setupPageCreation(pagesRun) {
   // The page creation records, the read of a page's source and its hash come from the writer's ports (engine/ports/writer.js): on Node
   // `files.appSource` is lib/app-source-path.js resolveAppSource, `files.readBytes` fs.readFileSync and `hash.sha256Hex` the library's
   // sha256, the calls this made itself before — so the bytes read, and the hash recorded as the source sent, are the same.
-  const { stores: { pageOwnership }, files, hash } = pagesRun.callInputs.ports;
+  const { stores: { pageOwnership }, files, hash, pageViews } = pagesRun.callInputs.ports;
+  const readers = { pageViews };
   // Only its pure reader of the baseline's recorded hash is used; the factory checks the two ports it is handed before anything is read.
   const { recordedContentSha } = createContentHash({ sha256: hash.sha256Hex, resolveAppSource: files.appSource });
 
@@ -194,22 +197,22 @@ function setupPageCreation(pagesRun) {
           throw new BuildHalt(`page "${p.name}" cannot be deployed: ${e.message}`, { phase: 'pages', code: 'pages-source-not-utf8', recoverable: false, retry: RETRY.NEVER });
         }
         sourceByKey.set(keyOf(p), code);
-        const malformed = navMalformedRefs(code);
+        const malformed = navMalformedRefs(code, readers);
         if (malformed.length) throw new BuildHalt(`page "${p.name}" has malformed navigation reference(s): ${malformed.join(', ')} — a cross-page link must be a double-quoted "PAGEREF_<key>" pageId literal, alone or followed only by casts such as \`as const\`; ${PAGEREF_RULE}`, { phase: 'pages', code: 'pages-malformed-navref', recoverable: false, retry: RETRY.NEVER });
-        const { declaredNotReferenced, referencedNotDeclared } = navTargetParity((p.navigatesTo || []).map((n) => n.targetKey), navReferencedKeys(code));
+        const { declaredNotReferenced, referencedNotDeclared } = navTargetParity((p.navigatesTo || []).map((n) => n.targetKey), navReferencedKeys(code, readers));
         // A declared call can be absent only because the lexer cannot see it (it read a regex or a comment over it), and "declared-but-absent"
         // alone sends the author looking for a call that is plainly there: when the page has a guess, the halt names it.
-        const hidden = declaredNotReferenced.length ? frontierNote(code) : '';
+        const hidden = declaredNotReferenced.length ? frontierNote(code, readers) : '';
         if (declaredNotReferenced.length || referencedNotDeclared.length) throw new BuildHalt(`page "${p.name}" navigation parity mismatch — declared-but-absent: [${declaredNotReferenced.join(', ')}], referenced-but-undeclared: [${referencedNotDeclared.join(', ')}]${hidden ? ` — ${hidden}` : ''}`, { phase: 'pages', code: 'pages-nav-parity', recoverable: false, retry: RETRY.NEVER });
         // Fail-closed: a nav pageId must be a DECLARED "PAGEREF_<key>" — never a dynamic
         // expression (unverifiable target) or a hardcoded GUID literal in CANONICAL source (breaks cross-env
         // recreate and ships nav the design never declared). extractNavTargets classifies each nav call site's
         // pageId; 'pageref'-not-declared is already caught by navTargetParity, so here reject 'dynamic' + 'literal'.
-        const badNav = extractNavTargets(code).filter((t) => t.kind === 'dynamic' || t.kind === 'literal');
+        const badNav = extractNavTargets(code, readers).filter((t) => t.kind === 'dynamic' || t.kind === 'literal');
         if (badNav.length) throw new BuildHalt(`page "${p.name}" has ${badNav.length} undeclared/non-symbolic navigation target(s) (dynamic expression or hardcoded page GUID) — cross-page navigation must use a double-quoted "PAGEREF_<key>" pageId declared via navigatesTo`, { phase: 'pages', code: 'pages-nav-parity', recoverable: false, retry: RETRY.NEVER });
         // A PAGEREF_ token nothing resolves (anywhere but the canonical pageId of a call the checker trusts — no comment is exempt) would ship as the literal
         // string — a dead link — so it halts here, before any page is created, naming the page and where the token is.
-        const stray = strayPageRefs(code);
+        const stray = strayPageRefs(code, readers);
         if (stray.length) throw new BuildHalt(`page "${p.name}" has PAGEREF_ token(s) that no navigation rewrite will resolve, so they would ship as literal text: ${describePageRefLocations(stray)} — ${pageRefAdvice(stray)}`, { phase: 'pages', code: 'pages-stray-pageref', recoverable: false, retry: RETRY.NEVER });
         // The Griffel check, last, so a page's navigation problems — which a style fix does not touch — are reported first. The file named is the canonical source, as the spec gives it.
         // A page that is created, or whose source changed since the last recorded apply, is held to it; one that is sent again as it is gets a warning (griffelStanding above).
