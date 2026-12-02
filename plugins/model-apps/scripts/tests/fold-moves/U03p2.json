@@ -27,6 +27,10 @@
     [
       "scripts/lib/build-writer/data-model.js",
       "engine/build/writer/data-model.js"
+    ],
+    [
+      "scripts/lib/build-writer/run-form-reconcile.js",
+      "engine/build/writer/run-form-reconcile.js"
     ]
   ]
 }
