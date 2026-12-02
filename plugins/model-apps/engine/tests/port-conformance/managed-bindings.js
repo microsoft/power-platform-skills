@@ -3,11 +3,14 @@
 // store of record), for any host: ONE table, run on the Node store (scripts/host/node/managed-bindings-store.js) and the memory one
 // (scripts/tests/helpers/memory-writer-host-stores.js) by scripts/tests/writer-host-ports.test.js.
 //
-//   registerManagedBindingsConformance(label, async () => ({ port, workspace(), missing(), obtain(token), plantUnreadable(scope), plant(scope, envelope) }))
+//   registerManagedBindingsConformance(label, async () => ({ port, workspace(), missing(), obtain(token), plantUnreadable(scope), plant(scope, envelope),
+//     fileOf(scope), plantFile(full, text), plantDir(full), list(dir), failNextWrite() }))
 //     workspace() answers a fresh, empty workspace; missing() one that was never made; obtain(token) makes `token` one this process
 //     obtained (what a write must not keep); plantUnreadable(scope) leaves, for that
 //     { workspaceDir, environment, appUniqueName, solutionUniqueName }, a store the host cannot trust; plant(scope, envelope) leaves that
-//     store holding `envelope`, as the store writes it.
+//     store holding `envelope`, as the store writes it; fileOf(scope) is that store's file; plantFile and plantDir leave a file or a
+//     folder at a path the port joined; list(dir) answers the names in a folder; failNextWrite() makes the next atomic write fail before
+//     it replaces its file (as a full disk or a refused rename does).
 //
 // Two parts. The file store's own members, each held to its contract: a workspace never made is none and is made when asked; one name
 // for every spelling of an origin; what is not there is null to inspect and an error to read; a write replaces the file whole, its
@@ -152,6 +155,103 @@ function registerManagedBindingsConformance(label, makeFixture) {
     const url = port.parseUrl('https://contoso.crm.dynamics.com/main.aspx');
     assert.deepEqual([url.protocol, url.hostname, url.username], ['https:', 'contoso.crm.dynamics.com', '']);
     assert.equal(port.parseUrl('not a url'), null);
+  });
+
+  fileCase('a plain file is no workspace, found or made', async ({ port, workspace, plantFile }) => {
+    const plain = port.join(port.workspaceRoot(workspace()), 'plain');
+    plantFile(plain, 'x');
+    for (const create of [false, true]) {
+      assert.throws(() => port.workspaceRoot(plain, create), (e) => e.code === 'UNSAFE_OUTPUT' && /it is not a directory/.test(e.message), String(create));
+    }
+  });
+
+  fileCase('an origin with credentials, one that is not https, and what is not a URL have no name', async ({ port }) => {
+    for (const environment of ['https://maker:secret@contoso.crm.dynamics.com', 'http://contoso.crm.dynamics.com']) {
+      assert.throws(() => port.fingerprint(environment), /requires a target HTTPS environment origin without credentials/, environment);
+    }
+    for (const environment of ['not a url', null, undefined, '']) {
+      assert.throws(() => port.fingerprint(environment), /a target HTTPS environment origin is required/, String(environment));
+    }
+  });
+
+  fileCase('an empty file and a folder are told apart, and read as the host reads them; nothing under a missing folder is there', async ({ port, workspace, missing, plantFile, plantDir }) => {
+    const root = port.workspaceRoot(workspace());
+    const empty = port.join(root, 'empty.json');
+    plantFile(empty, '');
+    assert.deepEqual(port.inspect(empty), { symbolicLink: false, file: true, links: 1, size: 0 });
+    assert.equal(port.readText(empty), '');
+    const folder = port.join(root, 'folder.json');
+    plantDir(folder);
+    assert.deepEqual([port.inspect(folder).symbolicLink, port.inspect(folder).file], [false, false]);
+    assert.throws(() => port.readText(folder), (e) => e.code === 'EISDIR');
+    assert.equal(port.inspect(port.join(missing(), 'store.json')), null);
+  });
+
+  fileCase('a write that fails replaces nothing and leaves no file beside its target; a folder in its place is not replaced', async ({ port, workspace, plantDir, list, failNextWrite }) => {
+    const root = port.workspaceRoot(workspace());
+    const file = port.join(root, 'managed-bindings.test.json');
+    port.writeAtomic(file, '{"before":true}\n');
+    failNextWrite();
+    assert.throws(() => port.writeAtomic(file, '{"after":true}\n'));
+    assert.equal(port.readText(file), '{"before":true}\n', 'the previous text');
+    assert.deepEqual(list(root), ['managed-bindings.test.json'], 'no temporary sibling');
+    port.writeAtomic(file, `{"longer":"${'x'.repeat(64)}"}\n`);
+    port.writeAtomic(file, '{}\n');
+    assert.equal(port.readText(file), '{}\n', 'a shorter text keeps nothing of the longer');
+    const folder = port.join(root, 'folder.json');
+    plantDir(folder);
+    assert.throws(() => port.writeAtomic(folder, '{}\n'));
+    assert.equal(port.inspect(folder).file, false, 'still a folder');
+    assert.deepEqual(list(root), ['folder.json', 'managed-bindings.test.json'], 'no temporary sibling');
+  });
+
+  fileCase('a lease is retried as asked, waiting between tries, and names its holder; a root never made is made for it', async ({ port, workspace, missing }) => {
+    const root = port.workspaceRoot(workspace());
+    const slept = [];
+    const once = { attempts: 1, sleep: () => {} };
+    const inner = port.withLease(root, 'r.json', () => port.withLease(root, 'r.json', () => 'inner', { attempts: 3, sleep: (ms) => slept.push(ms) }), once);
+    assert.equal(inner.ok, true);
+    assert.equal(inner.value.ok, false);
+    assert.match(inner.value.reason, /r\.json\.lock is held by another build of this workspace \(lease held by pid \S+ \(age \d+ms\)\)$/);
+    assert.deepEqual(slept, [100, 100], 'two waits between three tries');
+    const never = port.join(missing(), 'nested');
+    assert.deepEqual(port.withLease(never, 'r.json', () => 'ran', once), { ok: true, value: 'ran' });
+    assert.equal(port.inspect(never).file, false, 'made, as a folder');
+  });
+
+  // The registry is loaded lazily on the Node host (scripts/host/node/managed-bindings-store.js), so a build that holds no epoch never
+  // loads it: the rules ask for it only when they hold one.
+  fileCase('the epoch-hold registry is not asked for to discover, open or read a store', async ({ port, workspace, plant }) => {
+    let asked = 0;
+    const counted = Object.freeze({
+      ...Object.fromEntries(MANAGED_BINDINGS_STORE_METHODS.map((m) => [m, (...args) => port[m](...args)])),
+      epochHold: () => { asked += 1; return port.epochHold(); },
+    });
+    const rules = createManagedBindings(counted);
+    const scope = scopeIn(workspace());
+    plant(scope, storeHolding(FINGERPRINT));
+    rules.discoverManagedStore(scope);
+    const { store } = rules.openManagedContext({ ...scope, barrier: recordingBarrier().barrier });
+    store.snapshot();
+    store.readGroup('form', KEY);
+    assert.equal(asked, 0);
+  });
+
+  run('a torn, empty, over-size or folder record is a store it cannot trust', async ({ port, workspace, fileOf, plantFile, plantDir }) => {
+    // The rules refuse a record over 32 MiB without reading it (engine/managed/managed-bindings.js MAX_BYTES).
+    const MAX_BYTES = 32 * (1 << 20);
+    const plants = {
+      torn: (file) => plantFile(file, '{"schemaVersion":1,"environmentFingerprint":"'),
+      empty: (file) => plantFile(file, ''),
+      'over-size': (file) => plantFile(file, `${JSON.stringify(storeHolding(FINGERPRINT))}${' '.repeat(MAX_BYTES)}`),
+      folder: (file) => plantDir(file),
+    };
+    for (const [name, plantAt] of Object.entries(plants)) {
+      const scope = scopeIn(workspace());
+      plantAt(fileOf(scope));
+      assert.equal(codeOf(() => port.discover(scope)), 'managed-binding-store-unreadable', name);
+      assert.equal(codeOf(() => port.open(scope)), 'managed-binding-store-unreadable', name);
+    }
   });
 
   run('with no store, discovery answers absent, and opening answers an empty debt over a handle', async ({ port, workspace, missing }) => {

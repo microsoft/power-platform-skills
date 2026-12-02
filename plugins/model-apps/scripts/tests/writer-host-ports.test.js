@@ -100,26 +100,45 @@ registerManagedBindingsConformance('node writer ports', async () => {
   const root = makeTempDir('writer-bindings');
   const { storeFileName } = require('../lib/managed-bindings.js');
   const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+  const fileOf = (s) => path.join(s.workspaceDir, storeFileName(environmentFingerprint(s.environment), s.appUniqueName, s.solutionUniqueName));
   let n = 0;
   return {
     port: nodeWriterPorts().stores.managedBindings,
     workspace: () => { const ws = path.join(root, `ws${++n}`); fs.mkdirSync(ws); return ws; },
     missing: () => neverMade(root),
     obtain: noteToken,
-    plantUnreadable: (s) => fs.writeFileSync(path.join(s.workspaceDir, storeFileName(environmentFingerprint(s.environment), s.appUniqueName, s.solutionUniqueName)), 'not a store'),
-    plant: (s, envelope) => fs.writeFileSync(path.join(s.workspaceDir, storeFileName(environmentFingerprint(s.environment), s.appUniqueName, s.solutionUniqueName)), `${JSON.stringify(envelope, null, 2)}\n`),
+    plantUnreadable: (s) => fs.writeFileSync(fileOf(s), 'not a store'),
+    plant: (s, envelope) => fs.writeFileSync(fileOf(s), `${JSON.stringify(envelope, null, 2)}\n`),
+    fileOf,
+    plantFile: (full, text) => fs.writeFileSync(full, text),
+    plantDir: (full) => fs.mkdirSync(full, { recursive: true }),
+    list: (dir) => fs.readdirSync(dir).sort(),
+    // The atomic write's rename (lib/rename-retry.js, fs looked up at the call) fails once, as a full disk or a held file makes it.
+    failNextWrite: () => {
+      const rename = fs.renameSync;
+      fs.renameSync = () => {
+        fs.renameSync = rename;
+        throw Object.assign(new Error('EIO: i/o error, rename'), { code: 'EIO', syscall: 'rename' });
+      };
+    },
   };
 });
 registerManagedBindingsConformance('memory writer ports', async () => {
   const { ports, state, bindings } = createMemoryWriterPorts();
+  const files = state.ports.files;
   let n = 0;
   return {
     port: ports.stores.managedBindings,
-    workspace: () => { const ws = `/memory/ws${++n}`; state.ports.files.mkdirp(ws); return ws; },
+    workspace: () => { const ws = `/memory/ws${++n}`; files.mkdirp(ws); return ws; },
     missing: () => `/memory/never-made-${++n}`,
     obtain: noteToken,
     plantUnreadable: bindings.plantUnreadable,
     plant: bindings.plant,
+    fileOf: bindings.fileOf,
+    plantFile: (full, text) => { files.mkdirp(path.posix.dirname(full)); files.writeAtomic(full, text); },
+    plantDir: (full) => files.mkdirp(full),
+    list: (dir) => files.readdir(dir).sort(),
+    failNextWrite: state.interruptNextWrite,
   };
 });
 
