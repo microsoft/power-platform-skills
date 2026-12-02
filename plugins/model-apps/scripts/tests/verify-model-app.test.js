@@ -415,14 +415,6 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
         },
       };
     }
-    // The command line's verify host reaches the deployment check through the process's main module, which only the real command is:
-    // this sandbox runs the script's source inside the test process, so it hands that host the sandbox's own check as any caller
-    // would — an injected method, given its own copy of the spec. What the command line hands it (the frozen snapshot, no copy) is
-    // pinned where the real command runs: the route oracle's verify scenarios, spec-read-only.test.js and the memory probe.
-    if (id === './host/engine-node-core.js') {
-      const core = require('../host/engine-node-core.js');
-      return { ...core, createNodeVerifyEngine: (options) => core.createNodeEngine({ ...options, environment: { verifyDeployment: (args, context) => mod.exports.verifyDeployment(args, context) } }) };
-    }
     // Fallback for any require the intercepts above do not cover. Relative ids must resolve against
     // the SCRIPT's directory, not this test file's — the sandbox runs verify-model-app.js source, so
     // `./lib/x.js` means `scripts/lib/x.js`. Resolving it here (rather than adding an intercept per

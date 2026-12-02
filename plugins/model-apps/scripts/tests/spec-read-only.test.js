@@ -135,6 +135,8 @@ test('a caller cannot make its own port a stock read-only one: however it is pas
     assert.ok(name, 'every export was called');
   }
   const makers = [core.createNodeEngine, core.createNodeVerifyEngine].filter((make) => typeof make === 'function');
+  // ...and the verify host's own channel for the command's check: a caller's function handed there is not the command line's.
+  if (typeof core.createNodeVerifyEngine === 'function') makers.push((p) => core.createNodeVerifyEngine({ env: p.env, files: p.files }, p.environment.verifyDeployment));
   for (const make of makers) {
     const engine = make(ports);
     for (let i = 0; i < 2; i++) {
@@ -156,12 +158,22 @@ test("the command line's verify host reaches its own deployment check only as ve
   const source = require('node:fs').readFileSync(path.join(__dirname, '..', 'verify-model-app.js'), 'utf8');
   const exported = source.indexOf('module.exports = {');
   assert.ok(exported > 0 && exported < source.indexOf('if (require.main === module)'), 'module.exports precedes the main() call');
-  assert.match(source, /createNodeVerifyEngine\(\{ env: process\.env, pluginVersion: enginePluginVersion\(\) \}\)/, 'the command line injects no deployment check of its own');
+  assert.match(source, /createNodeVerifyEngine\(\{ env: process\.env, pluginVersion: enginePluginVersion\(\) \}, verifyDeployment\)/, 'the command line hands the host exactly the check it exports');
+  assert.match(source, /\nasync function verifyDeployment\(/, 'that check is the module\'s own declaration, the function module.exports names');
   const { createNodeVerifyEngine } = require('../host/engine-node-core.js');
   const spec = CORPUS.find((c) => c.name === 'page files').spec;
   const verify = await createNodeVerifyEngine({ env: {} }).run({ op: 'app.verify', input: { spec, env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: 'w' } });
   assert.equal(verify.ok, false);
   assert.match(verify.error.message, /runs only in verify-model-app\.js/);
+  // The command's own check, evaluated where it is not the process's main module (as an in-process harness runs the script), is
+  // installed as it is and handed a copy of its own: it runs, and what it writes stays in its copy.
+  const handed = [];
+  const check = ({ spec: s }) => { handed.push(Object.isFrozen(s)); s.app.name = 'edited by check'; return { ok: true, report: { app: s.app } }; };
+  const own = await createNodeVerifyEngine({ env: {} }, check).run({ op: 'app.verify', input: { spec, env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: 'w' } });
+  assert.equal(own.ok, true, JSON.stringify(own.error));
+  assert.equal(own.result.report.app.name, 'edited by check');
+  assert.deepEqual(handed, [false]);
+  assert.notEqual(spec.app.name, 'edited by check');
 });
 test('the same in a hosted realm (bare V8) as on Node', async () => {
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
