@@ -2,18 +2,18 @@
 // One attempt's run state, part 2: the stable state, retiring forms the spec removed, and the table publication.
 // Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
-const { isDeclaredFormOn } = require('../../../engine/contract/form-order.js');
-const { refusal } = require('../../../engine/transport/retry-policy.js');
+const { isDeclaredFormOn } = require('../../contract/form-order.js');
+const { refusal } = require('../../transport/retry-policy.js');
 // Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
 // (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
-const { declaredFeatureOn } = require('../../../engine/contract/declared-features.js');
+const { declaredFeatureOn } = require('../../contract/declared-features.js');
 // isDeclaredFormOn, and the forms the build's default-form promotion and Main Form Set order may write (formOrderForms and
 // formOrderSpecOf: the spec without its declared forms), come from engine/contract/form-order.js: verify reads the same rule.
-const { formLayoutKey } = require('../../../engine/contract/form-layout-reconcile.js');
-const { boundRunner } = require('../../../engine/managed/bound-runner.js');
-const { readSystemFormRootPresence } = require('../../../engine/managed/systemform-published.js');
-const { createTablePublication } = require('../../../engine/build/writer/publication.js');
+const { formLayoutKey } = require('../../contract/form-layout-reconcile.js');
+const { boundRunner } = require('../../managed/bound-runner.js');
+const { readSystemFormRootPresence } = require('../../managed/systemform-published.js');
+const { createTablePublication } = require('./publication.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.

@@ -15,6 +15,10 @@
     [
       "scripts/lib/build-writer/dashboards.js",
       "engine/build/writer/dashboards.js"
+    ],
+    [
+      "scripts/lib/build-writer/run-form-retirement.js",
+      "engine/build/writer/run-form-retirement.js"
     ]
   ]
 }
