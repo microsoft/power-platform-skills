@@ -60,7 +60,7 @@ const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { enginePluginVersion, ownVersionWords } = require('./lib/app-spec.js');
 const { readRelationshipsOf, findRelationshipHolder } = require('../engine/features/tables/relationship-metadata.js');
 const { odataLit } = require('../engine/contract/odata.js');
-const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
+const { createNodeEngine, rethrow, markStockReadOnly } = require('./host/engine-node-core.js');
 const { makeGenpageSdk } = require('./lib/genpage-sdk.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
@@ -901,7 +901,7 @@ async function main() {
   emitResult(ok, { ok, present: r.checks.length - r.missing.length, total: r.checks.length, missing, errors: components ? [...missing, ...componentProblems] : missing, ...(unverified.length ? { unverified } : {}), ...(components ? { components: { ok: components.ok, summary: components.summary, problems: componentProblems, ...(components.note ? { note: components.note } : {}) } } : {}), ...(warnings.length ? { warnings } : {}) }, RESULT_AS_ASCII);
 }
 
-module.exports = { sitemapXmlFor, readerFor, verifyDeployment, appIdFor, appRoleIdsFor, isolatedReaderFor, componentTargetsFor, inspectComponents };
+module.exports = { sitemapXmlFor, readerFor, verifyDeployment: markStockReadOnly(verifyDeployment), appIdFor, appRoleIdsFor, isolatedReaderFor, componentTargetsFor, inspectComponents };
 
 if (require.main === module) {
   main().catch((err) => emitResult(false, err));

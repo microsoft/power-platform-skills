@@ -118,12 +118,16 @@ test('the command line host hands a port a caller injects a copy of its own, and
   assert.equal(stockLint.ok, true, JSON.stringify(stockLint.error));
   assert.equal(stockLint.result.errors.filter((e) => /codeFile 'Page\d\.tsx' does not exist/.test(e)).length, 2);
 });
-test('verify-model-app.js exports its deployment check before main() runs, so the host can recognise it as its own stock port', () => {
-  // readOnlyPorts compares the port with this module's export; exported only after main() started, the command line's own check was
-  // not recognised and every verify copied the spec once more (verify r128 needed 80 MiB instead of 64).
+test('verify-model-app.js marks its deployment check as a stock read-only port before main() runs, so the host recognises it', () => {
+  // readOnlyPorts recognises the ports this plugin marked; marked only after main() started (or not at all), the command line's own
+  // check was not recognised and every verify copied the spec once more (verify r128 needed 80 MiB instead of 64).
   const source = require('node:fs').readFileSync(path.join(__dirname, '..', 'verify-model-app.js'), 'utf8');
   const exported = source.indexOf('module.exports = {');
   assert.ok(exported > 0 && exported < source.indexOf('if (require.main === module)'), 'module.exports precedes the main() call');
+  const { readOnlyPorts, NODE_CAPABILITIES } = require('../host/engine-node-core.js');
+  const { verifyDeployment } = require('../verify-model-app.js');
+  assert.deepEqual(readOnlyPorts({ files: NODE_CAPABILITIES.files, environment: { verifyDeployment } }), ['files.appSourceFileErrors', 'environment.verifyDeployment']);
+  assert.deepEqual(readOnlyPorts({ files: { appSourceFileErrors: () => [] }, environment: { verifyDeployment: (...a) => verifyDeployment(...a) } }), []);
 });
 test('the same in a hosted realm (bare V8) as on Node', async () => {
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
