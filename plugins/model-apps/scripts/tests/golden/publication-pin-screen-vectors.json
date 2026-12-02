@@ -323,7 +323,243 @@
     "matches throws",
     "a create whose content is not the draft this build made"
    ]
-  ]
+  ],
+  "more": {
+   "pinPathOf": [
+    [
+     "upper-case scheme and host",
+     "/api/data/v9.2/savedqueries"
+    ],
+    [
+     "another host, absolute",
+     "/api/data/v9.2/savedqueries(0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d)"
+    ],
+    [
+     "another host, scheme-relative",
+     "/api/data/v9.2/savedqueries"
+    ],
+    [
+     "a query and a fragment",
+     "/api/data/v9.2/savedqueries"
+    ],
+    [
+     "backslashes",
+     "/api/data/v9.2/savedqueries"
+    ],
+    [
+     "escaped dot segments",
+     "/api/savedqueries"
+    ],
+    [
+     "escaped braces around the id",
+     "/api/data/v9.2/savedqueries({0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d})"
+    ],
+    [
+     "an escaped NUL",
+     "/api/data/v9.2/savedqueries\u0000"
+    ],
+    [
+     "surrounding spaces and a tab",
+     "/api/data/v9.2/savedqueries"
+    ],
+    [
+     "another scheme",
+     "maker@contoso.com"
+    ],
+    [
+     "a data URL",
+     ",savedqueries"
+    ],
+    [
+     "an object that converts",
+     "/api/data/v9.2/savedqueries"
+    ],
+    [
+     "an object whose conversion throws",
+     "<undefined>"
+    ],
+    [
+     "false",
+     "/api/data/v9.2/false"
+    ],
+    [
+     "NaN",
+     "/api/data/v9.2/nan"
+    ]
+   ],
+   "pathnameOf": [
+    [
+     "absolute path, no host",
+     "/api/data/v9.2/savedqueries"
+    ],
+    [
+     "scheme-relative",
+     "//fabrikam.example.org/api/data/v9.2/x"
+    ],
+    [
+     "upper-case scheme, dot segments",
+     "/A/c"
+    ],
+    [
+     "escapes are kept",
+     "/savedquer%69es"
+    ],
+    [
+     "false",
+     ""
+    ],
+    [
+     "NaN",
+     ""
+    ],
+    [
+     "an object that converts",
+     "/p"
+    ],
+    [
+     "an object whose conversion throws",
+     [
+      "threw",
+      "no text"
+     ]
+    ]
+   ],
+   "headerValue": [
+    [
+     "first of two spellings",
+     "a"
+    ],
+    [
+     "a name asked in upper case",
+     "<undefined>"
+    ],
+    [
+     "an array of pairs",
+     "<undefined>"
+    ],
+    [
+     "a number value",
+     "0"
+    ],
+    [
+     "an undefined value",
+     "<undefined>"
+    ]
+   ],
+   "writes": [
+    [
+     "lower-case POST of the collection",
+     "a post of the savedqueries collection",
+     false
+    ],
+    [
+     "create of the pinned row, id in upper case without braces",
+     null,
+     true
+    ],
+    [
+     "create whose id is a number",
+     "a create that names no id",
+     false
+    ],
+    [
+     "create of another row naming the pinned one in a nested key",
+     "a create of another row that names this one",
+     false
+    ],
+    [
+     "create of another row naming two targets",
+     null,
+     false
+    ],
+    [
+     "PATCH of the row by an upper-case id",
+     "a PATCH of the row",
+     false
+    ],
+    [
+     "PATCH of an unclosed key",
+     "a PATCH of a savedqueries row named by a key that is not a plain id",
+     false
+    ],
+    [
+     "POST to the row's collection with a trailing slash",
+     null,
+     false
+    ],
+    [
+     "write whose body is a JSON string naming the row",
+     "a PUT whose body names the row",
+     false
+    ]
+   ],
+   "batches": [
+    [
+     "several targets, the last of them the row on another host",
+     "a DELETE of the row, in a change set"
+    ],
+    [
+     "several targets, none the row",
+     null
+    ],
+    [
+     "no content type",
+     null
+    ],
+    [
+     "another boundary declared",
+     "a change set that could not be read (it has no delimiter line --batch_2), which may carry it"
+    ],
+    [
+     "a part whose address could not be read",
+     "a PATCH whose address could not be read, in a change set"
+    ]
+   ],
+   "batchPinChecked": false,
+   "record": [
+    [
+     "one passes",
+     null
+    ],
+    [
+     "two passes under the same token",
+     null
+    ],
+    [
+     "teller taken",
+     "function"
+    ],
+    [
+     "told",
+     [
+      [
+       "two",
+       "answered"
+      ]
+     ]
+    ],
+    [
+     "one passes the token again after its teller was taken",
+     null
+    ],
+    [
+     "no teller again",
+     null
+    ],
+    [
+     "answerTo null",
+     null
+    ],
+    [
+     "answerTo undefined",
+     null
+    ],
+    [
+     "answerTo a function",
+     null
+    ]
+   ]
+  }
  },
  "bodyText": [
   [
@@ -353,6 +589,66 @@
   [
    "number",
    null
+  ],
+  [
+   "Buffer with a byte order mark",
+   "﻿{}"
+  ],
+  [
+   "empty Buffer",
+   ""
+  ],
+  [
+   "Buffer, a lone continuation byte and a truncated sequence",
+   "�a�"
+  ],
+  [
+   "Buffer, an overlong encoding",
+   "��a"
+  ],
+  [
+   "Buffer, an encoded surrogate",
+   "���a"
+  ],
+  [
+   "Buffer, past U+10FFFF",
+   "����"
+  ],
+  [
+   "Buffer, a four-byte character",
+   "😀"
+  ],
+  [
+   "Buffer over part of a larger one",
+   "{\"a\":1}"
+  ],
+  [
+   "ArrayBuffer",
+   null
+  ],
+  [
+   "DataView",
+   null
+  ],
+  [
+   "Uint16Array",
+   null
+  ],
+  [
+   "object",
+   null
+  ],
+  [
+   "array",
+   null
+  ],
+  [
+   "false",
+   null
+  ],
+  [
+   "empty string",
+   ""
   ]
  ]
 }
