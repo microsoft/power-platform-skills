@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
-// A final push outcome vetoes the run (lib/final-outcome-veto.js): on an SDK that answers typed outcomes, every push the build
+// A final push outcome vetoes the run (engine/managed/final-outcome-veto.js): on an SDK that answers typed outcomes, every push the build
 // makes through its provisioning SDK is read at ONE choke point, and a final answer — thrown, or a row returned by value — is
 // written to the invocation's registry and its publish scope blocked on the publication barrier BEFORE the caller sees it. So a
 // sibling push site's halt, a by-value partial and a batch item are all held, whichever error the limiter later reports; the

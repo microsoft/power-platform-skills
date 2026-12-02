@@ -4317,7 +4317,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
       }
     }
   }
-  // Generative pages on forms (pages[].placement, forms[].genPages): the rules are lib/form-page-embeds.js's, the one place the build's step
+  // Generative pages on forms (pages[].placement, forms[].genPages): the rules are engine/contract/form-page-embeds.js's, the one place the build's step
   // reads them from too. Shape-only (`structural`) validation reports them
   // as warnings, as it does the membership rule above, so a spec mid-edit can still be torn down or evaluated.
   if (spec.pages !== undefined || spec.forms !== undefined) {

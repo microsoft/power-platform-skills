@@ -453,9 +453,8 @@ async function continuationTraces(api, fixtureFor) {
   return out;
 }
 
-// proveViewCreate: `call(args, maker)` runs the module (or its binding) with `maker` as the SDK module it loads — the library takes it
-// as `make`, the engine as the `makerSdk` port's load(). The fake SDK notes what it was made with and every call; the client below it
-// notes every request that reached it.
+// proveViewCreate: `call(args, maker)` runs the module with `maker` as the SDK module it loads, the `makerSdk` port's load(). The fake
+// SDK notes what it was made with and every call; the client below it notes every request that reached it.
 const PROOF_DRAFT = () => fp({ ...defOf(), id: ID });
 const PROVED = Object.freeze({ type: 'view', id: ID.toUpperCase(), action: 'create', concurrency: { verdict: 'exists', observations: [] }, warnings: [{ code: 'PREVIEW_CREATE_ADOPTION_ELIGIBLE' }], notEvaluated: ['createAnswer'], refusals: [] });
 
