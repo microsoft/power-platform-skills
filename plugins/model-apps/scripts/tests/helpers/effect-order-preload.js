@@ -33,7 +33,8 @@ function where(p) {
   if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
   const name = rel.split(path.sep).join('/');
   if (name === 'tmp' || name.startsWith('tmp/')) return 'tmp';
-  return name.replace(/[A-Za-z0-9]*\d[A-Za-z0-9]*/g, '#').replace(/(^|\/)([^/#]*#)[^/]*\.tmp$/, '$1$2*.tmp');
+  // A random UUID group can be all letters (`…-aadf-…`), so a UUID is replaced whole before the digit-bearing runs.
+  return name.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '#-#-#-#-#').replace(/[A-Za-z0-9]*\d[A-Za-z0-9]*/g, '#').replace(/(^|\/)([^/#]*#)[^/]*\.tmp$/, '$1$2*.tmp');
 }
 
 function note(kind, detail) {
