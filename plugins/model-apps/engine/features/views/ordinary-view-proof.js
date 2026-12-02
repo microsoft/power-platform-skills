@@ -18,12 +18,12 @@
 // whose createMakerSdk is used). It is loaded only once a client is there to read with — the point the module required it at before it
 // took it as a port — so a build that never reaches the proof never loads it. The port itself is taken at entry: a host that hands none
 // is refused (PORT_MISSING) before anything is read.
-const { canonicalJson, normalizeGuid } = require('../../../engine/contract/canonical.js');
-const { sha256 } = require('../../../engine/support/hash.js');
-const { readOnlyHttpClient } = require('../../../engine/support/readonly-operations.js');
-const { createMemoryStorage } = require('../../../engine/support/memory-storage.js');
-const { disposeSdk } = require('../../../engine/transport/sdk-lifetime.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
+const { canonicalJson, normalizeGuid } = require('../../contract/canonical.js');
+const { sha256 } = require('../../support/hash.js');
+const { readOnlyHttpClient } = require('../../support/readonly-operations.js');
+const { createMemoryStorage } = require('../../support/memory-storage.js');
+const { disposeSdk } = require('../../transport/sdk-lifetime.js');
+const { takePorts } = require('../../support/required-ports.js');
 
 // Far above one view's artifact and metadata, far below what a process would notice.
 const LIMITS = Object.freeze({ maxBytes: 8 * 1024 * 1024, maxEntries: 4096 });

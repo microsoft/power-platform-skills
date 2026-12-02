@@ -25,11 +25,11 @@
 // scripts/lib/ordinary-view-continuation.js (it reads a record through isViewCreateRecord below, so every host trusts the same records).
 // Besides that store: `entropy.uuid` (each record's revision), `url.parse` (the environment's origin, for its fingerprint and for the
 // readers of a lost create, push-outcome.js) and, optionally, `hash.sha256Hex` (the fingerprint's SHA-256; the engine's own without it).
-const { sha256 } = require('../../../engine/support/hash.js');
-const { canonicalJson, normalizeGuid } = require('../../../engine/contract/canonical.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
-const { createPageOwnershipRecords } = require('../../../engine/state/page-ownership-records.js');
-const outcome = require('../../../engine/managed/push-outcome.js');
+const { sha256 } = require('../../support/hash.js');
+const { canonicalJson, normalizeGuid } = require('../../contract/canonical.js');
+const { takePorts } = require('../../support/required-ports.js');
+const { createPageOwnershipRecords } = require('../../state/page-ownership-records.js');
+const outcome = require('../../managed/push-outcome.js');
 
 const PREFIX = 'ordinary-view-create.';
 const RECORD_FILE = /^ordinary-view-create\.[0-9a-f]{64}\.json$/;
@@ -170,7 +170,7 @@ function createViewContinuations(ports) {
     // What the workspace holds at the id. A listed view whose file is gone, with no synced baseline to differ from, diffs empty, which
     // readLocalCreateState reads as "synced, unchanged": the file itself decides.
     const localOf = async (id) => {
-      const state = await require('../../../engine/managed/creates-local.js').readLocalCreateState(sdk, 'view', id); // only a reopened create reads it
+      const state = await require('../../managed/creates-local.js').readLocalCreateState(sdk, 'view', id); // only a reopened create reads it
       const file = holdsDraftFile(dir, id);
       return state.state === 'synced' && !file ? { state: 'gone' } : state;
     };

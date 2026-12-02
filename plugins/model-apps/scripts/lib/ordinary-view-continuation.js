@@ -13,7 +13,7 @@ const { nodePorts } = require('../host/node/ports.js');
 const { writeFileAtomic } = require('./apply-snapshot-store.js');
 const { workspaceRoot } = require('./page-ownership-records.js');
 const { withRecordLease } = require('./record-lease.js');
-const { createViewContinuations, isViewCreateRecord, PREFIX, RECORD_FILE, MAX_BYTES } = require('./views/ordinary-view-continuation.js');
+const { createViewContinuations, isViewCreateRecord, PREFIX, RECORD_FILE, MAX_BYTES } = require('../../engine/features/views/ordinary-view-continuation.js');
 
 // The record named `name` in `root`, or null when there is none. A plain, unlinked file of a sane size holding exactly the fields the
 // decisions write, for the scope its name hashes (isViewCreateRecord), or it throws: a record that cannot be trusted is never read as

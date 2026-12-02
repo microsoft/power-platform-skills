@@ -3,7 +3,7 @@
 // (`makerSdk`, { load() }); this file hands it the module the library required before it was split — ./maker-sdk.js, loaded only when
 // the proof reaches the point it was required at — or the SDK module a test passes as `make`, so every caller keeps the API it had.
 // What the proof does, and why, is said there.
-const engine = require('./views/ordinary-view-proof.js');
+const engine = require('../../engine/features/views/ordinary-view-proof.js');
 
 const NODE_MAKER_SDK = Object.freeze({ load: () => require('./maker-sdk.js') });
 

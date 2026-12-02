@@ -1,0 +1,12 @@
+{
+  "moves": [
+    [
+      "scripts/lib/views/ordinary-view-proof.js",
+      "engine/features/views/ordinary-view-proof.js"
+    ],
+    [
+      "scripts/lib/views/ordinary-view-continuation.js",
+      "engine/features/views/ordinary-view-continuation.js"
+    ]
+  ]
+}
