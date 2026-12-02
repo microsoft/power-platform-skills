@@ -214,7 +214,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/create-decisions-golden.test.js`
     - `scripts/tests/create-gaps-golden.test.js`
     - `scripts/tests/create-request-body-golden.test.js`
-    - `scripts/tests/managed-feature-contract-golden.test.js`
+    - `scripts/tests/creates-catalog-golden.test.js`
     - `scripts/tests/push-outcome-golden.test.js`
     - `scripts/tests/route-oracle-build.test.js`
     - `scripts/tests/route-oracle-plan.test.js`

@@ -629,7 +629,7 @@ test('a retry of the build keeps the write its earlier attempt sent: never "not 
 });
 test('the command rows\' reader comes only from the lease\'s client on the engine route: a reader passed in the options is refused before anything is read, and today\'s route still takes it', async () => {
   const { createEngineEntry } = require('../lib/sdk-build.js');
-  const { BUILD_ENTRY_CODES } = require('../lib/sdk-build-entry.js');
+  const { BUILD_ENTRY_CODES } = require('../../engine/build/entry-pair.js');
   const { inOwnFolder: own } = require('./helpers/own-app-folder.js');
   const dry = { apply: false, phases: ['commands'], env: ORIGIN, emit: () => {}, warn: () => {} };
   const engine = async (h, opts) => {

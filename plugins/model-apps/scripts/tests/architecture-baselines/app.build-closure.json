@@ -64,7 +64,6 @@
     "scripts/lib/throwaway-sdk.js",
     "scripts/lib/typescript-views.js",
     "scripts/lib/web-resource-content.js",
-    "scripts/lib/web-resource-reconcile.js",
     "scripts/lib/web-resource-records.js",
     "scripts/lib/workspace-configuration-memory.js",
     "scripts/verify-model-app.js"
@@ -89,7 +88,6 @@
     "scripts/lib/pageref-resolver.js",
     "scripts/lib/power-apps-service-client.js",
     "scripts/lib/retry-policy.js",
-    "scripts/lib/sdk-build-entry.js",
     "scripts/lib/sdk-first.js",
     "scripts/lib/sdk-http-client.js"
   ]

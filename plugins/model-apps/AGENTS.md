@@ -3916,7 +3916,7 @@ default build that loads no protected module) in `tests/configuration-build-real
 **Stable create ids** (`createIdentity: "stable-v1"`, `minimumPluginVersion: "2.21.0"`; new apps only).
 The only place the engine reads the field is one gated `require` of `lib/creates-stable-build.js` in
 `lib/sdk-build.js` (pinned by `creates-port.test.js`: a spec without it loads none of the stable modules
-and sends the same requests as before). For a declared view or chart, `lib/creates-catalog.js` derives
+and sends the same requests as before). For a declared view or chart, `contract/creates-catalog.js` derives
 the id (`contract/creates-identity.js`), `lib/creates-port.js` creates or finds the row at that id, and
 `lib/managed-bindings.js` records the binding in the workspace (`managed-bindings.<hash>.json`, opened
 by `openBuildBindingGroups` for an apply with an app, a solution and an https environment). Every other

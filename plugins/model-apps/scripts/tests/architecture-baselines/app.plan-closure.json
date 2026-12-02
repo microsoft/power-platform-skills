@@ -46,7 +46,6 @@
     "scripts/lib/managed-bindings.js",
     "scripts/lib/page-bindings.js",
     "scripts/lib/retry-policy.js",
-    "scripts/lib/sdk-build-entry.js",
     "scripts/lib/sdk-http-client.js"
   ]
 }

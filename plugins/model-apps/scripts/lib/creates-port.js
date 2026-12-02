@@ -37,10 +37,10 @@
 const { createPassthroughCreates } = require('./creates-passthrough.js');
 const pushFacts = require('../../engine/support/push-facts.js');
 const { stableCreateIdV1, stableChildIdV1, createStop, GUID_RE, readCreateIdentityMode } = require('../../engine/contract/creates-identity.js');
-const { capabilityFor, allocates, isKnownCreateKind } = require('./creates-capabilities.js');
+const { capabilityFor, allocates, isKnownCreateKind } = require('../../engine/contract/creates-capabilities.js');
 const {
   createIntentCatalog: createIntentCatalogV2, reserveChildren, routeIntent, compositeCapability, isIntentCatalog,
-} = require('./creates-catalog.js');
+} = require('../../engine/contract/creates-catalog.js');
 
 const lowerGuid = (v) => (typeof v === 'string' ? v.replace(/^\{|\}$/g, '').toLowerCase() : '');
 

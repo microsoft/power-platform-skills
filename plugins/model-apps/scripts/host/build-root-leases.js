@@ -95,7 +95,7 @@ function checkPort(family, port, seen, earlier, notComposed) {
   if (COLUMNS[family] === FN && !Object.isFrozen(port)) throw notComposed(`${what} is not frozen`);
 }
 
-// The lease's ordinary create port, which the engine entry hands the build body as `opts.creates` (sdk-build-entry.js) for the theme
+// The lease's ordinary create port, which the engine entry hands the build body as `opts.creates` (engine/build/entry-pair.js) for the theme
 // set, field security profiles and form page embeds: the host's plain allocator (the terminal part's `plainCreates()`: fresh ids,
 // execute once, its failure rethrown as it is, nothing kept), taken at this lease's first create, never at its mint, so a lease that
 // creates nothing asks for none. The allocator's own `run` is read once, with the allocator kept as its receiver, and that (or the
@@ -279,7 +279,7 @@ function createRootLeases({ root, client, compat, input, roles, makers, makeBase
     // the ordinary publish's port (answered to a call with no argument), the lease's selected protected configuration view (selectedViewOf) for the body's
     // configuration (a plain build's ready lease answers literal null, selecting and reading nothing, and lease-finished once not ready),
     // and the lease's view and chart creation port (its managed port's `creates`), which the body's stable creates are made on (asked
-    // through a function, as every carried member is: sdk-build-entry.js carriedOf). `creates`, the lease's ordinary create port
+    // through a function, as every carried member is: engine/build/entry-pair.js carriedOf). `creates`, the lease's ordinary create port
     // (leaseCreatesOf), goes beside its SDKs: the entry hands it to the body in place of any caller's. So does the run's publication
     // barrier, the write parts' own (null when they carry none): the body publishes and reports through the barrier the root ends with.
     const sealed = input.seal(ops, Object.freeze({

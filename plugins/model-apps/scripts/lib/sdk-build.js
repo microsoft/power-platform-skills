@@ -60,9 +60,24 @@ const pageOwnershipRecords = require('./page-ownership-records.js');
 const pagePublishRecords = require('./page-publish-records.js');
 const webResourceRecords = require('./web-resource-records.js');
 const dashboardCreationRecords = require('./dashboard-creation-records.js');
+// Loaded with the facade already (the pages part and the binding-group openers load them), so handed by identity: what the page readers
+// guess, and the binding store of record's openers (lib/managed-bindings.js).
+const typescriptViews = require('./typescript-views.js');
+const managedBindings = require('./managed-bindings.js');
+// The makers of an attempt's publication barrier and command states' observer when its options hand none (engine/ports/writer.js
+// WRITER_DEFAULTS), handed to the body by both entries (engine/build/entry-pair.js entriesOver), which calls one where it made its own before.
+// Both modules are loaded already, by build-writer/entry.js, in the order the build always loaded them. The genpage SDK maker (not yet
+// called: the pages part still makes its own) looks lib/genpage-sdk.js makeGenpageSdk up when it is called, so a test that stubs it reaches it.
+const { createPublicationBarrier } = require('./publication-barrier.js');
+const { createCommandStatePublicationObserver } = require('./command-state-run.js');
+const nodeWriterDefaults = Object.freeze({
+  publicationBarrier: createPublicationBarrier,
+  commandStateObserver: createCommandStatePublicationObserver,
+  genpageSdk: (...args) => require('./genpage-sdk.js').makeGenpageSdk(...args),
+});
 
 // The writer's ports on the local route (engine/ports/writer.js says what each is): the ONE place they are composed for Node. Called once
-// for each engine entry pair and once for the ambient entry, at its first call (sdk-build-entry.js entriesOver).
+// for each engine entry pair and once for the ambient entry, at its first call (engine/build/entry-pair.js entriesOver).
 //
 // `leases` and `stores` are the library bindings' own functions and exported objects, never copies: a build lease is recognised by
 // identity in lib/app-operation-lease.js's private capability map, and each store binding is made once per process over the Node ports,
@@ -73,17 +88,24 @@ const dashboardCreationRecords = require('./dashboard-creation-records.js');
 //
 // The default-view holds are loaded only when one is asked for, as the writer always loaded them: only a typed SDK's push reads them,
 // and the default build must not load that module (creates-port.test.js). Its store is a frozen forwarder to the library binding's
-// functions, looked up at each call, rather than the binding's exports object itself, so naming it does not load it.
+// functions, looked up at each call, rather than the binding's exports object itself, so naming it does not load it. So are the maker
+// SDK (the vendored bundle: lib/maker-sdk.js), the scratch folder (host/node/ports/scratch.js, whose folders come from
+// lib/temp-workspace.js) and the ordinary view create records (lib/ordinary-view-continuation.js, which the build loads only for an
+// ordinary view: lib/run-artifacts.js): each forwards to the module's own function, looked up when called. `pageViews` and the binding
+// store of record are the library bindings' own functions, by identity: both modules are loaded with the facade already.
 function nodeWriterPorts() {
   const node = nodePorts();
   const files = node.files;
   const viewHolds = () => require('./default-view-holds.js');
+  const continuations = () => require('./ordinary-view-continuation.js');
+  const scratch = () => require('../host/node/ports/scratch.js').scratchPort();
   return Object.freeze({
     clock: node.clock,
     entropy: node.entropy,
     url: node.url,
     hash: node.hash,
-    files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource }),
+    // readText is the Node files port's own (host/node/state-files.js: fs.readFileSync(file, 'utf8'), fs looked up when called).
+    files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource, readText: files.readText }),
     diagnostics: Object.freeze({ line: reportToStderr }),
     // The table provisioning's waits for a table just made (engine/features/tables/entity-provision.js provisionDataModel): what the
     // library binding (lib/entity-provision.js) hands it — Date.now, a plain setTimeout and Math.random — each looked up when called,
@@ -101,6 +123,12 @@ function nodeWriterPorts() {
       acquirePages: appOperationLease.acquireAppPagesLease,
       isBuildActive: appOperationLease.isBuildLeaseActive,
     }),
+    pageViews: Object.freeze({ guessedPageViews: typescriptViews.guessedPageViews }),
+    makerSdk: Object.freeze({ load: () => require('./maker-sdk.js') }),
+    scratch: Object.freeze({
+      make: (prefix) => scratch().make(prefix),
+      remove: (dir) => scratch().remove(dir),
+    }),
     stores: Object.freeze({
       pageOwnership: pageOwnershipRecords,
       pagePublish: pagePublishRecords,
@@ -110,9 +138,15 @@ function nodeWriterPorts() {
         defaultViewHolds: (...args) => viewHolds().defaultViewHolds(...args),
         holdPersistedDefaultViews: (...args) => viewHolds().holdPersistedDefaultViews(...args),
       }),
+      viewContinuations: Object.freeze({
+        readRecord: (...args) => continuations().readRecord(...args),
+        amendRecord: (...args) => continuations().amendRecord(...args),
+        holdsDraftFile: (...args) => continuations().holdsDraftFile(...args),
+      }),
+      managedBindings: Object.freeze({ open: managedBindings.openManagedContext, discover: managedBindings.discoverManagedStore }),
     }),
   });
 }
 
 
-module.exports = { ...require('./sdk-build-entry.js').entriesOver(runSdkBuild, { portsOf: nodeWriterPorts }), nodeWriterPorts, BUILD_STEPS, driveBuildSteps, createCallInputs, createAttemptState, openBuildBindingGroups, protectedConfigurationInPlay, publishTargets, createTablePublication, partialEnrichment, settleOwedPublishes, collectOwedPublishes, settleOwedLengths, normalizeFormId, planFor, annotateLivePlan, previewTargetOf, previewItemsForPlan, resolvePhases, PHASES, BuildHalt, SDK_COLUMN_TYPE, viewDef, defaultViewColumns, subgridLabel, enrichesDefaultViews, dashboardsInSolution, findDashboardsByName, findPinnedDashboard, artifactIdentityQuery, resolveExistingFormId, FORM_TYPE_CODE, chartDef, dashboardTileOpts, dashboardComponent, compileFormIntent, formFieldLogicals, appDef, appUniqueName, applyAppAiDescription, haltOnUnpublishedAppHeader, pushAppHeader, commandsByEntity, commandDef, businessRuleDef, businessRuleFilter, bpfDef, bpfFilter, webResourceOpts, webResourceContentState, WEB_RESOURCE_KINDS, FORM_EVENTS, acquireAppPagesLease, personaRoleSpecFor, resolveRoleBusinessUnit, roleBuClause, roleGrantLabel, resolveRoleGrantTarget, existingAppSitemapIsWritten, pagesFirstRule, applyAppHeader, applyAppHeaderText, warnAppIconNotApplied, inspectBpfStages, applyBpfStages, refuseUnpushedAppCopy, assertAuthorizedSitemapRewrite, reconciledPublishHalt, COMMAND_DEFAULT_PARAMETERS };
+module.exports = { ...require('../../engine/build/entry-pair.js').entriesOver(runSdkBuild, { portsOf: nodeWriterPorts, defaults: nodeWriterDefaults }), nodeWriterPorts, nodeWriterDefaults, BUILD_STEPS, driveBuildSteps, createCallInputs, createAttemptState, openBuildBindingGroups, protectedConfigurationInPlay, publishTargets, createTablePublication, partialEnrichment, settleOwedPublishes, collectOwedPublishes, settleOwedLengths, normalizeFormId, planFor, annotateLivePlan, previewTargetOf, previewItemsForPlan, resolvePhases, PHASES, BuildHalt, SDK_COLUMN_TYPE, viewDef, defaultViewColumns, subgridLabel, enrichesDefaultViews, dashboardsInSolution, findDashboardsByName, findPinnedDashboard, artifactIdentityQuery, resolveExistingFormId, FORM_TYPE_CODE, chartDef, dashboardTileOpts, dashboardComponent, compileFormIntent, formFieldLogicals, appDef, appUniqueName, applyAppAiDescription, haltOnUnpublishedAppHeader, pushAppHeader, commandsByEntity, commandDef, businessRuleDef, businessRuleFilter, bpfDef, bpfFilter, webResourceOpts, webResourceContentState, WEB_RESOURCE_KINDS, FORM_EVENTS, acquireAppPagesLease, personaRoleSpecFor, resolveRoleBusinessUnit, roleBuClause, roleGrantLabel, resolveRoleGrantTarget, existingAppSitemapIsWritten, pagesFirstRule, applyAppHeader, applyAppHeaderText, warnAppIconNotApplied, inspectBpfStages, applyBpfStages, refuseUnpushedAppCopy, assertAuthorizedSitemapRewrite, reconciledPublishHalt, COMMAND_DEFAULT_PARAMETERS };
