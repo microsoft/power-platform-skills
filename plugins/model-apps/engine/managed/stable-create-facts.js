@@ -5,9 +5,9 @@
 // one is a function of its arguments alone (no host API: the bound counts UTF-8 bytes as engine/support/utf8.js does, a lone
 // surrogate as the three bytes of U+FFFD, as Buffer.byteLength counts it), so the build's creates on every host read one definition.
 
-const { utf8ByteLength } = require('../../../engine/support/utf8.js');
-const viewReconcile = require('../../../engine/managed/view-reconcile.js');
-const chartReconcile = require('../../../engine/managed/chart-reconcile.js');
+const { utf8ByteLength } = require('../support/utf8.js');
+const viewReconcile = require('./view-reconcile.js');
+const chartReconcile = require('./chart-reconcile.js');
 
 const SHIPPED_KINDS = Object.freeze(['view', 'chart']);
 // The proof schema a view or chart group is committed under: the read-back projection (reconcile-common.js projectionBaseline).
@@ -22,7 +22,7 @@ const PROOF_SCHEMA = Object.freeze({ view: 'view-v1', chart: 'chart-v1' });
 // the attempt bookkeeping written beside it, plus the store's own base reservation.
 const COMPLETION_NESTING = 8;
 function completionBytesFor(kind, key, table, appUniqueName, parts) {
-  const { COMPLETION_BASE_BYTES } = require('../../../engine/managed/binding-facts.js');
+  const { COMPLETION_BASE_BYTES } = require('./binding-facts.js');
   const hex = '0'.repeat(64);
   const guid = '00000000-0000-0000-0000-000000000000';
   const group = {

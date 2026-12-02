@@ -4,7 +4,7 @@
 // module loads, as the publisher read it before it took the contract as a port: every publisher a Node build makes runs on that
 // one instance, so its halt-once memory and the pins of a second attempt are the ones the rest of the build shares.
 
-const { managedScopePublisher } = require('./managed/managed-scope-publisher.js');
+const { managedScopePublisher } = require('../../engine/managed/managed-scope-publisher.js');
 
 const { createManagedTablePublisher } = managedScopePublisher({ contract: require('./managed-feature-contract.js') });
 

@@ -32,10 +32,10 @@
 // Node route hands in the one process-wide instance (scripts/lib/managed-scope-publisher.js); a host without one cannot build a
 // publisher. Its `publishManagedScope` is read once, as the factory is called.
 
-const { takePorts } = require('../../../engine/support/required-ports.js');
-const { classifyPersisted } = require('../../../engine/managed/binding-facts.js');
-const { publishTablesXml } = require('../../../engine/managed/table-publish.js');
-const { withPublishAnswer } = require('../../../engine/transport/retry-policy.js');
+const { takePorts } = require('../support/required-ports.js');
+const { classifyPersisted } = require('./binding-facts.js');
+const { publishTablesXml } = require('./table-publish.js');
+const { withPublishAnswer } = require('../transport/retry-policy.js');
 
 const lc = (s) => String(s == null ? '' : s).toLowerCase();
 

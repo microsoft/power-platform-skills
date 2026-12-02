@@ -26,9 +26,9 @@
 // contract instance of the run that hands it. The Node route hands in the one process-wide instance
 // (scripts/lib/view-publication-recovery.js). Its `confirmUncertainPublication` is read once, as the factory is called.
 
-const { takePorts } = require('../../../engine/support/required-ports.js');
-const { blockedPublication } = require('../../../engine/managed/binding-facts.js');
-const { describeWithheld, describeWithheldApp } = require('../../../engine/support/publication-withheld-text.js');
+const { takePorts } = require('../support/required-ports.js');
+const { blockedPublication } = require('./binding-facts.js');
+const { describeWithheld, describeWithheldApp } = require('../support/publication-withheld-text.js');
 
 const UNCERTAIN = new Set(['dispatching', 'unconfirmed']);
 const CONFIRMED = new Set(['confirmed']);

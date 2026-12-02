@@ -31,7 +31,7 @@ test('the catalog intents of the declared views and charts are the recorded ones
 });
 
 test('the completion bound of a view or chart change is the recorded number of bytes, astral, lone-surrogate and long keys included', () => {
-  const { completionBytesFor, FAMILY } = require('../lib/managed/stable-create-facts.js');
+  const { completionBytesFor, FAMILY } = require('../../engine/managed/stable-create-facts.js');
   assert.deepStrictEqual({ view: FAMILY.view.mod.PARTS, chart: FAMILY.chart.mod.PARTS }, GOLDEN.parts);
   for (const c of GOLDEN.completionBytes) {
     assert.strictEqual(completionBytesFor(c.kind, c.key, c.table, c.app === '<undefined>' ? undefined : c.app, GOLDEN.parts[c.parts]), c.bytes, JSON.stringify(c.key).slice(0, 60));
@@ -39,8 +39,8 @@ test('the completion bound of a view or chart change is the recorded number of b
 });
 
 test('the publisher and the recovery take the managed feature contract as a port: read once, refused when absent, and the one every publish and confirmation runs on', async () => {
-  const { managedScopePublisher } = require('../lib/managed/managed-scope-publisher.js');
-  const { viewPublicationRecovery } = require('../lib/managed/view-publication-recovery.js');
+  const { managedScopePublisher } = require('../../engine/managed/managed-scope-publisher.js');
+  const { viewPublicationRecovery } = require('../../engine/managed/view-publication-recovery.js');
   for (const [make, member] of [[managedScopePublisher, 'publishManagedScope'], [viewPublicationRecovery, 'confirmUncertainPublication']]) {
     for (const ports of [undefined, {}, { contract: null }, { contract: {} }]) {
       assert.throws(() => make(ports), (e) => e instanceof TypeError && e.code === 'PORT_MISSING' && e.ports.join() === `contract.${member}`);

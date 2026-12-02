@@ -73,7 +73,7 @@ const refusal = () => require('./stable-view-refusal.js');
 // pure, so the engine reads the same definitions.
 const {
   SHIPPED_KINDS, PROOF_SCHEMA, FAMILY, completionBytesFor, stableIntents, viewIntentOf, isNotFound, notFoundCode, committedRecord, tableOf,
-} = require('./managed/stable-create-facts.js');
+} = require('../../engine/managed/stable-create-facts.js');
 const { intentSha256, normalizeGuid, projectionBaseline, isApproved, canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 
 /**
