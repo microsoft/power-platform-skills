@@ -1,0 +1,20 @@
+{
+  "moves": [
+    [
+      "scripts/lib/build-writer/run-feature-state.js",
+      "engine/build/writer/run-feature-state.js"
+    ],
+    [
+      "scripts/lib/build-writer/steps.js",
+      "engine/build/writer/steps.js"
+    ],
+    [
+      "scripts/lib/build-writer/entry.js",
+      "engine/build/writer/entry.js"
+    ],
+    [
+      "scripts/lib/build-writer/run.js",
+      "engine/build/writer/run.js"
+    ]
+  ]
+}

@@ -58,7 +58,7 @@ const { COMMAND_DEFAULT_PARAMETERS, commandDef } = require('../../engine/build/w
 const { openPlainDashboardPublication } = require('./dashboard-plain-publication.js');
 const { settleDeclaredDashboard, publishDeclaredDashboard } = require('./dashboard-reconcile.js');
 const { dashboardComponent, dashboardTileOpts } = require('../../engine/build/writer/dashboards.js');
-const { BUILD_STEPS, driveBuildSteps } = require('./build-writer/steps.js');
+const { BUILD_STEPS, driveBuildSteps } = require('../../engine/build/writer/steps.js');
 const { createCallInputs } = require('../../engine/build/writer/call-inputs.js');
 // The library modules the writer's steps, entry and run loaded while they were library modules, each loaded here, just after the steps,
 // for its place in the load order (sdk-build-entry.test.js): the declared form's reconcile (the forms part took the function then), the
@@ -71,7 +71,7 @@ require('./publication-barrier.js');
 require('./command-state-run.js');
 require('./ai-app-settings.js');
 require('./configuration-build.js');
-const { runSdkBuild } = require('./build-writer/entry.js');
+const { runSdkBuild } = require('../../engine/build/writer/entry.js');
 // Loaded by the entry and its run already, which took these when they loaded: the configuration receipt guard (the entry), the
 // configuration runtime and its sweep (the run). Taken here, as the writer loads, for the same reason (nodeWriterDefaults configuration).
 const { assertConfigurationCreatesClear } = require('./configuration-create-guard.js');

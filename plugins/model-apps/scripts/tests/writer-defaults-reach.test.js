@@ -29,7 +29,7 @@ notesModule.setupNotes = function setupNotesSeen(run) {
 
 const { PHASES } = require('../../engine/support/stages.js');
 const { entriesOver } = require('../../engine/build/entry-pair.js');
-const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
+const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
 const sdkBuild = require('../lib/sdk-build.js');
 const { WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
 const { madeFor, defaultsFor, assertMakes } = require('./helpers/writer-defaults-of.js');

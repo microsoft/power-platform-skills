@@ -2,18 +2,18 @@
 // One attempt's run state, part 1: the result it reports, the CLI approval, the feature context, the bindings, the workflow store and
 // the managed stop. Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
-const { authorizeFlag } = require('../../../engine/contract/cli-failure.js');
-const { RESET_WORKSPACE } = require('../../../engine/features/tables/entity-provision.js');
-const { RETRY, isFreshTableReadLag, freshTableLagAnswer } = require('../../../engine/transport/retry-policy.js');
-const { createFeatureSettlement, refusal: featureRefusal, isAuthorized, approvalKey } = require('../../../engine/contract/declared-reconcile.js');
-const { createPassthroughCreates } = require('../../../engine/managed/creates-passthrough.js');
-const { bindWorkflowPort } = require('../../../engine/features/process-flows/workflow-drive.js');
-const { captionSharingNoteOf, attachFormCaptionSharing } = require('../../../engine/managed/form-caption-sharing.js');
+const { authorizeFlag } = require('../../contract/cli-failure.js');
+const { RESET_WORKSPACE } = require('../../features/tables/entity-provision.js');
+const { RETRY, isFreshTableReadLag, freshTableLagAnswer } = require('../../transport/retry-policy.js');
+const { createFeatureSettlement, refusal: featureRefusal, isAuthorized, approvalKey } = require('../../contract/declared-reconcile.js');
+const { createPassthroughCreates } = require('../../managed/creates-passthrough.js');
+const { bindWorkflowPort } = require('../../features/process-flows/workflow-drive.js');
+const { captionSharingNoteOf, attachFormCaptionSharing } = require('../../managed/form-caption-sharing.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
-const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { BuildHalt, isDeclaredBpfOn, isDeclaredRuleOn } = require('../../../engine/build/writer/common.js');
-const { createBindingGroupOpeners } = require('../../../engine/build/writer/binding-groups.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
+const { BuildHalt, isDeclaredBpfOn, isDeclaredRuleOn } = require('./common.js');
+const { createBindingGroupOpeners } = require('./binding-groups.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.

@@ -3,14 +3,14 @@
 // Moved from lib/sdk-build.js unchanged.
 
 // The build lease an apply holds is the lease port's (engine/ports/leases.js; on the local route lib/app-operation-lease.js).
-const { takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults } = require('../../../engine/ports/writer.js');
-const { PHASES } = require('../../../engine/support/stages.js');
-const { commandStateSpecHalt } = require('../../../engine/features/commands/command-state-run.js');
+const { takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults } = require('../../ports/writer.js');
+const { PHASES } = require('../../support/stages.js');
+const { commandStateSpecHalt } = require('../../features/commands/command-state-run.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
-const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { commandStateModeOf } = require('../../../engine/build/writer/command-states.js');
-const { settleHaltDebts } = require('../../../engine/build/writer/halt-debts.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
+const { commandStateModeOf } = require('./command-states.js');
+const { settleHaltDebts } = require('./halt-debts.js');
 const { runSdkBuildPhases } = require('./run.js');
 
 // The entry every caller enters by. An APPLY holds the app's build lease for the whole of it (lib/app-operation-lease.js): one taken here when the
@@ -35,7 +35,7 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   const may = (phase) => opts.apply && (opts.phases || PHASES).includes(phase);
   const engineRefusal = ops === undefined ? undefined : opts.commandStateTransport !== undefined ? '`commandStateTransport` is not an option on the engine route; the command rows are read only with the lease\'s client' : may('pages') && !opts.genpage ? 'the lease handed no page backend for the page work'
     : undefined;
-  if (engineRefusal) throw Object.assign(new TypeError(`the build was not run: ${engineRefusal}`), { code: require('../../../engine/build/entry-pair.js').BUILD_ENTRY_CODES.REFUSED });
+  if (engineRefusal) throw Object.assign(new TypeError(`the build was not run: ${engineRefusal}`), { code: require('../entry-pair.js').BUILD_ENTRY_CODES.REFUSED });
   // commandStates (lib/command-state-run.js commandStateSpecHalt): checked here, at the engine's public entry, before the lease, the mode
   // choice or any request, so a direct caller gets the same refusal as the CLI and a bad value is never read as absent.
   const commandStateSpecError = commandStateSpecHalt(spec);
@@ -84,14 +84,14 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // part reads it. Their tests are loaded only when asked, for a host that did not hand the group.
   const declaredOn = (list, test) => declares(() => (list() || []).some(test()));
   const mayStore = () => (opts.bindingGroups ? declares(() => opts.bindingGroups.store)
-    : declares(() => require('../../../engine/build/writer/binding-groups.js').createBindingGroupOpeners(ports).opensStore(declared, opts)));
+    : declares(() => require('./binding-groups.js').createBindingGroupOpeners(ports).opensStore(declared, opts)));
   const willCall = {
     genpageSdk: () => may('pages') && !opts.genpage && declares(() => (declared.pages || []).length),
     themeRun: () => ops === undefined && may('app-shell') && declares(() => declared.app && declared.app.theme !== undefined),
     managedContract: () => Boolean(opts.apply) && (declares(() => (opts.provisionSdk || opts.sdk).dataverse) || may('dashboards')) && mayStore(),
-    formSettlement: () => may('forms') && declaredOn(() => declared.forms, () => require('../../../engine/contract/form-order.js').isDeclaredFormOn),
-    workflowSettlement: () => (may('business-rules') && declaredOn(() => declared.businessRules, () => require('../../../engine/build/writer/common.js').isDeclaredRuleOn))
-      || (may('business-process-flows') && declaredOn(() => declared.businessProcessFlows, () => require('../../../engine/build/writer/common.js').isDeclaredBpfOn)),
+    formSettlement: () => may('forms') && declaredOn(() => declared.forms, () => require('../../contract/form-order.js').isDeclaredFormOn),
+    workflowSettlement: () => (may('business-rules') && declaredOn(() => declared.businessRules, () => require('./common.js').isDeclaredRuleOn))
+      || (may('business-process-flows') && declaredOn(() => declared.businessProcessFlows, () => require('./common.js').isDeclaredBpfOn)),
     dashboardSettlement: () => may('dashboards'),
     stableCreates: () => Boolean(opts.apply) && declares(() => declared.createIdentity !== undefined),
     // Every apply runs the receipt guard (below) and the configuration runtime or its sweep (run.js) before its first write.
@@ -107,7 +107,7 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // after earlier phases have sent and written. Loaded only for such a host, so the command line (whose reader has its parser) loads
   // nothing it did not load before, in the order it did. Such a host's attempt runs on what the check answers: its ports, with each page
   // source answering the bytes that were checked (a source saved again after this read is not the one built).
-  if (ports.pageViews.parser === false && may('pages')) ports = require('../../../engine/build/writer/pages-create.js').refuseParserlessBuild(ports, spec, opts, opts.phases || PHASES);
+  if (ports.pageViews.parser === false && may('pages')) ports = require('./pages-create.js').refuseParserlessBuild(ports, spec, opts, opts.phases || PHASES);
   if (!opts.apply) return runSdkBuildAttempt(spec, opts, undefined, ops, bound, ports, invocation, defaults);
   return ports.leases.withBuild({ workspaceDir: ports.leases.workspaceOf(opts), appUniqueName: appUniqueName(spec), buildLease: opts.buildLease, warn: opts.warn }, (buildLease) => {
     // #807: the configuration create receipt guard at the engine's own entry, under the lease and before the attempt sends anything, so a

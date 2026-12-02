@@ -526,7 +526,7 @@ test('a declared dashboard build that meets no refusal never loads the refused c
 // factory throw. Reads of the context's exports are traced too (`read <export>`).
 function hookupBlockRunner(t, events, ctl = {}) {
   // The block is the run's feature state's (lib/build-writer/run-feature-state.js), which looks the modules up from one folder below lib/.
-  const engine = fs.readFileSync(path.join(SCRIPTS, 'lib', 'build-writer', 'run-feature-state.js'), 'utf8').replace(/\r\n/g, '\n');
+  const engine = fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'build', 'writer', 'run-feature-state.js'), 'utf8').replace(/\r\n/g, '\n');
   const start = engine.indexOf('  if (opts.managedCreateGate && workflowStore && !opts.protectedConfiguration) {');
   const block = engine.slice(start, engine.indexOf('\n  }\n', start) + 4);
   assert.ok(start > 0 && block.includes('protectedConfigurationFor('), 'the guarded block is found (control)');

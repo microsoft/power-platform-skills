@@ -203,7 +203,7 @@ test('calling a settlement first loads its binding then, over the process\'s one
 // retried, before its first request — here an SDK that answers nothing, so any request would end the build at the solution step.
 test('a composition that does not hand a settlement builds what does not use it, and refuses at the entry, before any request, what will', async () => {
   const { entriesOver } = require('../../engine/build/entry-pair.js');
-  const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
+  const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
   const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
   const { PHASES } = require('../../engine/support/stages.js');
   const { RETRY, retryPolicyFor } = require('../../engine/transport/retry-policy.js');
@@ -258,7 +258,7 @@ test('a composition that does not hand a settlement builds what does not use it,
 // refused after the build's first writes because a later read of the same spec answered entries.
 test('the entry and the phases read the declarations through one view: a family that answers nothing at the check is built as nothing', async () => {
   const { entriesOver } = require('../../engine/build/entry-pair.js');
-  const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
+  const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
   const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
   const { AS, SPEC, chain, engineBuild } = require('./helpers/workflow-reclaim-cut.js');
   const { workflowSettlement: _, ...without } = nodeWriterDefaults;
@@ -276,7 +276,7 @@ test('the entry and the phases read the declarations through one view: a family 
 test('the stable creates\' refusal of a createIdentity is the making\'s own: a missing port or a failed load passes on as it is', async (t) => {
   const Module = require('node:module');
   const { entriesOver } = require('../../engine/build/entry-pair.js');
-  const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
+  const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
   const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
   const { PHASES } = require('../../engine/support/stages.js');
   const spec = Object.freeze({

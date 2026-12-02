@@ -2,31 +2,31 @@
 // The steps of a build in the order they run, the driver that runs them, and each step's own test of whether it
 // does anything. Moved from lib/sdk-build.js unchanged.
 
-const { formOrderSpecOf } = require('../../../engine/contract/form-order.js');
-const { makeEntitySetResolver } = require('../../../engine/features/tables/entity-provision.js');
-const { specOptsIntoAi } = require('../../../engine/contract/ai-app-settings.js');
+const { formOrderSpecOf } = require('../../contract/form-order.js');
+const { makeEntitySetResolver } = require('../../features/tables/entity-provision.js');
+const { specOptsIntoAi } = require('../../contract/ai-app-settings.js');
 // The configuration kinds (environment variables, connection references, Custom APIs, duplicate rules) and the solution's version:
 // the helper plans, applies and reads them back; the runtime closes over what only the build has (its create port, BuildHalt and
 // retry policy, the --authorize keys) so this file calls three methods and keeps no configuration state of its own.
-const { hasConfigurationDefinitions } = require('../../../engine/contract/configuration-artifacts.js');
-const { provisionFieldSecurityProfiles } = require('../../../engine/build/writer/field-security-steps.js');
-const { settleHaltDebts } = require('../../../engine/build/writer/halt-debts.js');
-const { securityPhase } = require('../../../engine/build/writer/security.js');
-const { sampleDataPhase } = require('../../../engine/build/writer/sample-data.js');
-const { webResourcesPhase } = require('../../../engine/build/writer/web-resources.js');
-const { defaultViewEnrichmentPhase, quickFindPhase, recoverUndeclaredViewsAndCharts, viewsPhase } = require('../../../engine/build/writer/views.js');
-const { chartsPhase } = require('../../../engine/build/writer/charts.js');
-const { formsPhase } = require('../../../engine/build/writer/forms.js');
-const { businessRulesPhase } = require('../../../engine/build/writer/business-rules.js');
-const { businessProcessFlowsPhase } = require('../../../engine/build/writer/business-process-flows.js');
-const { commandsPhase } = require('../../../engine/build/writer/commands.js');
-const { dashboardsPhase } = require('../../../engine/build/writer/dashboards.js');
-const { appShellPhase } = require('../../../engine/build/writer/app-shell.js');
-const { pagesPhase } = require('../../../engine/build/writer/pages.js');
-const { appHeaderNavigationRefreshPhase, appNewLookPhase } = require('../../../engine/build/writer/app-settings.js');
-const { aiFeaturesPhase } = require('../../../engine/build/writer/ai-features.js');
-const { publishPhase } = require('../../../engine/build/writer/publish.js');
-const { configurationPhase, dataModelPhase } = require('../../../engine/build/writer/data-model.js');
+const { hasConfigurationDefinitions } = require('../../contract/configuration-artifacts.js');
+const { provisionFieldSecurityProfiles } = require('./field-security-steps.js');
+const { settleHaltDebts } = require('./halt-debts.js');
+const { securityPhase } = require('./security.js');
+const { sampleDataPhase } = require('./sample-data.js');
+const { webResourcesPhase } = require('./web-resources.js');
+const { defaultViewEnrichmentPhase, quickFindPhase, recoverUndeclaredViewsAndCharts, viewsPhase } = require('./views.js');
+const { chartsPhase } = require('./charts.js');
+const { formsPhase } = require('./forms.js');
+const { businessRulesPhase } = require('./business-rules.js');
+const { businessProcessFlowsPhase } = require('./business-process-flows.js');
+const { commandsPhase } = require('./commands.js');
+const { dashboardsPhase } = require('./dashboards.js');
+const { appShellPhase } = require('./app-shell.js');
+const { pagesPhase } = require('./pages.js');
+const { appHeaderNavigationRefreshPhase, appNewLookPhase } = require('./app-settings.js');
+const { aiFeaturesPhase } = require('./ai-features.js');
+const { publishPhase } = require('./publish.js');
+const { configurationPhase, dataModelPhase } = require('./data-model.js');
 
 // The steps of a build, in the order they run. The table fixes the ORDER and nothing else: every step decides for itself, when it is
 // reached, whether it does anything, by the very test the build always made at that point (`if (has('views'))`, `if (publishInPhase8)`

@@ -2,10 +2,10 @@
 // One attempt's phases: the prologue, the run's shared state, the steps, and what is settled after them.
 // Moved from lib/sdk-build.js unchanged.
 
-const { PHASES } = require('../../../engine/support/stages.js');
-const { bindingReads } = require('../../../engine/features/pages/page-binding-targets.js');
-const { makeRunner, reportPartialPush, checkLocalizedLabelLanguages } = require('../../../engine/features/tables/entity-provision.js');
-const { requirePagesPhaseForEmbeds } = require('../../../engine/features/app/form-page-embeds.js');
+const { PHASES } = require('../../support/stages.js');
+const { bindingReads } = require('../../features/pages/page-binding-targets.js');
+const { makeRunner, reportPartialPush, checkLocalizedLabelLanguages } = require('../../features/tables/entity-provision.js');
+const { requirePagesPhaseForEmbeds } = require('../../features/app/form-page-embeds.js');
 const {
   AI_APP_SETTING,
   resolveAiFlags,
@@ -14,45 +14,45 @@ const {
   featureWantValue,
   sameSettingValue,
   proofBudget,
-} = require('../../../engine/contract/ai-app-settings.js');
-const { resolveAppModuleId, proveAppOverride } = require('../../../engine/features/app/ai-app-settings.js');
-const { noteAppPublishLock } = require('../../../engine/features/app/app-publication-policy.js');
-const { RETRY, refusal } = require('../../../engine/transport/retry-policy.js');
-const { describeWithheld } = require('../../../engine/support/publication-withheld-text.js');
-const { createFeatureSettlement, refusal: featureRefusal } = require('../../../engine/contract/declared-reconcile.js');
-const { createCommandStateRun } = require('../../../engine/features/commands/command-state-run.js');
+} = require('../../contract/ai-app-settings.js');
+const { resolveAppModuleId, proveAppOverride } = require('../../features/app/ai-app-settings.js');
+const { noteAppPublishLock } = require('../../features/app/app-publication-policy.js');
+const { RETRY, refusal } = require('../../transport/retry-policy.js');
+const { describeWithheld } = require('../../support/publication-withheld-text.js');
+const { createFeatureSettlement, refusal: featureRefusal } = require('../../contract/declared-reconcile.js');
+const { createCommandStateRun } = require('../../features/commands/command-state-run.js');
 // The configuration kinds (environment variables, connection references, Custom APIs, duplicate rules) and the solution's version:
 // the helper plans, applies and reads them back; the runtime closes over what only the build has (its create port, BuildHalt and
 // retry policy, the --authorize keys) so this file calls three methods and keeps no configuration state of its own.
-const { usesConfiguration } = require('../../../engine/contract/configuration-artifacts.js');
-const { dashboardKey: declaredDashboardKey } = require('../../../engine/contract/dashboard-reconcile.js');
-const { readSystemFormRootPresence } = require('../../../engine/managed/systemform-published.js');
+const { usesConfiguration } = require('../../contract/configuration-artifacts.js');
+const { dashboardKey: declaredDashboardKey } = require('../../contract/dashboard-reconcile.js');
+const { readSystemFormRootPresence } = require('../../managed/systemform-published.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
-const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { BuildHalt, isDeclaredDashboardOn } = require('../../../engine/build/writer/common.js');
-const { preflightViewLabels } = require('../../../engine/build/writer/view-defs.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
+const { BuildHalt, isDeclaredDashboardOn } = require('./common.js');
+const { preflightViewLabels } = require('./view-defs.js');
 const {
   checkEmbedsPhaseInPlan,
   checkNavigationBeforeWriting,
   checkNavigationInPlan,
   checkPageBindingsBeforeWriting,
   checkPageBindingsInPlan,
-} = require('../../../engine/build/writer/page-checks.js');
-const { commandStateModeOf, commandStateTransportFor, planCommandStatesForDryRun } = require('../../../engine/build/writer/command-states.js');
-const { annotateLivePlan, planFor, previewItemsForPlan } = require('../../../engine/build/writer/plan.js');
+} = require('./page-checks.js');
+const { commandStateModeOf, commandStateTransportFor, planCommandStatesForDryRun } = require('./command-states.js');
+const { annotateLivePlan, planFor, previewItemsForPlan } = require('./plan.js');
 const { BUILD_STEPS, driveBuildSteps } = require('./steps.js');
-const { createCallInputs } = require('../../../engine/build/writer/call-inputs.js');
+const { createCallInputs } = require('./call-inputs.js');
 const { setupFeatureState } = require('./run-feature-state.js');
-const { setupFormRetirement } = require('../../../engine/build/writer/run-form-retirement.js');
-const { setupPublishAndApp } = require('../../../engine/build/writer/run-publish-app.js');
-const { setupNotes } = require('../../../engine/build/writer/run-notes.js');
-const { setupFormGrids } = require('../../../engine/build/writer/run-form-grids.js');
-const { setupFormFields } = require('../../../engine/build/writer/run-form-fields.js');
-const { setupFormTopology } = require('../../../engine/build/writer/run-form-topology.js');
-const { setupFormCells } = require('../../../engine/build/writer/run-form-cells.js');
-const { setupFormReconcile } = require('../../../engine/build/writer/run-form-reconcile.js');
-const { setupArtifacts } = require('../../../engine/build/writer/run-artifacts.js');
+const { setupFormRetirement } = require('./run-form-retirement.js');
+const { setupPublishAndApp } = require('./run-publish-app.js');
+const { setupNotes } = require('./run-notes.js');
+const { setupFormGrids } = require('./run-form-grids.js');
+const { setupFormFields } = require('./run-form-fields.js');
+const { setupFormTopology } = require('./run-form-topology.js');
+const { setupFormCells } = require('./run-form-cells.js');
+const { setupFormReconcile } = require('./run-form-reconcile.js');
+const { setupArtifacts } = require('./run-artifacts.js');
 
 
 async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation, defaults) {
@@ -100,7 +100,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     if (has('app-shell')) {
       const appItem = plan.find((p) => p.key && p.key.kind === 'app');
       const appIsNew = !!appItem && appItem.state === 'create';
-      for (const op of require('../../../engine/features/app/op-diff.js').exactMainFormsRemovals(spec)) {
+      for (const op of require('../../features/app/op-diff.js').exactMainFormsRemovals(spec)) {
         plan.push({
           phase: 'app-shell',
           label: appIsNew
@@ -120,9 +120,9 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     let preview;
     if (opts.previewPush === true && canProbe) {
       // Over the writer's scratch folder and maker SDK ports (on Node the ones lib/push-preview.js hands the same core).
-      const { createPushPreview, previewItemsFromPlan } = require('../../../engine/build/push-preview.js');
+      const { createPushPreview, previewItemsFromPlan } = require('../push-preview.js');
       const { runPushPreview } = createPushPreview({ scratch: run.ports.scratch, loadMakerSdk: run.ports.makerSdk.load });
-      const { findingOf } = require('../../../engine/support/readonly-operations.js');
+      const { findingOf } = require('../../support/readonly-operations.js');
       // A preview failure never fails the dry run: it is reported, and the plan stands. It is reported by its code,
       // HTTP status and fixed words only — a service's or the SDK's own text can quote a record value.
       try {
@@ -535,7 +535,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   // publication is still owed (withheld, failed or unconfirmed: reported above) nothing is read. A dry run applied nothing
   // (no result.created.appTheme), and a spec without a theme never gets here, so neither makes a read.
   if (run.themeAppId && result.created.appTheme && !appPublication.owed().some((entry) => entry.kind === 'app' && String(entry.id).toLowerCase() === String(run.themeAppId).toLowerCase())) {
-    const { verifyAppTheme } = require('../../../engine/features/app/app-theme.js');
+    const { verifyAppTheme } = require('../../features/app/app-theme.js');
     let proof;
     try {
       [proof] = await verifyAppTheme(spec, {
