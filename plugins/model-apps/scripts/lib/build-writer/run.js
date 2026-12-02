@@ -5,7 +5,7 @@
 const { PHASES } = require('../../../engine/support/stages.js');
 const { bindingReads } = require('../../../engine/features/pages/page-binding-targets.js');
 const { makeRunner, reportPartialPush, checkLocalizedLabelLanguages } = require('../entity-provision.js');
-const { requirePagesPhaseForEmbeds } = require('../form-page-embeds.js');
+const { requirePagesPhaseForEmbeds } = require('../../../engine/features/app/form-page-embeds.js');
 const {
   AI_APP_SETTING,
   resolveAiFlags,
@@ -53,7 +53,7 @@ const { setupFormFields } = require('../../../engine/build/writer/run-form-field
 const { setupFormTopology } = require('../../../engine/build/writer/run-form-topology.js');
 const { setupFormCells } = require('../../../engine/build/writer/run-form-cells.js');
 const { setupFormReconcile } = require('../../../engine/build/writer/run-form-reconcile.js');
-const { setupArtifacts } = require('./run-artifacts.js');
+const { setupArtifacts } = require('../../../engine/build/writer/run-artifacts.js');
 
 
 async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation) {

@@ -33,7 +33,7 @@
       "scripts/lib/configuration-create-bindings.js": 1558,
       "scripts/lib/configuration-create-plan.js": 912,
       "scripts/lib/configuration-protected.js": 1869,
-      "scripts/lib/creates-stable-build.js": 664,
+      "scripts/lib/creates-stable-build.js": 612,
       "scripts/lib/dashboard-reconcile.js": 1872,
       "scripts/lib/dataverse-auth.js": 911,
       "scripts/lib/form-layout-reconcile.js": 2279,

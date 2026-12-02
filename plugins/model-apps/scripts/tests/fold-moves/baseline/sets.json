@@ -1040,22 +1040,7 @@
       "vm",
       "zlib"
     ],
-    "scripts/lib/build-writer/pages-create.js": [
-      "fs",
-      "vm",
-      "zlib"
-    ],
     "scripts/lib/build-writer/pages.js": [
-      "async_hooks",
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/build-writer/run-artifacts.js": [
       "async_hooks",
       "child_process",
       "fs",
@@ -1353,9 +1338,6 @@
       "http",
       "https",
       "os"
-    ],
-    "scripts/lib/form-page-embeds.js": [
-      "fs"
     ],
     "scripts/lib/genpage-sdk.js": [
       "async_hooks",
