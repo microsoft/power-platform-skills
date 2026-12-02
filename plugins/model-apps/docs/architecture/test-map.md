@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-519 stamped files; 488 older files carry no stamp yet.
+524 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 99 | 26 | 8 | 9 | 15 | 157 |
+| build | 103 | 26 | 8 | 9 | 16 | 162 |
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 47 | 10 | 3 | 1 | 7 | 68 |
@@ -105,14 +105,18 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/form-page-embeds-bare.test.js`
     - `scripts/tests/old-workspaces.test.js`
     - `scripts/tests/pages-create-bare.test.js`
+    - `scripts/tests/pages-parserless-entry.test.js`
+    - `scripts/tests/pages-phase-bare-v8.test.js`
     - `scripts/tests/pages-reader-boundary.test.js`
     - `scripts/tests/reach-cli-guards.test.js`
+    - `scripts/tests/run-notes-bare-v8.test.js`
     - `scripts/tests/sdk-build-entry.test.js`
     - `scripts/tests/stable-create-ack-facet.test.js`
     - `scripts/tests/stable-create-lane.test.js`
     - `scripts/tests/stable-create-runner.test.js`
     - `scripts/tests/typed-outcomes-home.test.js`
     - `scripts/tests/view-continuation-bare-v8.test.js`
+    - `scripts/tests/writer-defaults-reach.test.js`
     - `scripts/tests/writer-host-ports.test.js`
     - `scripts/tests/writer-invocation-latches.test.js`
     - `scripts/tests/writer-leaf-waits.test.js`
@@ -649,6 +653,7 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
   - `scripts/tests/hold-route-locks.test.js`
   - `scripts/tests/push-consumers-differential.test.js`
   - `scripts/tests/standalone-command-setup.test.js`
+  - `scripts/tests/theme-run-default.test.js`
   - `scripts/tests/token-helper-lifetime.test.js`
   - `scripts/tests/ungated-token-hook.test.js`
   - `scripts/tests/verify-theme-root.test.js`
