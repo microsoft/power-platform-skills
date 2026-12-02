@@ -48,7 +48,6 @@
     "scripts/lib/final-outcome-veto.js",
     "scripts/lib/form-page-embeds.js",
     "scripts/lib/managed-bindings.js",
-    "scripts/lib/managed-feature-contract.js",
     "scripts/lib/managed-scope-publisher.js",
     "scripts/lib/ordinary-view-continuation.js",
     "scripts/lib/output-redaction.js",
