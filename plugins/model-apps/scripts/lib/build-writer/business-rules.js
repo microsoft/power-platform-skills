@@ -3,7 +3,7 @@
 
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../../engine/contract/app-spec.js');
-const { requireSuccessfulPush, errorCodeChain } = require('../entity-provision.js');
+const { requireSuccessfulPush, errorCodeChain } = require('../../../engine/features/tables/entity-provision.js');
 const { mayHaveWritten } = require('../../../engine/support/push-facts.js');
 const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 const { refusal } = require('../../../engine/transport/retry-policy.js');
@@ -12,7 +12,7 @@ const { HTTP_SEND_HISTORY } = require('../../../engine/transport/http-client.js'
 // (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
 const { declaredFeatureOn } = require('../../../engine/contract/declared-features.js');
-const { boundRunner } = require('../dashboard-recovery-workspace.js');
+const { boundRunner } = require('../../../engine/managed/bound-runner.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
@@ -171,7 +171,7 @@ function businessRuleDef(rule) {
 
 // The business-rules phase.
 async function businessRulesPhase(callInputs, attemptState) {
-  const { spec, opts, provision, bound, ports: { url: { parse: parseUrl } } } = callInputs;
+  const { spec, opts, provision, bound, ports: { url: { parse: parseUrl } }, defaults: { workflowSettlement: { settleDeclaredRule } } } = callInputs;
   const { workflow, sol, createdTables, retryFreshRead, owed, runner, result, featureCtx, bindingGroups, ensureInSolution, declaredWorkflowStop, readFresh, holdRemovedWorkflowAttempts } = attemptState;
 
   // 6b. Commands (modern command-bar buttons). One command artifact per entity; a button with a
@@ -278,7 +278,7 @@ async function businessRulesPhase(callInputs, attemptState) {
       return !!root && root.origin === 'created';
     };
     const settleDeclaredRuleOf = async (rule) => {
-      const { settleDeclaredRule, ruleKey } = require('../rule-settlement.js');
+      const { ruleKey } = require('../../../engine/contract/rule-settlement.js');
       const entityLogical = String(rule.entity).toLowerCase();
       const approvalId = `${entityLogical}/${rule.name}`;
       const label = `declared business rule "${rule.name}" on ${entityLogical}`;
@@ -308,7 +308,7 @@ async function businessRulesPhase(callInputs, attemptState) {
         // Every write of the rule is screened by the gate of THIS store (its effect record is what makes the write send-once); on the engine route the workflow port binds it, to the store the owner latched.
         // A build whose client has no gate bound to it — no store (a dry run, no app), or a caller that wired none — stops
         // here, before any request for the rule.
-        if (!store || (workflow ? !require('../workflow-drive.js').workflowPortBound(workflow) : !opts.workflowEffectGate || !opts.workflowEffectGate.boundTo(store))) {
+        if (!store || (workflow ? !require('../../../engine/managed/workflow-port-bind.js').workflowPortBound(workflow) : !opts.workflowEffectGate || !opts.workflowEffectGate.boundTo(store))) {
           throw halt('business-rules', label, 'workflow-state-path-unavailable', {
             cause: refusal(`${label}: the build's client has no workflow effect gate bound to its managed binding store, so the rule's writes cannot be held to their persisted effects; nothing was sent for it`, { code: 'workflow-state-path-unavailable' }),
           });
@@ -393,7 +393,7 @@ async function businessRulesPhase(callInputs, attemptState) {
     // there (verify still checks it), and is retired once a read by its id proves the row gone. Loaded only when the feature is on, so a build with no declared
     // rule does not load the rule helper (tests/creates-port.test.js).
     const ruleHold = declaredFeatureOn('rules')
-      ? await holdRemovedWorkflowAttempts('rule', new Set((spec.businessRules || []).filter(isDeclaredRuleOn).map((r) => require('../rule-settlement.js').ruleKey(r))), {
+      ? await holdRemovedWorkflowAttempts('rule', new Set((spec.businessRules || []).filter(isDeclaredRuleOn).map((r) => require('../../../engine/contract/rule-settlement.js').ruleKey(r))), {
         phase: 'business-rules', noun: 'business rule', short: 'rule', entries: 'businessRules[]',
       })
       : { heldName: () => undefined, heldRow: () => undefined };

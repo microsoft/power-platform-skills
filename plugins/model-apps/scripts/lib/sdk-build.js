@@ -45,9 +45,16 @@ const { openBuildBindingGroups, protectedConfigurationInPlay } = require('./buil
 const { resolveRoleGrantTarget, roleGrantLabel } = require('../../engine/build/writer/security.js');
 const { annotateLivePlan, planFor, previewItemsForPlan, previewTargetOf } = require('../../engine/build/writer/plan.js');
 const { businessRuleDef } = require('./build-writer/business-rules.js');
+// Required for their place in the load order only: the library bindings of the managed settlements a feature part required at its top
+// while it was a library module, each just after the part that loaded it first (the forms part's in lib/build-writer/steps.js). A binding
+// makes its settlement over the process's one managed feature contract when it loads, so the command still makes each here, as the
+// writer loads, before any request; the parts are handed them (nodeWriterDefaults below).
+require('./dashboard-recovery-workspace.js');
 const { applyBpfStages, inspectBpfStages } = require('./build-writer/business-process-flows.js');
 const { COMMAND_DEFAULT_PARAMETERS, commandDef } = require('../../engine/build/writer/commands.js');
 const { dashboardComponent, dashboardTileOpts } = require('./build-writer/dashboards.js');
+require('./dashboard-plain-publication.js');
+require('./dashboard-reconcile.js');
 const { BUILD_STEPS, driveBuildSteps } = require('./build-writer/steps.js');
 const { createCallInputs } = require('../../engine/build/writer/call-inputs.js');
 const { runSdkBuild } = require('./build-writer/entry.js');

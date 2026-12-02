@@ -17,12 +17,10 @@ const { webResourcesPhase } = require('../../../engine/build/writer/web-resource
 const { defaultViewEnrichmentPhase, quickFindPhase, recoverUndeclaredViewsAndCharts, viewsPhase } = require('../../../engine/build/writer/views.js');
 const { chartsPhase } = require('../../../engine/build/writer/charts.js');
 const { formsPhase } = require('../../../engine/build/writer/forms.js');
-// Required for their place in the load order only (as genpage-sdk.js below): the library bindings of the managed settlements a
-// feature part required while it was a library module, each just after that part. A binding makes its settlement over the process's
-// one managed feature contract when it loads, so the command still makes it here, as the part loads, before any request; the part is
-// handed it (lib/sdk-build.js nodeWriterDefaults). When this file moves to the engine, these lines move to lib/sdk-build.js.
+// Required for its place in the load order only (as genpage-sdk.js below): the library binding of the declared form's reconcile, which
+// the forms part loaded while it was a library module (lib/sdk-build.js, where the other settlement bindings are loaded, says why). When
+// this file moves to the engine, this line moves to lib/sdk-build.js.
 require('../form-layout-reconcile.js');
-require('../dashboard-recovery-workspace.js');
 const { businessRulesPhase } = require('./business-rules.js');
 const { businessProcessFlowsPhase } = require('./business-process-flows.js');
 const { commandsPhase } = require('../../../engine/build/writer/commands.js');

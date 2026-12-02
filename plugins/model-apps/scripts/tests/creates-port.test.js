@@ -376,7 +376,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // The business-rule helper is required only inside the rules phase's declared branches (its dispatch and the sweep of a stored
   // attempt whose declaration was removed, both behind the flag) and by the spec gate for a declared rule.
   // And the facade's forwarder (sdk-build.js nodeWriterDefaults workflowSettlement), which a part calls only for a declared rule.
-  assert.equal(engine.match(/require\('\.\.?\/rule-settlement\.js'\)/g).length, 3);
+  assert.equal(engine.match(/require\('\.\.?\/rule-settlement\.js'\)/g).length, 1);
   // The spec gate's rule validation is the pure contract half (engine/contract/rule-settlement.js), which loads no runtime module.
   assert.equal(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'contract', 'app-spec.js'), 'utf8').match(/require\('\.\/rule-settlement\.js'\)/g).length, 1);
   // The process-flow helper likewise: the dispatch and the sweep in the engine, and the spec gate for a declared flow.
