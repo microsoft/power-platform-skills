@@ -8,7 +8,7 @@ const { resolveMainForms } = require('../../../engine/managed/app-components.js'
 const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
 const { approvalKey } = require('../../../engine/contract/declared-reconcile.js');
 const { declaredViewKey, planViewReconcile, applyViewReconcile } = require('../../../engine/managed/view-reconcile.js');
-const { attemptProvenUnsent } = require('../managed-bindings.js');
+const { attemptProvenUnsent } = require('../../../engine/managed/binding-facts.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
@@ -115,8 +115,8 @@ function setupArtifacts(run) {
     applyMainFormOrder,
     createInPlace,
   } = run;
-  // An ordinary view create an earlier run stopped with its outcome unknown is sent again at its own id, never minted afresh (lib/ordinary-view-continuation.js). Made on an ordinary view's first lookup, so a build with none loads, reads and writes nothing more; the language is read by a proof alone.
-  let views = null; const viewCreates = { resolve: (...a) => (views = views || require('../push-outcome.js').viewCreatesIn({ dir: run.ports.leases.workspaceOf(opts), env: opts.env, app: appUniqueName(spec), solution: sol.uniqueName, sdk: provision, prove: (job) => require('../ordinary-view-proof.js').proveViewCreate({ ...job, language: opts.preResolvedLanguageCode || opts.languageCode || undefined }) }, (scope) => require('../ordinary-view-continuation.js').forBuild(scope))).resolve(...a), kept: (d) => views && views.kept(d), drafted: (d, made) => (views ? views.drafted(d, made) : made), push: (d, send, what) => (views ? views.push(d, send, what) : send()), lost: (d, error, what) => (views ? views.lost(d, error, what) : require('../push-outcome.js').unansweredCreateHalt(error, what) || error) };
+  // An ordinary view create an earlier run stopped with its outcome unknown is sent again at its own id, never minted afresh (engine/features/views/ordinary-view-continuation.js, its records the writer's stores.viewContinuations; the proof's SDK the writer's makerSdk). Made on an ordinary view's first lookup, so a build with none loads, reads and writes nothing more; the language is read by a proof alone.
+  let views = null; const viewCreates = { resolve: (...a) => (views = views || require('../../../engine/managed/push-outcome.js').createPushOutcomeReaders({ url: run.ports.url }).viewCreatesIn({ dir: run.ports.leases.workspaceOf(opts), env: opts.env, app: appUniqueName(spec), solution: sol.uniqueName, sdk: provision, prove: (job) => require('../../../engine/features/views/ordinary-view-proof.js').proveViewCreate({ ...job, language: opts.preResolvedLanguageCode || opts.languageCode || undefined, makerSdk: run.ports.makerSdk }) }, (scope) => require('../../../engine/features/views/ordinary-view-continuation.js').createViewContinuations(run.ports).forBuild(scope))).resolve(...a), kept: (d) => views && views.kept(d), drafted: (d, made) => (views ? views.drafted(d, made) : made), push: (d, send, what) => (views ? views.push(d, send, what) : send()), lost: (d, error, what) => (views ? views.lost(d, error, what) : require('../../../engine/managed/push-outcome.js').createPushOutcomeReaders({ url: run.ports.url }).unansweredCreateHalt(error, what) || error) };
   const buildArtifact = (type, def, meta) => runner.run(`${type}s`, `${type} "${def.name}"`, async () => {
     // Update-in-place: editing a deployed spec must land, so a form is reconciled (fields +
     // sub-grids) and a view has its columns reconciled, instead of the artifact being reused
