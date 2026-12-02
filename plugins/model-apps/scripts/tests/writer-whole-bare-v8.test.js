@@ -1,22 +1,33 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // The whole writer in a bare V8 context (engine/tests/helpers/bare-vm.js: no Node built-in, no require outside engine/) does what it
-// does under Node. The sealed engine entry (engine/build/entry-pair.js over engine/build/writer/entry.js) runs a full declared spec —
-// tables, columns, relationships, views, forms with a declared layout, a business rule, a process flow, a dashboard, the app with a
-// theme, its sitemap, a command, a page and a security role — against memory writer ports, a fake service and the REAL engine defaults
-// (the run settlements, the command-state observer, the provisioning, the theme run, the pass-through creates), each made inside the
-// realm the run happens in. The service's calls in order (method and arguments), the result, the warnings and what the host halves
-// were asked are compared as JSON text, since values cross realms.
+// does under Node. The sealed engine entry (engine/build/entry-pair.js over engine/build/writer/entry.js) runs a full spec — tables,
+// columns, relationships, views, forms with a declared layout, a business rule, a process flow, a keyed dashboard, the app with a
+// theme, its sitemap, a command, a command state, a page and a security role, made at stable create identities — against memory
+// writer ports, a fake service and the REAL defaults (the run settlements, the command-state observer, the provisioning, the theme
+// run, the pass-through creates made inside the realm the run happens in; the dashboard settlement, the stable creates and the
+// configuration guard as the Node host hands them). The service's calls in order — every SDK method, every `sdk.dataverse.*` call
+// and every request of the command rows' client, with their arguments; bytes by the digest of their content — the result, the
+// warnings and what the host halves were asked are compared as JSON text, since values cross realms.
 //
-// What crosses in from the host is host-made on purpose: the memory ports, the fake service, the plain configuration lease and the
-// Node host halves that have no memory supplier yet (the publication barrier, the configuration and view-recovery defaults, the
-// stable creates, the page backend) — and a recording double for the dashboard settlement, whose create journal and recovery
-// workspace are host halves too. The realm's guarantee is that the engine's own code reaches no Node global: the mutant case plants
-// a `process` read in one writer phase and the comparison must then fail.
+// The declared settlements run in their own cases: a declared form, a declared rule, a declared process flow and the configuration
+// kinds. Each one's settlement is reached and does the same in both realms up to the host half it stops at (the managed lifecycle's
+// store, the create completion only that lifecycle's creation port gives, or the configuration create context: what a host composes,
+// listed in the unit's report under "Not on bare V8 yet"). An apply that runs only the solution step builds without the view recovery
+// and the configuration runtime, which it never calls (engine/build/writer/when-used.js), in both realms alike.
+//
+// What crosses in from the host is host-made on purpose: the memory ports, the fake service, the command rows' client, the plain
+// configuration lease and the Node host halves that have no memory supplier yet (the publication barrier, the configuration and
+// view-recovery defaults, the stable creates, the dashboard settlement, the page backend). The realm's guarantee is that the engine's
+// own code reaches no Node global: the mutant case plants a `process` read in one writer phase and the comparison must then fail.
+// No path of the real disk but this file's own temp folder is named: the Node configuration guard reads the workspace folder it is
+// handed.
 //
 // Two values must be realm-native, as on a host that is not Node: the spec (the theme validation checks the identity of what it
 // reads) and a file's bytes (the pages part refuses bytes that are not its realm's Uint8Array).
+require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -25,8 +36,13 @@ const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
 const lease = require('./helpers/plain-configuration-lease.js');
+const { commandStateSendOnce } = require('./helpers/command-state-node-transport.js');
+const { createCommandStateOrg, commandRow, APP_ID } = require('./helpers/command-state-org.js');
+const { T, MD, ROW, API, HIDE } = require('./helpers/command-state-build-harness.js');
 const { redactOutput } = require('../lib/output-redaction.js');
+const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { nodeWriterDefaults: host } = require('../lib/sdk-build.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -46,37 +62,49 @@ const THEME_RESOURCE = id('d2');
 const THEME_SETTING = id('d3');
 const SOLUTION_ID = id('5a1');
 const SITEMAP_ID = id('5e0');
+const DASHBOARD_ID = id('da5');
+const DASHBOARD = 'Support overview';
+// The defaults whose members a case counts: each member, called, notes `<group>.<member>` before it forwards to the real one.
+const COUNTED = ['managedContract', 'formSettlement', 'workflowSettlement', 'dashboardSettlement', 'stableCreates', 'configuration'];
 
 const nodeEngine = () => Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(path.join(ROOT, 'engine', rel))]));
 
-// The dashboard settlement's plain publication, as a recording double: its real create journal and recovery workspace are host halves
-// with no memory supplier yet. It claims nothing, recovers nothing and creates through the push it is handed, so the part's own
-// requests still reach the service. The declared-dashboard members are not reached by this spec.
-function dashboardDouble(events) {
-  const note = (name, args) => events.push([`dashboardSettlement.${name}`, args.length]);
-  const unused = (name) => () => { throw new Error(`the dashboard settlement double has no ${name}`); };
-  return Object.freeze({
-    openPlainDashboardPublication: (...open) => {
-      note('openPlainDashboardPublication', open);
-      return Object.freeze({
-        recover: async (...a) => { note('recover', a); },
-        outcomeFor: (...a) => { note('outcomeFor', a); return null; },
-        claimed: () => false,
-        older: () => false,
-        create: async (dash, made, push) => { note('create', [dash, made]); await push(); return made; },
-        leftover: (...a) => { note('leftover', a); return []; },
-      });
+// An argument list as JSON text: a function as `ƒ`, bytes of any realm (ArrayBuffer.isView reads a foreign view too) as the digest of
+// their content, so two calls that send different bytes of one length differ.
+const argText = (args) => JSON.stringify(args, (_, x) => {
+  if (typeof x === 'function') return 'ƒ';
+  if (ArrayBuffer.isView(x)) return `sha256:${crypto.createHash('sha256').update(new Uint8Array(x.buffer, x.byteOffset, x.byteLength)).digest('hex')}`;
+  return x;
+});
+
+// Every function reached through `target`, at any depth (`sdk.dataverse.get` as well as `sdk.createTable`), notes its path and its
+// arguments in `calls` before it runs. A nested object is wrapped once, so a part that keeps `sdk.dataverse` sees one object.
+function recording(target, calls, prefix = '') {
+  const wrapped = new Map();
+  return new Proxy(target, {
+    get(t, key) {
+      const value = Reflect.get(t, key);
+      const name = `${prefix}${String(key)}`;
+      if (typeof value === 'function') {
+        return (...args) => {
+          calls.push([name, argText(args)]);
+          return value.apply(t, args);
+        };
+      }
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        if (!wrapped.has(key)) wrapped.set(key, recording(value, calls, `${name}.`));
+        return wrapped.get(key);
+      }
+      return value;
     },
-    withDashboardWorkspaceScope: unused('withDashboardWorkspaceScope'),
-    boundCoordinator: unused('boundCoordinator'),
-    settleDeclaredDashboard: unused('settleDeclaredDashboard'),
-    publishDeclaredDashboard: unused('publishDeclaredDashboard'),
   });
 }
 
-// The fake service: the shared simple mock with GUID ids, plus what the app, sitemap, page, role and theme paths read back. The theme
-// is stored as a draft by setAppTheme and goes live when the app is published, as the service does.
-function fakeService() {
+// The fake service: the shared simple mock with GUID ids, plus what the app, sitemap, page, role and theme paths read back, and a
+// dashboard of the spec's name that is already there (so the real dashboard settlement reuses it: its create journal is a host half
+// that refuses a create through this ungated service). The theme is stored as a draft by setAppTheme and goes live when the app is
+// published, as the service does.
+function fakeService(calls) {
   const { sdk: base } = makeSimpleMockSdk({ guids: true });
   const apps = [];
   const members = [];
@@ -85,6 +113,7 @@ function fakeService() {
   const service = {
     ...base,
     associateRecords: async () => undefined,
+    resolveArtifact: async (kind, identity) => (kind === 'dashboard' ? [{ id: DASHBOARD_ID, name: DASHBOARD }] : base.resolveArtifact(kind, identity)),
     getSolution: async (name) => ({ solutionId: SOLUTION_ID, uniqueName: name }),
     addSolutionComponent: async (o) => { if (o.componentType === 61 || o.componentType === 10900) members.push({ objectid: o.componentId, componenttype: o.componentType }); },
     publishArtifact: async (type, artifactId) => {
@@ -106,6 +135,8 @@ function fakeService() {
       return [];
     },
     dataverse: {
+      apiUrl: (p) => `${API}${p}`,
+      post: async () => ({ status: 204, headers: {}, body: null }),
       get: withPageType(async (url) => {
         if (url.startsWith('/appmodules/')) return ok(apps.map((appId) => ({ appmoduleid: appId, appmoduleidunique: appId, uniquename: 'new_supportdesk', componentstate: 0 })));
         if (url.startsWith("/EntityDefinitions(LogicalName='appsetting')/Keys")) return ok([{ LogicalName: 'k', EntityKeyIndexStatus: 'Active', KeyAttributes: ['componentstate', 'overwritetime', 'parentappmoduleid', 'settingdefinitionid'] }]);
@@ -120,33 +151,42 @@ function fakeService() {
       }),
     },
   };
-  const calls = [];
-  const sdk = new Proxy(service, {
-    get(target, key) {
-      const value = Reflect.get(target, key);
-      if (typeof value !== 'function') return value;
-      return (...args) => {
-        calls.push([String(key), JSON.stringify(args, (_, x) => (typeof x === 'function' ? 'ƒ' : x))]);
-        return value.apply(target, args);
-      };
-    },
-  });
-  return { sdk, calls };
+  return recording(service, calls);
+}
+
+// The counted defaults: each member of a COUNTED group, and the view recovery, notes its call in `events` and forwards to the real one.
+function counted(defaults, events) {
+  const out = { ...defaults };
+  for (const group of COUNTED) {
+    const real = defaults[group];
+    out[group] = Object.freeze(Object.fromEntries(Object.keys(real).map((member) => [member, (...args) => {
+      events.push(['reach', `${group}.${member}`]);
+      return real[member](...args);
+    }])));
+  }
+  out.viewRecovery = () => { events.push(['reach', 'viewRecovery']); return defaults.viewRecovery(); };
+  return out;
 }
 
 // One run of the sealed engine entry. `engine` is the entries' exports in the realm under test; `Bytes` is that realm's Uint8Array.
-async function run(engine, spec, Bytes) {
+// `declared` adds what a declared rule or flow and a declared form ask of the lease: its workflow port, bound (engine/managed/
+// workflow-port-bind.js), and a managed runner — a double of the host's managed lifecycle (engine/build/managed-lifecycle.js, composed
+// by scripts/host/build-root-leases.js) that runs the attempt on the realm's own contract, with none of that lifecycle's store. `omit`
+// names defaults the host leaves out (`group` or `group.member`); `phases` limits an apply to those.
+async function run(engine, spec, Bytes, { declared = false, omit = [], phases, approvals } = {}) {
   const memory = createMemoryWriterPorts();
   const ports = Object.freeze({
     ...memory.ports,
     files: Object.freeze({ ...memory.ports.files, readBytes: (p) => { const read = memory.ports.files.readBytes(p); const out = new Bytes(read.length); out.set(read); return out; } }),
   });
-  const { sdk, calls } = fakeService();
+  const calls = [];
+  const sdk = fakeService(calls);
   const events = [];
-  const { managedContract, formSettlement, workflowSettlement } = engine.settle.createRunSettlements({
+  const settlements = engine.settle.createRunSettlements({
     clock: memory.ports.clock, entropy: memory.ports.entropy, url: memory.ports.url, hash: memory.ports.hash, redact: redactOutput,
   });
-  const defaults = Object.freeze({
+  const { managedContract, formSettlement, workflowSettlement } = settlements;
+  const all = counted({
     publicationBarrier: host.publicationBarrier,
     commandStateObserver: engine.observer.createCommandStatePublicationObserver,
     managedContract,
@@ -158,8 +198,14 @@ async function run(engine, spec, Bytes) {
     stableCreates: host.stableCreates,
     themeRun: host.themeRun,
     genpageSdk: host.genpageSdk,
-    dashboardSettlement: dashboardDouble(events),
-  });
+    dashboardSettlement: host.dashboardSettlement,
+  }, events);
+  for (const name of omit) {
+    const [group, member] = name.split('.');
+    if (member) all[group] = Object.freeze(Object.fromEntries(Object.entries(all[group]).filter(([k]) => k !== member)));
+    else delete all[group];
+  }
+  const defaults = Object.freeze(all);
   const themeRun = engine.theme.createAppThemeRun(Object.freeze({
     guarded: () => true,
     open: (client, descriptor, work) => {
@@ -172,30 +218,64 @@ async function run(engine, spec, Bytes) {
   const ops = Object.freeze({
     configuration: lease.configuration,
     theme: Object.freeze({ open: (base) => { events.push(['theme.open', base]); return themeRun; } }),
+    ...(declared ? { workflow: Object.freeze({ bindStore: () => { events.push(['workflow.bindStore']); return true; } }) } : {}),
   });
-  const sealed = pair.seal(ops, { state: () => 'ready', sdk, provisionSdk: sdk, creates, bound: { configurationView: lease.configurationView } });
+  const runners = (base) => (args) => {
+    events.push(['runner', base]);
+    return settlements.made().contract.runManagedFeature(args);
+  };
+  const bound = { configurationView: lease.configurationView, ...(declared ? { runners } : {}) };
+  // The command rows, read and written through the plugin's own HTTP client over an in-memory org (helpers/command-state-org.js), handed
+  // as the lease's client is (scripts/host/engine-build-deps.js); each of its requests is a call of the service's too.
+  const org = createCommandStateOrg({ writable: true, apps: [{ appmoduleid: APP_ID, uniquename: 'new_supportdesk' }], tables: { [T]: { metadataId: MD } }, rows: [commandRow(ROW, T, MD)] });
+  const request = (req) => { calls.push(['command-rows', argText([req.method, req.url, req.body === undefined ? null : req.body])]); return org.request(req); };
+  const commandStateClient = createAzHttpClient(ENV, { getToken: () => 'test-token', request, sleep: async () => {}, sendOnce: commandStateSendOnce });
+  const sealed = pair.seal(ops, { state: () => 'ready', sdk, provisionSdk: sdk, creates, bound });
   memory.state.ports.files.mkdirp('/memory/app');
   memory.state.ports.files.writeAtomic('/memory/app/overview.tsx', 'export default function Overview() { return null; }\n');
+  const workspaceDir = makeTempDir('writer-whole-');
   const warn = [];
   let result;
+  let approvalDisplay;
   try {
-    result = await pair.run(spec, { apply: true, env: ENV, workspaceDir: '/memory/ws', appDir: '/memory/app', genpage: fakeGenpage(), warn: (m) => warn.push(String(m)) }, sealed);
+    result = await pair.run(spec, { apply: true, publish: true, env: ENV, workspaceDir, appDir: '/memory/app', genpage: fakeGenpage(), commandStateClient, warn: (m) => warn.push(String(m)), ...(phases ? { phases } : {}), ...(approvals ? { commandStateApprovals: approvals } : {}) }, sealed);
   } catch (error) {
     // Stacks differ between realms; the name and message are the answer.
     result = { thrown: `${error && error.name}: ${error && error.message}` };
+    approvalDisplay = error && error.approvalDisplay;
   }
-  return { result, calls, events, warn, text: JSON.stringify([result, calls, warn, events]) };
+  const reached = [...new Set(events.filter(([what]) => what === 'reach').map(([, member]) => member))];
+  // The workspace folder is a fresh temp folder per run: its name is not part of the answer. Nor is a configuration create unit's id: the
+  // Node configuration runtime (a host half handed across) mints it from the process's own entropy.
+  const text = JSON.stringify([result, calls, warn, events]).split(JSON.stringify(workspaceDir).slice(1, -1)).join('<ws>')
+    .replace(/\(unit [0-9a-f-]{36},/g, '(unit <unit>,');
+  return { result, calls, events, warn, reached, text, approvalDisplay };
+}
+
+// The command state's approvals, as a maker passes back what the build printed: the first build halts command-state-approval-required
+// before it writes anything and carries the exact --authorize tokens on the halt (command-state-run.js withApprovalDisplay); the row's
+// token, and the table publish's.
+async function approvalsFor(spec, extra) {
+  const { approvalDisplay } = await run(nodeEngine(), spec, Uint8Array, extra);
+  const tokens = [...String(approvalDisplay).matchAll(/--authorize ((?:overwrite|publish):\S+)/g)].map((m) => m[1]);
+  assert.equal(tokens.length, 2, String(approvalDisplay));
+  return { rows: new Set(tokens.filter((t) => t.startsWith('overwrite:'))), tables: new Set(tokens.filter((t) => t.startsWith('publish:'))) };
 }
 
 function fullSpec() {
   const spec = JSON.parse(fs.readFileSync(path.join(ROOT, 'samples', 'app-spec.support-desk.json'), 'utf8'));
   // The sample-data stage is not wired to the engine's data operations yet.
   delete spec.sampleData;
+  spec.minimumPluginVersion = '2.24.0';
+  spec.app.uniqueName = 'new_supportdesk';
+  spec.createIdentity = 'stable-v1';
   spec.forms[2] = { entity: 'new_comment', type: 'main', name: 'Comment', layout: 'explicit', tabs: [{ label: 'General', sections: [{ label: 'Body', fields: ['new_body', 'new_author'] }] }] };
   spec.businessRules = [{ entity: 'new_ticket', name: 'Hide notes', conditions: [{ field: 'new_status', operator: 'ContainsData', dataType: 'OptionSet' }], actions: [{ type: 'SetVisibility', field: 'new_description', visible: false }] }];
   spec.businessProcessFlows = [{ name: 'Ticket flow', entity: 'new_ticket', status: 'Active', stages: [{ name: 'Triage', steps: [{ name: 'Due', field: 'new_duedate' }] }] }];
-  spec.dashboards = [{ name: 'Support overview', tiles: [{ type: 'chart', chart: 'Tickets by Priority', view: 'Active Tickets' }] }];
-  spec.commands = [{ entity: 'new_ticket', label: 'Escalate' }];
+  spec.dashboards = [{ key: 'overview', name: DASHBOARD, tiles: [{ type: 'chart', chart: 'Tickets by Priority', view: 'Active Tickets' }] }];
+  // A new command bar on a table other than the command state's: a build does not create one where it edits an existing button.
+  spec.commands = [{ entity: 'new_comment', label: 'Escalate' }];
+  spec.commandStates = [HIDE];
   spec.personas = [{ persona: 'Agent', jobs: [{ name: 'Work tickets', privileges: [{ entity: 'new_ticket', access: ['read', 'write'], scope: 'user' }] }] }];
   spec.pages = [{ key: 'overview', name: 'Overview', source: { kind: 'tsx', codeFile: 'overview.tsx' } }];
   spec.appShell.areas[0].groups[0].subAreas.push({ page: 'overview', title: 'Overview' });
@@ -203,33 +283,75 @@ function fullSpec() {
   return spec;
 }
 
-async function bareRun(spec, options) {
+async function bareRun(spec, options, extra) {
   const bare = loadBare(ENTRIES, options);
   const realmSpec = vm.runInContext(`JSON.parse(${JSON.stringify(JSON.stringify(spec))})`, bare.context);
-  return run(bare.exports, realmSpec, vm.runInContext('Uint8Array', bare.context));
+  // The approvals are the realm's own Sets, as the spec is: a host reads them with its own Set.
+  const approvals = extra && extra.approvals
+    ? vm.runInContext('(rows, tables) => ({ rows: new Set(rows), tables: new Set(tables) })', bare.context)([...extra.approvals.rows], [...extra.approvals.tables])
+    : undefined;
+  return run(bare.exports, realmSpec, vm.runInContext('Uint8Array', bare.context), { ...extra, ...(approvals ? { approvals } : {}) });
 }
 
-test('the whole writer builds a full declared spec on Node and in a bare V8 context with the same requests and result', async () => {
+test('the whole writer builds a full spec on Node and in a bare V8 context with the same requests and result', async () => {
   const spec = fullSpec();
-  const onNode = await run(nodeEngine(), spec, Uint8Array);
+  const extra = { approvals: await approvalsFor(spec) };
+  const onNode = await run(nodeEngine(), spec, Uint8Array, extra);
   assert.equal(onNode.result.ok, true, JSON.stringify(onNode.result).slice(0, 800));
   const sent = new Set(onNode.calls.map(([method]) => method));
-  for (const method of ['createSolution', 'createTable', 'createColumn', 'createRelationship', 'createArtifact', 'pushArtifact', 'addElement', 'setFormSecurityRoles', 'createWebResource', 'setAppTheme', 'publishArtifact', 'createPersonaRole']) {
+  for (const method of ['createSolution', 'createTable', 'createColumn', 'createRelationship', 'createArtifact', 'pushArtifact', 'addElement', 'setFormSecurityRoles', 'createWebResource', 'setAppTheme', 'publishArtifact', 'createPersonaRole', 'resolveArtifact', 'dataverse.get', 'command-rows']) {
     assert.ok(sent.has(method), `the full spec sends ${method}`);
   }
   assert.ok(onNode.result.created.pages.overview, 'the page was created');
-  assert.ok(onNode.events.some(([what]) => what === 'dashboardSettlement.create'), 'the dashboard was created through its settlement');
-  const inBare = await bareRun(spec);
+  for (const member of ['configuration.assertCreatesClear', 'configuration.sweepPendingConfiguration', 'stableCreates.createStableCreates', 'managedContract.createManagedTablePublisher', 'dashboardSettlement.openPlainDashboardPublication']) {
+    assert.ok(onNode.reached.includes(member), `the run reached ${member}: ${onNode.reached}`);
+  }
+  const inBare = await bareRun(spec, undefined, extra);
+  assert.equal(inBare.text, onNode.text);
+});
+
+// Each declared settlement is reached and answers alike in both realms. Where it stops is a host half: the managed lifecycle's store (a
+// declared rule or flow), the create completion only that lifecycle's creation port gives (a declared form), the configuration create
+// context (the configuration kinds).
+const DECLARED = {
+  'a declared form': { reach: 'formSettlement.reconcileDeclaredForm', declare: (s) => { s.forms[2].reconcile = 'declared'; }, stop: /declared form "new_comment\/main\/comment": create-completion-required/ },
+  'a declared business rule': { reach: 'workflowSettlement.settleDeclaredRule', declare: (s) => { s.businessRules[0].reconcile = 'declared'; }, stop: /declared business rule "Hide notes" on new_ticket: managed-not-settled — runManagedFeature needs the managed binding store/ },
+  'a declared process flow': { reach: 'workflowSettlement.settleDeclaredBpf', declare: (s) => { s.businessProcessFlows[0].reconcile = 'declared'; }, stop: /declared business process flow "Ticket flow" on new_ticket: managed-not-settled — runManagedFeature needs the managed binding store/ },
+  'the configuration kinds': { reach: 'configuration.createConfigurationRuntime', declare: (s) => { s.environmentVariables = [{ schemaName: 'new_ApiBase', type: 'string', name: 'API base', defaultValue: 'https://api.contoso.com' }]; }, stop: /environmentVariable new_ApiBase \(configuration-create-pending\)/ },
+};
+for (const [name, { reach, declare, stop }] of Object.entries(DECLARED)) {
+  test(`${name}: its settlement runs inside the realm as on Node, up to the host half it needs`, async () => {
+    const spec = fullSpec();
+    declare(spec);
+    const extra = { declared: true, approvals: await approvalsFor(spec, { declared: true }) };
+    const onNode = await run(nodeEngine(), spec, Uint8Array, extra);
+    assert.ok(onNode.reached.includes(reach), `the run reached ${reach}: ${onNode.reached}`);
+    assert.match(String(onNode.result.thrown), stop);
+    const inBare = await bareRun(spec, undefined, extra);
+    assert.equal(inBare.text, onNode.text);
+  });
+}
+
+test('an apply of the solution step alone builds without the view recovery and the configuration runtime, in both realms alike', async () => {
+  const spec = fullSpec();
+  // Command states are applied only by a full build.
+  delete spec.commandStates;
+  const extra = { omit: ['viewRecovery', 'configuration.createConfigurationRuntime', 'configuration.protectedConfigurationFor'], phases: ['solution'] };
+  const onNode = await run(nodeEngine(), spec, Uint8Array, extra);
+  assert.equal(onNode.result.ok, true, JSON.stringify(onNode.result).slice(0, 800));
+  assert.deepEqual(onNode.calls.map(([method]) => method).filter((m) => /^create/.test(m)), ['createSolution']);
+  const inBare = await bareRun(spec, undefined, extra);
   assert.equal(inBare.text, onNode.text);
 });
 
 test('the proof fails when a writer phase reaches a Node global', async () => {
   const spec = fullSpec();
-  const onNode = await run(nodeEngine(), spec, Uint8Array);
+  const extra = { approvals: await approvalsFor(spec) };
+  const onNode = await run(nodeEngine(), spec, Uint8Array, extra);
   const phase = path.join(ROOT, 'engine', 'build', 'writer', 'commands.js');
   const anchor = 'async function commandsPhase(callInputs, attemptState) {';
   assert.ok(fs.readFileSync(phase, 'utf8').includes(anchor), 'the mutant anchor is still in the commands phase');
-  const mutant = await bareRun(spec, { transform: (abs, source) => (abs === phase ? source.replace(anchor, `${anchor} void process.pid;`) : source) });
+  const mutant = await bareRun(spec, { transform: (abs, source) => (abs === phase ? source.replace(anchor, `${anchor} void process.pid;`) : source) }, extra);
   assert.notEqual(mutant.text, onNode.text);
   assert.match(JSON.stringify(mutant.result), /process is not defined/);
 });
