@@ -16,7 +16,9 @@
 //
 // A plan's request is read through the environment port, by reference, and is not in the input: a plan of named rows can name 50,000 of
 // them, and the engine copies its input once (the host's encoder) and keeps a snapshot of it, so a request in the input would be two
-// more copies of every row. The runner reads it in place; the host must keep it unchanged until the operation settles.
+// more copies of every row. The runner reads it in place; the host must keep it unchanged until the operation settles. It is read once,
+// when the plan starts, and the runner lets go of it once the SDK has read it, so a host that also lets go (the command line's does)
+// frees the rows while the plan is digested, written and rendered for review.
 //
 // A refusal of the runner's own (DATA_FIX_*) is thrown, as the runner throws it: under the command line's full diagnostics it rides the
 // envelope's OPERATION_FAILED as its cause, so the command line prints it exactly as it did before there was an operation.

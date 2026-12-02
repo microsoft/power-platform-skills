@@ -137,18 +137,31 @@ function planSummary(plan) {
 
 // The maker's review: every row's before and after, in a private file. Values are rendered as JSON so an empty string,
 // null and a number stay distinguishable.
+//
+// The rows' lines are joined a block at a time, not all at once: a plan can hold 50,000 rows, and every line of the text, held as its own
+// string of parts until one join, took about twice the finished text's memory on top of it. This was the plan's largest moment, and a
+// plan made through the engine has the engine's code in memory as well. Joining each block's lines with '\n' and then the blocks with
+// '\n' gives the same text as joining every line.
+const REVIEW_BLOCK_ROWS = 500;
 function reviewText(plan, title) {
-  const lines = [title, `table: ${plan.table.logicalName}`, `rows to write: ${plan.rows.length}`, ''];
-  if (plan.selection.by === 'filter') lines.splice(2, 0, `filter: ${plan.selection.filter} (maxRows ${plan.selection.maxRows}, matched ${plan.selection.matched})`);
-  for (const row of plan.rows) {
-    lines.push(`${row.id}  ${row.name === null ? '(no name)' : JSON.stringify(row.name)}`);
-    for (const column of Object.keys(row.after)) lines.push(`  ${column}: ${JSON.stringify(row.before[column])} -> ${JSON.stringify(row.after[column])}`);
+  const head = [title, `table: ${plan.table.logicalName}`, `rows to write: ${plan.rows.length}`, ''];
+  if (plan.selection.by === 'filter') head.splice(2, 0, `filter: ${plan.selection.filter} (maxRows ${plan.selection.maxRows}, matched ${plan.selection.matched})`);
+  const blocks = [head.join('\n')];
+  for (let start = 0; start < plan.rows.length; start += REVIEW_BLOCK_ROWS) {
+    const lines = [];
+    for (const row of plan.rows.slice(start, start + REVIEW_BLOCK_ROWS)) {
+      lines.push(`${row.id}  ${row.name === null ? '(no name)' : JSON.stringify(row.name)}`);
+      for (const column of Object.keys(row.after)) lines.push(`  ${column}: ${JSON.stringify(row.before[column])} -> ${JSON.stringify(row.after[column])}`);
+    }
+    blocks.push(lines.join('\n'));
   }
+  const tail = [];
   for (const [label, list] of [['unchanged', plan.unchanged], ['missing', plan.missing], ['staleSinceRead', plan.staleSinceRead]]) {
-    if (list.length) lines.push('', `${label}: ${list.join(', ')}`);
+    if (list.length) tail.push('', `${label}: ${list.join(', ')}`);
   }
-  if (plan.excluded.length) lines.push('', 'excluded:', ...plan.excluded.map((e) => `  ${e.id} ${e.column}: ${e.reason}`));
-  return `${lines.join('\n')}\n`;
+  if (plan.excluded.length) tail.push('', 'excluded:', ...plan.excluded.map((e) => `  ${e.id} ${e.column}: ${e.reason}`));
+  if (tail.length) blocks.push(tail.join('\n'));
+  return `${blocks.join('\n')}\n`;
 }
 
 // A send with no result after it: the process ended while a write was in flight, so its rows may or may not have been
@@ -221,14 +234,23 @@ function createDataFixRunner(ports) {
    * @param {object} args.httpClient - the SDK's HttpClient for `origin`
    * @param {(httpClient: object) => object} args.makeSdk - builds a Maker SDK over the given HttpClient
    * @param {string} args.appDir - the user's app directory
-   * @param {object} args.request - the SDK request: {table, filter, set, maxRows} or {table, rows}
+   * @param {object} args.request - the SDK request: {table, filter, set, maxRows} or {table, rows}. Taken: once checked, `args.request`
+   *   is set to undefined (below).
    * @returns {Promise<{planId, planDigest, folder, review, summary, gets}>}
    */
-  async function planDataFix({ origin, httpClient, makeSdk, appDir, request }) {
-    const checked = checkRequest(request);
+  async function planDataFix(args) {
+    const { origin, httpClient, makeSdk, appDir } = args;
+    // A plan of named rows can name 50,000 of them, and the SDK needs the request only to read them. An async function keeps its
+    // arguments, and every variable it has set, until it returns, so the request is taken out of `args` here and `checked` is dropped
+    // once the SDK has read: what is left of the request is then free while the plan is digested, written and rendered for review,
+    // the plan's largest moments.
+    let checked = checkRequest(args.request);
+    args.request = undefined;
     const readOnly = readOnlyHttpClient(httpClient);
     const identity = await readIdentity(readOnly.client, origin);
     const plan = await makeSdk(readOnly.client).planDataFix(checked);
+    const recorded = { table: checked.table, by: checked.filter !== undefined ? 'filter' : 'rows', ...(checked.maxRows ? { maxRows: checked.maxRows } : {}) };
+    checked = null;
     if (readOnly.stats.refusedWrites > 0) {
       throw new DataFixRunnerError('DATA_FIX_PLAN_NOT_READ_ONLY', 'Planning attempted a write; it was refused before it was sent, and no plan was recorded.');
     }
@@ -237,7 +259,7 @@ function createDataFixRunner(ports) {
     const dir = operationDir(appDir, plan.planId);
     files.mkdirp(files.dirname(dir));
     operations.mkdirNew(dir);
-    writePrivateJson(dir, PLAN_FILE, { kind: 'dataFixOperation', version: 1, planDigest, ...identity, request: { table: checked.table, by: checked.filter !== undefined ? 'filter' : 'rows', ...(checked.maxRows ? { maxRows: checked.maxRows } : {}) }, plan });
+    writePrivateJson(dir, PLAN_FILE, { kind: 'dataFixOperation', version: 1, planDigest, ...identity, request: recorded, plan });
     const review = operations.createPrivate(dir, REVIEW_FILE, reviewText(plan, `Data fix plan ${plan.planId}`));
     return { planId: plan.planId.toLowerCase(), planDigest, folder: dir, review, summary: planSummary(plan), gets: readOnly.stats.gets };
   }

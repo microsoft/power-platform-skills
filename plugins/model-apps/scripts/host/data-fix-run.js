@@ -11,7 +11,9 @@
 //
 //                 planRequest(): a plan's request, the one the command line already read and checked, handed by reference: a plan of
 //                 named rows can name 50,000 of them, and the engine copies its input (host/engine-node-core.js encodeRequest) and keeps
-//                 a snapshot of it, so the request is never in the input. Nothing changes it while the operation runs.
+//                 a snapshot of it, so the request is never in the input. Nothing changes it while the operation runs. It is handed
+//                 over once: the first call takes it, and nothing here keeps it after, so the rows are free once the plan has read
+//                 them (engine/data/fix-runner.js planDataFix).
 const { createNodeEngine, rethrow } = require('./engine-node-core.js');
 const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
 const { filesPort } = require('./node/ports/files.js');
@@ -44,11 +46,18 @@ function dataFixInput(verb, flags) {
  * thrown again as it was thrown, so the command line prints it as it did before there was an operation.
  * @param {object} input the operation's input: { verb, appDir, planId?, approve?, appUniqueName?, workspaceDir?, options? }
  * @param {{ env: string, httpClient: object, request?: object }} session the environment's origin, the HttpClient for it, and a plan's
- *   checked request (`flags.parsedRequest`)
+ *   checked request. `session.request` is taken (set to undefined): an async function keeps its arguments until it returns.
  */
-async function runDataFixOnEngine(input, { env, httpClient, request }) {
+async function runDataFixOnEngine(input, session) {
+  const { env, httpClient } = session;
+  let request = session.request;
+  session.request = undefined;
   const environment = {
-    planRequest: () => request,
+    planRequest: () => {
+      const taken = request;
+      request = undefined;
+      return taken;
+    },
     withSession: (work) => withThrowawaySdk({ env, httpClient, prefix: 'data-fix-' }, (make) => work({ origin: env, httpClient, makeSdk: (client) => make({ httpClient: client }) })),
   };
   const journal = { ...operationsPort(), now: clockPort().now };
