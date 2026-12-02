@@ -1,27 +1,34 @@
 'use strict';
 // The spec operations read the App Spec they are handed as it is — the engine's frozen snapshot, never a second copy of their own
-// (engine/snapshot.js), save app.plan, whose delegate is handed a copy it may change — so each must change nothing in it, nor in
-// anything it hands the spec to inside the engine. Proved here as
-// data, not by reading: every operation that reads a spec (spec.validate, spec.lint, spec.render's three views, app.verify, app.plan
-// and app.teardown.plan) runs on each spec of the caller's corpus three ways —
-//   - through the engine itself (engine/index.js createEngine, the local profile), whose snapshot is deeply frozen, with in-memory
-//     ports that note whether the spec each is handed is deeply frozen;
+// (engine/snapshot.js) — so each must change nothing in it, nor in anything it hands the spec to inside the engine; and every port
+// a host injects is handed, as it always was, a mutable copy of its own, save a port method the command line's own host names as
+// its stock read-only one (engine/support/local-inputs.js). Proved here as data, not by reading: every operation that reads a spec
+// (spec.validate, spec.lint, spec.render's three views, app.verify, app.plan and app.teardown.plan) runs on each spec of the
+// caller's corpus, once with no port named read-only (`trusted: false`) and once with the host's two named (`trusted: true`):
+//   - through the engine itself (engine/index.js createEngine, the local profile), whose snapshot is deeply frozen, twice — first
+//     on a deeply frozen request, then on a mutable one, after the caller wrote into every object of the first answer;
 //   - directly (`op.run`) on a deeply frozen copy, so any write in the engine's strict code throws;
 //   - directly on a mutable copy, which must be the same afterwards, and answer as the frozen run did.
-// The ports stand in for the host's implementations (the legacy build, the deployment check, the environment's app roles, the page
-// source files); what those do with a frozen spec is the recorders' to show, since the command line's host hands them the frozen
-// snapshot too (scripts/tests/record-*.js --check).
+// The in-memory ports stand in for the host's implementations: each notes whether the spec it is handed is deeply frozen and
+// whether an earlier call's write shows in it; each port not named read-only WRITES into the spec it is handed (a strict-mode
+// write, so a frozen spec makes it throw and the operation fail); and the deployment check and the environment's roles answer
+// with a piece of that spec, so an answer that kept a frozen piece of the snapshot shows. They are stand-ins: the real build plan
+// (app.plan's delegate), the real deployment check and the real roles read are the recorders' to show (scripts/tests/record-*.js
+// --check), and the real page-file check is run on frozen specs in scripts/tests/spec-read-only.test.js.
 //
 // Pure, so a hosted realm (helpers/hosted-realm.js) runs it on the engine's own bundled copy and Node runs it on the modules: the two
 // lists are the same (scripts/tests/spec-read-only.test.js). The corpus crosses as data and the URL parser as JSON text.
 //
-//   await specReadOnlyVectors(urlText, corpus) → [{ name, op, engine, frozen, mutable, unchanged, handed }]
-//     corpus: [{ name, spec }]; `engine`: the envelope (null for app.teardown.plan, a native operation run directly only); `frozen` /
-//     `mutable`: each direct run's answer and warnings (or what it threw), as JSON text; `unchanged`: the mutable copy is as it was;
-//     `handed`: for each port call, whether the spec it was handed was deeply frozen.
+//   await specReadOnlyVectors(urlText, corpus) → [{ name, op, trusted, engine, engineAgain, frozen, mutable, unchanged, handed, answerFrozen }]
+//     corpus: [{ name, spec }]; `engine` / `engineAgain`: the two envelopes (null for app.teardown.plan, a native operation run
+//     directly only); `frozen` / `mutable`: each direct run's answer and warnings (or what it threw), as JSON text; `unchanged`: the
+//     mutable copy is as it was; `handed`: for each port call of the engine and frozen runs, [port, the spec was deeply frozen, no earlier write shows in it];
+//     `answerFrozen`: some object in an answer (direct or the engine's result) is frozen.
 
 const { createEngine, CAPABILITIES, CODES } = require('../../index.js');
 const { readServices } = require('../../services.js');
+const { copyWithoutSnapshot } = require('../../snapshot.js');
+const { LocalInputs } = require('../../support/local-inputs.js');
 const OPS = {
   'spec.validate': require('../../operations/spec-validate.js'),
   'spec.lint': require('../../operations/spec-lint.js'),
@@ -30,7 +37,8 @@ const OPS = {
   'app.plan': require('../../operations/app-plan.js'),
   'app.teardown.plan': require('../../operations/app-teardown-plan.js'),
 };
-
+// The port methods the command line's host names as its own read-only ones (scripts/host/engine-node-core.js readOnlyPorts).
+const READ_ONLY = ['files.appSourceFileErrors', 'environment.verifyDeployment'];
 const ENV = 'https://contoso.crm.dynamics.com';
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const deepFreeze = (value) => {
@@ -69,13 +77,19 @@ const emptySdk = () => {
   return surface('');
 };
 
-// The in-memory ports: each that is handed the spec notes whether it was deeply frozen, and answers from the spec alone.
-function memoryPorts(handed) {
-  const note = (port, spec) => { handed.push([port, deeplyFrozen(spec)]); };
+// The in-memory ports: each that is handed the spec notes what it was handed, writes into it unless it is named read-only, and
+// answers from the spec alone.
+function memoryPorts(handed, trusted) {
+  const note = (port, spec) => {
+    handed.push([port, deeplyFrozen(spec), spec.portWrote === undefined]);
+    if (trusted && READ_ONLY.includes(port)) return;
+    spec.portWrote = port;
+    if (spec.solution) spec.solution.portWrote = port;
+  };
   return {
     legacy: { planBuild: (command) => { note('legacy.planBuild', command.spec); return { ok: true, payload: { app: command.spec.app } }; } },
     environment: {
-      verifyDeployment: (input) => { note('environment.verifyDeployment', input.spec); return { ok: true, report: { app: input.spec.app } }; },
+      verifyDeployment: (input) => { note('environment.verifyDeployment', input.spec); return { ok: true, report: { app: input.spec.app, solution: input.spec.solution } }; },
       readAppAccess: (envUrl, spec) => { note('environment.readAppAccess', spec); return { ok: true, roles: [] }; },
     },
     files: { appSourceFileErrors: (spec) => { note('files.appSourceFileErrors', spec); return []; } },
@@ -89,23 +103,31 @@ function memoryPorts(handed) {
   };
 }
 
-const answerText = async (run) => {
+// Whether any object in an answer is frozen (the answer the caller owns has none), and the caller writing into every object of it.
+const anyFrozen = (value) => value !== null && typeof value === 'object'
+  && (Object.isFrozen(value) || Object.keys(value).some((key) => anyFrozen(value[key])));
+const writeAll = (value) => {
+  if (value === null || typeof value !== 'object') return;
+  for (const key of Object.keys(value)) writeAll(value[key]);
+  value.callerWrote = true;
+};
+
+const answerOf = async (run) => {
   try {
-    return JSON.stringify(await run());
+    return await run();
   } catch (err) {
-    return JSON.stringify({ threw: String(err && err.message) });
+    return { threw: String(err && err.message) };
   }
 };
 
-async function direct(op, input, facts) {
+async function direct(op, input, facts, trusted) {
   const handed = [];
   const warnings = [];
   const failure = (code, message, extra) => ({ failure: code, message, ...(extra || {}) });
-  const ports = memoryPorts(handed);
-  const answer = await answerText(() => op.run({ input, ports, facts, warn: (m) => warnings.push(m), failure, CODES, copy: clone, safe: false }));
-  return { text: JSON.stringify({ answer: JSON.parse(answer), warnings }), handed };
+  const ports = memoryPorts(handed, trusted);
+  const answer = await answerOf(() => op.run({ input, ports, facts, warn: (m) => warnings.push(m), failure, CODES, copy: copyWithoutSnapshot, safe: false }));
+  return { text: JSON.stringify({ answer, warnings }), handed, answerFrozen: anyFrozen(answer) };
 }
-
 async function specReadOnlyVectors(urlText, corpus) {
   const services = {
     url: { parse: (text, base) => JSON.parse(urlText(String(text), base === undefined ? undefined : String(base))) },
@@ -113,31 +135,43 @@ async function specReadOnlyVectors(urlText, corpus) {
   };
   const { facts } = readServices(services);
   const out = [];
-  for (const { name, spec } of corpus) {
-    for (const [opId, inputOf] of CASES) {
-      const op = OPS[opId];
-      const handed = [];
-      let engine = null;
-      if (!op.native) {
-        const run = createEngine(memoryPorts(handed), { profile: 'local', capabilities: [...CAPABILITIES, 'legacy'], services });
-        engine = JSON.stringify(await run.run({ op: opId, input: inputOf(clone(spec)) }));
+  for (const trusted of [false, true]) {
+    const factsOf = trusted ? Object.freeze({ ...facts, readOnlyPorts: Object.freeze([...READ_ONLY]) }) : facts;
+    for (const { name, spec } of corpus) {
+      for (const [opId, inputOf] of CASES) {
+        const op = OPS[opId];
+        const handed = [];
+        let engine = null;
+        let engineAgain = null;
+        let engineFrozen = false;
+        if (!op.native) {
+          const ownedInputs = trusted ? { ownedInputs: new LocalInputs({ readOnlyPorts: READ_ONLY }) } : {};
+          const run = createEngine(memoryPorts(handed, trusted), { profile: 'local', capabilities: [...CAPABILITIES, 'legacy'], services, ...ownedInputs });
+          const first = await run.run({ op: opId, input: deepFreeze(inputOf(clone(spec))) });
+          engine = JSON.stringify(first);
+          engineFrozen = anyFrozen(first.result);
+          writeAll(first.result);
+          engineAgain = JSON.stringify(await run.run({ op: opId, input: inputOf(clone(spec)) }));
+        }
+        const frozen = await direct(op, deepFreeze(inputOf(clone(spec))), factsOf, trusted);
+        const mutableInput = inputOf(clone(spec));
+        const before = JSON.stringify(mutableInput);
+        const mutable = await direct(op, mutableInput, factsOf, trusted);
+        out.push({
+          name: `${name} · ${opId} ${JSON.stringify(Object.keys(inputOf({})).filter((k) => k !== 'spec').map((k) => inputOf({})[k]))}${trusted ? ' · read-only ports named' : ''}`,
+          op: opId,
+          trusted,
+          engine,
+          engineAgain,
+          frozen: frozen.text,
+          mutable: mutable.text,
+          unchanged: JSON.stringify(mutableInput) === before,
+          handed: [...handed, ...frozen.handed],
+          answerFrozen: engineFrozen || frozen.answerFrozen || mutable.answerFrozen,
+        });
       }
-      const frozen = await direct(op, deepFreeze(inputOf(clone(spec))), facts);
-      const mutableInput = inputOf(clone(spec));
-      const before = JSON.stringify(mutableInput);
-      const mutable = await direct(op, mutableInput, facts);
-      out.push({
-        name: `${name} · ${opId} ${JSON.stringify(Object.keys(inputOf({})).filter((k) => k !== 'spec').map((k) => inputOf({})[k]))}`,
-        op: opId,
-        engine,
-        frozen: frozen.text,
-        mutable: mutable.text,
-        unchanged: JSON.stringify(mutableInput) === before,
-        handed: [...handed, ...frozen.handed],
-      });
     }
   }
   return out;
 }
-
 module.exports = { specReadOnlyVectors };

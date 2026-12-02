@@ -80,7 +80,7 @@ module.exports = {
     const managed = input.includeManaged === true;
     if (managed && ports.managed.offered() !== true) return nothing('the managed restore was asked for, and this host does not offer it, so nothing was read or written');
     const capture = await ports.prior.capture();
-    // Decoded once, for the pin and the reads alike, by the host's own decoder when it gave one (services.js utf8).
+    // Decoded once, for the pin and the reads alike, by the host's own decoder when it gave one (support/local-inputs.js).
     const prior = priorSnapshotReaders(capture, { decode: facts.decodeReplace });
     const pinned = priorPinnedLanguageCode(capture, { readers: prior });
     if (flag && pinned && flag !== pinned) {

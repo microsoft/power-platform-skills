@@ -746,7 +746,7 @@ const ENGINE_GRAPH_RULES = Object.freeze({
   'bindings.js': { root: true, requires: ['policy.js', 'services.js'], why: 'what an admitted operation is handed: its pinned port bindings (the capabilities the policy says it needs) and the frozen context of the views it declares' },
   'policy.js': { root: true, requires: ['errors.js', 'contract', 'support'], why: 'the admission policy: the request policy the contract decides, the depth bound of the support copy, and the engine error types' },
   'safe-envelope.js': { root: true, requires: ['contract', 'errors.js', 'sdk-safe-codes.json', 'tokens.js'], why: 'builds the safe answer from engine-owned parts: the result schemas and registries of the contract, the pinned SDK codes, the error types and the token shapes' },
-  'snapshot.js': { root: true, requires: ['support'], why: 'the one owned copy of a request input, made by the support copy and nothing else' },
+  'snapshot.js': { root: true, requires: ['support'], why: 'the one owned copy of a request input, made by the support copy and nothing else, and the facts a run is handed from the local host set of owned inputs (support/local-inputs.js)' },
   'sdk-safe-codes.json': { root: true, requires: [], why: 'the pinned SDK error codes the safe answer may name: data, a leaf of the facade' },
   'redaction.js': { root: true, requires: ['errors.js'], why: 'the redaction patterns over the engine error types, and nothing else' },
   'errors.js': { root: true, requires: [], why: 'the engine error types: a leaf of the facade' },

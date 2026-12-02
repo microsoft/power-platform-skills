@@ -49,7 +49,7 @@ module.exports = {
   },
   // `input` is the engine's frozen snapshot, read as it is: the migration, the validator, the notes and the preview only read a spec,
   // so a second copy of a large spec would only double what the run holds.
-  async run({ input, ports, facts, warn, failure, CODES }) {
+  async run({ input, ports, facts, warn, failure, CODES, copy }) {
     const spec = migrateAppSpec(input.spec);
     const validation = validateAppSpec(spec, { profile: 'structural' }, facts);
     if (!validation.ok) return failure(CODES.SPEC_INVALID, 'the App Spec is not valid for a teardown', { details: { errors: validation.errors } });
@@ -82,7 +82,8 @@ module.exports = {
     }
     if (outcome.value.refusal) return outcome.value.refusal;
     const { preview, lines } = outcome.value;
-    return { ...preview, lines };
+    // The caller owns all of the answer: a piece of the snapshot in it is put back as a copy of its own (snapshot.js `copy.owned`).
+    return copy.owned({ ...preview, lines });
   },
   // A preview with a failed step (incomplete page-ownership evidence among them) is no plan: under safe diagnostics it is refused
   // with nothing changed, its errors counted in the details; under full the command line prints the answer, as it does today.

@@ -130,7 +130,7 @@ async function main() {
     return usageError(`could not read spec ${specArg}: ${err.message}`);
   }
 
-  const envelope = await createNodeEngine({ env: process.env, files: { appSourceFileErrors } }).run({
+  const envelope = await createNodeEngine({ env: process.env }).run({
     op: 'spec.lint',
     input: { spec: rawSpec, profile: flags.profile, appDir: path.dirname(path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg)) },
   });

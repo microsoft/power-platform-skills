@@ -18,6 +18,8 @@ const featureFlags = require('../lib/feature-flags.js');
 const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
 const { createNodeUrl } = require('./node/url.js');
 const { pluginVersion } = require('../lib/app-spec.js');
+const { LocalInputs } = require('../../engine/support/local-inputs.js');
+const { utf8Port } = require('./node/ports/utf8.js');
 
 // The capabilities a machine with the plugin installed has. In this first cut the legacy implementations still do their own file,
 // network and process work, so these objects say only THAT the host can — they are not yet the conduit the work goes through,
@@ -33,6 +35,23 @@ const NODE_CAPABILITIES = Object.freeze({
   compiler: Object.freeze({ kind: 'vendored-typescript' }),
   journal: Object.freeze({ kind: 'workspace-files' }),
 });
+
+// The port methods of `ports` that are this plugin's own stock implementations, by identity, which only read the spec they are
+// handed: this host's page-file check (content-hash.js appSourceFileErrors stats the files a spec names) and the command line's
+// deployment check (verify-model-app.js verifyDeployment, which verify-model-app.js hands this host as its environment port;
+// verify-spec.js reads the spec to compare it with what is deployed). scripts/tests/spec-read-only.test.js runs the page-file check
+// on deeply frozen specs, and the recorders run the command line's lint and verify through both with the engine's frozen snapshot.
+// The deployment check is looked up only if its module is already loaded: a function can be that module's export only once the
+// module has run, so a host that never verifies loads nothing for it, and a caller's own function in its place — whatever it is
+// called — is never it, and is handed a copy of its own.
+function readOnlyPorts(ports) {
+  const names = [];
+  if (ports.files && ports.files.appSourceFileErrors === NODE_CAPABILITIES.files.appSourceFileErrors) names.push('files.appSourceFileErrors');
+  const verify = ports.environment && ports.environment.verifyDeployment;
+  const verifyModule = typeof verify === 'function' ? require.cache[require.resolve('../verify-model-app.js')] : undefined;
+  if (verifyModule && verifyModule.exports && verify === verifyModule.exports.verifyDeployment) names.push('environment.verifyDeployment');
+  return names;
+}
 
 /**
  * The rollout flags, as data: the GenPage flags (feature-flags.js: env var, then the committed file, then off) and the declared
@@ -250,12 +269,15 @@ function createNodeEngine(options, fill = null) {
   // is a caller's version in its place: app-teardown-plan.js, which has shown the version is never compared, and verify-model-app.js,
   // which hands the version as the engine compares it ('0' when the manifest's is unusable) and puts a refusal back in its own words.
   const version = options.pluginVersion !== undefined ? options.pluginVersion : pluginVersion();
-  // And Node's own UTF-8 decoder, for the earlier spec a download decodes whole (engine/services.js utf8).
-  const services = { url: createNodeUrl(), facts: { pluginVersion: version }, utf8: require('./node/ports/utf8.js').utf8Port() };
+  const services = { url: createNodeUrl(), facts: { pluginVersion: version } };
   // The input of each request this host encodes entirely of its own fresh objects (encode: `owned`) is handed over to the engine
   // to freeze in place rather than copy again: no one else holds it, so the copy would only double the memory a large spec takes
   // (a 220,000-row sample table is ~13 MiB per copy). A request with anything passed on as it is is copied by the engine as before.
-  const ownedInputs = new WeakSet();
+  // The set is a LocalInputs (engine/support/local-inputs.js), which also hands the engine what only this host gives it: Node's own UTF-8
+  // decoder, for the earlier spec a download decodes whole, and the names of the port methods that are this host's own stock
+  // implementations and only read the spec they are handed, recognised by identity — the plugin's own functions, never a
+  // caller's (readOnlyPorts) — so a run hands those the admitted spec itself and any other a copy of its own.
+  const ownedInputs = new LocalInputs({ decodeReplace: utf8Port().decodeReplace, readOnlyPorts: readOnlyPorts(ports) });
   const engine = createEngine(ports, { profile, capabilities, rollout: rolloutFlags(env), diagnostics: 'full', services, ownedInputs });
   const run = (request, hooks) => {
     const { value, owned } = encode(request);

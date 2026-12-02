@@ -137,23 +137,27 @@ module.exports = {
     if (input.view !== 'doc' && input.envUrl !== undefined) return { message: `'envUrl' applies to the doc view only`, findings: [{ code: 'not-applicable', path: ['envUrl'] }] };
     return [];
   },
-  // `input` is the engine's frozen snapshot, read as it is: the migration, the validator, the renderers and the environment port only
-  // read a spec, so a second copy of a large spec would only double what the run holds. `facts` are the engine services' (the
-  // structural gate before the wireframes judges URLs with the host's parser).
-  async run({ input, ports, facts, failure, CODES, tokens, safe = false }) {
-    const spec = migrateAppSpec(input.spec);
-    if (input.view === 'app') return { view: 'app', text: renderAppPreview(spec) };
+  // `input` is the engine's frozen snapshot. The migration, the validator and the renderers only read a spec, so a view drawn from
+  // the spec alone reads it as it is: a second copy of a large spec would only double what the run holds. A doc view with an
+  // environment hands the spec to the environment's port, which is handed, as it always was, a mutable copy the whole view reads,
+  // so what the port writes into it is its own and the document reads it as before. The answer is the caller's own either way
+  // (snapshot.js `copy.owned`). `facts` are the engine services' (the structural gate before the wireframes judges URLs with the
+  // host's parser).
+  async run({ input, ports, facts, failure, CODES, tokens, copy, safe = false }) {
+    const shared = !(input.view === 'doc' && input.envUrl);
+    const spec = migrateAppSpec(shared ? input.spec : copy(input.spec));
+    if (input.view === 'app') return copy.owned({ view: 'app', text: renderAppPreview(spec) });
     if (input.view === 'form') {
       const validation = validateAppSpec(spec, { profile: 'structural' }, facts);
       if (!validation.ok) {
         return failure(CODES.SPEC_INVALID, 'the App Spec is not structurally valid, so its forms cannot be drawn', { details: { errors: validation.errors } });
       }
-      return { view: 'form', text: renderForms(spec, input.entity) };
+      return copy.owned({ view: 'form', text: renderForms(spec, input.entity) });
     }
     // The run's tokens go along only when the host gave the engine a token source (the dispatcher); a CLI shim's call is unchanged.
     const read = input.envUrl ? await ports.environment.readAppAccess(input.envUrl, spec, ...(tokens ? [{ tokens }] : [])) : undefined;
     const { markdown, gaps } = renderDoc(spec, input.envUrl, read, safe);
-    return { view: 'doc', markdown, gaps };
+    return copy.owned({ view: 'doc', markdown, gaps });
   },
   // The answer (result-schema.js): what the renderer drew from the spec — and, under safe diagnostics, from the projected evidence
   // only — is authored text, kept whole.

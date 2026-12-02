@@ -20,14 +20,17 @@
 // (create-with-profile.js, `ownedInputs`); whatever else reaches the engine is copied.
 //
 // An operation that hands part of the input to code that may change it passes `copy(value)`, a mutable copy of its own, never the
-// frozen snapshot (the build plan copies the spec and rebuilds its options, since the call contract hands its delegate a spec it
-// may change — scripts/tests/engine-admission-pins.test.js; app.verify copies the input around the spec). Code that only reads
-// is handed the snapshot itself: the other spec operations read the spec as it is, since a second copy of a large spec doubles
-// what a run holds. A snapshot answers its own `copy`, which knows the frozen values that snapshot made (clone.js MADE HERE) and so
-// copies them without the brand probes; the set it keeps is the snapshot's, made with it and dropped with it, so nothing one run
-// admits is known to another.
+// frozen snapshot. Every injected port is such code: what a host's implementation is handed is its own to change, as it always was
+// (the build plan copies the spec and rebuilds its options — scripts/tests/engine-admission-pins.test.js; app.verify, spec.lint
+// with an app directory and spec.render's doc view with an environment copy the spec for their ports). The engine's own code only
+// reads, so an operation that reaches no port with the spec reads the snapshot as it is, since a second copy of a large spec
+// doubles what a run holds; so does one whose port the local host named as its own read-only one (support/local-inputs.js — never
+// a function the host was handed). Its answer is then made the caller's own with `copy.owned` (below). A snapshot answers its own
+// `copy`, which knows the frozen values that snapshot made (clone.js MADE HERE) and so copies them without the brand probes; the
+// set it keeps is the snapshot's, made with it and dropped with it, so nothing one run admits is known to another.
 
 const { clonePlain } = require('./support/clone.js');
+const { LocalInputs } = require('./support/local-inputs.js');
 
 // WeakSet's own methods, captured at load and called on the host's set by brand, so a set whose methods were replaced runs no code.
 const WEAK_SET_HAS = WeakSet.prototype.has;
@@ -70,7 +73,51 @@ function snapshot(value, limits, adopt = false) {
     const path = Array.isArray(at) ? at.filter((token) => typeof token === 'string' || Number.isSafeInteger(token)) : [];
     return { refusal: { code: code || 'not-plain-data', path } };
   }
-  return { value: copy, copy: (part) => clonePlain(part, { maxNodes: Number.MAX_SAFE_INTEGER, made }) };
+  const copyOf = (part) => clonePlain(part, { maxNodes: Number.MAX_SAFE_INTEGER, made });
+  copyOf.owned = ownedAnswer;
+  return { value: copy, copy: Object.freeze(copyOf) };
+}
+
+// What an operation that read the snapshot as it is answers may hold pieces of it — a lint report's schemaVersion, a verification
+// check named by an area's label object — frozen, and the engine's. `copy.owned(answer)` puts a mutable copy in place of each frozen
+// plain object or list in the answer (one copy per piece, so two places that held one piece hold one copy), so the caller owns all
+// of its answer, as when the operation worked on a copy of its own. It is told by being frozen and plain, not by where it came
+// from: the snapshot records only its top values (clone.js MADE HERE), and a frozen plain value an operation's code put in its
+// answer is owned by the caller the same way. Only plain objects and lists are walked, by their own data properties, so no getter
+// runs; anything else (a frozen value of another kind, a function) is left as it is.
+function ownedAnswer(answer) {
+  const copies = new Map();
+  const walked = new Set();
+  const plainProto = (value) => {
+    if (Array.isArray(value)) return Array.prototype;
+    const proto = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null ? proto : undefined;
+  };
+  const visit = (value) => {
+    if (value === null || typeof value !== 'object') return value;
+    if (copies.has(value)) return copies.get(value);
+    if (walked.has(value)) return value;
+    const proto = plainProto(value);
+    if (proto === undefined) return value;
+    if (Object.isFrozen(value)) {
+      const own = proto === Array.prototype ? new Array(value.length) : Object.create(proto);
+      copies.set(value, own);
+      for (const key of Object.keys(value)) {
+        const descriptor = Object.getOwnPropertyDescriptor(value, key);
+        if (descriptor && 'value' in descriptor) Object.defineProperty(own, key, { value: visit(descriptor.value), writable: true, enumerable: true, configurable: true });
+      }
+      return own;
+    }
+    walked.add(value);
+    for (const key of Object.keys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !('value' in descriptor) || !descriptor.writable) continue;
+      const next = visit(descriptor.value);
+      if (next !== descriptor.value) Object.defineProperty(value, key, { value: next });
+    }
+    return value;
+  };
+  return visit(answer);
 }
 
 /**
@@ -80,6 +127,16 @@ function snapshot(value, limits, adopt = false) {
  */
 function copy(value) {
   return clonePlain(value, { maxNodes: Number.MAX_SAFE_INTEGER });
+}
+
+// The copy a run is handed when there was no input to take a snapshot of (create-with-profile.js).
+const copyWithoutSnapshot = Object.freeze(Object.assign((value) => copy(value), { owned: ownedAnswer }));
+
+// The facts every run is handed: the services', and, from the command line's own host alone, its decoder and the names of its
+// read-only port methods (support/local-inputs.js), carried by the set of inputs it made, so no option is read for them.
+function runFacts(ownedInputs, facts) {
+  const local = LocalInputs.extrasOf(ownedInputs);
+  return local ? Object.freeze({ ...facts, decodeReplace: local.decodeReplace, readOnlyPorts: local.readOnlyPorts }) : facts;
 }
 
 /**
@@ -104,4 +161,4 @@ function readOwnedInputs(ownedInputs, profileName) {
 const takeOwned = (ownedInputs, input) => ownedInputs !== null && input !== null && typeof input === 'object'
   && Reflect.apply(WEAK_SET_DELETE, ownedInputs, [input]);
 
-module.exports = { snapshot, copy, readOwnedInputs, takeOwned };
+module.exports = { snapshot, copy, copyWithoutSnapshot, readOwnedInputs, takeOwned, runFacts };

@@ -9,6 +9,7 @@
 const { R } = require('../contract/result-schema.js');
 const { VERIFY_CHECK_KINDS, ENVIRONMENT_NAMED_CHECK_KINDS } = require('../contract/result-registries.js');
 const { migrateAppSpec, validateAppSpec } = require('../contract/app-spec.js');
+const { portReadsOnly } = require('../support/local-inputs.js');
 
 // The deploy profile, so a malformed spec is a structured refusal rather than a later throw when the reads dereference
 // spec.entities / schemaName; with every rule below made a warning, because verification creates and updates nothing and the spec
@@ -60,22 +61,26 @@ module.exports = {
       inspectComponents: { type: 'boolean', description: 'also inspect command-bar controls' },
     },
   },
-  // `input` is the engine's frozen snapshot. The spec is read as it is — the migration, the validator and the implementation only
-  // read it, so a second copy of a large spec would only double what the run holds — and the implementation is handed a copy of
-  // the rest of the input, which it owns.
+  // `input` is the engine's frozen snapshot. A port the host names as its own read-only one (support/local-inputs.js: the command line's
+  // stock deployment check) is handed the spec as it is, with the migration and the validator, which only read it — a second copy
+  // of a large spec would only double what the run holds — and its answer is made the caller's own (snapshot.js `copy.owned`), so
+  // nothing in it is a frozen piece of the snapshot. Any other implementation is handed, as it always was, copies it may change:
+  // the spec copied once before the migration, and the rest of the input.
   async run({ input, ports, warn, failure, CODES, tokens, copy, facts }) {
-    const spec = migrateAppSpec(input.spec);
+    const shared = portReadsOnly(facts, 'environment.verifyDeployment');
+    const spec = migrateAppSpec(shared ? input.spec : copy(input.spec));
     const validation = validateAppSpec(spec, VERIFY_LENIENCY, facts);
     for (const message of validation.warnings || []) warn(message);
     if (!validation.ok) {
       return failure(CODES.SPEC_INVALID, 'the App Spec is not valid for verification', { details: { errors: validation.errors } });
     }
-    // The rest of the input is copied without the spec, which is handed on read-only (frozen, or a migrated legacy spec's new object).
+    // The rest of the input is copied without the spec, which is handled above: the delegate owns every part of what it is handed
+    // that it may change.
     const { spec: admitted, ...rest } = input;
     // The run's tokens go along only when the host gave the engine a token source (the dispatcher); a CLI shim's call is unchanged.
-    return ports.environment.verifyDeployment({ ...copy(rest), spec }, { warn, ...(tokens ? { tokens } : {}) });
-  },
-  // The answer (result-schema.js): the report of scripts/lib/verify-spec.js and the component inspection of verify-model-app.js. A
+    const answer = await ports.environment.verifyDeployment({ ...copy(rest), spec }, { warn, ...(tokens ? { tokens } : {}) });
+    return shared ? copy.owned(answer) : answer;
+  },  // The answer (result-schema.js): the report of scripts/lib/verify-spec.js and the component inspection of verify-model-app.js. A
   // check's kind is an engine value (VERIFY_CHECK_KINDS, every kind the checkers emit); its name is what the spec declared, except for
   // the kinds whose name the environment supplied (a page the spec does not list, a managed record's key), which are withheld. A
   // check's detail and note, a reason, an error and a component problem are diagnostics — a reader's exception text among them.

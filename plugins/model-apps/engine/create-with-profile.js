@@ -70,7 +70,7 @@ const { SPEC_FEATURES } = require('./contract/spec-features.js');
 const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, decideOperation, decideVariants } = require('./contract/request-policy.js');
 const { createTokenCache, tokensForCall, IDENTITY_CHANGED_MESSAGE } = require('./tokens.js');
 const { createRedactionScope } = require('./redaction.js');
-const { snapshot, copy, readOwnedInputs, takeOwned } = require('./snapshot.js');
+const { snapshot, copyWithoutSnapshot, readOwnedInputs, takeOwned, runFacts } = require('./snapshot.js');
 const { isObjectPrototype } = require('./support/clone.js');
 const { createSafeProjector, fallbackEnvelope, ownData, DROPPED_WARNINGS, WITHHELD_WARNINGS } = require('./safe-envelope.js');
 const { SERVICES, readServices, serviceRefusal, describeServices, assertServiceDeclarations } = require('./services.js');
@@ -199,6 +199,7 @@ function createEngineWithProfile(ports, profile, options) {
   // Copied once: a host that mutates its flags object afterwards does not change this engine's answers half-way through.
   const rollout = Object.freeze({ ...((options && options.rollout) || {}) });
   const { diagnostics, sdk, ownedInputs, capabilities, declared, services } = readOptions(options || {}, profile);
+  const facts = runFacts(ownedInputs, services.facts);
   const full = diagnostics === 'full';
   // The projector names a missing capability or service from the closed list, which the host's own list by definition lacks.
   const projector = createSafeProjector({ profile, capabilities: [...new Set([...CAPABILITIES, LEGACY, ...NATIVE_CAPABILITY_NAMES])], services: SERVICES, operations: OPERATIONS });
@@ -314,7 +315,7 @@ function createEngineWithProfile(ports, profile, options) {
     const shell = requestShell(request);
     if (shell.refusal) return notPlain(shell.refusal, shell.path);
     const offered = shell.input;
-    const snap = offered === undefined ? { value: undefined, copy } : snapshot(offered, profile.limits, takeOwned(ownedInputs, offered));
+    const snap = offered === undefined ? { value: undefined, copy: copyWithoutSnapshot } : snapshot(offered, profile.limits, takeOwned(ownedInputs, offered));
     if (snap.refusal) return notPlain(snap.refusal.code, ['input', ...snap.refusal.path]);
     const input = snap.value;
     const issues = inputIssues(op.input, input);
@@ -535,7 +536,7 @@ function createEngineWithProfile(ports, profile, options) {
       }
     }
     try {
-      answer = await op.run(operationContext(op, { input, copy, ports: nativePorts || bindings.ports, facts: services.facts, tokens: native ? null : tokens, warn, failure, CODES, safe: !full }));
+      answer = await op.run(operationContext(op, { input, copy, ports: nativePorts || bindings.ports, facts, tokens: native ? null : tokens, warn, failure, CODES, safe: !full }));
     } catch (cause) {
       const changed = identityChanged() || faulted();
       if (changed) return changed;
