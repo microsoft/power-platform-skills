@@ -9,7 +9,7 @@ const assert = require('node:assert');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { runNestedTestRun } = require('./helpers/nested-test-run.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { withTempDir } = require('../run-tests.js');
 const { workspaceParent } = require('../lib/temp-workspace.js');
@@ -47,7 +47,7 @@ function probeSource({ helper, prefix }) {
 }
 
 // Runs the probe, as a test file called `name`, with `temp` as its temp folder; answers its exit status and what it reported.
-function runProbe(temp, { leave = false, name = 'probe.test.js', helper = true, prefix = 'probe-' } = {}) {
+async function runProbe(t, temp, { leave = false, name = 'probe.test.js', helper = true, prefix = 'probe-' } = {}) {
   const dir = makeTempDir('otf-probe-');
   const file = path.join(dir, name);
   const report = path.join(dir, 'report.json');
@@ -55,19 +55,15 @@ function runProbe(temp, { leave = false, name = 'probe.test.js', helper = true, 
   const env = withTempDir(process.env, temp);
   for (const key of Object.keys(env)) if (/^NODE_TEST_CONTEXT$/i.test(key)) delete env[key];
   Object.assign(env, { OWN_TEMP_REPORT: report, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' }, leave ? { OWN_TEMP_LEAVE: '1' } : {});
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [file], { env, stdio: ['ignore', 'pipe', 'pipe'] });
-    let output = '';
-    child.stdout.on('data', (chunk) => { output += chunk; });
-    child.stderr.on('data', (chunk) => { output += chunk; });
-    child.on('error', reject);
-    child.on('close', (status) => resolve({ status, output, seen: fs.existsSync(report) ? JSON.parse(fs.readFileSync(report, 'utf8')) : null }));
-  });
+  // A nested test run, under a time limit and started once more when it times out (helpers/nested-test-run.js). The report of a killed run is removed first; a
+  // folder of its own that it left in `temp` is not (another probe may be running there), so a second start can fail on it, as a stall would have without one.
+  const run = await runNestedTestRun(t, [file], { env, label: `probe ${name}`, beforeRetry: () => fs.rmSync(report, { force: true }) });
+  return { status: run.status, output: run.stdout + run.stderr, seen: fs.existsSync(report) ? JSON.parse(fs.readFileSync(report, 'utf8')) : null };
 }
 
-test('a test file that requires it works in a folder of its own inside the temp folder it was given, and the folder is gone when the file ends', async () => {
+test('a test file that requires it works in a folder of its own inside the temp folder it was given, and the folder is gone when the file ends', async (t) => {
   const temp = makeTempDir('otf-given-');
-  const { status, output, seen } = await runProbe(temp);
+  const { status, output, seen } = await runProbe(t, temp);
   assert.strictEqual(status, 0, output);
   assert.ok(seen, output);
   assert.strictEqual(path.dirname(seen.ownTemp), temp, 'inside the temp folder the process was given');
@@ -80,17 +76,17 @@ test('a test file that requires it works in a folder of its own inside the temp 
   assert.deepStrictEqual(fs.readdirSync(temp), []);
 });
 
-test('what a test leaves behind keeps the folder, with what was left in it, in the temp folder the runner checks', async () => {
+test('what a test leaves behind keeps the folder, with what was left in it, in the temp folder the runner checks', async (t) => {
   const temp = makeTempDir('otf-given-');
-  const { status, output, seen } = await runProbe(temp, { leave: true });
+  const { status, output, seen } = await runProbe(t, temp, { leave: true });
   assert.strictEqual(status, 0, output);
   assert.deepStrictEqual(fs.readdirSync(temp), [path.basename(seen.ownTemp)], 'the folder stays, so the runner names it');
   assert.deepStrictEqual(fs.readdirSync(seen.ownTemp), ['left-behind.txt'], 'with what was left — the workspace and the plugin\'s folder are gone');
 });
 
-test('two test files that run at once, given one temp folder, work in two folders of their own', async () => {
+test('two test files that run at once, given one temp folder, work in two folders of their own', async (t) => {
   const temp = makeTempDir('otf-given-');
-  const runs = await Promise.all([runProbe(temp), runProbe(temp)]);
+  const runs = await Promise.all([runProbe(t, temp), runProbe(t, temp)]);
   for (const { status, output } of runs) assert.strictEqual(status, 0, output);
   const [one, two] = runs.map(({ seen }) => seen);
   assert.notStrictEqual(one.ownTemp, two.ownTemp);
@@ -122,10 +118,10 @@ test('its name is short whatever the test file is called: under a long temp fold
   fs.mkdirSync(root);
   assert.strictEqual(root.length, LONG_ROOT);
   // The root is usable: with no folder of the file's own, the workspace is made in the plugin folder of the root itself.
-  const plain = await runProbe(root, { name: LONGEST_FILE, helper: false, prefix: LONGEST_PREFIX });
+  const plain = await runProbe(t, root, { name: LONGEST_FILE, helper: false, prefix: LONGEST_PREFIX });
   assert.strictEqual(plain.status, 0, plain.output);
   assert.strictEqual(path.dirname(plain.seen.workspace), workspaceParent({ os: { tmpdir: () => root } }), `the plain layout fits: ${plain.seen.workspace}`);
-  const own = await runProbe(root, { name: LONGEST_FILE, prefix: LONGEST_PREFIX });
+  const own = await runProbe(t, root, { name: LONGEST_FILE, prefix: LONGEST_PREFIX });
   assert.strictEqual(own.status, 0, own.output);
   assert.strictEqual(path.dirname(own.seen.ownTemp), root);
   assert.strictEqual(path.dirname(own.seen.workspace), workspaceParent({ os: { tmpdir: () => own.seen.ownTemp } }),

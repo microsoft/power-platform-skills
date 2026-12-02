@@ -8,8 +8,24 @@ const { execFileSync, spawn } = require('node:child_process');
 const { pluginTestFiles, sdkTestSpec, summarize, runPluginSuite, reportStrayFolders, withTempDir } = require('../run-tests.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { shardOption, filesOfShard } = require('../lib/test-shard.js');
-const { reportAzCalls, installAzGuard, runGuardedTestSuite, withCmdInPathext, assertNoPathDelimiter, assertResolves, guardedEnv, shimFor, assertQuotable } = require('./helpers/az-guard.js');
+const { reportAzCalls, installAzGuard, withCmdInPathext, assertNoPathDelimiter, assertResolves, guardedEnv, shimFor, assertQuotable } = require('./helpers/az-guard.js');
 const { PREVIOUS_RELEASE, BUNDLE_PATH } = require('./helpers/previous-bundle.js');
+const { callSuiteRunner } = require('./helpers/nested-test-run.js');
+
+// The suite runs below are nested test runs: each is called in a process of its own, under a time limit, ended with its whole process tree and started once
+// more when it times out (helpers/nested-test-run.js says why). Its output is kept for that report rather than shown. A killed run cannot remove what it made in
+// `tempParent`, which these tests make empty for the run and check is empty after it, so that is emptied before the second start.
+function emptyFolder(dir) {
+  for (const entry of fs.readdirSync(dir)) fs.rmSync(path.join(dir, entry), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+}
+
+function suite(t, files, options) {
+  return callSuiteRunner(t, path.join(__dirname, '..', 'run-tests.js'), 'runPluginSuite', [files, { ...options, stdio: 'inherit' }], { beforeRetry: () => emptyFolder(options.tempParent) });
+}
+
+function guardedSuite(t, parent, files, options) {
+  return callSuiteRunner(t, path.join(__dirname, 'helpers', 'az-guard.js'), 'runGuardedTestSuite', [parent, files, { ...options, stdio: 'inherit' }], { beforeRetry: () => emptyFolder(parent) });
+}
 
 test('pluginTestFiles discovers every *.test.js as a scripts/tests path, sorted', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'runtests-'));
@@ -117,7 +133,7 @@ test('summarize fails the run when any non-skipped suite failed', () => {
 // The suite runs in a temporary folder of its own, and the run fails when a test leaves anything in it. A full run
 // used to leave about 260 folders in the developer's temp folder; these tests hold the check to catching a leak, to
 // passing a clean run, and to never leaving its own folder behind.
-test('runPluginSuite runs the suite in a temporary folder of its own, names what a test left there, and removes it', () => {
+test('runPluginSuite runs the suite in a temporary folder of its own, names what a test left there, and removes it', async (t) => {
   const root = makeTempDir('runtests-guard-');
   const work = path.join(root, 'work');
   const parent = path.join(root, 'temp');
@@ -133,8 +149,8 @@ test('runPluginSuite runs the suite in a temporary folder of its own, names what
     '',
   ].join('\n'));
 
-  assert.deepStrictEqual(runPluginSuite(['clean.test.js'], { cwd: work, stdio: 'pipe', tempParent: parent }), { status: 0, left: [], made: [], kept: [], azCalls: [] });
-  const leaky = runPluginSuite(['leaky.test.js'], { cwd: work, stdio: 'pipe', tempParent: parent });
+  assert.deepStrictEqual(await suite(t, ['clean.test.js'], { cwd: work, tempParent: parent }), { status: 0, left: [], made: [], kept: [], azCalls: [] });
+  const leaky = await suite(t, ['leaky.test.js'], { cwd: work, tempParent: parent });
   assert.strictEqual(leaky.status, 0, 'the leaking test itself passes: only the check catches it');
   assert.strictEqual(leaky.left.length, 1, leaky.left.join(', '));
   assert.match(leaky.left[0], /^leaked-/);
@@ -144,7 +160,7 @@ test('runPluginSuite runs the suite in a temporary folder of its own, names what
 // A build's workspace is `<app folder>/.maker-workspace` unless it is given another, so a test that handed a build `process.cwd()` as its app folder — the suite runs in the plugin's own folder — made
 // `plugins/model-apps/.maker-workspace` and left it behind, empty. The run names such a folder and fails, and it removes the folder when it is empty: a leftover is not a leak the next run can see, since it
 // would find the folder already there and take it for one that was always there.
-test('runPluginSuite names a .maker-workspace the suite made in its working folder and removes it when it is empty — and leaves alone one that was there before the run', () => {
+test('runPluginSuite names a .maker-workspace the suite made in its working folder and removes it when it is empty — and leaves alone one that was there before the run', async (t) => {
   const root = makeTempDir('runtests-cwd-');
   const work = path.join(root, 'work');
   const parent = path.join(root, 'temp');
@@ -158,9 +174,9 @@ test('runPluginSuite names a .maker-workspace the suite made in its working fold
     "test('makes the workspace a build opens when it is given no other', () => { fs.mkdirSync(path.join(process.cwd(), '.maker-workspace')); });",
     '',
   ].join('\n'));
-  const run = (file) => runPluginSuite([file], { cwd: work, stdio: 'pipe', tempParent: parent });
+  const run = (file) => suite(t, [file], { cwd: work, tempParent: parent });
 
-  const stray = run('stray.test.js');
+  const stray = await run('stray.test.js');
   assert.strictEqual(stray.status, 0, 'the test itself passes: only the check catches it');
   assert.deepStrictEqual(stray.made, [path.join(work, '.maker-workspace')], 'the folder is named, by its path');
   assert.deepStrictEqual(stray.left, [], 'it is not in the temporary folder');
@@ -170,14 +186,14 @@ test('runPluginSuite names a .maker-workspace the suite made in its working fold
   // One that was there before the run is nobody's to answer for, and stays as it is, with what is in it.
   fs.mkdirSync(path.join(work, '.maker-workspace'));
   fs.writeFileSync(path.join(work, '.maker-workspace', 'last-applied.json'), '{}');
-  assert.deepStrictEqual(run('clean.test.js'), { status: 0, left: [], made: [], kept: [], azCalls: [] });
+  assert.deepStrictEqual(await run('clean.test.js'), { status: 0, left: [], made: [], kept: [], azCalls: [] });
   assert.deepStrictEqual(fs.readdirSync(path.join(work, '.maker-workspace')), ['last-applied.json']);
 });
 
 // The folder the suite runs in is shared: a build started by hand beside the suite opens its own `.maker-workspace` there, and the run cannot tell that folder from one a test made — all it knows is that the
 // folder was not there before the run. So it never takes what it cannot show to be its own: a folder with anything in it is named, and left where it is with everything in it, whoever made it. (It used to remove
 // such a folder with all that was in it, which took the baseline and the lock of a build that was still running.)
-test('runPluginSuite names a .maker-workspace that holds something and leaves it where it is, with everything in it — a build running beside the suite keeps its workspace', async () => {
+test('runPluginSuite names a .maker-workspace that holds something and leaves it where it is, with everything in it — a build running beside the suite keeps its workspace', async (t) => {
   const root = makeTempDir('runtests-beside-');
   const work = path.join(root, 'work');
   const parent = path.join(root, 'temp');
@@ -205,7 +221,7 @@ test('runPluginSuite names a .maker-workspace that holds something and leaves it
   ].join('\n')], { cwd: work, stdio: 'ignore', windowsHide: true });
   const ended = new Promise((resolve) => build.once('exit', resolve));
   try {
-    const run = runPluginSuite(['beside.test.js'], { cwd: work, stdio: 'pipe', tempParent: parent });
+    const run = await suite(t, ['beside.test.js'], { cwd: work, tempParent: parent });
     const workspace = path.join(work, '.maker-workspace');
     assert.strictEqual(run.status, 0, 'the test itself passes: only the check catches it');
     assert.deepStrictEqual(run.made, [workspace], 'the folder was not there before the run, so it is named, and the run fails on it');
@@ -221,7 +237,7 @@ test('runPluginSuite names a .maker-workspace that holds something and leaves it
 
 // A removal that follows a link reaches what the link points at, and a link is no folder that a run could have found empty, so a `.maker-workspace` that is a link — or anything else that is not a plain folder — is
 // named, and neither followed nor removed. (A junction on Windows, which needs no privilege to make; a symbolic link elsewhere.)
-test('runPluginSuite names a .maker-workspace that is a link or a file and removes neither — what a link points at is never reached', () => {
+test('runPluginSuite names a .maker-workspace that is a link or a file and removes neither — what a link points at is never reached', async (t) => {
   const root = makeTempDir('runtests-link-');
   const parent = path.join(root, 'temp');
   const elsewhere = path.join(root, 'elsewhere');
@@ -242,7 +258,7 @@ test('runPluginSuite names a .maker-workspace that is a link or a file and remov
       `test('makes a ${kind} where the workspace would be', () => { ${make} });`,
       '',
     ].join('\n'));
-    const run = runPluginSuite([`${kind}.test.js`], { cwd: work, stdio: 'pipe', tempParent: parent });
+    const run = await suite(t, [`${kind}.test.js`], { cwd: work, tempParent: parent });
     const workspace = path.join(work, '.maker-workspace');
     assert.strictEqual(run.status, 0, `${kind}: the test itself passes`);
     assert.deepStrictEqual(run.made, [workspace], `${kind}: it is named`);
@@ -296,7 +312,7 @@ test('the regression gate runs the plugin suite through runPluginSuite and fails
 // runner, where az is signed out. Every test process finds the guard's stand-in az first on PATH, so that call is answered
 // by the stand-in and recorded whatever the machine — even when the test caught the failure and passed. What the stand-in
 // does not see (a PATH rebuilt for a child, a full path, another native executable named az) is said in helpers/az-guard.js.
-test('runPluginSuite records a call to az by name through the process runner (the real token path), answered by the stand-in, not the machine\'s Azure CLI', () => {
+test('runPluginSuite records a call to az by name through the process runner (the real token path), answered by the stand-in, not the machine\'s Azure CLI', async (t) => {
   const root = makeTempDir('runtests-az-');
   const work = path.join(root, 'work');
   const parent = path.join(root, 'temp');
@@ -315,7 +331,7 @@ test('runPluginSuite records a call to az by name through the process runner (th
     '',
   ].join('\n'));
 
-  const run = runPluginSuite(['token.test.js'], { cwd: work, stdio: 'pipe', tempParent: parent });
+  const run = await suite(t, ['token.test.js'], { cwd: work, tempParent: parent });
   assert.strictEqual(run.status, 0, 'the test caught the failure and passed: only the record catches it');
   assert.strictEqual(run.azCalls.length, 1, JSON.stringify(run.azCalls));
   assert.deepStrictEqual(run.azCalls[0].args.slice(0, 2), ['account', 'get-access-token']);
@@ -327,7 +343,7 @@ test('runPluginSuite records a call to az by name through the process runner (th
 
 // cmd.exe looks a bare `az` up with the extensions in PATHEXT: an inherited `.EXE` alone would skip the stand-in's az.cmd and
 // reach the next az on PATH. On Linux and macOS the shell finds the stand-in whatever PATHEXT says.
-test('a shell lookup of az finds the stand-in even when the inherited PATHEXT has no .CMD', () => {
+test('a shell lookup of az finds the stand-in even when the inherited PATHEXT has no .CMD', async (t) => {
   const root = makeTempDir('runtests-az-pathext-');
   const work = path.join(root, 'work');
   const parent = path.join(root, 'temp');
@@ -342,8 +358,8 @@ test('a shell lookup of az finds the stand-in even when the inherited PATHEXT ha
     '',
   ].join('\n'));
 
-  const run = runGuardedTestSuite(parent, ['shell.test.js'], { cwd: work, stdio: 'pipe', env: { ...process.env, PATHEXT: '.EXE' } });
-  assert.strictEqual(run.status, 0, String(run.stdout));
+  const run = await guardedSuite(t, parent, ['shell.test.js'], { cwd: work, env: { ...process.env, PATHEXT: '.EXE' } });
+  assert.strictEqual(run.status, 0, run.output);
   assert.deepStrictEqual(run.azCalls.map((call) => call.args), [['shell-marker']]);
   assert.deepStrictEqual(fs.readdirSync(parent), []);
 });
