@@ -6,7 +6,10 @@
 //   entropy      { uuid(), bytes(n) }                            engine/ports/entropy.js
 //   url          { parse(text, base?) }                          engine/ports/url.js (a relative `text` is resolved against `base`)
 //   hash         { sha256Hex(data) }
-//   files        { join, resolve, readBytes, appSource }         the subset of the state modules' `files` port the writer may call
+//   files        { join, resolve, readBytes, appSource, readText }   the subset of the state modules' `files` port the writer may call;
+//                readText(file) is a file's text as Node's fs.readFileSync(file, 'utf8') answers it — synchronously, its byte order mark
+//                and line ends kept, each ill-formed UTF-8 subpart one U+FFFD; a file not there fails coded ENOENT and a folder coded
+//                EISDIR, with Node's own messages (engine/tests/port-conformance/writer-files.js)
 //   diagnostics  { line(text) }                                  one line the maker should see (keep-primary's report)
 //   lag          { now(), sleep(ms), random() }                  the table provisioning's waits for a table just made (engine/features/tables/
 //                entity-provision.js provisionDataModel): a plain wait with no cancel, its own clock reading and its own jitter draws — not
@@ -50,7 +53,9 @@
 // (`opts.publicationBarrier`) and the command states' publication observer (`opts.commandStateObserver`). The composition hands them
 // (scripts/lib/sdk-build.js nodeWriterDefaults: lib/publication-barrier.js createPublicationBarrier and lib/command-state-run.js
 // createCommandStatePublicationObserver), and the attempt calls one exactly where it made its own before — so the object is the same
-// and is made at the same moment — and the writer requires neither module.
+// and is made at the same moment — and the writer requires neither module. A third, the genpage SDK of a pages part handed none
+// (`opts.genpage`: lib/genpage-sdk.js makeGenpageSdk, called with the part's arguments), is handed the same way and not yet called:
+// the pages part still makes its own, and comes to call this one when it is folded.
 
 const { takePorts } = require('../support/required-ports.js');
 const { LEASE_METHODS } = require('./leases.js');
@@ -61,7 +66,7 @@ const WRITER_PORTS = Object.freeze({
   entropy: Object.freeze(['uuid', 'bytes']),
   url: Object.freeze(['parse']),
   hash: Object.freeze(['sha256Hex']),
-  files: Object.freeze(['join', 'resolve', 'readBytes', 'appSource']),
+  files: Object.freeze(['join', 'resolve', 'readBytes', 'appSource', 'readText']),
   diagnostics: Object.freeze(['line']),
   lag: Object.freeze(['now', 'sleep', 'random']),
   leases: LEASE_METHODS,
@@ -107,18 +112,20 @@ function takeWriterInvocation(where, invocation) {
   return takePorts(where, invocation, WRITER_INVOCATION);
 }
 
-// Each a function of no arguments that makes a new one: publicationBarrier → the attempt's publication barrier, commandStateObserver →
-// the command states' publication observer of an attempt that applies command states.
+// Each a function that makes a new one: publicationBarrier() → the attempt's publication barrier, commandStateObserver() → the command
+// states' publication observer of an attempt that applies command states, genpageSdk(...args) → the genpage SDK of a pages part, made
+// from the arguments lib/genpage-sdk.js makeGenpageSdk takes.
 const WRITER_DEFAULTS = Object.freeze({
   publicationBarrier: null,
   commandStateObserver: null,
+  genpageSdk: null,
 });
 
 /**
- * Take the makers of an attempt's defaults once (the same refusal, naming `publicationBarrier` or `commandStateObserver`).
+ * Take the makers of an attempt's defaults once (the same refusal, naming `publicationBarrier`, `commandStateObserver` or `genpageSdk`).
  * @param {string} where
- * @param {{ publicationBarrier: () => object, commandStateObserver: () => object }} defaults
- * @returns {Readonly<{ publicationBarrier: () => object, commandStateObserver: () => object }>}
+ * @param {{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object }} defaults
+ * @returns {Readonly<{ publicationBarrier: () => object, commandStateObserver: () => object, genpageSdk: (...args) => object }>}
  */
 function takeWriterDefaults(where, defaults) {
   return takePorts(where, defaults, WRITER_DEFAULTS);

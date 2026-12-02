@@ -2,9 +2,9 @@
 // Conformance cases for the writer's `stores.viewContinuations` port (engine/ports/writer.js: the record of an ordinary view create
 // that stopped with its outcome unknown), for any host.
 //
-//   registerViewContinuationsConformance(label, async () => ({ port, workspace(), missing(), plantUntrusted(dir, file), putDraft(dir, id) }))
-//     workspace() answers a fresh, empty workspace; missing() a workspace that was never made; plantUntrusted(dir, file) leaves at that
-//     record's name something that is not a record; putDraft(dir, id) leaves the SDK's draft views/<id>.json in the workspace.
+//   registerViewContinuationsConformance(label, async () => ({ port, workspace(), missing(), plantUntrusted(dir, file, text?), putDraft(dir, id) }))
+//     workspace() answers a fresh, empty workspace; missing() a workspace that was never made; plantUntrusted(dir, file, text?) leaves at
+//     that record's name `text` (by default `{}`, something that is not a record); putDraft(dir, id) leaves the SDK's draft views/<id>.json in the workspace.
 //
 // A record is the one the library binding writes (scripts/lib/ordinary-view-continuation.js): its exact fields, for the scope its
 // file name hashes, so a host that checks what it reads (the Node one does) reads it back.
@@ -68,6 +68,18 @@ function registerViewContinuationsConformance(label, makeFixture) {
     port.changeRecord(ws, a.file, () => a.record);
     assert.equal(port.readRecord(ws, b.file), null);
     assert.deepEqual(port.readRecord(ws, a.file), a.record);
+  });
+
+  run('a record with a field this build does not write, or of another schema version, is refused by name, and a change is not asked', async ({ port, workspace, plantUntrusted }) => {
+    const ws = workspace();
+    for (const extra of [{ note: 'hand edited' }, { schemaVersion: 2 }]) {
+      const { file, record } = recordOf('later view', extra);
+      plantUntrusted(ws, file, `${JSON.stringify(record)}\n`);
+      assert.throws(() => port.readRecord(ws, file), (e) => e.message.endsWith(`${file} is not a view create record this build can read`), JSON.stringify(extra));
+      const asked = [];
+      assert.throws(() => port.changeRecord(ws, file, (now) => { asked.push(now); return null; }), /is not a view create record this build can read/);
+      assert.deepEqual(asked, []);
+    }
   });
 
   run('a record it cannot trust is never read as none: the read throws, and a change throws without being asked', async ({ port, workspace, plantUntrusted }) => {

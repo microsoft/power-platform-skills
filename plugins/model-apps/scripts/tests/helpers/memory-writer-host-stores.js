@@ -1,89 +1,106 @@
 'use strict';
 // The writer's two host stores (engine/ports/writer.js `stores.viewContinuations`, `stores.managedBindings`) over memory, for the
-// in-memory composition (memory-writer-ports.js). Neither has an engine factory yet (their library bindings are folded later), so these
-// model what the conformance cases hold (engine/tests/port-conformance/view-continuations.js, managed-bindings.js), no more:
+// in-memory composition (memory-writer-ports.js). Neither has an engine factory yet (their library bindings are folded later), so the
+// memory stores ARE the library bindings — scripts/lib/ordinary-view-continuation.js and scripts/lib/managed-bindings.js, their own
+// source, loaded afresh for each composition — with their I/O pointed at the composition's memory files and locks rather than the disk:
+// every refusal, schema check, message, barrier call and write rule is the library's, so a proof over memory holds of the Node store
+// too, and the later fold has a faithful double to drive from a bare V8 context. What is pointed elsewhere, by the module's own
+// specifier (each a seam the library module already takes from another module):
+//   node:fs                         lstatSync, readFileSync, readdirSync and unlinkSync over the memory files (the calls these modules make;
+//                                   any other is not modelled and throws a TypeError);
+//   node:path                       path.posix: the memory files are '/'-joined on every host;
+//   ./page-ownership-records.js     the engine records over the memory ports (environmentFingerprint, workspaceRoot);
+//   ./record-lease.js               the engine record lease over the memory locks;
+//   ./apply-snapshot-store.js       writeFileAtomic: the memory files' atomic replace of the library's own redaction of the text.
+// ./managed-epoch-hold.js (managed-bindings' lazy partner) is loaded the same way, so its per-process claims are this composition's.
+// Every other module (the engine, node:crypto, the output redaction) is the one Node has loaded. Node-side, as every memory helper is:
+// the composition is made in Node and handed to a bare context.
 //
-//   createMemoryViewContinuations() -> { port, plantUntrusted(dir, file), putDraft(dir, id), holdLease(dir, file) }
-//     The records by workspace and file name, kept as JSON text (so a reader never shares an object with the writer). A planted
-//     untrusted record throws on every read, as the Node store's does; holdLease makes the record's lease another build's, so a change
-//     throws, unasked, as the Node store's does when its lease is not taken. A workspace is "made" by its first write or draft.
-//
-//   createMemoryManagedBindings() -> { port, plant(scope, { loaded, debt, store }), plantUnreadable(scope) }
-//     Discovery answers what was planted for the scope (workspace, environment, app and solution, the names compared without regard to
-//     case, as the Node store names its file), else absent. Opening answers the handle planted for the scope, or a frozen stand-in
-//     ({ memory: true, scope }) that holds nothing: the store's writes are not modelled. Installing planted debt on a barrier is not
-//     modelled either, so opening with a barrier over planted debt throws rather than install nothing in silence.
+//   createMemoryWriterHostStores(state, records) -> { viewContinuations, managedBindings }
+//     `state` the memory-state-ports fixture, `records` its page ownership records (memory-writer-ports.js makes both).
+//     viewContinuations: { port, plantUntrusted(dir, file, text?), putDraft(dir, id), holdLease(dir, file) }
+//       plantUntrusted leaves `text` at the record's name (by default `{}`, not a record this build can read), putDraft the SDK's views/<id>.json, and
+//       holdLease takes the record's lease as another build would, and keeps it.
+//     managedBindings: { port, fileOf(scope), plant(scope, envelope | text), plantUnreadable(scope) }
+//       fileOf names the scope's store file as the library does; plant writes an envelope (JSON-encoded as the library writes it) or
+//       a text there, making the workspace; plantUnreadable writes a text that is not a store.
 
-const { canonicalJson } = require('../../../engine/contract/canonical.js');
+const nodeFs = require('node:fs');
+const nodePath = require('node:path');
+const vm = require('node:vm');
+const { createRecordLease } = require('../../../engine/state/record-lease.js');
+const { redactFileData } = require('../../lib/output-redaction.js');
 
-const nonempty = (value) => typeof value === 'string' && value.trim().length > 0;
-const codedError = (code, message) => Object.assign(new Error(message), { code });
+const LIB = nodePath.join(__dirname, '..', '..', 'lib');
+const OWN = new Set(['ordinary-view-continuation.js', 'managed-bindings.js', 'managed-epoch-hold.js'].map((f) => nodePath.join(LIB, f)));
 
-function createMemoryViewContinuations() {
-  const records = new Map();
-  const untrusted = new Set();
-  const drafts = new Set();
-  const leased = new Set();
-  const made = new Set();
-  const at = (dir, name) => `${dir}\u0000${name}`;
+// Load `entry` (one of OWN) with the library's own source, its specifiers in `seams` answered by them, the rest of OWN loaded the same
+// way (one copy per call of loadOver: `cache`), and anything else by Node's require.
+function loaderOver(seams) {
+  const cache = new Map();
+  const load = (file) => {
+    if (cache.has(file)) return cache.get(file).exports;
+    const module = { exports: {} };
+    cache.set(file, module);
+    const dir = nodePath.dirname(file);
+    const own = (id) => {
+      if (Object.hasOwn(seams, id)) return seams[id];
+      const resolved = id.startsWith('.') ? nodePath.resolve(dir, id) : id;
+      if (Object.hasOwn(seams, resolved)) return seams[resolved];
+      return OWN.has(resolved) ? load(resolved) : require(resolved);
+    };
+    const body = vm.compileFunction(nodeFs.readFileSync(file, 'utf8'), ['exports', 'require', 'module', '__filename', '__dirname'], { filename: file });
+    body.call(module.exports, module.exports, own, module, file, dir);
+    return module.exports;
+  };
+  return load;
+}
 
-  function readRecord(dir, file) {
-    if (!dir || !made.has(dir)) return null;
-    const key = at(dir, file);
-    if (untrusted.has(key)) throw new Error(`${dir}/${file} is not a view create record this build can read`);
-    return records.has(key) ? JSON.parse(records.get(key)) : null;
-  }
+function createMemoryWriterHostStores(state, records) {
+  const files = state.ports.files;
+  const memoryFs = Object.freeze({
+    lstatSync: (file) => files.lstat(file),
+    readFileSync: (file, encoding) => (encoding === 'utf8' ? files.readText(file) : files.readBytes(file)),
+    readdirSync: (dir) => files.readdir(dir),
+    unlinkSync: (file) => files.unlink(file),
+  });
+  const { withRecordLease } = createRecordLease(state.ports);
+  const seams = {
+    'node:fs': memoryFs,
+    'node:path': nodePath.posix,
+    [nodePath.join(LIB, 'page-ownership-records.js')]: Object.freeze({ environmentFingerprint: records.environmentFingerprint, workspaceRoot: records.workspaceRoot }),
+    [nodePath.join(LIB, 'record-lease.js')]: Object.freeze({ withRecordLease }),
+    [nodePath.join(LIB, 'apply-snapshot-store.js')]: Object.freeze({ writeFileAtomic: (file, text) => files.writeAtomic(file, redactFileData(text)) }),
+  };
+  // Loaded at the first call, so a composition that never reads these stores compiles neither module.
+  let load;
+  const lib = (name) => { load = load || loaderOver(seams); return load(nodePath.join(LIB, name)); };
+  const continuations = () => lib('ordinary-view-continuation.js');
+  const bindings = () => lib('managed-bindings.js');
+  const write = (file, text) => { files.mkdirp(nodePath.posix.dirname(file)); files.writeAtomic(file, text); };
 
-  function changeRecord(dir, file, change) {
-    if (!dir) throw new Error('a build workspace is required to persist local page ownership');
-    const key = at(dir, file);
-    if (leased.has(key)) throw new Error(`another build holds the lease of ${file}`);
-    made.add(dir);
-    const next = change(readRecord(dir, file));
-    if (next === null) return;
-    if (next === false) {
-      if (!records.delete(key)) throw codedError('ENOENT', `ENOENT: no such file or directory, unlink '${dir}/${file}'`);
-    } else records.set(key, JSON.stringify(next));
-    if (canonicalJson(readRecord(dir, file)) !== canonicalJson(next || null)) throw new Error('it did not read back as it was written');
-  }
-
-  const holdsDraftFile = (dir, id) => Boolean(dir) && drafts.has(at(dir, `views/${id}.json`));
-
+  const fileOf = (scope) => nodePath.posix.join(files.resolve(scope.workspaceDir), bindings().storeFileName(records.environmentFingerprint(scope.environment), scope.appUniqueName, scope.solutionUniqueName));
   return {
-    port: Object.freeze({ readRecord, changeRecord, holdsDraftFile }),
-    plantUntrusted: (dir, file) => { made.add(dir); untrusted.add(at(dir, file)); },
-    putDraft: (dir, id) => { made.add(dir); drafts.add(at(dir, `views/${id}.json`)); },
-    holdLease: (dir, file) => { leased.add(at(dir, file)); },
+    viewContinuations: {
+      port: Object.freeze({
+        readRecord: (...args) => continuations().readRecord(...args),
+        changeRecord: (...args) => continuations().changeRecord(...args),
+        holdsDraftFile: (...args) => continuations().holdsDraftFile(...args),
+      }),
+      plantUntrusted: (dir, file, text = '{}\n') => write(nodePath.posix.join(files.resolve(dir), file), text),
+      putDraft: (dir, id) => write(nodePath.posix.join(files.resolve(dir), 'views', `${id}.json`), '{}'),
+      holdLease: (dir, file) => { files.mkdirp(dir); state.ports.locks.takeRecordLock(files.resolve(dir), `${file}.lock`, {}); },
+    },
+    managedBindings: {
+      port: Object.freeze({
+        open: (...args) => bindings().openManagedContext(...args),
+        discover: (...args) => bindings().discoverManagedStore(...args),
+      }),
+      fileOf,
+      plant: (scope, envelope) => write(fileOf(scope), typeof envelope === 'string' ? envelope : `${JSON.stringify(envelope, null, 2)}\n`),
+      plantUnreadable: (scope) => write(fileOf(scope), 'not a store'),
+    },
   };
 }
 
-function createMemoryManagedBindings() {
-  const planted = new Map();
-  const scopeOf = ({ workspaceDir, environment, appUniqueName, solutionUniqueName }) => JSON.stringify([workspaceDir || null, String(environment), String(appUniqueName).toLowerCase(), String(solutionUniqueName).toLowerCase()]);
-
-  function discover(args = {}) {
-    if (!nonempty(args.appUniqueName) || !nonempty(args.solutionUniqueName)) throw codedError('managed-not-settled', 'the managed binding store needs the app and solution unique names');
-    const entry = planted.get(scopeOf(args));
-    if (!entry) return { absent: true };
-    if (entry.unreadable) throw codedError('managed-binding-store-unreadable', 'the managed binding store is not one this build can read');
-    return { loaded: entry.loaded, debt: entry.debt };
-  }
-
-  function open(args = {}) {
-    if (args.existing) return args.existing;
-    const found = discover(args);
-    const debt = found.absent ? [] : found.debt;
-    if (args.barrier && debt.length > 0) throw new TypeError('memory managed bindings: installing planted debt on a barrier is not modelled');
-    const entry = planted.get(scopeOf(args));
-    const store = entry && entry.store ? entry.store : Object.freeze({ memory: true, scope: scopeOf(args) });
-    return { store, debt, absent: Boolean(found.absent) };
-  }
-
-  return {
-    port: Object.freeze({ open, discover }),
-    plant: (scope, { loaded = null, debt = [], store = null } = {}) => { planted.set(scopeOf(scope), { loaded, debt, store }); },
-    plantUnreadable: (scope) => { planted.set(scopeOf(scope), { unreadable: true }); },
-  };
-}
-
-module.exports = { createMemoryViewContinuations, createMemoryManagedBindings };
+module.exports = { createMemoryWriterHostStores };

@@ -17,6 +17,7 @@ const { SCRATCH_CASES } = require('./helpers/transport-ports-contract.js');
 const { registerMakerSdkConformance } = require('../../engine/tests/port-conformance/maker-sdk.js');
 const { registerViewContinuationsConformance, recordOf } = require('../../engine/tests/port-conformance/view-continuations.js');
 const { registerManagedBindingsConformance } = require('../../engine/tests/port-conformance/managed-bindings.js');
+const { registerWriterFilesConformance } = require('../../engine/tests/port-conformance/writer-files.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { nodeWriterPorts } = require('../lib/sdk-build.js');
 
@@ -60,7 +61,7 @@ registerViewContinuationsConformance('node writer ports', async () => {
     port: nodeWriterPorts().stores.viewContinuations,
     workspace: () => { const ws = path.join(root, `ws${++n}`); fs.mkdirSync(ws); return ws; },
     missing: () => neverMade(root),
-    plantUntrusted: (dir, file) => fs.writeFileSync(path.join(dir, file), '{}\n'),
+    plantUntrusted: (dir, file, text = '{}\n') => fs.writeFileSync(path.join(dir, file), text),
     putDraft: (dir, id) => { fs.mkdirSync(path.join(dir, 'views'), { recursive: true }); fs.writeFileSync(path.join(dir, 'views', `${id}.json`), '{}'); },
   };
 });
@@ -68,6 +69,27 @@ registerViewContinuationsConformance('memory writer ports', async () => {
   const { ports, continuations } = createMemoryWriterPorts();
   let n = 0;
   return { port: ports.stores.viewContinuations, workspace: () => `/memory/ws${++n}`, missing: () => `/memory/never-made-${++n}`, plantUntrusted: continuations.plantUntrusted, putDraft: continuations.putDraft };
+});
+
+// files.readText: the text a spec's contentPath is read as (engine/tests/port-conformance/writer-files.js).
+registerWriterFilesConformance('node writer ports', async () => {
+  const root = makeTempDir('writer-files');
+  return {
+    files: nodeWriterPorts().files,
+    put: (name, bytes) => { const file = path.join(root, name); fs.writeFileSync(file, bytes); return file; },
+    folder: () => root,
+    missing: () => path.join(neverMade(root), 'source.js'),
+  };
+});
+registerWriterFilesConformance('memory writer ports', async () => {
+  const { ports, state } = createMemoryWriterPorts();
+  state.ports.files.mkdirp('/memory/app');
+  return {
+    files: ports.files,
+    put: (name, bytes) => { state.ports.files.writeAtomic(`/memory/app/${name}`, bytes); return `/memory/app/${name}`; },
+    folder: () => '/memory/app',
+    missing: () => '/memory/app/never-made/source.js',
+  };
 });
 
 registerManagedBindingsConformance('node writer ports', async () => {
@@ -80,12 +102,13 @@ registerManagedBindingsConformance('node writer ports', async () => {
     workspace: () => { const ws = path.join(root, `ws${++n}`); fs.mkdirSync(ws); return ws; },
     missing: () => neverMade(root),
     plantUnreadable: (s) => fs.writeFileSync(path.join(s.workspaceDir, storeFileName(environmentFingerprint(s.environment), s.appUniqueName, s.solutionUniqueName)), 'not a store'),
+    plant: (s, envelope) => fs.writeFileSync(path.join(s.workspaceDir, storeFileName(environmentFingerprint(s.environment), s.appUniqueName, s.solutionUniqueName)), `${JSON.stringify(envelope, null, 2)}\n`),
   };
 });
 registerManagedBindingsConformance('memory writer ports', async () => {
   const { ports, bindings } = createMemoryWriterPorts();
   let n = 0;
-  return { port: ports.stores.managedBindings, workspace: () => `/memory/ws${++n}`, missing: () => `/memory/never-made-${++n}`, plantUnreadable: bindings.plantUnreadable };
+  return { port: ports.stores.managedBindings, workspace: () => `/memory/ws${++n}`, missing: () => `/memory/never-made-${++n}`, plantUnreadable: bindings.plantUnreadable, plant: bindings.plant };
 });
 
 test('the Node pageViews and binding store of record are the library bindings\' own functions, in every composition', () => {
@@ -153,21 +176,21 @@ test('the memory makerSdk answers the module it was handed, counting the loads, 
   assert.throws(() => createMemoryWriterPorts().ports.makerSdk.load(), (e) => e instanceof TypeError && /makerSdk/.test(e.message));
 });
 
-test('the memory host stores: a record whose lease another build holds is not changed, nor its change asked; planted debt is not installed in silence', () => {
-  const { ports, continuations, bindings } = createMemoryWriterPorts();
+test('the memory host stores are the library bindings over memory: a held lease refuses a change unasked, and each composition has its own store', () => {
+  const { ports, continuations } = createMemoryWriterPorts();
   const { file, record } = recordOf('held view');
   continuations.holdLease('/memory/ws', file);
   const asked = [];
-  assert.throws(() => ports.stores.viewContinuations.changeRecord('/memory/ws', file, (now) => { asked.push(now); return record; }));
+  assert.throws(() => ports.stores.viewContinuations.changeRecord('/memory/ws', file, (now) => { asked.push(now); return record; }), /held/);
   assert.deepEqual([asked, ports.stores.viewContinuations.readRecord('/memory/ws', file)], [[], null]);
 
+  // Two compositions share no file and no module state: a store one writes, the other does not see.
   const scope = { workspaceDir: '/memory/ws', environment: 'https://contoso.crm.dynamics.com', appUniqueName: 'contoso_app', solutionUniqueName: 'contososolution' };
-  const store = Object.freeze({ planted: true });
-  const debt = [{ family: 'form', key: 'k', kind: 'hold' }];
-  bindings.plant(scope, { loaded: { revision: 1 }, debt, store });
-  assert.deepEqual(ports.stores.managedBindings.discover({ ...scope, appUniqueName: 'CONTOSO_APP' }), { loaded: { revision: 1 }, debt });
-  assert.deepEqual(ports.stores.managedBindings.open(scope), { store, debt, absent: false });
-  assert.throws(() => ports.stores.managedBindings.open({ ...scope, barrier: {} }), /not modelled/);
+  const [one, other] = [createMemoryWriterPorts(), createMemoryWriterPorts()];
+  one.bindings.plantUnreadable(scope);
+  assert.throws(() => one.ports.stores.managedBindings.discover(scope), (e) => e.code === 'managed-binding-store-unreadable');
+  assert.deepEqual(other.ports.stores.managedBindings.discover(scope), { absent: true });
+  assert.equal(one.bindings.fileOf(scope), other.bindings.fileOf(scope));
 });
 
 test('both compositions hand every new member taken, and the Node set\'s members are frozen', () => {

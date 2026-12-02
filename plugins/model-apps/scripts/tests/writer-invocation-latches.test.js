@@ -17,7 +17,7 @@ const sdkBuild = require('../lib/sdk-build.js');
 const { entriesOver } = require('../../engine/build/entry-pair.js');
 const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
 const { settleHaltDebts } = require('../../engine/build/writer/halt-debts.js');
-const { WRITER_PORTS, takeWriterPorts } = require('../../engine/ports/writer.js');
+const { WRITER_PORTS, WRITER_DEFAULTS, takeWriterPorts } = require('../../engine/ports/writer.js');
 const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
 
 const spec = Object.freeze({
@@ -163,7 +163,7 @@ test('a writer composed without a port, or without its invocation, is refused by
   await assert.rejects(entriesOver(body, { portsOf: () => Object.freeze({ ...full, leases: { ...full.leases, withBuild: undefined } }), defaults: sdkBuild.nodeWriterDefaults }).runSdkBuild(trap('spec'), trap('opts')), (e) => e.code === 'PORT_MISSING' && /withBuild/.test(e.message));
   await assert.rejects(body(trap('spec'), trap('opts'), undefined, undefined, full, undefined, sdkBuild.nodeWriterDefaults), (e) => e.code === 'PORT_MISSING');
   // Nor without the makers of its defaults (engine/ports/writer.js WRITER_DEFAULTS), each named.
-  for (const missing of ['publicationBarrier', 'commandStateObserver']) {
+  for (const missing of Object.keys(WRITER_DEFAULTS)) {
     const { [missing]: _, ...partial } = sdkBuild.nodeWriterDefaults;
     await assert.rejects(entriesOver(body, { portsOf: () => full, defaults: partial }).runSdkBuild(trap('spec'), trap('opts')), (e) => e.code === 'PORT_MISSING' && e.message.includes(missing), missing);
   }
@@ -183,7 +183,7 @@ test('an attempt\'s default barrier is made by the maker its composition hands, 
   assert.ok(Object.isFrozen(sdkBuild.nodeWriterDefaults));
   for (const entry of ['ambient', 'engine']) {
     const made = [];
-    const defaults = { publicationBarrier: () => { made.push('barrier'); return createPublicationBarrier(); }, commandStateObserver: () => { made.push('observer'); return createCommandStatePublicationObserver(); } };
+    const defaults = { ...sdkBuild.nodeWriterDefaults, publicationBarrier: () => { made.push('barrier'); return createPublicationBarrier(); }, commandStateObserver: () => { made.push('observer'); return createCommandStatePublicationObserver(); } };
     const pair = entriesOver(body, { portsOf: sdkBuild.nodeWriterPorts, defaults });
     const run = entry === 'ambient' ? (opts) => pair.runSdkBuild(spec, opts) : engineRun(pair.createEngineEntry());
     const ws = { workspaceDir: makeTempDir('writer-defaults') };
@@ -192,7 +192,22 @@ test('an attempt\'s default barrier is made by the maker its composition hands, 
     assert.deepEqual(made, ['barrier', 'barrier'], `${entry}: one barrier per attempt, and no observer without command states`);
   }
   const made = [];
-  const pair = entriesOver(body, { portsOf: sdkBuild.nodeWriterPorts, defaults: { publicationBarrier: () => made.push('barrier'), commandStateObserver: () => made.push('observer') } });
+  const pair = entriesOver(body, { portsOf: sdkBuild.nodeWriterPorts, defaults: { ...sdkBuild.nodeWriterDefaults, publicationBarrier: () => made.push('barrier'), commandStateObserver: () => made.push('observer') } });
   assert.equal(await codeOf(pair.runSdkBuild(spec, { ...optsOf({ workspaceDir: makeTempDir('writer-defaults') }), publicationBarrier: createPublicationBarrier() })), PASSED_GUARD);
   assert.deepEqual(made, [], 'the barrier the options hand is used, and none is made');
+});
+
+// The genpage SDK of a pages part handed none (opts.genpage) is made by the composition too (DEC-283 Q3): a maker in the defaults, handed
+// to the body with the others and not yet called (the pages part still makes its own until it is folded). On the local route it is
+// lib/genpage-sdk.js makeGenpageSdk, looked up when called, with the part's arguments and its answer as they are.
+test('the composition hands a genpage SDK maker that forwards to lib/genpage-sdk.js makeGenpageSdk at each call', (t) => {
+  assert.ok(Object.hasOwn(WRITER_DEFAULTS, 'genpageSdk'));
+  const genpage = require('../lib/genpage-sdk.js');
+  const made = Object.freeze({ made: true });
+  const seen = [];
+  t.mock.method(genpage, 'makeGenpageSdk', (...args) => { seen.push(args); return made; });
+  const options = { throttle: {} };
+  assert.equal(sdkBuild.nodeWriterDefaults.genpageSdk('https://contoso.crm.dynamics.com', options), made);
+  assert.deepEqual(seen, [['https://contoso.crm.dynamics.com', options]]);
+  assert.equal(seen[0][1], options);
 });

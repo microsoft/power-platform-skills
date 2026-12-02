@@ -66,9 +66,15 @@ const typescriptViews = require('./typescript-views.js');
 const managedBindings = require('./managed-bindings.js');
 // The makers of an attempt's publication barrier and command states' observer when its options hand none (engine/ports/writer.js
 // WRITER_DEFAULTS), handed to the body by both entries (engine/build/entry-pair.js entriesOver), which calls one where it made its own before.
+// Both modules are loaded already, by build-writer/entry.js, in the order the build always loaded them. The genpage SDK maker (not yet
+// called: the pages part still makes its own) looks lib/genpage-sdk.js makeGenpageSdk up when it is called, so a test that stubs it reaches it.
 const { createPublicationBarrier } = require('./publication-barrier.js');
 const { createCommandStatePublicationObserver } = require('./command-state-run.js');
-const nodeWriterDefaults = Object.freeze({ publicationBarrier: createPublicationBarrier, commandStateObserver: createCommandStatePublicationObserver });
+const nodeWriterDefaults = Object.freeze({
+  publicationBarrier: createPublicationBarrier,
+  commandStateObserver: createCommandStatePublicationObserver,
+  genpageSdk: (...args) => require('./genpage-sdk.js').makeGenpageSdk(...args),
+});
 
 // The writer's ports on the local route (engine/ports/writer.js says what each is): the ONE place they are composed for Node. Called once
 // for each engine entry pair and once for the ambient entry, at its first call (engine/build/entry-pair.js entriesOver).
@@ -98,7 +104,8 @@ function nodeWriterPorts() {
     entropy: node.entropy,
     url: node.url,
     hash: node.hash,
-    files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource }),
+    // readText is the Node files port's own (host/node/state-files.js: fs.readFileSync(file, 'utf8'), fs looked up when called).
+    files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource, readText: files.readText }),
     diagnostics: Object.freeze({ line: reportToStderr }),
     // The table provisioning's waits for a table just made (engine/features/tables/entity-provision.js provisionDataModel): what the
     // library binding (lib/entity-provision.js) hands it — Date.now, a plain setTimeout and Math.random — each looked up when called,

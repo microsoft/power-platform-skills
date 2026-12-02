@@ -25,7 +25,7 @@ const { createDefaultViewHolds } = require('../../../engine/features/views/defau
 const { createHostedClock } = require('../../../engine/tests/helpers/hosted-ports.js');
 const { createMemoryPageViews } = require('./memory-page-views.js');
 const { createMemoryScratch } = require('./memory-transport-ports.js');
-const { createMemoryViewContinuations, createMemoryManagedBindings } = require('./memory-writer-host-stores.js');
+const { createMemoryWriterHostStores } = require('./memory-writer-host-stores.js');
 
 // The clock is driven by hand (engine/tests/helpers/hosted-ports.js createHostedClock), from the instant the state modules read, and its
 // sleep takes what the Node clock takes (scripts/host/node/clock.js): a finite ms, 0 or more, and a cancel port, or it rejects with a
@@ -63,6 +63,21 @@ function memoryLag(time, seed = 0x5eed) {
   return Object.freeze({ now: time.port.now, sleep, random });
 }
 
+// files.readText as Node's fs.readFileSync(file, 'utf8') answers it (engine/tests/port-conformance/writer-files.js): the memory files' text
+// (a leading byte order mark kept, each ill-formed subpart one U+FFFD), and a missing file or a folder failing with Node's own code and
+// message — the web resource content quotes the message — where the memory files say it their own way.
+function readTextAsNode(files) {
+  return (file) => {
+    let stat;
+    try { stat = files.lstat(file); } catch (e) {
+      if (e && e.code === 'ENOENT') throw Object.assign(new Error(`ENOENT: no such file or directory, open '${file}'`), { errno: -2, code: 'ENOENT', syscall: 'open', path: file });
+      throw e;
+    }
+    if (stat.isDirectory()) throw Object.assign(new Error('EISDIR: illegal operation on a directory, read'), { errno: -21, code: 'EISDIR', syscall: 'read' });
+    return files.readText(file);
+  };
+}
+
 function createMemoryWriterPorts({ root = '/memory', seed, ts = null, makerSdk = null } = {}) {
   const state = createMemoryStatePorts(root);
   const hash = Object.freeze({ sha256Hex });
@@ -72,8 +87,8 @@ function createMemoryWriterPorts({ root = '/memory', seed, ts = null, makerSdk =
   const { clock, lag, time } = memoryClock(state.ports.clock.now(), seed);
   const pageViews = createMemoryPageViews({ ts });
   const scratch = createMemoryScratch();
-  const continuations = createMemoryViewContinuations();
-  const bindings = createMemoryManagedBindings();
+  const pageOwnership = createPageOwnershipRecords(statePorts);
+  const { viewContinuations: continuations, managedBindings: bindings } = createMemoryWriterHostStores(state, pageOwnership);
   let makerSdkLoads = 0;
   const load = () => {
     makerSdkLoads += 1;
@@ -85,7 +100,7 @@ function createMemoryWriterPorts({ root = '/memory', seed, ts = null, makerSdk =
     entropy: state.ports.entropy,
     url: state.ports.url,
     hash,
-    files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource }),
+    files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource, readText: readTextAsNode(files) }),
     diagnostics: Object.freeze({ line: report.report }),
     lag,
     leases: createMemoryLeases({ cwd: root }),
@@ -93,7 +108,7 @@ function createMemoryWriterPorts({ root = '/memory', seed, ts = null, makerSdk =
     makerSdk: Object.freeze({ load }),
     scratch: scratch.port,
     stores: Object.freeze({
-      pageOwnership: createPageOwnershipRecords(statePorts),
+      pageOwnership,
       pagePublish: createPagePublishRecords(statePorts),
       webResources: createWebResourceRecords(statePorts),
       dashboardCreations: createDashboardCreationRecords(statePorts),
