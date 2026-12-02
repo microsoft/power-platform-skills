@@ -209,7 +209,7 @@ function isVerifiedUnchanged(outcome) {
 // outcome replaces only a row still notAttempted, so a later run never overwrites an earlier unknown, conflict or
 // failure (the SDK's remaining plans hold only notAttempted rows, so a well-formed journal never asks it to).
 function foldRows(planRows, results) {
-  const rows = new Map(planRows.map((r) => [String(r.id).toLowerCase(), { status: 'notAttempted' }]));
+  const rows = new Map(planRows.map((r) => [(typeof r === 'string' ? r : String(r.id)).toLowerCase(), { status: 'notAttempted' }]));
   for (const result of results) {
     for (const o of result.outcomes || []) {
       const id = String(o.id).toLowerCase();
@@ -270,6 +270,20 @@ function unrevertibleText(rows) {
   if (!rows.length) return '';
   return ['', `cannot be undone by this revert: ${rows.length} row(s) (unknown: the answer to the write was lost, so it may have been written; noInverse: written, but acknowledged without the token the revert would need) — they are left as they are:`,
     ...rows.map((r) => `  ${r.id}  ${r.reason}`), ''].join('\n');
+}
+
+// What the fold of a recorded plan's outcomes reads of its rows (foldRows reads only `id`): the row's own id string, which the plan in
+// the SDK's hands keeps alive anyway, rather than a copy of the row. A row that is not an object with a string id is kept as it is, so the
+// fold reads it — and fails on it — as it always did.
+function rowIdsOf(record) {
+  return record.plan.rows.map((row) => (row !== null && typeof row === 'object' && typeof row.id === 'string' ? row.id : row));
+}
+
+// Moves a record's plan into a holder for the send (sendJournaled), so the record no longer reaches it.
+function takePlan(record) {
+  const held = { plan: record.plan };
+  record.plan = null;
+  return held;
 }
 
 /**
@@ -372,12 +386,18 @@ function createDataFixRunner(ports) {
 
   // Sends one plan through the SDK with a journal entry on each side of it. The send entry carries the binding the caller
   // gives — the lease scope included (see withOperationLease) — so every later write of the operation can be held to it.
-  async function sendJournaled({ dir, journal, phase, sdk, plan, options, binding }) {
+  //
+  // The plan comes in a holder (`held.plan`) that the send empties, and the SDK's result is turned into its file's text and summary
+  // inside applyAndRender, whose frame ends before that text is written. With 50,000 rows the recorded plan, the result and the
+  // result's text are each tens of MB, and writing the text makes one flat copy of it (JSON.stringify answers a string of many parts):
+  // a plan or a result still reachable from a waiting caller's frame at that moment is what decides whether a heap of 80 MB is enough.
+  // What is written, read and thrown, and in what order, is what it always was.
+  async function sendJournaled({ dir, journal, phase, sdk, held, options, binding }) {
     const seq = journal.next;
-    writePrivateJson(dir, `journal-${pad(seq)}-${phase}-send.json`, { seq, phase, ...binding, planId: plan.planId, rows: plan.rows.length, at: isoNow() });
-    let result;
+    writePrivateJson(dir, `journal-${pad(seq)}-${phase}-send.json`, { seq, phase, ...binding, planId: held.plan.planId, rows: held.plan.rows.length, at: isoNow() });
+    let rendered;
     try {
-      result = await sdk.applyDataFix(plan, options);
+      rendered = await applyAndRender(sdk, held, options);
     } catch (err) {
       if (!refusedBeforeWrite(err)) throw err;
       // The refusal is printed, so only a real code (findingOf's check) or the SDK's error class name is named in it —
@@ -387,9 +407,35 @@ function createDataFixRunner(ports) {
       writePrivateJson(dir, `journal-${pad(seq + 1)}-${phase}-result.json`, { seq: seq + 1, phase, refusedBeforeWrite: { code: label }, at: isoNow() });
       throw new DataFixRunnerError(code, `The SDK refused the ${phase} before writing anything: ${label}.`, { refusedBeforeWrite: true });
     }
-    const resultFile = writePrivateJson(dir, `result-${pad(seq + 1)}-${phase}.json`, result);
-    writePrivateJson(dir, `journal-${pad(seq + 1)}-${phase}-result.json`, { seq: seq + 1, phase, result: files.basename(resultFile), summary: resultSummary(result), at: isoNow() });
-    return { result, resultFile };
+    if (rendered.unrendered) throw rendered.unrendered.err;
+    const resultFile = operations.createPrivate(dir, `result-${pad(seq + 1)}-${phase}.json`, rendered.text);
+    if (rendered.unsummarised) throw rendered.unsummarised.err;
+    const { summary } = rendered;
+    rendered = null;
+    writePrivateJson(dir, `journal-${pad(seq + 1)}-${phase}-result.json`, { seq: seq + 1, phase, result: files.basename(resultFile), summary, at: isoNow() });
+    // Only the summary leaves: the caller reads the operation's results back from their files.
+    return { summary, resultFile };
+  }
+
+  // The SDK's write of `held.plan`, and its result as the text of its file and its summary. A throw of the SDK's is thrown as it is (the
+  // caller tells a refusal before the first write from any other); a throw of the rendering is handed back, to be thrown where it
+  // always was — the text's before anything is written, the summary's after the result file.
+  async function applyAndRender(sdk, held, options) {
+    let plan = held.plan;
+    held.plan = null;
+    const result = await sdk.applyDataFix(plan, options);
+    plan = null;
+    let text;
+    try {
+      text = `${JSON.stringify(result, null, 2)}\n`;
+    } catch (err) {
+      return { unrendered: { err } };
+    }
+    try {
+      return { text, summary: resultSummary(result) };
+    } catch (err) {
+      return { text, unsummarised: { err } };
+    }
   }
 
   // The lease scope of a write: the app whose build lease it holds (lower-cased: lib/app-operation-lease.js compares app
@@ -478,9 +524,13 @@ function createDataFixRunner(ports) {
       if (journal.entries.some((e) => e.phase === 'apply' && e.event === 'result' && !isRefusal(dir, e))) {
         throw new DataFixRunnerError('DATA_FIX_ALREADY_APPLIED', 'This plan was already applied; use `resume` for its remaining rows or `revert`.');
       }
-      const { result, resultFile } = await sendJournaled({ dir, journal, phase: 'apply', sdk: makeSdk(httpClient), plan: record.plan, options, binding: { ...binding, leaseScope } });
-      const operation = operationOf('apply', foldRows(record.plan.rows, forwardResults(dir, journalOf(dir))));
-      return { planId: record.plan.planId, phase: 'apply', summary: resultSummary(result), operation, resultFile };
+      // Only the plan's id and its rows' ids are kept past the send: the recorded plan (every row's before and after) moves into the
+      // send's holder, which the send empties (sendJournaled says why). Read through `record`, never into a local of this frame.
+      const recordedId = record.plan.planId;
+      const planRows = rowIdsOf(record);
+      const { summary, resultFile } = await sendJournaled({ dir, journal, phase: 'apply', sdk: makeSdk(httpClient), held: takePlan(record), options, binding: { ...binding, leaseScope } });
+      const operation = operationOf('apply', foldRows(planRows, forwardResults(dir, journalOf(dir))));
+      return { planId: recordedId, phase: 'apply', summary, operation, resultFile };
     });
   }
 
@@ -519,9 +569,9 @@ function createDataFixRunner(ports) {
       if (!last.remaining.rows.every((row) => notAttempted.has(row.id.toLowerCase()))) {
         throw new DataFixRunnerError('DATA_FIX_REMAINING_INVALID', 'The recorded remaining rows include a row that was attempted; nothing was sent. Plan again.');
       }
-      const { result, resultFile } = await sendJournaled({ dir, journal, phase: 'resume', sdk: makeSdk(httpClient), plan: last.remaining, options, binding: { ...binding, leaseScope } });
+      const { summary, resultFile } = await sendJournaled({ dir, journal, phase: 'resume', sdk: makeSdk(httpClient), held: { plan: last.remaining }, options, binding: { ...binding, leaseScope } });
       const operation = operationOf('apply', foldRows(record.plan.rows, forwardResults(dir, journalOf(dir))));
-      return { planId: record.plan.planId, phase: 'resume', summary: resultSummary(result), operation, resultFile };
+      return { planId: record.plan.planId, phase: 'resume', summary, operation, resultFile };
     });
   }
 
@@ -606,8 +656,8 @@ function createDataFixRunner(ports) {
       const summaries = [];
       for (const plan of toSend) {
         // eslint-disable-next-line no-await-in-loop
-        const { result } = await sendJournaled({ dir, journal: journalOf(dir), phase: 'revert', sdk: makeSdk(httpClient), plan, options, binding });
-        summaries.push(resultSummary(result));
+        const { summary } = await sendJournaled({ dir, journal: journalOf(dir), phase: 'revert', sdk: makeSdk(httpClient), held: { plan }, options, binding });
+        summaries.push(summary);
       }
       const counts = Object.fromEntries(ROW_STATUSES.map((s) => [s, summaries.reduce((n, x) => n + x.counts[s], 0)]));
       const { operation } = revertState(dir, journalOf(dir), plans);

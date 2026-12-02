@@ -166,7 +166,6 @@ Repair existing rows in bulk: plan a change (read only), apply or resume an appr
 |---|---|---|---|
 | `verb` | string | yes | plan \| apply \| resume \| revert |
 | `appDir` | string | yes | the app folder the plan is recorded under (<appDir>/.data-fix/<planId>/) |
-| `request` | any | no | plan: the change, { table, filter, set, maxRows } or { table, rows } |
 | `planId` | string | no | apply, resume, revert: the plan id `plan` answered |
 | `approve` | string | no | apply, resume: the plan digest the maker approved; revert: the revert digest its review answered |
 | `appUniqueName` | string | no | the app whose build lease the writes run under |

@@ -89,7 +89,7 @@ async function main() {
   try {
     if (verb === 'plan') flags.parsedRequest = runner.checkRequest(requestOf(flags));
     // The data fix runs as the engine's data.fix (host/data-fix-run.js): the runner, its files and leases are the same, and so is every request.
-    result = await runDataFixOnEngine(dataFixInput(verb, flags), { env, httpClient: createAzHttpClient(env, nodeTransport(env)) });
+    result = await runDataFixOnEngine(dataFixInput(verb, flags), { env, httpClient: createAzHttpClient(env, nodeTransport(env)), request: flags.parsedRequest });
   } catch (err) {
     // Code, HTTP status and fixed (or this plugin's own) words only: a service's error text can quote a row value
     // (engine/support/readonly-operations.js findingOf). The SDK's column refusals name the column and the reason only

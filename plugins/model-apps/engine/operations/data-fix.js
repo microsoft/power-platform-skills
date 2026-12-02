@@ -9,15 +9,19 @@
 // refused CAPABILITY_UNAVAILABLE, naming it, before any file is read or any request is sent.
 //   environment — withSession(work): runs `work({ origin, httpClient, makeSdk })` over the host's connection to the environment and
 //     ends that connection after (the command line's throwaway SDK workspace); `makeSdk(httpClient)` builds a Maker SDK over a client;
+//     planRequest(): a plan's request, { table, filter, set, maxRows } or { table, rows }, the host's own object (read by `plan` only);
 //   files — the operation folder's paths and reads: join, resolve, basename, dirname, readText, readdir, mkdirp;
 //   journal — the operation's private files and leases: exists, mkdirNew, createPrivate, acquireLease, releaseLease, withAppBuildLease,
 //     applyWorkspaceOf, platform; and now() (ms), the clock the recorded times are read from.
+//
+// A plan's request is read through the environment port, by reference, and is not in the input: a plan of named rows can name 50,000 of
+// them, and the engine copies its input once (the host's encoder) and keeps a snapshot of it, so a request in the input would be two
+// more copies of every row. The runner reads it in place; the host must keep it unchanged until the operation settles.
 //
 // A refusal of the runner's own (DATA_FIX_*) is thrown, as the runner throws it: under the command line's full diagnostics it rides the
 // envelope's OPERATION_FAILED as its cause, so the command line prints it exactly as it did before there was an operation.
 
 const { R } = require('../contract/result-schema.js');
-const { createDataFixRunner } = require('../data/fix-runner.js');
 
 const FILES = ['join', 'resolve', 'basename', 'dirname', 'readText', 'readdir', 'mkdirp'];
 const JOURNAL = ['exists', 'mkdirNew', 'createPrivate', 'acquireLease', 'releaseLease', 'withAppBuildLease', 'applyWorkspaceOf', 'platform', 'now'];
@@ -29,7 +33,7 @@ module.exports = {
   mutates: true,
   capabilities: ['environment', 'files', 'journal'],
   conditionalCapabilities: [],
-  calls: { environment: ['withSession'], files: FILES, journal: JOURNAL },
+  calls: { environment: ['withSession', 'planRequest'], files: FILES, journal: JOURNAL },
   services: [],
   conditionalServices: [],
   uses: ['failure'],
@@ -40,7 +44,6 @@ module.exports = {
     properties: {
       verb: { type: 'string', description: 'plan | apply | resume | revert' },
       appDir: { type: 'string', description: 'the app folder the plan is recorded under (<appDir>/.data-fix/<planId>/)' },
-      request: { type: 'any', description: 'plan: the change, { table, filter, set, maxRows } or { table, rows }' },
       planId: { type: 'string', description: 'apply, resume, revert: the plan id `plan` answered' },
       approve: { type: 'string', description: 'apply, resume: the plan digest the maker approved; revert: the revert digest its review answered' },
       appUniqueName: { type: 'string', description: 'the app whose build lease the writes run under' },
@@ -71,11 +74,14 @@ module.exports = {
       applyWorkspaceOf: (...a) => ports.journal.applyWorkspaceOf(...a),
       platform: (...a) => ports.journal.platform(...a),
     };
-    const runner = createDataFixRunner({ files, clock: { now: (...a) => ports.journal.now(...a) }, operations });
+    // The runner (and what it requires) is loaded when a data fix runs, not with the engine: every operation of the engine is loaded
+    // with it, and in the command line's own process the bytes of each module's source stay on the heap — a data fix of 50,000 rows
+    // has none to spare.
+    const runner = require('../data/fix-runner.js').createDataFixRunner({ files, clock: { now: (...a) => ports.journal.now(...a) }, operations });
     const { verb, appDir } = input;
     return ports.environment.withSession(async ({ origin, httpClient, makeSdk }) => {
       const base = { origin, httpClient, makeSdk, appDir };
-      if (verb === 'plan') return runner.planDataFix({ ...base, request: input.request });
+      if (verb === 'plan') return runner.planDataFix({ ...base, request: ports.environment.planRequest() });
       const common = { ...base, planId: input.planId, approve: input.approve, appUniqueName: input.appUniqueName, workspaceDir: input.workspaceDir, options: input.options || {} };
       if (verb === 'apply') return runner.applyApprovedPlan(common);
       if (verb === 'resume') return runner.resumeRemaining(common);

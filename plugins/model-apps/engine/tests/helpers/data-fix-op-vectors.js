@@ -15,10 +15,11 @@ const { dataFixSteps, memoryPorts, standInSdk, plan, APP, ORIGIN, USER, ORG, PLA
 
 const CAPABILITIES = ['environment', 'files', 'journal'];
 
-// The engine's ports over the runner's: the session through environment.withSession, the clock's now() on the journal.
-function enginePorts(ports, session) {
+// The engine's ports over the runner's: the session through environment.withSession, a plan's request through
+// environment.planRequest (the host's own object, as the command line hands it), the clock's now() on the journal.
+function enginePorts(ports, session, request) {
   return {
-    environment: { withSession: (work) => work(session) },
+    environment: { withSession: (work) => work(session), planRequest: () => request.current },
     files: ports.files,
     journal: { ...ports.operations, now: ports.clock.now },
   };
@@ -32,10 +33,12 @@ function rethrown(envelope) {
 }
 
 function opRunner(ports, session) {
-  const engine = createEngine(enginePorts(ports, session), { profile: 'local', capabilities: CAPABILITIES, diagnostics: 'full', services: {} });
+  const request = { current: undefined };
+  const engine = createEngine(enginePorts(ports, session, request), { profile: 'local', capabilities: CAPABILITIES, diagnostics: 'full', services: {} });
   const verb = (name) => async (args) => {
     const input = { verb: name, appDir: args.appDir };
-    for (const key of ['request', 'planId', 'approve', 'appUniqueName', 'workspaceDir', 'options']) if (args[key] !== undefined) input[key] = args[key];
+    request.current = args.request;
+    for (const key of ['planId', 'approve', 'appUniqueName', 'workspaceDir', 'options']) if (args[key] !== undefined) input[key] = args[key];
     return rethrown(await engine.run({ op: 'data.fix', input }));
   };
   return { planDataFix: verb('plan'), applyApprovedPlan: verb('apply'), resumeRemaining: verb('resume'), revertApplied: verb('revert') };
@@ -46,14 +49,14 @@ async function missingPort(port, method) {
   const log = [];
   const { ports } = memoryPorts(log, { leaseHeld: false, buildHeld: false });
   const session = { origin: ORIGIN, httpClient: { get: async (url) => { log.push(`GET ${url}`); return { status: 200, body: {} }; } }, makeSdk: () => standInSdk(log) };
-  const given = enginePorts(ports, session);
+  const given = enginePorts(ports, session, { current: FILTER_REQUEST });
   if (method === null) given[port] = null;
   else {
     given[port] = { ...given[port] };
     delete given[port][method];
   }
   const engine = createEngine(given, { profile: 'local', capabilities: CAPABILITIES, diagnostics: 'full', services: {} });
-  const envelope = await engine.run({ op: 'data.fix', input: { verb: 'plan', appDir: APP, request: { table: 'contoso_ticket', filter: "contoso_status eq 'open'", set: { contoso_note: 'fixed' }, maxRows: 10 } } });
+  const envelope = await engine.run({ op: 'data.fix', input: { verb: 'plan', appDir: APP } });
   return { ok: envelope.ok, code: envelope.ok ? null : envelope.error.code, message: envelope.ok ? null : String(envelope.error.message), log };
 }
 
@@ -61,6 +64,7 @@ async function dataFixOpVectors() {
   const steps = await dataFixSteps(opRunner);
   const refusals = {
     'no withSession on the environment port': await missingPort('environment', 'withSession'),
+    'no planRequest on the environment port': await missingPort('environment', 'planRequest'),
     'no now on the journal port': await missingPort('journal', 'now'),
     'no createPrivate on the journal port': await missingPort('journal', 'createPrivate'),
     'a null files port': await missingPort('files', null),
@@ -74,14 +78,14 @@ async function dataFixOpVectors() {
 const FILTER_REQUEST = { table: 'contoso_ticket', filter: "contoso_status eq 'open'", set: { contoso_note: 'fixed' }, maxRows: 10 };
 const PLAN_DIGEST = sha256(canonical({ environment: { origin: ORIGIN, organizationId: ORG }, actor: { userId: USER }, plan: plan() }));
 function dataFixVerbCase(verb, before = [], { appDir = APP } = {}) {
-  const input = verb === 'plan' ? { verb, appDir, request: FILTER_REQUEST }
+  const input = verb === 'plan' ? { verb, appDir }
     : { verb: verb === 'revert review' ? 'revert' : verb, appDir, planId: PLAN, ...(verb === 'revert review' ? {} : { approve: PLAN_DIGEST }), options: {} };
   const ports = () => {
     const log = [];
     const memory = memoryPorts(log, { leaseHeld: false, buildHeld: false });
     const httpClient = { get: async () => ({ status: 200, body: { UserId: USER, OrganizationId: ORG } }) };
     const session = { origin: ORIGIN, httpClient, makeSdk: () => standInSdk(log) };
-    const given = enginePorts(memory.ports, session);
+    const given = enginePorts(memory.ports, session, { current: verb === 'plan' ? FILTER_REQUEST : undefined });
     given.environment.withSession = async (work) => {
       const runner = createDataFixRunner(memory.ports);
       for (const step of before) {

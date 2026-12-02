@@ -396,10 +396,6 @@
             "type": "string",
             "description": "the app folder the plan is recorded under (<appDir>/.data-fix/<planId>/)"
           },
-          "request": {
-            "type": "any",
-            "description": "plan: the change, { table, filter, set, maxRows } or { table, rows }"
-          },
           "planId": {
             "type": "string",
             "description": "apply, resume, revert: the plan id `plan` answered"
