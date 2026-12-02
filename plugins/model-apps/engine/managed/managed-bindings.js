@@ -1144,7 +1144,9 @@ function createManagedBindings(port) {
   function readStoreFile(ctx) {
     if (!ctx.full) return null;
     let st;
-    // The store answers null for a path where nothing is, and the facts of the entry itself (never of what a link points at).
+    // The store answers null for a path where nothing is, and the facts of the entry itself (never of what a link points at). Only a
+    // failure of the look itself is refused here; the facts are read below, in the order that settles the answer first (the port's
+    // contract), and what reading one throws is not this refusal.
     try { st = store.inspect(ctx.full); } catch (e) {
       throw storeError(CODES.unreadable, `the managed binding store ${ctx.file} could not be inspected (${e.code || e.message})`);
     }

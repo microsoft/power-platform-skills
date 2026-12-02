@@ -14,7 +14,10 @@
 //     The path of `name` in folder `root`, in the host's own spelling.
 //   inspect(path) -> null | { symbolicLink, file, links, size }
 //     What is at `path` itself (a link is never followed): null when nothing is there, else whether it is a link, whether it is a plain
-//     file, its hard-link count and its size in bytes. Any other failure is thrown as the host's error, with its `code`.
+//     file, its hard-link count and its size in bytes. A failure to look (the lstat itself) is thrown as the host's error, with its
+//     `code`, and the rules refuse it as a store that could not be inspected. The four facts may be getters, each asked of the host only
+//     when the rules read it: the rules read them in the order above and stop at the first that settles the answer (a link is not asked
+//     whether it is a file, nor its link count), and what a fact's getter throws is the host's, not a store that could not be inspected.
 //   readText(path) -> string
 //     The whole file, read as UTF-8 at one time. A file being replaced is read whole, before or after (writeAtomic); it throws the host's
 //     error for one it cannot read.

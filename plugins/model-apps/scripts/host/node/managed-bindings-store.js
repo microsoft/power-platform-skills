@@ -22,17 +22,23 @@ const { redactOutput } = require('../../lib/output-redaction.js');
 // embedder installed on that module's export before this module loaded is the lease every record change runs under.
 const { withRecordLease } = require('../../lib/record-lease.js');
 
-// What lstat says of the entry itself (a link is never followed). Absent (ENOENT) is null; any other failure is the host's error, whose
-// `code` the rule quotes in its refusal ("could not be inspected (EACCES)"). A link answers at once, without asking whether it is a
-// plain file: the store module's check (`isSymbolicLink() || !isFile() || nlink > 1`) never asked a link that.
+// What lstat says of the entry itself (a link is never followed). Absent (ENOENT) is null; any other failure of the lstat is the host's
+// error, whose `code` the rule quotes in its refusal ("could not be inspected (EACCES)"). Each fact is a getter that asks the stats when
+// the rule reads it, so the rule's check (`symbolicLink || !file || links > 1`, then `size`) asks them in the store module's order and
+// stops where it stopped: a link is never asked whether it is a file, nor its nlink; a file with more than one link is not asked its
+// size. What a stats method or property throws reaches the rule's caller as it did, outside the rule's lstat refusal.
 function inspect(full) {
   let st;
   try { st = fs.lstatSync(full); } catch (e) {
     if (e.code === 'ENOENT') return null;
     throw e;
   }
-  if (st.isSymbolicLink()) return { symbolicLink: true, file: false, links: st.nlink, size: st.size };
-  return { symbolicLink: false, file: st.isFile(), links: st.nlink, size: st.size };
+  return Object.freeze({
+    get symbolicLink() { return st.isSymbolicLink(); },
+    get file() { return st.isFile(); },
+    get links() { return st.nlink; },
+    get size() { return st.size; },
+  });
 }
 
 function parseUrl(text) {
