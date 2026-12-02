@@ -257,4 +257,38 @@ function moreVectors(screen) {
   return out;
 }
 
-module.exports = { screenVectors };
+// A request body read as text (bodyText) in each form a transport may hand it: text, the host's bytes (`bytesOf(numbers)`: a Buffer
+// on Node, a Uint8Array where the host's bytes are those), a Uint8Array that is not the host's (`plainOf(numbers)`: on Node a plain
+// Uint8Array; a host whose bytes ARE Uint8Arrays has none, and its row differs), other views, objects, nothing. Every text written
+// as bytes here is spelled as its UTF-8 byte values, so a realm with no encoder makes the same bytes.
+const ascii = (text) => Array.from(text, (c) => c.charCodeAt(0));
+function bodyTextVectors(bodyText, bytesOf, plainOf) {
+  return [
+    ['string', bodyText('{"a":1}')],
+    ['Buffer', bodyText(bytesOf([0x7b, 0x22, 0x61, 0x22, 0x3a, 0x22, 0xc3, 0xa9, 0x22, 0x7d]))],
+    ['Buffer, invalid UTF-8', bodyText(bytesOf([0x7b, 0xff, 0x7d]))],
+    ['Uint8Array', bodyText(plainOf([0x7b, 0x7d]))],
+    ['null', bodyText(null)],
+    ['undefined', bodyText(undefined)],
+    ['number', bodyText(5)],
+    ...[
+      ['Buffer with a byte order mark', [0xef, 0xbb, 0xbf, 0x7b, 0x7d]],
+      ['empty Buffer', []],
+      ['Buffer, a lone continuation byte and a truncated sequence', [0x80, 0x61, 0xe2, 0x82]],
+      ['Buffer, an overlong encoding', [0xc0, 0xaf, 0x61]],
+      ['Buffer, an encoded surrogate', [0xed, 0xa0, 0x80, 0x61]],
+      ['Buffer, past U+10FFFF', [0xf4, 0x90, 0x80, 0x80]],
+      ['Buffer, a four-byte character', [0xf0, 0x9f, 0x98, 0x80]],
+    ].map(([name, bytes]) => [name, bodyText(bytesOf(bytes))]),
+    ['Buffer over part of a larger one', bodyText(bytesOf(ascii('xx{"a":1}yy')).subarray(2, 9))],
+    ['ArrayBuffer', bodyText(new Uint8Array([0x7b, 0x7d]).buffer)],
+    ['DataView', bodyText(new DataView(new Uint8Array([0x7b, 0x7d]).buffer))],
+    ['Uint16Array', bodyText(new Uint16Array([0x7b]))],
+    ['object', bodyText({ a: 1 })],
+    ['array', bodyText(['{}'])],
+    ['false', bodyText(false)],
+    ['empty string', bodyText('')],
+  ];
+}
+
+module.exports = { screenVectors, bodyTextVectors };
