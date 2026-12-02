@@ -1,0 +1,766 @@
+{
+  "contract": {
+    "create": {
+      "runs": [
+        {
+          "result": {
+            "committed": true,
+            "recovered": false
+          },
+          "generation": 1
+        }
+      ],
+      "sent": [
+        "POST /api/data/v9.2/systemforms 6c81874b220c"
+      ],
+      "steps": [
+        "account/main preflight recovering=false",
+        "account/main resolve",
+        "account/main plan",
+        "account/main apply epoch=1",
+        "account/main prove recovering=false",
+        "account/main membership recovering=false"
+      ],
+      "store": [
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.readGroup \"form/account/main\"",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.prepareAttempt {\"family\":\"form\",\"key\":\"account/main\",\"baseGeneration\":null,\"root\":\"11111111-1111-4111-8111-111111111111\",\"replaces\":null,\"token\":\"attempt-1\"}",
+        "store.hold {\"token\":\"attempt-1\",\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (a change is being saved and is not yet proved)\"}",
+        "store.markSending {\"token\":\"attempt-1\",\"observed\":true,\"claim\":\"first\",\"epoch\":1}",
+        "store.readGroup \"form/account/main\"",
+        "store.noteAttemptDispatch {\"token\":\"attempt-1\",\"epoch\":1,\"possible\":1}",
+        "store.noteSaved {\"token\":\"attempt-1\",\"acknowledgedRoot\":true}",
+        "store.readGroup \"form/account/main\"",
+        "store.commitGroup {\"token\":\"attempt-1\",\"baseGeneration\":null,\"generation\":1,\"adoptionApproved\":false}",
+        "store.release {\"token\":\"attempt-1\"}"
+      ]
+    },
+    "lostAnswer": {
+      "runs": [
+        {
+          "halted": "ECONNRESET",
+          "phase": "forms",
+          "cause": "ECONNRESET"
+        },
+        {
+          "halted": "managed-adoption-required",
+          "phase": "forms",
+          "cause": "managed-adoption-required"
+        },
+        {
+          "result": {
+            "committed": true,
+            "recovered": true
+          },
+          "generation": 1
+        }
+      ],
+      "sent": [
+        "POST /api/data/v9.2/systemforms 6c81874b220c"
+      ],
+      "steps": [
+        "account/main preflight recovering=false",
+        "account/main resolve",
+        "account/main plan",
+        "account/main apply epoch=1",
+        "account/main preflight recovering=true",
+        "account/main prove recovering=true",
+        "account/main preflight recovering=true",
+        "account/main prove recovering=true",
+        "account/main membership recovering=true"
+      ],
+      "store": [
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.readGroup \"form/account/main\"",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.prepareAttempt {\"family\":\"form\",\"key\":\"account/main\",\"baseGeneration\":null,\"root\":\"11111111-1111-4111-8111-111111111111\",\"replaces\":null,\"token\":\"attempt-1\"}",
+        "store.hold {\"token\":\"attempt-1\",\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (a change is being saved and is not yet proved)\"}",
+        "store.markSending {\"token\":\"attempt-1\",\"observed\":true,\"claim\":\"first\",\"epoch\":1}",
+        "store.readGroup \"form/account/main\"",
+        "store.noteAttemptDispatch {\"token\":\"attempt-1\",\"epoch\":1,\"possible\":1}",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.readGroup \"form/account/main\"",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.hold {\"token\":\"attempt-1\",\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (an earlier change is not yet proved)\"}",
+        "store.readGroup \"form/account/main\"",
+        "store.quarantine {\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (managed-adoption-required)\"}",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.readGroup \"form/account/main\"",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.hold {\"token\":\"attempt-1\",\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (an earlier change is not yet proved)\"}",
+        "store.commitGroup {\"token\":\"attempt-1\",\"baseGeneration\":null,\"generation\":1,\"adoptionApproved\":true}",
+        "store.release {\"token\":\"attempt-1\"}"
+      ]
+    },
+    "notStarted": {
+      "runs": [
+        {
+          "halted": "form-create-refused",
+          "phase": "forms",
+          "cause": "form-create-refused"
+        },
+        {
+          "result": {
+            "committed": true,
+            "recovered": true,
+            "continued": true
+          },
+          "generation": 1
+        }
+      ],
+      "sent": [
+        "POST /api/data/v9.2/systemforms 6c81874b220c",
+        "POST /api/data/v9.2/systemforms 6c81874b220c"
+      ],
+      "steps": [
+        "account/main preflight recovering=false",
+        "account/main resolve",
+        "account/main plan",
+        "account/main apply epoch=1",
+        "account/main preflight recovering=true",
+        "account/main resolve continuing",
+        "account/main plan continuing",
+        "account/main apply epoch=2 continuing",
+        "account/main prove recovering=false",
+        "account/main membership recovering=false"
+      ],
+      "store": [
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.readGroup \"form/account/main\"",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.prepareAttempt {\"family\":\"form\",\"key\":\"account/main\",\"baseGeneration\":null,\"root\":\"11111111-1111-4111-8111-111111111111\",\"replaces\":null,\"token\":\"attempt-1\"}",
+        "store.hold {\"token\":\"attempt-1\",\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (a change is being saved and is not yet proved)\"}",
+        "store.markSending {\"token\":\"attempt-1\",\"observed\":true,\"claim\":\"first\",\"epoch\":1}",
+        "store.readGroup \"form/account/main\"",
+        "store.noteAttemptDispatch {\"token\":\"attempt-1\",\"epoch\":1,\"possible\":1}",
+        "store.noteAttemptNotStarted {\"token\":\"attempt-1\",\"epoch\":1,\"possible\":0}",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.readGroup \"form/account/main\"",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.hold {\"token\":\"attempt-1\",\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (an earlier change is not yet proved)\"}",
+        "store.markSending {\"token\":\"attempt-1\",\"observed\":true,\"claim\":\"continue\",\"epoch\":2}",
+        "store.readGroup \"form/account/main\"",
+        "store.noteAttemptDispatch {\"token\":\"attempt-1\",\"epoch\":2,\"possible\":1}",
+        "store.noteSaved {\"token\":\"attempt-1\",\"acknowledgedRoot\":true}",
+        "store.readGroup \"form/account/main\"",
+        "store.commitGroup {\"token\":\"attempt-1\",\"baseGeneration\":null,\"generation\":1,\"adoptionApproved\":false}",
+        "store.release {\"token\":\"attempt-1\"}"
+      ]
+    },
+    "notStartedSameProcess": {
+      "runs": [
+        {
+          "halted": "form-create-refused",
+          "phase": "forms",
+          "cause": "form-create-refused"
+        },
+        {
+          "halted": "managed-binding-generation-conflict",
+          "phase": "forms",
+          "cause": "managed-binding-generation-conflict"
+        }
+      ],
+      "sent": [
+        "POST /api/data/v9.2/systemforms 6c81874b220c"
+      ],
+      "steps": [
+        "account/main preflight recovering=false",
+        "account/main resolve",
+        "account/main plan",
+        "account/main apply epoch=1",
+        "account/main preflight recovering=true",
+        "account/main resolve continuing",
+        "account/main plan continuing",
+        "account/main apply epoch=2 continuing"
+      ],
+      "store": [
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.readGroup \"form/account/main\"",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.prepareAttempt {\"family\":\"form\",\"key\":\"account/main\",\"baseGeneration\":null,\"root\":\"11111111-1111-4111-8111-111111111111\",\"replaces\":null,\"token\":\"attempt-1\"}",
+        "store.hold {\"token\":\"attempt-1\",\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (a change is being saved and is not yet proved)\"}",
+        "store.markSending {\"token\":\"attempt-1\",\"observed\":true,\"claim\":\"first\",\"epoch\":1}",
+        "store.readGroup \"form/account/main\"",
+        "store.noteAttemptDispatch {\"token\":\"attempt-1\",\"epoch\":1,\"possible\":1}",
+        "store.noteAttemptNotStarted {\"token\":\"attempt-1\",\"epoch\":1,\"possible\":0}",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.readGroup \"form/account/main\"",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.hold {\"token\":\"attempt-1\",\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (an earlier change is not yet proved)\"}",
+        "store.markSending {\"token\":\"attempt-1\",\"observed\":true,\"claim\":\"continue\",\"epoch\":2}",
+        "store.readGroup \"form/account/main\""
+      ]
+    },
+    "halts": {
+      "runs": [
+        {
+          "halted": "create-completion-required",
+          "phase": "forms",
+          "cause": "create-completion-required"
+        },
+        {
+          "halted": "form-proof-failed",
+          "phase": "forms",
+          "cause": "form-proof-failed"
+        }
+      ],
+      "sent": [
+        "POST /api/data/v9.2/systemforms 6c81874b220c"
+      ],
+      "steps": [
+        "account/main preflight recovering=false",
+        "account/main resolve",
+        "account/main plan",
+        "account/main apply epoch=1"
+      ],
+      "store": [
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.readGroup \"form/account/main\"",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.quarantine {\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (create-completion-required)\"}",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.readGroup \"form/account/main\"",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.prepareAttempt {\"family\":\"form\",\"key\":\"account/main\",\"baseGeneration\":null,\"root\":\"11111111-1111-4111-8111-111111111111\",\"replaces\":null,\"token\":\"attempt-1\"}",
+        "store.hold {\"token\":\"attempt-1\",\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (a change is being saved and is not yet proved)\"}",
+        "store.markSending {\"token\":\"attempt-1\",\"observed\":true,\"claim\":\"first\",\"epoch\":1}",
+        "store.readGroup \"form/account/main\"",
+        "store.noteAttemptDispatch {\"token\":\"attempt-1\",\"epoch\":1,\"possible\":1}",
+        "store.quarantine {\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (form-proof-failed)\"}"
+      ]
+    },
+    "twoFeatures": {
+      "runs": [
+        {
+          "result": {
+            "committed": true,
+            "recovered": false
+          },
+          "generation": 1
+        },
+        {
+          "result": {
+            "committed": true,
+            "recovered": false
+          },
+          "generation": 1
+        }
+      ],
+      "sent": [
+        "POST /api/data/v9.2/systemforms 6c81874b220c",
+        "POST /api/data/v9.2/systemforms 6680631b60be"
+      ],
+      "steps": [
+        "account/main preflight recovering=false",
+        "contact/main preflight recovering=false",
+        "account/main resolve",
+        "contact/main resolve",
+        "account/main plan",
+        "contact/main plan",
+        "account/main apply epoch=1",
+        "contact/main apply epoch=1",
+        "account/main prove recovering=false",
+        "contact/main prove recovering=false",
+        "account/main membership recovering=false",
+        "contact/main membership recovering=false"
+      ],
+      "store": [
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.readGroup \"form/account/main\"",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"22222222-2222-4222-8222-222222222222\"]}",
+        "store.readGroup \"form/contact/main\"",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"22222222-2222-4222-8222-222222222222\"]}",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.prepareAttempt {\"family\":\"form\",\"key\":\"account/main\",\"baseGeneration\":null,\"root\":\"11111111-1111-4111-8111-111111111111\",\"replaces\":null,\"token\":\"attempt-1\"}",
+        "store.hold {\"token\":\"attempt-1\",\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (a change is being saved and is not yet proved)\"}",
+        "store.markSending {\"token\":\"attempt-1\",\"observed\":true,\"claim\":\"first\",\"epoch\":1}",
+        "store.readGroup \"form/account/main\"",
+        "store.noteAttemptDispatch {\"token\":\"attempt-1\",\"epoch\":1,\"possible\":1}",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"22222222-2222-4222-8222-222222222222\"]}",
+        "store.prepareAttempt {\"family\":\"form\",\"key\":\"contact/main\",\"baseGeneration\":null,\"root\":\"22222222-2222-4222-8222-222222222222\",\"replaces\":null,\"token\":\"attempt-2\"}",
+        "store.hold {\"token\":\"attempt-2\",\"ids\":[\"22222222-2222-4222-8222-222222222222\"],\"why\":\"managed form \\\"contact/main\\\" (a change is being saved and is not yet proved)\"}",
+        "store.markSending {\"token\":\"attempt-2\",\"observed\":true,\"claim\":\"first\",\"epoch\":1}",
+        "store.readGroup \"form/contact/main\"",
+        "store.noteAttemptDispatch {\"token\":\"attempt-1\",\"epoch\":1,\"possible\":2}",
+        "store.noteAttemptDispatch {\"token\":\"attempt-2\",\"epoch\":1,\"possible\":1}",
+        "store.noteSaved {\"token\":\"attempt-1\",\"acknowledgedRoot\":true}",
+        "store.readGroup \"form/account/main\"",
+        "store.noteSaved {\"token\":\"attempt-2\",\"acknowledgedRoot\":true}",
+        "store.readGroup \"form/contact/main\"",
+        "store.commitGroup {\"token\":\"attempt-1\",\"baseGeneration\":null,\"generation\":1,\"adoptionApproved\":false}",
+        "store.release {\"token\":\"attempt-1\"}",
+        "store.commitGroup {\"token\":\"attempt-2\",\"baseGeneration\":null,\"generation\":1,\"adoptionApproved\":false}",
+        "store.release {\"token\":\"attempt-2\"}"
+      ]
+    },
+    "secondAttempt": {
+      "runs": [
+        {
+          "result": {
+            "committed": true,
+            "recovered": false
+          },
+          "generation": 1
+        },
+        {
+          "result": {
+            "noop": true
+          },
+          "generation": 1
+        },
+        {
+          "result": {
+            "committed": true,
+            "recovered": false
+          },
+          "generation": 2
+        }
+      ],
+      "sent": [
+        "POST /api/data/v9.2/systemforms 6c81874b220c",
+        "POST /api/data/v9.2/systemforms 6c81874b220c"
+      ],
+      "steps": [
+        "account/main preflight recovering=false",
+        "account/main resolve",
+        "account/main plan",
+        "account/main apply epoch=1",
+        "account/main prove recovering=false",
+        "account/main membership recovering=false",
+        "account/main preflight recovering=false",
+        "account/main resolve",
+        "account/main membership recovering=false",
+        "account/main preflight recovering=false",
+        "account/main resolve",
+        "account/main plan",
+        "account/main apply epoch=1",
+        "account/main prove recovering=false",
+        "account/main membership recovering=false"
+      ],
+      "store": [
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.readGroup \"form/account/main\"",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.prepareAttempt {\"family\":\"form\",\"key\":\"account/main\",\"baseGeneration\":null,\"root\":\"11111111-1111-4111-8111-111111111111\",\"replaces\":null,\"token\":\"attempt-1\"}",
+        "store.hold {\"token\":\"attempt-1\",\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (a change is being saved and is not yet proved)\"}",
+        "store.markSending {\"token\":\"attempt-1\",\"observed\":true,\"claim\":\"first\",\"epoch\":1}",
+        "store.readGroup \"form/account/main\"",
+        "store.noteAttemptDispatch {\"token\":\"attempt-1\",\"epoch\":1,\"possible\":1}",
+        "store.noteSaved {\"token\":\"attempt-1\",\"acknowledgedRoot\":true}",
+        "store.readGroup \"form/account/main\"",
+        "store.commitGroup {\"token\":\"attempt-1\",\"baseGeneration\":null,\"generation\":1,\"adoptionApproved\":false}",
+        "store.release {\"token\":\"attempt-1\"}",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.readGroup \"form/account/main\"",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.readGroup \"form/account/main\"",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.registerKnown {\"scopes\":1,\"ids\":[\"11111111-1111-4111-8111-111111111111\"]}",
+        "store.prepareAttempt {\"family\":\"form\",\"key\":\"account/main\",\"baseGeneration\":1,\"root\":\"11111111-1111-4111-8111-111111111111\",\"replaces\":null,\"token\":\"attempt-2\"}",
+        "store.hold {\"token\":\"attempt-2\",\"ids\":[\"11111111-1111-4111-8111-111111111111\"],\"why\":\"managed form \\\"account/main\\\" (a change is being saved and is not yet proved)\"}",
+        "store.markSending {\"token\":\"attempt-2\",\"observed\":true,\"claim\":\"first\",\"epoch\":1}",
+        "store.readGroup \"form/account/main\"",
+        "store.noteAttemptDispatch {\"token\":\"attempt-2\",\"epoch\":1,\"possible\":1}",
+        "store.noteSaved {\"token\":\"attempt-2\",\"acknowledgedRoot\":true}",
+        "store.commitGroup {\"token\":\"attempt-2\",\"baseGeneration\":1,\"generation\":2,\"adoptionApproved\":false}",
+        "store.release {\"token\":\"attempt-2\"}"
+      ]
+    },
+    "receiptView": {
+      "runs": [
+        {
+          "statusCode": 204
+        },
+        {
+          "threw": "ECONNRESET"
+        }
+      ],
+      "sent": [
+        "POST /api/data/v9.2/systemforms 147ab6cabfbf",
+        "POST /api/data/v9.2/systemforms 147ab6cabfbf"
+      ],
+      "steps": [],
+      "store": [
+        "store.noteDashboardCreateDispatch {\"token\":\"attempt-9\",\"sendEpoch\":1,\"bodySha256\":\"147ab6cabfbf\",\"dispatchToken\":\"create-dispatch-1\"}",
+        "store.noteDashboardCreateAnswer {\"token\":\"attempt-9\",\"sendEpoch\":1,\"dispatchToken\":\"create-dispatch-1\"}",
+        "store.noteDashboardCreateDispatch {\"token\":\"attempt-9\",\"sendEpoch\":1,\"bodySha256\":\"147ab6cabfbf\",\"dispatchToken\":\"create-dispatch-2\"}"
+      ]
+    },
+    "answerRules": {
+      "notStarted": [
+        true,
+        false,
+        true,
+        false,
+        false,
+        false
+      ],
+      "errorCode": [
+        "0x80040203",
+        null,
+        null,
+        "0x80040203"
+      ],
+      "answered": [
+        true,
+        false,
+        false,
+        false
+      ],
+      "refused": {
+        "statusCode": 409,
+        "headers": {
+          "content-type": "application/json; charset=utf-8"
+        },
+        "body": "{\"error\":{\"code\":\"dashboard-create-receipt-refused\",\"message\":\"the dashboard create was not sent: a test refusal\"}}"
+      }
+    }
+  },
+  "nodeSources": {
+    "hash": [
+      {
+        "value": "43258cff783fe7036d8a43033f830adfc60ec037382473548ac742b888292777"
+      },
+      {
+        "value": "89f8ca88ea20e6cd48ed0ab6b731b66377cab0c8fb9a7187ea96ac6813ed24e4"
+      },
+      {
+        "value": "b0699189cec62a436823aaea2adabe24b05b6a8a47f99ff48a50e549ae8b2043"
+      },
+      {
+        "value": "1e1d0f251d3a76fa2b1bfc81164078572623403887db02988b504b0492e9f076"
+      },
+      {
+        "value": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+      },
+      {
+        "value": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    ],
+    "classify": {
+      "text": {
+        "value": {
+          "shape": "bpf-create",
+          "row": "11111111-1111-4111-8111-111111111111",
+          "body": {
+            "workflowid": "11111111-1111-4111-8111-111111111111",
+            "name": "x"
+          }
+        }
+      },
+      "buffer": {
+        "value": {
+          "shape": "bpf-create",
+          "row": "11111111-1111-4111-8111-111111111111",
+          "body": {
+            "workflowid": "11111111-1111-4111-8111-111111111111",
+            "name": "x"
+          }
+        }
+      },
+      "bytes": {
+        "value": {
+          "shape": "bpf-create",
+          "row": null
+        }
+      },
+      "badUtf8": {
+        "value": {
+          "shape": "bpf-create",
+          "row": "11111111-1111-4111-8111-111111111111",
+          "body": {
+            "workflowid": "11111111-1111-4111-8111-111111111111",
+            "name": "��"
+          }
+        }
+      },
+      "badUtf8Bytes": {
+        "value": {
+          "shape": "bpf-create",
+          "row": null
+        }
+      },
+      "dvError": {
+        "value": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": {
+            "error": {
+              "code": "0x80040203"
+            }
+          }
+        }
+      },
+      "dvErrorBytes": {
+        "value": {
+          "shape": "bpf-create",
+          "row": null
+        }
+      }
+    },
+    "apiPath": [
+      {
+        "value": "workflows(11111111-1111-4111-8111-111111111111)"
+      },
+      {
+        "value": "workflows"
+      },
+      {
+        "value": "::not a url"
+      },
+      {
+        "value": "$batch"
+      },
+      {
+        "value": null
+      }
+    ],
+    "errorCode": {
+      "text": null,
+      "buffer": null,
+      "bytes": null,
+      "badUtf8": null,
+      "badUtf8Bytes": null,
+      "dvError": "0x80040203",
+      "dvErrorBytes": null
+    },
+    "jsonObject": {
+      "text": {
+        "value": {
+          "workflowid": "11111111-1111-4111-8111-111111111111",
+          "name": "x"
+        }
+      },
+      "buffer": {
+        "value": {
+          "workflowid": "11111111-1111-4111-8111-111111111111",
+          "name": "x"
+        }
+      },
+      "bytes": {
+        "value": {
+          "0": 123,
+          "1": 34,
+          "2": 119,
+          "3": 111,
+          "4": 114,
+          "5": 107,
+          "6": 102,
+          "7": 108,
+          "8": 111,
+          "9": 119,
+          "10": 105,
+          "11": 100,
+          "12": 34,
+          "13": 58,
+          "14": 34,
+          "15": 49,
+          "16": 49,
+          "17": 49,
+          "18": 49,
+          "19": 49,
+          "20": 49,
+          "21": 49,
+          "22": 49,
+          "23": 45,
+          "24": 49,
+          "25": 49,
+          "26": 49,
+          "27": 49,
+          "28": 45,
+          "29": 52,
+          "30": 49,
+          "31": 49,
+          "32": 49,
+          "33": 45,
+          "34": 56,
+          "35": 49,
+          "36": 49,
+          "37": 49,
+          "38": 45,
+          "39": 49,
+          "40": 49,
+          "41": 49,
+          "42": 49,
+          "43": 49,
+          "44": 49,
+          "45": 49,
+          "46": 49,
+          "47": 49,
+          "48": 49,
+          "49": 49,
+          "50": 49,
+          "51": 34,
+          "52": 44,
+          "53": 34,
+          "54": 110,
+          "55": 97,
+          "56": 109,
+          "57": 101,
+          "58": 34,
+          "59": 58,
+          "60": 34,
+          "61": 120,
+          "62": 34,
+          "63": 125
+        }
+      },
+      "badUtf8": {
+        "value": {
+          "workflowid": "11111111-1111-4111-8111-111111111111",
+          "name": "��"
+        }
+      },
+      "badUtf8Bytes": {
+        "value": {
+          "0": 123,
+          "1": 34,
+          "2": 119,
+          "3": 111,
+          "4": 114,
+          "5": 107,
+          "6": 102,
+          "7": 108,
+          "8": 111,
+          "9": 119,
+          "10": 105,
+          "11": 100,
+          "12": 34,
+          "13": 58,
+          "14": 34,
+          "15": 49,
+          "16": 49,
+          "17": 49,
+          "18": 49,
+          "19": 49,
+          "20": 49,
+          "21": 49,
+          "22": 49,
+          "23": 45,
+          "24": 49,
+          "25": 49,
+          "26": 49,
+          "27": 49,
+          "28": 45,
+          "29": 52,
+          "30": 49,
+          "31": 49,
+          "32": 49,
+          "33": 45,
+          "34": 56,
+          "35": 49,
+          "36": 49,
+          "37": 49,
+          "38": 45,
+          "39": 49,
+          "40": 49,
+          "41": 49,
+          "42": 49,
+          "43": 49,
+          "44": 49,
+          "45": 49,
+          "46": 49,
+          "47": 49,
+          "48": 49,
+          "49": 49,
+          "50": 49,
+          "51": 34,
+          "52": 44,
+          "53": 34,
+          "54": 110,
+          "55": 97,
+          "56": 109,
+          "57": 101,
+          "58": 34,
+          "59": 58,
+          "60": 34,
+          "61": 255,
+          "62": 254,
+          "63": 34,
+          "64": 125
+        }
+      },
+      "dvError": {
+        "value": {
+          "error": {
+            "code": "0x80040203"
+          }
+        }
+      },
+      "dvErrorBytes": {
+        "value": {
+          "0": 123,
+          "1": 34,
+          "2": 101,
+          "3": 114,
+          "4": 114,
+          "5": 111,
+          "6": 114,
+          "7": 34,
+          "8": 58,
+          "9": 123,
+          "10": 34,
+          "11": 99,
+          "12": 111,
+          "13": 100,
+          "14": 101,
+          "15": 34,
+          "16": 58,
+          "17": 34,
+          "18": 48,
+          "19": 120,
+          "20": 56,
+          "21": 48,
+          "22": 48,
+          "23": 52,
+          "24": 48,
+          "25": 50,
+          "26": 48,
+          "27": 51,
+          "28": 34,
+          "29": 125,
+          "30": 125
+        }
+      }
+    },
+    "operationPath": [
+      {
+        "value": "/api/data/v9.2/workflows(11111111-1111-4111-8111-111111111111)"
+      },
+      {
+        "value": null
+      },
+      {
+        "value": null
+      },
+      {
+        "value": "/api/data/v9.2/$batch"
+      },
+      {
+        "value": null
+      }
+    ],
+    "batch": {
+      "value": {
+        "parts": [
+          {
+            "method": "GET",
+            "url": "/api/data/v9.2/workflows",
+            "headers": {},
+            "body": null
+          }
+        ],
+        "error": null
+      }
+    }
+  }
+}
