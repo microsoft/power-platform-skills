@@ -35,7 +35,7 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   const may = (phase) => opts.apply && (opts.phases || PHASES).includes(phase);
   const engineRefusal = ops === undefined ? undefined : opts.commandStateTransport !== undefined ? '`commandStateTransport` is not an option on the engine route; the command rows are read only with the lease\'s client' : may('pages') && !opts.genpage ? 'the lease handed no page backend for the page work'
     : undefined;
-  if (engineRefusal) throw Object.assign(new TypeError(`the build was not run: ${engineRefusal}`), { code: require('../sdk-build-entry.js').BUILD_ENTRY_CODES.REFUSED });
+  if (engineRefusal) throw Object.assign(new TypeError(`the build was not run: ${engineRefusal}`), { code: require('../../../engine/build/entry-pair.js').BUILD_ENTRY_CODES.REFUSED });
   // commandStates (lib/command-state-run.js commandStateSpecHalt): checked here, at the engine's public entry, before the lease, the mode
   // choice or any request, so a direct caller gets the same refusal as the CLI and a bad value is never read as absent.
   const commandStateSpecError = commandStateSpecHalt(spec);

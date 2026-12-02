@@ -19,7 +19,7 @@
 // gate). An attempt's body disposes of it where its pages phase ends, before it releases the app's pages lock, as the build disposes the
 // one it makes itself (lib/sdk-build.js pagesPhase); the attempt disposes of it only when its body did not. The verify's is disposed after it.
 
-const { ROOT_OWNED_OPTS, BUILD_ENTRY_CODES } = require('../lib/sdk-build-entry.js');
+const { ROOT_OWNED_OPTS, BUILD_ENTRY_CODES } = require('../../engine/build/entry-pair.js');
 const { keepPrimary } = require('./keep-primary.js');
 
 // What the command reads from an ambient construction that an engine Built does not have: the engine's SDKs live in its leases.

@@ -19,7 +19,7 @@
 // This is pair membership plus a private composition, not a proof against a caller that makes a pair of its own: the factory
 // must be exported (CommonJS), so the claim is only that a pair's `run` takes what that pair's `seal` saw.
 
-const { takeWriterPorts } = require('../../engine/ports/writer.js');
+const { takeWriterPorts } = require('../ports/writer.js');
 
 const BUILD_ENTRY_CODES = Object.freeze({ REFUSED: 'build-ops-refused' });
 

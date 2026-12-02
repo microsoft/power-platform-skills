@@ -7,7 +7,7 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { entriesOver, BUILD_ENTRY_CODES, ROOT_OWNED_OPTS } = require('../lib/sdk-build-entry.js');
+const { entriesOver, BUILD_ENTRY_CODES, ROOT_OWNED_OPTS } = require('../../engine/build/entry-pair.js');
 const sdkBuild = require('../lib/sdk-build.js');
 
 const REFUSED = (e) => e && e.code === BUILD_ENTRY_CODES.REFUSED;

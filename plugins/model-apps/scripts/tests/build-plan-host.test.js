@@ -142,7 +142,7 @@ test('the lease\'s create port refuses: a body that creates rejects plan-read-on
   // The lease's record is private to the entry pair, so the port is read the only way a body can: `run` hands the body the lease's
   // create port as `opts.creates`. A pair over a body that only asks it to create (sdk-build-entry.js entriesOver, the same factory
   // the build's own pair comes from) keeps the seal and the run the host is handed.
-  const { entriesOver } = require('../lib/sdk-build-entry.js');
+  const { entriesOver } = require('../../engine/build/entry-pair.js');
   const seen = [];
   const pair = entriesOver(async (_spec, opts) => { seen.push(Object.isFrozen(opts.creates)); return opts.creates.run({ kind: 'table' }); }).createEngineEntry();
   const built = await makePlan({ seal: pair.seal, run: pair.run });
@@ -153,7 +153,7 @@ test('the lease\'s create port refuses: a body that creates rejects plan-read-on
   } finally { built.made.cleanup(); }
 });
 test('after cleanup() the lease is ended and a send is not carried (c)', async () => {
-  const { entriesOver } = require('../lib/sdk-build-entry.js');
+  const { entriesOver } = require('../../engine/build/entry-pair.js');
   const ran = [];
   const pair = entriesOver(async () => { ran.push('body'); return {}; }).createEngineEntry();
   const built = await makePlan({ seal: pair.seal, run: pair.run });
