@@ -57,7 +57,7 @@ const { formOrderSpecOf, isDeclaredFormOn, isMainForm, selectDefaultForm, planne
 const { hasLabelUses, resolveViewFilterLabels, memoizeChoiceReader, describeProblem } = require('../../engine/features/tables/filter-labels.js');
 const { hostsCustomControl } = require('../../engine/features/dashboards/tiles.js');
 const { formEmbedsOfPage } = require('../../engine/contract/form-page-embeds.js');
-const { verifyFormPageEmbed } = require('./form-page-embeds.js');
+const { verifyFormPageEmbed } = require('../../engine/features/app/form-page-embeds.js');
 const { answerOf, statusReasonChecks, alternateKeyChecks } = require('../../engine/features/tables/status-reasons-keys.js');
 const { columnTypeChecks, declaredTableFlags, verifyTableFlags } = require('../../engine/features/tables/schema-feature-contract.js');
 const { verifyDateBehaviors } = require('../../engine/features/tables/date-behavior.js');
