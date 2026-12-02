@@ -41,8 +41,8 @@
 // Collection answers: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query-data-web-api
 // Paging: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/page-results
 
-const { scopedClient } = require('../../../engine/context/request-scope.js');
-const { Lifetime, ViewMark, requestFacet, refuseUnusable, coded, runScoped, NO_AMBIENT_SLOT } = require('../../../engine/context/run-scope-gates.js');
+const { scopedClient } = require('../../context/request-scope.js');
+const { Lifetime, ViewMark, requestFacet, refuseUnusable, coded, runScoped, NO_AMBIENT_SLOT } = require('../../context/run-scope-gates.js');
 // The command line's theme operations send through a view that carries their scope (ambientThemeReads: themeReadView). There
 // is NO ambient scope (engine/context/run-scope-gates.js NO_AMBIENT_SLOT): a request is judged by the theme scope it carries
 // alone (none: used as it is), and withThemeReadScope outside a view refuses before its work runs, nothing sent.
@@ -50,13 +50,13 @@ const { Lifetime, ViewMark, requestFacet, refuseUnusable, coded, runScoped, NO_A
 // The rules — the read shapes, how each shape's rows are placed, the page checks, the failure's words — are the engine's
 // (engine/gates/theme-read.js), shared with the explicit `themeRead` facet of the gate run; this module is the command line's
 // route over them: the theme read view and the delegating Proxy.
-const T = require('../../../engine/gates/theme-read.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
+const T = require('../../gates/theme-read.js');
+const { takePorts } = require('../../support/required-ports.js');
 
 const { READ_INCOMPLETE, MAX_PAGES, THEME_SETTING, HEADER_SETTING, MORE_RECORDS, NEXT_LINK, isGuid, lower } = T;
 // The run-free reads and checks the theme rests on (the setting row's key, where the app's row is now) are the engine's
 // (engine/features/app/app-theme-identity.js); re-exported here for the callers and tests that have always found them here.
-const { isReadIncomplete, assertThemeIdentityConstraint, readThemeSettingIdentity, KEY_ATTRIBUTES, IDENTITY_UNPROVEN } = require('../../../engine/features/app/app-theme-identity.js');
+const { isReadIncomplete, assertThemeIdentityConstraint, readThemeSettingIdentity, KEY_ATTRIBUTES, IDENTITY_UNPROVEN } = require('./app-theme-identity.js');
 // Marks set by this module: on a guarded client (its guard token), on an SDK whose client is guarded.
 const GUARD_TOKEN = Symbol.for('model-apps.app-theme-read-guard');
 const SDK_GUARD = Symbol.for('model-apps.app-theme-read-guarded-sdk');
@@ -331,7 +331,7 @@ function themeRunsOver(readsFor) {
       const reads = isHolder(answer) ? answer.reads : undefined;
       const client = isHolder(answer) ? answer.client : undefined;
       if (!isThemeReadsPort(reads)) throw new TypeError(`app.theme: no theme run was made for base '${base}': its reads port is not a frozen { guarded(sdk), open(sdk, descriptor, work) }`);
-      const { createAppThemeRun } = require('../../../engine/features/app/app-theme.js');
+      const { createAppThemeRun } = require('./app-theme.js');
       const run = createAppThemeRun(reads);
       if (isHolder(client)) shareKeyProof(run, client, proven);
       runs.set(base, run);

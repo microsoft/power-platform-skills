@@ -14,7 +14,7 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..', '..');
 const SOURCES = ['scripts', 'engine'];
 // The module is its command-line binding and the policy that binding makes its guard from; neither is a caller of the route.
-const AMBIENT_MODULES = new Set(['scripts/lib/app-theme-reads.js', 'scripts/lib/app/app-theme-reads.js']);
+const AMBIENT_MODULES = new Set(['scripts/lib/app-theme-reads.js', 'engine/features/app/app-theme-reads.js']);
 const USE = /\bambientThemeReads\b|\bthemeReads: true\b|require\(['"][^'"]*app-theme-reads(?:\.js)?['"]\)/;
 // Generated or vendored: never a caller of the plugin's own modules.
 const SKIP = new Set(['scripts/lib/sdk-bundle.js']);

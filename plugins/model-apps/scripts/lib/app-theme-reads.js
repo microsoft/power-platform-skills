@@ -3,7 +3,7 @@
 // ./app/app-theme-reads.js (its header says what it judges and why); this binding makes its guard over Node's URL parser
 // (contract-host.js parseUrlFacts, the facts of the engine's url port) and keeps the theme run of an SDK for as long as that SDK lives (ambientThemeRunFor), the
 // one piece of module state the policy has. Every other export is the policy's own, written out by name.
-const policy = require('./app/app-theme-reads.js');
+const policy = require('../../engine/features/app/app-theme-reads.js');
 const { parseUrlFacts } = require('./contract-host.js');
 
 const {
