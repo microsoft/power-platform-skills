@@ -5,9 +5,9 @@
 // (publicationRiskApproval, publicationRemedy, blockedPublication), the declaration rule (declarationChecker, validateDeclaration)
 // and the completion estimate (checkCompletionBytes), with the codes and closed vocabularies they share with the store.
 //
-// The store itself — the file, its lease, its atomic writes and read-back, its tokens — is the host's and stays in
-// scripts/lib/managed-bindings.js, which takes these from here and hands every one of them on unchanged, so a caller of either path
-// gets the same object. Every function here reads only what it is handed and writes nothing.
+// The store's rules are engine/managed/managed-bindings.js, which takes these from here and hands every one of them on unchanged (as
+// does its library binding, scripts/lib/managed-bindings.js), so a caller of any path gets the same object; the file, its lease and its
+// atomic writes are the host's file store (the writer's `stores.managedBindings`, scripts/host/node/managed-bindings-store.js). Every function here reads only what it is handed and writes nothing.
 //
 // The one thing a check here needs from the host is its output redaction, which knows the tokens the process obtained: it is
 // handed in as a function (declarationChecker). A declaration's size is counted in UTF-8 bytes by engine/support/utf8.js, the same
@@ -18,7 +18,7 @@ const { utf8ByteLength } = require('../support/utf8.js');
 
 // What each pending attempt keeps reserved, from its prepareAttempt until its commit or retirement removes it, for the
 // writes from its send on (the expected proof, the counted dispatches, noteSaved, its workflow effects, and the commit
-// that adds the feature's consumer state). The store's shared reserve (PREPARE_RESERVE_BYTES, scripts/lib/managed-bindings.js)
+// that adds the feature's consumer state). The store's shared reserve (PREPARE_RESERVE_BYTES, engine/managed/managed-bindings.js)
 // is free space at the moment of a check, so several attempts
 // admitted against an almost full file could all rely on the same bytes and, once sent, not all complete. A
 // reservation is per attempt instead: it is stored on the attempt (`completionReserve: { bytes, used }`), every
@@ -308,7 +308,7 @@ function validateDeclaration(value, where) {
  *
  * Which tokens the process obtained is the host's to know, so the host hands in its output redaction (`redact`: text in, the
  * text the host would write out) as one function rather than a port; it is read once, here, and the host binds the check once
- * (scripts/lib/managed-bindings.js binds it to its redactOutput).
+ * (engine/managed/managed-bindings.js binds it to its file store's `redact`, the Node one's redactOutput).
  * @param {(text: string) => string} redact
  * @returns {(family: string, key: string, declaration: object) => object} checkDeclaration
  */
