@@ -243,7 +243,8 @@ function createNodeSources({ root, profile = 'local', spellings, limits = {}, de
       between('read', logical);
       const after = fs.fstatSync(fd, { bigint: true });
       if (after.size !== first.size || after.mtimeNs !== first.mtimeNs || after.ctimeNs !== first.ctimeNs) return { problem: 'unsafe', cause: 'changed' };
-      bytes = new Uint8Array(buffer.subarray(0, size));
+      // A view of the buffer just read, not a copy: nothing else holds that buffer, and a spec of many megabytes is then held once.
+      bytes = new Uint8Array(buffer.buffer, buffer.byteOffset, size);
     } catch (error) {
       // A read over the bound refuses the whole capture, never this one file: a partial snapshot is no answer.
       if (error instanceof OverBound) throw error;
@@ -559,7 +560,8 @@ function createNodeSources({ root, profile = 'local', spellings, limits = {}, de
     const problems = [];
     const seenNow = new Map();
     for (const [path, entry] of [...captured].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-      if (entry.bytes) files.push({ path, bytes: new Uint8Array(entry.bytes), sha256: sha256(entry.bytes) });
+      // The bytes read for this capture alone (readFile above): handed over as they are, not copied again.
+      if (entry.bytes) files.push({ path, bytes: entry.bytes, sha256: sha256(entry.bytes) });
       else problems.push({ path, kind: entry.problem });
       seenNow.set(path, observation(entry));
     }
