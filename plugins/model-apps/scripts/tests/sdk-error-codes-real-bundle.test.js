@@ -91,6 +91,9 @@ function pluginMentions() {
     }
   };
   walk(SCRIPTS);
+  // The engine is plugin source too: a part moved from scripts/lib into engine/ (the build writer's among them) still names the codes
+  // it branches on, so a removed code's message must still point at it.
+  walk(path.resolve(SCRIPTS, '..', 'engine'));
   return mentions;
 }
 

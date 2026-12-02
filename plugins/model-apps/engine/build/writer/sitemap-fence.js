@@ -1,10 +1,10 @@
 'use strict';
 // What a site map rewrite may remove, and the site map written over the live one. Moved from lib/sdk-build.js unchanged.
 
-const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('../../../engine/features/app/sitemap-merge.js');
-const { RETRY } = require('../../../engine/transport/retry-policy.js');
-const { normalizeFormId } = require('../../../engine/features/forms/form-lookup.js');
-const { BuildHalt } = require('../../../engine/build/writer/common.js');
+const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('../../features/app/sitemap-merge.js');
+const { RETRY } = require('../../transport/retry-policy.js');
+const { normalizeFormId } = require('../../features/forms/form-lookup.js');
+const { BuildHalt } = require('./common.js');
 
 // --- orchestrator ----------------------------------------------------------------------
 function authorizedFormRemovalEntry(map, formId, createdThisRun) {
@@ -22,7 +22,7 @@ function sitemapTargetsForFence(container) {
   // Use the destructive-op classifier's target vocabulary so the preflight record and the engine fence
   // cannot drift (entity:<logical>, url:<url>). Required lazily, as when the classifier lived in lib and
   // reached sdk-build through sdk-teardown; the engine classifier needs neither, so no cycle is left to avoid.
-  return require('../../../engine/features/app/op-diff.js').sitemapTargets(container);
+  return require('../../features/app/op-diff.js').sitemapTargets(container);
 }
 
 async function assertAuthorizedSitemapRewrite(provision, appId, nextSiteMap, authorized, phase) {

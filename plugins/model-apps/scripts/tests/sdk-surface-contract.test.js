@@ -240,6 +240,9 @@ function calledSdkMethods() {
     }
   };
   walk(SCRIPTS_DIR);
+  // The build writer's parts moved from scripts/lib/build-writer into engine/build/writer; their calls are still the engine's calls,
+  // so the walk covers that folder too (a moved part must not take its SDK calls out of the guarded list).
+  walk(path.resolve(SCRIPTS_DIR, '..', 'engine', 'build', 'writer'));
   // Receivers: any identifier that plausibly holds an SDK instance, not a two-name allow-list.
   //
   // A review found `provisionSdk.initWorkspace()` in build-model-app.js was invisible to the old

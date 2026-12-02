@@ -8,16 +8,18 @@ const {
   subgridSectionIntent,
   formEventsRegionIntent,
   firstColumnSectionsPointer,
-} = require('../../../engine/features/forms/artifact-intent.js');
-const { isEngineHostSection } = require('../../../engine/contract/form-container-match.js');
-const { columnSequence, neighbourOf, findGridSection: findSubgridSection } = require('../../../engine/contract/form-subgrid-placement.js');
-const { refusal } = require('../../../engine/transport/retry-policy.js');
-const { FORM_EVENTS, QUICK_VIEW_CLASS_ID, SUBGRID_CLASS_ID } = require('../../../engine/build/writer/common.js');
+} = require('../../features/forms/artifact-intent.js');
+const { isEngineHostSection } = require('../../contract/form-container-match.js');
+const { columnSequence, neighbourOf, findGridSection: findSubgridSection } = require('../../contract/form-subgrid-placement.js');
+const { refusal } = require('../../transport/retry-policy.js');
+const { FORM_EVENTS, QUICK_VIEW_CLASS_ID, SUBGRID_CLASS_ID } = require('./common.js');
+const { createCancelController } = require('../../ports/cancel.js');
 
-// `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
+// `run` is the attempt's one shared state object (runSdkBuildPhases in scripts/lib/build-writer/run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
 function setupFormGrids(run) {
   const { opts, provision } = run;
+  const { clock } = run.ports;
 
   // --- Form authoring via the SDK's generic surface (addElement/updateElement/removeElement) -------
   // The new SDK removed the per-artifact form mutators; a form is built as canonical intent
@@ -383,7 +385,8 @@ function setupFormGrids(run) {
         if (!isWorkspaceMetadataRace(err) || i === attempts - 1) break;
         // Linear, not exponential: the writer is a local file flush, so the wait needed is
         // milliseconds — a doubling backoff would spend seconds waiting for something already done.
-        await new Promise((r) => setTimeout(r, 150 * (i + 1)));
+        // The wait goes through the run's clock; nothing cancels it (the timer it replaced could not be cleared), so its signal is never cancelled.
+        await clock.sleep(150 * (i + 1), { cancel: createCancelController().signal });
       }
     }
     if (isWorkspaceMetadataRace(last)) {

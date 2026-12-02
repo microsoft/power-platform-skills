@@ -18,7 +18,7 @@ const { hasConfigurationDefinitions } = require('../../../engine/contract/config
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
 const { BuildHalt } = require('../../../engine/build/writer/common.js');
-const { readPageManifest } = require('./app-artifacts.js');
+const { readPageManifest } = require('../../../engine/build/writer/app-artifacts.js');
 
 // True when any sitemap subarea targets a generative page — the app must then be created first
 // (app_early) and its sitemap rewritten after the pages phase resolves the genPageIds.
