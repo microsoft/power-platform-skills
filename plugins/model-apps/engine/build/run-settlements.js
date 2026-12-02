@@ -11,8 +11,11 @@
 //     url       { parse(text, base?) } a request's path (the effect kit) and an answer's absolute URL (the answer rules)
 //     hash      { sha256Hex(data) }    the effect kit's body hashes and the answer rules'
 //     redact    (text) -> text         the host's output redaction, which the declaration check words its refusals through
-//     ambient   { read(), run(value, fn) }   an async context, when the host has one; none by default: `read` answers nothing and
-//               `run` refuses (RUN_SCOPE_MISSING), so a run carries its receipt and its effect on the requests it sends
+//     ambient   { open() }           async contexts, when the host has them: each `open()` answers a NEW slot { read(), run(value, fn) }
+//               of its own (as `new AsyncLocalStorage()` does), one per send observer's create receipts and one for the run host's
+//               workflow effect — never a shared slot, so no observer reads another's receipt and no run host another's effect.
+//               None by default: every slot's `read` answers nothing and its `run` refuses (RUN_SCOPE_MISSING), so a run carries
+//               its receipt and its effect on the requests it sends
 //     made()    { contract, workflowEffectContext } once made, else null: the instances themselves, for the host's transport (it
 //               screens the run's workflow writes with this context's gate) and for a proof that counts them
 //
@@ -41,17 +44,18 @@ const { PORT_MISSING } = require('../support/required-ports.js');
 // pathnameOf): a relative path and an absolute one of the same row read alike, and only the path is ever compared.
 const PATH_BASE = 'https://contoso.crm.dynamics.com';
 
-const NO_AMBIENT = Object.freeze({
+const NO_SLOT = Object.freeze({
   read: () => undefined,
   run() {
     throw Object.assign(new Error('run scope missing: this host has no async context, so a gate cannot open an ambient scope; the run must send through a scoped view that carries its facets'), { code: 'RUN_SCOPE_MISSING' });
   },
 });
+const NO_AMBIENT = Object.freeze({ open: () => NO_SLOT });
 
 function createRunSettlements(host) {
   const { clock, entropy, url, hash, redact, ambient = NO_AMBIENT } = host || {};
   const missing = [['clock.sleep', clock && clock.sleep], ['entropy.bytes', entropy && entropy.bytes], ['url.parse', url && url.parse],
-    ['hash.sha256Hex', hash && hash.sha256Hex], ['redact', redact], ['ambient.read', ambient && ambient.read], ['ambient.run', ambient && ambient.run]]
+    ['hash.sha256Hex', hash && hash.sha256Hex], ['redact', redact], ['ambient.open', ambient && ambient.open]]
     .filter(([, fn]) => typeof fn !== 'function').map(([name]) => name);
   if (missing.length) throw Object.assign(new TypeError(`createRunSettlements: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
 
@@ -62,8 +66,9 @@ function createRunSettlements(host) {
     const bytesText = (bytes) => decodeUtf8(bytes, UTF8_MODES.REPLACE);
     const sha256Hex = (data) => hash.sha256Hex(data);
     const contract = contractModule.createManagedFeatureContract({
-      // A store with no async context of its own per observer: the host's `ambient`, which by default refuses to open one.
-      receiptStore: () => ({ read: () => ambient.read(), run: (value, fn) => ambient.run(value, fn) }),
+      // A slot of its own per observer (the contract asks once per createAttemptSendObserver), as the Node host makes a new store
+      // per observer (lib/managed-feature-contract.js receiptStore).
+      receiptStore: () => ambient.open(),
       defaultTransport() { throw Object.assign(new Error('a run host hands every send observer its own transport'), { code: PORT_MISSING }); },
       sleep: (ms) => Promise.resolve(clock.sleep(ms)).then(() => undefined),
       newToken,
@@ -85,7 +90,7 @@ function createRunSettlements(host) {
       decodeText: (raw) => (raw instanceof Uint8Array ? bytesText(raw) : String(raw)),
       pathnameOf: (text) => { const facts = url.parse(String(text), PATH_BASE); return facts ? facts.pathname : null; },
     });
-    const workflowEffectContext = effectContext.createWorkflowEffectContext({ kit, ambient });
+    const workflowEffectContext = effectContext.createWorkflowEffectContext({ kit, ambient: ambient.open() });
     const workflowEffect = { withWorkflowEffectView: effectContext.withWorkflowEffectView, requestBodySha256: kit.requestBodySha256 };
     // ONE drive for both settlements, as the Node host shares its one driver (lib/rule-settlement.js, lib/bpf-settlement.js).
     const drive = driveModule.createWorkflowDrive({ contract, workflowEffect, url });

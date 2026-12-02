@@ -80,3 +80,60 @@ test('every run settlement passes every argument on, as many as it was given, an
     }
   }
 });
+
+// The run settlements' async-context slots (the `ambient` host port): one of its own per send observer's receipts and one for the
+// run host's workflow effect, as the Node host makes a new AsyncLocalStorage for each (lib/managed-feature-contract.js receiptStore,
+// lib/workflow-effect-context.js). The provider here answers both a fresh slot per `open()` and, as one shared slot, `read`/`run`
+// — so the same input also shows a composition that read every slot from the one provider.
+const { AsyncLocalStorage } = require('node:async_hooks');
+const { createHash } = require('node:crypto');
+const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
+function ambientProvider() {
+  const slot = () => { const als = new AsyncLocalStorage(); return { read: () => als.getStore(), run: (value, fn) => als.run(value, fn) }; };
+  return { ...slot(), open: slot };
+}
+function runHost(ambient) {
+  const memory = createMemoryWriterPorts();
+  return createRunSettlements({ clock: memory.ports.clock, entropy: memory.ports.entropy, url: memory.ports.url, hash: memory.ports.hash, redact: (x) => x, ambient });
+}
+const { createRunSettlements } = require('../../engine/build/run-settlements.js');
+async function madeOf(s) {
+  try { await s.formSettlement.reconcileDeclaredForm({}); } catch { /* not a settlement's arguments: only the instances are wanted */ }
+  return s.made();
+}
+const ROOT = '0b7c5c1e-2d3f-4a5b-8c6d-7e8f9a0b1c2d';
+const BODY = { formid: ROOT, name: 'A dashboard' };
+const CREATE = { method: 'POST', url: 'https://contoso.crm.dynamics.com/api/data/v9.2/systemforms', headers: { 'content-type': 'application/json' }, body: JSON.stringify(BODY) };
+const ANSWERED = { statusCode: 204, headers: { 'OData-EntityId': `https://contoso.crm.dynamics.com/api/data/v9.2/systemforms(${ROOT})` }, body: '' };
+function receiptOf(token, notes) {
+  const store = {
+    noteDashboardCreateDispatch: (t) => { notes.push(['dispatch', t]); return { dispatchToken: `d-${t}` }; },
+    noteDashboardCreateAnswer: (t) => { notes.push(['answer', t]); },
+    noteAttemptDispatch() {},
+    noteAttemptNotStarted() {},
+  };
+  return { store, token, sendEpoch: 1, rootId: ROOT, bodySha256: createHash('sha256').update(canonicalJson(BODY)).digest('hex') };
+}
+
+test('a second send observer never reads the first one\'s create receipt: in one run host, and across two handed the same provider', async () => {
+  const ambient = ambientProvider();
+  for (const [what, hosts] of [['one run host', (h) => [h, h]], ['two run hosts', (h) => [h, runHost(ambient)]]]) {
+    const [one, other] = hosts(runHost(ambient));
+    const a = (await madeOf(one)).contract.createAttemptSendObserver();
+    const b = (await madeOf(other)).contract.createAttemptSendObserver();
+    a.wrap(async () => ANSWERED);
+    const sendB = b.wrap(async () => ANSWERED);
+    const notes = [];
+    const res = await a.withDashboardCreateReceipt(receiptOf('A', notes), () => sendB({ ...CREATE }));
+    assert.equal(res.statusCode, 204, what);
+    assert.deepEqual(notes, [], `${what}: B's create is not recorded against A's receipt`);
+  }
+});
+
+test('a run host never reads another\'s workflow effect, though both were handed the same provider', async () => {
+  const ambient = ambientProvider();
+  const one = (await madeOf(runHost(ambient))).workflowEffectContext;
+  const other = (await madeOf(runHost(ambient))).workflowEffectContext;
+  const seen = await one.runWithWorkflowEffect({ token: 'A', request: {} }, async () => [one.currentWorkflowEffect() && one.currentWorkflowEffect().token, other.currentWorkflowEffect()]);
+  assert.deepEqual(seen, ['A', null]);
+});
