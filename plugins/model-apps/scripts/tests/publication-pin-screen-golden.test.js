@@ -23,6 +23,23 @@ function bodyTextVectors(bodyText) {
     ['null', bodyText(null)],
     ['undefined', bodyText(undefined)],
     ['number', bodyText(5)],
+    ...[
+      ['Buffer with a byte order mark', [0xef, 0xbb, 0xbf, 0x7b, 0x7d]],
+      ['empty Buffer', []],
+      ['Buffer, a lone continuation byte and a truncated sequence', [0x80, 0x61, 0xe2, 0x82]],
+      ['Buffer, an overlong encoding', [0xc0, 0xaf, 0x61]],
+      ['Buffer, an encoded surrogate', [0xed, 0xa0, 0x80, 0x61]],
+      ['Buffer, past U+10FFFF', [0xf4, 0x90, 0x80, 0x80]],
+      ['Buffer, a four-byte character', [0xf0, 0x9f, 0x98, 0x80]],
+    ].map(([name, bytes]) => [name, bodyText(Buffer.from(bytes))]),
+    ['Buffer over part of a larger one', bodyText(Buffer.from('xx{"a":1}yy').subarray(2, 9))],
+    ['ArrayBuffer', bodyText(new Uint8Array([0x7b, 0x7d]).buffer)],
+    ['DataView', bodyText(new DataView(new Uint8Array([0x7b, 0x7d]).buffer))],
+    ['Uint16Array', bodyText(new Uint16Array([0x7b]))],
+    ['object', bodyText({ a: 1 })],
+    ['array', bodyText(['{}'])],
+    ['false', bodyText(false)],
+    ['empty string', bodyText('')],
   ];
 }
 
