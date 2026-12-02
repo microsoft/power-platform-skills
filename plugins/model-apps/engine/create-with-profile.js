@@ -590,10 +590,10 @@ function createEngineWithProfile(ports, profile, options) {
     }
   }
 
-  // The returned run's own frame ends as the call returns: a default parameter keeps the argument as it was given, so an async run with
-  // one would hold the request — and the snapshot it is adopted as — for as long as the operation runs. The async one keeps the name
-  // run, which is the frame stack-derived provenance records.
-  return Object.freeze({ describe, run: (request, hooks = {}) => run(request, hooks) });
+  // run's parameters stay simple: a default or rest parameter keeps the argument as it was given, so the request — and the snapshot it
+  // is adopted as — would stay live for as long as the operation runs. Its length is still the 1 that `hooks = {}` gave it.
+  Object.defineProperty(run, 'length', { value: 1 });
+  return Object.freeze({ describe, run });
 }
 
 module.exports = { createEngineWithProfile, projectFailure, CAPABILITIES, KNOWN };
