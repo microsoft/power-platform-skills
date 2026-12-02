@@ -57,7 +57,7 @@ function settingsProblem(settings) {
       const value = entry[valueKey];
       if (typeof value !== 'string') return `${at}.${valueKey} must be a string — empty to leave the entry unset`;
       // A connection id is an identifier, and the SDK refuses white space around one. An environment variable's value is TEXT — a JSON document that ends in a
-      // newline, a string with leading spaces, one made of white space alone — and the SDK sends it as it is (api/SolutionApi.ts readOverrides checks only that it is
+      // newline, a string with leading spaces, one made of white space alone — and the SDK sends it as it is (readOverrides in the vendored SDK bundle checks only that it is
       // a string), so it is passed through byte for byte: what the file holds is what the environment gets.
       if (valueIsIdentifier && value.trim() !== value) return `${at}.${valueKey} must not begin or end with white space`;
     }
@@ -104,7 +104,7 @@ function filledNames(settings) {
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // A variable's type as a number: the number itself, or its decimal text — the two forms the settings file's `TypeId` and a staged definition's `type` come in
-// (api/SolutionApi.ts readTypeId of the vendored SDK) — else undefined.
+// (readTypeId in the vendored SDK bundle) — else undefined.
 function typeIdOf(value) {
   if (typeof value === 'number' && Number.isSafeInteger(value)) return value;
   if (typeof value === 'string' && /^\d{1,15}$/.test(value)) return Number(value);
@@ -114,7 +114,7 @@ function typeIdOf(value) {
 /**
  * What is KNOWN of whether a filled variable holds a secret — `'secret'`, `'plain'` or `'unknown'` — and so how a text that quotes its value is treated (sanitizer). The PACKAGE's own definition is the
  * evidence: the `type` it has in the StageSolution reply the SDK reads (`packageType`, recorded by recordStagedTypes). The file's `TypeId` is only informational: the SDK accepts it and ignores it
- * (api/SolutionApi.ts, VARIABLE_KEYS), a file may leave it out, and nothing checks it, so a value that is a secret must not depend on it. The file can therefore only ADD secrecy — a `TypeId` of Secret
+ * (VARIABLE_KEYS in the vendored SDK bundle), a file may leave it out, and nothing checks it, so a value that is a secret must not depend on it. The file can therefore only ADD secrecy — a `TypeId` of Secret
  * where the package says another type, or says nothing — and never take it away; evidence only ever raises it.
  *   'secret'   the package's definition says Secret, or the file's `TypeId` does.
  *   'plain'    the package's definition says another type, and the file does not say Secret.
@@ -128,7 +128,7 @@ function secrecyOf(entry, packageType) {
 }
 
 // What the StageSolution reply says each environment variable of the package is, by lower-cased schema name — the reply the SDK stages the package with before an import that fills
-// anything in (api/SolutionApi.ts readStagedPackage), recorded as it passes through solutionHttpClient. Its shape, as the SDK reads it (measured):
+// anything in (readStagedPackage in the vendored SDK bundle), recorded as it passes through solutionHttpClient. Its shape, as the SDK reads it (measured):
 //   { "StageSolutionResults": { "StageSolutionStatus": "Passed", "SolutionComponentsDetails": [
 //       { "ComponentTypeName": "EnvironmentVariableDefinition",
 //         "Attributes": { "Count": 3, "Keys": ["schemaname", "type", "defaultvalue"], "Values": ["new_Secret", "100000005", ""] } }, … ] } }
@@ -356,7 +356,7 @@ function sanitizer(settings, definitions = new Map()) {
   };
 }
 
-// ConnectionError's own words for an answer that is not a success, and for a request that got none (errors/index.ts of the SDK):
+// ConnectionError's own words for an answer that is not a success, and for a request that got none (as the vendored SDK bundle words them):
 //   HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution: <what the service said>
 //   Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution: <what the transport said>
 // What comes before the colon is made of the request the SDK sent — the status and the URL, which are fields of the error — so it holds nothing from the file; what follows is another

@@ -55,7 +55,7 @@ const JOB_LOG_TIMEOUT_MS = 20 * 1000;
 
 const refusalOf = (error) => ({ code: error.code, message: String(error.message) });
 
-// What the SDK throws for a package it cannot read in this environment (api/SolutionApi.ts of the vendored SDK):
+// What the SDK throws for a package it cannot read in this environment (the vendored SDK bundle):
 //   SOLUTION_STAGING_FAILED      StageSolution answered that the package did not pass here (missing dependencies, validation): pac, which reads
 //                                the zip itself, can still make the template. An import is not retried: the platform has said it cannot go in.
 //   SOLUTION_STAGING_UNREADABLE  StageSolution's reply was of a shape the SDK will not guess at.
@@ -63,7 +63,7 @@ function templateRefusal(error) {
   return error && (error.code === 'SOLUTION_STAGING_FAILED' || error.code === 'SOLUTION_STAGING_UNREADABLE') ? refusalOf(error) : null;
 }
 
-// The features of pac's settings file that the SDK does not apply (api/SolutionApi.ts: UNAPPLIED_LISTS and readOverrides). It accepts `Workflows`, `CanvasApps` and
+// The features of pac's settings file that the SDK does not apply (UNAPPLIED_LISTS and readOverrides in the vendored SDK bundle). It accepts `Workflows`, `CanvasApps` and
 // `CopilotAgents` only as EMPTY lists — which is what pac itself writes into a template, so an ordinary file passes — and refuses a `ConnectionInstance`
 // in a connection reference. A file that holds one is one pac can import and the SDK cannot, and the SDK finds it before it sends anything ("Nothing was imported").
 const PAC_LIST_FEATURES = ['Workflows', 'CanvasApps', 'CopilotAgents'];
