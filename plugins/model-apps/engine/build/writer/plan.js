@@ -5,7 +5,7 @@
 // normalizePageSource: read the page source from the discriminated `source` field (v2) or the
 // legacy top-level `codeFile` (pre-migration). PHASES: canonical ordered phase list — imported
 // here so the engine and the stage layer can never drift.
-const { describeRelationship, describeIncomplete, readExact, compareRelationship, findRelationshipHolder } = require('../../../engine/features/tables/relationship-metadata.js');
+const { describeRelationship, describeIncomplete, readExact, compareRelationship, findRelationshipHolder } = require('../../features/tables/relationship-metadata.js');
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const {
   sampleRecordsFor,
@@ -19,14 +19,14 @@ const {
   labelText,
   lookupLabelFor,
   lookupParentNeedsEnvironment,
-} = require('../../../engine/contract/app-spec.js');
-const { entityByLogical } = require('../../../engine/contract/_graph.js');
+} = require('../../contract/app-spec.js');
+const { entityByLogical } = require('../../contract/_graph.js');
 const {
   isDeclaredFormOn,
   formOrderForms,
   isMainForm,
   ordersByHand,
-} = require('../../../engine/contract/form-order.js');
+} = require('../../contract/form-order.js');
 const {
   findExistingTable,
   findExistingColumns,
@@ -34,33 +34,33 @@ const {
   localizedLabelLcidsInSpec,
   lookupsWithDefaultLabel,
   relationshipsInCreateOrder,
-} = require('../../../engine/features/tables/entity-provision.js');
-const { hasLabelUses, checkViewFilterLabelsBeforeBuild, describeProblem } = require('../../../engine/features/tables/filter-labels.js');
+} = require('../../features/tables/entity-provision.js');
+const { hasLabelUses, checkViewFilterLabelsBeforeBuild, describeProblem } = require('../../features/tables/filter-labels.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
-const { compileFormIntent } = require('../../../engine/features/forms/artifact-intent.js');
-const { hasFormPageEmbeds } = require('../../../engine/contract/form-page-embeds.js');
-const { selectSummaryTables } = require('../../../engine/contract/ai-candidates.js');
-const { specOptsIntoAi } = require('../../../engine/contract/ai-app-settings.js');
-const { uniqueKeys } = require('../../../engine/support/unique-keys.js');
-const { declaredTableFlags } = require('../../../engine/features/tables/schema-feature-contract.js');
-const { isDeclaredView } = require('../../../engine/managed/view-reconcile.js');
-const { isDeclaredChart } = require('../../../engine/managed/chart-reconcile.js');
+const { compileFormIntent } = require('../../features/forms/artifact-intent.js');
+const { hasFormPageEmbeds } = require('../../contract/form-page-embeds.js');
+const { selectSummaryTables } = require('../../contract/ai-candidates.js');
+const { specOptsIntoAi } = require('../../contract/ai-app-settings.js');
+const { uniqueKeys } = require('../../support/unique-keys.js');
+const { declaredTableFlags } = require('../../features/tables/schema-feature-contract.js');
+const { isDeclaredView } = require('../../managed/view-reconcile.js');
+const { isDeclaredChart } = require('../../managed/chart-reconcile.js');
 // The configuration kinds (environment variables, connection references, Custom APIs, duplicate rules) and the solution's version:
 // the helper plans, applies and reads them back; the runtime closes over what only the build has (its create port, BuildHalt and
 // retry policy, the --authorize keys) so this file calls three methods and keeps no configuration state of its own.
-const { configurationPlanItems } = require('../../../engine/contract/configuration-artifacts.js');
-const { commandsByEntity } = require('../../../engine/features/commands/commands-by-entity.js');
-const { viewDef } = require('../../../engine/features/views/view-def.js');
-const { enrichesDefaultViews } = require('../../../engine/features/views/default-view-enrichment.js');
-const { resolveExistingFormId } = require('../../../engine/features/forms/form-lookup.js');
+const { configurationPlanItems } = require('../../contract/configuration-artifacts.js');
+const { commandsByEntity } = require('../../features/commands/commands-by-entity.js');
+const { viewDef } = require('../../features/views/view-def.js');
+const { enrichesDefaultViews } = require('../../features/views/default-view-enrichment.js');
+const { resolveExistingFormId } = require('../../features/forms/form-lookup.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
-const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { NOTES_CLASS_ID, SDK_COLUMN_TYPE } = require('../../../engine/build/writer/common.js');
-const { SEED_SECURITY_STEP, deferredAssignmentsLabel, fieldSecurityAssignmentsLabel, fieldSecurityProfileLabel, profilesWithAssignments, seededSecuredTables } = require('../../../engine/build/writer/field-security-steps.js');
-const { artifactIdentityQuery, chartDef, existingViewLabelNote, viewLabelReaders, viewReconcileEdits } = require('../../../engine/build/writer/view-defs.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
+const { NOTES_CLASS_ID, SDK_COLUMN_TYPE } = require('./common.js');
+const { SEED_SECURITY_STEP, deferredAssignmentsLabel, fieldSecurityAssignmentsLabel, fieldSecurityProfileLabel, profilesWithAssignments, seededSecuredTables } = require('./field-security-steps.js');
+const { artifactIdentityQuery, chartDef, existingViewLabelNote, viewLabelReaders, viewReconcileEdits } = require('./view-defs.js');
 const { appHasCrossPageNav } = require('./page-checks.js');
-const { roleGrantLabel } = require('../../../engine/build/writer/security.js');
+const { roleGrantLabel } = require('./security.js');
 
 // --- the ordered plan (dry-run + totals) -----------------------------------------------
 function planFor(spec, opts) {

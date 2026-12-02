@@ -319,7 +319,7 @@ test('dashboard layers: dashboard collection reads expose their own layer\'s con
   assert.deepEqual(pick(edited.saved, 'formid', 'formxml', '@odata.etag'), [[BOARD_B, NEW, byId.saved[1]]]);
   assert.notEqual(byId.plain[1], byId.saved[1]);
 
-  // Both layers read by table (lib/form-caption-sharing.js's shape): the dashboard row carries its own layer's content and token.
+  // Both layers read by table (engine/managed/form-caption-sharing.js's shape): the dashboard row carries its own layer's content and token.
   const byTable = async (path) => pick((await d.ok('GET', `${path}?$select=formid,formxml&$filter=objecttypecode eq 'none'`)).value.filter((r) => r.formid === BOARD_B), 'formxml', '@odata.etag');
   assert.deepEqual(await byTable('/systemforms'), [[OLD, byId.plain[1]]]);
   assert.deepEqual(await byTable(multiple), [[NEW, byId.saved[1]]]);
