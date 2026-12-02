@@ -11,7 +11,7 @@
 //
 // The `httpClient` the caller names, innermost first:
 //   theme reads   only for a caller that asks (`themeReads`, app.theme, Preview): the strict theme read policy, which the host supplies
-//                 (scripts/lib/app-theme-reads.js on Node, scoped by AsyncLocalStorage), innermost so it judges an answer exactly as the
+//                 (scripts/lib/app-theme-reads.js on Node, scoped by each request's view), innermost so it judges an answer exactly as the
 //                 service sent it. The SDK made over it is marked, and the theme operations run only on a marked SDK. Every other SDK neither
 //                 loads that policy nor sends a read through it.
 //   table lists   engine/transport/collection-answers.js: the read of the environment's table list must answer a list. The SDK's findTables()
@@ -36,7 +36,7 @@
 //   process): a build makes several SDKs over one folder, and the maker needs the warning once.
 //
 // `connectivity: true` asks for the host's Power Apps service client (`powerAppsServiceClient`), made only then; one the caller names wins.
-// `themeReads` is the AMBIENT theme scope (the host's, AsyncLocalStorage on Node), which the build and verify use. The download captures
+// `themeReads` is the host's client guard (scoped by each request's theme read view), which the build and verify use. The download captures
 // a theme through the explicit scope instead — the gate run's `themeRead` facet (engine/gates/gate-run.js), composed for it by
 // engine/gates/theme-read-session.js — and so does not ask for `themeReads`. The rules of both are engine/gates/theme-read.js.
 

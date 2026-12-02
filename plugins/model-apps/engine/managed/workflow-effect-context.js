@@ -7,10 +7,9 @@
 // scope's context alone (none, when the scope names none: then as a write outside every context), and the ambient context is
 // read only for a request that carries no scope (run-scope-gates.js, strict precedence).
 //
-// The ambient context is handed in as closures, never as a store: the Node host keeps its AsyncLocalStorage constructed and
-// called by its own library file (lib/workflow-effect-context.js), so the context is still read at the moment of each request,
-// as it always was. A host without async context hands a read that answers undefined and a run that refuses (RUN_SCOPE_MISSING):
-// a run there carries its context on its requests (workflowEffectFacets, withWorkflowEffectView), which need no ambient at all.
+// The ambient context is handed in as closures, never as a store. Every host, Node's library binding
+// (lib/workflow-effect-context.js) included, hands run-scope-gates.js NO_AMBIENT_SLOT: a read that answers undefined and a run
+// that refuses (RUN_SCOPE_MISSING). A run carries its context on its requests (workflowEffectFacets, withWorkflowEffectView).
 
 const { openWorkflowEffect } = require('../context/workflow-effect-gate.js');
 const { Lifetime, gateFacet, refuseUnusable, missingScope, liveAfterMark, liveAtLeave, runScoped, scopedView } = require('../context/run-scope-gates.js');
