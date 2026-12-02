@@ -33,19 +33,18 @@
 const crypto = require('node:crypto');
 const engine = require('../../engine/context/workflow-effect-gate.js');
 const { ambient } = require('../host/ambient-context.js');
-const { createNodeEntropy } = require('../host/node/entropy.js');
-const { uuidV4FromBytes } = require('../../engine/ports/entropy.js');
 const { createWorkflowEffectContext, workflowEffectFacets, withWorkflowEffectView } = require('../../engine/managed/workflow-effect-context.js');
 
 const { MISMATCH, WORKFLOW_STATES, headerValue } = engine;
 
-const entropy = createNodeEntropy();
 const kit = engine.createWorkflowEffectKit({
   sha256Hex: (text) => crypto.createHash('sha256').update(text, 'utf8').digest('hex'),
-  // A dispatch token from sixteen bytes of the Node entropy port, as a build's run transport minted its own (engine/transport/
-  // run-transport.js): the transport is handed this kit (host/build-write-parts.js `effectGates`), so a build draws the same
-  // bytes, in the same order, as when it made a kit of its own.
-  newToken: () => uuidV4FromBytes(entropy.bytes(16)),
+  // A dispatch token from sixteen bytes of crypto.randomBytes, as a build's run transport minted its own over the Node entropy port
+  // (host/node/entropy.js: the same call): the transport is handed this kit (host/build-write-parts.js `effectGates`), so a build
+  // draws the same bytes, in the same order, as when it made a kit of its own. crypto is looked up at the call, as a replay's seeded
+  // randomBytes is installed on the module; the version-4 shaper is required at the first token, so loading this module loads no more
+  // than it did (sdk-build-entry.test.js pins a build's module load order).
+  newToken: () => require('../../engine/ports/entropy.js').uuidV4FromBytes(new Uint8Array(crypto.randomBytes(16))),
   decodeText: (raw) => (Buffer.isBuffer(raw) ? raw.toString('utf8') : String(raw)),
   pathnameOf: (url) => {
     try { return new URL(url, 'https://contoso.crm.dynamics.com').pathname; } catch { return null; }
