@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-558 stamped files; 488 older files carry no stamp yet.
+561 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 108 | 27 | 8 | 11 | 20 | 174 |
+| build | 110 | 27 | 8 | 12 | 20 | 177 |
 | cli | 3 | 12 | 5 | 1 | 0 | 21 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 49 | 10 | 4 | 1 | 7 | 71 |
@@ -103,6 +103,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/final-outcome-veto-decisions.test.js`
     - `scripts/tests/final-outcome-veto.test.js`
     - `scripts/tests/form-page-embeds-bare.test.js`
+    - `scripts/tests/managed-bindings-factory.test.js`
+    - `scripts/tests/managed-bindings-store-when-used.test.js`
     - `scripts/tests/old-workspaces.test.js`
     - `scripts/tests/pages-create-bare.test.js`
     - `scripts/tests/pages-parserless-entry.test.js`
@@ -151,6 +153,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-command-order.test.js`
     - `scripts/tests/build-phase-table.test.js`
     - `scripts/tests/build-step-decisions.test.js`
+    - `scripts/tests/managed-bindings-captures.test.js`
     - `scripts/tests/pages-backend-lifetime.test.js`
 - root
   - behaviour
