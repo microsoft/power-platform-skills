@@ -442,7 +442,7 @@ test('a help, a dry run and an apply load every module they loaded before, in th
   const LOADED_BY_THE_APP_LIMIT = new Set(['scripts/host/node/ports/hostBytes.js', 'scripts/host/node/url.js', 'engine/support/required-ports.js',
     'engine/support/utf8.js', 'engine/support/errors.js', 'engine/support/bytes.js']);
   // Exempt too, by name, since the page backend's logic moved out of its module (lib/genpage-sdk.js, now its Node binding) into
-  // lib/genpage-backend.js: the binding takes the library bindings it hands the backend first and then loads the backend, so the engine
+  // engine/features/app/genpage-backend.js: the binding takes the library bindings it hands the backend first and then loads the backend, so the engine
   // modules the backend requires itself, which the module loaded at its top, now load after those bindings, and the Node ports the
   // page turn binding loads come before them. Every other module, the binding and the backend's place before the barrier keep theirs.
   const LOADED_AFTER_THE_BACKEND_BINDINGS = new Set(['engine/features/app/genpage-subarea.js', 'engine/support/hash.js', 'engine/support/sha256.js',

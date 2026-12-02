@@ -1,6 +1,6 @@
 'use strict';
 // Generative pages through the bundled SDK: the plugin's one page backend. Its logic — every operation, and what each proves before it
-// answers — is lib/genpage-backend.js, which reaches nothing of the host; this file is its Node binding: it hands the backend the Node
+// answers — is engine/features/app/genpage-backend.js, which reaches nothing of the host; this file is its Node binding: it hands the backend the Node
 // bindings it works with, the files it reads (the committed provenance of the vendored compiler) and the Node globals the backend read
 // when it used them, then exports what the backend answers under the names and in the order this module always had. What the backend
 // does, and why, is said there.
