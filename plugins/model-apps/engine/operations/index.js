@@ -72,7 +72,9 @@ const IMPLEMENTATIONS = Object.freeze({
   'app.list': () => {
     require('../features/app/app-list.js');
   },
-  'ai.preflight': () => {},
+  'ai.preflight': () => {
+    require('../features/app/ai-preflight.js');
+  },
   'page.sharedCheck': () => {
     require('../features/app/page-shared-check.js');
   },
@@ -93,8 +95,12 @@ const IMPLEMENTATIONS = Object.freeze({
   'language.list': () => {
     require('../support/lcid-cultures.js');
   },
-  'table.list': () => {},
-  'solution.inspect': () => {},
+  'table.list': () => {
+    require('../read/table-list.js');
+  },
+  'solution.inspect': () => {
+    require('../read/solution-inventory.js');
+  },
   'spec.writeDoc': () => {
     require('../features/app/preview.js');
     require('../features/forms/preview.js');

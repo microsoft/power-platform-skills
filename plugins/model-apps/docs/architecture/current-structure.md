@@ -11,7 +11,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 49 | ~15,100 |
 | Library | `scripts/lib/**` | 177 | ~43,700 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 529 | ~123,300 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 532 | ~123,400 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
 
@@ -46,7 +46,7 @@ classified.
 | `engine/operations/` | 7 | 27 | ~2,800 |
 | `engine/build/` | 6 | 53 | ~11,100 |
 | `engine/data/` | 6 | 1 | ~630 |
-| `engine/read/` | 6 | 22 | ~5,300 |
+| `engine/read/` | 6 | 22 | ~5,200 |
 | `engine/teardown/` | 6 | 14 | ~3,700 |
 | `engine/verify/` | 6 | 3 | ~800 |
 | `engine/features/ai/` | 5 | 1 | ~80 |
@@ -69,7 +69,7 @@ classified.
 | `engine/transport/` | 2 | 30 | ~6,700 |
 | `engine/context/` | 1 | 8 | ~1,500 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
-| `engine/contract/` | 0 | 74 | ~15,800 |
+| `engine/contract/` | 0 | 77 | ~15,900 |
 | `engine/ports/` | 0 | 27 | ~4,500 |
 | `engine/support/` | 0 | 41 | ~4,000 |
 | `engine/compat/` | side | 3 | ~1,300 |
@@ -91,12 +91,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/lib/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 65 of 832
+- Modules whose require closure reaches the SDK: 65 of 835
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 600 of 832.
+- Modules whose require closure reaches no hard I/O built-in: 603 of 835.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 

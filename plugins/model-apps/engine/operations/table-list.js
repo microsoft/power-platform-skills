@@ -7,7 +7,8 @@
 // CAPABILITY_UNAVAILABLE naming the port before any read. A type outside custom|standard|all is INVALID_INPUT before any read; a failed
 // read is the thrown error, OPERATION_FAILED and kept whole under full diagnostics, so the command line prints its own words.
 const { R } = require('../contract/result-schema.js');
-const { listTables, TABLE_TYPES } = require('../read/table-list.js');
+const { TABLE_TYPES } = require('../contract/table-types.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { listTables } = lazyFunctions(() => require('../read/table-list.js'));
 
 module.exports = {
   id: 'table.list',
