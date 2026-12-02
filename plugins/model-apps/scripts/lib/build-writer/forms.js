@@ -17,8 +17,10 @@ const { ensureSolutionComponent } = require('../../../engine/managed/membership.
 const { refusal } = require('../../../engine/transport/retry-policy.js');
 // isDeclaredFormOn, and the forms the build's default-form promotion and Main Form Set order may write (formOrderForms and
 // formOrderSpecOf: the spec without its declared forms), come from engine/contract/form-order.js: verify reads the same rule.
-const { reconcileDeclaredForm, declaredHostsOf, formLayoutKey, formCatalogIntent } = require('../form-layout-reconcile.js');
-const { boundRunner } = require('../dashboard-recovery-workspace.js');
+// The declared form's reconcile is made over the host's one managed feature contract, so it is handed (callInputs.defaults.formSettlement,
+// engine/ports/writer.js WRITER_DEFAULTS); what it shares with verify and the catalog is stateless and read from its engine home.
+const { declaredHostsOf, formLayoutKey, formCatalogIntent } = require('../../../engine/features/forms/form-layout-reconcile.js');
+const { boundRunner } = require('../../../engine/managed/bound-runner.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
@@ -29,6 +31,7 @@ const { subgridLabel, subgridViewId } = require('../../../engine/build/writer/vi
 // The forms phase.
 async function formsPhase(callInputs, attemptState) {
   const { spec, opts, provision, concurrency } = callInputs;
+  const { reconcileDeclaredForm } = callInputs.defaults.formSettlement;
   const { sol, owed, runner, result, featureCtx, bindingGroups, managedStop, managedTables, ensureInSolution, publishReconciled, readFresh, hasQuickView, wireFormEvents, fetchFormForWiring, reportLayoutSkip, firstFieldSectionRowsPointer, promoteDefaultForm, orderSpec, applyMainFormOrder, buildArtifact } = attemptState;
 
   // 6. Forms (independent -> parallel; sub-grids reference the child view ids built above).

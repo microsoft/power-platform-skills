@@ -412,15 +412,19 @@ test('the legacy path lib/sdk-build-entry.js answers every name it had, the refu
 // itself while it was a library module; the engine's part loads no Node module, so the command loads that module just before the part
 // (lib/build-writer/steps.js), and the part, with its first require, now comes after the backend's module rather than before it. Every
 // other module keeps its place: the publication barrier before the command states and the backend's module before both, the refusal
-// brand never loaded (no refusal is marked or told here), the theme's reads by an apply only.
+// brand never loaded (no refusal is marked or told here), the theme's reads by an apply only. Exempt too, by name: the library bindings of
+// the managed settlements the feature parts are handed (engine/ports/writer.js WRITER_DEFAULTS). A part loaded its binding while it was a
+// library module, and the binding the engine module it wraps; the engine's part requires that engine module itself and is handed the
+// settlement, so the command loads the binding just after the part (lib/build-writer/steps.js), after the engine module, not before it.
 test('a help, a dry run and an apply load every module they loaded before, in the same order', async () => {
   const { loadOrders, sharedOrder } = require('./helpers/entry-load-order.js');
   const reference = require('./fixtures/entry-load-order.json');
   const MOVED_WITH_THE_PAGES_PART = new Set(['writer/pages.js', 'engine/support/left-on-disk.js']);
+  const HANDED_SETTLEMENT_BINDINGS = new Set(['scripts/lib/form-layout-reconcile.js']);
   const orders = await loadOrders();
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {
-    const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name));
+    const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name));
     const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
     assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);
     const at = (name) => names.indexOf(name);
