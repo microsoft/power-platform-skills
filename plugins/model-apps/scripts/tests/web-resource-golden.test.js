@@ -7,6 +7,8 @@
 //
 // `node scripts/tests/web-resource-golden.test.js --write` rewrites the fixture from the Node answers. It was run ONCE, before the
 // change; running it again after a behaviour change would bless the change, which is the one thing this file exists to catch.
+// The vectors added later (a read that fails after its path was confined, a display-name-only change) were recorded the same way:
+// --write run on a checkout of the released modules with only the new vectors copied in, never on the changed modules.
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -14,7 +16,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { createWebResourceVectors, FILES } = require('./helpers/web-resource-vectors.js');
+const { createWebResourceVectors, FILES, readFailure } = require('./helpers/web-resource-vectors.js');
 const { readGoldenText } = require('./helpers/golden-text.js');
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'web-resource-golden.json');
@@ -36,13 +38,22 @@ function asText(answers, appDir) {
   return text.split(JSON.stringify(appDir).slice(1, -1)).join('<app>');
 }
 
+// The read failures the vectors name (READ_FAILS) are made by replacing fs.readFileSync for the run: the binding, like the released
+// module, looks readFileSync up on the fs module at each read, so the replacement is what it calls.
 async function nodeAnswers() {
   const appDir = nodeAppDir();
+  const readFileSync = fs.readFileSync;
+  fs.readFileSync = function readFailing(file, ...rest) {
+    const err = readFailure(file);
+    if (err) throw err;
+    return readFileSync.call(this, file, ...rest);
+  };
   try {
     const content = require('../lib/web-resource-content.js');
     const answers = await createWebResourceVectors({ reconcile: require('../lib/web-resource-reconcile.js'), content, appDir });
     return asText(answers, appDir);
   } finally {
+    fs.readFileSync = readFileSync;
     fs.rmSync(appDir, { recursive: true, force: true });
   }
 }
@@ -124,7 +135,7 @@ if (process.argv.includes('--write')) {
     const { createWebResourceContent } = require('../../engine/features/web-resources/web-resource-content.js');
     const { createMemoryStatePorts } = require('./helpers/memory-state-ports.js');
     const { memoryAppHost } = require('./helpers/web-resource-memory-host.js');
-    const host = memoryAppHost(createMemoryStatePorts, FILES);
+    const host = memoryAppHost(createMemoryStatePorts, FILES, readFailure);
     const answers = await createWebResourceVectors({ reconcile, content: createWebResourceContent({ files: host.files }), appDir: host.appDir });
     assert.strictEqual(asText(answers, host.appDir), readGoldenText(FIXTURE));
   });
@@ -142,7 +153,7 @@ if (process.argv.includes('--write')) {
     // Nothing made in Node crosses into the realm: the folder, its bytes and every answer are built there, and come back as text.
     const run = hosted.realm.evaluate(`(function (statePorts, vectors, host, content, reconcile) {
       'use strict';
-      var h = host.memoryAppHost(statePorts.createMemoryStatePorts, vectors.FILES);
+      var h = host.memoryAppHost(statePorts.createMemoryStatePorts, vectors.FILES, vectors.readFailure);
       return vectors.createWebResourceVectors({ reconcile: reconcile, content: content.createWebResourceContent({ files: h.files }), appDir: h.appDir })
         .then(function (answers) { return JSON.stringify(answers, null, 1) + '\\n'; });
     })`, { filename: 'web-resource-hosted-run.js', owner: 'harness' });

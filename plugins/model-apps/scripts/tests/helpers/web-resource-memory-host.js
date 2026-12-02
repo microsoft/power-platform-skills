@@ -9,8 +9,8 @@
 //   - a `\` in a contentPath is a separator (lib/app-source-path.js reads 'scripts\lf.js' as 'scripts/lf.js' on every platform);
 //   - a path that escapes the app folder is refused with the Node resolver's whole sentence, where the memory port says only its
 //     first half ('must be an app-folder-confined relative path').
-// Every other answer (a missing file, a folder, the bytes, the UTF-8 read with its replacement characters and its BOM) is the
-// memory port's own.
+// It also makes a read of a vectors file named in READ_FAILS throw, as the Node runner does over fs.readFileSync. Every other answer
+// (a missing file, a folder, the bytes, the UTF-8 read with its replacement characters and its BOM) is the memory port's own.
 
 const APP_DIR = '/memory/app';
 const NODE_INVALID = 'must be an app-folder-confined relative path (no parent escape, rooted or drive path, or alternate stream)';
@@ -21,8 +21,9 @@ const NO_URL = Object.freeze({ parse() { throw new Error('the web-resource modul
 /**
  * @param {(root: string, options: object) => { files: object }} createMemoryStatePorts
  * @param {Record<string, number[]>} FILES the app folder's files as bytes (web-resource-vectors.js FILES)
+ * @param {(file: string) => Error | null} readFailure the error a read of `file` throws instead of reading it (web-resource-vectors.js)
  */
-function memoryAppHost(createMemoryStatePorts, FILES) {
+function memoryAppHost(createMemoryStatePorts, FILES, readFailure) {
   const mem = createMemoryStatePorts('/memory', { url: NO_URL });
   for (const rel of Object.keys(FILES)) {
     const file = `${APP_DIR}/${rel}`;
@@ -30,7 +31,11 @@ function memoryAppHost(createMemoryStatePorts, FILES) {
     mem.files.writeAtomic(file, Uint8Array.from(FILES[rel]));
   }
   const files = Object.freeze({
-    readText: (file) => mem.files.readText(file),
+    readText(file) {
+      const err = readFailure(file);
+      if (err) throw err;
+      return mem.files.readText(file);
+    },
     appSource(root, rel) {
       try {
         return mem.files.appSource(root, typeof rel === 'string' ? rel.replace(/\\/g, '/') : rel);

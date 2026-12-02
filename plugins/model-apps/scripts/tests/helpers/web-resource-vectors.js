@@ -31,7 +31,27 @@ const FILES = Object.freeze({
   'scripts/bad.js': [97, 255, 98, 195],
   'scripts/nonascii.js': [195, 169, 226, 130, 172, 240, 159, 152, 128],
   'scripts/empty.js': [],
+  'scripts/gone.js': [120],
+  'scripts/dir.js': [120],
+  'scripts/locked.js': [120],
 });
+
+// Files the app-source resolver accepts but whose read then fails, as a read can after the path is confined: the file removed in
+// between (ENOENT), a folder put in its place (EISDIR), or a permission refusal (EACCES). Each host makes its own read of these
+// throw readFailure's error (the Node runner over fs.readFileSync, the memory host over files.readText). The message names no path,
+// so it reads the same on every platform and in every host.
+const READ_FAILS = Object.freeze({ 'scripts/gone.js': 'ENOENT', 'scripts/dir.js': 'EISDIR', 'scripts/locked.js': 'EACCES' });
+function readFailure(file) {
+  const at = String(file).replace(/\\/g, '/');
+  for (const rel of Object.keys(READ_FAILS)) {
+    if (at.endsWith(`/${rel}`)) {
+      const err = new Error(`${READ_FAILS[rel]}: the read of the source file failed`);
+      err.code = READ_FAILS[rel];
+      return err;
+    }
+  }
+  return null;
+}
 
 // Base64 of each file's bytes, of the bytes a UTF-8 read and write of it gives, and of a few other texts.
 const B64 = Object.freeze({
@@ -75,6 +95,9 @@ function contentVectors({ content, appDir }) {
     { name: 'contentPath escaping', wr: { name: NAME, contentPath: '../outside.js' }, deployed: [''] },
     { name: 'contentPath rooted', wr: { name: NAME, contentPath: '/etc/passwd' }, deployed: [''] },
     { name: 'contentPath a folder', wr: { name: NAME, contentPath: 'scripts' }, deployed: [''] },
+    { name: 'contentPath read: file gone after it was confined', wr: { name: NAME, contentPath: 'scripts/gone.js' }, deployed: ['eA==', ''] },
+    { name: 'contentPath read: a folder after it was confined', wr: { name: NAME, contentPath: 'scripts/dir.js' }, deployed: ['eA=='] },
+    { name: 'contentPath read: permission refused', wr: { name: NAME, contentPath: 'scripts/locked.js' }, deployed: ['eA=='] },
     { name: 'contentPath with contentBase64 undefined', wr: { name: NAME, contentBase64: undefined, contentPath: 'scripts/missing.js' }, deployed: [''] },
   ];
   for (const form of BASE64_FORMS) specs.push({ name: `contentBase64 ${JSON.stringify(form)}`, wr: { name: PNG, type: 'png', contentBase64: form }, deployed: BASE64_FORMS });
@@ -150,6 +173,7 @@ function scenarios() {
     { name: 'no spec', wr: null, answers: {} },
     { name: 'external', wr: { ...TEXT, external: true }, answers: {} },
     { name: 'source unreadable', wr: { name: NAME, reconcile: 'declared', contentPath: 'scripts/missing.js' }, answers: {} },
+    { name: 'source read refused after the path was confined', wr: { name: NAME, reconcile: 'declared', contentPath: 'scripts/locked.js' }, answers: {} },
     { name: 'no reads', wr: TEXT, noReads: true, answers: {} },
     { name: 'receipt names no row', wr: TEXT, recordedId: 'not-a-guid', answers: {} },
     { name: 'binding and receipt disagree', wr: TEXT, binding: { id: A, intentSha256: 'x', origin: 'created' }, recordedId: B, answers: {} },
@@ -176,6 +200,8 @@ function scenarios() {
     { name: 'bound drift refused', wr: TEXT, binding: { id: A, intentSha256: 'someone-else', origin: 'created' }, answers: bound({ published: [content(A, OTHER_B64)] }) },
     { name: 'bound drift approved: update', wr: TEXT, binding: { id: A, intentSha256: 'someone-else', origin: 'created' }, ctx: { authorizedOverwrite: [NAME] }, answers: bound({ published: [content(A, OTHER_B64)] }), sdk: { update: { answers: { id: A } } }, apply: true },
     { name: 'bound no drift: update', wr: TEXT, bindToLive: true, answers: bound({ published: [content(A, OTHER_B64)] }), sdk: { update: { answers: {} } }, apply: true },
+    { name: 'bound display name and description changed only: noChange', wr: { ...TEXT, displayName: 'Renamed form script', description: 'now described' }, binding: { id: A, intentSha256: 'x', origin: 'created' }, answers: bound({ published: [content(A, TEXT_B64)] }), apply: true },
+    { name: 'bound to live, display name changed only: noChange', wr: { ...TEXT, displayName: 'Renamed form script' }, bindToLive: true, answers: bound({ published: [content(A, TEXT_B64)] }), apply: true },
     { name: 'bound converged: noChange', wr: TEXT, binding: { id: A, intentSha256: 'older', origin: 'created' }, answers: bound({ published: [content(A, TEXT_B64)] }), apply: true },
     { name: 'clear refused', wr: { ...TEXT, content: '' }, bindToLive: true, answers: bound({ published: [content(A, OTHER_B64)] }) },
     { name: 'clear approved', wr: { ...TEXT, content: '' }, bindToLive: true, ctx: { authorizedDestructive: true }, answers: bound({ published: [content(A, OTHER_B64)] }), sdk: { update: { answers: {} } }, apply: true },
@@ -393,4 +419,4 @@ async function createWebResourceVectors(api) {
   return out;
 }
 
-module.exports = { createWebResourceVectors, FILES };
+module.exports = { createWebResourceVectors, FILES, readFailure };

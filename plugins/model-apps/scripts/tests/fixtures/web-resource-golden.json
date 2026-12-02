@@ -957,6 +957,133 @@
    ]
   },
   {
+   "name": "contentPath read: file gone after it was confined",
+   "options": {
+    "threw": {
+     "code": "ENOENT",
+     "reason": null,
+     "message": "ENOENT: the read of the source file failed"
+    }
+   },
+   "states": [
+    {
+     "deployed": "eA==",
+     "answer": {
+      "state": "unknown",
+      "reason": "the spec's content could not be read (contentPath \"scripts/gone.js\": ENOENT: the read of the source file failed)"
+     }
+    },
+    {
+     "deployed": "",
+     "answer": {
+      "state": "unknown",
+      "reason": "the spec's content could not be read (contentPath \"scripts/gone.js\": ENOENT: the read of the source file failed)"
+     }
+    },
+    {
+     "deployed": null,
+     "answer": {
+      "state": "unknown",
+      "reason": "the environment answered no content"
+     }
+    },
+    {
+     "deployed": "<undefined>",
+     "answer": {
+      "state": "unknown",
+      "reason": "the environment answered no content"
+     }
+    },
+    {
+     "deployed": 42,
+     "answer": {
+      "state": "unknown",
+      "reason": "the environment answered no content"
+     }
+    }
+   ]
+  },
+  {
+   "name": "contentPath read: a folder after it was confined",
+   "options": {
+    "threw": {
+     "code": "EISDIR",
+     "reason": null,
+     "message": "EISDIR: the read of the source file failed"
+    }
+   },
+   "states": [
+    {
+     "deployed": "eA==",
+     "answer": {
+      "state": "unknown",
+      "reason": "the spec's content could not be read (contentPath \"scripts/dir.js\": EISDIR: the read of the source file failed)"
+     }
+    },
+    {
+     "deployed": null,
+     "answer": {
+      "state": "unknown",
+      "reason": "the environment answered no content"
+     }
+    },
+    {
+     "deployed": "<undefined>",
+     "answer": {
+      "state": "unknown",
+      "reason": "the environment answered no content"
+     }
+    },
+    {
+     "deployed": 42,
+     "answer": {
+      "state": "unknown",
+      "reason": "the environment answered no content"
+     }
+    }
+   ]
+  },
+  {
+   "name": "contentPath read: permission refused",
+   "options": {
+    "threw": {
+     "code": "EACCES",
+     "reason": null,
+     "message": "EACCES: the read of the source file failed"
+    }
+   },
+   "states": [
+    {
+     "deployed": "eA==",
+     "answer": {
+      "state": "unknown",
+      "reason": "the spec's content could not be read (contentPath \"scripts/locked.js\": EACCES: the read of the source file failed)"
+     }
+    },
+    {
+     "deployed": null,
+     "answer": {
+      "state": "unknown",
+      "reason": "the environment answered no content"
+     }
+    },
+    {
+     "deployed": "<undefined>",
+     "answer": {
+      "state": "unknown",
+      "reason": "the environment answered no content"
+     }
+    },
+    {
+     "deployed": 42,
+     "answer": {
+      "state": "unknown",
+      "reason": "the environment answered no content"
+     }
+    }
+   ]
+  },
+  {
    "name": "contentPath with contentBase64 undefined",
    "options": {
     "threw": {
@@ -4162,6 +4289,26 @@
    "requests": []
   },
   {
+   "name": "source read refused after the path was confined",
+   "plan": {
+    "key": "contoso_/scripts/form.js",
+    "name": "contoso_/scripts/form.js",
+    "id": null,
+    "action": null,
+    "operations": [],
+    "refused": [],
+    "unknown": [
+     {
+      "key": "contoso_/scripts/form.js",
+      "code": "web-resource-source-unreadable",
+      "message": "the spec's content could not be read, so it was not compared"
+     }
+    ],
+    "receipt": null
+   },
+   "requests": []
+  },
+  {
    "name": "no reads",
    "plan": {
     "key": "contoso_/scripts/form.js",
@@ -5260,6 +5407,157 @@
       }
      ]
     }
+   ]
+  },
+  {
+   "name": "bound display name and description changed only: noChange",
+   "plan": {
+    "key": "contoso_/scripts/form.js",
+    "name": "contoso_/scripts/form.js",
+    "id": "11111111-1111-1111-1111-111111111111",
+    "action": "noChange",
+    "operations": [
+     {
+      "key": "contoso_/scripts/form.js",
+      "kind": "web-resource",
+      "target": "11111111-1111-1111-1111-111111111111",
+      "action": "noChange",
+      "destructive": false,
+      "publicationScopes": [],
+      "preconditions": []
+     }
+    ],
+    "refused": [],
+    "unknown": [],
+    "receipt": null,
+    "options": {
+     "name": "contoso_/scripts/form.js",
+     "displayName": "Renamed form script",
+     "type": "js",
+     "description": "now described",
+     "content": "alert(1);\n"
+    },
+    "desiredSha": "11c58af6f3ae22c5e444f27ec66fc915f4b5316c160f706484019f9bf11e5eaa",
+    "approvalFacts": {
+     "id": "11111111-1111-1111-1111-111111111111",
+     "publishedSha256": "11c58af6f3ae22c5e444f27ec66fc915f4b5316c160f706484019f9bf11e5eaa",
+     "desiredSha256": "11c58af6f3ae22c5e444f27ec66fc915f4b5316c160f706484019f9bf11e5eaa"
+    },
+    "origin": "created",
+    "bindUnchanged": true
+   },
+   "result": {
+    "saved": [],
+    "unchanged": [
+     {
+      "key": "contoso_/scripts/form.js",
+      "kind": "web-resource",
+      "id": "11111111-1111-1111-1111-111111111111",
+      "managed": true
+     }
+    ],
+    "pendingPublish": [],
+    "refused": [],
+    "unknown": [],
+    "managedBindings": [
+     {
+      "formatVersion": 1,
+      "appUniqueName": "contoso_app",
+      "environmentFingerprint": "env-1",
+      "kind": "web-resource",
+      "key": "contoso_/scripts/form.js",
+      "id": "11111111-1111-1111-1111-111111111111",
+      "intentSha256": "11c58af6f3ae22c5e444f27ec66fc915f4b5316c160f706484019f9bf11e5eaa",
+      "origin": "created"
+     }
+    ]
+   },
+   "requests": [
+    {
+     "lookup": [
+      "web-resource",
+      "contoso_/scripts/form.js"
+     ]
+    },
+    "GET /webresourceset(11111111-1111-1111-1111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype",
+    "GET /webresourceset(11111111-1111-1111-1111-111111111111)?$select=webresourceid,name,webresourcetype",
+    "GET /webresourceset(11111111-1111-1111-1111-111111111111)?$select=webresourceid,content",
+    "-- apply"
+   ]
+  },
+  {
+   "name": "bound to live, display name changed only: noChange",
+   "plan": {
+    "key": "contoso_/scripts/form.js",
+    "name": "contoso_/scripts/form.js",
+    "id": "11111111-1111-1111-1111-111111111111",
+    "action": "noChange",
+    "operations": [
+     {
+      "key": "contoso_/scripts/form.js",
+      "kind": "web-resource",
+      "target": "11111111-1111-1111-1111-111111111111",
+      "action": "noChange",
+      "destructive": false,
+      "publicationScopes": [],
+      "preconditions": []
+     }
+    ],
+    "refused": [],
+    "unknown": [],
+    "receipt": null,
+    "options": {
+     "name": "contoso_/scripts/form.js",
+     "displayName": "Renamed form script",
+     "type": "js",
+     "content": "alert(1);\n"
+    },
+    "desiredSha": "11c58af6f3ae22c5e444f27ec66fc915f4b5316c160f706484019f9bf11e5eaa",
+    "approvalFacts": {
+     "id": "11111111-1111-1111-1111-111111111111",
+     "publishedSha256": "11c58af6f3ae22c5e444f27ec66fc915f4b5316c160f706484019f9bf11e5eaa",
+     "desiredSha256": "11c58af6f3ae22c5e444f27ec66fc915f4b5316c160f706484019f9bf11e5eaa"
+    },
+    "origin": "created",
+    "bindUnchanged": true
+   },
+   "result": {
+    "saved": [],
+    "unchanged": [
+     {
+      "key": "contoso_/scripts/form.js",
+      "kind": "web-resource",
+      "id": "11111111-1111-1111-1111-111111111111",
+      "managed": true
+     }
+    ],
+    "pendingPublish": [],
+    "refused": [],
+    "unknown": [],
+    "managedBindings": [
+     {
+      "formatVersion": 1,
+      "appUniqueName": "contoso_app",
+      "environmentFingerprint": "env-1",
+      "kind": "web-resource",
+      "key": "contoso_/scripts/form.js",
+      "id": "11111111-1111-1111-1111-111111111111",
+      "intentSha256": "11c58af6f3ae22c5e444f27ec66fc915f4b5316c160f706484019f9bf11e5eaa",
+      "origin": "created"
+     }
+    ]
+   },
+   "requests": [
+    {
+     "lookup": [
+      "web-resource",
+      "contoso_/scripts/form.js"
+     ]
+    },
+    "GET /webresourceset(11111111-1111-1111-1111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype",
+    "GET /webresourceset(11111111-1111-1111-1111-111111111111)?$select=webresourceid,name,webresourcetype",
+    "GET /webresourceset(11111111-1111-1111-1111-111111111111)?$select=webresourceid,content",
+    "-- apply"
    ]
   },
   {
