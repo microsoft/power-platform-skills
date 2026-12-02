@@ -16,6 +16,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const assert = require('node:assert/strict');
 const { assertGolden, GOLDEN_DIR } = require('./helpers/golden.js');
 const { readGoldenText } = require('./helpers/golden-text.js');
+const { sdkErrorName } = require('./helpers/sdk-error-name.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const runner = require('../lib/data-fix-runner.js');
@@ -51,12 +52,13 @@ function setup() {
   return { org, appDir, sdkDir, base: { origin: ORIGIN, httpClient, makeSdk, appDir } };
 }
 
-// One step: what the runner returned, or what it threw — its own error's code, words and details, or another's name and words.
+// One step: what the runner returned, or what it threw — its own error's code, words and details, or another's name and words
+// (an SDK error by its export's name — helpers/sdk-error-name.js — as the bundle's minified class names move with every SDK bump).
 async function step(log, name, fn) {
   try {
     log.push({ step: name, ok: await fn() });
   } catch (err) {
-    log.push({ step: name, error: { name: err && err.name, code: err && err.code, message: err && (err.publicMessage || err.message), ...(err && err.details !== undefined ? { details: err.details } : {}) } });
+    log.push({ step: name, error: { name: err && (sdkErrorName(err) || err.name), code: err && err.code, message: err && (err.publicMessage || err.message), ...(err && err.details !== undefined ? { details: err.details } : {}) } });
   }
 }
 
