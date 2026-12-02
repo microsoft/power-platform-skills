@@ -4,7 +4,7 @@
 // its writers (managed-bindings.js discoverManagedStore, managedManifestView, readManagedManifest).
 //
 // Why the form helper's oracle needs more than the manifest view: verifyDeclaredForm and hydrateDeclaredForm
-// (lib/form-layout-reconcile.js) hold a stored form to the children of the group's last proof and restore the declaration
+// (engine/features/forms/form-layout-reconcile.js) hold a stored form to the children of the group's last proof and restore the declaration
 // the group keeps, both in the group's consumer state (`consumerState.children`, `consumerState.declaration`), which
 // managedManifestView leaves out. They take the group of a snapshot unit, never store.readGroup: verify and download read
 // a discovery of the store, not an open store.

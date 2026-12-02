@@ -1,6 +1,6 @@
 'use strict';
 // Declared form layouts (forms[].reconcile: "declared") wired into the build: the spec gate, the forms phase's dispatch to the
-// managed form helper (lib/form-layout-reconcile.js reconcileDeclaredForm), the halt it is given, the per-table publish the
+// managed form helper (engine/features/forms/form-layout-reconcile.js reconcileDeclaredForm), the halt it is given, the per-table publish the
 // managed publisher owes, and the CLI's typed `publication-risk:<scopeKey>/<dispatch>` acceptance after a publish whose answer was lost.
 // Everything runs through the real engine (lib/sdk-build.js runSdkBuild), the real vendored SDK and the fake Dataverse org,
 // with the CLI's transport shape (helpers/gated-fake-client.js: the publication barrier with the send observer inside it).

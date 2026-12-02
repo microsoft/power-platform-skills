@@ -18,7 +18,7 @@
 // - BPF PRIVILEGE READ (download): after reading a business process flow by id the newer SDK reads its backing table's definition
 //   (`IsBPFEntity` and `Privileges`), which it uses to tell that table from an ordinary one.
 // - FORM MODEL HASHES (download, the managed form cases): the saved form XML is byte-identical on both bundles, but the build's proof
-//   hashes the SDK's PARSED form model (lib/form-layout-reconcile.js savedShaOf) and the layer read from it, and the newer SDK's model
+//   hashes the SDK's PARSED form model (engine/features/forms/form-layout-reconcile.js savedShaOf) and the layer read from it, and the newer SDK's model
 //   of the same XML carries other members, so those two hashes have new values. The exact pairs are pinned.
 // - SOCKETS: each added read is one more dispatch on the download's one GET socket.
 // - OLDER READ: the older read is gone and cannot be re-recorded, so its golden holds only file HASHES. Its page id moves (the same

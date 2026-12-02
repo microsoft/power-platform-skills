@@ -187,7 +187,7 @@ function planFor(spec, opts) {
       formKey = { kind: 'form', entity: def.entityLogicalName, name: def.name, formType: ft, formId: f.formId };
     } catch { formKey = undefined; }
     items.push({ phase: 'forms', label: `${ft === 'Main' ? 'form' : `${ft} form`} for ${f.entity}${subs ? ` (sub-grids: ${subs})` : ''}`, ...(formKey ? { key: formKey } : {}) });
-    // A declared form's handlers and quick views are part of its one managed write (lib/form-layout-reconcile.js), not steps of their own.
+    // A declared form's handlers and quick views are part of its one managed write (engine/features/forms/form-layout-reconcile.js), not steps of their own.
     if (isDeclaredFormOn(f)) continue;
     if ((f.events || []).length) items.push({ phase: 'forms', label: `wire ${f.events.length} event handler(s) on ${f.entity}` });
     if ((f.quickViews || []).length) items.push({ phase: 'forms', label: `place ${f.quickViews.length} quick-view(s) on ${f.entity}` });

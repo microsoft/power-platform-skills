@@ -200,7 +200,7 @@ async function discoverOpDiffState(spec, provision) {
   const forms = [];
   for (const f of spec.forms || []) {
     // A declared form never reaches this gate: its build keeps a control it does not declare and never deletes one
-    // (lib/form-layout-reconcile.js), and validation refuses `prune` on it, so a field found only on the deployed
+    // (engine/features/forms/form-layout-reconcile.js), and validation refuses `prune` on it, so a field found only on the deployed
     // form is not a removal and must not be refused as one.
     if (declaredFeatureOn('forms') && isDeclaredForm(f)) continue;
     const def = compileFormIntent(spec, f, {});
@@ -1469,7 +1469,7 @@ function authorizationKeys(argv, spec) {
   // The ids each approval family's artifacts carry in this spec. A view's or chart's is the reconcile's intent key, `<table>/<name>`
   // with the table in lower case (a spec whose declared artifact does not compile fails validation before any key is used); a Quick
   // Find view's (entities[].quickFind, engine/features/views/quick-find.js) is its table, in lower case.
-  // A declared form's (forms[].reconcile "declared", lib/form-layout-reconcile.js) is its layout key, `<table>/<form type>/<name>`,
+  // A declared form's (forms[].reconcile "declared", engine/features/forms/form-layout-reconcile.js) is its layout key, `<table>/<form type>/<name>`,
   // all in lower case (formLayoutKey); only while the declared form build is on (engine/contract/declared-features.js), as validation allows it.
   const declared = { view: new Set(), chart: new Set(), quickfind: new Set(), form: new Set() };
   if (declaredFeatureOn('forms')) {
