@@ -10,9 +10,12 @@
 // 2.28.0 release, S, and for the branch before this guard, O, whose admission built and probed a spec several times over):
 //   preview r128   completes at 48 on 20, 22 and 26 (40 fails); count 457-461    (S 13, O 4,323-4,547)
 //   live r128      completes at 72 on 26, at 80 on 20 (not every run) and 22; count 923-950 (S 473, O 4,497; O needs 96)
-//   download w31   count 3,245-3,483 on 20, 22 and 26; it completes at 80 in most runs only (72 in some, and one CI run on Linux
-//                  Node 22 failed at 80), so it is held to its count alone: a budget at its own boundary is a coin toss, not a guard
-// A budget is 1.5 times the worst smallest budget; a count limit is about 1.5 times the highest count. Running a large spec's admission
+//   download w31   count 66-81 on 20, 22 and 26 (the branch before the host's decoder reached the engine, 3,245-3,483: it decoded
+//                  the earlier spec in JavaScript, a rope of 8 KiB pieces, three times over); w48 68-84 (that branch 4,994-5,349).
+//                  Held to the count alone: their smallest budget was a boundary (w31 completed at 80 in most runs only, and one CI
+//                  run on Linux Node 22 failed there), and a budget at a path's own boundary is a coin toss, not a guard
+// A budget is 1.5 times the worst smallest budget; a count limit is about 1.5 times the highest count, the downloads' three times
+// theirs (a count that small moves by a few dozen collections between versions). Running a large spec's admission
 // again the way O did fails the count by about four times. A case with a count and no budget asserts on its counted run what a bounded
 // run asserts but the output (its stdout carries the trace): the requests of the unconstrained run, and nothing left behind.
 
@@ -29,8 +32,9 @@ const CASES = [
   { command: 'preview', input: 'r128', budget: 80, youngAtMost: 700 },
   // A live plan of 128,000 sample rows reads the environment before it plans.
   { command: 'live', input: 'r128', budget: 120, youngAtMost: 1400 },
-  // A download over an earlier spec that holds a 31 MiB inline web resource reads that file back.
-  { command: 'download', input: 'w31', youngAtMost: 5000 },
+  // A download over an earlier spec that holds a 31 MiB, or a 48 MiB, inline web resource reads that file back.
+  { command: 'download', input: 'w31', youngAtMost: 250 },
+  { command: 'download', input: 'w48', youngAtMost: 250 },
 ];
 
 test('large specs: each command line completes within its budget and allocates no more than it did', { concurrency: true }, async (t) => {

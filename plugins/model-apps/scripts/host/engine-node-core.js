@@ -250,7 +250,8 @@ function createNodeEngine(options, fill = null) {
   // is a caller's version in its place: app-teardown-plan.js, which has shown the version is never compared, and verify-model-app.js,
   // which hands the version as the engine compares it ('0' when the manifest's is unusable) and puts a refusal back in its own words.
   const version = options.pluginVersion !== undefined ? options.pluginVersion : pluginVersion();
-  const services = { url: createNodeUrl(), facts: { pluginVersion: version } };
+  // And Node's own UTF-8 decoder, for the earlier spec a download decodes whole (engine/services.js utf8).
+  const services = { url: createNodeUrl(), facts: { pluginVersion: version }, utf8: require('./node/ports/utf8.js').utf8Port() };
   // The input of each request this host encodes entirely of its own fresh objects (encode: `owned`) is handed over to the engine
   // to freeze in place rather than copy again: no one else holds it, so the copy would only double the memory a large spec takes
   // (a 220,000-row sample table is ~13 MiB per copy). A request with anything passed on as it is is copied by the engine as before.

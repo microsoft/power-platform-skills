@@ -80,8 +80,9 @@ module.exports = {
     const managed = input.includeManaged === true;
     if (managed && ports.managed.offered() !== true) return nothing('the managed restore was asked for, and this host does not offer it, so nothing was read or written');
     const capture = await ports.prior.capture();
-    const prior = priorSnapshotReaders(capture);
-    const pinned = priorPinnedLanguageCode(capture);
+    // Decoded once, for the pin and the reads alike, by the host's own decoder when it gave one (services.js utf8).
+    const prior = priorSnapshotReaders(capture, { decode: facts.decodeReplace });
+    const pinned = priorPinnedLanguageCode(capture, { readers: prior });
     if (flag && pinned && flag !== pinned) {
       return nothing(`--language-code ${flag} names another language than the one the app-spec.json in the output folder pins ("languageCode": ${pinned}): the titles would be read in one language and a rebuild `
         + 'would write them in the other. Pass the same language, or change the pin. Nothing was written.');

@@ -15,6 +15,7 @@ const { readModelApp, specFileReaders, priorSpecReaders, loadPageParser, nodeRea
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
 const { takeSources } = require('../../engine/ports/sources.js');
 const { createNodeSources } = require('../host/node/sources.js');
+const { utf8Port } = require('../host/node/ports/utf8.js');
 const {
   capturePriorSpec, priorSnapshotReaders, priorPinnedLanguageCode, PRIOR_SPEC_UNSAFE_NOT_PRESERVED,
 } = require('../../engine/read/prior-snapshot.js');
@@ -136,6 +137,27 @@ test('a capture is the bytes read and nothing more, and each reader set decodes 
   const first = readers.text();
   made.bytes[1] = 66;
   assert.deepStrictEqual([first, readers.text(), priorSnapshotReaders(made).text()], ['"A"', '"A"', '"B"']);
+});
+
+test('a host decoder gives the text the engine decodes, and the pin from the readers decodes once for both', () => {
+  const { decodeReplace } = utf8Port();
+  const { decodeUtf8, UTF8_MODES } = require('../../engine/support/utf8.js');
+  // ASCII (read as latin1), a kept byte order mark, other scripts, ill-formed sequences, an empty text, and a view into a larger buffer.
+  const pool = Buffer.from('xx{"languageCode":1036}yy');
+  const vectors = [Buffer.from('{"languageCode":1033}'), Buffer.from('\uFEFF{"a":"é"}'), Buffer.from('{"a":"日本 😀"}'),
+    Uint8Array.from([0x7B, 0xE2, 0x82, 0x41, 0xC0, 0xAF, 0xED, 0xA0, 0x80, 0xF4, 0x90, 0x80, 0x80, 0x80, 0xF0, 0x9F]), new Uint8Array(0),
+    new Uint8Array(pool.buffer, pool.byteOffset + 2, pool.length - 4), Buffer.alloc(2 * 1024 * 1024, 0x61),
+    // One byte above 0x7F before, inside and after the aligned middle the ASCII scan reads four bytes at a time.
+    ...['é' + 'x'.repeat(20), 'x'.repeat(9) + 'é' + 'x'.repeat(9), 'x'.repeat(20) + 'é'].map((text) => Buffer.from(`ab${text}`).subarray(1))];
+  for (const bytes of vectors) assert.strictEqual(decodeReplace(bytes), decodeUtf8(bytes, UTF8_MODES.REPLACE), JSON.stringify([...bytes.subarray(0, 24)]));
+  const calls = [];
+  const counted = (bytes) => { calls.push(bytes.byteLength); return decodeReplace(bytes); };
+  const capture = { state: 'present', bytes: vectors[5] };
+  const readers = priorSnapshotReaders(capture, { decode: counted });
+  assert.strictEqual(priorPinnedLanguageCode(capture, { readers }), 1036);
+  assert.strictEqual(readers.text(), '{"languageCode":1036}');
+  assert.strictEqual(priorPinnedLanguageCode(capture, { decode: counted }), 1036);
+  assert.deepStrictEqual(calls, [21, 21]);
 });
 
 // One download of the app with pages and a hidden table (so the authored options are read late, and app.tables is written), with

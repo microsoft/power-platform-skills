@@ -98,6 +98,24 @@ test("the running version is checked when the engine is made, with the contract'
   }
 });
 
+test('the optional utf8 decoder is checked when the engine is made, and offers or describes nothing', () => {
+  for (const utf8 of [null, 3, {}, { decodeReplace: 'x' }]) {
+    assert.throws(() => createEngine({}, { profile: 'local', services: { ...SERVICES, utf8 } }), TypeError, JSON.stringify(utf8));
+  }
+  for (const profile of ['local', 'hosting']) {
+    const without = createEngine({}, { profile, capabilities: [...CAPABILITIES], services: SERVICES }).describe();
+    const withDecoder = createEngine({}, { profile, capabilities: [...CAPABILITIES], services: { ...SERVICES, utf8: { decodeReplace: () => '' } } }).describe();
+    assert.deepEqual(withDecoder, without, profile);
+  }
+  const { readServices } = require('../services.js');
+  const decodeReplace = (bytes) => String(bytes.byteLength);
+  const read = readServices({ ...SERVICES, utf8: { decodeReplace } });
+  assert.deepEqual(read.available, ['url', 'facts']);
+  assert.equal(read.facts.decodeReplace(new Uint8Array(3)), '3');
+  assert.throws(() => readServices({ utf8: { decodeReplace: () => 7 } }).facts.decodeReplace(new Uint8Array(1)), TypeError);
+  assert.equal(readServices(SERVICES).facts.decodeReplace, undefined);
+});
+
 test('an operation is handed a frozen context that holds only what its descriptor declares', async () => {
   // Each operation's run is watched by swapping it on its own (unfrozen) module export for the length of the test.
   const seen = {};

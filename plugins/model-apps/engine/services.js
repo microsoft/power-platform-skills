@@ -2,7 +2,11 @@
 // The engine services: what an operation may need beyond its input and its ports, given ONCE by the host, at construction
 // (createEngine's `services` option), and shared by every run of the instance. They carry no caller's state:
 //   url   — the host's synchronous WHATWG URL parser (ports/url.js), for the App Spec contract's URL rules;
-//   facts — facts about the running plugin: `pluginVersion`, which a spec's `minimumPluginVersion` is judged against.
+//   facts — facts about the running plugin: `pluginVersion`, which a spec's `minimumPluginVersion` is judged against;
+//   utf8  — OPTIONAL, and never required or described: the host's own decoder, `decodeReplace(bytes)`, answering the text
+//           engine/support/utf8.js decodes in its REPLACE mode (Buffer#toString('utf8')). The engine uses it where it decodes a
+//           whole earlier spec (read/prior-snapshot.js): the runtime builds that text as one string, where the engine's own decoder
+//           needs about twice its size while it builds it. A host without one is run exactly the same, decoded by the engine.
 //
 // An operation DECLARES the services it needs (`services`), and those an input adds (`conditionalServices`: spec.render's form view
 // validates the spec, its app and doc views do not). A run that needs a service the host did not give is refused at admission, by
@@ -28,9 +32,9 @@ const SERVICES = Object.freeze(['url', 'facts']);
  * @returns {Readonly<{ available: ReadonlyArray<string>, facts: Readonly<{ pluginVersion: string|null, parseUrl?: Function }> }>}
  */
 function readServices(services) {
-  if (services === undefined) return Object.freeze({ available: Object.freeze([]), facts: Object.freeze({ pluginVersion: null, parseUrl: undefined }) });
-  if (!services || typeof services !== 'object') throw new TypeError('createEngine: services must be an object ({ url, facts })');
-  const { url, facts } = services;
+  if (services === undefined) return Object.freeze({ available: Object.freeze([]), facts: Object.freeze({ pluginVersion: null, parseUrl: undefined, decodeReplace: undefined }) });
+  if (!services || typeof services !== 'object') throw new TypeError('createEngine: services must be an object ({ url, facts, utf8? })');
+  const { url, facts, utf8 } = services;
   let parseUrl;
   if (url !== undefined) {
     const taken = takeUrl(url);
@@ -48,8 +52,21 @@ function readServices(services) {
     }
     pluginVersion = typeof version === 'string' ? version : null;
   }
+  const decodeReplace = utf8 === undefined ? undefined : takeDecoder(utf8);
   const available = SERVICES.filter((name) => (name === 'url' ? parseUrl !== undefined : pluginVersion !== null));
-  return Object.freeze({ available: Object.freeze(available), facts: Object.freeze({ pluginVersion, parseUrl }) });
+  return Object.freeze({ available: Object.freeze(available), facts: Object.freeze({ pluginVersion, parseUrl, decodeReplace }) });
+}
+
+// The `utf8` service's one method, read once and bound as the url port's `parse` is, so a host that replaces it afterwards changes
+// nothing; an answer that is not a string is the host's defect, thrown where the text is asked for.
+function takeDecoder(utf8) {
+  const method = utf8 && typeof utf8 === 'object' ? utf8.decodeReplace : undefined;
+  if (typeof method !== 'function') throw new TypeError('createEngine: services.utf8 must be an object with a decodeReplace(bytes) method');
+  return (bytes) => {
+    const text = Reflect.apply(method, utf8, [bytes]);
+    if (typeof text !== 'string') throw new TypeError('the utf8 service answered a decode that is not a string');
+    return text;
+  };
 }
 
 const declared = (op) => op.services.length > 0 || op.conditionalServices.length > 0;
