@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // The writer's ports added for the parts still to move (engine/ports/writer.js: pageViews, makerSdk, scratch, stores.viewContinuations,
-// stores.managedBindings), on both compositions: each held to its port's conformance on the Node one (scripts/lib/sdk-build.js
+// stores.managedBindings, stores.refusedViewCreates), on both compositions: each held to its port's conformance on the Node one (scripts/lib/sdk-build.js
 // nodeWriterPorts) and the in-memory one (helpers/memory-writer-ports.js); the Node one hands the library bindings' own functions (by
 // identity where the module is loaded with the facade, else forwarded at each call); and making and taking the Node set loads none of
 // the modules a default build must not load. Apart from writer-ports.test.js because its conformance loads those very modules here.
@@ -17,6 +17,7 @@ const { SCRATCH_CASES } = require('./helpers/transport-ports-contract.js');
 const { registerMakerSdkConformance } = require('../../engine/tests/port-conformance/maker-sdk.js');
 const { registerViewContinuationsConformance, recordOf } = require('../../engine/tests/port-conformance/view-continuations.js');
 const { registerManagedBindingsConformance } = require('../../engine/tests/port-conformance/managed-bindings.js');
+const { registerRefusedViewCreatesConformance, recordOf: refusalOf } = require('../../engine/tests/port-conformance/refused-view-creates.js');
 const { registerWriterFilesConformance } = require('../../engine/tests/port-conformance/writer-files.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { nodeWriterPorts } = require('../lib/sdk-build.js');
@@ -111,6 +112,25 @@ registerManagedBindingsConformance('memory writer ports', async () => {
   return { port: ports.stores.managedBindings, workspace: () => `/memory/ws${++n}`, missing: () => `/memory/never-made-${++n}`, plantUnreadable: bindings.plantUnreadable, plant: bindings.plant };
 });
 
+registerRefusedViewCreatesConformance('node writer ports', async () => {
+  const root = makeTempDir('writer-refusals');
+  let n = 0;
+  return {
+    port: nodeWriterPorts().stores.refusedViewCreates,
+    store: () => { const ws = path.join(root, `ws${++n}`); fs.mkdirSync(ws); return { file: path.join(ws, 'managed-bindings.json') }; },
+    plant: (at, text) => fs.writeFileSync(path.join(at.root, at.name), text),
+  };
+});
+registerRefusedViewCreatesConformance('memory writer ports', async () => {
+  const { ports, refusals, state } = createMemoryWriterPorts();
+  let n = 0;
+  return {
+    port: ports.stores.refusedViewCreates,
+    store: () => { const ws = `/memory/ws${++n}`; state.ports.files.mkdirp(ws); return { file: `${ws}/managed-bindings.json` }; },
+    plant: refusals.plant,
+  };
+});
+
 test('the Node pageViews and binding store of record are the library bindings\' own functions, in every composition', () => {
   const views = require('../lib/typescript-views.js');
   const bindings = require('../lib/managed-bindings.js');
@@ -121,7 +141,7 @@ test('the Node pageViews and binding store of record are the library bindings\' 
   }
 });
 
-test('the Node makerSdk, scratch and view continuation records forward to their modules at each call', (t) => {
+test('the Node makerSdk, scratch, view continuation records and refused view create companions forward to their modules at each call', (t) => {
   const { stores, makerSdk, scratch } = nodeWriterPorts();
   assert.equal(makerSdk.load(), require('../lib/maker-sdk.js'));
 
@@ -138,6 +158,13 @@ test('the Node makerSdk, scratch and view continuation records forward to their 
   assert.equal(stores.viewContinuations.amendRecord('/ws', 'f.json', change), 'amendRecord');
   assert.equal(stores.viewContinuations.holdsDraftFile('/ws', 'id'), 'holdsDraftFile');
   assert.deepEqual(seen, [['make', 'writer-'], ['remove', '/made'], ['readRecord', '/ws', 'f.json'], ['amendRecord', '/ws', 'f.json', change], ['holdsDraftFile', '/ws', 'id']]);
+
+  const refusals = require('../lib/stable-view-refusal.js');
+  const at = { root: '/ws', name: 'f.json' };
+  seen.length = 0;
+  for (const name of ['placeOf', 'readAt', 'underLease', 'fileOf']) t.mock.method(refusals, name, (...args) => { seen.push([name, ...args]); return name; });
+  assert.deepEqual([stores.refusedViewCreates.placeOf(at, 'token'), stores.refusedViewCreates.readAt(at), stores.refusedViewCreates.underLease(at, change), stores.refusedViewCreates.fileOf(at)], ['placeOf', 'readAt', 'underLease', 'fileOf']);
+  assert.deepEqual(seen, [['placeOf', at, 'token'], ['readAt', at], ['underLease', at, change], ['fileOf', at]]);
 });
 
 // What a process has loaded of the plugin after each step (a child process of its own: this file's conformance loads these modules).
@@ -157,12 +184,12 @@ function loadedAfter(steps) {
   return JSON.parse(r.stdout);
 }
 
-test('making and taking the Node writer ports loads none of the SDK bundle, the scratch folder or the view continuation records', () => {
+test('making and taking the Node writer ports loads none of the SDK bundle, the scratch folder, the view continuation records or the refused view create companions', () => {
   const [facade, taken] = loadedAfter([
     "const sdkBuild = require('./scripts/lib/sdk-build.js')",
     "require('./engine/ports/writer.js').takeWriterPorts('probe', sdkBuild.nodeWriterPorts())",
   ]);
-  for (const gated of ['scripts/lib/maker-sdk.js', 'scripts/lib/sdk-bundle.js', 'scripts/host/node/ports/scratch.js', 'scripts/host/node/scratch.js', 'scripts/lib/ordinary-view-continuation.js', 'scripts/lib/default-view-holds.js']) {
+  for (const gated of ['scripts/lib/maker-sdk.js', 'scripts/lib/sdk-bundle.js', 'scripts/host/node/ports/scratch.js', 'scripts/host/node/scratch.js', 'scripts/lib/ordinary-view-continuation.js', 'scripts/lib/default-view-holds.js', 'scripts/lib/stable-view-refusal.js']) {
     assert.equal(facade.includes(gated) || taken.includes(gated), false, gated);
   }
 });
@@ -184,6 +211,14 @@ test('the memory host stores are the library bindings over memory: a held lease 
   assert.throws(() => ports.stores.viewContinuations.amendRecord('/memory/ws', file, (now) => { asked.push(now); return record; }), /held/);
   assert.deepEqual([asked, ports.stores.viewContinuations.readRecord('/memory/ws', file)], [[], null]);
 
+  // So does a held refused view create companion's lease.
+  const heldBy = createMemoryWriterPorts();
+  const at = heldBy.ports.stores.refusedViewCreates.placeOf({ file: '/memory/ws/managed-bindings.json' }, 'attempt-1');
+  heldBy.refusals.holdLease(at);
+  const askedToo = [];
+  assert.throws(() => heldBy.ports.stores.refusedViewCreates.underLease(at, (now) => { askedToo.push(now); return refusalOf(at, 'attempt-1'); }), /held/);
+  assert.deepEqual([askedToo, heldBy.ports.stores.refusedViewCreates.readAt(at)], [[], null]);
+
   // Two compositions share no file and no module state: a store one writes, the other does not see.
   const scope = { workspaceDir: '/memory/ws', environment: 'https://contoso.crm.dynamics.com', appUniqueName: 'contoso_app', solutionUniqueName: 'contososolution' };
   const [one, other] = [createMemoryWriterPorts(), createMemoryWriterPorts()];
@@ -196,8 +231,9 @@ test('the memory host stores are the library bindings over memory: a held lease 
 test('both compositions hand every new member taken, and the Node set\'s members are frozen', () => {
   for (const [name, ports] of [['node', nodeWriterPorts()], ['memory', createMemoryWriterPorts().ports]]) {
     const taken = takeWriterPorts(name, ports);
-    for (const member of [ports.pageViews, ports.makerSdk, ports.scratch, ports.stores.viewContinuations, ports.stores.managedBindings]) assert.ok(Object.isFrozen(member), name);
+    for (const member of [ports.pageViews, ports.makerSdk, ports.scratch, ports.stores.viewContinuations, ports.stores.managedBindings, ports.stores.refusedViewCreates]) assert.ok(Object.isFrozen(member), name);
     assert.equal(typeof taken.makerSdk.load, 'function');
     assert.equal(typeof taken.stores.managedBindings.open, 'function');
+    assert.equal(typeof taken.stores.refusedViewCreates.underLease, 'function');
   }
 });

@@ -1,0 +1,24 @@
+{
+  "moves": [
+    [
+      "scripts/lib/build-writer/forms.js",
+      "engine/build/writer/forms.js"
+    ],
+    [
+      "scripts/lib/build-writer/business-rules.js",
+      "engine/build/writer/business-rules.js"
+    ],
+    [
+      "scripts/lib/build-writer/business-process-flows.js",
+      "engine/build/writer/business-process-flows.js"
+    ],
+    [
+      "scripts/lib/build-writer/dashboards.js",
+      "engine/build/writer/dashboards.js"
+    ],
+    [
+      "scripts/lib/build-writer/run-form-retirement.js",
+      "engine/build/writer/run-form-retirement.js"
+    ]
+  ]
+}

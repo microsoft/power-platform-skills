@@ -405,14 +405,21 @@ test('the connection inventory\'s refusal brand tells an error it marked from a 
 // brand never loaded (no refusal is marked or told here), the theme's reads by an apply only. The reference was re-recorded when the
 // entries and the engine's operations started loading what they need at the point of use: a help now loads no writer, barrier or
 // engine, and a dry run or an apply loads an operation's implementation at its first run rather than when the engine is created.
+// Exempt too, by name: the stateless engine modules a feature part read through the library binding of a managed settlement (engine/ports/writer.js WRITER_DEFAULTS), and the
+// bindings it loaded its engine modules through. The part loaded the binding while it was a library module, and the binding the engine
+// module; the engine's part requires that engine module itself and is handed the settlement, so the module now comes with the part, and
+// the command loads the binding just after the part (lib/sdk-build.js, lib/build-writer/steps.js), after the engine module, not before.
+// The dashboards part is exempt the other way: its two bindings load much of the contract, so the command loads them just before the
+// part, which keeps each of those modules in its place and moves the part alone, to just after them.
 test('a help, a dry run and an apply load every module they loaded before, in the same order', async () => {
   const { loadOrders, sharedOrder } = require('./helpers/entry-load-order.js');
   const reference = require('./fixtures/entry-load-order.json');
   const MOVED_WITH_THE_PAGES_PART = new Set(['writer/pages.js', 'engine/support/left-on-disk.js']);
+  const HANDED_SETTLEMENT_BINDINGS = new Set(['scripts/lib/form-layout-reconcile.js', 'engine/managed/bound-runner.js', 'writer/dashboards.js']);
   const orders = await loadOrders();
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {
-    const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name));
+    const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name));
     const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
     assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);
     const at = (name) => names.indexOf(name);

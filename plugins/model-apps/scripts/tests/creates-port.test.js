@@ -257,10 +257,16 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 // from those gated edges the default build must load none of the new modules, and must still hand the engine the plain pass-through.
 // The engine is the build writer, lib/sdk-build.js cut into lib/build-writer/ (its parts moving on to engine/build/writer/): each of its
 // gated edges is named by the part that holds the lazy require (a path under lib/ or engine/, since a part's file name — run.js, views.js —
-// is not unique in the plugin), and the rest by file name as before.
-const GATED_EDGES = [['lib/build-writer/run-form-retirement.js', 'creates-stable-build.js'], ['verify-spec.js', 'creates-stable-build.js'],
-  ['lib/build-writer/forms.js', 'creates-catalog.js'], ['lib/build-writer/dashboards.js', 'creates-catalog.js'], ['lib/build-writer/business-rules.js', 'creates-catalog.js'], ['lib/build-writer/business-process-flows.js', 'creates-catalog.js'],
-  ['lib/build-writer/business-rules.js', 'rule-settlement.js'], ['app-spec.js', 'rule-settlement.js'], ['declared-rule-io.js', 'rule-settlement.js'], ['lib/build-writer/business-process-flows.js', 'bpf-settlement.js'], ['app-spec.js', 'bpf-settlement.js'], ['declared-bpf-io.js', 'bpf-settlement.js'], ['dashboard-reconcile.js', 'creates-identity.js'], ['dashboard-recovery-workspace.js', 'creates-local.js'], ['dashboard-create-reopen.js', 'creates-local.js'], ['ordinary-view-continuation.js', 'creates-local.js'], ['verify-model-app.js', 'configuration-protected.js'],
+// is not unique in the plugin), and the rest by file name as before. The settlements the parts are handed (engine/ports/writer.js
+// WRITER_DEFAULTS) are, on this route, forwarders in the facade (sdk-build.js nodeWriterDefaults) that require their library binding only
+// when a part calls them: the stable creates only from the branch a spec with createIdentity takes, the rule and process-flow helpers only
+// for a declared rule or flow. Those edges are gated as the parts' own requires were. The refused view creates' store (WRITER_PORTS
+// stores.refusedViewCreates) is likewise a set of forwarders there (sdk-build.js nodeWriterPorts) that require stable-view-refusal.js
+// only when a stable view create calls them, so that edge is gated too.
+const GATED_EDGES = [['verify-spec.js', 'creates-stable-build.js'],
+  ['sdk-build.js', 'creates-stable-build.js'], ['sdk-build.js', 'rule-settlement.js'], ['sdk-build.js', 'bpf-settlement.js'], ['sdk-build.js', 'stable-view-refusal.js'],
+  ['engine/build/writer/forms.js', 'creates-catalog.js'], ['engine/build/writer/dashboards.js', 'creates-catalog.js'], ['engine/build/writer/business-rules.js', 'creates-catalog.js'], ['engine/build/writer/business-process-flows.js', 'creates-catalog.js'],
+  ['engine/build/writer/business-rules.js', 'rule-settlement.js'], ['app-spec.js', 'rule-settlement.js'], ['declared-rule-io.js', 'rule-settlement.js'], ['engine/build/writer/business-process-flows.js', 'bpf-settlement.js'], ['app-spec.js', 'bpf-settlement.js'], ['declared-bpf-io.js', 'bpf-settlement.js'], ['dashboard-reconcile.js', 'creates-identity.js'], ['dashboard-recovery-workspace.js', 'creates-local.js'], ['dashboard-create-reopen.js', 'creates-local.js'], ['ordinary-view-continuation.js', 'creates-local.js'], ['verify-model-app.js', 'configuration-protected.js'],
   ['lib/build-writer/run-feature-state.js', 'managed-create-context.js'], ['lib/build-writer/run.js', 'view-publication-recovery.js'], ['lib/build-writer/run-feature-state.js', 'configuration-create-bindings.js'], ['lib/build-writer/run-feature-state.js', 'configuration-protected.js'],
   ['engine/build/writer/call-inputs.js', 'final-outcome-veto.js'],
   ['configuration-build.js', 'configuration-create-writer.js'], ['configuration-build.js', 'configuration-create-state.js'], ['configuration-build.js', 'configuration-create-plan.js'], ['configuration-build.js', 'configuration-create-recovery.js'],
@@ -319,7 +325,7 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // lib/sdk-build.js was cut into the 49
 // parts of lib/build-writer/ (it stays as their facade), whose leaf imports name engine/ modules directly, so lib/page-manifest.js, an
 // alias only lib/sdk-build.js required, left the reach and the product — no stable-identity module.
-// The create modules only the gated stable-identity edge may load (lib/build-writer/run-form-retirement.js `spec.createIdentity !== undefined`): every
+// The create modules only the gated stable-identity edge may load (the stable creates the form-retirement part calls behind `spec.createIdentity !== undefined`): every
 // lib/creates-*.js but the plain pass-through, which today's route wires.
 // Listed by their library paths and followed through the fold's recorded moves (helpers/fold-switch.js), so a module that moves into
 // engine/ stays in the list under its new path and the relaxed check below never runs on an empty list.
@@ -353,9 +359,15 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // The engine is the whole build writer (the facade and every part, LF): a count over it is a count over the engine as it was over the
   // one file. A gated require is matched in the part that holds it, one folder below lib/, so it names its module with '../'.
   const engine = writerSource().text;
-  const part = (name) => fs.readFileSync(path.join(SCRIPTS, 'lib', 'build-writer', name), 'utf8').replace(/\r\n/g, '\n');
-  assert.match(part('run-form-retirement.js'), /if \(spec\.createIdentity !== undefined\) \{\n {4}const \{ createStableCreates \} = require\('\.\.\/creates-stable-build\.js'\);/);
-  assert.equal(engine.match(/require\('\.\.?\/creates-stable-build\.js'\)/g).length, 1, 'the only edge into the stable modules is the gated one');
+  // A part is read where it is: lib/build-writer/ until the fold moves it, engine/build/writer/ after.
+  const part = (name) => fs.readFileSync([path.join(SCRIPTS, 'lib', 'build-writer', name), path.join(PLUGIN, 'engine', 'build', 'writer', name)].find((f) => fs.existsSync(f)), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(part('run-form-retirement.js'), /if \(spec\.createIdentity !== undefined\) \{\n {4}const \{ createStableCreates \} = stableCreates;/);
+  const facade = fs.readFileSync(path.join(SCRIPTS, 'lib', 'sdk-build.js'), 'utf8');
+  // The part destructured it inside its branch, so the forwarder looks it up there (marking a failure to load it, which the part passes on)
+  // and calls it bare (`this` undefined), as the part did.
+  const forwarder = (group, method, file) => new RegExp(String.raw`${group}: Object\.freeze\(\{[^]*?${method}: \(\.\.\.args\) => \{\s*let ${method};\s*try \{ ${method} = require\('\.\/${file}'\)\.${method}; \} catch \(err\) \{ throw loadFailure\(err\); \}\s*return ${method}\(\.\.\.args\);`);
+  assert.match(facade, forwarder('stableCreates', 'createStableCreates', 'creates-stable-build\.js'));
+  assert.equal(engine.match(/require\('\.\.?\/creates-stable-build\.js'\)/g).length, 1, 'the only edge into the stable modules is the gated one: the forwarder the part calls from its branch');
   // The catalog lives in the engine's contract tier (its library path stays as a binding), so a part names it by a relative path
   // that depends on where the part itself lives: '../../../engine/contract/' from lib/build-writer/, '../../contract/' from the engine.
   const CATALOG_REQUIRE = String.raw`require\('(?:\.\.?\/)+(?:(?:engine\/)?contract\/)?creates-catalog\.js'\)`;
@@ -365,13 +377,14 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   assert.match(part('business-rules.js'), lazyCatalog('ruleCatalog'));
   assert.match(part('business-process-flows.js'), lazyCatalog('bpfCatalog'));
   assert.equal(engine.match(new RegExp(CATALOG_REQUIRE, 'g')).length, 4, 'the catalog is required only where a declared form, dashboard, business rule or process flow settles');
-  // The business-rule helper is required only inside the rules phase's declared branches (its dispatch and the sweep of a stored
-  // attempt whose declaration was removed, both behind the flag) and by the spec gate for a declared rule.
-  assert.equal(engine.match(/require\('\.\.?\/rule-settlement\.js'\)/g).length, 2);
+  // The business-rule helper is required only by the facade's forwarder (sdk-build.js nodeWriterDefaults workflowSettlement), which the
+  // rules phase calls only in its declared branch (its key, there and in the sweep of a stored attempt whose declaration was removed, is
+  // the pure contract half's), and by the spec gate for a declared rule.
+  assert.equal(engine.match(/require\('\.\.?\/rule-settlement\.js'\)/g).length, 1);
   // The spec gate's rule validation is the pure contract half (engine/contract/rule-settlement.js), which loads no runtime module.
   assert.equal(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'contract', 'app-spec.js'), 'utf8').match(/require\('\.\/rule-settlement\.js'\)/g).length, 1);
-  // The process-flow helper likewise: the dispatch and the sweep in the engine, and the spec gate for a declared flow.
-  assert.equal(engine.match(/require\('\.\.?\/bpf-settlement\.js'\)/g).length, 2);
+  // The process-flow helper likewise: the facade's forwarder, which the flows phase calls only in its declared branch, and the spec gate.
+  assert.equal(engine.match(/require\('\.\.?\/bpf-settlement\.js'\)/g).length, 1);
   assert.equal(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'contract', 'app-spec.js'), 'utf8').match(/require\('\.\/bpf-settlement\.js'\)/g).length, 1);
   // The rule reader loads it only through one lazy accessor, which verify and the download call only for a committed rule group.
   assert.match(fs.readFileSync(path.join(SCRIPTS, 'lib', 'declared-rule-io.js'), 'utf8'), /^const settlement = \(\) => require\('\.\/rule-settlement\.js'\);$/m);

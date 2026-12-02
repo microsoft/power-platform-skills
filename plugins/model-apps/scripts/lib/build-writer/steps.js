@@ -16,11 +16,15 @@ const { sampleDataPhase } = require('../../../engine/build/writer/sample-data.js
 const { webResourcesPhase } = require('../../../engine/build/writer/web-resources.js');
 const { defaultViewEnrichmentPhase, quickFindPhase, recoverUndeclaredViewsAndCharts, viewsPhase } = require('../../../engine/build/writer/views.js');
 const { chartsPhase } = require('../../../engine/build/writer/charts.js');
-const { formsPhase } = require('./forms.js');
-const { businessRulesPhase } = require('./business-rules.js');
-const { businessProcessFlowsPhase } = require('./business-process-flows.js');
+const { formsPhase } = require('../../../engine/build/writer/forms.js');
+// Required for its place in the load order only (as genpage-sdk.js below): the library binding of the declared form's reconcile, which
+// the forms part loaded while it was a library module (lib/sdk-build.js, where the other settlement bindings are loaded, says why). When
+// this file moves to the engine, this line moves to lib/sdk-build.js.
+require('../form-layout-reconcile.js');
+const { businessRulesPhase } = require('../../../engine/build/writer/business-rules.js');
+const { businessProcessFlowsPhase } = require('../../../engine/build/writer/business-process-flows.js');
 const { commandsPhase } = require('../../../engine/build/writer/commands.js');
-const { dashboardsPhase } = require('./dashboards.js');
+const { dashboardsPhase } = require('../../../engine/build/writer/dashboards.js');
 const { appShellPhase } = require('../../../engine/build/writer/app-shell.js');
 // Required for its place in the load order only: the page backend's module (lib/genpage-sdk.js, whose makeGenpageSdk is the
 // composition's genpageSdk maker: lib/sdk-build.js nodeWriterDefaults) was loaded by the pages part while that part was a library
