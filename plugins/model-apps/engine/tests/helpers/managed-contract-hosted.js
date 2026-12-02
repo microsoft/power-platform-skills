@@ -3,7 +3,7 @@
 // the bare-V8 realm (helpers/hosted-realm.js), handed what a host without Node hands it (engine/managed/managed-feature-contract.js,
 // the head of the file):
 //   receiptStore      a store with no async context: `read` answers undefined and `run` refuses (RUN_SCOPE_MISSING), as
-//                     scripts/host/ambient-context.js answers on such a host, so a run carries its receipt on its requests;
+//                     every host's does (engine/context/run-scope-gates.js NO_AMBIENT_SLOT), so a run carries its receipt on its requests;
 //   defaultTransport  none: every scenario hands the observer its memory transport, so asking for the default is a scenario's mistake;
 //   sleep, newToken   the hosted clock's timer and a v4 UUID from the hosted entropy's bytes;
 //   workflowEffect    the engine's own withWorkflowEffectView (engine/managed/workflow-effect-context.js);

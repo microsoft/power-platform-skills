@@ -83,9 +83,6 @@
       "fs",
       "path"
     ],
-    "scripts/host/ambient-context.js": [
-      "async_hooks"
-    ],
     "scripts/host/app-read-download.js": [
       "buffer",
       "crypto",
@@ -515,7 +512,6 @@
       "https"
     ],
     "scripts/ai-preflight.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -525,7 +521,6 @@
       "zlib"
     ],
     "scripts/apps.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -535,7 +530,6 @@
       "zlib"
     ],
     "scripts/build-model-app.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -567,7 +561,6 @@
       "fs"
     ],
     "scripts/configuration-recovery.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -577,7 +570,6 @@
       "zlib"
     ],
     "scripts/connector.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -587,7 +579,6 @@
       "zlib"
     ],
     "scripts/create-connection-reference.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -597,7 +588,6 @@
       "zlib"
     ],
     "scripts/data-fix.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -613,7 +603,6 @@
       "https"
     ],
     "scripts/download-model-app.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -629,7 +618,6 @@
       "fs"
     ],
     "scripts/genpage-base.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -642,7 +630,6 @@
       "fs"
     ],
     "scripts/genpage-shared-check.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -652,7 +639,6 @@
       "zlib"
     ],
     "scripts/genpage-upload.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -667,7 +653,6 @@
       "zlib"
     ],
     "scripts/genpage.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -677,7 +662,6 @@
       "zlib"
     ],
     "scripts/get-lookup-metadata.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -686,11 +670,7 @@
       "vm",
       "zlib"
     ],
-    "scripts/host/ambient-context.js": [
-      "async_hooks"
-    ],
     "scripts/host/app-read-download.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -700,7 +680,6 @@
       "zlib"
     ],
     "scripts/host/app-teardown-plan.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -709,11 +688,7 @@
       "vm",
       "zlib"
     ],
-    "scripts/host/build-lease-ports.js": [
-      "async_hooks"
-    ],
     "scripts/host/build-plan-host.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -723,7 +698,6 @@
       "zlib"
     ],
     "scripts/host/build-root-bases.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -732,14 +706,7 @@
       "vm",
       "zlib"
     ],
-    "scripts/host/build-root-leases.js": [
-      "async_hooks"
-    ],
-    "scripts/host/build-root.js": [
-      "async_hooks"
-    ],
     "scripts/host/build-write-parts.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -759,7 +726,6 @@
       "zlib"
     ],
     "scripts/host/engine-build-host.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -769,7 +735,6 @@
       "zlib"
     ],
     "scripts/host/engine-build-parts.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -782,7 +747,6 @@
       "fs"
     ],
     "scripts/host/engine-node-host.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -795,7 +759,6 @@
       "https"
     ],
     "scripts/host/node-command-run.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -894,7 +857,6 @@
       "os"
     ],
     "scripts/host/node/storage.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -908,7 +870,6 @@
       "os"
     ],
     "scripts/host/plan-request.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -921,7 +882,6 @@
       "fs"
     ],
     "scripts/host/teardown-apply.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -931,7 +891,6 @@
       "zlib"
     ],
     "scripts/host/teardown-records.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -946,7 +905,6 @@
       "os"
     ],
     "scripts/lib/app-component-scope.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -964,15 +922,11 @@
     "scripts/lib/app-spec.js": [
       "fs"
     ],
-    "scripts/lib/app-theme-reads.js": [
-      "async_hooks"
-    ],
     "scripts/lib/apply-snapshot-store.js": [
       "fs",
       "os"
     ],
     "scripts/lib/bpf-settlement.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -984,7 +938,6 @@
       "os"
     ],
     "scripts/lib/build-writer/entry.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -994,7 +947,6 @@
       "zlib"
     ],
     "scripts/lib/build-writer/run-feature-state.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1002,7 +954,6 @@
       "os"
     ],
     "scripts/lib/build-writer/run.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1012,7 +963,6 @@
       "zlib"
     ],
     "scripts/lib/build-writer/steps.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1022,7 +972,6 @@
       "zlib"
     ],
     "scripts/lib/changed-only-flow.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1035,7 +984,6 @@
       "zlib"
     ],
     "scripts/lib/configuration-artifacts.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1043,7 +991,6 @@
       "os"
     ],
     "scripts/lib/configuration-build.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1051,7 +998,6 @@
       "os"
     ],
     "scripts/lib/configuration-create-bindings.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1059,7 +1005,6 @@
       "os"
     ],
     "scripts/lib/configuration-create-guard.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1067,7 +1012,6 @@
       "os"
     ],
     "scripts/lib/configuration-create-plan.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1083,7 +1027,6 @@
       "os"
     ],
     "scripts/lib/configuration-create-writer.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1091,18 +1034,13 @@
       "os"
     ],
     "scripts/lib/configuration-protected.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
       "https",
       "os"
     ],
-    "scripts/lib/configuration-transport.js": [
-      "async_hooks"
-    ],
     "scripts/lib/configuration-value-entrance.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1113,7 +1051,6 @@
       "fs"
     ],
     "scripts/lib/create-request-body.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1123,7 +1060,6 @@
       "zlib"
     ],
     "scripts/lib/creates-stable-build.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1141,7 +1077,6 @@
       "os"
     ],
     "scripts/lib/dashboard-plain-publication.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1149,7 +1084,6 @@
       "os"
     ],
     "scripts/lib/dashboard-reconcile.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1159,7 +1093,6 @@
       "zlib"
     ],
     "scripts/lib/dashboard-recovery-workspace.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1180,7 +1113,6 @@
       "https"
     ],
     "scripts/lib/declared-bpf-io.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1188,7 +1120,6 @@
       "os"
     ],
     "scripts/lib/declared-chart-io.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1196,7 +1127,6 @@
       "os"
     ],
     "scripts/lib/declared-configuration-io.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1204,7 +1134,6 @@
       "os"
     ],
     "scripts/lib/declared-dashboard-io.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1214,7 +1143,6 @@
       "zlib"
     ],
     "scripts/lib/declared-form-io.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1222,7 +1150,6 @@
       "os"
     ],
     "scripts/lib/declared-rule-io.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1230,15 +1157,11 @@
       "os"
     ],
     "scripts/lib/declared-view-io.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
       "https",
       "os"
-    ],
-    "scripts/lib/deferred-workflow-gate.js": [
-      "async_hooks"
     ],
     "scripts/lib/deployed-baseline.js": [
       "fs"
@@ -1258,7 +1181,6 @@
       "fs"
     ],
     "scripts/lib/form-layout-reconcile.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1266,7 +1188,6 @@
       "os"
     ],
     "scripts/lib/genpage-sdk.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1276,7 +1197,6 @@
       "zlib"
     ],
     "scripts/lib/maker-sdk.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1289,7 +1209,6 @@
       "os"
     ],
     "scripts/lib/managed-create-batch.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1297,7 +1216,6 @@
       "os"
     ],
     "scripts/lib/managed-create-context.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1305,7 +1223,6 @@
       "os"
     ],
     "scripts/lib/managed-create-transport.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1313,7 +1230,6 @@
       "os"
     ],
     "scripts/lib/managed-feature-contract.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1327,7 +1243,6 @@
       "fs"
     ],
     "scripts/lib/managed-scope-publisher.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1335,7 +1250,6 @@
       "os"
     ],
     "scripts/lib/managed-standalone-fence.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1395,14 +1309,12 @@
       "fs"
     ],
     "scripts/lib/publication-barrier.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
       "https"
     ],
     "scripts/lib/push-preview.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1412,7 +1324,6 @@
       "zlib"
     ],
     "scripts/lib/rule-settlement.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1423,7 +1334,6 @@
       "fs"
     ],
     "scripts/lib/sdk-build.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1436,7 +1346,6 @@
       "fs"
     ],
     "scripts/lib/sdk-first.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1452,7 +1361,6 @@
       "https"
     ],
     "scripts/lib/sdk-teardown.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1460,7 +1368,6 @@
       "os"
     ],
     "scripts/lib/stable-view-refusal.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1539,7 +1446,6 @@
       "os"
     ],
     "scripts/lib/throwaway-sdk.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1562,7 +1468,6 @@
       "zlib"
     ],
     "scripts/lib/verify-spec.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1572,7 +1477,6 @@
       "zlib"
     ],
     "scripts/lib/view-publication-recovery.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1587,15 +1491,11 @@
       "fs"
     ],
     "scripts/lib/workflow-drive.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
       "https",
       "os"
-    ],
-    "scripts/lib/workflow-effect-context.js": [
-      "async_hooks"
     ],
     "scripts/lib/workspace-configuration-memory.js": [
       "fs"
@@ -1613,7 +1513,6 @@
       "https"
     ],
     "scripts/list-command-states.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1623,7 +1522,6 @@
       "zlib"
     ],
     "scripts/list-connections.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1642,7 +1540,6 @@
       "fs"
     ],
     "scripts/list-languages.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1652,7 +1549,6 @@
       "zlib"
     ],
     "scripts/list-tables.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1662,7 +1558,6 @@
       "zlib"
     ],
     "scripts/modelapps.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1672,7 +1567,6 @@
       "zlib"
     ],
     "scripts/plan-app-promotion.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1702,7 +1596,6 @@
       "zlib"
     ],
     "scripts/provision-entities.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1712,7 +1605,6 @@
       "zlib"
     ],
     "scripts/provision-solution.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1737,7 +1629,6 @@
       "os"
     ],
     "scripts/solution-settings.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1747,7 +1638,6 @@
       "zlib"
     ],
     "scripts/solutions.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1757,7 +1647,6 @@
       "zlib"
     ],
     "scripts/teardown-model-app.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1767,7 +1656,6 @@
       "zlib"
     ],
     "scripts/verify-model-app.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",
@@ -1777,7 +1665,6 @@
       "zlib"
     ],
     "scripts/write-app-spec-doc.js": [
-      "async_hooks",
       "child_process",
       "fs",
       "http",

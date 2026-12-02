@@ -1,25 +1,22 @@
 'use strict'; // @test area=gates layer=unit kind=behaviour
-// The seven library gates that kept a run's state in an AsyncLocalStorage of their own take their ambient store from
-// scripts/host/ambient-context.js (the command line's compatibility path) and read a run's own facet from its requests
-// (engine/context/request-scope.js), under engine/context/run-scope-gates.js:
+// The seven gates that once kept a run's state in an AsyncLocalStorage of their own keep no ambient store now: each reads a
+// run's own facet from its requests (engine/context/request-scope.js), under engine/context/run-scope-gates.js, and each
+// ambient enter is refused before its work runs (RUN_SCOPE_MISSING, nothing sent):
 //   - two runs in one process, interleaved A, B, A, B with an await between each step, never read each other's scope;
 //   - strict precedence: a request that carries a scope is judged by that scope alone. A scope without the gate's facet, or
-//     with the facet null, is judged as one outside the facet — unless it runs inside an ambient run of that gate, where it
-//     is refused unsent (RUN_SCOPE_MISSING: the operation holds an authority its view was not given; the ambient value only
-//     refuses, it never grants); a facet another gate made is refused. The ambient store decides only a request that carries
-//     no scope;
+//     with the facet null, is judged as one outside the facet; a facet another gate made is refused. A request that carries
+//     no scope is judged as one outside every run;
 //   - lifetime: a facet ends with the operation that made it, on success and on throw; a request sent later through its
 //     view, a write that waited on its dispatch mark across the end, a later page of a read, or a handed push kept past its
 //     create, is refused unsent.
-// Every gate runs on Node and in a bare V8 realm (helpers/bare-lib.js), which has no async context: there an ambient enter is
-// refused and the views alone carry the runs. Assertions are on the requests that reached the wire.
+// Every gate runs on Node and in a bare V8 realm (helpers/bare-lib.js), which has no async context, with the same answers: the
+// views alone carry the runs on both. Assertions are on the requests that reached the wire.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { loadBare } = require('./helpers/bare-context.js');
 const { loadLibBare, PLUGIN } = require('./helpers/bare-lib.js');
 
 const API = 'https://contoso.crm.dynamics.com/api/data/v9.2';
@@ -105,14 +102,11 @@ const settled = (p) => Promise.resolve(p).then(() => 'ok', (e) => e.code || e.me
 const view = (R, client, facets) => R.scope.scopedClient(client, facets);
 const throwing = (R, handle, before) => R.gates.runScoped(handle, async () => { await before(); throw Object.assign(new Error('boom'), { code: 'BOOM' }); });
 
-// The gates that still take a store from the ambient carrier; each one that reads only what it is handed leaves this list.
-const STILL_AMBIENT = new Set([]);
-test('no gate of the seven reaches node:async_hooks itself, and only the listed ones still take a store from the ambient carrier', () => {
+test('no gate of the seven reaches node:async_hooks or takes a store from an ambient carrier', () => {
   for (const m of ['app-theme-reads', 'configuration-transport', 'creates-stable-build', 'managed-create-transport', 'managed-feature-contract', 'publication-barrier', 'workflow-effect-context']) {
     const source = fs.readFileSync(LIB(m), 'utf8');
     assert.doesNotMatch(source, /async_hooks|AsyncLocalStorage/, `${m} still names async_hooks`);
-    if (STILL_AMBIENT.has(m)) assert.match(source, /new ambient\.Store\(\)/, `${m} makes its store through the ambient carrier`);
-    else assert.doesNotMatch(source, /ambient-context|new ambient\.Store\(\)/, `${m} still takes a store from the ambient carrier`);
+    assert.doesNotMatch(source, /ambient-context|new ambient\.Store\(\)/, `${m} still takes a store from the ambient carrier`);
   }
 });
 
@@ -651,21 +645,22 @@ test('theme read over a view: a write through a guarded, solution-bound SDK, and
   assert.deepEqual([ran, old.socket], [false, []]);
 });
 
-test('the ambient carrier keeps two interleaved runs apart on Node, and refuses an enter on a host without one', async () => {
-  const { ambient } = require('../host/ambient-context.js');
-  const store = new ambient.Store();
-  const seen = [];
-  await interleave({
-    A: (steps) => store.run({ id: 'A' }, () => steps(() => { seen.push(['A', store.getStore().id]); })),
-    B: (steps) => store.run({ id: 'B' }, () => steps(() => { seen.push(['B', store.getStore().id]); })),
-  });
-  assert.deepEqual(seen, [['A', 'A'], ['B', 'B'], ['A', 'A'], ['B', 'B']]);
-  assert.equal(store.getStore(), undefined);
-  const file = path.join(PLUGIN, 'scripts', 'host', 'ambient-context.js');
-  const bare = loadBare({ files: [file], entry: file }).exports.ambient;
-  assert.equal(bare.available, false);
-  assert.equal(new bare.Store().getStore(), undefined);
-  assert.throws(() => new bare.Store().run({ id: 'A' }, () => {}), (e) => e.code === 'RUN_SCOPE_MISSING');
+// No ambient carrier is left for any host: no plugin module outside the tests requires node:async_hooks, so no run's state can
+// follow an await anywhere but on the requests of the view it is handed. The ambient-use ratchet sees only scripts/lib; this
+// sees every product file.
+test('no product module requires node:async_hooks: there is no ambient carrier on any host', () => {
+  const found = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, entry.name);
+      if (entry.isDirectory()) { if (!['tests', 'node_modules'].includes(entry.name)) walk(abs); continue; }
+      if (!entry.name.endsWith('.js')) continue;
+      if (/require\(\s*['"](?:node:)?async_hooks['"]\s*\)/.test(fs.readFileSync(abs, 'utf8'))) found.push(path.relative(PLUGIN, abs).split(path.sep).join('/'));
+    }
+  };
+  for (const dir of ['scripts', 'engine', 'hooks']) if (fs.existsSync(path.join(PLUGIN, dir))) walk(path.join(PLUGIN, dir));
+  assert.deepEqual(found, []);
+  assert.equal(fs.existsSync(path.join(PLUGIN, 'scripts', 'host', 'ambient-context.js')), false);
 });
 
 each('requireFacet: a request that carries no scope, a scope without the facet, or the facet null, is refused by name', (realm) => {

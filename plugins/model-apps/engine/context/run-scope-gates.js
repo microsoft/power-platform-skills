@@ -1,14 +1,13 @@
 'use strict';
-// The run-scope contract (engine/context/request-scope.js) for the seven library gates that also keep, for today's local
-// route, an ambient store (scripts/host/ambient-context.js): which of the two decides a request, and how long a facet a
-// run's view carries stays authority.
+// The run-scope contract (engine/context/request-scope.js) for the seven gates that once also kept an ambient store of their
+// own: what decides a request, and how long a facet a run's view carries stays authority.
 //
 // Strict precedence, never mixed. A request that carries a scope (sent through a run's scoped view) is judged ONLY by that
-// scope: by its own facet, or as one outside the facet when the scope does not name it (an explicit null included). The
-// ambient store is read only for a request that carries no scope at all, which is every request of today's local route, so
-// that route reads exactly what it always read. So one run's ambient state (a publish permit, a create receipt, a sealed
-// theme scope) never decides a request of a run that sends through its own view, and a view never borrows the ambient run
-// its await happens to sit in.
+// scope: by its own facet, or as one outside the facet when the scope does not name it (an explicit null included). A request
+// that carries no scope is judged as one outside every run (the ambient value is always `undefined`, NO_AMBIENT_SLOT below):
+// what the local route's requests were always judged as, its stores never entered. So one run's state (a publish permit, a
+// create receipt, a sealed theme scope) never decides a request of another run, and a view borrows nothing from the code its
+// await happens to sit in.
 //
 // Lifetime. A facet that is authority is opened live by the operation that makes it and ended by that operation, on success
 // and on throw: the boundary an ambient store's run() gave it. A request whose facet has ended, or whose facet another gate

@@ -12,7 +12,6 @@
     "scripts/lib/publication-barrier.js"
   ],
   "constants": [
-    "scripts/host/ambient-context.js",
     "scripts/host/engine-build-deps.js",
     "scripts/lib/retry-policy.js",
     "scripts/lib/sdk-http-client.js"

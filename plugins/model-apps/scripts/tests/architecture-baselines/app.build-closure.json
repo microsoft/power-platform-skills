@@ -3,7 +3,6 @@
   "lower": "node scripts/tests/helpers/op-closure-baseline.js --lower",
   "executed": [
     "scripts/build-model-app.js",
-    "scripts/host/ambient-context.js",
     "scripts/host/build-create-drivers.js",
     "scripts/host/build-lease-ports.js",
     "scripts/host/build-protected-hookup.js",
@@ -72,7 +71,6 @@
     "scripts/verify-model-app.js"
   ],
   "constants": [
-    "scripts/host/ambient-context.js",
     "scripts/host/build-root-leases.js",
     "scripts/host/build-root.js",
     "scripts/host/engine-build-deps.js",

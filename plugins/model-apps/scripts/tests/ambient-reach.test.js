@@ -3,7 +3,8 @@
 //
 // Seven stores in scripts/lib once carried a gate's context through AsyncLocalStorage: C configuration-transport.js,
 // W workflow-effect-context.js, T app-theme-reads.js, R creates-stable-build.js, M managed-create-transport.js,
-// D managed-feature-contract.js and P publication-barrier.js; none of them keeps one now, its scope handed on a view.
+// D managed-feature-contract.js and P publication-barrier.js. None is left, and no product module requires node:async_hooks
+// (run-scope-ambient-gates.test.js): every row below is empty (ambient reach: none), and a store any drive makes is a finding.
 // Before a store can be replaced by an explicit route, every operation that enters or reads it has to be known, and so has every
 // path no drive here reaches. This file pins both:
 //
@@ -132,14 +133,10 @@ const INSTANCES = {
 const SCREENED_FROM = {};
 
 // What no drive here reaches: no evidence either way. A path leaves this table only when a drive above reaches it and
-// its row is pinned, and the list of ids below changes with it.
-const UNKNOWN = [
-  { id: 'page-fence', path: 'the page backend behind the standalone page fence (lib/genpage-sdk.js deps.publicationBarrier.gateRequest, from genpage.js and genpage-upload.js)', stores: 'P', evidence: 'none', settle: 'run genpage-upload.js main over a page server fake, with a managed store in the workspace, under the census' },
-  { id: 'data-stage-standalone', path: 'the standalone data stage (build-model-app.js main --apply --stage data, a process of its own)', stores: 'C, M', evidence: 'none', settle: 'run the data stage command line child under als-census.js --out' },
-  { id: 'theme', path: 'a build or a verify of a spec that declares an app theme (lib/app-theme-reads.js through engine/features/app/app-theme.js): it enters no theme store now (ambientThemeReads.open hands each theme operation a theme read view), so only the read each request of the guarded client makes', stores: 'T', evidence: 'none', settle: 'a gated build and a verify of a theme spec over helpers/app-theme-server.js, under the census' },
-  { id: 'teardown-managed-debt', path: 'a teardown that finds managed debt left by a build (lib/managed-standalone-fence.js withholding a publish)', stores: 'P', evidence: 'none', settle: 'the command line teardown over a workspace whose binding store holds an unconfirmed publish, under the census' },
-  { id: 'gated-build-retry', path: 'a whole gated build whose writes are retried (5xx or a service-protection 429 on a gated build client); the client-and-gate rows of the retried-writes drive pin the screen per send', stores: 'C, M, P', evidence: 'none', settle: 'a gated build whose org answers 503 to the first send of each write, under the census, counting screens per logical call' },
-];
+// its row is pinned, or when no store is left for it to reach. That is every path now: the five listed last (the page fence,
+// the standalone data stage, a theme spec's build and verify, a teardown over managed debt, a retried gated build) could reach
+// only the P, C, M and T stores, and no module keeps any store, so the list is empty.
+const UNKNOWN = [];
 
 // ---- Drives (run in a child, under the census) ----------------------------------------------------------------------
 
@@ -481,7 +478,7 @@ function measured(name) {
   return started[name];
 }
 
-// The reach table of a census report: a row per operation it saw and per operation in `ran`, all seven stores.
+// The reach table of a census report: a row per operation it saw and per operation in `ran`, every store the census names.
 function reachOf(report, ran = []) {
   const table = {};
   for (const op of ran) table[op] = row();
@@ -542,8 +539,13 @@ function defineTests() {
     assert.deepEqual(reachOf(census, Object.keys(COMMAND_LINE_REACH)), COMMAND_LINE_REACH);
   });
 
-  test('every path no drive reaches stays listed as unknown — no evidence, never unreachable — with what would settle it', () => {
-    assert.deepEqual(UNKNOWN.map((u) => u.id), ['page-fence', 'data-stage-standalone', 'theme', 'teardown-managed-debt', 'gated-build-retry']);
+  test('ambient reach: none for every command, and no path is left unknown, there being no store to reach', () => {
+    assert.deepEqual(STORES, {});
+    for (const table of [OP_DRIVER_REACH, READ_DRIVER_REACH, COMMAND_LINE_REACH, STALE_CREATE_REACH, RETRIED_WRITES_REACH]) {
+      for (const [op, flags] of Object.entries(table)) assert.deepEqual(flags, {}, `${op}: ambient reach: none`);
+    }
+    assert.deepEqual(Object.values(INSTANCES), [{}, {}, {}, {}, {}]);
+    assert.deepEqual(UNKNOWN.map((u) => u.id), []);
     const driven = new Set([OP_DRIVER_REACH, READ_DRIVER_REACH, COMMAND_LINE_REACH, STALE_CREATE_REACH, RETRIED_WRITES_REACH].flatMap(Object.keys));
     for (const entry of UNKNOWN) {
       assert.deepEqual(Object.keys(entry), ['id', 'path', 'stores', 'evidence', 'settle']);
