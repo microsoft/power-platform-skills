@@ -16,7 +16,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 92 | 20 | 8 | 8 | 15 | 143 |
+| build | 91 | 21 | 8 | 8 | 15 | 143 |
 | cli | 3 | 12 | 1 | 0 | 0 | 16 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 45 | 10 | 3 | 1 | 7 | 66 |
@@ -107,7 +107,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/stable-create-lane.test.js`
     - `scripts/tests/stable-create-runner.test.js`
     - `scripts/tests/typed-outcomes-home.test.js`
-    - `scripts/tests/writer-host-ports.test.js`
     - `scripts/tests/writer-invocation-latches.test.js`
     - `scripts/tests/writer-leaf-waits.test.js`
     - `scripts/tests/writer-phase-ports-once.test.js`
@@ -215,6 +214,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/create-decisions-golden.test.js`
     - `scripts/tests/create-gaps-golden.test.js`
     - `scripts/tests/create-request-body-golden.test.js`
+    - `scripts/tests/creates-catalog-golden.test.js`
     - `scripts/tests/push-outcome-golden.test.js`
     - `scripts/tests/route-oracle-build.test.js`
     - `scripts/tests/route-oracle-plan.test.js`

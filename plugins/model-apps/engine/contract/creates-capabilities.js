@@ -24,7 +24,7 @@
 
 const {
   createStop, identifierPart, nameKeyPart, stableKeyPart, subtypePart, entityOrEmptyPart, ROOT_KINDS, CHILD_KINDS,
-} = require('../../engine/contract/creates-identity.js');
+} = require('./creates-identity.js');
 
 // An explicit stable key where the declaration has one, else the shared Dataverse name key of its display name.
 const keyOrName = (d) => (d && d.key !== undefined ? stableKeyPart(d.key, 'key') : nameKeyPart(d && d.name, 'name'));
@@ -139,8 +139,8 @@ const DESCRIPTORS = freezeDeep({
     // What an applied theme result may say. The ids the SDK's result carries (the app's, the web resource's) are NOT projected:
     // an applied setting is not a creation receipt and grants no deletion authority.
     resultFields: ['outcome', 'published', 'resolved', 'rowState', 'pendingPublish', 'pendingReasons', 'superseded', 'solutionComponentsAdded', 'warnings'],
-    // What the SDK's SetAppThemeResult.outcome may be (types/appTheme.ts): exactly these say what happened to the setting row; any
-    // other answer does not, and is an unknown outcome.
+    // What the SDK's SetAppThemeResult.outcome may be (declared in scripts/vendor/cds-maker-sdk.v2.d.ts): exactly these say what
+    // happened to the setting row; any other answer does not, and is an unknown outcome.
     outcomes: ['created', 'updated', 'removed', 'unchanged'],
     residual: 'An unknown setter outcome stops (create-outcome-unknown) and is never sent again automatically.',
   },
