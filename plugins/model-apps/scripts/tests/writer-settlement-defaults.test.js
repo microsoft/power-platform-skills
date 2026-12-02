@@ -56,6 +56,34 @@ test('both entries keep the process\'s one contract and one effect context: load
   assert.deepEqual(out.made, { contract: 1, effectContext: 1 });
 });
 
+// A run host without the Node library bindings (engine/build/run-settlements.js, here the memory composition's) makes its own ONE
+// contract and ONE effect context from its run's ports, at the first call of a settlement, and no more however many it calls; another
+// composition makes its own. The process's library instances stay one each, beside them.
+test('a run host without the library bindings makes one contract and one effect context of its own, at its first settlement', () => {
+  const out = inFreshProcess(`
+    require('./scripts/lib/sdk-build.js');
+    const { createMemoryWriterPorts } = require('./scripts/tests/helpers/memory-writer-ports.js');
+    const counts = [];
+    const note = () => counts.push({ ...made });
+    const [one, other] = [createMemoryWriterPorts(), createMemoryWriterPorts()];
+    note();
+    const call = async (s) => {
+      for (const fn of [() => s.managedContract.confirmUncertainPublication({}), () => s.workflowSettlement.settleDeclaredRule({}), () => s.formSettlement.reconcileDeclaredForm({})]) {
+        try { await fn(); } catch { /* the arguments are not a settlement's: only the instances made are counted */ }
+      }
+    };
+    const before = one.settlements.made();
+    await call(one.settlements); note();
+    await call(one.settlements); note();
+    await call(other.settlements); note();
+    const a = one.settlements.made();
+    const b = other.settlements.made();
+    return { counts, before, same: a.contract === one.settlements.made().contract, apart: a.contract !== b.contract && a.workflowEffectContext !== b.workflowEffectContext };
+  `);
+  assert.deepEqual(out.counts, [{ contract: 1, effectContext: 1 }, { contract: 2, effectContext: 2 }, { contract: 2, effectContext: 2 }, { contract: 3, effectContext: 3 }]);
+  assert.deepEqual([out.before, out.same, out.apart], [null, true, true]);
+});
+
 // The Node composition hands each settlement as a forwarder to the library binding's export, looked up when it is called: the process
 // keeps its one contract, a forwarder made at load makes nothing (the binding loads where it is first called, as a part's own require
 // did), and a test that replaces a library export reaches the build through the default.
