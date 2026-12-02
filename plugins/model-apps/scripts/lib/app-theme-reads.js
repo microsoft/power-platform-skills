@@ -1,11 +1,10 @@
 'use strict';
 // app.theme (Preview): the strict read policy for the SDK's app theme reads, as the command line takes it. The policy itself is
 // engine/features/app/app-theme-reads.js (its header says what it judges and why); this binding makes its guard over Node's URL
-// parser (contract-host.js parseUrlFacts, the facts of the engine's url port) and keeps the theme run of an SDK for as long as
+// (themeUrlSplit below: the reads the command line always made of it) and keeps the theme run of an SDK for as long as
 // that SDK lives (ambientThemeRunFor), the one piece of module state the policy has. Every other export is the policy's own,
 // written out by name.
 const policy = require('../../engine/features/app/app-theme-reads.js');
-const { parseUrlFacts } = require('./contract-host.js');
 
 const {
   markThemeReadGuarded,
@@ -29,7 +28,17 @@ const {
 } = policy;
 const { shareKeyProof, isHolder } = policy;
 
-const guardAppThemeReads = policy.guardThemeReadsOver({ url: { parse: parseUrlFacts } });
+// The facts a theme read is judged by, read off the host's URL exactly as this module always read them: one `new URL(url)` of
+// the URL global at the read, then its `origin`, `pathname` and `searchParams.get` of `$select` and `$filter`, in that order
+// and on that URL. No other field is read: a host URL whose `href` throws or whose `search` answers '' must not change what is
+// judged or how many pages are read (app-theme-reads.test.js, "Node: the guard reads only …"). Null where the URL does not parse.
+function themeUrlSplit(url) {
+  let parsed;
+  try { parsed = new URL(url); } catch { return null; }
+  return { origin: parsed.origin, pathname: parsed.pathname, select: parsed.searchParams.get('$select'), filter: parsed.searchParams.get('$filter') };
+}
+
+const guardAppThemeReads = policy.guardThemeReadsOverSplit({ themeUrl: { split: themeUrlSplit } });
 
 // The theme run state (engine/features/app/app-theme.js createAppThemeRun) of a build or a verify over the command line,
 // kept for as long as that SDK lives — the lifetime this state has always had, when it was held in module WeakMaps keyed on

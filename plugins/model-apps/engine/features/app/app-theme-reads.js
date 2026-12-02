@@ -109,6 +109,22 @@ function guardThemeReadsOver(ports) {
   return guardWith(partsOf);
 }
 
+/**
+ * The same guard maker over a host's theme URL splitter (`{ themeUrl: { split } }`, taken once): `split(url)` answers only
+ * the four facts a theme read is judged by, `{ origin, pathname, select, filter }` (the query's `$select` and `$filter`, or
+ * null), or null where the URL does not parse. The Node binding hands the reads the command line always made of the host's URL
+ * (origin, pathname, and `searchParams.get` of the two parameters, on the URL it parsed), so a host URL's other fields are never
+ * read there; a host with a url facts port uses guardThemeReadsOver.
+ */
+function guardThemeReadsOverSplit(ports) {
+  const { themeUrl } = takePorts('guardThemeReadsOverSplit', ports, { themeUrl: ['split'] });
+  const partsOf = (text) => {
+    const facts = themeUrl.split(text);
+    return facts ? T.apiParts(facts.origin, facts.pathname, facts.select, facts.filter) : null;
+  };
+  return guardWith(partsOf);
+}
+
 // One guard maker per URL splitter: a named function, so the command line's guardAppThemeReads keeps its name and `.length`.
 const guardWith = (partsOf) =>
 /**
@@ -341,6 +357,7 @@ function themeRunsOver(readsFor) {
 }
 module.exports = {
   guardThemeReadsOver,
+  guardThemeReadsOverSplit,
   markThemeReadGuarded,
   isThemeReadGuarded,
   assertThemeReadGuard,

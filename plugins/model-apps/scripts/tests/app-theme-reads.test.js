@@ -459,3 +459,52 @@ test('bare V8: the engine policy over a handed url port answers as the command l
   assert.equal(bare.guardThemeReadsOver({ url }).length, guardAppThemeReads.length);
   assert.throws(() => bare.guardThemeReadsOver({}), /url/);
 });
+
+// The command line's guard reads the host's URL as it always did: one `new URL(url)` of the URL global at the read, then its
+// `origin`, `pathname` and `searchParams` (`get('$select')`, `get('$filter')`) and nothing else (the judged read and its
+// one-page answer each split it once). A host URL whose other fields
+// answer differently (a `search` of '') or throw (an `href`) must not change what is judged or how many pages are read.
+test('Node: the guard reads only origin, pathname and the two query parameters of the host\'s URL, as it always did', async () => {
+  const Native = globalThis.URL;
+  const link = (n) => `${ROOT}/appsettings?$skiptoken=${n}`;
+  const row = (id) => ({ appsettingid: id, value: 'v', _settingdefinitionid_value: THEME_DEF });
+  const reads = [];
+  const sentinel = new Error('href read');
+  const swap = (Url, work) => { globalThis.URL = Url; return work().finally(() => { globalThis.URL = Native; }); };
+  try {
+    // A `search` that answers '' while `searchParams` still holds the query: an id-less definition is still refused.
+    const searchless = guarded(routes([[DEFINITIONS, ok([{ uniquename: 'CustomThemeDefinition' }])]]));
+    await swap(class extends Native { get search() { return ''; } }, () => refused(searchless.inScope((_, dv) => dv.get(DEFINITIONS)), /definition with no id/));
+    assert.equal(searchless.client.log.length, 1);
+    // An `href` that throws: a valid two-page read still reads both pages and succeeds.
+    const hrefless = guarded(routes([[PLAIN, ok([], { '@odata.nextLink': link(2) })], [link(2), ok([row(ROW)])]]));
+    const answer = await swap(class extends Native { get href() { throw sentinel; } }, () => hrefless.inScope((_, dv) => dv.get(PLAIN)));
+    assert.deepEqual(answer.body, { value: [row(ROW)] });
+    assert.equal(hrefless.client.log.length, 2);
+    // A `searchParams` that throws is read when the answer is judged: the GET is sent and the read fails with that error.
+    const paramless = guarded(routes([[PLAIN, ok([row(ROW)])]]));
+    const thrown = new Error('searchParams read');
+    const failed = await swap(class extends Native { get searchParams() { throw thrown; } }, () => paramless.inScope((_, dv) => dv.get(PLAIN)).then(() => null, (e) => e));
+    assert.equal(failed, thrown);
+    assert.equal(paramless.client.log.length, 1);
+    // The fields read, per URL split: exactly the four reads, in this order, on the parsed URL itself.
+    const counted = guarded(routes([[PLAIN, ok([row(ROW)])]]));
+    const Logged = class extends Native {
+      constructor(...args) { super(...args); reads.push('new'); }
+      get origin() { reads.push(this instanceof Logged ? 'origin' : 'foreign'); return super.origin; }
+      get pathname() { reads.push('pathname'); return super.pathname; }
+      get searchParams() { reads.push('searchParams'); return super.searchParams; }
+      get href() { reads.push('href'); return super.href; }
+      get search() { reads.push('search'); return super.search; }
+      get host() { reads.push('host'); return super.host; }
+      get hostname() { reads.push('hostname'); return super.hostname; }
+      get protocol() { reads.push('protocol'); return super.protocol; }
+    };
+    await swap(Logged, () => counted.inScope((_, dv) => dv.get(PLAIN)));
+    // Node's own `origin` getter reads `host` through the subclass; the read is the URL's, as it was on the base.
+    const split = ['new', 'origin', 'host', 'pathname', 'searchParams', 'searchParams'];
+    assert.deepEqual(reads, [...split, ...split]);
+  } finally {
+    globalThis.URL = Native;
+  }
+});
