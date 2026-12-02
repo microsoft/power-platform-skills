@@ -343,7 +343,7 @@ test('the build body keeps what the root carries in its call inputs only when it
 });
 // The entry pair is engine code (engine/build/entry-pair.js): it loads in a V8 context with no Node built-in, and there it hands the
 // body its ports taken once, the invocation's latches and the composition's default makers (taken once for each entry, like the ports),
-// on both entries; a lib binding at the old path re-exports the same objects.
+// on both entries.
 test('in a bare V8 context too, both entries hand the body the ports taken once, one invocation\'s latches and the default makers', async () => {
   const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
   const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
@@ -373,25 +373,15 @@ test('in a bare V8 context too, both entries hand the body the ports taken once,
     for (const name of Object.keys(made)) assert.equal(given[name](), made[name], name);
   }
   assert.ok(Object.isFrozen(seen[0][0]) && Object.isFrozen(seen[2][0]));
-  const lib = require('../lib/sdk-build-entry.js');
-  const engine = require('../../engine/build/entry-pair.js');
-  for (const name of Object.keys(engine)) assert.equal(lib[name], engine[name], name);
 });
-// The build's legacy path (lib/sdk-build-entry.js) answers every name it had before the pair moved to the engine: the pair's own
-// objects, and the connection inventory's refusal brand from its one owner (lib/connection-inventory-refusals.js) — one WeakSet, so an
-// error marked through either path is told through the other, and an error that only looks like one is not.
-test('the legacy path lib/sdk-build-entry.js answers every name it had, the refusal brand from its one owner', () => {
-  const lib = require('../lib/sdk-build-entry.js');
-  const engine = require('../../engine/build/entry-pair.js');
+// The connection inventory's refusal brand has one owner (lib/connection-inventory-refusals.js), one WeakSet: an error it marked is
+// told as a refusal, and an error that only looks like one is not.
+test('the connection inventory\'s refusal brand tells an error it marked from a look-alike', () => {
   const brand = require('../lib/connection-inventory-refusals.js');
-  assert.deepEqual(Object.keys(lib), ['entriesOver', 'BUILD_ENTRY_CODES', 'ROOT_OWNED_OPTS', 'inventoryRefusal', 'isInventoryRefusal']);
-  for (const name of Object.keys(engine)) assert.equal(lib[name], engine[name], name);
-  for (const name of Object.keys(brand)) assert.equal(lib[name], brand[name], name);
-  const viaLib = lib.inventoryRefusal(new Error('the lease ended'));
-  const viaOwner = brand.inventoryRefusal(new Error('the lease ended'));
-  assert.ok(brand.isInventoryRefusal(viaLib) && lib.isInventoryRefusal(viaOwner), 'marked through either path, told through the other');
-  const lookalike = Object.assign(new Error('the lease ended'), { code: viaLib.code });
-  assert.ok(!lib.isInventoryRefusal(lookalike) && !brand.isInventoryRefusal(lookalike), 'a look-alike is not a refusal');
+  const marked = brand.inventoryRefusal(new Error('the lease ended'));
+  assert.ok(brand.isInventoryRefusal(marked), 'an error the owner marked is a refusal');
+  const lookalike = Object.assign(new Error('the lease ended'), { code: marked.code });
+  assert.ok(!brand.isInventoryRefusal(lookalike), 'a look-alike is not a refusal');
 });
 
 // What a command loads at start, and in what order, is what it loaded before the pair moved: the refusal brand only when a refusal is
