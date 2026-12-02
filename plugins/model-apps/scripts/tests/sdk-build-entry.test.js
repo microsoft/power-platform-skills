@@ -418,6 +418,10 @@ test('a help, a dry run and an apply load the modules they loaded before, in the
     assert.ok(commandStates > 0, `${what}: the writer was loaded (control)`);
     assert.equal(at('connection-inventory-refusals.js'), -1, `${what}: the refusal brand was not loaded`);
     assert.ok(at('publication-barrier.js') > 0 && at('publication-barrier.js') < commandStates, `${what}: the barrier before the command states`);
+    // The page backend's module is loaded by every command, as it always was, even once the pages part stops requiring it and makes
+    // its backend through the composition's maker (the command itself requires it); the theme's reads are loaded by an apply only.
+    assert.ok(at('genpage-sdk.js') > 0, `${what}: the page backend's module was loaded`);
+    assert.equal(at('app-theme-reads.js') > 0, what.endsWith('apply'), `${what}: the theme's reads are loaded by an apply only`);
   };
   const dir = makeTempDir('entry-load-order');
   fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify(org.spec({})));
