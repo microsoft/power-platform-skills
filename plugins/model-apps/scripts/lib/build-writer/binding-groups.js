@@ -1,6 +1,6 @@
 'use strict';
 // The Node binding of the binding-group openers (openBuildBindingGroups, protectedConfigurationInPlay): their logic is
-// lib/writer/binding-groups.js, which takes the binding store of record as the writer's `stores.managedBindings` port and the target's
+// engine/build/writer/binding-groups.js, which takes the binding store of record as the writer's `stores.managedBindings` port and the target's
 // URL parse as its `url` port; this file hands it the Node store — lib/managed-bindings.js openManagedContext and discoverManagedStore,
 // the functions the writer's Node port is (lib/sdk-build.js nodeWriterPorts) — and the Node url port, so every caller keeps the API it
 // had, the opener's contract on the workspace and lease port included. What the openers do, and why, is said there.

@@ -679,7 +679,7 @@ test('a transient halt runs every phase again in the same process, re-reading wh
 // entry, chained in the same workspace, not itself a recording) declared a business rule and lost the answer to its
 // activation, which the organisation did not carry out (`unapplied: true`); the rerun's spec no longer declares the rule.
 // What the two reruns pin, and only this:
-//   - workflow-rule-undeclared-pending: the pending stop of lib/build-writer/run-artifacts.js (~:404, `managed-not-settled`, "still waiting to be
+//   - workflow-rule-undeclared-pending: the pending stop of engine/build/writer/run-artifacts.js (~:404, `managed-not-settled`, "still waiting to be
 //     proved, and the spec no longer declares it") — nothing reads or writes the rule, and the build ends 1 naming it
 //     (workflow.undeclared.pending-stop). The product route records no verdict of the workflow effect screen; that a build whose
 //     store holds such an effect binds the latched store and sends nothing for it is workflow-engine-build.test.js ("an engine

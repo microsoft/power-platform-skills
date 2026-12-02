@@ -23,6 +23,9 @@
     ],
     "scripts/lib/ordinary-view-continuation.js": [
       "scripts/lib/views/ordinary-view-continuation.js"
+    ],
+    "scripts/lib/build-writer/binding-groups.js": [
+      "scripts/lib/writer/binding-groups.js"
     ]
   }
 }
