@@ -5,11 +5,11 @@
 // collected rather than printed. One call is one host: its stores and its leases are made once, so a capability one part takes is
 // recognised by every other part handed the same ports, as one Node process's are.
 //
-//   createMemoryWriterPorts({ root?, seed?, ts?, makerSdk? }) -> { ports, state, lines(), time, pageViews, scratch, continuations, bindings, makerSdkLoads }
+//   createMemoryWriterPorts({ root?, seed?, ts?, makerSdk? }) -> { ports, state, lines(), time, pageViews, scratch, continuations, bindings, refusals, makerSdkLoads }
 //     `state` is the memory-state-ports fixture (its files, locks and interruptNextWrite); lines() what the diagnostics port was given;
 //     `time` the clock's hand: advance(ms), pendingTimers() — it drives `clock` and `lag` alike; `seed` seeds `lag.random`.
 //     `pageViews` is the memory page readers' fixture (memory-page-views.js: the engine's readers over `ts`, a TypeScript namespace, or
-//     none: no parser to give); `scratch` the memory scratch fixture (memory-transport-ports.js); `continuations` and `bindings` the two
+//     none: no parser to give); `scratch` the memory scratch fixture (memory-transport-ports.js); `continuations`, `bindings` and `refusals` the three
 //     host stores' fixtures (memory-writer-host-stores.js). `makerSdk` is the module `makerSdk.load()` answers — a test's double of
 //     lib/maker-sdk.js — and `makerSdkLoads()` how many times it was asked for; with none handed in, load() throws, naming the option.
 
@@ -73,7 +73,7 @@ function createMemoryWriterPorts({ root = '/memory', seed, ts = null, makerSdk =
   const pageViews = createMemoryPageViews({ ts });
   const scratch = createMemoryScratch();
   const pageOwnership = createPageOwnershipRecords(statePorts);
-  const { viewContinuations: continuations, managedBindings: bindings } = createMemoryWriterHostStores(state, pageOwnership);
+  const { viewContinuations: continuations, managedBindings: bindings, refusedViewCreates: refusals } = createMemoryWriterHostStores(state, pageOwnership);
   let makerSdkLoads = 0;
   const load = () => {
     makerSdkLoads += 1;
@@ -100,9 +100,10 @@ function createMemoryWriterPorts({ root = '/memory', seed, ts = null, makerSdk =
       defaultViewHolds: createDefaultViewHolds(statePorts),
       viewContinuations: continuations.port,
       managedBindings: bindings.port,
+      refusedViewCreates: refusals.port,
     }),
   });
-  return { ports, state, lines: report.lines, time, pageViews, scratch, continuations, bindings, makerSdkLoads: () => makerSdkLoads };
+  return { ports, state, lines: report.lines, time, pageViews, scratch, continuations, bindings, refusals, makerSdkLoads: () => makerSdkLoads };
 }
 
 module.exports = { createMemoryWriterPorts };
