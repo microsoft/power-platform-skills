@@ -17,7 +17,7 @@ const { watchViews } = require('./helpers/sdk-views.js');
 const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
 const { createConfigurationRuntime } = require('../lib/configuration-build.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
-const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { makeTempDir, childConfigDir } = require('./helpers/temp-dirs.js');
 const { API, RULE, configSpec, configHarness, shapeOf } = require('./helpers/protected-config-harness.js');
 
 const VALUED = { schemaName: 'contoso_Url', type: 'string' };
@@ -122,6 +122,32 @@ test('today: the build\'s `opts.creates` is read twice for a port the configurat
   assert.ok(created[0] > 0 && created.every((n) => n === created[0]), `every build creates the same rows: ${created}`);
 });
 
+// The child's environment. Under `node --test` this process carries NODE_TEST_CONTEXT=child-v8; a `node -e` child that inherits it and
+// loads node:test (the harness helper does, through temp-dirs.js) writes node:test's binary v8-serialised reporter frames to its stdout
+// at exit, straight after the LOADED line. Those bytes vary with timing, and a stray `}` among them once made the payload unparseable.
+// Removing the variable means no node:test output on stdout at all; the config folder is then named here, as temp-dirs.js asks, so no
+// telemetry log of the child lands in the real home folder.
+function childEnv() {
+  const env = { ...process.env, POWER_PLATFORM_SKILLS_CONFIG_DIR: childConfigDir() };
+  delete env.NODE_TEST_CONTEXT;
+  return env;
+}
+
+// The child's one machine-read line, `LOADED {"created":4,"loaded":[...]}` on a line of its own: anchored at both ends, so nothing
+// written before or after it on stdout can be taken into the JSON.
+function loadedLine(printed) {
+  const m = /^LOADED (\{.*\})$/m.exec(printed);
+  assert.ok(m, `the child printed no LOADED line; its stdout:\n${JSON.stringify(printed)}`);
+  return JSON.parse(m[1]);
+}
+
+test('the LOADED line is read alone, whatever the child writes after it on stdout', () => {
+  // The shape seen in CI: node:test's v8 frames straight after the line, one of their bytes a `}`.
+  const frames = '\u000f\u0001\u00ff\u000fo"\u0004type"\ttest:plan}\u0002\u0000{';
+  assert.deepEqual(loadedLine(`\nLOADED {"created":4,"loaded":[]}\n${frames}`), { created: 4, loaded: [] });
+  assert.deepEqual(loadedLine(`noise}\nLOADED {"created":1,"loaded":["a}"]}\n${frames}\n}`), { created: 1, loaded: ['a}'] });
+});
+
 // In a process of its own, so a module this test file loads is not taken for one the create loaded.
 test('today: a configuration create loads no build-root host module, no engine gate and no family helper', () => {
   const script = `
@@ -136,11 +162,13 @@ test('today: a configuration create loads no build-root host module, no engine g
       const runtime = createConfigurationRuntime({ spec, sdk: h.sdk, opts: { protectedConfiguration: h.protectedConfiguration, configurationBindings, warn: () => {} }, appUniqueName: 'contoso_configured' });
       await runtime.preflight();
       const result = await runtime.apply('data-model');
-      process.stdout.write('\\nLOADED ' + JSON.stringify({ created: result.outcome.saved.filter((s) => s.action === 'create').length, loaded: Object.keys(require.cache).filter((k) => !before.has(k)) }));
+      process.stdout.write('\\nLOADED ' + JSON.stringify({ created: result.outcome.saved.filter((s) => s.action === 'create').length, loaded: Object.keys(require.cache).filter((k) => !before.has(k)) }) + '\\n');
     })().catch((e) => { process.stderr.write(String(e && e.stack)); process.exit(1); });
   `;
-  const printed = execFileSync(process.execPath, ['-e', script], { encoding: 'utf8', env: process.env });
-  const out = JSON.parse(/\nLOADED (\{.*\})/.exec(printed)[1]);
+  const printed = execFileSync(process.execPath, ['-e', script], { encoding: 'utf8', env: childEnv() });
+  const out = loadedLine(printed);
+  // Stdout is text: no binary reporter frame of node:test (which the harness the child loads requires) is written to it.
+  assert.doesNotMatch(printed, /[\u0000-\u0008\u000e-\u001f]/, 'no node:test v8 frame on the child\'s stdout');
   const root = path.resolve(__dirname, '..', '..');
   const loaded = out.loaded.map((f) => path.relative(root, f).split(path.sep).join('/'));
   assert.equal(out.created, 4);
