@@ -86,18 +86,19 @@ const requiresOf = (source) => [...new Set([...source.matchAll(/\brequire\('([^'
 const line = (e) => `${e.kind} ${e.name} at ${e.file}:${e.line} (${e.owner})`;
 
 /**
- * @param {{ entries?: Record<string, string> | null, helpers?: Record<string, string> }} options  `entries`: name → engine path
+ * @param {{ entries?: Record<string, string> | null, helpers?: Record<string, string>, mutate?: ((code: string) => string) | null }} options  `entries`: name → engine path
  *   (`'ports/cancel.js'`), bundled as one graph; left out (null), the realm evaluates the hosted single script itself —
  *   `bundleEngine()` of engine/index.js, byte for byte what the worker is given — and `engine` is that script's completion value
  *   (the index's exports); `helpers`: name → a file in engine/tests/helpers, loaded in order.
  * @returns {{ realm: object, engine: Record<string, any>, bundle: { sha256: string, modules: object[] }, helpers: Record<string, any>,
  *   attach: (clock: object, entropy: object) => void, trespass: () => string[], globalsRead: () => string[] }}
  */
-function createHostedRealm({ entries = null, helpers = {} } = {}) {
+function createHostedRealm({ entries = null, helpers = {}, mutate = null } = {}) {
   const realm = createStrictRealm({ mode: 'throw', bootstrap: BOOT });
   const key = JSON.stringify(entries);
   if (!bundles.has(key)) bundles.set(key, entries === null ? bundleEngine() : bundleEngine({ entries }));
-  const bundle = bundles.get(key);
+  // `mutate`: a negative control's edit of the bundled text (code → code), so a proof can show it catches a mutant; never cached.
+  const bundle = mutate === null ? bundles.get(key) : { ...bundles.get(key), code: mutate(bundles.get(key).code) };
   const engine = realm.evaluate(bundle.code, { filename: 'hosted-engine.bundle.js', owner: 'engine', modules: bundle.modules });
   const linker = realm.evaluate(LINK, { filename: 'hosted-link.js', owner: 'harness' });
   const byFile = entries === null ? new Map([[path.join(ENGINE_ROOT, 'index.js'), engine]])

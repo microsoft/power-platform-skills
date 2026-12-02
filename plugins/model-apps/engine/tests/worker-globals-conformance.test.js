@@ -9,7 +9,9 @@
 //
 // Pinned: every operation's descriptor loads (the registry checks each one when the bundle is evaluated) and is described in
 // the realm as on Node, under the hosting profile and the local one with every capability named; the three operations that need
-// no port (spec.validate, spec.lint, spec.render) run there to the same envelopes as on Node; and the realm recorded no reach outside the worker's globals —
+// no port (spec.validate, spec.lint, spec.render) run there to the same envelopes as on Node; the engine composed from ONE capability
+// object in the realm runs a read (table.list) and a write (solution.addPage) over in-realm memory capabilities to the same requests
+// and envelopes as on Node, and a mutant of it that reads a missing global fails that comparison; and the realm recorded no reach outside the worker's globals —
 // a failure lists each reach as `<kind> <global> at <engine file>:<line>`. The negative control reads two missing globals
 // in a realm of its own and shows they are reported by name and module.
 
@@ -97,4 +99,91 @@ test('negative control: a module that reads a global the worker lacks is reporte
   for (const name of ['queueMicrotask', 'setInterval']) {
     assert.ok(reached.some((line) => line.includes(` ${name} at probe.js:`)), `${name}: ${reached.join(' | ')}`);
   }
+});
+
+// ---- one capability object ------------------------------------------------------------------------------------------------
+// A host composes the engine from ONE object (engine/index.js createEngine(capabilities)): its profile, its services and each
+// capability by name. The same composition runs here twice, once in the worker's globals over capabilities built in the realm
+// and once on Node over the same ones built there, and the two answer and send the same: a read operation (table.list, over the
+// environment's findTables) and a write (solution.addPage, over the in-memory Web API environment, to the pinned answers).
+// `composeOneObject` is written to run in either realm: it names nothing outside its arguments but JSON, Promise and Object.
+function composeOneObject(E, makeEnvironment) {
+  'use strict';
+  return function compose(setupText) {
+    const setup = JSON.parse(setupText);
+    const reads = [];
+    const web = makeEnvironment({ origin: setup.origin, answers: setup.answers, token: setup.token });
+    const findTables = function findTables(term, options) {
+      reads.push([term === undefined ? null : term, options === undefined ? null : options]);
+      const custom = Boolean(options && options.customOnly);
+      return Promise.resolve(setup.tables.filter((t) => (!term || t.logicalName.indexOf(term) >= 0) && (!custom || t.isCustom)));
+    };
+    const engine = E.createEngine({
+      profile: 'hosting',
+      diagnostics: 'safe',
+      url: { parse: function parse() { throw new TypeError('url: not offered to this run'); } },
+      pluginVersion: '0.0.0-test',
+      environment: Object.freeze({ origin: web.origin, request: web.request, ensureOk: web.ensureOk, findTables: findTables }),
+    });
+    return {
+      run: (requestText) => engine.run(JSON.parse(requestText)).then((answer) => JSON.stringify(answer)),
+      sent: () => JSON.stringify({ wire: web.wire(), reads: reads }),
+    };
+  };
+}
+
+const pinCases = require('../../scripts/tests/helpers/page-pin-cases.js');
+const { createMemoryEnvironment, MEMORY_ENVIRONMENT_SOURCE } = require('./helpers/memory-environment.js');
+const ADD_PAGE = pinCases.addPageCases().find((c) => c.id === 'pin/app-pages-refs');
+const { positional: addPageArgs, flags: addPageFlags } = require('../../scripts/tests/helpers/entry-argv.js').parseArgs(ADD_PAGE.argv);
+const listOf = (value) => (value || '').split(',').map((s) => s.trim()).filter(Boolean);
+const ONE_OBJECT_SETUP = JSON.stringify({
+  origin: ADD_PAGE.argv[0],
+  answers: ADD_PAGE.answers,
+  token: pinCases.PIN_TOKEN,
+  tables: [
+    { logicalName: 'account', schemaName: 'Account', displayName: 'Account', isCustom: false },
+    { logicalName: 'contoso_task', schemaName: 'contoso_Task', displayName: 'Task', isCustom: true },
+  ],
+});
+const ONE_OBJECT_RUNS = [
+  { op: 'table.list', input: { terms: ['contoso'], type: 'custom' } },
+  { op: 'solution.addPage', input: { solutionUniqueName: addPageArgs[1], appId: addPageArgs[2], pageIds: listOf(addPageFlags['page-ids']), connectionRefs: listOf(addPageFlags['connection-refs']) } },
+];
+
+async function runOneObject(compose) {
+  const host = compose(ONE_OBJECT_SETUP);
+  const answers = [];
+  for (const request of ONE_OBJECT_RUNS) answers.push(JSON.parse(await host.run(JSON.stringify(request))));
+  return { answers, sent: JSON.parse(host.sent()) };
+}
+const inWorker = (realmed) => runOneObject(realmed.realm.evaluate(`(${composeOneObject})`, { filename: 'one-object-driver.js', owner: 'driver' })(
+  realmed.engine, realmed.realm.evaluate(`(${MEMORY_ENVIRONMENT_SOURCE})`, { filename: 'memory-environment.js', owner: 'driver' })));
+
+test('one capability object composes the engine in the worker\'s globals: a read and a write send and answer what they do on Node', async () => {
+  const realm = await inWorker(hosted);
+  const onNodeRun = await runOneObject(composeOneObject(node, createMemoryEnvironment));
+  for (const answer of realm.answers) assert.equal(answer.ok, true, JSON.stringify(answer));
+  assert.deepEqual(realm.answers.map((a) => a.op), ONE_OBJECT_RUNS.map((r) => r.op));
+  assert.deepEqual(realm.sent.reads, [['contoso', { customOnly: true }]], 'the read reached the host\'s findTables once, with the custom option');
+  assert.ok(realm.sent.wire.length > 0 && realm.sent.wire.every((r) => r.url.startsWith(`${ADD_PAGE.argv[0]}/api/data/v9.2/`)), 'the write sent its requests to the bound environment');
+  assert.deepEqual(realm.answers, onNodeRun.answers);
+  assert.deepEqual(realm.sent, onNodeRun.sent);
+  assert.deepEqual(hosted.trespass(), []);
+  for (const name of hosted.globalsRead()) assert.ok(WORKER_GLOBALS.includes(name), name);
+});
+
+test('negative control: the same composition over an engine that reaches for a global the worker lacks fails the comparison, naming it', async () => {
+  const RUN = 'return listTables(input, (term, options) => ports.environment.findTables(term, options));';
+  const mutant = createHostedRealm({
+    mutate: (code) => {
+      assert.equal(code.split(RUN).length, 2, 'the mutant edits table.list\'s run, once');
+      return code.replace(RUN, `queueMicrotask(() => {}); ${RUN}`);
+    },
+  });
+  const realm = await inWorker(mutant);
+  const onNodeRun = await runOneObject(composeOneObject(node, createMemoryEnvironment));
+  assert.notDeepEqual(realm.answers, onNodeRun.answers, 'the mutant does not answer as the engine does on Node');
+  assert.equal(realm.answers[0].ok, false);
+  assert.ok(mutant.trespass().some((line) => line.includes(' queueMicrotask at engine/operations/table-list.js:')), mutant.trespass().join(' | '));
 });
