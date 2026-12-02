@@ -66,6 +66,22 @@ test('a plan: once its delegate runs, the engine holds no copy of the spec besid
   assert.ok(ratio < 1.6, `live while the delegate plans: ${ratio.toFixed(2)}x one copy of the spec (${(copy / 1048576).toFixed(1)} MiB)`);
 });
 
+// The warm applies (an apply, a changed-only apply, a changed-only apply with nothing to send, over an app already deployed from the
+// same spec): the previous deployed spec the build reads must not stay live beside the one it applies. Measured as the most heap
+// left after a full collection, against the same apply over an app deployed from the small spec (the same update, with a previous
+// spec that holds nothing), on a spec with a 16 MiB inline web resource that the previous spec holds too. Both run at a limit they
+// clear with room (their peaks are 90-144 MiB on Node 20 to 26), so each collects at the same pace. The branch before the build
+// held only what it reads of the previous spec kept a copy of the resource: +14.9, +15.9 and +17.0 MiB on Node 26, 20 and 22
+// (86.8 against 71.9 on 26). Now the difference is -1.1, -0.1 and +1.0 MiB. The limit, half the resource, leaves about 7 MiB
+// over the one and 7 under the other.
+test('a warm apply: the build holds no copy of the previous deployed spec\'s content beside the spec it applies', { timeout: 120000 }, async () => {
+  const [again, over] = await Promise.all(['again', 'over'].map((command) => measure({ command, input: 'w16', budget: 160 })));
+  for (const run of [again, over]) assert.equal(run.status, 0, `exit ${run.status} after ${run.requests} requests: ${run.stderr.slice(-2000)}`);
+  assert.deepEqual(again.leftovers, { temp: [], locks: [] });
+  const extra = again.retainedMiB - over.retainedMiB;
+  assert.ok(extra < 8, `the apply over its own deployed spec kept ${extra.toFixed(1)} MiB more live (${again.retainedMiB} against ${over.retainedMiB})`);
+});
+
 const YOUNG_1MIB = ['--max-semi-space-size=1', '--min-semi-space-size=1'];
 // margin: MiB over the reference's peak for the bounded run; countTimes: young collections at most this many times the reference's.
 const CASES = [

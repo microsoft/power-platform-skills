@@ -164,4 +164,16 @@ function readBaseline(workspaceDir, { environment, appUniqueName }, ports) {
   }
 }
 
-module.exports = { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline };
+// What an apply reads of the baseline it holds from before its first phase to its last: each subarea's chrome (`appShell`, through
+// sitemap-merge.js chromeByTargetKey, for the sitemap rewrite and the inline verify), each page's recorded source hash (`pages`,
+// through content-hash.js recordedContentSha, for the pages phase and the baseline the apply writes) and the deployed ids
+// (`__deployedIds`, read by both). Nothing reads the rest: the sample rows and the web resources' content were the whole previous
+// spec, held beside the one being applied for the length of the build. These are the same objects readBaseline returned, not copies,
+// so every reader's answer is unchanged; a key the snapshot lacks stays absent, and no snapshot stays null.
+const BUILD_READS = Object.freeze(['appShell', 'pages', IDS_KEY]);
+function baselineForBuild(baseline) {
+  if (!baseline) return baseline;
+  return Object.fromEntries(BUILD_READS.filter((key) => Object.prototype.hasOwnProperty.call(baseline, key)).map((key) => [key, baseline[key]]));
+}
+
+module.exports = { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline, baselineForBuild };

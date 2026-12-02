@@ -26,6 +26,7 @@ const path = require('node:path');
 const https = require('node:https');
 const { spawn } = require('node:child_process');
 const { installFakePac, envWithOnlyOnPath } = require('./fake-pac.js');
+const { removeTreeSync } = require('./remove-tree.js');
 // test-certificate.js (through temp-dirs.js) registers a node:test hook, and the fake org loads much of the plugin: both are
 // required by a measured run only, so `gen` stays a plain script.
 const makeTestCertificate = (options) => require('./test-certificate.js').makeTestCertificate(options);
@@ -118,6 +119,10 @@ const COMMANDS = {
   cold: build('--apply'),
   again: { ...build('--apply'), setup: 'apply-input' },
   changed: { ...build('--apply', '--changed-only'), setup: 'apply-input' },
+  // The same apply as `again` over an app deployed from the small spec: the same update, with a small previous deployed spec.
+  over: { ...build('--apply'), setup: 'apply-small-here' },
+  // A changed-only apply after a changed-only apply: the baseline is certified, so the measured run has nothing to send.
+  noop: { ...build('--apply', '--changed-only'), setup: 'apply-certified' },
   verify: { script: 'verify-model-app.js', args: (run) => ['--env', ENVIRONMENT, '--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--workspace', path.join(run, 'workspace')], setup: 'apply-input' },
   lint: { script: 'lint-app-spec.js', args: (run) => ['--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--profile', 'structural', '--json'] },
   lintdef: { script: 'lint-app-spec.js', args: (run) => ['--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--json'] },
@@ -251,18 +256,22 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
     fs.mkdirSync(azDir);
     const az = installFakePac(azDir, { name: 'az', responses: [{ match: ['account', 'get-access-token'], status: 0, stdout: `${TOKEN}\n` }, { match: ['account', 'show'], status: 0, stdout: '{"user":{"name":"maker@contoso.onmicrosoft.com"}}\n' }] });
     const common = { plugin, run, port: service.port, ca: path.join(certificate.dir, 'cert.pem'), azDir, azConfig: az.configPath };
-    if (spec.setup === 'apply-small' || spec.setup === 'apply-input') {
+    if (spec.setup === 'apply-small' || spec.setup === 'apply-small-here' || spec.setup === 'apply-input' || spec.setup === 'apply-certified') {
       const setupDir = spec.setup === 'apply-small' ? path.join(run, 'setup') : run;
-      generate(spec.setup === 'apply-small' ? (PAGED[input] ? 'pages3' : 'small') : input, setupDir);
+      generate(spec.setup === 'apply-small' ? (PAGED[input] ? 'pages3' : 'small') : spec.setup === 'apply-small-here' ? 'small' : input, setupDir);
       const setup = await spawnRun({ ...common, script: 'build-model-app.js', args: COMMANDS.cold.args(setupDir), budget: 'D', setup: true });
       if (setup.status !== 0) throw new Error(`memory-budget: the set-up apply failed (${setup.status}): ${setup.stderr.slice(-2000)}`);
+      if (spec.setup === 'apply-certified') {
+        const certify = await spawnRun({ ...common, script: 'build-model-app.js', args: COMMANDS.changed.args(setupDir), budget: 'D', setup: true });
+        if (certify.status !== 0) throw new Error(`memory-budget: the set-up changed-only apply failed (${certify.status}): ${certify.stderr.slice(-2000)}`);
+      }
     }
     if (spec.setup === 'apply-small') {
       const out = path.join(run, 'out');
       fs.mkdirSync(out);
       generate(input, path.join(run, 'input'));
       fs.copyFileSync(path.join(run, 'input', 'app', 'app-spec.json'), path.join(out, 'app-spec.json'));
-    } else if (spec.setup !== 'apply-input') {
+    } else if (spec.setup !== 'apply-input' && spec.setup !== 'apply-certified') {
       generate(input, run);
     }
     const before = new Set(listTree(path.join(run, 'tmp')));
@@ -285,7 +294,8 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
   } finally {
     await service.close();
     fs.rmSync(certificate.dir, { recursive: true, force: true });
-    if (!keep) fs.rmSync(run, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    // An apply starts a detached telemetry sender that can hold the folder for a moment after the build exits (remove-tree.js).
+    if (!keep) removeTreeSync(run);
   }
 }
 
