@@ -282,8 +282,9 @@ live in `ENGINE_GRAPH_RULES` in the helper, each with the reason it exists.
   hands the engine) requires only its own modules and `support`: a port checker that reached a contract or
   a codec module would judge a host by what the engine means rather than by the port.
 - **Side folders** state what they may require and who may require them: `pages` requires `support`, and
-  features, families and operations may require it; `compat` and `profiles` require nothing, and only the engine
-  root requires them. Anything else is `forbidden`, as is a production module that requires `engine/tests`.
+  features, families and operations may require it; `compat` requires only `context` (the request scope) and
+  `contract` (the typed-outcome mark), `profiles` requires nothing, and only the engine root requires either.
+  Anything else is `forbidden`, as is a production module that requires `engine/tests`.
 - **Root files** are the facade: `index.js` may require everything; `render-catalog.js` (staged: only a test runs
   it yet) requires only `index.js`; `policy.js` and `redaction.js` only `errors.js`; `services.js` (the engine services and their refusal)
   `errors.js`, `contract` and `ports`; `bindings.js` (what an admitted operation is handed) `policy.js` and `services.js`;
