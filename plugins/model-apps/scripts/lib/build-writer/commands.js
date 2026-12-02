@@ -1,7 +1,7 @@
 'use strict';
 // The commands phase and a command's definition. Moved from lib/sdk-build.js unchanged.
 
-const { requireSuccessfulPush } = require('../entity-provision.js');
+const { requireSuccessfulPush } = require('../../../engine/managed/push-outcome.js');
 const { RETRY, refusal } = require('../../../engine/transport/retry-policy.js');
 const { isManagedEntity, planCommandReconcile, applyCommandReconcile } = require('../../../engine/features/commands/reconcile.js');
 const { CODES: COMMAND_STATE_CODES, REMEDY: COMMAND_STATE_REMEDY } = require('../../../engine/features/commands/command-state-run.js');
