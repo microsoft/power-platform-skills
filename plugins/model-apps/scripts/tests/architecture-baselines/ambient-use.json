@@ -39,7 +39,6 @@
       "scripts/lib/app-source-path.js": 1,
       "scripts/lib/app-spec.js": 1,
       "scripts/lib/apply-snapshot-store.js": 1,
-      "scripts/lib/build-writer/pages-create.js": 1,
       "scripts/lib/configuration-create-guard.js": 1,
       "scripts/lib/dashboard-create-journal.js": 1,
       "scripts/lib/dashboard-recovery-workspace.js": 1,

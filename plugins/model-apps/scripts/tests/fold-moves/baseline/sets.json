@@ -229,12 +229,6 @@
     "scripts/lib/build-writer/commands.js": [
       "crypto"
     ],
-    "scripts/lib/build-writer/pages-create.js": [
-      "fs"
-    ],
-    "scripts/lib/build-writer/pages.js": [
-      "path"
-    ],
     "scripts/lib/configuration-create-bindings.js": [
       "crypto"
     ],
@@ -995,18 +989,6 @@
       "https",
       "os"
     ],
-    "scripts/lib/build-writer/app-header.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
-    "scripts/lib/build-writer/app-shell.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
     "scripts/lib/build-writer/binding-groups.js": [
       "fs",
       "os"
@@ -1080,12 +1062,7 @@
       "zlib"
     ],
     "scripts/lib/build-writer/pages-create.js": [
-      "async_hooks",
-      "child_process",
       "fs",
-      "http",
-      "https",
-      "os",
       "vm",
       "zlib"
     ],
@@ -2026,9 +2003,6 @@
     ],
     "scripts/lib/build-journal.js": [
       "process.true"
-    ],
-    "scripts/lib/build-writer/pages-create.js": [
-      "node:fs"
     ],
     "scripts/lib/cli-failure.js": [
       "process.true"
