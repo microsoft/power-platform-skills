@@ -5,11 +5,11 @@
 const contract = require('../../engine/contract/app-spec.js');
 const { hostAppSpec } = require('../../engine/contract/app-spec-host.js');
 const { parseUrl } = require('./contract-host.js');
-// This plugin's manifest version (plugin-version.js). The host reads it once per load of this module (its cache), as this module
-// did itself.
-const { readPluginVersion } = require('./plugin-version.js');
+// This plugin's manifest version (plugin-version.js): one fact per process, shared with the Node engine host, so a run reads the
+// manifest once. A later load of this module starts a new fact, as each load kept its own cache before.
+const { adoptPluginVersion } = require('./plugin-version.js');
 
-const host = hostAppSpec({ readPluginVersion, parseUrl });
+const host = hostAppSpec({ readPluginVersion: adoptPluginVersion(module), parseUrl });
 
 module.exports = {
   ...contract,

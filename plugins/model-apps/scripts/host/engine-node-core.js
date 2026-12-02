@@ -62,14 +62,10 @@ function readOnlyPorts(ports) {
   return names;
 }
 
-// This plugin's own version, read from its manifest once per process (the first engine built without a caller's version) and kept
-// once it has answered, as lib/app-spec.js's host keeps it. Read through lib/plugin-version.js rather than lib/app-spec.js: loading the
-// App Spec contract only to read a manifest cost an engine that runs no spec operation ~35 modules it never calls.
-let cachedPluginVersion;
-function hostPluginVersion() {
-  if (cachedPluginVersion === undefined) cachedPluginVersion = require('../lib/plugin-version.js').readPluginVersion();
-  return cachedPluginVersion;
-}
+// This plugin's own version: the one fact per process that lib/app-spec.js reads too (lib/plugin-version.js pluginVersionOnce), so a
+// run reads the manifest once whichever asks first. Read there rather than through lib/app-spec.js: loading the App Spec contract only
+// to read a manifest cost an engine that runs no spec operation ~35 modules it never calls.
+const hostPluginVersion = () => require('../lib/plugin-version.js').pluginVersionOnce();
 
 /**
  * The rollout flags, as data: the GenPage flags (feature-flags.js: env var, then the committed file, then off) and the declared
