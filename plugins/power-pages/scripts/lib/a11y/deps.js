@@ -36,6 +36,9 @@ const PINNED = Object.freeze({
 });
 
 const DEPS_DIR_ENV = 'POWER_PAGES_A11Y_DEPS_DIR';
+// Bound `npm ci` so a stalled registry or proxy cannot hold `.install-lock` until
+// the 30-minute stale-lock takeover expires.
+const INSTALL_TIMEOUT_MS = 5 * 60 * 1000;
 
 class MissingDependencyError extends Error {}
 
@@ -339,10 +342,14 @@ function runInstall({ depsDir, npmCliPath, spawnSyncFn, mkdir, copyFile, readFil
   // still applies to whatever the mirror returns.
   const result = spawnSyncFn(process.execPath, [
     npmCli, 'ci', '--prefix', depsDir, '--ignore-scripts', '--no-audit', '--no-fund',
-  ], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', shell: false });
+  ], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', shell: false, timeout: INSTALL_TIMEOUT_MS });
 
   if (result.error || result.status !== 0) {
-    const detail = result.error ? result.error.message : (result.stderr || '').trim().split('\n').slice(-5).join('\n');
+    const detail = result.error
+      ? (result.error.code === 'ETIMEDOUT'
+        ? `timed out after ${Math.round(INSTALL_TIMEOUT_MS / 1000)}s (check network or npm registry/proxy settings)`
+        : result.error.message)
+      : (result.stderr || '').trim().split('\n').slice(-5).join('\n');
     throw new Error(`npm ci failed (exit ${result.status}): ${detail}`);
   }
   if (!isInstalled(depsDir, { readFile, exists })) {

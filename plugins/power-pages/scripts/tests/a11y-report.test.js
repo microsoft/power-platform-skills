@@ -2,7 +2,8 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 
 const { EXIT } = require('../lib/a11y/args');
-const { ReportBuilder, exitCodeFor, isBlocking, makeFinding } = require('../lib/a11y/report');
+const { ReportBuilder, diffReports, exitCodeFor, isBlocking, makeFinding } = require('../lib/a11y/report');
+const { renderHtmlReport } = require('../lib/a11y/html-report');
 
 const builder = () => new ReportBuilder({ baseUrl: 'http://localhost:5173/', viewports: ['desktop', 'mobile'], checks: ['axe'], bestPractice: true, tool: { name: 't' } });
 
@@ -138,4 +139,53 @@ test('ReportBuilder counts pages by full URL, which never reaches the output', (
   assert.equal(report.summary.pagesAudited, 2, '/case?id=1 and /case?id=2 are two pages');
   assert.equal(report.summary.blockedRequests, 4, 'page-check blocks count toward the total');
   assert.ok(!JSON.stringify(report).includes('id=1'), 'the full URL key is not written');
+});
+
+test('diffReports computes fixed, regressed, unchanged, and blockingDelta deterministically', () => {
+  const b1 = builder();
+  b1.addFindings([
+    makeFinding({ id: 'image-alt', impact: 'critical', wcag: ['1.1.1'], description: 'd', nodes: [{ target: 'img#hero', summary: 'no alt' }] }),
+    makeFinding({ id: 'color-contrast', impact: 'serious', wcag: ['1.4.3'], description: 'd', nodes: [{ target: 'p.muted', summary: 'low contrast' }] }),
+  ], { route: '/', viewport: 'desktop' });
+  const baseline = b1.build();
+
+  const b2 = builder();
+  b2.addFindings([
+    makeFinding({ id: 'color-contrast', impact: 'serious', wcag: ['1.4.3'], description: 'd', nodes: [{ target: 'p.muted', summary: 'low contrast' }] }),
+    makeFinding({ id: 'button-name', impact: 'critical', wcag: ['4.1.2'], description: 'd', nodes: [{ target: 'button#icon', summary: 'no name', runtimeOwned: true }] }),
+  ], { route: '/', viewport: 'desktop' });
+  const current = b2.build();
+
+  const diff = diffReports(current, baseline);
+  assert.deepEqual(diff.fixed.map((e) => e.id), ['image-alt']);
+  assert.deepEqual(diff.regressed.map((e) => e.id), ['button-name']);
+  assert.deepEqual(diff.remaining.map((e) => e.id), ['color-contrast']);
+  assert.deepEqual(diff.summary, { fixed: 1, remaining: 1, regressed: 1 });
+  assert.equal(current.violations.find((v) => v.id === 'button-name').nodes[0].runtimeOwned, true);
+});
+
+test('renderHtmlReport produces self-contained accessible HTML with XSS escaping and diff banner', () => {
+  const b = builder();
+  b.addFindings([
+    makeFinding({
+      id: 'image-alt',
+      impact: 'critical',
+      wcag: ['1.1.1'],
+      description: 'Images must have <script>alert(1)</script> alt text',
+      nodes: [{ target: 'img[alt="<xss>"]', summary: 'Missing alt', runtimeOwned: true }],
+    }),
+  ], { route: '/', viewport: 'desktop' });
+  const report = b.build();
+  report.diff = diffReports(report, { summary: { blocking: 0 }, violations: [] });
+  const html = renderHtmlReport(report);
+
+  assert.match(html, /^<!doctype html>/i);
+  assert.match(html, /class="skip-link"/);
+  assert.match(html, /<header\b/);
+  assert.match(html, /<main id="main-content">/);
+  assert.match(html, /Power Pages runtime/);
+  assert.match(html, /Baseline delta:/);
+  assert.ok(!html.includes('<script>alert(1)</script>'), 'raw script tag must be escaped');
+  assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+  assert.ok(!/https?:\/\/[^"']*cdn/i.test(html), 'must not reference external CDNs');
 });

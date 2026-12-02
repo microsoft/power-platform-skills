@@ -189,8 +189,18 @@ addEventListener('pagehide',function(){fetch('/api/unload',{method:'POST',body:'
   // still, so the wrapper pushes ordinary content sideways and isn't exempt.
   '/widetable': `<!doctype html><html lang="en"><head><title>Wide table</title></head>
 <body><main><h1>Wide table</h1><p>Quarterly figures.</p><table style="width:900px"><tr><th>Region</th><th>Q1</th><th>Q2</th></tr></table></main></body></html>`,
+  '/nestedtable': `<!doctype html><html lang="en"><head><title>Nested table</title></head>
+<body><main><h1>Nested table</h1><div class="table-wrap" style="display:inline-block"><table style="width:900px"><tr><th>Region</th><th>Q1</th><th>Q2</th></tr></table></div></main></body></html>`,
   '/widewrap': `<!doctype html><html lang="en"><head><title>Wide wrapper</title></head>
 <body><main><h1>Wide wrapper</h1><div id="wrap" style="width:1200px"><p>Text in this wrapper runs past the edge.</p><table style="width:900px"><tr><th>Region</th><th>Q1</th></tr></table></div></main></body></html>`,
+  // Not linked from "/". Exercises two keyboard-walk edge cases: controls inside
+  // <fieldset disabled> (el.disabled is false, :disabled is true) and >5 deep
+  // repeated cards whose 6-level truncated cssPath collides.
+  '/deep-fieldset': `<!doctype html><html lang="en"><head><title>Deep cards</title></head>
+<body><main><h1>Deep cards</h1>
+<fieldset disabled><legend>Locked</legend><input aria-label="Locked field"><button type="button">Locked</button></fieldset>
+${Array.from({ length: 6 }, (_, i) => `<div><div><div><div><div><div><button type="button">Card ${i + 1}</button></div></div></div></div></div></div>`).join('')}
+</main></body></html>`,
   // Not linked from "/". The page ships its own window.axe that reports nothing, and a
   // RequireJS-style define() that throws on anonymous modules. The audit must still run
   // the pinned axe and find the missing alt text.
@@ -440,7 +450,7 @@ test('live: reflow exempts a page that overflows only because of a data table', 
   const server = await startFixture();
   try {
     const base = `http://127.0.0.1:${server.address().port}`;
-    const r = await runAsync(['--url', base, '--routes', '/widetable,/widewrap', '--viewports', 'desktop', '--checks', 'reflow']);
+    const r = await runAsync(['--url', base, '--routes', '/widetable,/nestedtable,/widewrap', '--viewports', 'desktop', '--checks', 'reflow']);
     assert.equal(r.status, 1, `the wide wrapper is a blocking finding\n${r.stderr}`);
     const report = JSON.parse(r.stdout);
     const scroll = report.violations.filter((v) => v.id === 'pp-reflow-horizontal-scroll');
@@ -448,6 +458,39 @@ test('live: reflow exempts a page that overflows only because of a data table', 
     assert.deepEqual(scroll[0].nodes.map((n) => n.target), ['div#wrap']);
   } finally {
     server.close();
+  }
+});
+
+test('live: keyboard walk handles deep colliding selectors and disabled fieldsets without false positives', { skip: !LIVE && 'set POWER_PAGES_A11Y_LIVE=1 to run' }, async () => {
+  const server = await startFixture();
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const r = await runAsync(['--url', base, '--routes', '/deep-fieldset', '--viewports', 'desktop', '--checks', 'keyboard']);
+    assert.equal(r.status, 0, r.stderr);
+    const report = JSON.parse(r.stdout);
+    assert.equal(report.violations.length, 0, JSON.stringify(report.violations));
+    assert.equal(report.pages[0].checkErrors.length, 0);
+  } finally {
+    server.close();
+  }
+});
+
+test('live: state routes enforce built-in safety exclusions such as sign-out', { skip: !LIVE && 'set POWER_PAGES_A11Y_LIVE=1 to run' }, async () => {
+  const server = await startFixture();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-a11y-live-'));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const statesFile = path.join(dir, 'states.json');
+    fs.writeFileSync(statesFile, JSON.stringify({ states: [
+      { route: '/Account/Login/LogOff', label: 'Sign out', steps: [{ action: 'wait', ms: 10 }] },
+    ] }));
+    const r = await runAsync(['--url', base, '--routes', '/', '--viewports', 'desktop', '--checks', 'axe', '--states', statesFile]);
+    assert.equal(r.status, 3, r.stderr);
+    const report = JSON.parse(r.stdout);
+    assert.match(report.states[0].error, /excluded \(sign-out\)/);
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
@@ -480,6 +523,82 @@ test('live: --allow-form-submit lifts the guard only for states that opt in', { 
     const r2 = await runAsync(['--url', base, '--routes', '/draft', '--viewports', 'desktop', '--checks', 'axe', '--states', flagOnly, '--allow-form-submit']);
     assert.deepEqual(server.posts, []);
     assert.match(r2.stderr, /allowFormSubmit/);
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('live: --check-deps succeeds without launching a browser or requiring --url', { skip: !LIVE && 'set POWER_PAGES_A11Y_LIVE=1 to run' }, async () => {
+  const r = await runAsync(['--check-deps']);
+  assert.equal(r.status, 0, r.stderr);
+  const info = JSON.parse(r.stdout);
+  assert.equal(info.ok, true);
+  assert.ok(info.playwrightPackage);
+  assert.ok(info.axeFrom);
+});
+
+test('live: WCAG 2.2 focus-obscured, text-spacing, forced-colors, --baseline, and --html', { skip: !LIVE && 'set POWER_PAGES_A11Y_LIVE=1 to run' }, async () => {
+  const server = http.createServer((req, res) => {
+    const pathname = new URL(req.url, 'http://127.0.0.1').pathname;
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (pathname === '/fixed') {
+      res.end('<!doctype html><html lang="en"><head><title>Fixed</title></head><body><main><h1>Clean</h1><button style="border:1px solid transparent">OK</button></main></body></html>');
+      return;
+    }
+    res.end(`<!doctype html><html lang="en"><head><title>WCAG 2.2 Fixture</title><style>
+      header.sticky { position: fixed; top: 0; left: 0; right: 0; height: 240px; background: #111; color: #fff; z-index: 100; }
+      .clipped-box { width: 140px; height: 20px; overflow: hidden; font-size: 16px; line-height: 1.1; white-space: nowrap; }
+      .bg-icon-btn { width: 32px; height: 32px; border: 1px solid #333; background-image: linear-gradient(#0078d4, #005a9e); }
+    </style></head><body>
+      <header class="sticky">Sticky banner</header>
+      <main>
+        <h1>WCAG 2.2 Test</h1>
+        <a id="obscured-link" href="#top" style="position:fixed;top:40px;left:20px">Hidden behind sticky</a>
+        <div class="clipped-box">Short label</div>
+        <button class="bg-icon-btn" aria-label="Search"></button>
+      </main>
+    </body></html>`);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-a11y-wcag22-'));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const baselinePath = path.join(dir, 'baseline.json');
+    const htmlPath = path.join(dir, 'report.html');
+    const r1 = await runAsync([
+      '--url', base,
+      '--routes', '/',
+      '--viewports', 'desktop',
+      '--checks', 'keyboard,text-spacing,forced-colors',
+      '--output', baselinePath,
+      '--html', htmlPath,
+    ]);
+    assert.equal(r1.status, 0, r1.stderr); // all 3 are heuristic -> non-blocking exit 0
+    const report1 = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
+    const ids = new Set(report1.violations.map((v) => v.id));
+    assert.ok(ids.has('pp-focus-obscured'), `expected pp-focus-obscured in ${[...ids]}`);
+    assert.ok(ids.has('pp-text-spacing-clipped'), `expected pp-text-spacing-clipped in ${[...ids]}`);
+    assert.ok(ids.has('pp-forced-colors-invisible-control'), `expected pp-forced-colors-invisible-control in ${[...ids]}`);
+    assert.ok(fs.existsSync(htmlPath));
+    const html = fs.readFileSync(htmlPath, 'utf8');
+    assert.match(html, /pp-focus-obscured/);
+    assert.match(html, /pp-text-spacing-clipped/);
+    assert.match(html, /pp-forced-colors-invisible-control/);
+
+    // Re-audit against baseline on the fixed route -> all 3 findings reported as fixed.
+    const r2 = await runAsync([
+      '--url', base,
+      '--routes', '/fixed',
+      '--viewports', 'desktop',
+      '--checks', 'keyboard,text-spacing,forced-colors',
+      '--baseline', baselinePath,
+    ]);
+    assert.equal(r2.status, 0, r2.stderr);
+    const report2 = JSON.parse(r2.stdout);
+    assert.ok(report2.diff, 'expected diff property when --baseline is supplied');
+    assert.ok(report2.diff.fixed.length >= 3, `expected >=3 fixed entries, got ${report2.diff.fixed.length}`);
+    assert.equal(report2.diff.regressed.length, 0);
   } finally {
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });

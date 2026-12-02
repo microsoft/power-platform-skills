@@ -31,17 +31,24 @@ function openAuthStateFile({ tmpdir = os.tmpdir(), mkdtemp = fs.mkdtempSync, ope
   return { file, fd };
 }
 
-function isManagedAuthStatePath(file, { tmpdir = os.tmpdir() } = {}) {
+function normPath(p, platform = process.platform) {
+  return platform === 'win32' ? p.toLowerCase() : p;
+}
+
+function isManagedAuthStatePath(file, { tmpdir = os.tmpdir(), realpath = fs.realpathSync.native, platform = process.platform } = {}) {
   if (typeof file !== 'string' || !file) return false;
   const resolved = path.resolve(file);
   const dir = path.dirname(resolved);
-  // Compare against the real tmpdir: on macOS os.tmpdir() is a symlink
-  // (/var -> /private/var), so a path produced by mkdtemp may differ textually.
-  const roots = new Set([path.resolve(tmpdir)]);
-  try { roots.add(fs.realpathSync(tmpdir)); } catch { /* tmpdir always exists in practice */ }
-  return path.basename(resolved) === FILE_NAME
-    && path.basename(dir).startsWith(DIR_PREFIX)
-    && roots.has(path.dirname(dir));
+  // Compare against both the resolved and real tmpdir: on macOS os.tmpdir() is a symlink
+  // (/var -> /private/var), and on Windows 8.3 short paths (JANEDO~1) and drive/folder
+  // casing can differ between os.tmpdir() and the path passed to --remove.
+  const roots = new Set([normPath(path.resolve(tmpdir), platform)]);
+  try { roots.add(normPath(realpath(tmpdir), platform)); } catch { /* tmpdir always exists in practice */ }
+  const parents = [normPath(path.dirname(dir), platform)];
+  try { parents.push(normPath(realpath(path.dirname(dir)), platform)); } catch { /* parent may not exist yet */ }
+  return normPath(path.basename(resolved), platform) === normPath(FILE_NAME, platform)
+    && normPath(path.basename(dir), platform).startsWith(normPath(DIR_PREFIX, platform))
+    && parents.some((p) => roots.has(p));
 }
 
 // Rewrites the whole file through the descriptor from openAuthStateFile(): truncate,
@@ -110,8 +117,7 @@ function isRealManagedDir(dir, { lstat = fs.lstatSync, realpath = fs.realpathSyn
   if (stat.isSymbolicLink() || !stat.isDirectory()) {
     throw new Error(`Refusing to remove ${dir}: it is a link or not a folder`);
   }
-  const norm = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
-  if (norm(path.dirname(realpath(dir))) !== norm(realpath(tmpdir))) {
+  if (normPath(path.dirname(realpath(dir))) !== normPath(realpath(tmpdir))) {
     throw new Error(`Refusing to remove ${dir}: it is not inside the system temp folder`);
   }
   return true;
@@ -125,7 +131,7 @@ function isRealManagedDir(dir, { lstat = fs.lstatSync, realpath = fs.realpathSyn
 function removeAuthState(file, {
   unlink = fs.unlinkSync, rmdir = fs.rmdirSync, lstat = fs.lstatSync, realpath = fs.realpathSync.native, ...opts
 } = {}) {
-  if (!isManagedAuthStatePath(file, opts)) {
+  if (!isManagedAuthStatePath(file, { ...opts, realpath })) {
     throw new Error(`Refusing to remove ${file}: not a storage state created by a11y-capture-auth.js`);
   }
   const resolved = path.resolve(file);

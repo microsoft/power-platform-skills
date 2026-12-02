@@ -286,6 +286,29 @@ async function guardMutations(page, { origin = null } = {}) {
   };
   const context = page.context();
   await context.route('**/*', handler);
+  // Also guard WebSocket traffic when Playwright >= 1.48 exposes routeWebSocket:
+  // context.route() only intercepts HTTP(S), so a page using WebSockets for autosave
+  // could otherwise write during discovery or checks.
+  const wsEnabled = typeof context.routeWebSocket === 'function';
+  if (wsEnabled) {
+    await context.routeWebSocket('**/*', (ws) => {
+      const wsUrl = ws.url();
+      let where = '(unparseable URL)';
+      try {
+        const u = new URL(wsUrl);
+        where = `${u.origin}${u.pathname}`;
+      } catch { /* keep placeholder */ }
+      ws.onMessage(() => {
+        if (windowOpen && sameOrigin(wsUrl.replace(/^ws/, 'http'))) return;
+        blocked.count++;
+        if (blocked.requests.length < MAX_BLOCKED_SAMPLES) {
+          blocked.requests.push({ method: 'WS', url: where });
+        }
+      });
+      // Do not call ws.connectToServer() — outbound frames are dropped before reaching
+      // any backend while keeping the client socket from throwing synchronously.
+    });
+  }
   return {
     blocked,
     submitted,

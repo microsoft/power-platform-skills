@@ -51,14 +51,42 @@ function findOverflowInPage() {
   };
   // Rightmost edge of the 2D content that crosses `edge` inside `c`, or -1 when any
   // element crossing it is ordinary content (or nothing measurable crosses it).
+  // Intermediate non-2D wrappers (e.g. `<main><div class="table-wrap"><table>`) are
+  // allowed when they have no overflowing direct text and their content box extends
+  // no further than their 2D descendants.
+  const hasOverflowingDirectText = (el, limit) => {
+    for (const node of el.childNodes) {
+      if (node.nodeType !== Node.TEXT_NODE || !node.nodeValue || !node.nodeValue.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      if (range.getBoundingClientRect().right > limit + 1) return true;
+    }
+    return false;
+  };
   const twoDBeyond = (c, edge) => {
     let right = -1;
+    const wrappers = [];
     for (const d of c.querySelectorAll('*')) {
       const r = d.getBoundingClientRect();
       if (r.width === 0 || r.right <= edge + 1) continue;
       const twoD = d.closest(TWO_D);
-      if (!twoD || !c.contains(twoD)) return -1;
-      right = Math.max(right, r.right);
+      if (twoD && c.contains(twoD)) {
+        right = Math.max(right, r.right);
+        continue;
+      }
+      if (!d.querySelector(TWO_D) || hasOverflowingDirectText(d, edge)) return -1;
+      wrappers.push({ el: d, right: r.right });
+    }
+    if (right < 0) return -1;
+    for (const w of wrappers) {
+      let maxTwoD = -1;
+      for (const td of w.el.querySelectorAll(TWO_D)) {
+        const tr = td.getBoundingClientRect();
+        if (tr.width > 0) maxTwoD = Math.max(maxTwoD, tr.right);
+      }
+      const cs = getComputedStyle(w.el);
+      const chromeRight = (parseFloat(cs.paddingRight) || 0) + (parseFloat(cs.borderRightWidth) || 0);
+      if (maxTwoD < 0 || w.right - chromeRight > maxTwoD + 1) return -1;
     }
     return right;
   };

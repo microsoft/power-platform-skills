@@ -31,6 +31,14 @@ test('isManagedAuthStatePath rejects anything outside the managed layout', () =>
   assert.equal(isManagedAuthStatePath(undefined), false);
 });
 
+test('isManagedAuthStatePath normalizes Windows short paths and casing', () => {
+  const shortTmp = path.resolve('C:\\Users\\JANEDO~1\\AppData\\Local\\Temp');
+  const longTmp = path.resolve('C:\\Users\\JaneDoe\\AppData\\Local\\Temp');
+  const realpath = (p) => (p.toLowerCase() === shortTmp.toLowerCase() ? longTmp : p);
+  const candidate = path.join(longTmp.toLowerCase(), `${DIR_PREFIX}abc`, FILE_NAME);
+  assert.equal(isManagedAuthStatePath(candidate, { tmpdir: shortTmp, realpath, platform: 'win32' }), true);
+});
+
 test('writeAuthState writes JSON through the exclusive descriptor and removeAuthState deletes only the managed folder', () => {
   const { file, fd } = openAuthStateFile();
   try {
@@ -192,5 +200,43 @@ test('a capture that fails and cannot delete its partial session hands the path 
     assert.match(errOut, /--remove/);
   } finally {
     for (const file of files) fs.rmSync(path.dirname(file), { recursive: true, force: true });
+  }
+});
+
+test('a11y-capture-auth accepts cookie-free SPA sessions stored in localStorage', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), DIR_PREFIX));
+  const file = path.join(dir, FILE_NAME);
+  const doneFile = path.join(dir, 'done');
+  fs.writeFileSync(doneFile, '');
+  try {
+    let out = '';
+    let errOut = '';
+    const saved = {
+      cookies: [],
+      origins: [{ origin: 'https://contoso.powerappsportals.com', localStorage: [{ name: 'msal.token', value: 'x' }] }],
+    };
+    const code = await main(['--url', 'https://contoso.powerappsportals.com/', '--done-file', doneFile], {
+      stdout: { write: (d) => { out += d; } },
+      stderr: { write: (d) => { errOut += d; } },
+      captureDeps: {
+        loadPw: () => ({ chromium: {} }),
+        launch: async () => ({
+          on: () => {},
+          newContext: async () => ({
+            on: () => {},
+            newPage: async () => ({ goto: async () => {}, on: () => {}, isClosed: () => true }),
+            storageState: async () => saved,
+          }),
+          close: async () => {},
+        }),
+        createPath: () => file,
+      },
+    });
+    assert.equal(code, 0, errOut);
+    const parsed = JSON.parse(out);
+    assert.equal(parsed.cookies, 0);
+    assert.equal(parsed.originsWithStorage, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

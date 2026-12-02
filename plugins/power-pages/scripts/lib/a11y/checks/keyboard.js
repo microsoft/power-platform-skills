@@ -66,14 +66,55 @@ function describeActiveElementInPage() {
   const offscreen = r.width <= 1 || r.height <= 1 || top + r.height < 0 || left + r.width < 0
     || top > doc.scrollHeight || left > doc.scrollWidth;
 
+  // WCAG 2.4.11 Focus Not Obscured (Minimum): when the focused element is inside the
+  // viewport, sample its center and inset corners with elementsFromPoint() to detect
+  // sticky headers, cookie banners, or floating widgets completely covering it.
+  let obscuredBy = null;
+  if (!offscreen && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth) {
+    const x1 = Math.max(0, Math.min(window.innerWidth - 1, r.left + Math.min(4, r.width / 4)));
+    const x2 = Math.max(0, Math.min(window.innerWidth - 1, r.right - Math.min(4, r.width / 4)));
+    const y1 = Math.max(0, Math.min(window.innerHeight - 1, r.top + Math.min(4, r.height / 4)));
+    const y2 = Math.max(0, Math.min(window.innerHeight - 1, r.bottom - Math.min(4, r.height / 4)));
+    const pts = [
+      [(x1 + x2) / 2, (y1 + y2) / 2],
+      [x1, y1], [x2, y1], [x1, y2], [x2, y2],
+    ];
+    let cover = null;
+    let allCovered = true;
+    for (const [px, py] of pts) {
+      const topEl = document.elementFromPoint(px, py);
+      if (!topEl || topEl === el || el.contains(topEl) || topEl.contains(el)) {
+        allCovered = false;
+        break;
+      }
+      if (!cover) cover = topEl;
+    }
+    if (allCovered && cover) obscuredBy = h.cssPath(cover);
+  }
+
+  // Per-walk element identity: cssPath() truncates deep trees to 6 ancestors, so two
+  // distinct controls in repeated cards can share a selector. A WeakMap gives each DOM
+  // node a stable numeric id for the duration of the walk.
+  const walk = window.__ppA11yFocusWalk;
+  let elementId;
+  if (walk) {
+    if (!walk.ids.has(el)) walk.ids.set(el, ++walk.nextId);
+    elementId = walk.ids.get(el);
+    walk.visited.add(el);
+  }
+
   return {
+    elementId,
     selector: h.cssPath(el),
     tag: el.tagName.toLowerCase(),
     name: h.accessibleName(el),
     html: h.snippet(el),
     inIframe: el.tagName === 'IFRAME',
+    inModal: Boolean(el.closest('[role="dialog"], [role="alertdialog"], dialog[open]')),
     indicator: focused !== blurred || outlineVisible,
     offscreen,
+    obscuredBy,
+    runtimeOwned: h.isRuntimeOwned(el),
   };
 }
 
@@ -87,18 +128,17 @@ function describeActiveElementInPage() {
 //   - controls inside iframes or shadow roots aren't in this document's query, so they
 //     can't be reported as missed (the walk can't see into them either).
 // Returns at most MAX_MISSED samples plus the total.
-function focusCycleGapInPage(visited) {
+function focusCycleGapInPage() {
   const h = window.__ppA11y;
+  const walk = window.__ppA11yFocusWalk;
   const MAX_MISSED = 10;
   const active = document.activeElement;
   // A native modal makes everything outside it inert; aria-modal declares the same.
   if (active && active.closest('dialog:modal, [aria-modal="true"]')) return { modal: true, total: 0, missed: [] };
-  const seen = new Set(visited);
+  const visited = walk ? walk.visited : new Set();
   const radioKey = (el) => `${el.form ? h.cssPath(el.form) : ''}|${el.name}`;
   const reachedGroups = new Set();
-  for (const sel of visited) {
-    let el = null;
-    try { el = document.querySelector(sel); } catch { /* not a valid selector */ }
+  for (const el of visited) {
     if (el && el.type === 'radio' && el.name) reachedGroups.add(radioKey(el));
   }
   const FOCUSABLE = 'a[href],area[href],button,input,select,textarea,iframe,summary,audio[controls],video[controls],'
@@ -106,14 +146,17 @@ function focusCycleGapInPage(visited) {
   const missed = [];
   let total = 0;
   for (const el of document.querySelectorAll(FOCUSABLE)) {
-    if (el.tabIndex < 0 || el.disabled || el.type === 'hidden' || el.closest('[inert]')) continue;
+    // Check :disabled as well as el.disabled: controls inside <fieldset disabled>
+    // have el.disabled === false but match :disabled and are skipped by Tab.
+    const isDisabled = el.disabled || (typeof el.matches === 'function' && el.matches(':disabled'));
+    if (el.tabIndex < 0 || isDisabled || el.type === 'hidden' || el.closest('[inert]')) continue;
     const visible = typeof el.checkVisibility === 'function'
       ? el.checkVisibility({ visibilityProperty: true })
       : el.getClientRects().length > 0;
     if (!visible) continue;
     if (el.type === 'radio' && el.name && reachedGroups.has(radioKey(el))) continue;
+    if (visited.has(el)) continue;
     const selector = h.cssPath(el);
-    if (seen.has(selector)) continue;
     total++;
     if (missed.length < MAX_MISSED) missed.push({ selector, tag: el.tagName.toLowerCase(), name: h.accessibleName(el), html: h.snippet(el) });
   }
@@ -122,37 +165,49 @@ function focusCycleGapInPage(visited) {
 
 async function walkFocus(page, { maxTabs = MAX_TABS } = {}) {
   await page.evaluate(() => {
+    window.__ppA11yFocusWalk = { ids: new WeakMap(), nextId: 0, visited: new Set() };
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     window.scrollTo(0, 0);
   });
   const sequence = [];
-  for (let i = 0; i < maxTabs; i++) {
-    await page.keyboard.press('Tab');
-    const info = await page.evaluate(describeActiveElementInPage);
-    if (!info) {
-      // Focus left the document (browser chrome) — the cycle is complete.
-      if (sequence.length) return { sequence, complete: true };
-      continue;
+  try {
+    for (let i = 0; i < maxTabs; i++) {
+      await page.keyboard.press('Tab');
+      const info = await page.evaluate(describeActiveElementInPage);
+      if (!info) {
+        // Focus left the document (browser chrome) — the cycle is complete.
+        if (sequence.length) return { sequence, complete: true };
+        continue;
+      }
+      const last = sequence[sequence.length - 1];
+      // Back at the first element after visiting others = the tab cycle wrapped.
+      // Landing on the same element as last time is not a wrap; it may be a trap.
+      if (sequence.length > 1 && stepIdentity(info) === stepIdentity(sequence[0]) && stepIdentity(last) !== stepIdentity(info)) {
+        const gap = await page.evaluate(focusCycleGapInPage);
+        if (!gap || gap.modal || gap.total === 0) return { sequence, complete: true };
+        return { sequence, complete: false, cycle: gap };
+      }
+      sequence.push(info);
+      // Stopping on an iframe would skip every control after it and, because iframe
+      // repeats aren't reported as traps, hide that gap. Keep walking instead: focus
+      // either leaves the frame or the cap marks the walk incomplete.
+      const tail = sequence.slice(-TRAP_REPEAT);
+      if (!info.inIframe && tail.length === TRAP_REPEAT && tail.every((s) => stepIdentity(s) === stepIdentity(info))) {
+        return { sequence, complete: true };
+      }
     }
-    const last = sequence[sequence.length - 1];
-    // Back at the first element after visiting others = the tab cycle wrapped.
-    // Landing on the same element as last time is not a wrap; it may be a trap.
-    if (sequence.length > 1 && info.selector === sequence[0].selector && last.selector !== info.selector) {
-      const gap = await page.evaluate(focusCycleGapInPage, [...new Set(sequence.map((s) => s.selector))]);
-      if (!gap || gap.modal || gap.total === 0) return { sequence, complete: true };
-      return { sequence, complete: false, cycle: gap };
-    }
-    sequence.push(info);
-    // Stopping on an iframe would skip every control after it and, because iframe
-    // repeats aren't reported as traps, hide that gap. Keep walking instead: focus
-    // either leaves the frame or the cap marks the walk incomplete.
-    const tail = sequence.slice(-TRAP_REPEAT);
-    if (!info.inIframe && tail.length === TRAP_REPEAT && tail.every((s) => s.selector === info.selector)) {
-      return { sequence, complete: true };
-    }
+    // A page with no focusable element never moves focus off the body: nothing was missed.
+    return { sequence, complete: sequence.length === 0 };
+  } finally {
+    await page.evaluate(() => { delete window.__ppA11yFocusWalk; }).catch(() => {});
   }
-  // A page with no focusable element never moves focus off the body: nothing was missed.
-  return { sequence, complete: sequence.length === 0 };
+}
+
+// Live walks tag every visited DOM node with a unique numeric elementId so repeated
+// elements with truncated cssPaths stay distinct; unit tests may omit elementId and
+// fall back to selector.
+function stepIdentity(step) {
+  return step.elementId !== undefined ? step.elementId : step.selector;
 }
 
 // Pure analysis of a focus sequence so it can be unit tested without a browser.
@@ -162,23 +217,36 @@ function analyzeFocusSequence(sequence) {
   let run = 1;
   for (let i = 1; i < sequence.length; i++) {
     const cur = sequence[i];
-    run = cur.selector === sequence[i - 1].selector ? run + 1 : 1;
+    run = stepIdentity(cur) === stepIdentity(sequence[i - 1]) ? run + 1 : 1;
     // Iframes legitimately hold focus while Tab moves through their own content,
-    // which this walk cannot see into.
-    if (run === TRAP_REPEAT && !cur.inIframe) {
+    // which this walk cannot see into. An open modal/alertdialog with a single
+    // tabbable control (for example, a Close button with Escape dismissal) also
+    // intentionally keeps Tab inside the dialog while open.
+    if (run === TRAP_REPEAT && !cur.inIframe && !cur.inModal) {
+      const node = { target: cur.selector, html: cur.html, summary: `Focus stayed on this element for ${TRAP_REPEAT} Tab presses` };
+      if (cur.runtimeOwned) node.runtimeOwned = true;
       findings.push(makeFinding({
         id: 'pp-keyboard-trap',
         impact: 'critical',
         wcag: ['2.1.2'],
         description: 'Keyboard focus stops moving when pressing Tab. Users who cannot use a mouse are stuck.',
         helpUrl: 'https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html',
-        nodes: [{ target: cur.selector, html: cur.html, summary: `Focus stayed on this element for ${TRAP_REPEAT} Tab presses` }],
+        nodes: [node],
       }));
     }
   }
 
   const seen = new Set();
-  const unique = sequence.filter((s) => (seen.has(s.selector) ? false : seen.add(s.selector)));
+  const unique = sequence.filter((s) => {
+    const id = stepIdentity(s);
+    return seen.has(id) ? false : Boolean(seen.add(id));
+  });
+
+  const stepNode = (s, summary) => {
+    const node = { target: s.selector, html: s.html, summary };
+    if (s.runtimeOwned) node.runtimeOwned = true;
+    return node;
+  };
 
   const noIndicator = unique.filter((s) => !s.indicator && !s.offscreen);
   if (noIndicator.length) {
@@ -189,7 +257,7 @@ function analyzeFocusSequence(sequence) {
       heuristic: true,
       description: 'Element shows no visible change when it receives keyboard focus. Add a :focus-visible style such as an outline.',
       helpUrl: 'https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html',
-      nodes: noIndicator.map((s) => ({ target: s.selector, html: s.html, summary: `No style change on focus (${s.tag} "${s.name}")` })),
+      nodes: noIndicator.map((s) => stepNode(s, `No style change on focus (${s.tag} "${s.name}")`)),
     }));
   }
 
@@ -201,7 +269,20 @@ function analyzeFocusSequence(sequence) {
       wcag: ['2.4.7'],
       heuristic: true,
       description: 'Keyboard focus moves to an element that is not visible. Hidden menus or panels may still be in the tab order; use the hidden attribute, display:none or inert.',
-      nodes: offscreen.map((s) => ({ target: s.selector, html: s.html, summary: `Focused element is off screen or has no size (${s.tag} "${s.name}")` })),
+      nodes: offscreen.map((s) => stepNode(s, `Focused element is off screen or has no size (${s.tag} "${s.name}")`)),
+    }));
+  }
+
+  const obscured = unique.filter((s) => s.obscuredBy && !s.offscreen);
+  if (obscured.length) {
+    findings.push(makeFinding({
+      id: 'pp-focus-obscured',
+      impact: 'serious',
+      wcag: ['2.4.11'],
+      heuristic: true,
+      description: 'Focused element is completely covered by another element (such as a sticky header, cookie banner, or floating widget). Add scroll-margin-top/scroll-padding-top or move overlays out of the way.',
+      helpUrl: 'https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html',
+      nodes: obscured.map((s) => stepNode(s, `Covered by ${s.obscuredBy} while focused (${s.tag} "${s.name}")`)),
     }));
   }
 
@@ -211,7 +292,7 @@ function analyzeFocusSequence(sequence) {
 // A focus cycle that skips other tab stops. Heuristic, because the list of expected tab
 // stops is an approximation of the browser's own (see focusCycleGapInPage).
 function focusCycleFinding(sequence, cycle) {
-  const loop = [...new Set(sequence.map((s) => s.selector))];
+  const loop = [...new Set(sequence.map(stepIdentity))];
   return makeFinding({
     id: 'pp-keyboard-focus-cycle',
     impact: 'serious',
