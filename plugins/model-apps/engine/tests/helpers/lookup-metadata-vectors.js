@@ -193,4 +193,57 @@ async function lookupMetadataAnswers(module) {
   return { tableLookups: tableLookupsAnswers(module), readLookupMetadata: await readLookupMetadataAnswers(module) };
 }
 
-module.exports = { lookupMetadataAnswers, memorySdk, OPPORTUNITY };
+// The SDK's `dataverse` client as a port: its `get` is required and refused by name before anything is read, and its methods (`get`,
+// and the optional `getAbsolute` and `apiUrl`) are read once however many tables and pages are read. Each case answers plain data:
+//   stable      the in-memory SDK as it is, two tables, the first one's relationships on two pages (so getAbsolute is called);
+//   onceThenNull the same, with a client whose three methods are getters that answer once and then null, counting their reads, and
+//               whose `get` records whether it was called with the client as `this` (as `client.get(path)` called it);
+//   onlyGet     a client with `get` alone (no paging needed for the one table): read as before, without the optional methods;
+//   noGet / getNotCallable  a client without a callable `get`, for one table and for none.
+async function clientPortAnswers({ readLookupMetadata }) {
+  const pages = {
+    [detailPath('opportunity')]: { status: 200, body: { value: ROWS.slice(0, 2).map(raw), '@odata.nextLink': NEXT } },
+    [NEXT]: { status: 200, body: { value: ROWS.slice(2).map(raw) } },
+    [detailPath('quote')]: { status: 200, body: { value: QUOTE_ROWS.map(raw) } },
+  };
+  const run = async (sdk, tables) => {
+    try {
+      return { value: await readLookupMetadata(sdk, tables) };
+    } catch (e) {
+      return { ...refusal(e), ports: e && Array.isArray(e.ports) ? [...e.ports] : null };
+    }
+  };
+  const withClient = (make) => {
+    const sdk = memorySdk({ pages });
+    return { sdk, reads: make(sdk.dataverse, sdk) };
+  };
+  const out = {};
+  const stable = memorySdk({ pages });
+  out.stable = { ...(await run(stable, ['opportunity', 'quote'])), log: stable.log };
+
+  const flaky = withClient((held, sdk) => {
+    const reads = { get: 0, getAbsolute: 0, apiUrl: 0, receiver: [] };
+    const once = (name, value) => () => { reads[name] += 1; return reads[name] === 1 ? value : null; };
+    const client = {};
+    const get = function get(p) { reads.receiver.push(this === client); return held.get(p); };
+    Object.defineProperty(client, 'get', { get: once('get', get), enumerable: true });
+    Object.defineProperty(client, 'getAbsolute', { get: once('getAbsolute', held.getAbsolute), enumerable: true });
+    Object.defineProperty(client, 'apiUrl', { get: once('apiUrl', held.apiUrl), enumerable: true });
+    sdk.dataverse = client;
+    return reads;
+  });
+  out.onceThenNull = { ...(await run(flaky.sdk, ['opportunity', 'quote'])), log: flaky.sdk.log, reads: flaky.reads };
+
+  const onlyGet = withClient((held, sdk) => { sdk.dataverse = { get: held.get }; });
+  out.onlyGet = { ...(await run(onlyGet.sdk, ['quote'])), log: onlyGet.sdk.log };
+
+  for (const [name, client] of [['noGet', () => ({})], ['getNotCallable', (held) => ({ get: 'read', getAbsolute: held.getAbsolute })]]) {
+    for (const tables of [['opportunity'], []]) {
+      const world = withClient((held, sdk) => { sdk.dataverse = client(held); });
+      out[`${name}${tables.length ? 'OneTable' : 'NoTable'}`] = { ...(await run(world.sdk, tables)), log: world.sdk.log };
+    }
+  }
+  return out;
+}
+
+module.exports = { lookupMetadataAnswers, clientPortAnswers, memorySdk, OPPORTUNITY };

@@ -78,3 +78,28 @@ test('lookup discovery reads its ports once', async () => {
   assert.deepEqual(await readLookupMetadata(flaky, ['opportunity', 'quote']), expected);
   assert.deepEqual(inner.log.map((line) => line.replace(/ this=\w+$/, '')), stable.log.map((line) => line.replace(/ this=\w+$/, '')));
 });
+// The `dataverse` client is a port too: its `get` is required and refused by name (PORT_MISSING, `dataverse.get`) before any table is
+// read, and `get` with the optional `getAbsolute` (a paged answer's next link) and `apiUrl` is read once, then used for every table and
+// page, called with the client as `this`. A client with `get` alone reads as before. The same answers on Node and in a bare-V8 realm.
+test('lookup discovery takes the client\'s methods once and refuses a client without get before anything is read', async () => {
+  const { clientPortAnswers } = require('../../engine/tests/helpers/lookup-metadata-vectors.js');
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const node = JSON.parse(JSON.stringify(await clientPortAnswers(require('../../engine/read/lookup-metadata.js'))));
+  for (const name of ['noGetOneTable', 'noGetNoTable', 'getNotCallableOneTable', 'getNotCallableNoTable']) {
+    assert.deepEqual({ threw: node[name].threw, code: node[name].code, ports: node[name].ports, log: node[name].log },
+      { threw: 'TypeError', code: 'PORT_MISSING', ports: ['dataverse.get'], log: [] }, name);
+  }
+  assert.ok(node.stable.value && node.stable.log.some((line) => line.startsWith('GET absolute ')), 'the stable read pages');
+  assert.deepEqual(node.onceThenNull.value, node.stable.value);
+  assert.deepEqual(node.onceThenNull.log, node.stable.log);
+  assert.deepEqual(node.onceThenNull.reads, { get: 1, getAbsolute: 1, apiUrl: 1, receiver: [true, true] });
+  assert.deepEqual(node.onlyGet.value.tables, [node.stable.value.tables[1]]);
+  const hosted = createHostedRealm({
+    entries: { lookup: 'read/lookup-metadata.js' },
+    helpers: { vectors: 'lookup-metadata-vectors.js', hosted: 'lookup-metadata-hosted.js' },
+  });
+  const copy = createRealmCopy({ realm: hosted.realm });
+  assert.deepEqual(JSON.parse(JSON.stringify(await copy.toHost(hosted.helpers.hosted.hostedClientPorts)())), node);
+  assert.deepEqual(hosted.trespass(), []);
+});
