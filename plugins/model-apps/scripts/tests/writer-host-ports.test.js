@@ -12,6 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { takeWriterPorts } = require('../../engine/ports/writer.js');
+const { takeStoreMembers } = require('../../engine/ports/managed-bindings-store.js');
 const { PAGE_VIEWS_CASES } = require('./helpers/page-views-contract.js');
 const { SCRATCH_CASES } = require('./helpers/transport-ports-contract.js');
 const { registerMakerSdkConformance } = require('../../engine/tests/port-conformance/maker-sdk.js');
@@ -244,7 +245,8 @@ test('both compositions hand every new member taken, and the Node set\'s members
     const taken = takeWriterPorts(name, ports);
     for (const member of [ports.pageViews, ports.makerSdk, ports.scratch, ports.stores.viewContinuations, ports.stores.managedBindings, ports.stores.refusedViewCreates]) assert.ok(Object.isFrozen(member), name);
     assert.equal(typeof taken.makerSdk.load, 'function');
-    assert.equal(typeof taken.stores.managedBindings.withLease, 'function');
+    // The binding store is taken whole where the build uses it (engine/ports/managed-bindings-store.js takeStoreMembers).
+    assert.equal(typeof takeStoreMembers(name, taken.stores.managedBindings).withLease, 'function');
     assert.equal(typeof taken.stores.refusedViewCreates.underLease, 'function');
   }
 });

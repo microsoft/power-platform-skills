@@ -41,7 +41,103 @@
 // scripts/tests/helpers/memory-writer-host-stores.js. Conformance: engine/tests/port-conformance/managed-bindings.js (one table, run on
 // both).
 
+const { takePorts, PORT_MISSING } = require('../support/required-ports.js');
+
 const MANAGED_BINDINGS_STORE_METHODS = Object.freeze(['workspaceRoot', 'fingerprint', 'join', 'inspect', 'readText', 'writeAtomic', 'withLease',
   'epochHold', 'sha256Hex', 'uuid', 'clock', 'parseUrl', 'redact']);
 
-module.exports = { MANAGED_BINDINGS_STORE_METHODS };
+// WHEN THE STORE IS CHECKED. A writer is handed this store with its other ports, and a store that is not there at all is refused with
+// them, at once (every member named). Its MEMBERS are checked only where the build will use the store — an apply that opens it
+// (engine/build/writer/entry.js, before any request; engine/build/writer/binding-groups.js, at the first opener that reads it): a dry
+// run, or an apply whose target keeps no store, never calls one, and a host whose store is shaped otherwise (or lacks a member) builds
+// there as it built before the store had these members.
+const STORE = 'stores.managedBindings';
+const read = (get) => {
+  try {
+    return get();
+  } catch {
+    return undefined;
+  }
+};
+const present = (store) => store !== null && (typeof store === 'object' || typeof store === 'function');
+// What takePorts is shown in place of a store that is there: its members are not read here.
+// A store that is there is answered as a holder of its members, taken at the first ask and kept (or their refusal kept): an entry that takes
+// its ports once and hands that take to every attempt (engine/build/entry-pair.js) so reads each member once for all of them.
+const STAND_IN = Object.freeze(Object.fromEntries(MANAGED_BINDINGS_STORE_METHODS.map((m) => [m, () => undefined])));
+
+/**
+ * takePorts (engine/support/required-ports.js) of a spec that names this store ('stores.managedBindings'), checking only that the store
+ * is there: every other port is taken as takePorts takes it (each read once, in the order of `spec`, a throw counting as absent), the
+ * group `stores` read once; the store itself is read once and answered as a holder of its members (unread until takeStoreMembers asks). A store that is not there
+ * (or is not an object) is refused PORT_MISSING with every member named, in the order of `spec`, with whatever else is missing.
+ * @param {string} where - the entry that takes them, for the message
+ * @param {object} ports - the ports as the host composed them
+ * @param {Record<string, string[]|null>} spec - a takePorts spec naming STORE
+ * @returns {Readonly<object>} what takePorts answers, with `stores.managedBindings` the store's holder (a holder handed again kept as it is)
+ */
+function takePortsWithStore(where, ports, spec) {
+  if (ports === null || (typeof ports !== 'object' && typeof ports !== 'function')) return takePorts(where, ports, spec);
+  const keys = Object.keys(spec).filter((name) => name.startsWith('stores.')).map((name) => name.slice('stores.'.length));
+  let store;
+  const through = Object.create(null);
+  for (const head of new Set(Object.keys(spec).map((name) => name.split('.')[0]))) {
+    Object.defineProperty(through, head, {
+      enumerable: true,
+      get: head !== 'stores' ? () => ports[head] : () => {
+        const group = ports.stores;
+        if (!present(group)) return group;
+        const stores = Object.create(null);
+        for (const key of keys) {
+          Object.defineProperty(stores, key, {
+            enumerable: true,
+            get: key !== 'managedBindings' ? () => group[key] : () => {
+              store = read(() => group.managedBindings);
+              return present(store) ? STAND_IN : store;
+            },
+          });
+        }
+        return stores;
+      },
+    });
+  }
+  const taken = takePorts(where, through, spec);
+  return Object.freeze({ ...taken, stores: Object.freeze({ ...taken.stores, managedBindings: !present(store) || isHolder(store) ? store : holderOf(store) }) });
+}
+
+// The holder's one key: a Symbol, so no store a host hands can be mistaken for a holder.
+const HELD = Symbol('the managed binding store, its members taken at the first ask');
+const isHolder = (store) => present(store) && typeof read(() => store[HELD]) === 'function';
+const membersOf = (where, store) => takePorts(where, { stores: { managedBindings: store } }, { [STORE]: MANAGED_BINDINGS_STORE_METHODS }).stores.managedBindings;
+
+function holderOf(store) {
+  let members;
+  let missing;
+  const take = (where) => {
+    if (members === undefined && missing === undefined) {
+      try {
+        members = membersOf(where, store);
+      } catch (error) {
+        if (!error || error.code !== PORT_MISSING) throw error;
+        missing = error.ports;
+      }
+    }
+    if (missing !== undefined) {
+      throw Object.assign(new TypeError(`${where}: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: missing });
+    }
+    return members;
+  };
+  return Object.freeze({ [HELD]: take });
+}
+
+/**
+ * The store's members, each read once and bound to the store (takePorts), or PORT_MISSING naming each one it lacks
+ * ('stores.managedBindings.inspect'). Calls nothing. Of a store takePortsWithStore answered, what its first ask took (or refused).
+ * @param {string} where - the entry that takes them, for the message
+ * @param {object} store - the store as handed
+ * @returns {Readonly<object>} its 13 members
+ */
+function takeStoreMembers(where, store) {
+  return isHolder(store) ? store[HELD](where) : membersOf(where, store);
+}
+
+module.exports = { MANAGED_BINDINGS_STORE_METHODS, takePortsWithStore, takeStoreMembers };

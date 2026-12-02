@@ -4,6 +4,7 @@
 
 // The build lease an apply holds is the lease port's (engine/ports/leases.js; on the local route lib/app-operation-lease.js).
 const { takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults } = require('../../ports/writer.js');
+const { takeStoreMembers } = require('../../ports/managed-bindings-store.js');
 const { PHASES } = require('../../support/stages.js');
 const { commandStateSpecHalt } = require('../../features/commands/command-state-run.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
@@ -107,6 +108,16 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
     viewRecovery: () => Boolean(opts.apply) && reachesViews(may) && declares(() => managesTables(mayStore(), (opts.provisionSdk || opts.sdk).dataverse)),
   };
   refuseUnhandedDefaults('runSdkBuild', defaults, (name) => willCall[name]());
+  // The managed binding store's members (engine/ports/managed-bindings-store.js), taken here once for every attempt of this entry (the
+  // port's holder keeps them, or their refusal). A store that lacks one is refused here, typed (PORT_MISSING) and before the lease and
+  // any request, only for an apply that opens its own store (the opener's rule, mayStore, as the defaults' check asks it); every other
+  // build never calls a member, and runs as it did before the store had them — the openers refuse such a store, before they read
+  // anything, should one be opened after all. The command line's store has them all.
+  try {
+    takeStoreMembers('runSdkBuild', ports.stores.managedBindings);
+  } catch (error) {
+    if (opts.apply && !opts.bindingGroups && mayStore()) throw error;
+  }
   if (checked.size > 0) spec = view;
   // A host whose page readers say they have no parser (engine/ports/page-views.js `parser` false), with a page the pages phase cannot read
   // without one: refused here, typed as the phase refuses it (pages-parser-unavailable), before the lease and before any request — not

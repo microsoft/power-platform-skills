@@ -4,9 +4,10 @@
 // (engine/managed/managed-bindings.js createManagedBindings: its one opener, openManagedContext, and its read-only discovery,
 // discoverManagedStore) over the host's file store — the writer's `stores.managedBindings` port (engine/ports/managed-bindings-store.js;
 // on Node scripts/host/node/managed-bindings-store.js) — and whether a target can keep one is read through the host's `url` port.
-// Both are taken once, by createBindingGroupOpeners: a host that hands an incomplete set is refused (PORT_MISSING) before any opener
-// runs. The rules are made over the store at the first opener that reads it, so asking only whether a store would be opened
-// (opensStore) loads and makes nothing. lib/build-writer/binding-groups.js is the Node binding.
+// Both are taken once: the parser and the store itself by createBindingGroupOpeners, which refuses a host that hands neither
+// (PORT_MISSING) before any opener runs; the store's members (each read once) and the rules over them at the first opener that reads the
+// store, which refuses a store that lacks a member (PORT_MISSING) before it reads anything, outside its own failure handling. Asking only
+// whether a store would be opened (opensStore) loads, reads and makes nothing, so a store a build never opens is never asked for its members. lib/build-writer/binding-groups.js is the Node binding.
 
 const { RETRY } = require('../../transport/retry-policy.js');
 const { ROW_FAMILIES } = require('../../managed/binding-facts.js');
@@ -15,7 +16,7 @@ const { ROW_FAMILIES } = require('../../managed/binding-facts.js');
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { BuildHalt } = require('./common.js');
 const { takePorts } = require('../../support/required-ports.js');
-const { MANAGED_BINDINGS_STORE_METHODS } = require('../../ports/managed-bindings-store.js');
+const { MANAGED_BINDINGS_STORE_METHODS, takePortsWithStore, takeStoreMembers } = require('../../ports/managed-bindings-store.js');
 
 // The workspace the store is kept in: the one the caller names (the lease port answers a named workspace unchanged:
 // lib/app-operation-lease.js applyWorkspaceOf), else the lease port's answer (`ports`, engine/ports/writer.js) for the app folder. The
@@ -36,12 +37,10 @@ function storeWorkspaceOf({ workspaceDir, ports }, where) {
  * @returns {{ openBuildBindingGroups: Function, opensStore: Function, protectedConfigurationInPlay: Function }}
  */
 function createBindingGroupOpeners(host) {
-  const taken = takePorts('createBindingGroupOpeners', host, { 'stores.managedBindings': MANAGED_BINDINGS_STORE_METHODS, url: ['parse'] });
+  const taken = takePortsWithStore('createBindingGroupOpeners', host, { 'stores.managedBindings': MANAGED_BINDINGS_STORE_METHODS, url: ['parse'] });
   const { parse } = taken.url;
   let rules = null;
-  const rulesOf = () => (rules = rules || require('../../managed/managed-bindings.js').createManagedBindings(taken.stores.managedBindings));
-  const openManagedContext = (args) => rulesOf().openManagedContext(args);
-  const discoverManagedStore = (args) => rulesOf().discoverManagedStore(args);
+  const rulesOf = () => (rules = rules || require('../../managed/managed-bindings.js').createManagedBindings(takeStoreMembers('createBindingGroupOpeners', taken.stores.managedBindings)));
 
   // A target a store can be kept for: an https origin with no credentials in it (as engine/managed/managed-bindings.js isStoreEnvironment reads it
   // with the WHATWG URL; the url port is that parse, null where it fails).
@@ -79,6 +78,7 @@ function createBindingGroupOpeners(host) {
     const sol = storeSolution(spec, apply, env);
     if (!sol) return null;
     const storeWorkspace = storeWorkspaceOf({ workspaceDir, ports }, 'openBuildBindingGroups');
+    const { openManagedContext } = rulesOf();
     try {
       return openManagedContext({ workspaceDir: storeWorkspace(appDir), environment: env, appUniqueName: appUniqueName(spec), solutionUniqueName: sol.uniqueName, barrier: barrier || null });
     } catch (err) {
@@ -101,6 +101,7 @@ function createBindingGroupOpeners(host) {
     const sol = spec.solution;
     if (!spec.app || !sol || !sol.uniqueName || !isStoreEnvironment(env)) return false;
     const storeWorkspace = storeWorkspaceOf({ workspaceDir, ports }, 'protectedConfigurationInPlay');
+    const { discoverManagedStore } = rulesOf();
     try {
       const found = discoverManagedStore({ workspaceDir: storeWorkspace(appDir), environment: env, appUniqueName: appUniqueName(spec), solutionUniqueName: sol.uniqueName });
       return !found.absent && found.loaded.units().some((u) => ROW_FAMILIES.includes(u.family));

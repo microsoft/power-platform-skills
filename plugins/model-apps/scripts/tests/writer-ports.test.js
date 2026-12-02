@@ -11,6 +11,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { WRITER_PORTS, takeWriterPorts, takeWriterInvocation } = require('../../engine/ports/writer.js');
+const { takeStoreMembers } = require('../../engine/ports/managed-bindings-store.js');
 const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
 const { registerLeasesConformance } = require('../../engine/tests/port-conformance/leases.js');
 const { registerClockConformance } = require('../../engine/tests/port-conformance/clock.js');
@@ -130,13 +131,17 @@ test('files.readText is in the contract, both compositions hand it, and the Node
 
 // What the writer keeps is what it read once (engine/support/required-ports.js takePorts): a host's port set backed by getters, or one
 // that changes after it is read, would otherwise pass the check and then fail after the build sent something, or in a cleanup.
-function assertTakenOnce(takeWriter, takeInvocation, given) {
+// The managed binding store is kept as it was handed, its members unread, until the build uses it (engine/ports/managed-bindings-store.js):
+// they are taken then, once, from what the writer kept (takeStoreMembers), and each is still read once in all.
+function assertTakenOnce(takeWriter, takeInvocation, given, takeStore) {
   const { ports, reads } = flippingPorts(given);
   const taken = takeWriter('once', ports);
+  assert.equal(reads.has('stores.managedBindings.inspect'), false, 'the store\'s members are not read by the take');
+  const store = takeStore('once', taken.stores.managedBindings);
   assert.deepEqual(readAgain(reads), [], 'every member, store and method is read once');
   for (const [name, methods] of Object.entries(WRITER_PORTS)) {
     const [head, tail] = name.split('.');
-    const port = tail === undefined ? taken[head] : taken[head][tail];
+    const port = name === 'stores.managedBindings' ? store : tail === undefined ? taken[head] : taken[head][tail];
     assert.ok(Object.isFrozen(port), name);
     for (const method of methods) assert.equal(typeof port[method], 'function', `${name}.${method}`);
   }
@@ -157,15 +162,15 @@ function assertTakenOnce(takeWriter, takeInvocation, given) {
 test('the writer\'s ports and latches are taken once, and taking the default-view holds store loads nothing', () => {
   const holdsLoaded = () => Object.keys(require.cache).some((file) => /[\\/]lib[\\/]default-view-holds\.js$/.test(file));
   assert.equal(holdsLoaded(), false);
-  assertTakenOnce(takeWriterPorts, takeWriterInvocation, nodeWriterPorts());
-  assertTakenOnce(takeWriterPorts, takeWriterInvocation, createMemoryWriterPorts().ports);
+  assertTakenOnce(takeWriterPorts, takeWriterInvocation, nodeWriterPorts(), takeStoreMembers);
+  assertTakenOnce(takeWriterPorts, takeWriterInvocation, createMemoryWriterPorts().ports, takeStoreMembers);
   assert.equal(holdsLoaded(), false, 'the gated module is loaded only when a hold is asked for');
 });
 
 test('in a bare V8 context too, the writer\'s ports and latches are taken once', () => {
   const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
-  const { exports } = loadBare({ writer: 'ports/writer.js' });
-  assertTakenOnce(exports.writer.takeWriterPorts, exports.writer.takeWriterInvocation, createMemoryWriterPorts().ports);
+  const { exports } = loadBare({ writer: 'ports/writer.js', store: 'ports/managed-bindings-store.js' });
+  assertTakenOnce(exports.writer.takeWriterPorts, exports.writer.takeWriterInvocation, createMemoryWriterPorts().ports, exports.store.takeStoreMembers);
 });
 
 // The binding-group openers (scripts/lib/build-writer/binding-groups.js) ask the lease port for the workspace when the caller names

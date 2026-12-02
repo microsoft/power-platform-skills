@@ -71,7 +71,7 @@
 const { takePorts, PORT_MISSING } = require('../support/required-ports.js');
 const { LEASE_METHODS } = require('./leases.js');
 const { PAGE_VIEWS_METHODS } = require('./page-views.js');
-const { MANAGED_BINDINGS_STORE_METHODS } = require('./managed-bindings-store.js');
+const { MANAGED_BINDINGS_STORE_METHODS, takePortsWithStore } = require('./managed-bindings-store.js');
 
 const WRITER_PORTS = Object.freeze({
   clock: Object.freeze(['now', 'sleep']),
@@ -127,7 +127,8 @@ function takeWriterPorts(where, ports) {
       enumerable: true,
     });
   }
-  const taken = takePorts(where, through, WRITER_PORTS);
+  // The managed binding store is taken whole only where the build uses it (engine/ports/managed-bindings-store.js takePortsWithStore).
+  const taken = takePortsWithStore(where, through, WRITER_PORTS);
   let parser;
   try {
     parser = readers.parser;
