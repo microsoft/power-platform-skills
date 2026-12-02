@@ -20,3 +20,25 @@ const nodeVectors = () => finalOutcomeVetoVectors({
 test('under Node the veto decides every row as the golden recorded', async () => {
   assert.equal(text(await nodeVectors()), readGoldenText(GOLDEN));
 });
+
+test('the library path binds the engine\'s veto: the same function', () => {
+  assert.equal(require('../lib/final-outcome-veto.js').vetoFinalPushes, require('../../engine/managed/final-outcome-veto.js').vetoFinalPushes);
+});
+
+test('in a hosted realm the veto decides every row as under Node, and reaches for nothing the hosting worker lacks', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const hosted = createHostedRealm({
+    entries: { veto: 'managed/final-outcome-veto.js', compat: 'compat/push-result.js', facts: 'support/push-facts.js' },
+    helpers: { provisionVectors: 'entity-provision-vectors.js', vectors: 'final-outcome-veto-vectors.js' },
+  });
+  const copy = createRealmCopy({ realm: hosted.realm });
+  const run = copy.toHost(hosted.helpers.vectors.finalOutcomeVetoVectors);
+  const inRealm = await run({
+    vetoFinalPushes: copy.toHost(hosted.engine.veto.vetoFinalPushes),
+    markGuardedDeletes: copy.toHost(hosted.engine.compat.markGuardedDeletes),
+    finalOutcomesOf: copy.toHost(hosted.engine.facts.finalOutcomesOf),
+  });
+  assert.equal(text(inRealm), readGoldenText(GOLDEN));
+  assert.deepEqual(hosted.trespass(), [], 'the veto reached for nothing the hosting worker lacks');
+});
