@@ -7524,7 +7524,7 @@ in `docs/architecture/guardrails.md`, "Folding the writer into the engine"; how 
 
 Line 1 of every test file names what it covers: `'use strict'; // @test area=<area> layer=<layer> kind=<kind>`.
 `scripts/tests/test-stamps.test.js` fails on a new file without one, or with a label outside these lists
-(`scripts/lib/test-stamp.js` holds them and the one parser, which the runner's selection below reads too); older files sit on the shrink-only
+(`scripts/tests/helpers/test-stamp.js` holds them and the one parser, which the runner's selection below reads too); older files sit on the shrink-only
 `scripts/tests/architecture-baselines/unstamped-tests.json` until they are stamped. That list may name only files on
 the frozen `unstamped-tests-origin.json` (its digest is pinned in the helper), so swapping a stamped older file for a
 new unstamped one fails even though the count stays the same. The stamps are mapped in
@@ -7553,7 +7553,7 @@ node scripts/run-tests.js --kind pin --shard=1/2                  # --shard deal
 node scripts/run-tests.js --area teardown --list                  # print the files it would run (stdout), run nothing
 ```
 
-The run (`scripts/lib/test-select.js`) prints how many stamped files it selected and how many unstamped files it did not
+The run (`scripts/tests/helpers/test-select.js`) prints how many stamped files it selected and how many unstamped files it did not
 consider: an unstamped (or wrongly stamped) file is never selected, so an area's selection misses its older tests. It refuses
 an unknown label (listing the valid ones), a selection that matches nothing, `--with-sdk`, and a stray word (`--area build
 gates` — the labels of one option are a comma list), each with exit code 2, and

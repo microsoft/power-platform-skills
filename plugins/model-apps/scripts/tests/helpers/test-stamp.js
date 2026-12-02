@@ -1,8 +1,8 @@
 'use strict';
 // The stamp on line 1 of a test file (AGENTS.md "Test stamps"): the labels it may carry and the one parser that reads it. Two readers need it:
-// the stamp guard and the test map (tests/helpers/test-stamps.js), and the runner's selection of the files to run by stamp (lib/test-select.js,
-// scripts/run-tests.js). It lives here rather than in the helper because the helper finds the test files through run-tests.js: the runner
-// requiring the helper back would be a require cycle, in which one of the two sees the other's exports still empty. It is pure (the caller
+// the stamp guard and the test map (test-stamps.js, beside this file), and the runner's selection of the files to run by stamp (test-select.js,
+// scripts/run-tests.js). It is a file of its own rather than part of test-stamps.js because that helper finds the test files through
+// run-tests.js: the runner requiring it back would be a require cycle, in which one of the two sees the other's exports still empty. It is pure (the caller
 // reads the file and passes its text), so it reaches no I/O.
 
 const LABELS = Object.freeze({
