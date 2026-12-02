@@ -18,8 +18,8 @@
 
 // path.posix.normalize, as the engine's plain-JavaScript logical-name arithmetic answers it (the same answer for every name), so
 // this module needs nothing of Node's own.
-const { normalizePath } = require('../../engine/support/logical-path.js');
-const { pageTargetProblems } = require('../../engine/features/pages/page-file-rules.js');
+const { normalizePath } = require('../../support/logical-path.js');
+const { pageTargetProblems } = require('./page-file-rules.js');
 
 // Per-page fields required by references/plan-schema.md -> `## Per-Page Specifications`.
 // Kept as a constant so the tests (and any future validator) assert against one list.

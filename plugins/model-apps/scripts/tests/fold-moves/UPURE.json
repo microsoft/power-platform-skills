@@ -3,6 +3,10 @@
     [
       "scripts/lib/lookup-metadata.js",
       "engine/read/lookup-metadata.js"
+    ],
+    [
+      "scripts/lib/page-plan.js",
+      "engine/features/pages/page-plan.js"
     ]
   ]
 }

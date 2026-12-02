@@ -21,7 +21,7 @@ const path = require('node:path');
 const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./lib/dataverse-auth.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { migrateAppSpec } = require('./lib/app-spec.js');
-const { pageKey, pageFile } = require('./lib/page-plan.js');
+const { pageKey, pageFile } = require('../engine/features/pages/page-plan.js');
 const { navReferencedKeys, navMalformedRefs, navTargetParity, strayPageRefs, describePageRefLocations, pageRefAdvice, frontierNote, PAGEREF_RULE } = require('./lib/pageref-resolver.js');
 // The structural gate (empty, truncated, prose, elided) is shared with genpage-worker-output.js, so a
 // page one gate refuses the other refuses too. See lib/page-structure.js for each check and why.

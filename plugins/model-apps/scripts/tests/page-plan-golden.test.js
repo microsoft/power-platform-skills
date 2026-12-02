@@ -20,5 +20,5 @@ function assertRecorded(answers) {
 
 test('the page plan, its helpers and the lexical page-file rule answer and refuse exactly as recorded', () => {
   const { pageFileProblems } = require('../lib/page-file-targets.js');
-  assertRecorded(JSON.parse(JSON.stringify(pagePlanAnswers(require('../lib/page-plan.js'), pageFileProblems))));
+  assertRecorded(JSON.parse(JSON.stringify(pagePlanAnswers(require('../../engine/features/pages/page-plan.js'), pageFileProblems))));
 });
