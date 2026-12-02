@@ -37,23 +37,23 @@
 36 a1 GET /systemforms(<id>)?$select=formid #- o2
 34 a1 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <id>&$top=1 #- o2
 38 a1 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute #- o1
-38 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #- o2
-40 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task Quick Create' and type eq 7&$top=2 #- o2
-41 a1 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <id>&$top=1 #- o3
-37 a1 GET /systemforms?$select=formid,formxml&$filter=formid eq <id>&$top=1 #- o2
-42 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project Card' and type eq 6&$top=2 #- o2
 38 a1 GET /WhoAmI #- o1
+40 a1 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveFilteredForms(EntityLogicalName=@e,FormType=@t,User=@u)?@e='contoso_task'&@t=2&@u={'@odata.id':'systemusers(<id>)'} #- o1
+41 a1 GET /systemforms?$select=formid,name&$filter=objecttypecode eq 'contoso_task' and type eq 2&$top=250 #- o1
+37 a1 GET /systemforms?$select=formid,formxml&$filter=formid eq <id>&$top=1 #- o2
+42 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task Quick Create' and type eq 7&$top=2 #- o2
+38 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #- o2
 43 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml #- o2
 46 a1 GET /savedqueryvisualizations?$select=primaryentitytypecode&$filter=savedqueryvisualizationid eq <id>&$top=1 #- o1
-45 a1 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveFilteredForms(EntityLogicalName=@e,FormType=@t,User=@u)?@e='contoso_task'&@t=2&@u={'@odata.id':'systemusers(<id>)'} #- o1
+45 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project Card' and type eq 6&$top=2 #- o2
 39 a1 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute #- o1
-48 a1 GET /systemforms?$select=formid,name&$filter=objecttypecode eq 'contoso_task' and type eq 2&$top=250 #- o1
+48 a1 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <id>&$top=1 #- o4
 47 a1 GET /savedqueries?$select=returnedtypecode&$filter=savedqueryid eq <id>&$top=1 #- o1
 51 a1 GET /EntityDefinitions(LogicalName='appaction')?$select=EntitySetName #- o1
 52 a1 GET /appactions?$select=appactionid,buttonlabeltext&$filter=contextvalue eq 'contoso_project'&$top=1 #- o1
 53 a1 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_project.js'&$top=1 #- o1
 54 a1 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_projecticon.svg'&$top=1 #- o1
-44 a1 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <id>&$top=1 #- o4
+44 a1 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <id>&$top=1 #- o3
 50 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task' and type eq 2&$top=2 #- o2
 49 a1 GET /EntityDefinitions(LogicalName='contoso_project')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute #- o1
 56 a1 GET /EntityDefinitions(LogicalName='businessunit')?$select=EntitySetName #- o1
@@ -71,10 +71,10 @@
 66 a1 GET /EntityDefinitions(LogicalName='roleprivileges')?$select=EntitySetName #- o1
 70 a1 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=MetadataId #- o1
 71 a1 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq <id> #- o1
-73 a1 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq <id> #- o2
 73 a1 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,Privileges #- o1
 72 a1 GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId #- o1
-74 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,Privileges #- o1
-77 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,Privileges #- o1
-76 a1 GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId #- o1
-78 a1 GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,Privileges #- o1
+73 a1 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq <id> #- o2
+75 a1 GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId #- o1
+76 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,Privileges #- o1
+78 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,Privileges #- o1
+79 a1 GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,Privileges #- o1

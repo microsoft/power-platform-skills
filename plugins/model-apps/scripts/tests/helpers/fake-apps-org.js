@@ -251,6 +251,16 @@ function createFakeAppsOrg(options = {}) {
       const matching = state.apps.filter((app) => (unique === null || lc(app.uniquename) === unique) && (!ids.length || ids.includes(lc(app.appmoduleid))));
       return page(where, matching);
     }
+    // One sitemap by id, as Dataverse answers a single-row read: with the row's `@odata.etag`, which the SDK's app delete reads as the
+    // sitemap's row version and sends as the delete's `If-Match` (no row, or no etag, and it refuses to delete):
+    //   GET /sitemaps(<id>)?$select=sitemapid   ->   { "@odata.etag": "W/\"2001\"", "sitemapid": "<id>" }
+    // A row the fake created holds no token of its own, so it answers the table's read-by-id token (TOKENS).
+    const oneSitemap = new RegExp(`^/sitemaps\\((${GUID})\\)(\\?|$)`, 'i').exec(where);
+    if (oneSitemap) {
+      const row = state.sitemaps.find((sitemap) => lc(sitemap.sitemapid) === lc(oneSitemap[1]));
+      const etag = row && (row['@odata.etag'] || TOKENS.sitemaps[0]);
+      return row ? json(200, { '@odata.etag': etag, sitemapid: row.sitemapid }, { etag }) : null;
+    }
     if (/^\/sitemaps(\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\))?\?/.test(where)) {
       const unique = equalsText(filter, 'sitemapnameunique');
       const ids = equalsGuids(filter, 'sitemapid');

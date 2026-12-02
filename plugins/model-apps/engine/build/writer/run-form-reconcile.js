@@ -2,19 +2,19 @@
 // One attempt's run state, part 9: reconciling a form and a view, the default form, the main-form order and creating in place.
 // Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
-const { isMainForm, declaredMainForms, listedMainForms, ordersByHand, plannedMainFormSequence } = require('../../../engine/contract/form-order.js');
+const { isMainForm, declaredMainForms, listedMainForms, ordersByHand, plannedMainFormSequence } = require('../../contract/form-order.js');
 // From the engine half directly: lib/entity-provision.js re-exports both unchanged.
-const { runBestEffort, requireSuccessfulPush } = require('../../../engine/features/tables/entity-provision.js');
+const { runBestEffort, requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
-const { formFieldLogicals, findFieldCellPointer, findFieldCellLocation, declaredSectionByField } = require('../../../engine/features/forms/artifact-intent.js');
-const { odataLit } = require('../../../engine/contract/odata.js');
-const { hasUnsyncedEdits } = require('../../../engine/support/unsynced-edits.js');
+const { formFieldLogicals, findFieldCellPointer, findFieldCellLocation, declaredSectionByField } = require('../../features/forms/artifact-intent.js');
+const { odataLit } = require('../../contract/odata.js');
+const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
-const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
-const { normalizeFormId } = require('../../../engine/features/forms/form-lookup.js');
-const { viewReconcileEdits } = require('../../../engine/build/writer/view-defs.js');
-const { authorizedFormRemovalEntry } = require('../../../engine/build/writer/sitemap-fence.js');
+const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
+const { normalizeFormId } = require('../../features/forms/form-lookup.js');
+const { viewReconcileEdits } = require('./view-defs.js');
+const { authorizedFormRemovalEntry } = require('./sitemap-fence.js');
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.

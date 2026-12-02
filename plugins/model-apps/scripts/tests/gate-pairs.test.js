@@ -767,8 +767,13 @@ test('gate pairs, configuration: a scope of an attempt that is over — strength
   assert.ok(p.explicit.trace.includes('refused POST duplicaterules gate-scope-refused: a POST was not sent: its scope was opened in an attempt of the run that is over'));
 });
 
-// Shared metadata. The vendored SDK shares no metadata read in flight: two live configuration scopes creating rows of one
-// table through the one SDK each read the table's metadata under their own view — parity, and two reads offered.
+// Shared metadata. The vendored SDK caches a table's entity-set name per connection and shares a read of it in flight (since
+// SDK commit 4e3a1001250e): two live configuration scopes creating rows of one table through the one ambient SDK share ONE
+// read, while each explicit scope reads under its own view, its own connection — two reads. Witness, asserted exactly. Each
+// side settles one create ok and one as the world's first-send 503; which scope's create leaves first follows the read it
+// waited on (ambient: the shared read resumes them in order, a first; explicit: a's own read met the 503 and was re-sent, so
+// b's create leaves first). The shared read is harmless on the ambient route: it has no fence that refuses a closed scope's
+// re-send (the next test), so a scope never inherits a refusal from another.
 async function sharedMetadata(mode) {
   const client = G.world(mode);
   const go = S.deferred();
@@ -781,10 +786,17 @@ async function sharedMetadata(mode) {
   go.resolve();
   return { outcomes: await Promise.all([a, b]) };
 }
-test('gate pairs, real SDK, configuration: two live scopes reading one table\'s metadata — parity, each its own read', async () => {
+test('gate pairs, real SDK, configuration: two live scopes reading one table\'s metadata — witness (ambient: one shared read; explicit: each its own read)', async () => {
   const p = await G.pair(sharedMetadata, { sdk: 'real' });
-  assertParity(p, { outcomes: ['ok', 'status 503'] });
-  assert.equal(p.explicit.trace.filter((l) => l.startsWith('offer GET EntityDefinitions')).length, 2);
+  assert.deepEqual(p.lookups, [], 'the explicit side asked no ambient store');
+  assert.deepEqual(without(p.ambient), { outcomes: ['status 503', 'ok'] });
+  assert.deepEqual(without(p.explicit), { outcomes: ['ok', 'status 503'] });
+  const reads = (trace) => trace.filter((l) => l.startsWith('offer GET EntityDefinitions')).length;
+  assert.equal(reads(p.ambient.trace), 1, 'the ambient scopes share one metadata read');
+  assert.equal(reads(p.explicit.trace), 2, 'each explicit scope reads under its own view');
+  const posts = (trace) => handoffs(trace).filter((l) => l.startsWith('handoff POST ')).map((l) => /\\"schemaname\\":\\"(\w+)\\"/.exec(l)[1]);
+  assert.deepEqual(posts(p.ambient.trace), ['new_a', 'new_b']);
+  assert.deepEqual(posts(p.explicit.trace), ['new_b', 'new_a']);
 });
 
 // A producer that does share a metadata read in flight (a cache holding the read's promise) makes the read the first

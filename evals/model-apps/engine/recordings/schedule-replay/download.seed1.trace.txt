@@ -42,7 +42,7 @@ s20 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleid
 s21 GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName #-
   <- s21 200 #68d57a6db779
 s22 GET /savedqueries?$select=savedqueryid,returnedtypecode&$filter=savedqueryid eq ff3aa0ec-c83e-4a7f-8a6e-1918342e41ca or savedqueryid eq f7feffe8-eee3-4d98-b2dd-6cb79bed48f6 or savedqueryid eq 4022a791-dd56-442c-b108-bbbb40496416 or savedqueryid eq 94718b8d-6e39-4c0b-ae37-67142ddfd6b3 or savedqueryid eq 10273f97-96f8-45f4-8179-9b4d31bba5df or savedqueryid eq 30a2bbe1-65ac-48e7-b0c4-dd2bde1898f2 or savedqueryid eq c1ca35bc-6629-40e2-abbb-7b317fe9c8ea or savedqueryid eq 083d3500-7d14-451e-8a4b-e6bfd3a5f327 or savedqueryid eq 155b648c-308c-44cb-9b32-372b3e3ef1b7 #-
-  <- s22 200 #9845b45b8b4e
+  <- s22 200 #e4b6b47575ae
 s23 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 59 #-
   <- s23 200 #17a5dfbfa569
 s24 GET /EntityDefinitions(LogicalName='savedqueryvisualization')?$select=EntitySetName #-
@@ -50,11 +50,11 @@ s24 GET /EntityDefinitions(LogicalName='savedqueryvisualization')?$select=Entity
 s25 GET /savedqueryvisualizations?$select=savedqueryvisualizationid,primaryentitytypecode&$filter=savedqueryvisualizationid eq bf8299d2-dec1-48c8-bf1d-4f1ae6ac711c #-
   <- s25 200 #b90d81aa634c
 s26 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 60 #-
-  <- s26 200 #64dded057c55
+  <- s26 200 #17e9b5756126
 s27 GET /EntityDefinitions(LogicalName='systemform')?$select=EntitySetName #-
   <- s27 200 #6fc250d4e5fd
-s28 GET /systemforms?$select=formid,objecttypecode&$filter=formid eq 47e5f932-fcbc-4d9b-ba94-b977e4385e68 or formid eq 07d4efaa-7742-4731-afff-e8b2025ffc51 or formid eq f66cab58-b9f8-44a5-8d96-043d2288e912 or formid eq 5073a99d-31d7-4e3a-848a-e5740459e876 or formid eq 711bc0f1-dc4b-4181-aa5c-860b76ece78c or formid eq 09988666-e62e-40ed-9e0d-56ead302f042 #-
-  <- s28 200 #e6c1a7e12b74
+s28 GET /systemforms?$select=formid,objecttypecode&$filter=formid eq dd909da2-3b55-45ea-851e-3b4e38018248 or formid eq 47e5f932-fcbc-4d9b-ba94-b977e4385e68 or formid eq f66cab58-b9f8-44a5-8d96-043d2288e912 or formid eq 5073a99d-31d7-4e3a-848a-e5740459e876 or formid eq 711bc0f1-dc4b-4181-aa5c-860b76ece78c or formid eq 09988666-e62e-40ed-9e0d-56ead302f042 #-
+  <- s28 200 #bd0c0a37d9a3
 s29 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 62&$top=1 #-
   <- s29 200 #4af889e9f59f
 s30 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 #-
@@ -254,11 +254,11 @@ s124 GET /EntityDefinitions(LogicalName='appsetting')?$select=EntitySetName #-
 s125 GET /appsettings?$select=value,_settingdefinitionid_value&$filter=_parentappmoduleid_value eq bb7cadaa-4a1b-45ce-a8a4-f0c45e654339 and (_settingdefinitionid_value eq f3e51bed-189f-47f9-bdf2-e82e2efb563b or _settingdefinitionid_value eq ccab2a68-79d4-45b9-ae98-ed41dc4277a1)&$top=10 #-
   <- s125 200 #c19966fe141d
 s126 GET /savedqueries?$select=savedqueryid,name,returnedtypecode,description&$filter=savedqueryid eq ff3aa0ec-c83e-4a7f-8a6e-1918342e41ca or savedqueryid eq f7feffe8-eee3-4d98-b2dd-6cb79bed48f6 or savedqueryid eq 4022a791-dd56-442c-b108-bbbb40496416 or savedqueryid eq 94718b8d-6e39-4c0b-ae37-67142ddfd6b3 or savedqueryid eq 10273f97-96f8-45f4-8179-9b4d31bba5df or savedqueryid eq 30a2bbe1-65ac-48e7-b0c4-dd2bde1898f2 or savedqueryid eq c1ca35bc-6629-40e2-abbb-7b317fe9c8ea or savedqueryid eq 083d3500-7d14-451e-8a4b-e6bfd3a5f327 or savedqueryid eq 155b648c-308c-44cb-9b32-372b3e3ef1b7 #-
-  <- s126 200 #a15d5484284c
+  <- s126 200 #3e48617d3bc7
 s127 GET /savedqueryvisualizations?$select=savedqueryvisualizationid,name,primaryentitytypecode,description&$filter=savedqueryvisualizationid eq bf8299d2-dec1-48c8-bf1d-4f1ae6ac711c #-
   <- s127 200 #8ef110d3e6f4
-s128 GET /systemforms?$select=formid,name,objecttypecode,description,formxml&$filter=formid eq 47e5f932-fcbc-4d9b-ba94-b977e4385e68 or formid eq 07d4efaa-7742-4731-afff-e8b2025ffc51 or formid eq f66cab58-b9f8-44a5-8d96-043d2288e912 or formid eq 5073a99d-31d7-4e3a-848a-e5740459e876 or formid eq 711bc0f1-dc4b-4181-aa5c-860b76ece78c or formid eq 09988666-e62e-40ed-9e0d-56ead302f042 #-
-  <- s128 200 #c5427e7099d1
+s128 GET /systemforms?$select=formid,name,objecttypecode,description,formxml&$filter=formid eq dd909da2-3b55-45ea-851e-3b4e38018248 or formid eq 47e5f932-fcbc-4d9b-ba94-b977e4385e68 or formid eq f66cab58-b9f8-44a5-8d96-043d2288e912 or formid eq 5073a99d-31d7-4e3a-848a-e5740459e876 or formid eq 711bc0f1-dc4b-4181-aa5c-860b76ece78c or formid eq 09988666-e62e-40ed-9e0d-56ead302f042 #-
+  <- s128 200 #f3814d4d8736
 s129 GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 #-
   <- s129 200 #78b9393f9499
 s130 GET /solutioncomponents?$select=objectid,componenttype&$filter=_solutionid_value eq 8dfa7272-513f-4749-bfd1-7e5cc7eee433 and componenttype eq 29 #-
@@ -273,14 +273,14 @@ s134 GET /appactions?$select=appactionid,name,buttonlabeltext,contextvalue,type,
   <- s134 200 #e524ef83719c
 s135 GET /solutioncomponents?$select=objectid&$filter=_solutionid_value eq 8dfa7272-513f-4749-bfd1-7e5cc7eee433 and componenttype eq 70 #-
   <- s135 200 #c8b78defcc1b
-s136 GET /systemforms?$select=formid,name,type,objecttypecode&$filter=formid eq 47e5f932-fcbc-4d9b-ba94-b977e4385e68 or formid eq 07d4efaa-7742-4731-afff-e8b2025ffc51 or formid eq f66cab58-b9f8-44a5-8d96-043d2288e912 or formid eq 5073a99d-31d7-4e3a-848a-e5740459e876 or formid eq 711bc0f1-dc4b-4181-aa5c-860b76ece78c or formid eq 09988666-e62e-40ed-9e0d-56ead302f042 #-
-  <- s136 200 #14ed649f2757
+s136 GET /systemforms?$select=formid,name,type,objecttypecode&$filter=formid eq dd909da2-3b55-45ea-851e-3b4e38018248 or formid eq 47e5f932-fcbc-4d9b-ba94-b977e4385e68 or formid eq f66cab58-b9f8-44a5-8d96-043d2288e912 or formid eq 5073a99d-31d7-4e3a-848a-e5740459e876 or formid eq 711bc0f1-dc4b-4181-aa5c-860b76ece78c or formid eq 09988666-e62e-40ed-9e0d-56ead302f042 #-
+  <- s136 200 #70a3021f3353
 s137 GET /systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq 'contoso_project' and type eq 2 #-
-  <- s137 200 #a52706002c8b
+  <- s137 200 #f62951938e5b
 s138 GET /systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq 'contoso_tag' and type eq 2 #-
   <- s138 200 #fb941a3b0680
 s139 GET /systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq 'contoso_task' and type eq 2 #-
-  <- s139 200 #db1bf3f794f4
+  <- s139 200 #ea2b29332276
 stderr WARNING: 1 form(s) are restricted to specific security roles (contoso_project.Project). This download does not reconstruct forms[], so that restriction is NOT carried into the spec — rebuilding into a fresh environment would recreate them visible to EVERY role. Re-declare it with forms[].securityRoles before a cross-environment rebuild.
 stderr NOTE: this download does not reconstruct forms[], views[], charts[], commands[] — 5 forms, 9 views, 1 chart, 3 commands on 3 table(s) are absent from the rebuildable spec.
 stderr+   They are NOT lost: every one is listed under `descriptionInventory` in app-spec.json, and they remain on the deployed app.
@@ -298,8 +298,8 @@ file write download/.pages-replace.<pid>.306c2953.tmp/new/c3e9de34-2865-461c-885
 file write download/.pages-replace.<pid>.306c2953.tmp/new/c3e9de34-2865-461c-885a-0ebde28b3891/config.json #9019e70d50c4
 file write download/.pages-replace.<pid>.306c2953.tmp/new/c3e9de34-2865-461c-885a-0ebde28b3891/prompt.txt #7e430e9ceba3
 file rename download/.pages-replace.<pid>.306c2953.tmp/new -> download/pages
-file write download/app-spec.json #0d326a17cfcc
-file write download/.maker-workspace/last-applied.json #2e66d31e6a11
+file write download/app-spec.json #f0ef78737aed
+file write download/.maker-workspace/last-applied.json #7b8bbf04cee8
 file remove download/.download-publish.lock
 settled: returned
-end value #4ef2dc024a7c
+end value #fcced33b76b6

@@ -125,9 +125,14 @@ const MAX_CHAIN = 8;
 //   WORKSPACE_MANIFEST_NOT_RECORDED
 //                                the workspace's files changed after a write but its manifest update could not be confirmed: what the
 //                                workspace says was sent is not known, so the write is not sent again
+//   SCHEMA_WRITE_UNKNOWN / RECORD_WRITE_UNKNOWN / ARTIFACT_DELETE_UNKNOWN / CHANGE_SET_OUTCOME_UNKNOWN
+//                                a schema write, record write, remote delete or change set the SDK sent and whose answer does not prove
+//                                it applied ("whether it was applied is not known"; the SDK marks each `retryable: false`). Raised
+//                                where the older bundle resolved, or kept the answer's own error, so a run again would re-send it
 const OUTCOME_UNKNOWN_CODES = Object.freeze(new Set(['UPSERT_OUTCOME_UNKNOWN', 'APP_UPDATE_OUTCOME_UNKNOWN',
   'BPF_CREATE_ROLLBACK_OUTCOME_UNKNOWN', 'BPF_DEACTIVATE_OUTCOME_UNKNOWN', 'BPF_REACTIVATE_OUTCOME_UNKNOWN', 'ARTIFACT_CREATE_OUTCOME_UNKNOWN',
-  'PUSH_SAVED_NOT_RECORDED', 'WORKSPACE_MANIFEST_NOT_RECORDED']));
+  'PUSH_SAVED_NOT_RECORDED', 'WORKSPACE_MANIFEST_NOT_RECORDED',
+  'SCHEMA_WRITE_UNKNOWN', 'RECORD_WRITE_UNKNOWN', 'ARTIFACT_DELETE_UNKNOWN', 'CHANGE_SET_OUTCOME_UNKNOWN']));
 
 // An error the plugin words around a failure of the service: `status` is the HTTP status the service answered, `words` its own words about it (the only text the decision reads of this
 // error), `cause` the failure itself. What the message quotes of the maker's is the plugin's, and does not decide.
