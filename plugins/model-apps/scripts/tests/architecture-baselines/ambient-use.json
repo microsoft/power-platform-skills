@@ -37,7 +37,6 @@
     "fs": {
       "scripts/lib/app-operation-lease.js": 1,
       "scripts/lib/app-source-path.js": 1,
-      "scripts/lib/app-spec.js": 1,
       "scripts/lib/apply-snapshot-store.js": 1,
       "scripts/lib/configuration-create-guard.js": 1,
       "scripts/lib/dashboard-create-journal.js": 1,
@@ -53,6 +52,7 @@
       "scripts/lib/modelapps-hook-utils.js": 1,
       "scripts/lib/ordinary-view-continuation.js": 1,
       "scripts/lib/page-file-targets.js": 1,
+      "scripts/lib/plugin-version.js": 1,
       "scripts/lib/private-folder.js": 1,
       "scripts/lib/process-owner.js": 1,
       "scripts/lib/process-runner.js": 1,
