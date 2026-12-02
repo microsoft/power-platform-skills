@@ -21,7 +21,7 @@ const { formsPhase } = require('../../../engine/build/writer/forms.js');
 // the forms part loaded while it was a library module (lib/sdk-build.js, where the other settlement bindings are loaded, says why). When
 // this file moves to the engine, this line moves to lib/sdk-build.js.
 require('../form-layout-reconcile.js');
-const { businessRulesPhase } = require('./business-rules.js');
+const { businessRulesPhase } = require('../../../engine/build/writer/business-rules.js');
 const { businessProcessFlowsPhase } = require('./business-process-flows.js');
 const { commandsPhase } = require('../../../engine/build/writer/commands.js');
 const { dashboardsPhase } = require('./dashboards.js');

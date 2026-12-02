@@ -44,7 +44,7 @@ const { collectOwedPublishes, createTablePublication, publishTargets, reconciled
 const { openBuildBindingGroups, protectedConfigurationInPlay } = require('./build-writer/binding-groups.js');
 const { resolveRoleGrantTarget, roleGrantLabel } = require('../../engine/build/writer/security.js');
 const { annotateLivePlan, planFor, previewItemsForPlan, previewTargetOf } = require('../../engine/build/writer/plan.js');
-const { businessRuleDef } = require('./build-writer/business-rules.js');
+const { businessRuleDef } = require('../../engine/build/writer/business-rules.js');
 // Required for their place in the load order only: the library bindings of the managed settlements a feature part required at its top
 // while it was a library module, each just after the part that loaded it first (the forms part's in lib/build-writer/steps.js). A binding
 // makes its settlement over the process's one managed feature contract when it loads, so the command still makes each here, as the

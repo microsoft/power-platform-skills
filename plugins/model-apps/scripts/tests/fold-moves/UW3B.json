@@ -3,6 +3,10 @@
     [
       "scripts/lib/build-writer/forms.js",
       "engine/build/writer/forms.js"
+    ],
+    [
+      "scripts/lib/build-writer/business-rules.js",
+      "engine/build/writer/business-rules.js"
     ]
   ]
 }
