@@ -519,13 +519,11 @@ test('dashboards[].dashboardId must be a distinct GUID; a braced one is accepted
   }
 });
 
-// The command line hands its request over (host/engine-node-core.js handOver) so the spec it parsed is not held beside the engine's:
-// The command line lets go of the spec it parsed by emptying its OWN input object once the call has returned (lint-app-spec.js,
-// verify-model-app.js): the host takes the request at the call, so that changes nothing the engine reads. The host itself never
-// reads or deletes a key of an object its caller hands it — a request whose descriptors show one input and whose property reads
-// show another, or an input whose delete trap throws, is run exactly as the same request is run unmarked, and the second input is
-// neither read nor emptied. (The branch before this had the host empty a marked request's input: there the first was emptied and
-// the second turned the call into a synchronous throw.)
+// The command line hands its request over in a holder the host makes and opens at the call (host/engine-node-core.js heldRequest), so
+// the spec it parsed is not held beside the engine's. The host itself never reads or deletes a key of an object its caller hands it —
+// a request whose descriptors show one input and whose property reads show another, or an input whose delete trap throws, is run
+// exactly as the same request is run unmarked, and the second input is neither read nor emptied. (The branch before this had the host
+// empty a marked request's input: there the first was emptied and the second turned the call into a synchronous throw.)
 test('the command line lets go of its parsed spec after the call; the host never empties a caller\'s object', async () => {
   const host = require('../host/engine-node-core.js');
   const mark = typeof host.handOver === 'function' ? host.handOver : (request) => request;
@@ -551,13 +549,19 @@ test('the command line lets go of its parsed spec after the call; the host never
   assert.ok(running instanceof Promise);
   assert.deepStrictEqual(await running, plain);
 
-  // The command line's own hand-over: a holder the host made and opens at the call (heldSpec). It is linted as the spec it holds;
-  // once opened, or when it is a lookalike no host made, it is what it looks like, an empty object, as on the branch before.
-  const held = host.heldSpec(good());
-  assert.deepStrictEqual(await engine.run({ op: 'spec.lint', input: { spec: held, profile: 'structural' } }), plain);
+  // The command line's own hand-over: a holder the host made and opens at the call (heldRequest). It is linted as the request it
+  // holds; once opened, or when it is a lookalike no host made, or anywhere but the request itself, it is what it looks like, an
+  // empty object, as on the branch before.
+  const held = host.heldRequest(request());
+  assert.deepStrictEqual(await engine.run(held), plain);
+  const refused = await engine.run({});
+  assert.strictEqual(refused.ok, false);
+  assert.deepStrictEqual(await engine.run(held), refused);
+  assert.deepStrictEqual(await engine.run(Object.freeze(Object.create(null))), refused);
   const empty = await engine.run({ op: 'spec.lint', input: { spec: {}, profile: 'structural' } });
-  assert.deepStrictEqual(await engine.run({ op: 'spec.lint', input: { spec: held, profile: 'structural' } }), empty);
-  const lookalike = Object.freeze(Object.create(null));
-  assert.deepStrictEqual(await engine.run({ op: 'spec.lint', input: { spec: lookalike, profile: 'structural' } }), empty);
-  assert.deepStrictEqual(await engine.run({ op: 'spec.lint', input: { spec: host.heldSpec({}), profile: 'structural' } }), empty);
+  assert.deepStrictEqual(await engine.run({ op: 'spec.lint', input: { spec: host.heldRequest(good()), profile: 'structural' } }), empty);
+  // A request made in another realm (a command line evaluated in a vm context, as verify-model-app.test.js runs one) is not one the
+  // encoder walks: it is passed on as it is and copied by the engine. Held, it still reaches the engine whole, spec and all.
+  const foreign = require('node:vm').runInNewContext('({ op: "spec.lint", input: { spec: JSON.parse(text), profile: "structural" } })', { text: JSON.stringify(good()) });
+  assert.deepStrictEqual(await engine.run(host.heldRequest(foreign)), plain);
 });

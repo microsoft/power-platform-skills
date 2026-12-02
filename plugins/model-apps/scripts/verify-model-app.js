@@ -60,7 +60,7 @@ const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { enginePluginVersion, ownVersionWords } = lazyFunctions(() => require('./lib/app-spec.js'));
 const { readRelationshipsOf, findRelationshipHolder } = require('../engine/features/tables/relationship-metadata.js');
 const { odataLit } = require('../engine/contract/odata.js');
-const { createNodeVerifyEngine, ownVerifyCheck, rethrow } = require('./host/engine-node-core.js'); const { heldSpec } = require('./host/engine-node-core.js'); /* this command's check, handed to the host once as this entry is first evaluated; the host calls that binding, never the export (ownVerifyCheck) */ const ownCheck = ownVerifyCheck(module, verifyDeployment);
+const { createNodeVerifyEngine, ownVerifyCheck, rethrow } = require('./host/engine-node-core.js'); const { heldRequest } = require('./host/engine-node-core.js'); /* this command's check, handed to the host once as this entry is first evaluated; the host calls that binding, never the export (ownVerifyCheck) */ const ownCheck = ownVerifyCheck(module, verifyDeployment);
 const { makeGenpageSdk } = lazyFunctions(() => require('./lib/genpage-sdk.js'));
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
@@ -846,17 +846,17 @@ async function main() {
     makeWritesBlocking(process.stdout, process.stderr);
     process.stderr.write(`WARNING: ${message}\n`);
   };
-  const input = {
-    spec: heldSpec(readJsonArg('@' + specPath)), env, specPath, workspaceDir,
+  const request = heldRequest({ op: 'app.verify', input: {
+    spec: readJsonArg('@' + specPath), env, specPath, workspaceDir,
     ...(languageCode !== undefined ? { languageCode } : {}),
     ...(flags['inspect-components'] === true ? { inspectComponents: true } : {}),
-  };
+  } });
   // The engine judges a spec's `minimumPluginVersion` against the version it is handed: this plugin's own as the engine compares it, '0' when
   // the manifest cannot be read (lib/app-spec.js enginePluginVersion), and a refusal made with that stand-in is put back in this plugin's own
   // words (ownVersionWords) — so the command answers a spec as it did when it judged the spec itself.
-  // The spec is parsed into a holder the host opens at the call (host/engine-node-core.js heldSpec): no frame here holds it beside the engine's copy.
+  // The request is held in a holder the host opens at the call (host/engine-node-core.js heldRequest): no frame here holds the spec beside the engine's copy.
   const envelope = await createNodeVerifyEngine({ env: process.env, pluginVersion: enginePluginVersion() }, ownCheck)
-    .run({ op: 'app.verify', input }, { onWarning });
+    .run(request, { onWarning });
   const warnings = envelope.warnings;
   if (!envelope.ok && envelope.error.code === 'SPEC_INVALID') {
     emitResult(false, { ok: false, errors: ownVersionWords(envelope.error.details.errors), ...(warnings.length ? { warnings } : {}) }, RESULT_AS_ASCII);

@@ -129,27 +129,27 @@ const ENCODED_POSITIONS = Object.freeze([
 const POSITION_DEPTH = Math.max(...ENCODED_POSITIONS.map((p) => p.path.length));
 const KIND_AT = new Map(ENCODED_POSITIONS.map((p) => [JSON.stringify(p.path), p.kind]));
 
-// A spec this plugin's own command line hands over (lint-app-spec.js, verify-model-app.js): heldSpec(spec) keeps it in a holder this
-// module makes and alone opens, so no frame of the command's holds the spec it parsed, only the holder. Given as
-// the request's `input.spec`, the holder is opened while the request is encoded, at the call: its spec is encoded in its place and
-// the holder is emptied, so the parsed spec is let go of before the engine starts — it runs much of an operation within the call, and
-// a caller's frames, still on the stack there, would otherwise hold a second copy beside the engine's (~18 MiB at 220,000 sample rows).
-// A holder is recognised by identity only (no trap or getter runs): anywhere else, once opened, or made by anything but this module,
-// it is what it looks like, an empty object. Nothing of the caller's is read twice or changed: the encoder reads it once, as always.
-const HELD_SPECS = new WeakMap();
-function heldSpec(spec) {
+// A request this plugin's own command line hands over (lint-app-spec.js, verify-model-app.js): heldRequest(request) keeps it in a holder
+// this module makes and alone opens, so no frame of the command's holds the spec it parsed, only the holder. Handed to `run` as the
+// request itself, the holder is opened while the request is encoded, at the call: its request is encoded in its place and the holder
+// is emptied, so the parsed spec is let go of before the engine starts — it runs much of an operation within the call, and a caller's
+// frames, still on the stack there, would otherwise hold a second copy beside the engine's (~18 MiB at 220,000 sample rows). It is
+// opened at the root, which every encoding visits, so a request the encoder passes on as it is (one made in another realm, say) still
+// reaches the engine whole, to be copied as any such request is. A holder is recognised by identity only (no trap or getter runs):
+// anywhere else, once opened, or made by anything but this module, it is what it looks like, an empty object. Nothing of the caller's
+// is read twice or changed: the encoder reads it once, as always.
+const HELD_REQUESTS = new WeakMap();
+function heldRequest(request) {
   const holder = Object.freeze(Object.create(null));
-  HELD_SPECS.set(holder, { spec });
+  HELD_REQUESTS.set(holder, { request });
   return holder;
 }
-const HELD_AT = JSON.stringify(['input', 'spec']);
-function openHeldSpec(value, path) {
-  const slot = path && HELD_SPECS.get(value);
-  if (!slot || JSON.stringify(path) !== HELD_AT) return value;
-  HELD_SPECS.delete(value);
-  return slot.spec;
+function openHeldRequest(value, path) {
+  const slot = path && path.length === 0 && HELD_REQUESTS.get(value);
+  if (!slot) return value;
+  HELD_REQUESTS.delete(value);
+  return slot.request;
 }
-
 // The own entries of a plain object, as [key, value] pairs, or of a list, as its values by index ({ list: true }); or null when the
 // value is to be passed as it is. Every own property is read once, as a descriptor (no getter runs), in the order and with the
 // proxy traps Object.getOwnPropertyDescriptors uses: the own keys, then each key's descriptor.
@@ -227,7 +227,7 @@ function encode(request) {
   let owned = true;
   // The encoded form of `value` at `path` (null past the deepest position): a value now, or a copy whose frame is filled below.
   const enter = (value, path) => {
-    value = openHeldSpec(value, path);
+    value = openHeldRequest(value, path);
     if (typeof value === 'function') owned = false;
     if (value === null || typeof value !== 'object') return value;
     if (ancestors.has(value)) {
@@ -376,4 +376,4 @@ function rethrow(envelope) {
   throw failure;
 }
 
-module.exports = { createNodeEngine, createNodeVerifyEngine, ownVerifyCheck, encodeRequest, ENCODED_POSITIONS, heldSpec, rolloutFlags, rethrow, NODE_CAPABILITIES };
+module.exports = { createNodeEngine, createNodeVerifyEngine, ownVerifyCheck, encodeRequest, ENCODED_POSITIONS, heldRequest, rolloutFlags, rethrow, NODE_CAPABILITIES };

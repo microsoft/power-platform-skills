@@ -68,7 +68,7 @@ test('a plan: once its delegate runs, the engine holds no copy of the spec besid
 });
 
 // The lint of a large spec: the spec the command line parsed must not stay live beside the engine's copy while the operation runs. The
-// command parses it into a holder the host opens at the call (host/engine-node-core.js heldSpec; verify-model-app.js does the same):
+// command parses it into a request held in a holder the host opens at the call (host/engine-node-core.js heldRequest; verify too):
 // the engine runs much of an operation within the call, where the command's own frames are still on the stack. Measured in the real
 // command line, by a probe in its stock files port (helpers/memory-port-probe.js): the live heap after a full collection, there, for
 // a 220,000-row spec over a 32,000-row one, in copies of the spec (one more copy of each, measured there too). The branch before the
