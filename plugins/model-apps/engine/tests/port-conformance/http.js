@@ -17,9 +17,11 @@
 //                     'auth'      401 with WWW-Authenticate: Bearer;
 //                     'torn'      200 and its headers, then the connection breaks during the body;
 //                     'silent'    the request is received and never answered;
-//                     'trickle'   200, a body of 8 bytes arriving one byte every 40 ms (320 ms in all), each byte progress.
-//                                 A host whose fixture cannot make an answer arrive in pieces answers null for it, and the
-//                                 case says so rather than proving anything;
+//                     'trickle'   200, a body of TRICKLE.bytes bytes arriving one byte every TRICKLE.gapMs, each byte progress;
+//                     'paused'    the same, except that after TRICKLE.pauseAfter bytes nothing arrives for TRICKLE.pauseMs (three
+//                                 times TRICKLE.idleMs) before the rest does.
+//                                 A host whose fixture cannot make an answer arrive in pieces answers null for these two, and the
+//                                 cases say so rather than proving anything;
 //   refusedUrl      a URL on an origin the port does NOT allow-list for `audience`; refusedHits() counts what reached it;
 //   elapse(ms)      let `ms` pass on the port's clock (a manual clock steps; a real one waits);
 //   finish(expected) anything the host must check at the end. `expected` is what the case provoked ON PURPOSE, for a host that
@@ -36,6 +38,36 @@ const { checkHttp, checkHttpOutcome } = require('../../ports/http.js');
 const { createCancelController } = require('../../ports/cancel.js');
 
 const BIG_BODY = 4096;
+
+// The answers that arrive in pieces, in the numbers a fixture plays and the cases judge by. The idle bound is ten gaps: a reply
+// needs no pause of the case's process anywhere near idleMs, and the whole trickle (TRICKLE.bytes gaps) still outlasts it, or
+// the case would prove nothing.
+const TRICKLE = Object.freeze({ bytes: 12, gapMs: 40, idleMs: 400, pauseAfter: 3, pauseMs: 1_200 });
+
+// A port's idle bound on a real clock is a timer in the process that runs the case, and on a loaded machine that process can go
+// unscheduled for hundreds of milliseconds. When it runs again its timers run before its pending reads, so a pause longer than
+// the head-room (idleMs less the gap between bytes) fires the idle timer before the byte that arrived meanwhile is read: a
+// no-answer timeout the answer did not cause. A heartbeat measures the longest pause of this process's event loop during an
+// attempt. An attempt that fails and saw a pause of half the head-room or more proved nothing either way and is run again, at
+// most `tries` times; one that fails without such a pause fails the case. A port that bounded the attempt rather than the
+// inactivity is wrong on every unpaused attempt, so a retry hides no fault. (It sees the pauses of an in-process port only.)
+async function unlessPaused(headroomMs, attempt, tries = 6) {
+  for (let n = 1; ; n += 1) {
+    let last = performance.now();
+    let longest = 0;
+    const beat = setInterval(() => { const at = performance.now(); longest = Math.max(longest, at - last); last = at; }, 5);
+    try {
+      return await attempt(n);
+    } catch (error) {
+      longest = Math.max(longest, performance.now() - last);
+      if (longest < headroomMs / 2 || n === tries) {
+        throw new Error(`attempt ${n} of at most ${tries} failed; the longest pause of this process's event loop was ${Math.round(longest)} ms against ${headroomMs} ms of head-room`, { cause: error });
+      }
+    } finally {
+      clearInterval(beat);
+    }
+  }
+}
 
 function registerHttpConformance(label, makeFixture) {
   const call = (fixture, url, overrides = {}) => ({
@@ -132,8 +164,25 @@ function registerHttpConformance(label, makeFixture) {
   run('an honoured idleMs bounds inactivity, not the attempt: an answer whose bytes keep arriving inside it is a reply however long it takes', async (f) => {
     const served = f.serve('trickle');
     if (served === null) return; // this fixture cannot make an answer arrive in pieces
-    const outcome = shaped(await f.port.send(call(f, served.url, { idleMs: 150 })));
-    assert.deepEqual([outcome.kind, outcome.status, Buffer.from(outcome.body).toString('utf8')], ['reply', 200, 'x'.repeat(8)]);
+    await unlessPaused(TRICKLE.idleMs - TRICKLE.gapMs, async (attempt) => {
+      const started = f.now();
+      const outcome = shaped(await f.port.send(call(f, served.url, { idleMs: TRICKLE.idleMs })));
+      // The kind first: any other outcome has no body to read, and the message says what it was.
+      assert.equal(outcome.kind, 'reply', `the trickle ended as ${JSON.stringify(outcome)}`);
+      assert.deepEqual([outcome.status, Buffer.from(outcome.body).toString('utf8')], [200, 'x'.repeat(TRICKLE.bytes)]);
+      assert.ok(f.now() - started > TRICKLE.idleMs, 'the answer outlasted idleMs, or it proves nothing');
+      assert.equal(served.hits(), attempt);
+    });
+  });
+
+  run('an honoured idleMs ends an answer whose bytes stop for longer than it: no-answer timeout during the body; an ignored one waits for the rest', async (f) => {
+    // The control of the case above: the same answer with one gap of three times idleMs is an idle failure, so a reply there is
+    // not a port that ignores inactivity. A loaded machine cannot turn this one: a pause only makes the gap longer.
+    const served = f.serve('paused');
+    if (served === null) return; // this fixture cannot make an answer arrive in pieces
+    const outcome = shaped(await f.port.send(call(f, served.url, { idleMs: TRICKLE.idleMs })));
+    if (f.port.idleTimeout === true) assert.deepEqual([outcome.kind, outcome.cause, outcome.phase], ['no-answer', 'timeout', 'during-body'], JSON.stringify(outcome));
+    else assert.deepEqual([outcome.kind, outcome.status, Buffer.from(outcome.body).toString('utf8')], ['reply', 200, 'x'.repeat(TRICKLE.bytes)]);
     assert.equal(served.hits(), 1);
   });
 
@@ -225,4 +274,4 @@ function registerHttpConformance(label, makeFixture) {
   });
 }
 
-module.exports = { registerHttpConformance, BIG_BODY };
+module.exports = { registerHttpConformance, BIG_BODY, TRICKLE, unlessPaused };
