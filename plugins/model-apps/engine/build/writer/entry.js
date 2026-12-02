@@ -108,16 +108,14 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
     viewRecovery: () => Boolean(opts.apply) && reachesViews(may) && declares(() => managesTables(mayStore(), (opts.provisionSdk || opts.sdk).dataverse)),
   };
   refuseUnhandedDefaults('runSdkBuild', defaults, (name) => willCall[name]());
-  // The managed binding store's members (engine/ports/managed-bindings-store.js), taken here once for every attempt of this entry (the
-  // port's holder keeps them, or their refusal). A store that lacks one is refused here, typed (PORT_MISSING) and before the lease and
-  // any request, only for an apply that opens its own store (the opener's rule, mayStore, as the defaults' check asks it); every other
-  // build never calls a member, and runs as it did before the store had them — the openers refuse such a store, before they read
-  // anything, should one be opened after all. The command line's store has them all.
-  try {
-    takeStoreMembers('runSdkBuild', ports.stores.managedBindings);
-  } catch (error) {
-    if (opts.apply && !opts.bindingGroups && mayStore()) throw error;
-  }
+  // The managed binding store's members (engine/ports/managed-bindings-store.js), taken here — read, once, and kept for every later
+  // attempt of this entry by the port's holder, or their refusal kept — only by an apply that opens its own store (the opener's rule,
+  // mayStore, as the defaults' check asks it): a store that lacks one is refused typed (PORT_MISSING), before the lease and any request.
+  // Every other build reads none of them, as before the store had thirteen: a getter's side effect does not run, and nothing is kept
+  // from a build that did not use the store, so a dry run before an apply on the same sealed pair leaves that apply's take to the apply.
+  // The openers take the members themselves (before they read anything) should a store be opened after all. The command line's store
+  // has them all.
+  if (opts.apply && !opts.bindingGroups && mayStore()) takeStoreMembers('runSdkBuild', ports.stores.managedBindings);
   if (checked.size > 0) spec = view;
   // A host whose page readers say they have no parser (engine/ports/page-views.js `parser` false), with a page the pages phase cannot read
   // without one: refused here, typed as the phase refuses it (pages-parser-unavailable), before the lease and before any request — not

@@ -112,3 +112,82 @@ test('the openers take the store\'s members when one opens it, and refuse a shor
   assert.throws(() => openers.protectedConfigurationInPlay(spec, { apply: true, env, workspaceDir: makeTempDir('store-when-used') }), refused);
   assert.equal(reads.length, MANAGED_BINDINGS_STORE_METHODS.length, 'each member read once');
 });
+
+// What reading a member costs is not only what it answers: a getter can do work of its own, throw, or answer differently later. The
+// Node store's members behind getters that record each read (`reads`, with the build's phase) and do what a case asks of `inspect`.
+function getterStore(reads, inspect) {
+  const { managedBindingsPort } = require('../host/node/ports/managedBindings.js');
+  const real = managedBindingsPort();
+  const store = {};
+  for (const name of MANAGED_BINDINGS_STORE_METHODS) {
+    Object.defineProperty(store, name, { enumerable: true, get() { reads.push(name); return name === 'inspect' ? inspect(real) : real[name]; } });
+  }
+  return store;
+}
+
+test('a dry run reads none of the store\'s members: an inspect getter that writes a marker writes none, one that throws is not run', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const marker = path.join(makeTempDir('store-when-used'), 'inspect-was-read');
+  const getters = {
+    'writes a marker': () => { fs.writeFileSync(marker, 'read'); return () => null; },
+    throws: () => { throw new Error('the inspect getter was run'); },
+  };
+  for (const [label, inspect] of Object.entries(getters)) {
+    const reads = [];
+    const run = entries(getterStore(reads, inspect));
+    for (const route of ['ambient', 'sealed']) {
+      const plan = await run[route]({ sdk: {}, livePlan: false });
+      assert.ok(plan && typeof plan === 'object', `${label}, ${route}: the plan`);
+    }
+    assert.deepEqual(reads, [], `${label}: no member read`);
+  }
+  assert.equal(fs.existsSync(marker), false, 'no marker');
+});
+
+// One sealed pair, as a host keeps it for a dry run and then the apply: the dry run keeps nothing of the store for the apply, so an
+// inspect getter that answers null during the dry run and its function once the apply starts is taken by the apply, and the apply sends
+// what it sends over a store whose getters never changed. Over a Dataverse the whole build runs against (fake-app-build-org.js) and the
+// real maker SDK; the app shell only, unpublished.
+test('a dry run then an apply on the same sealed pair: the apply takes the store as if no dry run had come first, and sends the same', async () => {
+  const makerSdk = require('../lib/maker-sdk.js');
+  const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
+  const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
+  const shell = { ...spec, appShell: { areas: [{ label: 'Main', groups: [{ label: 'Main', subAreas: [{ entity: 'contoso_order' }] }] }] } };
+  async function sealedPair(reads, inspect) {
+    const portsOf = () => {
+      const ports = sdkBuild.nodeWriterPorts();
+      return Object.freeze({ ...ports, stores: Object.freeze({ ...ports.stores, managedBindings: getterStore(reads, inspect) }) });
+    };
+    const engine = entriesOver(body, { portsOf, defaults: sdkBuild.nodeWriterDefaults }).createEngineEntry();
+    const org = createFakeBuildOrg({ entities: { contoso_order: { attributes: { contoso_name: 'String' } } } });
+    const dir = makeTempDir('store-when-used');
+    const sdk = makerSdk.createMakerSdk({ workspaceStorage: makerSdk.createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient: org.httpClient, languageCode: 1033 });
+    const sealed = engine.seal(Object.freeze({ configuration }), { state: () => 'ready', sdk, provisionSdk: sdk, creates: leaseCreates, bound: { configurationView } });
+    const opts = { env: org.origin, workspaceDir: dir, appDir: dir, preResolvedLanguageCode: 1033, warn: () => {} };
+    return {
+      org,
+      dry: () => engine.run(shell, opts, sealed),
+      apply: () => engine.run(shell, { ...opts, apply: true, publish: false, phases: ['app-shell'] }, sealed),
+    };
+  }
+
+  let applying = false;
+  const reads = [];
+  const both = await sealedPair(reads, (real) => (applying ? real.inspect : null));
+  await both.dry();
+  const drySends = both.org.calls.length;
+  assert.ok(drySends > 0, 'the dry run read the environment');
+  assert.deepEqual(reads, [], 'the dry run read no member');
+  applying = true;
+  await both.apply();
+  const applySends = both.org.calls.length - drySends;
+  assert.deepEqual([...reads].sort(), [...MANAGED_BINDINGS_STORE_METHODS].sort(), 'the apply took every member, once');
+
+  // The control: the same dry run and apply over a store whose getters always answer their functions.
+  const steady = await sealedPair([], (real) => real.inspect);
+  await steady.dry();
+  assert.equal(steady.org.calls.length, drySends, 'the dry run sends the same');
+  await steady.apply();
+  assert.equal(applySends, steady.org.calls.length - drySends, 'the apply sends what it sends over a store that never changed');
+});
