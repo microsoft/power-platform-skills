@@ -159,7 +159,7 @@ function listTree(dir) {
   return found;
 }
 
-function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig, traceGc = true, setup = false }) {
+function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig, traceGc = true, setup = false, nodeFlags = [] }) {
   const peakFile = path.join(run, 'peak.txt');
   const tmp = path.join(run, 'tmp');
   const home = path.join(run, 'home');
@@ -174,7 +174,7 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
   });
   // MEMORY_BUDGET_NODE_FLAGS: extra Node flags for the measured child, space-separated, to look into a run (e.g. `--expose-gc
   // --require <a probe>` or `--heapsnapshot-near-heap-limit=1`). The setup runs never get them.
-  const extra = !setup && process.env.MEMORY_BUDGET_NODE_FLAGS ? process.env.MEMORY_BUDGET_NODE_FLAGS.split(' ').filter(Boolean) : [];
+  const extra = setup ? [] : [...nodeFlags, ...(process.env.MEMORY_BUDGET_NODE_FLAGS ? process.env.MEMORY_BUDGET_NODE_FLAGS.split(' ').filter(Boolean) : [])];
   const flags = [...(traceGc ? ['--trace-gc'] : []), ...(budget === 'D' ? [] : [`--max-old-space-size=${budget}`]), ...extra, '--require', PRELOAD];
   const started = Date.now();
   return new Promise((resolve) => {
@@ -190,9 +190,13 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
       let tracePeak = 0;
       // The most a full (mark-compact) collection left alive: the live set at that moment, without the garbage a peak includes.
       let retained = 0;
+      // Young-generation collections (a scavenge, or V8's minor mark-sweep where it is the default): with the young generation held to
+      // a fixed size (nodeFlags), their number grows with the bytes the run allocated — churn that a peak does not show.
+      let young = 0;
       const kept = [];
       for (const line of lines) {
         if (!TRACE_LINE.test(line)) { kept.push(line); continue; }
+        if (/Scavenge|Minor/.test(line)) young += 1;
         const m = TRACE_SIZES.exec(line);
         if (m) tracePeak = Math.max(tracePeak, Number(m[1]), Number(m[3]));
         if (m && /Mark-Compact/.test(line)) retained = Math.max(retained, Number(m[3]));
@@ -205,6 +209,7 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
         stderr: Buffer.concat(err).toString('utf8'),
         peakMiB: Math.round(Math.max(sampled, tracePeak) * 10) / 10,
         retainedMiB: retained,
+        youngCollections: young,
         seconds: Math.round((Date.now() - started) / 100) / 10,
       });
     });
@@ -212,10 +217,12 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
 }
 
 /**
- * One measured run. Returns { status, requests, foreign, stdout, stderr, peakMiB, seconds, leftovers: { temp, locks }, run }.
- * `keep` leaves the run folder (its path is in `run`); otherwise it is removed.
+ * One measured run. Returns { status, requests, foreign, stdout, stderr, peakMiB, retainedMiB, youngCollections, seconds,
+ * leftovers: { temp, locks }, run }. `retainedMiB` and `youngCollections` need `traceGc` (the default). `nodeFlags` are more Node
+ * flags for the measured run only (e.g. ['--max-semi-space-size=1', '--min-semi-space-size=1'] to make the young count a measure
+ * of the bytes allocated). `keep` leaves the run folder (its path is in `run`); otherwise it is removed.
  */
-async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root, keep = false, traceGc = true }) {
+async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root, keep = false, traceGc = true, nodeFlags = [] }) {
   const spec = COMMANDS[command];
   if (!spec) throw new Error(`memory-budget: unknown command ${command} (known: ${Object.keys(COMMANDS).join(', ')})`);
   const run = fs.mkdtempSync(path.join(root || os.tmpdir(), `mem-${command}-${input}-`));
@@ -243,7 +250,7 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
     }
     const before = new Set(listTree(path.join(run, 'tmp')));
     const sentBefore = service.received.count;
-    const result = await spawnRun({ ...common, script: spec.script, args: spec.args(run), budget, traceGc });
+    const result = await spawnRun({ ...common, script: spec.script, args: spec.args(run), budget, traceGc, nodeFlags });
     const temp = listTree(path.join(run, 'tmp')).filter((p) => !before.has(p) && path.dirname(p) === path.join(run, 'tmp'));
     const locks = listTree(run).filter((p) => p.endsWith('.lock') && !p.startsWith(path.join(run, 'home')));
     // The run's folder is random, so it is named <run> wherever it is printed: as it is, and inside a JSON string (where a Windows
