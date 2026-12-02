@@ -3,6 +3,14 @@
     [
       "scripts/lib/final-outcome-veto.js",
       "engine/managed/final-outcome-veto.js"
+    ],
+    [
+      "scripts/lib/build-writer/views.js",
+      "engine/build/writer/views.js"
+    ],
+    [
+      "scripts/lib/build-writer/call-inputs.js",
+      "engine/build/writer/call-inputs.js"
     ]
   ]
 }

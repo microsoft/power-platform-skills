@@ -9,7 +9,7 @@
 // handed, so the requests compared are the calls on those, in order and with their arguments; the HTTP those calls become is the
 // route oracle's (scripts/tests/record-route-oracle.js --check).
 //
-// Not in the slice: the views phase, which runs between them in a build (scripts/lib/build-writer/views.js, another batch's part, not in
+// Not in the slice: the views phase, which runs between them in a build (engine/build/writer/views.js, another batch's part, not in
 // the engine yet).
 const test = require('node:test');
 const assert = require('node:assert/strict');

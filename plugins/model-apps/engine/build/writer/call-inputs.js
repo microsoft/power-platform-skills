@@ -1,8 +1,8 @@
 'use strict';
 // What one call of the build is given, read once from its options. Moved from lib/sdk-build.js unchanged.
 
-const { PHASES } = require('../../../engine/support/stages.js');
-const { typedOutcomesOf } = require('../../../engine/contract/typed-outcomes.js');
+const { PHASES } = require('../../support/stages.js');
+const { typedOutcomesOf } = require('../../contract/typed-outcomes.js');
 
 // One call of runSdkBuild is one attempt: a caller that retries a halted build (build-model-app.js buildModelApp) calls it again
 // with a new options bag for each attempt. Nothing in this file outlives the call. What the attempts of one invocation share is
@@ -35,7 +35,7 @@ function createCallInputs(spec, opts, bound, barrier, ports) {
   // MSCRM.SolutionUniqueName header on createSolution and on savedquery/systemform/appmodule
   // creates); metadata + records keep the header-ful `sdk`. Reads (find*/fetch*) ignore the
   // header, so either client works for discovery. A typed SDK's pushes are read at one choke point: a final outcome vetoes the run (final-outcome-veto.js); its barrier first takes the workspace's default-view holds (ports.stores.defaultViewHolds).
-  const provision = ((given) => (typedOutcomesOf(given) ? require('../../../engine/managed/final-outcome-veto.js').vetoFinalPushes(given, barrier && ports.stores.defaultViewHolds.holdPersistedDefaultViews(barrier, { workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env })) : given))(opts.provisionSdk || sdk);
+  const provision = ((given) => (typedOutcomesOf(given) ? require('../../managed/final-outcome-veto.js').vetoFinalPushes(given, barrier && ports.stores.defaultViewHolds.holdPersistedDefaultViews(barrier, { workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env })) : given))(opts.provisionSdk || sdk);
   const phases = opts.phases || PHASES;
   const has = (p) => phases.includes(p);
   const concurrency = opts.concurrency || 4;
