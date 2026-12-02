@@ -185,3 +185,47 @@ test('the effect kit decodes a request body\'s bytes from any realm as text', as
   assert.equal(decodeText(new Uint8Array([104, 105])), 'hi');
   assert.equal(decodeText('{"a":1}'), '{"a":1}');
 });
+
+// A run host's transport screens its workflow writes with the gates of the run settlements' ONE kit (`effectGates`,
+// engine/transport/run-transport.js), so that kit answers as each transport's own kit answered: a text as it came, no body as no
+// text, bytes of any realm as their text and any other value refused (SUPPORT_NOT_BYTES), and a request's path by its pathname
+// alone, which is the same whatever origin a relative one is read against.
+test('the one effect kit answers as a run transport\'s own kit did: its text, its bytes, no body, any other value refused, and a path by its pathname', async (t) => {
+  const vm = require('node:vm');
+  const host = {};
+  const real = require('../../engine/context/workflow-effect-gate.js').createWorkflowEffectKit;
+  t.mock.method(require('../../engine/context/workflow-effect-gate.js'), 'createWorkflowEffectKit', (h) => { Object.assign(host, h); return real(h); });
+  const memory = createMemoryWriterPorts();
+  await madeOf(createRunSettlements(hostOf(memory)));
+  assert.equal(host.decodeText(null), '');
+  assert.equal(host.decodeText(undefined), '');
+  assert.equal(host.decodeText(''), '');
+  assert.equal(host.decodeText(vm.runInNewContext('new Uint8Array([104, 105])')), 'hi');
+  for (const odd of [{}, new ArrayBuffer(2), 7, true]) {
+    assert.throws(() => host.decodeText(odd), { code: 'SUPPORT_NOT_BYTES' }, Object.prototype.toString.call(odd));
+  }
+  for (const text of ['https://example.crm.dynamics.com/api/data/v9.2/workflows(1)?$select=name', '/api/data/v9.2/$batch', 'workflows', '//other.host/api/data/v9.2/workflows', 'http://[bad']) {
+    const facts = memory.ports.url.parse(text, 'https://example.crm.dynamics.com');
+    assert.equal(host.pathnameOf(text), facts ? facts.pathname : null, text);
+  }
+});
+
+test('a run host\'s effect gates make its one kit and effect context at their first gate, and the settlements made after share them', async (t) => {
+  const counts = { createWorkflowEffectKit: 0, createWorkflowEffectContext: 0 };
+  for (const [file, factory] of [['context/workflow-effect-gate.js', 'createWorkflowEffectKit'], ['managed/workflow-effect-context.js', 'createWorkflowEffectContext']]) {
+    const real = require(path.join(ENGINE, file))[factory];
+    t.mock.method(require(path.join(ENGINE, file)), factory, (...args) => { counts[factory] += 1; return real(...args); });
+  }
+  const s = createRunSettlements(hostOf(createMemoryWriterPorts()));
+  assert.ok(Object.isFrozen(s.effectGates));
+  assert.deepEqual(Object.keys(s.effectGates), ['createRunWorkflowEffectGate']);
+  assert.deepEqual(Object.values(counts), [0, 0], 'nothing is made before a gate is asked for');
+  const store = { snapshot: () => ({ envelope: { workflowEffects: [], attempts: [] } }) };
+  const gate = s.effectGates.createRunWorkflowEffectGate({ store });
+  assert.equal(gate.screen({ method: 'PATCH', url: 'https://contoso.crm.dynamics.com/api/data/v9.2/accounts(1)', body: '{}' }), null);
+  s.effectGates.createRunWorkflowEffectGate({ store });
+  assert.deepEqual(Object.values(counts), [1, 1], 'one kit and one context for every gate');
+  assert.equal(s.made(), null, 'the contract is still unmade');
+  assert.notEqual(await madeOf(s), null);
+  assert.deepEqual(Object.values(counts), [1, 1], 'the settlements made after share them');
+});

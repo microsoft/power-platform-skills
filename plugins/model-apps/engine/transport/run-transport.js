@@ -175,6 +175,16 @@ function takeReading(reading) {
   return Object.freeze(taken);
 }
 
+// A run host's ONE workflow effect kit (engine/build/run-settlements.js `effectGates`), when it hands it: its store gate maker read
+// once, as own data or not, and called on the holder it was read from. Without one, the transport makes a kit of its own, as before.
+function takeEffectGates(effectGates) {
+  if (effectGates === undefined) return null;
+  let make;
+  try { make = effectGates !== null && typeof effectGates === 'object' ? effectGates.createRunWorkflowEffectGate : undefined; } catch { make = undefined; }
+  if (typeof make !== 'function') throw new TypeError('createRunTransport: effectGates.createRunWorkflowEffectGate is a function');
+  return (options) => Reflect.apply(make, effectGates, [options]);
+}
+
 // A caller's backoff wait, ended early by `signal`: it resolves once the wait does or the signal is cancelled, whichever is first.
 function backoffUntilClosed(sleep, ms, signal) {
   return new Promise((resolve, reject) => {
@@ -212,6 +222,8 @@ function backoffUntilClosed(sleep, ms, signal) {
  * @param {object} [parts.reading] a local host's reading of its older socket (see takeReading): the run's client then reads, waits
  *   and resends as that socket's client did
  * @param {(message: string) => void} [parts.warn] where the default budget's lines go
+ * @param {{ createRunWorkflowEffectGate(options: { store: object }): object }} [parts.effectGates] the run host's one workflow effect
+ *   kit's store gates (engine/build/run-settlements.js), which screen this transport's workflow writes in place of a kit of its own
  * @param {ReadonlyArray<(attempt: { session: number, method: string, path: string }) => void>} [parts.onDispatch] the run's observers
  * @returns {{ origin: string, throttle: object,
  *   openSession(options: { admitSend: Function, report: (entry: { step: string, code: string, because: string }) => void }):
@@ -273,18 +285,24 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
   let sessions = 0;
   // The binding of this run's gate connections (gate-binding.js): its issuer is claimed once, by the root that composes the run.
   const gateBinding = createGateBinding();
-  // The workflow effect kit of the gated sessions' no-effect screen, over the engine's hashing, text, entropy and url ports (no Node,
-  // no URL). A dispatch token is a lowercase v4 UUID as today's route mints it: the binding store charges its serialized length.
-  const effectKit = createWorkflowEffectKit({
-    sha256Hex,
-    newToken: () => uuidV4FromBytes(entropy.bytes(16)),
-    decodeText: (raw) => (typeof raw === 'string' ? raw : raw === null || raw === undefined ? '' : decodeUtf8(raw, UTF8_MODES.REPLACE) || ''),
-    pathnameOf: (text) => { const facts = url.parse(String(text), origin); return facts ? facts.pathname : null; },
-  });
+  // The store gates of the gated sessions' no-effect screen: the run host's one kit's when it handed them (run-settlements.js, whose
+  // kit answers as this one does: only a path's pathname is read, the same against any origin), else those of a kit of this
+  // transport's own over the engine's hashing, text, entropy and url ports (no Node, no URL). A dispatch token is a lowercase v4
+  // UUID as today's route mints it: the binding store charges its serialized length.
+  const handedGates = takeEffectGates(parts.effectGates);
+  const effectGateOf = handedGates !== null ? handedGates : (() => {
+    const effectKit = createWorkflowEffectKit({
+      sha256Hex,
+      newToken: () => uuidV4FromBytes(entropy.bytes(16)),
+      decodeText: (raw) => (typeof raw === 'string' ? raw : raw === null || raw === undefined ? '' : decodeUtf8(raw, UTF8_MODES.REPLACE) || ''),
+      pathnameOf: (text) => { const facts = url.parse(String(text), origin); return facts ? facts.pathname : null; },
+    });
+    return (options) => effectKit.createWorkflowEffectGate(options);
+  })();
   // A build's transport (createBuildWriteTransport) screens every Dataverse connection it opens, whatever its role, with ONE
   // workflow effect gate, made here once from the store gate of this kit: a bind of that gate reaches every connection, and no
   // connection mints a gate of its own (takeGate). Every other transport has none, and mints its sessions' store gates as before.
-  const shared = deferGate === undefined ? null : deferGate((store) => effectKit.createWorkflowEffectGate({ store }));
+  const shared = deferGate === undefined ? null : deferGate((store) => effectGateOf({ store }));
 
   // The HTTP client of one session, over its fence (`request`), its backoff wait (`sleep`), its note of each bearer and, for a
   // gated session, the hooks its gate decided. The re-send of safe reads goes as the client's own option, never among the host's
@@ -320,7 +338,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
     // A connection issued for this run only, taken once for this transport's role (gate-binding.js): its decisions and handoff check are the
     // issuing run's own, never members read off the object handed here.
     const { decisions, handoffCheck, front } = gateBinding.take(gate, role);
-    const asked = { workflowEffectGate: shared !== null ? shared : effectKit.createWorkflowEffectGate({ store }), ...(sendOnce ? { sendOnce } : {}), ...(role === 'dataverse' ? { themeReads: { makeError } } : {}) };
+    const asked = { workflowEffectGate: shared !== null ? shared : effectGateOf({ store }), ...(sendOnce ? { sendOnce } : {}), ...(role === 'dataverse' ? { themeReads: { makeError } } : {}) };
     const decided = Reflect.apply(decisions, gate, [asked]);
     if (decided === null || typeof decided !== 'object') throw new TypeError('openSession: the gate decided no hooks');
     // Every own key, enumerable or not: a hidden or symbol-keyed extra is a hook this transport does not know.
