@@ -1086,6 +1086,38 @@ test('PROCESS: import applies the settings in the import, prints the job and the
   noSecrets(run);
 });
 
+test('PROCESS: the settings file is decoded by Node\'s own decoder, as Buffer#toString read it — a BOM dropped, each ill-formed run one U+FFFD — never by the engine\'s portable one', () => {
+  // The portable decoder (engine/support/utf8.js) builds the text in JavaScript and needs about twice its size in heap while it does, so a
+  // settings file of a few MiB that the script read in a small heap would abort the run before its first send. The preload below reports any
+  // large decode through it; the file is mostly the whitespace JSON allows, so the run still fills one value.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ss-decode-'));
+  try {
+    const spy = path.join(dir, 'portable-decode-spy.js');
+    fs.writeFileSync(spy, `const u = require(${JSON.stringify(path.resolve(__dirname, '..', '..', 'engine', 'support', 'utf8.js'))});
+const real = u.decodeUtf8;
+u.decodeUtf8 = (bytes, mode) => { if (bytes.length > 1024 * 1024) process.stderr.write('PORTABLE DECODE OF ' + bytes.length + ' BYTES\\n'); return real(bytes, mode); };
+`);
+    const value = Buffer.concat([Buffer.from('a'), Buffer.from([0xc3, 0x28]), Buffer.from('b'), Buffer.from([0xf0, 0x9f, 0x98]), Buffer.from('c'), Buffer.from([0xed, 0xa0, 0x80]), Buffer.from('d\u00e9')]);
+    const file = Buffer.concat([
+      Buffer.from([0xef, 0xbb, 0xbf]),
+      Buffer.from(' '.repeat(2 * 1024 * 1024) + '{"EnvironmentVariables":[{"SchemaName":"new_Secret","Value":"'),
+      value,
+      Buffer.from('"}],"ConnectionReferences":[]}'),
+    ]);
+    const run = runScript('solution-settings.js', ['import', '--env', ORG, '--package', inRunDir('solution.zip'), '--settings', inRunDir('filled.json')], {
+      platform: STAGE_CONFIG,
+      files: { 'solution.zip': ZIP, 'filled.json': file },
+      env: requiring(spy),
+    });
+    assert.strictEqual(run.status, 0, run.stderr);
+    assert.doesNotMatch(run.stderr, /PORTABLE DECODE/);
+    assert.strictEqual(run.state.imports[0].ComponentParameters[0].value, value.toString('utf8'), 'the value as Buffer#toString read it');
+    assert.match(run.state.imports[0].ComponentParameters[0].value, /^a\ufffd\(b\ufffdc\ufffd\ufffd\ufffdd\u00e9$/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('PROCESS: a settings feature the SDK does not apply goes to pac — the same files, the environment pinned — and is reported as pac\'s, with the SDK\'s words', () => {
   const run = runScript('solution-settings.js', ['import', '--env', ORG, '--package', inRunDir('solution.zip'), '--settings', inRunDir('filled.json')], {
     platform: STAGE_CONFIG,

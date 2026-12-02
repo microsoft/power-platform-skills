@@ -22,6 +22,9 @@ const FAMILIES = [reads.apps, reads.solutionSettings, reads.createConnectionRefe
 const CONFIG_ORG = path.join(__dirname, 'helpers', 'write-pin-config-org-preload.js');
 const SPEC = path.resolve(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json');
 const { ENV } = reads;
+// The scripts whose requests are pinned where they reach the socket (WRITE_PIN_AT_SOCKET, helpers/write-request-recorder-preload.js):
+// solution-settings.js's long action reads the import job back inside the ImportSolution request, and those reads are sent too.
+const AT_SOCKET = new Set(['solution-settings.js']);
 
 // The goldens' generic fake stops provision-solution and provision-entities at sign-in ("az is not on PATH"), so these cases run
 // them over the strict fake configuration org too: a solution made, a named publisher, a refused write, and entities planned
@@ -51,6 +54,7 @@ function pinnedCases(logDir) {
     const env = (ctx) => ({
       ...(typeof c.env === 'function' ? c.env(ctx) : (c.env || {})),
       ...((REACHES[c.script] || []).includes(c.id) && !c.id.startsWith('org/') ? { WRITE_PIN_AZ_TOKEN: '1' } : {}),
+      ...(AT_SOCKET.has(c.script) ? { WRITE_PIN_AT_SOCKET: '1' } : {}),
       WRITE_PIN_INNER_PRELOAD: c.preload || '',
       WRITE_PIN_REQUEST_LOG: log,
     });
@@ -158,4 +162,27 @@ test('the request recorder records a request once when the transport reaches mak
   assert.equal(run.status, 0, run.stderr);
   const vias = JSON.parse(fs.readFileSync(log, 'utf8')).map((r) => `${r.via} ${r.method}`);
   assert.deepEqual(vias, ['client GET', 'dataverseRequest GET']);
+});
+
+// At the socket (WRITE_PIN_AT_SOCKET=1) every request that reaches makeRequest is recorded, a request sent from inside another one
+// (a long action's read of its job) included, and the two upper layers record nothing of their own.
+test('the request recorder at the socket records a request sent from inside another one', () => {
+  const { spawnSync } = require('node:child_process');
+  const work = makeTempDir('write-pins-recorder-socket-');
+  const log = path.join(work, 'log.json');
+  const script = [
+    "const path = require('node:path');",
+    `const LIB = ${JSON.stringify(path.resolve(__dirname, '..', 'lib'))};`,
+    "const auth = require(path.join(LIB, 'dataverse-auth.js'));",
+    "const client = require(path.join(LIB, 'sdk-http-client.js'));",
+    "const job = { method: 'GET', url: 'https://contoso.crm.dynamics.com/api/data/v9.2/asyncoperations(1)', headers: {} };",
+    "const withRead = async (req) => { await auth.makeRequest(req); await auth.makeRequest(job); return { statusCode: 200, headers: {}, body: '{}' }; };",
+    "const http = client.createAzHttpClient('https://contoso.crm.dynamics.com', { request: withRead, getToken: () => 't' });",
+    "(async () => { await http.post('https://contoso.crm.dynamics.com/api/data/v9.2/ImportSolution', {}); await auth.dataverseRequest('https://contoso.crm.dynamics.com', 'GET', 'contacts'); })();",
+  ].join('\n');
+  const env = { ...process.env, WRITE_PIN_AT_SOCKET: '1', WRITE_PIN_REQUEST_LOG: log, WRITE_PIN_INNER_PRELOAD: path.join(__dirname, 'helpers', 'write-pin-recorder-probe-preload.js') };
+  const run = spawnSync(process.execPath, ['--require', RECORDER, '-e', script], { env, encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  const seen = JSON.parse(fs.readFileSync(log, 'utf8')).map((r) => `${r.via} ${r.method} ${r.url.replace(/^.*\/v9\.2\//, '')}`);
+  assert.deepEqual(seen, ['socket POST ImportSolution', 'socket GET asyncoperations(1)', 'socket GET contacts']);
 });

@@ -32,7 +32,8 @@
     "spec.writeDoc": "on",
     "promotion.plan": "on",
     "solution.addPage": "on",
-    "dataverse.request": "on"
+    "dataverse.request": "on",
+    "solution.settings": "on"
   },
   "features": {
     "schemaVersion": "on",

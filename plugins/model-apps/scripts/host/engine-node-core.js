@@ -78,6 +78,11 @@ function readOnlyPorts(ports) {
   return names;
 }
 
+// This plugin's own version: the one fact per process that lib/app-spec.js reads too (lib/plugin-version.js pluginVersionOnce), so a
+// run reads the manifest once whichever asks first. Read there rather than through lib/app-spec.js: loading the App Spec contract only
+// to read a manifest cost an engine that runs no spec operation ~35 modules it never calls.
+const hostPluginVersion = () => require('../lib/plugin-version.js').pluginVersionOnce();
+
 /**
  * The rollout flags, as data: the GenPage flags (feature-flags.js: env var, then the committed file, then off) and the declared
  * feature switches (declared-features.js), the latter under `declared:<name>` — the names engine/contract/spec-features.js uses.
@@ -312,7 +317,7 @@ function composeNodeEngine(options, fill, stockEnvironment) {
   // need it by name (SERVICE_UNAVAILABLE) — an unreadable running version is not a finding about the spec. `options.pluginVersion`
   // is a caller's version in its place: app-teardown-plan.js, which has shown the version is never compared, and verify-model-app.js,
   // which hands the version as the engine compares it ('0' when the manifest's is unusable) and puts a refusal back in its own words.
-  const version = options.pluginVersion !== undefined ? options.pluginVersion : require('../lib/app-spec.js').pluginVersion();
+  const version = options.pluginVersion !== undefined ? options.pluginVersion : hostPluginVersion();
   const services = { url: require('./node/url.js').createNodeUrl(), facts: { pluginVersion: version } };
   // The input of each request this host encodes entirely of its own fresh objects (encode: `owned`) is handed over to the engine
   // to freeze in place rather than copy again: no one else holds it, so the copy would only double the memory a large spec takes

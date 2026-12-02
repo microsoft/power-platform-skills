@@ -35,6 +35,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { securedApp, recordDownload, hostAnswering, runInNode } = require('./helpers/app-read-replay.js');
 const { recordPlan, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
 const { teardownOpCase } = require('../../engine/tests/helpers/teardown-op-vectors.js');
+const { settingsWorld } = require('../../engine/tests/helpers/solution-settings-vectors.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const failingSdk = () => new Proxy({}, {
@@ -300,6 +301,25 @@ BRANCHES.push(
   teardownBranch('a tombstone that cannot be written', { worldOver: { tombstoneRefused: true } }, (r) => r.ok === false && /could not fence/.test(r.errors[0])),
   teardownBranch('a release that keeps the snapshot for another teardown', { worldOver: { othersRunning: true }, options: { engineRoute: true } },
     (r) => r.ok === true && typeof r.snapshotKept === 'string'),
+);
+
+// solution.settings answers what the template and import runs (engine/features/solution/settings-run.js) answer: here over its two
+// ports held in memory (engine/tests/helpers/solution-settings-vectors.js), a fresh world per run. A failed run throws, so only its
+// answering branches are here.
+const settingsBranch = (scenario, shows) => ({
+  op: 'solution.settings',
+  label: scenario,
+  input: settingsWorld(scenario).input,
+  ports: () => settingsWorld(scenario).ports,
+  shows,
+});
+BRANCHES.push(
+  settingsBranch('template', (r) => r.source === 'sdk' && r.out === '/work/settings.json' && r.environmentVariables === 1),
+  settingsBranch('template-warned', (r) => r.source === 'sdk' && r.warnings.length === 1),
+  settingsBranch('template-offline', (r) => r.source === 'pac' && r.connectionReferences === 1),
+  settingsBranch('import', (r) => r.source === 'sdk' && typeof r.importJobId === 'string' && Array.isArray(r.applied.environmentVariables)),
+  settingsBranch('import-resent', (r) => r.importAttempts === 2 && r.importRefusals.length === 1),
+  settingsBranch('import-pac', (r) => r.source === 'pac' && r.fallback.code === 'SOLUTION_STAGING_UNREADABLE'),
 );
 
 async function rawAnswers(branch) {
