@@ -53,22 +53,54 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // every page still has its backend made, which the spec cannot show: there the member's own refusal, where it is called, stands.
   // Asked only of a member the host did not hand: the command line hands them all, so nothing more of its spec or options is read.
   const declares = (read) => { try { return Boolean(read()); } catch { return false; } };
+  // ONE view of the declarations for the check and the phases: each top-level key of the spec the check reads is read once, and the
+  // phases are handed what was checked — every later read of that key answers it (or throws what it threw) — so a family that answered
+  // nothing here is built as nothing, never refused after the build's first writes because a later read answered entries. A key the
+  // check did not read, and everything inside a value, is read by the phases as it always was. Only a host that left a member out is
+  // checked, so the command line's spec is never wrapped.
+  const checked = new Map();
+  const view = spec !== null && typeof spec === 'object' ? new Proxy(spec, {
+    get(target, key, receiver) {
+      const got = checked.get(key);
+      if (got === undefined) return Reflect.get(target, key, receiver);
+      if (got.threw) throw got.error;
+      return got.value;
+    },
+  }) : spec;
+  const declared = new Proxy({}, {
+    get(_, key) {
+      if (!checked.has(key)) {
+        try {
+          checked.set(key, { value: spec[key] });
+        } catch (error) {
+          checked.set(key, { threw: true, error });
+        }
+      }
+      return view[key];
+    },
+  });
   // The managed settlements (WRITER_DEFAULTS managedContract … stableCreates) are used by an apply only (a dry run returns its plan
-  // before any part settles). The run's managed table publisher is made whenever the apply opens a binding store, which the entry
-  // cannot see before the lease, so every apply needs the contract's group; each other group only for what the spec declares, read as
-  // its part reads it. Their tests are loaded only when asked, for a host that did not hand the group.
+  // before any part settles), each as its part uses it. The contract's group: by the run's managed table publisher, made when the apply
+  // has a binding store and its provisioning client a dataverse client (engine/build/writer/run-form-retirement.js), and by the
+  // dashboards phase's confirmation of a stored dashboard's uncertain publish, which needs a store too. Whether a store opens is the
+  // opener's own rule (engine/build/writer/binding-groups.js opensStore), or the caller's handed groups; whether it has a file the
+  // entry cannot see before the lease, so a store that may open counts. Each other group only for what the spec declares, read as its
+  // part reads it. Their tests are loaded only when asked, for a host that did not hand the group.
   const declaredOn = (list, test) => declares(() => (list() || []).some(test()));
+  const mayStore = () => (opts.bindingGroups ? declares(() => opts.bindingGroups.store)
+    : declares(() => require('../../../engine/build/writer/binding-groups.js').createBindingGroupOpeners(ports).opensStore(declared, opts)));
   const willCall = {
-    genpageSdk: () => may('pages') && !opts.genpage && declares(() => (spec.pages || []).length),
-    themeRun: () => ops === undefined && may('app-shell') && declares(() => spec.app && spec.app.theme !== undefined),
-    managedContract: () => Boolean(opts.apply),
-    formSettlement: () => may('forms') && declaredOn(() => spec.forms, () => require('../../../engine/contract/form-order.js').isDeclaredFormOn),
-    workflowSettlement: () => (may('business-rules') && declaredOn(() => spec.businessRules, () => require('../../../engine/build/writer/common.js').isDeclaredRuleOn))
-      || (may('business-process-flows') && declaredOn(() => spec.businessProcessFlows, () => require('../../../engine/build/writer/common.js').isDeclaredBpfOn)),
+    genpageSdk: () => may('pages') && !opts.genpage && declares(() => (declared.pages || []).length),
+    themeRun: () => ops === undefined && may('app-shell') && declares(() => declared.app && declared.app.theme !== undefined),
+    managedContract: () => Boolean(opts.apply) && (declares(() => (opts.provisionSdk || opts.sdk).dataverse) || may('dashboards')) && mayStore(),
+    formSettlement: () => may('forms') && declaredOn(() => declared.forms, () => require('../../../engine/contract/form-order.js').isDeclaredFormOn),
+    workflowSettlement: () => (may('business-rules') && declaredOn(() => declared.businessRules, () => require('../../../engine/build/writer/common.js').isDeclaredRuleOn))
+      || (may('business-process-flows') && declaredOn(() => declared.businessProcessFlows, () => require('../../../engine/build/writer/common.js').isDeclaredBpfOn)),
     dashboardSettlement: () => may('dashboards'),
-    stableCreates: () => Boolean(opts.apply) && declares(() => spec.createIdentity !== undefined),
+    stableCreates: () => Boolean(opts.apply) && declares(() => declared.createIdentity !== undefined),
   };
   refuseUnhandedDefaults('runSdkBuild', defaults, (name) => willCall[name]());
+  if (checked.size > 0) spec = view;
   // A host whose page readers say they have no parser (engine/ports/page-views.js `parser` false), with a page the pages phase cannot read
   // without one: refused here, typed as the phase refuses it (pages-parser-unavailable), before the lease and before any request — not
   // after earlier phases have sent and written. Loaded only for such a host, so the command line (whose reader has its parser) loads

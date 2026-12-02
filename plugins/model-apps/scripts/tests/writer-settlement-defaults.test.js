@@ -220,4 +220,35 @@ test('a composition that does not hand a settlement builds what does not use it,
   const { dashboardSettlement: _, ...without } = nodeWriterDefaults;
   const { runSdkBuild } = entriesOver(body, { portsOf: nodeWriterPorts, defaults: Object.freeze(without) });
   assert.equal(await endOf(runSdkBuild(Object.freeze(base), { ...apply(), phases: PHASES.filter((p) => p !== 'pages' && p !== 'dashboards') })), 'sdk-error@solution');
+  // The contract's group is used as its part uses it: by the run's managed table publisher, made only when the apply has a binding
+  // store and a dataverse client (engine/build/writer/run-form-retirement.js), and by the dashboards phase over a store. An apply with
+  // no store to open, or one handed groups without a store, or one whose client has no dataverse client and that runs no dashboards
+  // phase, builds without it.
+  const { managedContract: __, ...noContract } = nodeWriterDefaults;
+  const contractless = entriesOver(body, { portsOf: nodeWriterPorts, defaults: Object.freeze(noContract) }).runSdkBuild;
+  const spec = Object.freeze(base);
+  const dataverse = { dataverse: {} };
+  assert.deepEqual(await Promise.all([
+    endOf(contractless(spec, { ...apply(), phases: [] })),
+    endOf(contractless(spec, { ...apply(), phases: [], sdk: dataverse, bindingGroups: { store: null } })),
+    endOf(contractless(spec, { ...apply(), phases: [], sdk: dataverse, env: 'http://localhost:5555' })),
+  ]), ['built', 'built', 'built']);
+  assert.deepEqual(await endOf(contractless(spec, { ...apply(), phases: [], sdk: dataverse })), [true, 'PORT_MISSING', ['managedContract'], 'runSdkBuild: the host must supply managedContract', true]);
+});
+
+// The entry checks what the phases build: the declarations it reads to decide a missing settlement are read once, and the phases are
+// handed what was checked (lib/build-writer/entry.js) — so a family that answered nothing at the check is built as nothing, never
+// refused after the build's first writes because a later read of the same spec answered entries.
+test('the entry and the phases read the declarations through one view: a family that answers nothing at the check is built as nothing', async () => {
+  const { entriesOver } = require('../../engine/build/entry-pair.js');
+  const { runSdkBuild: body } = require('../lib/build-writer/entry.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
+  const { AS, SPEC, chain, engineBuild } = require('./helpers/workflow-reclaim-cut.js');
+  const { workflowSettlement: _, ...without } = nodeWriterDefaults;
+  const entry = () => entriesOver(body, { portsOf: nodeWriterPorts, defaults: Object.freeze(without) }).createEngineEntry();
+  let reads = 0;
+  const spec = Object.defineProperty({ ...SPEC }, 'businessRules', { enumerable: true, get() { reads += 1; return reads === 1 ? [] : AS.rule.extra.businessRules; } });
+  const r = await engineBuild(AS.rule, { entry, spec });
+  assert.ifError(r.err && new Error(chain(r.err)));
+  assert.deepEqual([r.made, reads], [[], 1]);
 });
