@@ -29,7 +29,7 @@
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/publishxml
 
 const { dashboardNameKey } = require('../../contract/app-spec.js');
-const { takePorts } = require('../../support/required-ports.js');
+const { takeHandIns } = require('./hand-ins.js');
 const { judgeFailure, refusal, serviceFailure } = require('../../transport/retry-policy.js');
 const { settleDelays } = require('../../managed/managed-feature-contract.js');
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
@@ -183,10 +183,10 @@ function classify(answer, id) {
  * @param {{ contract: { settleSleep: Function }, journal: { openDashboardJournal: Function, declarationOf: Function } }} ports
  */
 function createDashboardPlainPublication(ports) {
-  const { contract, journal: dashboardJournal } = takePorts('createDashboardPlainPublication', ports, {
+  const { contract, journal: dashboardJournal } = takeHandIns('createDashboardPlainPublication', ports, {
     contract: ['settleSleep'],
     journal: ['openDashboardJournal', 'declarationOf'],
-  });
+  }, ['contract', 'journal']);
   // The per-invocation state of the dashboard record: what this invocation may no longer rely on, and the hold each entry was given by its one
   // recovery decision. Keyed by the build lease the invocation holds — the CLI takes it once, above the build's whole-run retry loop, and every
   // attempt borrows it — so a retry re-applies a hold without reading or sending again, and a new invocation starts afresh.
@@ -225,7 +225,7 @@ function createDashboardPlainPublication(ports) {
    */
   function openPlainDashboardPublication({ workspaceDir, environment, appUniqueName, solutionUniqueName, barrier, dataverse, warn, markIncomplete, settle, buildLease, leaseOk = () => false, recordLease, creations, members, add, ordinary, retained } = {}) {
     const invocation = invocationOf(buildLease);
-    const journal = dashboardJournal.openDashboardJournal({ workspaceDir, environment, appUniqueName, solutionUniqueName, revoked: invocation.revoked, leaseOk, recordLease });
+    const journal = (0, dashboardJournal.openDashboardJournal)({ workspaceDir, environment, appUniqueName, solutionUniqueName, revoked: invocation.revoked, leaseOk, recordLease });
     const gated = () => Boolean(barrier) && typeof barrier.pinCreate === 'function' && typeof barrier.gatesTransport === 'function' && barrier.gatesTransport();
     const tell = (message) => { if (typeof warn === 'function') warn(message); };
     const incomplete = (code, message) => { if (typeof markIncomplete === 'function') markIncomplete({ phase: 'dashboards', code, message }); };
@@ -365,7 +365,7 @@ function createDashboardPlainPublication(ports) {
       let delays;
       let sleep;
       let permitted;
-      try { delays = settleDelays(settle); sleep = contract.settleSleep(settle); } catch (err) { failure = err; }
+      try { delays = settleDelays(settle); sleep = (0, contract.settleSleep)(settle); } catch (err) { failure = err; }
       if (!failure && ordinary !== undefined && !portOk()) failure = refusal('the lease carries no complete ordinary publish port');
       if (!failure) barrier.hold(token, [scope], [e.id], `${label(e)} (its publish is being sent)`);
       try {
@@ -471,7 +471,7 @@ function createDashboardPlainPublication(ports) {
         return { hold: held(next, write(e, next).ok ? heldHold(next) : revokedHold(e, 'its record could not be written')) };
       }
       if (e.held && e.held.reason !== 'missing') return { hold: held(e, heldHold(e)) };
-      const now = dash && !isDeclared(dash) ? dashboardJournal.declarationOf(dash) : (dash ? 'declared' : 'absent');
+      const now = dash && !isDeclared(dash) ? (0, dashboardJournal.declarationOf)(dash) : (dash ? 'declared' : 'absent');
       if (now !== e.decl) {
         const next = journal.next(e, { held: { reason: 'suspended', detail: now } });
         return { hold: held(next, write(e, next).ok ? heldHold(next) : revokedHold(e, 'its record could not be written')) };
@@ -493,7 +493,7 @@ function createDashboardPlainPublication(ports) {
       older(dash, ids, present) {
         if (present && !journal.setAside()) return null;
         if (journal.quarantined()) return quarantineHold(dash.name);
-        const t = takeOlder(undefined, dash.name, ids, present ? 'present' : 'absent', dashboardJournal.declarationOf(dash));
+        const t = takeOlder(undefined, dash.name, ids, present ? 'present' : 'absent', (0, dashboardJournal.declarationOf)(dash));
         return held(t.e, t.err);
       },
       async recover(dashboards = [], isDeclared = () => false) {

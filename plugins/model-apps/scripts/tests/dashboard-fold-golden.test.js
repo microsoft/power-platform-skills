@@ -107,3 +107,40 @@ test('the library dashboard bindings hand on the engine modules\' stateless memb
     for (const name of names) assert.ok(engine[name] !== undefined && lib[name] === engine[name], `${file} ${name}`);
   }
 });
+
+// The factories changed what each library path is made of, never how it is called: an export that was an ordinary function stays one
+// (constructible), an async one stays async, and each keeps its name and declared arity, as the merge-base had them.
+test('the library dashboard paths keep the call surface they had before the move', () => {
+  const pinned = require('./fixtures/dashboard-old-path-shapes.json');
+  const constructible = (f) => { try { Reflect.construct(String, [], f); return true; } catch { return false; } };
+  for (const [file, want] of Object.entries(pinned)) {
+    if (file === '//') continue;
+    const mod = require(path.join(__dirname, '..', '..', file));
+    const got = Object.fromEntries(Object.keys(mod).sort().map((k) => [k, typeof mod[k] === 'function' ? ['function', mod[k].length, mod[k].name, constructible(mod[k]), mod[k].constructor.name] : [typeof mod[k]]]));
+    assert.deepStrictEqual(got, want, file);
+  }
+});
+
+// The factories read each hand-in and each member once, when made: a getter that answers once and then nothing cannot split a
+// create from its publish. A function the library once called as a plain import is called bare (`this` undefined), as it was;
+// a port for I/O the module did itself is bound to its port, as takePorts binds it; and a refusal is the shared one, word for word.
+test('the dashboard factories take each hand-in once, call the library\'s imports bare and refuse as takePorts does', () => {
+  const { takeHandIns } = require('../../engine/features/dashboards/hand-ins.js');
+  const { takePorts } = require('../../engine/support/required-ports.js');
+  let reads = 0;
+  const seen = [];
+  const contract = { get runManagedFeature() { reads += 1; return reads === 1 ? function run() { seen.push(this); return 'ran'; } : null; } };
+  const makerSdk = { load() { seen.push(this); return 'sdk'; } };
+  const env = takeHandIns('where', { contract, makerSdk, body() { seen.push(this); } }, { contract: ['runManagedFeature'], makerSdk: ['load'], body: null }, ['contract', 'body']);
+  assert.strictEqual(reads, 1);
+  assert.strictEqual((0, env.contract.runManagedFeature)(), 'ran');
+  assert.strictEqual(reads, 1);
+  (0, env.body)();
+  assert.strictEqual(env.makerSdk.load(), 'sdk');
+  assert.deepStrictEqual(seen, [undefined, undefined, makerSdk]);
+  const spec = { contract: ['runManagedFeature', 'publishManagedScope'], recovery: ['runnerOf'], body: null };
+  for (const ports of [undefined, {}, { contract: null, recovery: 1 }, { contract: { get runManagedFeature() { throw new Error('gone'); }, publishManagedScope() {} }, recovery: { runnerOf: 'no' }, body() {} }]) {
+    const message = (fn) => { try { fn(); } catch (e) { return [e.constructor.name, e.code, e.message, e.ports]; } return null; };
+    assert.deepStrictEqual(message(() => takeHandIns('where', ports, spec, ['contract'])), message(() => takePorts('where', ports, spec)));
+  }
+});

@@ -76,7 +76,7 @@
 // Tile options are resolved by the build's own dashboardTileOpts and turned into a component by its dashboardComponent
 // (sdk-build.js), injected as `resolveTile` / `toComponent` so that mapping exists once.
 
-const { takePorts } = require('../../support/required-ports.js');
+const { takeHandIns } = require('./hand-ins.js');
 const { sha256Hex } = require('../../support/sha256.js');
 const { utf8ByteLength } = require('../../support/utf8.js');
 const {
@@ -1017,7 +1017,7 @@ async function preflightDashboard(s, { committed, pending, effects }) {
     if (!(await hasUnsyncedEdits(sdk, KIND, id))) continue;
     const draftSha256 = await retainedCreateDraft(s, id, { committed, pending, effects });
     if (!draftSha256) {
-      throw stop('create-completion-required', (await s.env.recovery.unsentCopyMessage(key, id, pending, sdk)) || `the workspace copy of dashboard "${key}" holds edits that were never sent; save them into the spec or discard the copy before the build reconciles it`, { category: 'workspace-copy-unsent-edits', id });
+      throw stop('create-completion-required', (await (0, s.env.recovery.unsentCopyMessage)(key, id, pending, sdk)) || `the workspace copy of dashboard "${key}" holds edits that were never sent; save them into the spec or discard the copy before the build reconciles it`, { category: 'workspace-copy-unsent-edits', id });
     }
     isolate = { id, draftSha256 };
   }
@@ -1052,9 +1052,9 @@ async function retainedCreateDraft(s, id, { committed, pending, effects }) {
     const marker = rootRec && rootRec.origin === 'created' ? rootRec.localCreateDraft : null;
     if (marker && normalizeGuid(marker.rootId) === id) recorded = marker.draftSha256;
   }
-  if (!recorded) return (effects && pending?.sendWindow?.notStarted > 0 && await require('./dashboard-create-reopen.js').reopenedDraft(s, id, { committed, pending, effects })) || s.env.recovery.retainedAdoption(s, id, { committed, pending }, readSystemFormRootPresence);
+  if (!recorded) return (effects && pending?.sendWindow?.notStarted > 0 && await require('./dashboard-create-reopen.js').reopenedDraft(s, id, { committed, pending, effects })) || (0, s.env.recovery.retainedAdoption)(s, id, { committed, pending }, readSystemFormRootPresence);
   try {
-    const art = await s.env.recovery.readRetainedCopy(sourceSdkOf(s), id);
+    const art = await (0, s.env.recovery.readRetainedCopy)(sourceSdkOf(s), id);
     return art && typeof art === 'object' && sha(art) === recorded ? recorded : null;
   } catch {
     return null;
@@ -1356,7 +1356,7 @@ async function applyDashboard(s, r, { token = null, sendEpoch = null } = {}, eng
   const id = r.id;
   if (!r.writes) return { createdRoot: false, createdTiles: [] };
   let pushed;
-  let wire = null; const receipted = r.create && (engine ? (wire = s.env.recovery.createWiring(s.workspaceScope, engine.receipt, s.barrier)) : receiptable(s, token, sendEpoch));
+  let wire = null; const receipted = r.create && (engine ? (wire = (0, s.env.recovery.createWiring)(s.workspaceScope, engine.receipt, s.barrier)) : receiptable(s, token, sendEpoch));
   try {
     if (r.create) {
       const art = await sdk.createArtifact(KIND, { name: s.dashboard.name, ...(r.description ? { description: r.description } : {}), id });
@@ -1383,7 +1383,7 @@ async function applyDashboard(s, r, { token = null, sendEpoch = null } = {}, eng
     pushed = r.create ? await pushChecked(sdk, KIND, id) : await pushIfChanged(sdk, KIND, id);
   }
   if (pushed.outcome === 'refused') throw stop('dashboard-rejected', `the edit of dashboard "${key}" was refused`, { rules: pushed.rules || [] });
-  if (pushed.outcome === 'unknown') throw s.env.recovery.unknownWriteStop(s, r, pushed, stop);
+  if (pushed.outcome === 'unknown') throw (0, s.env.recovery.unknownWriteStop)(s, r, pushed, stop);
   return { createdRoot: r.create && !wroteNothingAnswer(pushed), createdTiles: wroteNothingAnswer(pushed) ? [] : r.additions.map((e) => e.tileKey), ...(descriptor ? { descriptor: true } : {}) };
 }
 
@@ -1416,7 +1416,7 @@ async function createReceipted(s, r, { token, sendEpoch }, wire) {
   if (!r.createDraft || typeof r.createDraft !== 'object') throw changed('no draft was modelled');
   const local = await sdk.getArtifact(KIND, id);
   if (canonicalJson(local) !== canonicalJson(r.createDraft)) throw changed('the assembled copy differs from the modelled one');
-  let body; try { body = await s.env.expectedCreateBody(sdk, { kind: KIND, collection: 'systemforms', idField: 'formid', load: 'write' }, id, r.createDraft, ...(wire ? [wire.dry] : [])); }
+  let body; try { body = await (0, s.env.expectedCreateBody)(sdk, { kind: KIND, collection: 'systemforms', idField: 'formid', load: 'write' }, id, r.createDraft, ...(wire ? [wire.dry] : [])); }
   catch (err) { throw changed('the body its create would send could not be worked out', { cause: err }); }
   // The maker's copy an isolated scope keeps (a refused create continued, preflightDashboard) must still be, whole, the draft it
   // was isolated as when its create is sent again: checked here, after the local work and just before the send. Not asked
@@ -1604,7 +1604,7 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
     record(KIND, key, id, { description: String(saved.description == null ? '' : saved.description) }, { origin: originOf(KIND, key, created) }),
   ];
   // A recovered create no answer acknowledged asks the store for its isolated draft's digest (dashboard-retained-draft.js).
-  if (recovering && !rootCreateAcknowledged) s.env.recovery.requestRetainedDigest(s, attempt, records[records.length - 1]);
+  if (recovering && !rootCreateAcknowledged) (0, s.env.recovery.requestRetainedDigest)(s, attempt, records[records.length - 1]);
   // The debt's desired hash is the one the shared `dashboard` layer reader answers, so publishManagedScope compares like with like:
   // of the saved row as compared with the published one (savedCompared, systemform-published.js). The proof's savedSha256 stays the
   // hash of the saved row as read — it says which saved layer was proved, and compares with no other layer.
@@ -1664,12 +1664,12 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
  * @param {{ contract: object, recovery: object, expectedCreateBody: Function, makerSdk: { load: Function } }} ports
  */
 function createDashboardReconcile(ports) {
-  const env = takePorts('createDashboardReconcile', ports, {
+  const env = takeHandIns('createDashboardReconcile', ports, {
     contract: ['runManagedFeature', 'publishManagedScope'],
     recovery: ['readRetainedCopy', 'runnerOf', 'permitFacet', 'createWiring', 'retainedAdoption', 'unsentCopyMessage', 'requestRetainedDigest', 'requireRetainedPresent', 'unknownWriteStop'],
     expectedCreateBody: null,
     makerSdk: ['load'],
-  });
+  }, ['contract', 'recovery', 'expectedCreateBody']);
 
   /**
    * Settle one declared dashboard on the managed settlement. Arguments:
@@ -1751,7 +1751,7 @@ function createDashboardReconcile(ports) {
     let run, runner;
     try {
       // On the engine route the scope's bound runner (runnerOf), which supplies the owner itself: no owner or observer is handed.
-      run = await ((runner = env.recovery.runnerOf(s.workspaceScope)) || env.contract.runManagedFeature)({
+      run = await ((runner = (0, env.recovery.runnerOf)(s.workspaceScope)) || env.contract.runManagedFeature)({
         phase: 'dashboards', family: KIND, key, label, knownScopes: [], knownIds, store, barrier, halt,
         ...(args.sendObserver ? { sendObserver: args.sendObserver } : {}),
         adoptionApproved: s.adoptApproved,
@@ -1768,7 +1768,7 @@ function createDashboardReconcile(ports) {
         // both layers of that row read absent; a read that fails is the wrapper's hold (never caught here). A recovered draft's row read present at preflight stops instead (requireRetainedPresent): its approval adopts, it never creates again.
         resumeCreate: async ({ pending }) => {
           const root = await readSystemFormRootPresence(sdk.dataverse, pending.root.id);
-          if (root === 'absent') env.recovery.requireRetainedPresent(s, pending.root.id);
+          if (root === 'absent') (0, env.recovery.requireRetainedPresent)(s, pending.root.id);
           return { root };
         },
         resolve: async ({ committed, pending }) => {
@@ -1872,11 +1872,11 @@ function createDashboardReconcile(ports) {
     const scope = scopeOf(id);
     try {
       requireOriginalDeclaration(key, store.readGroup(KIND, key));
-      const out = await env.contract.publishManagedScope({
+      const out = await (0, env.contract.publishManagedScope)({
         store, barrier: gate, scope, groups: [{ family: KIND, key }], path: `declared dashboard "${key}"`, newToken, settle,
         client: sdk.dataverse, publication,
         publish: async (facet, view) => {
-          const via = publication ? env.recovery.permitFacet(facet) : view ? view(sdk) : sdk;
+          const via = publication ? (0, env.recovery.permitFacet)(facet) : view ? view(sdk) : sdk;
           await via.fetchArtifact(KIND, scope.id);
           return publishOutcome(await via.publishArtifact(KIND, scope.id), scope.id);
         },
