@@ -52,9 +52,11 @@ const { businessRuleDef } = require('../../engine/build/writer/business-rules.js
 require('./dashboard-recovery-workspace.js');
 const { applyBpfStages, inspectBpfStages } = require('../../engine/build/writer/business-process-flows.js');
 const { COMMAND_DEFAULT_PARAMETERS, commandDef } = require('../../engine/build/writer/commands.js');
-const { dashboardComponent, dashboardTileOpts } = require('./build-writer/dashboards.js');
+// The dashboards part's two are loaded just BEFORE it, so every module they load (the contract and its engine modules among them)
+// keeps its place; the part itself, which loaded them first, now comes just after them.
 require('./dashboard-plain-publication.js');
 require('./dashboard-reconcile.js');
+const { dashboardComponent, dashboardTileOpts } = require('./build-writer/dashboards.js');
 const { BUILD_STEPS, driveBuildSteps } = require('./build-writer/steps.js');
 const { createCallInputs } = require('../../engine/build/writer/call-inputs.js');
 const { runSdkBuild } = require('./build-writer/entry.js');
@@ -97,12 +99,15 @@ const nodeWriterDefaults = Object.freeze({
     settleDeclaredRule: (...args) => require('./rule-settlement.js').settleDeclaredRule(...args),
     settleDeclaredBpf: (...args) => require('./bpf-settlement.js').settleDeclaredBpf(...args),
   }),
+  // The dashboard settlements are the bindings' exports themselves, looked up when the dashboards phase reads them (once, at its top),
+  // not forwarders: their bindings are loaded with the writer already (above), and a forwarder would be one more frame on the call
+  // stacks the route recordings witness for a declared dashboard's settle and publish.
   dashboardSettlement: Object.freeze({
-    openPlainDashboardPublication: (...args) => require('./dashboard-plain-publication.js').openPlainDashboardPublication(...args),
-    withDashboardWorkspaceScope: (...args) => require('./dashboard-recovery-workspace.js').withDashboardWorkspaceScope(...args),
-    boundCoordinator: (...args) => require('./dashboard-recovery-workspace.js').boundCoordinator(...args),
-    settleDeclaredDashboard: (...args) => require('./dashboard-reconcile.js').settleDeclaredDashboard(...args),
-    publishDeclaredDashboard: (...args) => require('./dashboard-reconcile.js').publishDeclaredDashboard(...args),
+    get openPlainDashboardPublication() { return require('./dashboard-plain-publication.js').openPlainDashboardPublication; },
+    get withDashboardWorkspaceScope() { return require('./dashboard-recovery-workspace.js').withDashboardWorkspaceScope; },
+    get boundCoordinator() { return require('./dashboard-recovery-workspace.js').boundCoordinator; },
+    get settleDeclaredDashboard() { return require('./dashboard-reconcile.js').settleDeclaredDashboard; },
+    get publishDeclaredDashboard() { return require('./dashboard-reconcile.js').publishDeclaredDashboard; },
   }),
   stableCreates: Object.freeze({ createStableCreates: (...args) => require('./creates-stable-build.js').createStableCreates(...args) }),
 });

@@ -3,12 +3,12 @@
 
 // From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { dashboardNameKey } = require('../../../engine/contract/app-spec.js');
-const { requireSuccessfulPush } = require('../entity-provision.js');
+const { requireSuccessfulPush } = require('../../../engine/features/tables/entity-provision.js');
 const { ensureSolutionComponent } = require('../../../engine/managed/membership.js');
-const { openPlainDashboardPublication, recoverRecordedDashboard } = require('../dashboard-plain-publication.js');
+const { recoverRecordedDashboard } = require('../../../engine/features/dashboards/dashboard-plain-publication.js');
 const { refusal } = require('../../../engine/transport/retry-policy.js');
-const { withDashboardWorkspaceScope, boundCoordinator, declaredScope, publisherOf } = require('../dashboard-recovery-workspace.js');
-const { settleDeclaredDashboard, publishDeclaredDashboard, dashboardKey: declaredDashboardKey } = require('../dashboard-reconcile.js');
+const { declaredScope, publisherOf } = require('../../../engine/features/dashboards/dashboard-recovery-workspace.js');
+const { dashboardKey: declaredDashboardKey } = require('../../../engine/features/dashboards/dashboard-reconcile.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../../engine/contract/solution-component-types.js');
@@ -99,8 +99,8 @@ function dashboardComponent(t, index) {
 
 // The dashboards phase.
 async function dashboardsPhase(callInputs, attemptState) {
-  const { spec, opts, provision } = callInputs;
-  // The workspace, the build lease and the dashboard creation records come from the writer's ports (engine/ports/writer.js).
+  const { spec, opts, provision, defaults: { dashboardSettlement: { openPlainDashboardPublication, withDashboardWorkspaceScope, boundCoordinator, settleDeclaredDashboard, publishDeclaredDashboard }, managedContract } } = callInputs;
+  // The workspace, the build lease and the dashboard creation records come from the writer's ports; the dashboard settlements and the managed contract from its defaults (engine/ports/writer.js).
   const { leases, stores } = callInputs.ports;
   const { sol, owed, runner, result, featureCtx, bindingGroups, managedStop, ensureInSolution, markIncomplete, publication } = attemptState;
 
@@ -279,11 +279,11 @@ async function dashboardsPhase(callInputs, attemptState) {
         if (state === 'uncertain') {
           let unconfirmed = [publication];
           if (provision.dataverse) {
-            const { confirmUncertainPublication } = require('../managed-feature-contract.js');
+            const { confirmUncertainPublication } = managedContract;
             unconfirmed = await runner.run('dashboards', `${label} (its last publish, by a fresh read)`, async () => (await confirmUncertainPublication({ store: dashboardStore, barrier: owed.barrier, scope: publication.scope, client: provision.dataverse })).unconfirmed);
             if (!unconfirmed.length) continue;
           }
-          const { blockedPublication } = require('../managed-bindings.js');
+          const { blockedPublication } = require('../../../engine/managed/binding-facts.js');
           const now = dashboardStore.readGroup('dashboard', unit.key).committed;
           const pub = (now && now.publication) || publication;
           const message = `${label} is no longer declared, and a publish of it may have been sent and is not confirmed by a fresh read; it is not sent again, no dashboard is built in its place, and the build stopped before any app write`;

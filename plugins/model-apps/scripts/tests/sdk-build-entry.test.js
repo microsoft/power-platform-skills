@@ -417,11 +417,13 @@ test('the legacy path lib/sdk-build-entry.js answers every name it had, the refu
 // bindings it loaded its engine modules through. The part loaded the binding while it was a library module, and the binding the engine
 // module; the engine's part requires that engine module itself and is handed the settlement, so the module now comes with the part, and
 // the command loads the binding just after the part (lib/sdk-build.js, lib/build-writer/steps.js), after the engine module, not before.
+// The dashboards part is exempt the other way: its two bindings load much of the contract, so the command loads them just before the
+// part, which keeps each of those modules in its place and moves the part alone, to just after them.
 test('a help, a dry run and an apply load every module they loaded before, in the same order', async () => {
   const { loadOrders, sharedOrder } = require('./helpers/entry-load-order.js');
   const reference = require('./fixtures/entry-load-order.json');
   const MOVED_WITH_THE_PAGES_PART = new Set(['writer/pages.js', 'engine/support/left-on-disk.js']);
-  const HANDED_SETTLEMENT_BINDINGS = new Set(['scripts/lib/form-layout-reconcile.js', 'engine/managed/bound-runner.js']);
+  const HANDED_SETTLEMENT_BINDINGS = new Set(['scripts/lib/form-layout-reconcile.js', 'engine/managed/bound-runner.js', 'writer/dashboards.js']);
   const orders = await loadOrders();
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {
