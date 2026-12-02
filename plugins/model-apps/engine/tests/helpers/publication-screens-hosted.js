@@ -11,7 +11,9 @@ const { withholdVectors } = require('./withhold-all-batch-vectors.js');
 
 // `parse(text, base)` → the url-facts of `text` resolved against `base`, or null (helpers/node-url-facts.js, handed in through realm-copy).
 function hostedPublicationScreens(parse) {
-  const url = { parse: (text, base) => parse(text, base) };
+  // Read with no base, an address the parse cannot read is its own text, as the Node binding's parser answers it (scripts/lib/
+  // publication-pin-screen.js): the goldens are the local route's, which reads every address so.
+  const url = { parse: (text, base) => (base !== undefined ? parse(text, base) : parse(text) || { pathname: text }) };
   const pin = makePublicationPinScreen({ url, hostBytes: engineHostBytes() });
   const { screenWithheldAll } = makeWithholdAllBatch({ url });
   const bytesOf = (numbers) => new Uint8Array(numbers);

@@ -28,11 +28,36 @@ const PIN_RESOLVE_AGAINST = 'https://service-root.invalid/api/data/v9.2/';
 // into every loader of this screen.
 const SCOPE_REFUSED = 'gate-scope-refused';
 
+// The halt of a request whose address the host's parser could not classify: thrown, so the request is not sent and no screen reads
+// it as "not a publication". `failure` is the parser's own error, kept as the cause, when it threw one.
+const ADDRESS_UNREAD = 'a request was not sent: its address could not be read';
+function unclassified(...failure) {
+  const err = failure.length ? new Error(ADDRESS_UNREAD, { cause: failure[0] }) : new Error(ADDRESS_UNREAD);
+  return Object.assign(err, { code: SCOPE_REFUSED });
+}
+
+// The pathname of the parser's answer (`answer()` asks it): the url-facts' text pathname (engine/ports/url.js), or a typed halt
+// (unclassified) for an answer that is not facts with a text pathname — a parser that throws, or reads as a pathname something that
+// is not text, has not classified the address. The parser's null, its own "not a URL", is answered as `null` for the caller to read.
+function pathOfAnswer(answer) {
+  let path;
+  try {
+    const facts = answer();
+    if (facts === null) return null;
+    path = typeof facts === 'object' || typeof facts === 'function' ? facts.pathname : undefined;
+  } catch (err) {
+    throw unclassified(err);
+  }
+  if (typeof path !== 'string') throw unclassified();
+  return path;
+}
+
 /**
  * The reader of an address as a pin screens it (see PIN_RESOLVE_AGAINST), over a `url` port whose `parse` is checked and read
- * once, here, as the factories read theirs. The parser's null — where `new URL` threw — is read the same way: `.pathname` of null
- * throws inside the `try`, so the address is unreadable. A parser that answers a pathname that is not text is unreadable too (fail
- * closed), which Node's never does.
+ * once, here, as the factories read theirs. An address whose conversion to text throws, or that the parser answers null for — where
+ * `new URL` threw — is unreadable (undefined), as before the parser was taken from the caller. A parser that throws, or answers
+ * anything but url-facts with a text pathname, has not classified the address: a typed halt (gate-scope-refused, its error the
+ * cause), never an address read as some other. Node's does neither.
  * @param {{ parse(text: string, base?: string): object | null }} url
  * @returns {(address: *) => string | undefined}
  * @throws {TypeError & { code: 'PORT_MISSING' }} when `url.parse` is absent or not callable
@@ -40,13 +65,14 @@ const SCOPE_REFUSED = 'gate-scope-refused';
 function pinPathReader(url) {
   const { parse } = takePorts('pinPathReader', { url }, { url: ['parse'] }).url;
   return function pinPathOf(address) {
-    let path;
+    let text;
     try {
-      path = parse(String(address), PIN_RESOLVE_AGAINST).pathname;
+      text = String(address);
     } catch {
       return undefined;
     }
-    if (typeof path !== 'string') return undefined;
+    const path = pathOfAnswer(() => parse(text, PIN_RESOLVE_AGAINST));
+    if (path === null) return undefined;
     const decoded = path.replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
       try { return decodeURIComponent(run); } catch { return run; }
     });
@@ -203,18 +229,24 @@ function makePublicationPinScreen(ports) {
   }
 
   // A request's path and its body as text, as the barrier reads them (scripts/lib/publication-barrier.js screenPublish, isPublish).
-  // The parse and its `.pathname` stay inside the `try`, as `new URL(String(url)).pathname` did: a value whose conversion to text
-  // throws, or one that is no URL (the parser's null), falls back to the text below, whose own conversion is outside it. A parser
-  // that answers a pathname that is not text (which Node's never does) is read as one that could not parse the address: the text
-  // too, so a PublishXml, a PublishAllXml or a $batch is still recognised and screened — never a value no publish pattern matches.
+  // The address is handed to the parser with no base, as the text `new URL(String(url))` read: no address at all as '' (Node's URL
+  // rejected every such value's text). A value whose conversion to text throws is converted once more, outside, and that throw is
+  // the caller's, as it was. What the parser answers must be url-facts with a text pathname; anything else — its null included, a
+  // throw, a pathname that is not text — has not classified the address, so the request is halted unsent and typed (unclassified),
+  // never read as an address that names no publication. The base read the raw text where Node's URL threw; that reading is the Node
+  // binding's own parser now (scripts/lib/publication-pin-screen.js), so the local route reads every address as it did.
   function pathnameOf(address) {
-    let path;
-    try {
-      path = url.parse(String(address)).pathname;
-    } catch {
-      path = undefined;
+    let text = '';
+    if (address) {
+      try {
+        text = String(address);
+      } catch {
+        text = String(address || '');
+      }
     }
-    return typeof path === 'string' ? path : String(address || '');
+    const path = pathOfAnswer(() => url.parse(text));
+    if (path === null) throw unclassified();
+    return path;
   }
 
   // A string as it is, the host's bytes as UTF-8 (a malformed sequence replaced, a byte order mark kept: hostBytes.text), no body

@@ -79,23 +79,18 @@ test('each screen keeps its own record: a token one screen passed is told only b
   assert.equal(a.answerTo(token), null, 'taken once');
 });
 
-test('an address the host\'s parser cannot read, or answers oddly, is unreadable: undefined, and pathnameOf falls back to the text', () => {
-  const odd = (answer) => makePublicationPinScreen({ url: { parse: () => answer }, hostBytes: hostBytes() });
-  const publish = 'https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml';
-  for (const answer of [null, undefined, 5, '/x', {}, { pathname: 5 }, { pathname: null }, { pathname: {} }]) {
-    const screen = odd(answer);
-    assert.equal(screen.pinPathOf('savedqueries'), undefined, JSON.stringify(answer));
-    assert.equal(screen.screenPinnedWrite(pinOf(), 'PATCH', screen.pinPathOf('savedqueries'), '{}', false), 'a PATCH whose address could not be read');
-    // The publish screen reads such an address as the text it was handed, as it reads one the parser cannot read: a PublishXml is
-    // still a PublishXml, never a path that is not text and so is no publish at all.
-    assert.equal(screen.pathnameOf(publish), publish, JSON.stringify(answer));
-  }
+test('an address the host\'s parser cannot classify is refused unsent and typed by every screen, never read as no publication', () => {
   // Each row of both screens, as the bare-V8 realm answers them too (scripts/tests/publication-pin-screen-golden.test.js).
   assert.deepEqual(oddPortRows(), ODD_PORT_EXPECTED);
-  const throwing = makePublicationPinScreen({ url: { parse: () => { throw new Error('parser failed'); } }, hostBytes: hostBytes() });
-  assert.equal(throwing.pinPathOf('savedqueries'), undefined);
-  assert.equal(throwing.pathnameOf('https://contoso.crm.dynamics.com/a'), 'https://contoso.crm.dynamics.com/a');
-  assert.equal(odd(null).pathnameOf(undefined), '');
+  const failure = new Error('parser failed');
+  const throwing = makePublicationPinScreen({ url: { parse: () => { throw failure; } }, hostBytes: hostBytes() });
+  for (const read of [() => throwing.pathnameOf('https://contoso.crm.dynamics.com/a'), () => throwing.pinPathOf('savedqueries')]) {
+    assert.throws(read, (err) => err.code === 'gate-scope-refused' && err.cause === failure);
+  }
+  // The parser's null ("not a URL") is an address the pin cannot read, as before: refused by the pin, unsent.
+  const none = makePublicationPinScreen({ url: { parse: () => null }, hostBytes: hostBytes() });
+  assert.equal(none.pinPathOf('savedqueries'), undefined);
+  assert.equal(none.screenPinnedWrite(pinOf(), 'PATCH', none.pinPathOf('savedqueries'), '{}', false), 'a PATCH whose address could not be read');
   // The withhold-all screen reads a batch part's address with the same reader: an unreadable one is a batch it cannot read.
   const withhold = makeWithholdAllBatch({ url: { parse: () => null } });
   const batch = ['--b', 'Content-Type: application/http', '', `POST ${PATH} HTTP/1.1`, '', '{}', '--b--', ''].join('\r\n');
