@@ -36,8 +36,9 @@
 // readFormCaptionCells) — never a GUID found as text anywhere else in the XML.
 //
 // NOTHING IS PERSISTED. The raw XML is dropped once each form is parsed; the answer lives in memory for one stop's message.
-const { normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
-const { odataLit } = require('../../engine/contract/odata.js');
+const { normalizeGuid } = require('../contract/declared-reconcile.js');
+const { odataLit } = require('../contract/odata.js');
+const { utf8ByteLength } = require('../support/utf8.js');
 
 const LIMITS = Object.freeze({
   maxRoots: 8,
@@ -63,7 +64,8 @@ const LAYERS = Object.freeze(['saved', 'published']);
 const REASONS = new Set(['read-failed', 'malformed-list', 'invalid-row', 'invalid-xml', 'ambiguous-xml', 'incomplete-pages', 'budget', 'observations-changed', 'unsupported-form-type']);
 
 const limitsOf = (limits) => ({ ...LIMITS, ...(limits && typeof limits === 'object' ? limits : {}) });
-const bytes = (text) => Buffer.byteLength(text, 'utf8');
+// Counted with no host API (a lone surrogate counts as the 3 bytes of the U+FFFD it is written as, as Buffer.byteLength counts it).
+const bytes = (text) => utf8ByteLength(text);
 // `type` is an OData Int32 option set ("type": 2), but a client that echoes what was sent may hold the string "2".
 const typeOf = (value) => (typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value);
 
@@ -71,7 +73,7 @@ const typeOf = (value) => (typeof value === 'string' && /^\d+$/.test(value) ? Nu
 // managed-publication-unverified with the client's error as `cause`, so a budget refusal of the root reads (systemform-inventory.js
 // meteredClient, XML_BUDGET_CODE) is found one level down.
 function sharingReasonOf(error) {
-  const { XML_BUDGET_CODE } = require('../../engine/managed/systemform-inventory.js');
+  const { XML_BUDGET_CODE } = require('./systemform-inventory.js');
   for (let e = error, depth = 0; e && typeof e === 'object' && depth < 5; e = e.cause, depth += 1) {
     if (REASONS.has(e.sharingReason)) return e.sharingReason;
     if (e.code === XML_BUDGET_CODE) return 'budget';
@@ -82,14 +84,14 @@ function sharingReasonOf(error) {
 // What a row of one layer IS, to tell the stopped form's fresh read and its listing row apart: the SHA-256 of its name, description,
 // form XML, type and table as read (systemFormRootLayerSha256; an omitted description as null), the XML exactly as received.
 function fingerprintOf(row) {
-  const { systemFormRootLayerSha256 } = require('../../engine/managed/systemform-published.js');
+  const { systemFormRootLayerSha256 } = require('./systemform-published.js');
   return systemFormRootLayerSha256({ name: row.name, description: row.description, formxml: row.formxml, type: typeOf(row.type), objecttypecode: row.objecttypecode });
 }
 
 // The fingerprint of any copy a listing returned, or null for one that cannot be fingerprinted — e.g. a copy whose form XML the
 // reader took out as past the one-document budget (XML_OVER_BUDGET): it is not hashed, and the caller cannot check it.
 function fingerprintOfCopy(row) {
-  const { XML_OVER_BUDGET } = require('../../engine/managed/systemform-inventory.js');
+  const { XML_OVER_BUDGET } = require('./systemform-inventory.js');
   try {
     if (!row || typeof row !== 'object' || row[XML_OVER_BUDGET]) return null;
     return fingerprintOf(row);
@@ -123,8 +125,8 @@ function eligibleRoots(entries, scope) {
 // the raw saved row, and never the dashboard root hash, or an organization with a second language would never match. The cell
 // comparison below then uses the RAW saved XML, so what is shown is what the saved read holds.
 async function readRoot(client, root, table) {
-  const { readSystemFormPublication, systemFormLayerSha256 } = require('../../engine/managed/systemform-published.js');
-  const { readFormCaptionCells, captionPairDifferences } = require('../../engine/managed/caption-diagnostics.js');
+  const { readSystemFormPublication, systemFormLayerSha256 } = require('./systemform-published.js');
+  const { readFormCaptionCells, captionPairDifferences } = require('./caption-diagnostics.js');
   let fresh;
   try {
     fresh = await readSystemFormPublication(client, root.formId, { rootFields: true });
@@ -173,7 +175,7 @@ function layerReason(error) {
 // `budget` is the presentation's XML byte budget (createXmlBudget), shared with the root reads; the reader charges every page to it
 // as the page arrives, so no byte is measured here.
 async function readInventory(client, table, lim, budget) {
-  const { readSystemFormLayer, formKey } = require('../../engine/managed/systemform-inventory.js');
+  const { readSystemFormLayer, formKey } = require('./systemform-inventory.js');
   const filter = `$filter=objecttypecode eq '${odataLit(table)}'`;
   const paths = {
     published: `/systemforms?$select=${SELECT}&${filter}`,
@@ -232,8 +234,8 @@ async function readInventory(client, table, lim, budget) {
 // the layer had not returned it. A row whose XML the reader took out as past the one-document budget (XML_OVER_BUDGET) is kept as
 // unread for `budget`.
 function formsOf(rows, table, out) {
-  const { XML_OVER_BUDGET } = require('../../engine/managed/systemform-inventory.js');
-  const { readFormCaptionCells } = require('../../engine/managed/caption-diagnostics.js');
+  const { XML_OVER_BUDGET } = require('./systemform-inventory.js');
+  const { readFormCaptionCells } = require('./caption-diagnostics.js');
   const forms = new Map();
   for (const row of rows) {
     const formId = normalizeGuid(row && row.formid);
@@ -304,7 +306,7 @@ async function readFormCaptionSharing(client, { scope, roots, limits, cache } = 
   const table = scope.table;
   const store = cache && typeof cache === 'object' ? cache : {};
   if (!(store.roots instanceof Map)) store.roots = new Map();
-  const { createXmlBudget, meteredClient } = require('../../engine/managed/systemform-inventory.js');
+  const { createXmlBudget, meteredClient } = require('./systemform-inventory.js');
   if (!store.xmlBudget || typeof store.xmlBudget.received !== 'number') store.xmlBudget = createXmlBudget(lim);
   const budget = store.xmlBudget;
   const list = Array.isArray(roots) ? roots : [];

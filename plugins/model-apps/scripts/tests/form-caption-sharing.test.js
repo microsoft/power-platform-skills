@@ -1,5 +1,5 @@
 'use strict';
-// The caption-sharing diagnostic (lib/form-caption-sharing.js): at a form publication stop that is already decided, the other forms
+// The caption-sharing diagnostic (engine/managed/form-caption-sharing.js): at a form publication stop that is already decided, the other forms
 // of the stopped form's table that hold a cell with the same id, read by bounded GETs through the plugin's real HTTP client over an
 // in-memory wire (helpers/managed-wire.js), and the text the stop shows for them. Read-only: every request here is a GET.
 const test = require('node:test');
@@ -9,7 +9,7 @@ const { readSystemFormLayers, readSystemFormPublication, systemFormLayerSha256, 
 const { readFormCaptionCells, captionPairDifferences, cellCaptionDifferences } = require('../../engine/managed/caption-diagnostics.js');
 const {
   readFormCaptionSharing, renderFormCaptionSharing, createFormCaptionSharingContext, attachFormCaptionSharing, eligibleRoots, sharingLabel,
-} = require('../lib/form-caption-sharing.js');
+} = require('../../engine/managed/form-caption-sharing.js');
 
 const ACCOUNT = { type: 'table', table: 'account' };
 const TAB = '0a0a0a0a-0000-4000-8000-0000000000a1';

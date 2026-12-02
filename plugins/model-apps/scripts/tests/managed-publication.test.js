@@ -2765,7 +2765,7 @@ test('caption diagnostics never reach a dashboard or a created form, and never c
   assert.deepEqual(Object.keys(dash).sort(), ['publishedSha256', 'savedSha256']);
 });
 
-// Shared form cells (lib/form-caption-sharing.js): once a caption-related publication stop is decided and its table blocked, the
+// Shared form cells (engine/managed/form-caption-sharing.js): once a caption-related publication stop is decided and its table blocked, the
 // other forms of that table that hold the stopped form's cell id are read with GETs and shown on a display-only note beside the
 // stop, with a second barrier label. The stop itself — its code, message, data, the store and the approval it names — is exactly
 // the one a run whose table has no such sharer gives.

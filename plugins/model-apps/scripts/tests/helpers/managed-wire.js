@@ -372,7 +372,7 @@ function createManagedWire({ platform = {} } = {}) {
       const want = ((/\bappmoduleid eq ([0-9a-f-]{36})/i.exec(query.get('$filter') || '') || [])[1] || '').toLowerCase();
       return json(200, { value: want && apps.has(want) ? [{ ...apps.get(want) }] : [] });
     }
-    // A table's forms, as the caption-sharing diagnostic lists them (lib/form-caption-sharing.js), in either layer:
+    // A table's forms, as the caption-sharing diagnostic lists them (engine/managed/form-caption-sharing.js), in either layer:
     //   GET systemforms?$select=formid,…&$filter=objecttypecode eq 'account'                                       published
     //   GET systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=…&$filter=objecttypecode eq 'account'   saved
     // paged by the request's `Prefer: odata.maxpagesize=<n>` with an absolute `@odata.nextLink` that carries `$skiptoken=<offset>`,
