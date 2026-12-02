@@ -48,7 +48,7 @@
 const { intentSha256, normalizeGuid, isApproved } = require('../../engine/contract/declared-reconcile.js');
 const { runManagedFeature } = require('./managed-feature-contract.js');
 const { requestBodySha256 } = require('./workflow-effect-context.js');
-const { identityFor, reserveChildren } = require('./creates-catalog.js');
+const { identityFor, reserveChildren } = require('../../engine/contract/creates-catalog.js');
 const { CODES, rootCreateAcknowledged } = require('./managed-bindings.js');
 const { createWorkflowDriver, createCopyGuard, answeredRefusal, coded, completionBytesFor, completionWithin, HASH_BOUND, NAME_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
 const { privateDraft } = require('../../engine/features/process-flows/workflow-reclaim-workspace.js');
