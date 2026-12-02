@@ -14,6 +14,7 @@ const RELEASED = {
   'scripts/lib/data-fix-runner.js': ['DataFixRunnerError', 'MAX_ROWS', 'OPERATIONS_DIR', 'OPERATION_SUCCESS', 'applyApprovedPlan', 'approvePlan', 'canonical', 'checkRequest', 'planDataFix', 'readIdentity', 'resumeRemaining', 'revertApplied'],
   'scripts/lib/translation-labels.js': ['CAPTION_COLUMN', 'LABELS_SHEET', 'WORKBOOK_ENTRY', 'isTranslationExport', 'parseTranslationWorkbook', 'readTranslationLabels', 'settleCaption'],
   'scripts/lib/push-preview.js': ['DISCLAIMER', 'PREVIEW_TYPES', 'preparePushPreview', 'previewItemsFromPlan', 'previewPreparedArtifacts', 'runPushPreview', 'summarizePreview', 'validatePreviewItems'],
+  'scripts/lib/form-page-embeds.js': ['EMBED_KEYS', 'PAGE_ROWSPAN', 'PLACEMENTS', 'applyFormPageEmbeds', 'formEmbedsOfPage', 'hasFormPageEmbeds', 'pagesPhaseMissingForEmbeds', 'planFormPageEmbeds', 'requireEmbedsApplied', 'requirePagesPhaseForEmbeds', 'runFormPageEmbeds', 'sitemapPageRefs', 'validateFormPageEmbeds', 'verifyFormPageEmbed'],
 };
 
 for (const [file, names] of Object.entries(RELEASED)) {

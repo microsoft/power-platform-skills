@@ -500,7 +500,7 @@ async function pagesPhase(callInputs, attemptState) {
       }
 
       // Generative pages on forms (forms[].genPages): once the pages exist (their ids are keyToId's) and inside this phase's lease. One call does the
-      // whole step (lib/form-page-embeds.js runFormPageEmbeds): it reads each form fresh, adds or updates only the cells the spec names (by their stable
+      // whole step (engine/features/app/form-page-embeds.js runFormPageEmbeds): it reads each form fresh, adds or updates only the cells the spec names (by their stable
       // key), sends each add through the build's create port, and owes the form's publish to the run's publication — a
       // form is published with the table it belongs to (publishReconciled), never on its own ahead of it. What it saved is kept in
       // `result.formPageEmbeds` before anything stops. A requested embed that was refused or whose outcome is unknown halts the phase
