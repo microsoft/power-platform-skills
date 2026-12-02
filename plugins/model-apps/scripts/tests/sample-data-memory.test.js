@@ -39,7 +39,11 @@ const quiet = { emit: () => {}, line: () => {} };
   let answer;
   if (mode === 'op-plan') answer = await require(root + '/scripts/host/sample-data-run.js').planSampleDataOnEngine(spec);
   if (mode === 'direct-plan') answer = { steps: require(root + '/engine/build/sample-rows.js').sampleSteps(spec, false).map(({ phase, label }) => ({ phase, label })) };
-  if (mode === 'op-add') answer = await require(root + '/scripts/host/sample-data-run.js').addSampleDataOnEngine(spec, { origin: 'https://contoso.crm.dynamics.com', sdk, provision, dataModel, records, ...quiet });
+  if (mode === 'op-add') {
+    // The build hands the phase its own runner (it has planned already); so does this, the same runner the direct mode makes.
+    const runner = require(root + '/engine/features/tables/entity-provision.js').makeRunner({ emit: quiet.emit, total: 1 });
+    answer = await require(root + '/scripts/host/sample-data-run.js').addSampleDataOnEngine(spec, { origin: 'https://contoso.crm.dynamics.com', sdk, provision, dataModel, records, runner, ...quiet });
+  }
   if (mode === 'direct-add') {
     const { makeRunner } = require(root + '/engine/features/tables/entity-provision.js');
     const { sampleDataPhase } = require(root + '/engine/build/writer/sample-data.js');
