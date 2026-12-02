@@ -212,6 +212,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/managed-creates-lock.test.js`
     - `scripts/tests/publication-wiring-route-lock.test.js`
     - `scripts/tests/schedule-replay-witnesses.test.js`
+    - `scripts/tests/workflow-effect-kit-once.test.js`
 - entry
   - behaviour
     - `scripts/tests/build-entry-copied-claim.test.js`

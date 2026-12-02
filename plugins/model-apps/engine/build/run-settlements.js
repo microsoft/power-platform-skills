@@ -19,7 +19,8 @@
 //     effectGates { createRunWorkflowEffectGate({ store }) }: the store gate of this run host's ONE kit, for its transport
 //               (engine/transport/run-transport.js `effectGates`), which then screens the run's workflow writes with this kit and
 //               makes none of its own
-//     made()    { contract, workflowEffectContext } once made, else null: the instances themselves, for a proof that counts them
+//     made()    { contract, workflowEffectContext } once the contract is made (a settlement member's first call), else null —
+//               also while only a gate has made the kit and the effect context: the instances themselves, for a proof that counts them
 //
 // Lazy, as every default is: nothing is made when this is called. Its ports are taken here, once (engine/support/required-ports.js
 // takePorts: a missing one, or a getter that throws, is refused by name, PORT_MISSING, before anything is made), and only what was
@@ -146,6 +147,7 @@ function createRunSettlements(host) {
     // The kit's store gate with no ambient fallback, as the context makes it (createRunWorkflowEffectGate): what the transport's own
     // kit made (`createWorkflowEffectGate({ store })`).
     effectGates: Object.freeze({ createRunWorkflowEffectGate: (options) => effectsOf().workflowEffectContext.createRunWorkflowEffectGate(options) }),
+    // Null until the contract is made: a gate alone makes the kit and the effect context, not the contract.
     made: () => (made ? Object.freeze({ contract: made.contract, workflowEffectContext: made.workflowEffectContext }) : null),
   });
 }
