@@ -4,8 +4,9 @@
 // observer, for tests that run a declared dashboard's engine-route create through the real contract (runManagedFeature):
 //   prepareDashboardReceipt({ rootId, draftSha256, bodySha256 })  records the draft note on the attempt `arg` names and answers a
 //                           one-use runReceipt;
-//   runReceipt(work)        runs `work` once, inside the observer's create receipt (its dispatch and answer recorded as today's
-//                           route records them), handing it a facet over `sdk` that holds only `pushArtifact`.
+//   runReceipt(work)        runs `work` once, inside the observer's create receipt over a view (withDashboardReceiptView: its
+//                           dispatch and answer recorded as today's route records them), handing it a facet over that view of
+//                           `sdk` that holds only `pushArtifact`.
 // The notes are today's, unkeyed: the lifecycle's own keyed notes are covered by dashboard-receipt-facet.test.js. `events` gets
 // 'prepare', 'receipt' and 'push' in order; `prepared` each spec as it was handed.
 function receiptStandIn({ store, observer, sdk, arg, events = [], prepared = [] }) {
@@ -20,8 +21,10 @@ function receiptStandIn({ store, observer, sdk, arg, events = [], prepared = [] 
         if (used) throw new Error('a receipt runs once');
         used = true;
         events.push('receipt');
-        const facet = Object.freeze({ pushArtifact: (kind, id) => { events.push('push'); return sdk.pushArtifact(kind, id); } });
-        return observer.withDashboardCreateReceipt({ store, token: arg.token, sendEpoch: arg.sendEpoch, rootId, bodySha256 }, () => work(facet));
+        return observer.withDashboardReceiptView({ store, token: arg.token, sendEpoch: arg.sendEpoch, rootId, bodySha256 }, (view) => {
+          const scoped = view(sdk);
+          return work(Object.freeze({ pushArtifact: (kind, id) => { events.push('push'); return scoped.pushArtifact(kind, id); } }));
+        });
       };
     },
   });

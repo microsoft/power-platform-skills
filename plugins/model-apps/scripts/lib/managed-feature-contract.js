@@ -32,8 +32,9 @@
 //
 // The contract itself is engine/managed/managed-feature-contract.js, which reaches nothing outside its arguments but what it
 // is handed. This file is the Node host's one instance of it, handed what the module always read here:
-//   - the receipt store: an ambient store made per send observer (scripts/host/ambient-context.js), constructed and called
-//     from this file, so a create receipt is still read at the moment of each request and still attributed to this file;
+//   - the receipt store: none to keep (engine/context/run-scope-gates.js NO_AMBIENT_SLOT). A request is judged by the receipt
+//     its own scope carries (withDashboardReceiptView); one that carries none by no receipt, what the local route, which never
+//     opened one, always got. withDashboardCreateReceipt keeps its export and refuses RUN_SCOPE_MISSING before its push runs;
 //   - the transport a send observer wraps by default: lib/dataverse-auth.js makeRequest, asked only when none is given;
 //   - a timer for the wait between a publish's read-backs, and node:crypto randomUUID for a dispatch token none was handed;
 //   - the declaration check bound to this host's output redaction (lib/managed-bindings.js checkDeclaration);
@@ -41,18 +42,15 @@
 // One instance per process, so the table of the dispatches a fresh run's confirmation pass already read stays process-wide.
 // The exports stay a plain object, member for member as before.
 
-// Loaded first and read once, as the contract always did: requiring the contract still makes the one workflow-effect store that
-// module keeps (scripts/lib/workflow-effect-context.js) at the moment it always did, and withWorkflowEffect still reaches that
-// module's withWorkflowEffectView as it stood when the contract loaded.
+// Loaded first and read once, as the contract always did: withWorkflowEffect still reaches that module's withWorkflowEffectView
+// as it stood when the contract loaded.
 const { withWorkflowEffectView } = require('./workflow-effect-context.js');
-const { ambient } = require('../host/ambient-context.js');
+const { NO_AMBIENT_SLOT } = require('../../engine/context/run-scope-gates.js');
 const E = require('../../engine/managed/managed-feature-contract.js');
 
 const M = E.createManagedFeatureContract({
-  receiptStore() {
-    const store = new ambient.Store();
-    return { read: () => store.getStore(), run: (value, fn) => store.run(value, fn) };
-  },
+  receiptStore: () => NO_AMBIENT_SLOT,
+
   defaultTransport: () => require('./dataverse-auth.js').makeRequest,
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   newToken: () => require('node:crypto').randomUUID(),

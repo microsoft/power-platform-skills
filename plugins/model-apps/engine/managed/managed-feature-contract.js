@@ -31,11 +31,10 @@
 // Nothing calls this module until a declared form, dashboard, rule or process flow is wired to it.
 //
 // What the contract reaches outside its arguments is handed in once, to createManagedFeatureContract (read once, as ports):
-//   receiptStore()       a new ambient store of one send observer's create receipts, as { read(), run(value, fn) }: the Node
-//                        host's is an async-context store its library file constructs and calls (lib/managed-feature-contract.js),
-//                        so a receipt is still read at the moment of each request; a host without async context hands one whose
-//                        read answers undefined and whose run refuses (RUN_SCOPE_MISSING), and its runs carry their receipts on
-//                        their requests (dashboardReceiptFacets, withDashboardReceiptView);
+//   receiptStore()       a new ambient slot of one send observer's create receipts, as { read(), run(value, fn) }. No host keeps
+//                        one: each hands a slot whose read answers undefined and whose run refuses (RUN_SCOPE_MISSING;
+//                        engine/context/run-scope-gates.js NO_AMBIENT_SLOT), and its runs carry their receipts on their requests
+//                        (dashboardReceiptFacets, withDashboardReceiptView);
 //   defaultTransport()   the transport a send observer wraps when it is given none, asked only then;
 //   sleep(ms)            the wait between the read-backs of a publish, when its caller hands no `settle.sleep`;
 //   newToken()           a publication's dispatch token, when its caller hands no `newToken`;
@@ -679,9 +678,9 @@ function createAttemptSendObserver(env) {
   const { notStartedAnswer, receiptOwns, createAnswered, receiptRefused, plainGuid } = env.answers;
   const windows = new Set();
   // The create receipt (or view refusal witness) in force for the async context of one create push (withDashboardCreateReceipt).
-  // Its own instance per observer, so an observer never reads another's scope. The build opens it around a push of the shared
-  // SDK, so it follows that call's awaits (the host's receiptStore: scripts/host/ambient-context.js, the compatibility path); a run that sends
-  // through its own view carries it on its requests (dashboardReceiptFacets), under this observer's own `self` mark.
+  // Its own instance per observer, so an observer never reads another's scope. A host that kept an ambient slot opened it around a
+  // push of the shared SDK; no host keeps one now (its read answers undefined, its run refuses), so a run that sends carries the
+  // receipt on its requests through its own view (dashboardReceiptFacets), under this observer's own `self` mark.
   // Precedence is strict (engine/context/run-scope-gates.js): a request that carries a scope is judged by its own receipt only (none:
   // counted on the windows as any request), and the ambient receipt decides only a request that carries no scope.
   // Its read and run are taken once, here, as the observer acquires the store, and called on every request: a store answered null

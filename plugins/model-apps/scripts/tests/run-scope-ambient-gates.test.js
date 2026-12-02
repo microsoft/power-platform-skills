@@ -106,7 +106,7 @@ const view = (R, client, facets) => R.scope.scopedClient(client, facets);
 const throwing = (R, handle, before) => R.gates.runScoped(handle, async () => { await before(); throw Object.assign(new Error('boom'), { code: 'BOOM' }); });
 
 // The gates that still take a store from the ambient carrier; each one that reads only what it is handed leaves this list.
-const STILL_AMBIENT = new Set(['app-theme-reads', 'configuration-transport', 'creates-stable-build', 'managed-create-transport', 'managed-feature-contract', 'publication-barrier']);
+const STILL_AMBIENT = new Set(['app-theme-reads', 'configuration-transport', 'creates-stable-build', 'managed-create-transport', 'publication-barrier']);
 test('no gate of the seven reaches node:async_hooks itself, and only the listed ones still take a store from the ambient carrier', () => {
   for (const m of ['app-theme-reads', 'configuration-transport', 'creates-stable-build', 'managed-create-transport', 'managed-feature-contract', 'publication-barrier', 'workflow-effect-context']) {
     const source = fs.readFileSync(LIB(m), 'utf8');
@@ -332,20 +332,16 @@ each('dashboard create receipt: each run notes only its own create; a scope with
   assert.deepEqual(w.socket, ['1', '6', '6', '1', '1']);
   assert.equal(w.notes.length, 4);
 
-  if (realm === 'bare') {
-    assert.equal(await settled(Promise.resolve().then(() => w.observer.withDashboardCreateReceipt(w.receipt('A'), async () => {}))), 'RUN_SCOPE_MISSING');
-    return;
-  }
+  // A receipt opened around a push with no view is refused before the push runs, on either host.
+  let ran = false;
+  assert.equal(await settled(Promise.resolve().then(() => w.observer.withDashboardCreateReceipt(w.receipt('A'), async () => { ran = true; }))), 'RUN_SCOPE_MISSING');
+  assert.equal(ran, false);
+  // Outside every receipt, a scoped create with no receipt, a null one and a plain one are ordinary creates: sent, noted nowhere.
   const a = make();
-  await a.observer.withDashboardCreateReceipt(a.receipt('A'), async () => {
-    await post(view(R, a.client, { other: 1 }), 'A');
-    await post(view(R, a.client, { dashboardCreateReceipt: null }), 'A');
-    assert.deepEqual(a.notes, [], 'the old code noted the scoped create on the ambient receipt');
-    await post(a.client, 'A');
-  });
-  assert.deepEqual(plain(a.notes), [['dispatch', 'A', 'A'], ['answer', 'A', 'A']]);
-  // The two scoped creates carry no receipt of their own inside one: answered unsent (409); the plain one is the receipt's.
-  assert.deepEqual([plain(a.wire).map((r) => r[2]), a.socket], [[409, 409, 204], ['1']]);
+  await post(view(R, a.client, { other: 1 }), 'A');
+  await post(view(R, a.client, { dashboardCreateReceipt: null }), 'A');
+  await post(a.client, 'A');
+  assert.deepEqual([plain(a.notes), plain(a.wire).map((r) => r[2]), a.socket], [[], [204, 204, 204], ['1', '1', '1']]);
 });
 
 // ---- publication send permit ---------------------------------------------------------------------------------------------
@@ -528,10 +524,11 @@ test('dashboard create receipt over a view: a create through a solution-bound SD
   assert.deepEqual(w.socket, ['Contoso', 'Contoso', null, 'Contoso']);
   await settled(kept.post('/systemforms', formBody('A')));
   assert.deepEqual([w.socket.length, w.notes.length], [4, 8], 'the receipt ended with its push: a later create through its view is answered unsent, noted nowhere');
-  // The old code: the same create pushed through the solution-bound SDK itself, inside the ambient receipt.
+  // The old code pushed the same create through the solution-bound SDK itself, inside an ambient receipt, and sent and noted
+  // what the view's first create did. That receipt now refuses before its push runs: nothing is sent or noted.
   const old = make();
-  await old.observer.withDashboardCreateReceipt(old.receipt('view'), () => old.sdk.dataverse.post('/systemforms', formBody('A')));
-  assert.deepEqual([old.notes, old.socket], [w.notes.slice(0, 2), w.socket.slice(0, 1)], 'the same requests and notes as the ambient push');
+  assert.throws(() => old.observer.withDashboardCreateReceipt(old.receipt('view'), () => old.sdk.dataverse.post('/systemforms', formBody('A'))), { code: 'RUN_SCOPE_MISSING' });
+  assert.deepEqual([old.notes, old.socket], [[], []]);
 });
 
 // A workflow write of the build (workflow-drive.js sendOnce) leaves through `view(sdk)` or `view(httpClient)` handed by
@@ -749,7 +746,12 @@ each('publication permit: a scoped publish without this barrier\'s permit inside
   assert.deepEqual([socket, events], [['contact'], ['dispatch A', 'refused B']]);
 });
 
-test('dashboard receipt: inside a push that holds a receipt, a scoped create with no receipt, a null one, or another root\'s is answered unsent (node: an ambient push)', async () => {
+// The old code also answered unsent a scoped create with no receipt, a null one or another root's sent inside an ambient push
+// that held a receipt: the async context told the gate a receipt was in force. A receipt now lives only on its own view, so
+// beside a push over that view those creates are what they are anywhere else, ordinary creates, and only the receipt's own is
+// held to it (here refused by its store, unsent). The command line never opened an ambient receipt (dashboard-reconcile.js
+// pushes over withDashboardReceiptView), so its route is unchanged.
+test('dashboard receipt: beside a push over a receipt\'s view, a scoped create with no receipt, a null one, or another root\'s is an ordinary create; the receipt\'s own is held to it', async () => {
   const R = REALMS.node('managed-feature-contract');
   const observer = R.lib.createAttemptSendObserver();
   const socket = [];
@@ -762,21 +764,21 @@ test('dashboard receipt: inside a push that holds a receipt, a scoped create wit
   const { client, wire } = wireClient(R, async (req) => (await send(req)).statusCode);
   const post = (c) => settled(c.post(`${API}/systemforms`, formBody('B')));
   const other = observer.dashboardReceiptFacets(receipt('A'));
-  const out = await settled(observer.withDashboardCreateReceipt(receipt('B', true), async () => {
+  const out = await settled(observer.withDashboardReceiptView(receipt('B', true), async (own) => {
     await post(view(R, client, {}));
     await post(view(R, client, { dashboardCreateReceipt: null }));
     await post(view(R, client, other.facets));
-    // The old code's own refusal: the plain create, its dispatch refused by the store.
-    await post(client);
+    // The receipt's own create, through its view: its dispatch refused by the store.
+    await post(own(client));
   }));
   assert.equal(out, 'EPOCH');
-  assert.deepEqual([plain(wire).map((r) => r[2]), socket, notes], [[409, 409, 409, 409], [], []]);
+  assert.deepEqual([plain(wire).map((r) => r[2]), socket, notes], [[204, 204, 204, 409], ['6', '6', '6'], []]);
   // Outside the push the same scoped create through another root's receipt is an ordinary, unprotected create.
   await post(view(R, client, other.facets));
-  assert.deepEqual(socket, ['6']);
+  assert.deepEqual(socket, ['6', '6', '6', '6']);
 });
 
-test('ambient permit and receipt: a continuation started inside the operation still sends after it ends — the old command line behaviour, kept; the scoped counterpart is refused', async () => {
+test('ambient permit: a continuation started inside the operation still sends after it ends — the old command line behaviour, kept; the scoped counterparts are refused, and a receipt has no ambient form', async () => {
   // OLD-compatible exception: an ambient store's value follows every async descendant of its run(), even one released after
   // run() returned or threw. The command line has always behaved so and its route must not change; a run that sends through
   // its own view gets the full rule instead (its facet ends with its operation).
@@ -807,20 +809,16 @@ test('ambient permit and receipt: a continuation started inside the operation st
   const notes = [];
   const receipt = { store: { noteDashboardCreateDispatch() { notes.push('dispatch'); return { dispatchToken: 'd' }; }, noteDashboardCreateAnswer() { notes.push('answer'); } }, token: 'A', sendEpoch: 1, rootId: FORM.A, bodySha256: sha('A') };
   const r = wireClient(F, async (req) => (await send(req)).statusCode);
-  const held = deferred();
-  let create;
-  assert.equal(await settled(observer.withDashboardCreateReceipt(receipt, async () => {
-    create = held.p.then(() => settled(r.client.post(`${API}/systemforms`, formBody('A'))));
-    throw Object.assign(new Error('boom'), { code: 'BOOM' });
-  })), 'BOOM');
-  held.release();
-  assert.equal(await create, 'ok');
-  assert.deepEqual([sent, notes], [['create'], ['dispatch', 'answer']]);
+  // The receipt has no ambient form left: opened around a push with no view it refuses before the push runs, so no
+  // continuation of it exists to send. Its scoped counterpart is refused once its operation ends.
+  let ran = false;
+  assert.throws(() => observer.withDashboardCreateReceipt(receipt, async () => { ran = true; }), { code: 'RUN_SCOPE_MISSING' });
+  assert.equal(ran, false);
   const own = observer.dashboardReceiptFacets(receipt);
   const v = view(F, r.client, own.facets);
   assert.equal(await settled(throwing(F, own, () => Promise.resolve())), 'BOOM');
   await settled(v.post(`${API}/systemforms`, formBody('A')));
-  assert.deepEqual([plain(r.wire).map((x) => x[2]), sent, notes], [[204, 409], ['create'], ['dispatch', 'answer']]);
+  assert.deepEqual([plain(r.wire).map((x) => x[2]), sent, notes], [[409], [], []]);
 });
 
 each('stable create: a handed push kept past its create, ended by value or by throw, is refused before its callback runs', async (realm) => {

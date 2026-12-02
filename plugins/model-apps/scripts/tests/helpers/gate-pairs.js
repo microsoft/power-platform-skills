@@ -448,13 +448,14 @@ function replay(mode, client, verb, url, body) {
 // scope only from the requests it is handed, so the ambient route no longer exists to be driven, and the explicit side is
 // held to what it answered (fixtures/gate-pairs-ambient.json). A side is found by the test file that asked, the scenario's
 // source and the pair's options, and how many such pairs that file asked for before it (a file runs its tests in order).
+// The scenario's source is read with LF line ends, as git stores it: a Windows checkout's CRLF must not move the key.
 // Values JSON cannot hold are tagged: `undefined` as { "$": "u" }; a recorded object never has a "$" key of its own.
 const AMBIENT_FIXTURE = path.join(__dirname, '..', 'fixtures', 'gate-pairs-ambient.json');
-let ambientSides = null;
+const ambientSides = new Map();
 const ambientAsked = new Map();
 function ambientKey(scenario, options) {
   const caller = (new Error().stack.split('\n').find((line) => /\.test\.js/.test(line)) || '').match(/([\w.-]+\.test\.js)/);
-  const base = `${caller ? caller[1] : '?'} ${crypto.createHash('sha256').update(`${String(scenario)}\0${JSON.stringify(options)}`).digest('hex').slice(0, 16)}`;
+  const base = `${caller ? caller[1] : '?'} ${crypto.createHash('sha256').update(`${String(scenario).replace(/\r\n/g, '\n')}\0${JSON.stringify(options)}`).digest('hex').slice(0, 16)}`;
   const n = ambientAsked.get(base) || 0;
   ambientAsked.set(base, n + 1);
   return `${base} #${n}`;
@@ -462,11 +463,12 @@ function ambientKey(scenario, options) {
 const decodeAmbient = (v) => (Array.isArray(v) ? v.map(decodeAmbient)
   : v && typeof v === 'object' ? (v.$ === 'u' && Object.keys(v).length === 1 ? undefined : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, decodeAmbient(x)])))
     : v);
-function recordedAmbient(scenario, options) {
+function recordedAmbient(scenario, options, fixture = AMBIENT_FIXTURE) {
   const key = ambientKey(scenario, options);
-  if (!ambientSides) ambientSides = JSON.parse(fs.readFileSync(AMBIENT_FIXTURE, 'utf8'));
-  if (!Object.prototype.hasOwnProperty.call(ambientSides, key)) throw new Error(`gate pairs: no recorded ambient side for ${key}; a new pair compares its explicit side with its own expectation instead`);
-  return decodeAmbient(ambientSides[key]);
+  if (!ambientSides.has(fixture)) ambientSides.set(fixture, JSON.parse(fs.readFileSync(fixture, 'utf8')));
+  const sides = ambientSides.get(fixture);
+  if (!Object.prototype.hasOwnProperty.call(sides, key)) throw new Error(`gate pairs: no recorded ambient side for ${key}; a new pair compares its explicit side with its own expectation instead`);
+  return decodeAmbient(sides[key]);
 }
 
 /**
@@ -545,5 +547,5 @@ const settleSdk = (promise) => Promise.resolve(promise).then(() => S.settle(prom
 
 module.exports = {
   TOKEN, sha256Of, settleSdk, ambientMode, explicitMode, explicitSide, explicitClosure, deniedCount: () => denied.length,
-  pair, replay, world, handoffLine, short, gateCode, gateError, NODE_HOST, MC_KIT, sockets, offered, countingProcessStores,
+  pair, replay, world, handoffLine, short, gateCode, gateError, NODE_HOST, MC_KIT, sockets, offered, countingProcessStores, recordedAmbient,
 };

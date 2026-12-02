@@ -112,7 +112,7 @@ const RETRIED_WRITES_REACH = {
 };
 
 // Store instances per drive process. The module-level stores are made once per process; the create run (R) is made per
-// stable build and the dashboard receipt (D) per managed feature contract, so theirs follow what the drive ran. The op driver's build
+// stable build, so its count follows what the drive ran (the dashboard receipt has no store: its push is handed a view). The op driver's build
 // applies on the engine host, which makes no managed feature contract (its plan runs on the plan host, host/build-plan-host.js, which
 // makes none either) and reads the app's theme through the theme read store (T) once.
 const INSTANCES = {
@@ -136,7 +136,6 @@ const UNKNOWN = [
   { id: 'page-fence', path: 'the page backend behind the standalone page fence (lib/genpage-sdk.js deps.publicationBarrier.gateRequest, from genpage.js and genpage-upload.js)', stores: 'P', evidence: 'none', settle: 'run genpage-upload.js main over a page server fake, with a managed store in the workspace, under the census' },
   { id: 'data-stage-standalone', path: 'the standalone data stage (build-model-app.js main --apply --stage data, a process of its own)', stores: 'C, M', evidence: 'none', settle: 'run the data stage command line child under als-census.js --out' },
   { id: 'theme', path: 'a build or a verify of a spec that declares an app theme (lib/app-theme-reads.js through engine/features/app/app-theme.js): it enters no theme store now (ambientThemeReads.open hands each theme operation a theme read view), so only the read each request of the guarded client makes', stores: 'T', evidence: 'none', settle: 'a gated build and a verify of a theme spec over helpers/app-theme-server.js, under the census' },
-  { id: 'dashboard-in-flight', path: 'a build whose dashboard create is in flight: it enters no receipt store now (managed-feature-contract.js withDashboardReceiptView hands its push a view), so only the read each request of the send observer makes', stores: 'D', evidence: 'none', settle: 'a gated build of a spec with a declared dashboard, under the census' },
   { id: 'teardown-managed-debt', path: 'a teardown that finds managed debt left by a build (lib/managed-standalone-fence.js withholding a publish)', stores: 'P', evidence: 'none', settle: 'the command line teardown over a workspace whose binding store holds an unconfirmed publish, under the census' },
   { id: 'gated-build-retry', path: 'a whole gated build whose writes are retried (5xx or a service-protection 429 on a gated build client); the client-and-gate rows of the retried-writes drive pin the screen per send', stores: 'C, M, P', evidence: 'none', settle: 'a gated build whose org answers 503 to the first send of each write, under the census, counting screens per logical call' },
   { id: 'two-live-entries', path: 'two entries of one store alive at once in an operation (declared views and charts reconciled side by side)', stores: 'R', evidence: 'none', settle: 'a gated build that reconciles a view and a chart concurrently, under the census (concurrent count per cell)' },
@@ -534,7 +533,7 @@ function defineTests() {
   });
 
   test('every path no drive reaches stays listed as unknown — no evidence, never unreachable — with what would settle it', () => {
-    assert.deepEqual(UNKNOWN.map((u) => u.id), ['page-fence', 'data-stage-standalone', 'theme', 'dashboard-in-flight', 'teardown-managed-debt', 'gated-build-retry', 'two-live-entries']);
+    assert.deepEqual(UNKNOWN.map((u) => u.id), ['page-fence', 'data-stage-standalone', 'theme', 'teardown-managed-debt', 'gated-build-retry', 'two-live-entries']);
     const driven = new Set([OP_DRIVER_REACH, READ_DRIVER_REACH, COMMAND_LINE_REACH, STALE_CREATE_REACH, RETRIED_WRITES_REACH].flatMap(Object.keys));
     for (const entry of UNKNOWN) {
       assert.deepEqual(Object.keys(entry), ['id', 'path', 'stores', 'evidence', 'settle']);

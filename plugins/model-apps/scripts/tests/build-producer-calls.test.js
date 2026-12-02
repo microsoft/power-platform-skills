@@ -9,7 +9,7 @@ const { markReach, callClock, fresh, binding, measureCall: measure } = require('
 const configuration = require('../lib/configuration-transport.js');
 const workflow = require('../lib/workflow-effect-context.js');
 const managed = require('../lib/managed-create-transport.js');
-const { scopeOf } = require('../../engine/context/request-scope.js');
+const { scopeOf, transferRequestScope } = require('../../engine/context/request-scope.js');
 const contractFile = require.resolve('../lib/managed-feature-contract.js');
 const workflowFile = require.resolve('../lib/workflow-drive.js');
 const contextFile = require.resolve('../lib/managed-create-context.js');
@@ -330,7 +330,7 @@ test('a publication permit does not join its dispatch mark, but a synchronous ma
   }
 });
 
-test('a dashboard receipt opens before the send, forwards the same answer and rejects a throwing push', async () => {
+test('a dashboard receipt over a view opens before the send, forwards the same answer and rejects a throwing push; with no view it refuses before the push', async () => {
   const { createHash } = require('node:crypto');
   const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
   const observer = createAttemptSendObserver();
@@ -351,14 +351,17 @@ test('a dashboard receipt opens before the send, forwards the same answer and re
   };
   const receipt = { store, token: 'dashboard', sendEpoch: 1, rootId, bodySha256: createHash('sha256').update(body).digest('hex') };
   const req = { method: 'POST', url: 'https://contoso.crm.dynamics.com/api/data/v9.0/systemforms', body };
+  // The least client a view wraps: it hands the request on with the scope its options carry, as the build's client does.
+  const client = { get: () => { throw new Error('no read here'); }, post: (url, sent, options = {}) => request(transferRequestScope(options, req)) };
+  assert.throws(() => observer.withDashboardCreateReceipt(receipt, () => { mark('push'); }), { code: 'RUN_SCOPE_MISSING' }, 'no view: refused, the push never run');
   for (const failing of [false, true]) {
     events.length = 0;
     mark = callClock(events);
-    const result = observer.withDashboardCreateReceipt(receipt, (...args) => {
+    const result = observer.withDashboardReceiptView(receipt, (...args) => {
       mark('push');
-      assert.deepEqual(args, []);
+      assert.equal(args.length, 1);
       if (failing) throw error;
-      return request(req);
+      return args[0](client).post(req.url, req.body);
     });
     mark('returned');
     await result.then(

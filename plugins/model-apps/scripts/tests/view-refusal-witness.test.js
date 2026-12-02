@@ -1,6 +1,6 @@
 'use strict'; // @test area=features layer=root kind=transition
 // The view refusal witness on its own, both readings: today's send observer's receipt scope with kind 'view'
-// (lib/managed-feature-contract.js withDashboardCreateReceipt) and the engine gate's (engine/gates/view-create-refusal.js). Only
+// (lib/managed-feature-contract.js withDashboardReceiptView) and the engine gate's (engine/gates/view-create-refusal.js). Only
 // a service protection 429 to the witnessed create itself — a direct POST to savedqueries naming the reserved id, with the pinned
 // body — is noted not started, and only on the window of the attempt and epoch the witness was opened for:
 //   429 { "error": { "code": "0x80072322", "message": "Number of requests exceeded the limit of 6000 over time window of 300 seconds." } }
@@ -11,6 +11,7 @@ const { canonicalJson } = require('../../engine/contract/canonical.js');
 const { sha256Hex } = require('../../engine/support/sha256.js');
 const { viewCreateWitnesses } = require('../../engine/gates/view-create-refusal.js');
 const { ownsReceipt: ownsViewCreate } = require('../../engine/gates/receipt-evidence.js');
+const { transferRequestScope } = require('../../engine/context/request-scope.js');
 
 const ID = 'bd34515b-569b-550d-8f23-413b82a4cdc2';
 const BODY = { savedqueryid: ID, name: 'Open Projects', returnedtypecode: 'contoso_project', fetchxml: '<fetch/>' };
@@ -40,7 +41,9 @@ test('today: a view witness notes only its own exact create\'s service protectio
     const own = observer.open(store, 'own', 2);
     const sibling = observer.open(store, 'other', 1);
     notes.length = 0;
-    const res = await observer.withDashboardCreateReceipt({ token: 'own', rootId: ID, bodySha256: SHA, ...scope }, () => send(req), 'view');
+    // The least client a view wraps: it hands the request on with the scope its options carry, as the build's client does.
+    const client = { get: () => { throw new Error('no read here'); }, post: (url, body, options = {}) => send(transferRequestScope(options, req)) };
+    const res = await observer.withDashboardReceiptView({ token: 'own', rootId: ID, bodySha256: SHA, ...scope }, (view) => view(client).post(req.url, req.body), 'view');
     own.end(); sibling.end();
     assert.strictEqual(res, SP429, `${name}: the answer as it came`);
     assert.deepStrictEqual(notes, expected, name);

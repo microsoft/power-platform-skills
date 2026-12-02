@@ -1325,7 +1325,8 @@ for (const [rule, scenario, change] of MUTATIONS) {
 // nothing, answered 204 unsent — and A's permit is neither consulted nor spent: A's own publish after it is sent once,
 // with A's one dispatch, and the journal (`permit dispatch`) is A's alone. Both explicit runs share one engine realm, so
 // a permit leaking from one run's state to another's (a registry of live permits shared by the module) shows here; the
-// control is a run B that publishes under its own permit, which is sent and journalled on B.
+// control is a run B that publishes under its own permit, which is sent and journalled on B. Both expectations are what the
+// ambient barrier answered for the same two runs before it was removed.
 async function twoRuns(make, { bPermit = false } = {}) {
   const a = make();
   const b = make();
@@ -1353,10 +1354,8 @@ async function twoRuns(make, { bPermit = false } = {}) {
 
 test('gate dispatch strengthened: two runs — a permit open in one run is never used for another run\'s publish (control: run B under its own permit sends and journals on B)', async () => {
   const expected = { outB: '204', bSeen: { aDispatches: 0, bSends: 0 }, outA: '204', a: { dispatches: 1, sends: 1 }, b: { dispatches: 0, sends: 0 } };
-  assert.deepEqual(await twoRuns(D.ambientDispatch), expected, 'ambient');
   assert.deepEqual(await twoRuns(D.explicitDispatch), expected, 'explicit');
   const control = { ...expected, bSeen: { aDispatches: 0, bSends: 1 }, b: { dispatches: 1, sends: 1 } };
-  assert.deepEqual(await twoRuns(D.ambientDispatch, { bPermit: true }), control, 'control, ambient');
   assert.deepEqual(await twoRuns(D.explicitDispatch, { bPermit: true }), control, 'control, explicit');
   // The mutant: the module keeps every live permit and lends the latest one to a publish that has none.
   const shared = [
