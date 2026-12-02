@@ -1,5 +1,5 @@
 'use strict';
-// What the command-state writer (lib/command-state-run.js) says about a row after its step, and the outcome it records for it.
+// What the command-state writer (engine/features/commands/command-state-run.js) says about a row after its step, and the outcome it records for it.
 //   - Every message words a row from its FACTS (each read and what it found, each write and how it was answered), through one renderer
 //     (renderRowHistory) and one publication kind (rowKind). The table below builds every history of facts the writer can produce — no write,
 //     an answered, unanswered or refused write; each read after it matched, other or unreadable; a later read; a retry of the build — and
@@ -269,7 +269,7 @@ function writerSources() {
   const to = cli.indexOf('const PREVIEW_REASON_WORDS');
   assert.ok(from > 0 && to > from, 'the CLI\'s command-state printing is where this reads it');
   return [
-    ['lib/commands/command-state-run.js', run, ...vocabularyOf(run)],
+    ['engine/features/commands/command-state-run.js', run, ...vocabularyOf(run)],
     ['engine/features/commands/command-state-transport.js', fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'commands', 'command-state-transport.js'), 'utf8'), 0, 0],
     ['build-model-app.js (command states)', cli.slice(from, to), 0, 0],
   ];

@@ -10,7 +10,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { runCommandStateRunCases } = require('./helpers/command-state-run-cases.js');
+const { runCommandStateRunCases, PARSED_TEXTS } = require('./helpers/command-state-run-cases.js');
+const { createHostedRealm } = require('./helpers/hosted-realm.js');
 
 const recorded = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'command-state-run.json'), 'utf8'));
 
@@ -28,4 +29,53 @@ test('the recording covers a plan, a complete apply, and every refusal and unkno
 
 test('scripts/lib/command-state-run.js over the library transport gives every case the recorded answer', async () => {
   assert.deepEqual(JSON.parse(await runCommandStateRunCases(require('../../scripts/lib/command-state-run.js'), require('../../scripts/lib/command-state-transport.js'), 'lib')), recorded);
+});
+
+// The url port the engine is handed below answers from a table made here, with Node's parser, of every text the cases hand it: an
+// in-memory url port, so the bare realm needs no parser of its own and the run's approval keys are decided by the facts alone.
+const urlTableText = () => {
+  const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
+  return JSON.stringify(Object.fromEntries(PARSED_TEXTS.map((text) => [text, nodeUrlFacts(text)])));
+};
+// An answer made with a url port also lists each text the port was asked that the table lacks: none may be, or a key was decided by a miss.
+const withTable = (text) => {
+  const { asked, ...answer } = JSON.parse(text);
+  assert.deepEqual(asked, [], 'the url port was asked only texts the table holds');
+  return answer;
+};
+
+test('engine/features/commands/command-state-run.js over a url port and the engine transport gives every case the recorded answer', async () => {
+  const run = require('../features/commands/command-state-run.js');
+  const transport = require('../features/commands/command-state-transport.js');
+  assert.deepEqual(withTable(await runCommandStateRunCases(run, transport, 'engine', urlTableText())), recorded);
+});
+
+test('the library binds the engine run to Node\'s parser and re-exports every other value of it, in the same order', async () => {
+  const engine = require('../features/commands/command-state-run.js');
+  const lib = require('../../scripts/lib/command-state-run.js');
+  assert.deepEqual(Object.keys(lib), Object.keys(engine));
+  for (const name of Object.keys(engine).filter((n) => n !== 'createCommandStateRun')) assert.equal(lib[name], engine[name], name);
+  assert.equal(lib.createCommandStateRun.length, 1, 'its callers keep the one-argument factory');
+  assert.deepEqual(withTable(await runCommandStateRunCases(lib, require('../features/commands/command-state-transport.js'), 'lib-run', urlTableText())), recorded);
+});
+
+test('on the hosting worker\'s bare V8 the engine run gives every case the recorded answer and reaches for nothing', async () => {
+  const hosted = createHostedRealm({
+    entries: { run: 'features/commands/command-state-run.js', transport: 'features/commands/command-state-transport.js' },
+    helpers: { cases: 'command-state-run-cases.js' },
+  });
+  assert.deepEqual(withTable(await hosted.helpers.cases.runCommandStateRunCases(hosted.engine.run, hosted.engine.transport, 'engine', urlTableText())), recorded);
+  assert.deepEqual(hosted.trespass(), [], 'the run reads nothing the hosting worker lacks');
+});
+
+test('a host that hands the engine run no url port is refused by name, before the options are read or the transport is asked anything', () => {
+  const { createCommandStateRun } = require('../features/commands/command-state-run.js');
+  const asked = [];
+  const transport = new Proxy({}, { get(_, name) { asked.push(`transport.${String(name)}`); return async () => ({}); } });
+  const options = new Proxy({ transport, origin: 'https://contoso.crm.dynamics.com' }, { get(target, name) { asked.push(`options.${String(name)}`); return target[name]; } });
+  for (const ports of [undefined, null, {}, { url: null }, { url: {} }, { url: { parse: 'x' } }, { get url() { throw new Error('no'); } }]) {
+    assert.throws(() => createCommandStateRun(options, ports), { name: 'TypeError', code: 'PORT_MISSING', ports: ['url.parse'],
+      message: 'createCommandStateRun: the host must supply url.parse' });
+  }
+  assert.deepEqual(asked, []);
 });

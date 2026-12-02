@@ -506,7 +506,7 @@ test('a publish owed after a halt that throws or is refused is said by its check
 test('a table the real SDK published stays confirmed when a later target of the same publication throws before its request', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
   const { createTablePublication } = require('../lib/sdk-build.js');
-  const { createCommandStatePublicationObserver } = require('../lib/command-state-run.js');
+  const { createCommandStatePublicationObserver } = require('../../engine/features/commands/command-state-run.js');
   const { mapLimit } = require('../lib/entity-provision.js');
   const requests = [];
   const client = Object.fromEntries(['get', 'post', 'patch', 'put', 'delete'].map((method) => [method, async (url, body) => {

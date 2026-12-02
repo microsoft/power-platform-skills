@@ -2,10 +2,12 @@
 // How a build treats the spec's command states, and a dry run's plan of them. Moved from lib/sdk-build.js unchanged.
 
 const { PHASES } = require('../../../engine/support/stages.js');
-const { commandStateMode, createCommandStateRun } = require('../command-state-run.js');
+const { commandStateMode } = require('../../../engine/features/commands/command-state-run.js');
+// The run made with Node's URL parser: run.js and entry.js hand this part no url port yet.
+const { createCommandStateRun } = require('../command-state-run.js');
 const { createCommandStateTransport } = require('../command-state-transport.js');
 
-// How this run treats the spec's commandStates (lib/command-state-run.js commandStateMode): the changed-only fast path is never a full apply.
+// How this run treats the spec's commandStates (engine/features/commands/command-state-run.js commandStateMode): the changed-only fast path is never a full apply.
 function commandStateModeOf(spec, opts) {
   return commandStateMode(spec, { apply: !!opts.apply, publish: !!opts.publish, phases: opts.phases || PHASES, changedOnlyFast: !!(opts.changedOnly && opts.changedOnly.fastApply) });
 }

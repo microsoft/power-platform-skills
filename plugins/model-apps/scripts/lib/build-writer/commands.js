@@ -4,7 +4,7 @@
 const { requireSuccessfulPush } = require('../entity-provision.js');
 const { RETRY, refusal } = require('../../../engine/transport/retry-policy.js');
 const { isManagedEntity, planCommandReconcile, applyCommandReconcile } = require('../../../engine/features/commands/reconcile.js');
-const { CODES: COMMAND_STATE_CODES, REMEDY: COMMAND_STATE_REMEDY } = require('../command-state-run.js');
+const { CODES: COMMAND_STATE_CODES, REMEDY: COMMAND_STATE_REMEDY } = require('../../../engine/features/commands/command-state-run.js');
 const { commandsByEntity } = require('../../../engine/features/commands/commands-by-entity.js');
 const { BuildHalt } = require('../../../engine/build/writer/common.js');
 const { takePorts } = require('../../../engine/support/required-ports.js');
