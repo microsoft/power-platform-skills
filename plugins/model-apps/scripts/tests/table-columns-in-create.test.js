@@ -770,9 +770,6 @@ test('an SDK whose transport cannot send a change set (no postRaw) falls back to
 test('a change set that was committed but whose answer was lost or unreadable is recognised by reading the table: every column is narrated as created, with its id, and none is asked for twice', async () => {
   for (const [what, lost, reason] of [
     ['an unreadable answer under a success status', () => ({ status: 200, headers: {}, body: 'this is not a batch answer' }), /^HTTP 200 from \S+\/\$batch: atomic write of 15 column\(s\) on 'new_ticket' cannot be confirmed/],
-    // The platform's own success answer with its envelope's Content-Type left off: the SDK cannot read a boundary it was not told, so it
-    // reports the write as unknown (SCHEMA_WRITE_UNKNOWN), not as a ConnectionError — and that, too, is an answer that may have committed.
-    ['a success answer whose Content-Type is missing', (operations) => ({ status: 200, headers: {}, body: changeSetAnswer(operations.map((op) => ({ contentId: op.contentId, status: 204 }))) }), /^The column create of 'new_title', [^)]* was not proven: whether it was applied is not known \(HTTP 200\)/],
     ['a server error', () => ({ status: 502, headers: {}, body: null }), /^HTTP 502 from \S+\/\$batch/],
     ['a transport failure', () => { throw new Error('socket hang up'); }, /^Transport failure reaching \S+\/\$batch: socket hang up$/],
   ]) {
@@ -791,6 +788,22 @@ test('a change set that was committed but whose answer was lost or unreadable is
     assert.match(after.warnings[0].slice(prefix.length, -suffix.length), reason, `${what}: and the warning says why`);
     assert.strictEqual(after.dv.attributeReadCount(), 2, `${what}: the table was read once for each change set`);
   }
+});
+
+// The platform's own success answer with its envelope's Content-Type left off. Since SDK commit 4e3a1001250e the SDK cannot read a
+// boundary it was not told and reports the write as unknown (SCHEMA_WRITE_UNKNOWN); the bundle before it took that same answer as a
+// success. So it is confirmed exactly as a success is — the same reads, no warning, no column asked for twice — not as a lost answer.
+test('a committed change set whose success answer lost its Content-Type is confirmed exactly as a success: the same reads, no warning, nothing asked for twice', async () => {
+  const noType = (operations) => ({ status: 200, headers: {}, body: changeSetAnswer(operations.map((op) => ({ contentId: op.contentId, status: 204 }))) });
+  const success = await provisionOver(ticketSpec());
+  const unknown = await provisionOver(ticketSpec(), { dataverse: { batchCommitsThenFails: noType } });
+  assert.strictEqual(batchPosts(unknown).length, 2, 'each change set was sent once');
+  assert.deepStrictEqual(unknown.result, success.result, 'the result is the success answer\'s, ids included');
+  assert.deepStrictEqual(unknown.events, success.events, 'and so are the steps');
+  assert.deepStrictEqual(unknown.warnings, success.warnings, 'with no warning a success does not give');
+  assert.deepStrictEqual(columnPosts(unknown).map((r) => r.body.SchemaName), columnPosts(success).map((r) => r.body.SchemaName), 'only the columns that take their own request were posted');
+  assert.deepStrictEqual(unknown.dv.refusals.filter((r) => /already exists/.test(r.message)), [], 'no column was asked for twice');
+  assert.strictEqual(unknown.dv.attributeReadCount(), success.dv.attributeReadCount(), 'and the table was read as often as after a success');
 });
 
 // What the read finds decides: nothing, or only part of it, is a refusal and takes the per-column path as it always did.
