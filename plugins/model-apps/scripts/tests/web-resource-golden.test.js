@@ -119,6 +119,69 @@ if (process.argv.includes('--write')) {
     assert.strictEqual(await nodeAnswers(), readGoldenText(FIXTURE));
   });
 
+  test('the engine halves over an in-memory app folder decide, send and note what the released modules did', async () => {
+    const reconcile = require('../../engine/features/web-resources/web-resource-reconcile.js');
+    const { createWebResourceContent } = require('../../engine/features/web-resources/web-resource-content.js');
+    const { createMemoryStatePorts } = require('./helpers/memory-state-ports.js');
+    const { memoryAppHost } = require('./helpers/web-resource-memory-host.js');
+    const host = memoryAppHost(createMemoryStatePorts, FILES);
+    const answers = await createWebResourceVectors({ reconcile, content: createWebResourceContent({ files: host.files }), appDir: host.appDir });
+    assert.strictEqual(asText(answers, host.appDir), readGoldenText(FIXTURE));
+  });
+
+  test('the engine halves run in a hosting worker\'s strict realm, over the memory app folder built there, as they ran in Node', async () => {
+    const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+    const HELPERS = '../../../scripts/tests/helpers/';
+    const hosted = createHostedRealm({
+      entries: {
+        reconcile: 'features/web-resources/web-resource-reconcile.js', content: 'features/web-resources/web-resource-content.js',
+        appSourcePath: 'contract/app-source-path.js', utf8: 'support/utf8.js', bytes: 'support/bytes.js',
+      },
+      helpers: { statePorts: `${HELPERS}memory-state-ports.js`, vectors: `${HELPERS}web-resource-vectors.js`, host: `${HELPERS}web-resource-memory-host.js` },
+    });
+    // Nothing made in Node crosses into the realm: the folder, its bytes and every answer are built there, and come back as text.
+    const run = hosted.realm.evaluate(`(function (statePorts, vectors, host, content, reconcile) {
+      'use strict';
+      var h = host.memoryAppHost(statePorts.createMemoryStatePorts, vectors.FILES);
+      return vectors.createWebResourceVectors({ reconcile: reconcile, content: content.createWebResourceContent({ files: h.files }), appDir: h.appDir })
+        .then(function (answers) { return JSON.stringify(answers, null, 1) + '\\n'; });
+    })`, { filename: 'web-resource-hosted-run.js', owner: 'harness' });
+    const { helpers, engine } = hosted;
+    const text = await run(helpers.statePorts, helpers.vectors, helpers.host, engine.content, engine.reconcile);
+    assert.strictEqual(text, readGoldenText(FIXTURE));
+    assert.deepStrictEqual(hosted.trespass(), []);
+  });
+
+  test('the content comparison refuses a files port without the two reads it makes, before it reads anything', () => {
+    const { createWebResourceContent } = require('../../engine/features/web-resources/web-resource-content.js');
+    for (const ports of [undefined, {}, { files: null }, { files: { readText() {} } }, { files: { appSource() {} } }]) {
+      assert.throws(() => createWebResourceContent(ports), { code: 'PORT_MISSING' });
+    }
+  });
+
+  test('a content is hashed as the SHA-256 of its padded base64 text, as Buffer#toString(\'base64\') wrote it, for every length 0–64', async () => {
+    const crypto = require('node:crypto');
+    const reconcile = require('../../engine/features/web-resources/web-resource-reconcile.js');
+    const reads = reconcile.webResourceReads({ get: async () => ({ status: 200, body: { value: [] } }) });
+    for (let length = 0; length <= 64; length += 1) {
+      const bytes = Buffer.alloc(length);
+      for (let i = 0; i < length; i += 1) bytes[i] = (i * 151 + length * 17 + 255) & 0xff;
+      const wr = { name: 'contoso_/images/x.png', type: 'png', reconcile: 'declared', contentBase64: bytes.toString('base64') };
+      const plan = await reconcile.planWebResourceUpdate({ webResource: wr, options: { name: wr.name, displayName: wr.name, type: 'png', contentBase64: wr.contentBase64 }, reads }, {});
+      assert.strictEqual(plan.action, 'create', `length ${length}`);
+      assert.strictEqual(plan.desiredSha, crypto.createHash('sha256').update(bytes.toString('base64')).digest('hex'), `length ${length}`);
+    }
+  });
+
+  test('the library paths keep the named exports an ES module imports', async () => {
+    const { pathToFileURL } = require('node:url');
+    const named = async (file) => Object.keys(await import(pathToFileURL(path.join(LIB, file)).href)).filter((k) => k !== 'default' && k !== 'module.exports').sort();
+    assert.deepStrictEqual(await named('web-resource-content.js'), ['webResourceContentState', 'webResourceOpts']);
+    assert.deepStrictEqual(await named('web-resource-reconcile.js'), [
+      'KIND', 'WEB_RESOURCE_COMPONENT_TYPE', 'applyWebResourceUpdate', 'isDeclaredWebResource', 'planWebResourceUpdate', 'readWebResourceDependents', 'settleWebResourceReceipt', 'webResourceReads',
+    ]);
+  });
+
   test('a 16 MiB web resource is compared and planned in the heap the released modules needed', () => {
     const dir = largeDir();
     try {
