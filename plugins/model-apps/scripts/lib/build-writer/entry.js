@@ -51,11 +51,13 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // (lib/build-writer/steps.js pagesStep), and the app step asks the theme run for a declared theme on the ambient route only (the engine
   // route asks its lease's theme port; engine/build/writer/run-notes.js). A dry run calls neither. An existing app whose spec dropped
   // every page still has its backend made, which the spec cannot show: there the member's own refusal, where it is called, stands.
+  // Asked only of a member the host did not hand: the command line hands them all, so nothing more of its spec or options is read.
   const declares = (read) => { try { return Boolean(read()); } catch { return false; } };
-  refuseUnhandedDefaults('runSdkBuild', defaults, [
-    ...(may('pages') && !opts.genpage && declares(() => (spec.pages || []).length) ? ['genpageSdk'] : []),
-    ...(ops === undefined && may('app-shell') && declares(() => spec.app && spec.app.theme !== undefined) ? ['themeRun'] : []),
-  ]);
+  const willCall = {
+    genpageSdk: () => may('pages') && !opts.genpage && declares(() => (spec.pages || []).length),
+    themeRun: () => ops === undefined && may('app-shell') && declares(() => spec.app && spec.app.theme !== undefined),
+  };
+  refuseUnhandedDefaults('runSdkBuild', defaults, (name) => willCall[name]());
   // A host whose page readers say they have no parser (engine/ports/page-views.js `parser` false), with a page the pages phase cannot read
   // without one: refused here, typed as the phase refuses it (pages-parser-unavailable), before the lease and before any request — not
   // after earlier phases have sent and written. Loaded only for such a host, so the command line (whose reader has its parser) loads
