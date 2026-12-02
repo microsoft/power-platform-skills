@@ -392,7 +392,7 @@ function withTokens(ports) {
   if (Object.prototype.toString.call(tokens) !== '[object Set]') {
     const got = tokens === null ? 'null' : Array.isArray(tokens) ? 'an array' : typeof tokens;
     throw Object.assign(new TypeError(`environment.tokens() must answer the live Set of the access tokens the run sends; it answered ${got}. Nothing was sent or written.`), {
-      code: 'PORT_MISSING', ports: ['environment.tokens'], [PORT_REFUSED]: true,
+      code: 'PORT_MISSING', missing: ['environment.tokens'], [PORT_REFUSED]: true,
     });
   }
   return Object.freeze({ ...ports, tokens, leaving: leavingWith(tokens) });

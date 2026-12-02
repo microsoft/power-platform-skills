@@ -88,7 +88,7 @@ module.exports = {
     } catch (err) {
       // A port that answered what its contract does not allow (settings-run.js withTokens) is the host's lack, not the run's failure.
       if (err && err[PORT_REFUSED] === true) {
-        return failure(CODES.CAPABILITY_UNAVAILABLE, err.message, { details: { operation: 'solution.settings', capability: 'environment', ports: err.ports } });
+        return failure(CODES.CAPABILITY_UNAVAILABLE, err.message, { details: { operation: 'solution.settings', capability: 'environment', missing: err.missing } });
       }
       throw err;
     }
