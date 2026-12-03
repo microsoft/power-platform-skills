@@ -1,0 +1,24 @@
+{
+  "splits": {
+    "scripts/host/build-create-drivers.js": [
+      "scripts/host/build-create-drivers-rules.js",
+      "scripts/host/build-create-drivers.js"
+    ],
+    "scripts/host/build-protected-hookup.js": [
+      "scripts/host/build-protected-hookup-rules.js",
+      "scripts/host/build-protected-hookup.js"
+    ],
+    "scripts/host/build-root.js": [
+      "scripts/host/build-root-rules.js",
+      "scripts/host/build-root.js"
+    ],
+    "scripts/host/build-root-leases.js": [
+      "scripts/host/build-root-leases-rules.js",
+      "scripts/host/build-root-leases.js"
+    ],
+    "scripts/host/engine-build-deps.js": [
+      "scripts/host/engine-build-deps-rules.js",
+      "scripts/host/engine-build-deps.js"
+    ]
+  }
+}

@@ -77,7 +77,8 @@ test('a fence with no grant is held through the store\'s holdEpoch with exactly 
 // the build root.
 const PLUGIN = path.join(__dirname, '..', '..');
 const ENGINE_ONLY = ['engine/gates/build-dispatch.js', 'engine/build/managed-lifecycle.js', 'scripts/host/build-lease-ports.js'];
-const ENGINE_ROUTE = [...ENGINE_ONLY, 'scripts/host/build-root-leases.js', 'scripts/host/build-root.js', 'scripts/host/engine-build-host.js'].sort();
+// The root's and its leases' rules are made over a host by the Node binding at each path the plugin always loaded: both are listed.
+const ENGINE_ROUTE = [...ENGINE_ONLY, 'scripts/host/build-root-leases.js', 'scripts/host/build-root-leases-rules.js', 'scripts/host/build-root.js', 'scripts/host/build-root-rules.js', 'scripts/host/engine-build-host.js'].sort();
 function requireGraph() {
   const files = [];
   const walk = (dir) => {

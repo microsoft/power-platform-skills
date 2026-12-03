@@ -490,7 +490,10 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     assert.equal(at('scripts/lib/connection-inventory-refusals.js'), -1, `${what}: the refusal brand was not loaded`);
     assert.ok(at('scripts/lib/genpage-sdk.js') > 0 && at('scripts/lib/genpage-sdk.js') < at('scripts/lib/publication-barrier.js'), `${what}: the page backend's module before the barrier`);
     assert.ok(at('scripts/lib/publication-barrier.js') < at('scripts/lib/command-state-run.js'), `${what}: the barrier before the command states`);
-    assert.equal(at('scripts/lib/app-theme-reads.js') > 0, what.endsWith('apply'), `${what}: the theme's reads are loaded by an apply only`);
+    // The theme's reads are the policy (engine/features/app/app-theme-reads.js) or its Node binding (lib/app-theme-reads.js): the engine
+    // route's lease ports take the policy's runs from the policy itself, so its apply loads the policy and not, through them, the binding.
+    const themeReads = Math.max(at('scripts/lib/app-theme-reads.js'), at('engine/features/app/app-theme-reads.js'));
+    assert.equal(themeReads > 0, what.endsWith('apply'), `${what}: the theme's reads are loaded by an apply only`);
   }
 });
 // The makers of an attempt's defaults are read once per entry, as its ports are: the ambient entry at its first call, an engine pair at
