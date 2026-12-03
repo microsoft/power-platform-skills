@@ -15,9 +15,10 @@
 const { apiPath, headerValue } = require('./workflow-effect-context.js');
 const { sentProjection } = require('./managed-create-transport.js');
 const { CODES, acceptSaved } = require('./managed-create-context.js');
+// The rules load before creates-port.js: they reach creates-capabilities.js first, the order this module always loaded them in.
+const { createConfigurationCreateBindings } = require('../../engine/features/configuration/configuration-create-bindings.js');
 const { createIntentCatalog } = require('./creates-port.js');
 const A = require('./configuration-artifacts.js');
-const { createConfigurationCreateBindings } = require('../../engine/features/configuration/configuration-create-bindings.js');
 
 const {
   NOT_FOUND_CODE, DELETE_CODE, PRIVATE_MISMATCH, KINDS, planOf, declarationSha256Of, artifactFor, acceptResultFor, postPlannedVariableValue,
