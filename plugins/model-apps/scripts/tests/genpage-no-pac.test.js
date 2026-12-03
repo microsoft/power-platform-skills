@@ -63,7 +63,7 @@ test('a page is a sub-area of ONE shape: the build and the placement of a page i
   // The build's sub-area is built where the build writer pushes the app header (engine/build/writer/app-header.js, inside the engine).
   for (const [rel, re] of [
     ['../engine/build/writer/app-header.js', /require\('\.\.\/\.\.\/features\/app\/genpage-subarea\.js'\)/],
-    ['lib/genpage-sdk.js', /require\('\.\.\/\.\.\/engine\/features\/app\/genpage-subarea\.js'\)/],
+    ['../engine/features/app/genpage-backend.js', /require\('\.\/genpage-subarea\.js'\)/],
   ]) {
     assert.match(read(rel), re, `${rel} builds the sub-area with genPageSubArea`);
   }

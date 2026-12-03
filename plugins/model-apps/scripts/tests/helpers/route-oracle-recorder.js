@@ -665,20 +665,22 @@ function installReach({ emit, pluginDir, fold, Module, spec }) {
   // producer handed in as a port (a writer default) is witnessed by the frames that called it, as when its caller required it itself.
   // Only that frame is left out: the module's other frames (the check that reads a port, which may run a getter) are callers like any
   // other. The arrow is found by its text, not by a line number written here, so an edit above it does not lose it; the module must
-  // hold it exactly once (route-oracle-reach-frames.test.js).
-  const portTaking = 'engine/support/required-ports.js';
-  const forwarding = (() => {
-    const lines = fs.readFileSync(path.join(pluginDir, ...portTaking.split('/')), 'utf8').split('\n');
-    const at = lines.flatMap((text, i) => (text.includes('=> invoke(fn, receiver, args)') ? [i + 1] : []));
-    if (at.length !== 1) throw new Error(`${portTaking}: expected one forwarding arrow, found ${at.length}`);
-    return at[0];
-  })();
+  // hold it exactly once (route-oracle-reach-frames.test.js). The same holds for the arrow the page backend's Node binding hands each
+  // library function and page read through (scripts/lib/genpage-sdk.js `bare`: `(...args) => fn(...args)`, so the function is called
+  // with no receiver and nothing of it is read): it hands on the call, as the base's direct call did, with no frame of its own.
+  const FORWARDING = [['engine/support/required-ports.js', '=> invoke(fn, receiver, args)'], ['scripts/lib/genpage-sdk.js', '=> (...args) => fn(...args)']];
+  const forwarding = new Map(FORWARDING.map(([file, arrow]) => {
+    const lines = fs.readFileSync(path.join(pluginDir, ...file.split('/')), 'utf8').split('\n');
+    const at = lines.flatMap((text, i) => (text.includes(arrow) ? [i + 1] : []));
+    if (at.length !== 1) throw new Error(`${file}: expected one forwarding arrow, found ${at.length}`);
+    return [file, at[0]];
+  }));
   const producers = (fn) => {
     const out = [];
     for (const { file, name, line } of framesOf(fn, 60)) {
       if (out.length === depth) break;
       const rel = own(file);
-      if (!rel || (rel === portTaking && line === forwarding) || isTransport(rel)) continue;
+      if (!rel || forwarding.get(rel) === line || isTransport(rel)) continue;
       const last = out[out.length - 1];
       if (!last || last[0] !== rel || last[1] !== name) out.push([rel, name]);
     }
