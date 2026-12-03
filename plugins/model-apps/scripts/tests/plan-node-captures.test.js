@@ -45,6 +45,19 @@ for (const scenario of Object.keys(reference)) {
   });
 }
 
+// With no clock from the caller, a retry's clock is the Date.now taken where the dependencies are resolved, called bare: replaced
+// during the first attempt, the replacement is never read, and the 429's not-before (11,000, read at 2,000) is waited in full.
+test('the reference: both retained exports wait what the service asked, read on the clock taken before the call', () => {
+  const { facts } = reference.exports.answer;
+  for (const name of ['clockCommand', 'clockLibrary']) {
+    const clock = facts[name];
+    assert.deepEqual([clock.ok, clock.attempts, clock.waits], [true, 2, [9000]], name);
+    assert.equal(clock.reads.at(-1).join(' '), 'before bare', name);
+    assert.ok(!clock.reads.some(([tag]) => tag === 'during'), name);
+    assert.match(clock.retryLines.join('\n'), /after 9000ms/, name);
+  }
+});
+
 test('the reference covers the moments a capture can be taken in, and every function it names', () => {
   const rows = Object.values(reference).flatMap((r) => (r.answer && r.answer.trace) || []);
   const phases = new Set(rows.map((r) => r[1]));

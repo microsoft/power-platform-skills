@@ -392,7 +392,7 @@ const NODE_URL = Object.freeze({ parse: (text) => require('./lib/contract-host.j
 const NODE_PLAN = Object.freeze({
   runId: () => randomUUID(),
   sleep: (ms) => new Promise((res) => setTimeout(res, ms)),
-  now: () => Date.now(),
+  clock: () => Date.now, // the clock itself: the body takes it where it resolves its dependencies and calls it bare, as an apply takes Date.now
   random: () => Math.random(),
   creates: () => createPassthroughCreates(),
   connections: (env) => async () => (await readConnections(env)).value,
@@ -1762,7 +1762,7 @@ async function runBuildCommand(input) {
       validate: (s, o) => validateAppSpec(s, o),
       url: NODE_URL,
       // A caller of this export may set `opts.maxRetries`: its retries wait, read the clock and draw as an apply's do.
-      waits: { sleep: NODE_PLAN.sleep, now: NODE_PLAN.now, random: NODE_PLAN.random },
+      waits: { sleep: NODE_PLAN.sleep, clock: NODE_PLAN.clock, random: NODE_PLAN.random },
     });
   }
   // The engine entry pair, made once for this invocation (engine/build/entry-pair.js): its sealer goes to the host, its runner stays here — or, for a plan or a preview, goes to the plan

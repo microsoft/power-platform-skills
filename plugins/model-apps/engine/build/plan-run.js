@@ -28,7 +28,7 @@ const { planBody } = require('./plan-body.js');
 // the clock or draws a backoff. The body still takes all three, and a table settlement checks its wait is a function before it looks
 // at its list.
 const NEVER = (what) => () => { throw new Error(`a plan never ${what}`); };
-const NO_WAITS = Object.freeze({ sleep: NEVER('waits'), now: NEVER('reads the clock'), random: NEVER('draws a backoff') });
+const NO_WAITS = Object.freeze({ sleep: NEVER('waits'), clock: () => NEVER('reads the clock'), random: NEVER('draws a backoff') });
 
 /**
  * @param {{ env: string, spec: object, languageCode?: unknown, changedOnly?: boolean, workspaceDir: string, acknowledgeQuarantined?: string,
@@ -36,7 +36,8 @@ const NO_WAITS = Object.freeze({ sleep: NEVER('waits'), now: NEVER('reads the cl
  *   and `configurationQuarantineAcknowledgment` on it, as runBuildCommand did); `getToken` the old dispatcher path's token source, read
  *   as the plan host is made. Each member is read once, `getToken` excepted (read twice when given, as the command line read it).
  * @param {{ files: object, validate: Function, url: { parse: Function }, tokens?: object,
- *   waits?: { sleep: Function, now: Function, random: Function } }} host `files` the plan's files port (PLAN_PORTS)
+ *   waits?: { sleep: Function, clock: Function, random: Function } }} host `files` the plan's files port (PLAN_PORTS); `waits.clock()`
+ *   answers the clock function itself, taken once where the body resolves its dependencies and then called bare
  * @returns {Promise<{ ok: boolean, payload: object }>}
  */
 async function runPlanCommand(input, { files: given, validate, url, tokens, waits = NO_WAITS }) {

@@ -13,8 +13,10 @@
 //                        connections, the barrier) from the options it is handed;
 //   publicationBarrier   the run's barrier, read on a halt only (its final outcomes and what it withheld); node.publicationBarrier()
 //                        when deps has none and no root;
-//   sleep(ms), now()     the wait and the clock of a retry (node.sleep, node.now when deps has none): read only when a halt is run
-//                        again, which a plan does only when its caller set `opts.maxRetries` (the command line never does: a plan's is 0);
+//   sleep(ms), now()     the wait and the clock of a retry (node.sleep when deps has none; for the clock, the function node.clock()
+//                        answers, taken once where the dependencies are resolved and called bare, as the build took Date.now): called
+//                        only when a halt is run again, which a plan does only when its caller set `opts.maxRetries` (the command line
+//                        never does: a plan's is 0);
 //   creates?, connections?  node.creates(), node.connections(env) when deps has none;
 //   emit?, journal?, throttle?, bindingGroups?, latchBindingGroups? (called on deps), changedOnlyPlan? (read only for the closing
 //   refusal line), and the build's pass-through seams (sdk, provisionSdk, sendObserver, publicationSettle, workflowEffectGate,
@@ -43,7 +45,7 @@ const { settleOwedLengths } = lazyFunctions(() => require('../features/tables/en
  * @param {object} opts the build options of a dry run (`apply` falsy)
  * @param {object} deps see the head of this file
  * @param {{ warnings?: string[] }} v the validation's answer
- * @param {{ runId: Function, random: Function, url: { parse: Function }, sleep: Function, now: Function, creates: Function,
+ * @param {{ runId: Function, random: Function, url: { parse: Function }, sleep: Function, clock: Function, creates: Function,
  *   connections: Function, publicationBarrier: Function }} node see the head of this file
  */
 async function planBody(spec, opts, deps, v, node) {
@@ -59,7 +61,7 @@ async function planBody(spec, opts, deps, v, node) {
   // One budget for all the waiting a run does when a service throttles (engine/transport/throttle-budget.js): the command line hands
   // the one it made before the SDK; a caller that gives none gets one of its own.
   const throttle = deps.throttle || makeThrottleBudget({ warn: deps.warn });
-  const now = deps.now || node.now;
+  const now = deps.now || node.clock();
   const { random, url } = node;
   // The run's id, drawn where a build draws it at its start (an apply binds its approval record to it): unused by a plan, drawn so
   // the ids drawn after it are the ones a dry run has always drawn.

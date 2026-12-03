@@ -268,6 +268,46 @@
      "sleeps": [
       3800
      ]
+    },
+    "clockCommand": {
+     "ok": true,
+     "attempts": 2,
+     "reads": [
+      [
+       "before",
+       "bare"
+      ],
+      [
+       "before",
+       "Date"
+      ],
+      [
+       "before",
+       "bare"
+      ]
+     ],
+     "waits": [
+      9000
+     ],
+     "retryLines": [
+      "⟳ transient error in model — retrying (attempt 1/1) after 9000ms (the service asked to wait 9 s)…"
+     ]
+    },
+    "clockLibrary": {
+     "ok": true,
+     "attempts": 2,
+     "reads": [
+      [
+       "before",
+       "bare"
+      ]
+     ],
+     "waits": [
+      9000
+     ],
+     "retryLines": [
+      "⟳ transient error in model — retrying (attempt 1/1) after 9000ms (the service asked to wait 9 s)…"
+     ]
     }
    }
   }

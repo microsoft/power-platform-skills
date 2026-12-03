@@ -220,6 +220,44 @@ async function inProcess(root, scenario, run) {
     } finally { Math.random = realRandom; }
     facts.random.draws = draws;
     facts.random.sleeps = sleeps;
+
+    // The clock a retry reads when the caller hands none: a strict Date.now answering 2,000 is installed before the call and replaced
+    // by one answering 10,500 during the first attempt, which fails with a typed 429 asking for 9,000 ms, not before 11,000. The old
+    // entry took Date.now where it resolved its dependencies and called it bare, so it waits 9,000 ms; the clock read late, as a
+    // method of Date, would answer 10,500 and wait only the backoff. Jitter 0.5; the wait is observed, never slept.
+    const throttled = () => Object.assign(new Error('Too Many Requests'), { statusCode: 429, phase: 'model', retryAfterMs: 9000, retryNotBefore: 11000 });
+    const realNow = Date.now;
+    const realSetTimeout = global.setTimeout;
+    const clockOf = async (name, call) => {
+      const reads = [];
+      const waits = [];
+      const strictNow = (tag, value) => function () { reads.push([tag, this === undefined ? 'bare' : this === Date ? 'Date' : typeof this]); return value; };
+      const from = err.lines.length;
+      Math.random = function () { return 0.5; };
+      // Only a wait's own timer is observed and run at once: its callback is a promise's resolve function (native code).
+      global.setTimeout = function (fn, ms, ...rest) {
+        if (typeof fn === 'function' && /\[native code\]/.test(Function.prototype.toString.call(fn))) { waits.push(ms); return realSetTimeout(fn, 0, ...rest); }
+        return realSetTimeout(fn, ms, ...rest);
+      };
+      Date.now = strictNow('before', 2000);
+      let attempt = 0;
+      const during = () => { attempt += 1; if (attempt === 1) { Date.now = strictNow('during', 10500); throw throttled(); } };
+      let answer;
+      try { answer = await settle(call(during, waits)); } finally { Date.now = realNow; Math.random = realRandom; global.setTimeout = realSetTimeout; }
+      facts[name] = { ...answer, attempts: attempt, reads, waits, retryLines: err.lines.slice(from).filter((l) => l.includes('retrying')).map((l) => l.trim()) };
+    };
+    await clockOf('clockCommand', (during) => {
+      hostModule.planBuildHost = { async make(made) {
+        const built = await stock.make(made);
+        return { ...built, runBuild: async (s, o) => { during(); return built.runBuild(s, o); } };
+      } };
+      return entry.runBuildCommand(inputFor(app, workspaceDir, spec, { maxRetries: 1 })).finally(() => { hostModule.planBuildHost = stock; });
+    });
+    await clockOf('clockLibrary', (during, waits) => entry.buildModelApp(spec, { apply: false, livePlan: false, appDir: app, maxRetries: 1 }, {
+      log: (line) => { err.lines.push(String(line)); return true; },
+      sleep: async (ms) => { waits.push(ms); },
+      runBuild: async () => { during(); return { ok: true, dryRun: true, livePlan: false, planItems: [] }; },
+    }));
   } finally { err.restore(); }
   return { facts };
 }
