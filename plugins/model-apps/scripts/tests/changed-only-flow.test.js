@@ -1127,7 +1127,7 @@ test('run: an edit of the earlier of two same-named views beside a page edit run
 });
 
 test('the flow made over a host that leaves out a port it uses is refused PORT_MISSING before the lease, the spec or the snapshot is read', async () => {
-  const { createChangedOnlyFlow } = require('../lib/changed-only-flow-rules.js');
+  const { createChangedOnlyFlow } = require('../../engine/build/changed-only/flow.js');
   const called = [];
   const port = (name) => (...args) => { called.push(name); return args[0]; };
   const members = (names) => Object.fromEntries(names.map((n) => [n, port(n)]));

@@ -33,14 +33,14 @@
 //   clock()         now, in milliseconds since the epoch: how long ago a running teardown was last seen.
 //   sleep(ms)       a blocking wait, between two attempts to invalidate a snapshot another writer holds the lease of.
 
-const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
-const snap = require('../../engine/state/apply-snapshot.js');
-const { indexArtifacts } = require('../../engine/build/changed-only/snapshot-index.js');
-const { ownValue } = require('../../engine/support/own-keys.js');
-const { odataLit } = require('../../engine/contract/odata.js');
-const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
-const { usesCommandStates } = require('../../engine/contract/command-state-contract.js');
-const { portsOnUse } = require('../../engine/support/required-ports.js');
+const { classifyChanges } = require('./classify.js');
+const snap = require('../../state/apply-snapshot.js');
+const { indexArtifacts } = require('./snapshot-index.js');
+const { ownValue } = require('../../support/own-keys.js');
+const { odataLit } = require('../../contract/odata.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
+const { usesCommandStates } = require('../../contract/command-state-contract.js');
+const { portsOnUse } = require('../../support/required-ports.js');
 
 const HOST = Object.freeze({
   snapshotStore: Object.freeze(['readSnapshot', 'readDistrust', 'teardownsInFlight', 'teardownStaleMs', 'claimBaselineSnapshot', 'invalidateSnapshot',
