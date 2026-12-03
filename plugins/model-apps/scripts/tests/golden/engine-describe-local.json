@@ -1155,6 +1155,169 @@
           }
         }
       }
+    },
+    {
+      "id": "page.upload",
+      "summary": "Create, update or complete a generative page from its source file, publish it unless it is a draft, place it in an app's navigation when asked, and add it to a solution.",
+      "mutates": true,
+      "publishes": false,
+      "capabilities": [
+        "environment",
+        "files"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "env",
+          "codeFile"
+        ],
+        "properties": {
+          "env": {
+            "type": "string",
+            "description": "the environment's origin (https://<org>.crm.dynamics.com)"
+          },
+          "codeFile": {
+            "type": "string",
+            "description": "the page's source file (.tsx)"
+          },
+          "compiledCodeFile": {
+            "type": "string",
+            "description": "not accepted: given at all, the upload is refused, because the page is compiled from the TypeScript in codeFile that the Griffel check reads"
+          },
+          "appId": {
+            "type": "string",
+            "description": "the app the page is placed in, and whose pages lease the upload runs under"
+          },
+          "pageId": {
+            "type": "string",
+            "description": "the page to update, or to complete when an earlier upload left it unfinished"
+          },
+          "name": {
+            "type": "string",
+            "description": "the page's name"
+          },
+          "nameFile": {
+            "type": "string",
+            "description": "a file holding the page's name"
+          },
+          "dataSources": {
+            "type": "string",
+            "description": "the tables the page reads, comma-separated logical names"
+          },
+          "clearDataSources": {
+            "type": [
+              "boolean",
+              "string"
+            ],
+            "description": "an update leaves the page reading no table: on for true or 'true'; false, 'false' or any other text is off"
+          },
+          "prompt": {
+            "type": "string",
+            "description": "the prompt the page was made from"
+          },
+          "promptFile": {
+            "type": "string",
+            "description": "a file holding the prompt"
+          },
+          "agentMessage": {
+            "type": "string",
+            "description": "the agent's message about the page"
+          },
+          "agentMessageFile": {
+            "type": "string",
+            "description": "a file holding the agent's message"
+          },
+          "model": {
+            "type": "string",
+            "description": "the model id recorded with the page"
+          },
+          "connectors": {
+            "type": "string",
+            "description": "a file holding the page's connector bindings, a JSON array"
+          },
+          "actions": {
+            "type": "string",
+            "description": "a file holding the page's action bindings, a JSON array"
+          },
+          "addToSitemap": {
+            "type": [
+              "boolean",
+              "string"
+            ],
+            "description": "place the page in the app's navigation: on for true or 'true'; false, 'false' or any other text is off"
+          },
+          "overwriteDeployed": {
+            "type": [
+              "boolean",
+              "string"
+            ],
+            "description": "an update replaces a deployed page that changed since the base marker: on for true or 'true'; false, 'false' or any other text is off"
+          },
+          "solution": {
+            "type": "string",
+            "description": "the unique name of the solution the page joins"
+          },
+          "appDir": {
+            "type": "string",
+            "description": "the app's folder: its workspace holds the lease, the managed fence and the turn records"
+          },
+          "draft": {
+            "type": [
+              "boolean",
+              "string"
+            ],
+            "description": "save the page (and its placement) without publishing it: on for true or 'true', off for false or 'false'; any other value is refused"
+          },
+          "turnId": {
+            "type": "string",
+            "description": "the caller-held turn a retried upload resumes"
+          }
+        }
+      }
+    },
+    {
+      "id": "page.command",
+      "summary": "Run one page command: list, download or describe pages, place a page in an app's navigation or take it out, delete a page, or prepare its compiler refresh.",
+      "mutates": true,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [
+        {
+          "capability": "files",
+          "when": "the verb is download, types, prepare-compiler-refresh"
+        }
+      ],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "verb",
+          "args"
+        ],
+        "properties": {
+          "verb": {
+            "type": "string",
+            "enum": [
+              "list",
+              "download",
+              "types",
+              "add-to-app",
+              "remove-from-app",
+              "delete",
+              "prepare-compiler-refresh"
+            ],
+            "description": "the command"
+          },
+          "args": {
+            "type": "object",
+            "description": "the command's arguments as the command line hands them on (scripts/genpage.js parseCommand); types takes its detail word, and the backend level detailLevel when given. Each command's are checked before anything is read, sent or leased (engine/features/pages/page-commands.js commandArgsProblems)"
+          }
+        }
+      }
     }
   ],
   "features": [

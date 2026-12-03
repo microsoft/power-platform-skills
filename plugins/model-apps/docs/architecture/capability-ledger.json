@@ -60,8 +60,8 @@
     },
     "Generative-page management — three-authority, id-based": {
       "status": "🧪 tested",
-      "servedBy": ["op:app.plan", "script:build-model-app.js", "script:genpage.js", "script:genpage-upload.js"],
-      "profile": ["operations.app.plan", "features.pages"],
+      "servedBy": ["op:app.plan", "op:page.upload", "op:page.command", "script:build-model-app.js", "script:genpage.js", "script:genpage-upload.js"],
+      "profile": ["operations.app.plan", "operations.page.upload", "operations.page.command", "features.pages"],
       "tests": ["scripts/tests/page-ownership.test.js", "scripts/tests/genpage.test.js", "scripts/tests/genpage-upload.test.js"]
     },
     "AI-first features": {
@@ -913,7 +913,18 @@
       "untestedFlags": []
     },
     "modelapps.js": {
-      "servedBy": ["op:spec.validate", "op:spec.lint", "op:spec.render", "op:app.plan", "op:app.verify", "op:app.read", "op:app.teardown.plan", "script:modelapps.js"],
+      "servedBy": [
+        "op:spec.validate",
+        "op:spec.lint",
+        "op:spec.render",
+        "op:app.plan",
+        "op:app.verify",
+        "op:app.read",
+        "op:app.teardown.plan",
+        "op:page.upload",
+        "op:page.command",
+        "script:modelapps.js"
+      ],
       "profile": [
         "operations.spec.validate",
         "operations.spec.lint",
@@ -921,7 +932,9 @@
         "operations.app.plan",
         "operations.app.verify",
         "operations.app.read",
-        "operations.app.teardown.plan"
+        "operations.app.teardown.plan",
+        "operations.page.upload",
+        "operations.page.command"
       ],
       "commands": {
         "app.plan": ["spec", "input", "env", "workspace", "no-live-plan", "stage", "only", "skip", "from", "to", "language-code", "languageCode", "authorize"],

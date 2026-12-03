@@ -11,19 +11,19 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-631 stamped files; 488 older files carry no stamp yet.
+638 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 3 | 0 | 35 |
 | build | 119 | 33 | 8 | 18 | 22 | 200 |
-| cli | 9 | 16 | 6 | 3 | 0 | 34 |
+| cli | 9 | 16 | 6 | 5 | 0 | 36 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
-| engine-core | 58 | 10 | 4 | 1 | 7 | 80 |
+| engine-core | 60 | 10 | 4 | 1 | 7 | 82 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 20 | 3 | 1 | 5 | 9 | 38 |
-| genpage | 18 | 3 | 0 | 5 | 0 | 26 |
-| hosts | 54 | 2 | 6 | 3 | 12 | 77 |
+| genpage | 19 | 3 | 0 | 5 | 0 | 27 |
+| hosts | 56 | 2 | 6 | 3 | 12 | 79 |
 | support | 21 | 4 | 2 | 0 | 3 | 30 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
 
@@ -318,6 +318,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/write-scripts-footprint.test.js`
   - pin
     - `scripts/tests/entry-effect-order.test.js`
+    - `scripts/tests/page-dispatch-pins.test.js`
+    - `scripts/tests/page-upload-pins.test.js`
     - `scripts/tests/page-write-faults-genpage.test.js`
     - `scripts/tests/page-write-faults-upload.test.js`
 - recorded
@@ -385,6 +387,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/entities-provision-bare-v8.test.js`
     - `engine/tests/environment-port-conformance.test.js`
     - `engine/tests/managed-contract-ports.test.js`
+    - `engine/tests/page-operation-input.test.js`
+    - `engine/tests/page-upload-bare-v8.test.js`
     - `engine/tests/page-write-ops-bare-v8.test.js`
     - `engine/tests/plan-options.test.js`
     - `engine/tests/push-facts.test.js`
@@ -562,6 +566,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/app-component-scope-bare-v8.test.js`
     - `scripts/tests/compiler-identity.test.js`
     - `scripts/tests/genpage-backend-bare-v8.test.js`
+    - `scripts/tests/genpage-upload-host-moments.test.js`
     - `scripts/tests/page-name-taken.test.js`
     - `scripts/tests/page-views-port.test.js`
     - `scripts/tests/pages-hosted-bundle.test.js`
@@ -615,6 +620,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/host-node-storage.test.js`
     - `scripts/tests/output-redaction-differential.test.js`
     - `scripts/tests/output-redaction-rule.test.js`
+    - `scripts/tests/page-operations-node.test.js`
+    - `scripts/tests/page-upload-ports-conformance.test.js`
     - `scripts/tests/plan-ports-conformance.test.js`
     - `scripts/tests/reach-store-probe.test.js`
     - `scripts/tests/receipts-port-contract.test.js`
