@@ -3102,7 +3102,8 @@ test('build --verify wires readers that verify-spec will NOT skip role-privilege
   // the page backend around that call, so the line is found by what it calls. The reader itself is made by
   // inlineVerifyReader from the whole makeSdk result (`made`), so a reader makeSdk hands back cannot be left
   // out at this line.
-  const call = src.split(/\r?\n/).find((l) => /verifySpec\(\s*s\s*,\s*inlineVerifyReader\(made,/.test(l));
+  // The apply's wiring is the engine's (engine/build/apply-run.js), over the entry's verifySpec and inlineVerifyReader.
+  const call = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'apply-run.js'), 'utf8').split(/\r?\n/).find((l) => /verifySpec\(\s*s\s*,\s*(?:environment\.)?inlineVerifyReader\(made,/.test(l));
   assert.ok(call, 'expected the deps.verify wiring line');
   // The second argument must actually be forwarded, or the environment-skip list is silently
   // dropped and verify keeps failing on rules the build already reported it could not create.
@@ -3132,8 +3133,10 @@ test('the plan host\u2019s `made` and main\u2019s destructure stay in agreement'
   const host = fs.readFileSync(path.join(__dirname, '..', 'host', 'build-plan-host.js'), 'utf8');
   const returned = /const made = Object\.freeze\(\{ ([^}]*) \}\);/.exec(host);
   assert.ok(returned, 'expected the plan host to freeze an object literal as `made`');
-  assert.match(src, /const \{ made = ENGINE_MADE, [^}]*\} = built;/, 'expected main to keep the host\u2019s `made`');
-  const destructured = /const \{ ([^}]*) \} = made;/.exec(src);
+  // The apply that destructures it is the engine's (engine/build/apply-run.js).
+  const run = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'apply-run.js'), 'utf8');
+  assert.match(run, /const \{ made = ENGINE_MADE, [^}]*\} = built;/, 'expected main to keep the host\u2019s `made`');
+  const destructured = /const \{ ([^}]*) \} = made;/.exec(run);
   assert.ok(destructured, 'expected main to destructure the host\u2019s `made`');
   const names = (s) => s.split(',').map((x) => x.trim()).filter(Boolean).sort();
   assert.deepStrictEqual(names(destructured[1]), names(returned[1]), 'main destructures keys the plan host does not hand back (or ignores ones it does)');
@@ -3147,7 +3150,7 @@ test('the build verifies dashboards through its lease\u2019s isolated reader, ma
   const hostDir = path.join(__dirname, '..', 'host');
   const parts = fs.readFileSync(path.join(hostDir, 'engine-build-parts.js'), 'utf8');
   assert.match(parts, /isolatedReader: \(dataverseGet, env\) => isolatedReaderFor\(env, \{ httpClient: clientOf\(dataverseGet, 'isolated reader'\) \}\)/, 'the reader is made around the lease\u2019s own client');
-  assert.match(src, /verifyOver: \(s, lease, genpage, verifyOpts, \{ isolateOnly, \.\.\.readers \}\) => verifySpec\(s, isolateOnly\(inlineVerifyReader\(lease, s, /, 'verify takes the lease\u2019s readers');
+  assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'apply-run.js'), 'utf8'), /verifyOver: \(s, lease, genpage, verifyOpts, \{ isolateOnly, \.\.\.readers \}\) => environment\.verifySpec\(s, isolateOnly\(environment\.inlineVerifyReader\(lease, s, /, 'verify takes the lease\u2019s readers');
   const helper = src.slice(src.indexOf('function inlineVerifyReader'), src.indexOf('\n}\n', src.indexOf('function inlineVerifyReader')));
   assert.match(helper, /isolatedReader: made\.isolatedReader/, 'including the isolated reader');
   const made = fs.readdirSync(hostDir).filter((f) => f.endsWith('.js')).reduce((n, f) => n + (fs.readFileSync(path.join(hostDir, f), 'utf8').match(/isolatedReaderFor\(/g) || []).length, 0);
@@ -3929,14 +3932,17 @@ test('#587 the snapshot guard refuses every outcome that is not a definite succe
 // …and the WIRING, which a behavioural test of the function alone cannot cover: main() must
 // actually call it, and only when applying (a dry run has already returned, to the engine's plan, above it).
 test('#587 a plain --apply calls the snapshot guard before building', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
-  const i = src.indexOf('r = await buildModelApp(spec, opts, deps);');
+  // The apply runs in the engine (engine/build/apply-run.js); its `invalidateSnapshot` port is the entry's assertSnapshotInvalidated.
+  const run = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'apply-run.js'), 'utf8');
+  const i = run.indexOf('r = await environment.buildModelApp(spec, opts, deps);');
   assert.ok(i > -1, 'the build call must still be findable for this check to mean anything');
-  const before = src.slice(Math.max(0, i - 1500), i);
-  assert.match(before, /\n\s*assertSnapshotInvalidated\(applySnapshotStore, workspaceDir\);/,
+  const before = run.slice(Math.max(0, i - 1500), i);
+  assert.match(before, /\n\s*files\.invalidateSnapshot\(workspaceDir\);/,
     'the guard must run immediately before the mutation engine');
-  const command = src.slice(src.indexOf('async function runBuildCommand('), i);
-  assert.ok(command.indexOf('if (!opts.apply) {') > -1 && command.indexOf('if (!opts.apply) {') < command.indexOf('assertSnapshotInvalidated('), 'a dry run returns before the guard');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
+  assert.match(src, /invalidateSnapshot: \(workspaceDir\) => assertSnapshotInvalidated\(applySnapshotStore, workspaceDir\)/, 'the port is the fail-closed guard');
+  const command = src.slice(src.indexOf('async function runBuildCommand('));
+  assert.ok(command.indexOf('if (!opts.apply) {') > -1 && command.indexOf('if (!opts.apply) {') < command.indexOf('return runApplyCommand('), 'a dry run returns before the apply');
 });
 
 // --- --preview-push: what the dry run prints of the push preview (lib/push-preview.js), and what the engine is handed ---
