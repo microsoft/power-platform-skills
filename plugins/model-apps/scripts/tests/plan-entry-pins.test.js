@@ -48,8 +48,12 @@ function runCase(name) {
       cwd: app, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
       env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', POWER_PLATFORM_SKILLS_NONINTERACTIVE: '' },
     });
-    // The run folder in what was printed, in either spelling of its separators, as `<run>`.
-    const scrub = (text) => text.split(run).join('<run>').split(run.replace(/\\/g, '/')).join('<run>').replace(/\r\n/g, '\n');
+    // The run folder in what was printed as `<run>`: as made and as the system resolves it (macOS reaches the temporary folder through
+    // a link, /var → /private/var; a Windows runner through a short name, RUNNER~1), each in either spelling of its separators. The
+    // plugin's own temporary folder carries the user id on Linux and macOS (lib/temp-workspace.js) and none on Windows: the id is dropped.
+    const spellings = [...new Set([fs.realpathSync.native(run), run])].flatMap((p) => [p, p.replace(/\\/g, '/')]);
+    const scrub = (text) => spellings.reduce((t, p) => t.split(p).join('<run>'), text)
+      .replace(/power-platform-skills-model-apps-\d+/g, 'power-platform-skills-model-apps').replace(/\r\n/g, '\n');
     return { status: out.status, stdout: scrub(out.stdout), stderr: scrub(out.stderr) };
   } finally {
     if (typeof undo === 'function') undo();
