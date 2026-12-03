@@ -32,10 +32,10 @@ const NOT_BYTES = [
 function registerHostBytesConformance(label, makeFixture) {
   const run = (name, body) => test(`${label}: hostBytes: ${name}`, () => body(makeFixture()));
 
-  run('the port is a frozen object with one method, text', ({ port }) => {
+  run('the port is a frozen object of three methods, text, owns and adopt', ({ port }) => {
     assert.ok(Object.isFrozen(port));
-    assert.deepEqual(Object.keys(port), ['text']);
-    assert.equal(typeof port.text, 'function');
+    assert.deepEqual(Object.keys(port), ['text', 'owns', 'adopt']);
+    for (const key of ['text', 'owns', 'adopt']) assert.equal(typeof port[key], 'function', key);
   });
 
   run('the host\'s bytes are read as UTF-8, each malformed subpart replaced and a byte order mark kept', ({ port, bytesOf }) => {
@@ -46,6 +46,22 @@ function registerHostBytesConformance(label, makeFixture) {
 
   run('a value that is not the host\'s bytes is undefined, never thrown', ({ port, others }) => {
     for (const [name, value] of [...NOT_BYTES, ...others]) assert.equal(port.text(value), undefined, name);
+  });
+
+  run('owns says the host\'s bytes are its own, and nothing else, never throwing', ({ port, bytesOf, others }) => {
+    assert.equal(port.owns(bytesOf([0x7b, 0x7d])), true);
+    assert.equal(port.owns(bytesOf([0x78, 0x7b, 0x7d]).subarray(1)), true, 'a view over part of the host\'s bytes');
+    for (const [name, value] of [...NOT_BYTES, ...others]) assert.equal(port.owns(value), false, name);
+  });
+
+  run('adopt answers the engine\'s bytes as the host\'s own, over the same memory and exactly those bytes', ({ port }) => {
+    const memory = new Uint8Array([0x78, 0x7b, 0x7d, 0x78]);
+    const bytes = new Uint8Array(memory.buffer, 1, 2);
+    const adopted = port.adopt(bytes);
+    assert.equal(port.owns(adopted), true);
+    assert.equal(port.text(adopted), '{}');
+    memory[1] = 0x5b;
+    assert.equal(port.text(adopted), '[}', 'not a copy: a write to the memory is seen');
   });
 }
 

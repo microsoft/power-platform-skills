@@ -570,7 +570,7 @@ test('no script of the plugin makes a workspace folder by hand: every one goes t
   const makers = scriptsMatching(/\bmakeTempWorkspace\(/);
   // The download makes no workspace of its own: its read runs on app.read, whose pages go through the host's staging session.
   for (const script of ['ai-preflight.js', 'provision-entities.js', 'provision-solution.js', 'host/solution-settings-node.js', 'teardown-model-app.js', 'verify-model-app.js',
-    'lib/genpage-sdk.js', 'host/node/scratch.js']) {
+    '../engine/features/app/genpage-backend.js', 'host/node/scratch.js']) {
     assert.ok(makers.includes(script), `${script} makes its workspace through the maker`);
   }
   // The two SDK bindings make their folder through the `scratch` key of the Node ports, whose adapter (host/node/scratch.js, held to the

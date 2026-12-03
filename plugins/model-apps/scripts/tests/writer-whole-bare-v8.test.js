@@ -20,7 +20,9 @@
 // view-recovery defaults, the stable creates, the dashboard settlement, the page backend). The stable creates' own code is in
 // engine/managed/ and is proven apart, over their Node store (managed-create-chain-bare-v8.test.js, stable-creates-bare-v8.test.js);
 // here they still cross in as the Node host composes them, since their binding store and refusal companion have no memory supplier
-// this run could hand the realm. The realm's guarantee is that the engine's
+// this run could hand the realm. The page backend's own logic (engine/features/app/genpage-backend.js) runs in a bare realm in
+// genpage-backend-bare-v8.test.js; what it is handed — the vendored SDK and its compiler, the HTTP client, the workspace folder and
+// the committed provenance files — is still Node's, so it is handed here as the Node host makes it. The realm's guarantee is that the engine's
 // own code reaches no Node global: the mutant case plants a `process` read in one writer phase and the comparison must then fail.
 // No path of the real disk but this file's own temp folder is named: the Node configuration guard reads the workspace folder it is
 // handed.
