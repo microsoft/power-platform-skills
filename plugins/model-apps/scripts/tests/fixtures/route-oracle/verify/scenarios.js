@@ -23,7 +23,118 @@ const TRANSLATED = { translations: { 3082: { Resumen: 'Resumen', Detalles: 'Deta
 const SPANISH_PROVISIONED = { provisionedLanguages: [1033, 3082] };
 const STALE_TRANSLATION = { translations: { 3082: { Resumen: 'Antiguo', Detalles: 'Detalles' } } };
 
+// The same verification through the one-process dispatcher (modelapps.js app.verify): the engine's operation, run by another host.
+const DISPATCH = 'scripts/modelapps.js';
+const DISPATCHED = ['app.verify', ...VERIFY];
+// The catalog scan, the first read every verify makes of the tables: a read fault there is a fault of the run's reads. Every
+// attempt is answered with it, so a fault the client retries is still a fault when it gives up.
+const CATALOG = /^GET \/EntityDefinitions\?\$select=LogicalName/;
+const faultAll = (answer) => Array.from({ length: 8 }, (_, i) => ({ op: CATALOG, attempt: i + 1, answer }));
+const FAULTS = {
+  401: org.odataError(401, '0x80040220', 'the token has expired'),
+  404: org.odataError(404, '0x80060888', 'Resource not found for the segment \'EntityDefinitions\'.'),
+  429: org.odataError(429, '0x80072322', 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.', { 'retry-after': '1' }),
+  500: org.odataError(500, '0x80040216', 'An unexpected error occurred.'),
+};
+// A spec whose app folder holds text that is not JSON; and one the verification refuses (no app to verify).
+const writeSpecText = (text) => async (ctx) => {
+  await org.setupSpec(org.spec())(ctx);
+  require('node:fs').writeFileSync(require('node:path').join(ctx.runDir, 'app', 'app-spec.json'), text);
+};
+const withoutApp = () => { const s = org.spec(); delete s.app; return s; };
+const withoutSolution = () => { const s = org.spec(); delete s.solution; return s; };
+// A verify of an environment where nothing was built: every read answered, and everything declared missing.
+const unbuilt = (extra = {}) => ({ cwd: '<run>/app', setup: org.setupSpec(org.spec()), answer: org.answerWith({}), ...extra });
+const faultScenarios = (prefix, entry, argv) => Object.fromEntries([
+  ...Object.entries(FAULTS).map(([status, answer]) => [`${prefix}read-${status}`, {
+    summary: `verify${entry ? ' through the dispatcher' : ''} whose catalog read is answered ${status} on every attempt`,
+    ...(entry ? { entry } : {}), argv, ...unbuilt({ answer: org.answerWith({ inject: faultAll(answer) }) }),
+  }]),
+  [`${prefix}read-reset`, {
+    summary: `verify${entry ? ' through the dispatcher' : ''} whose catalog read loses its answer (connection reset) on every attempt`,
+    ...(entry ? { entry } : {}), argv, ...unbuilt({ answer: org.answerWith({ inject: faultAll(org.lost(false)) }) }),
+  }],
+]);
+
 const scenarios = {
+  ...faultScenarios('', null, VERIFY),
+  ...faultScenarios('dispatch-', DISPATCH, DISPATCHED),
+  'unbuilt-app': {
+    summary: 'verify of an app that was never built: every declared artifact reported missing, and a failing exit',
+    argv: VERIFY,
+    ...unbuilt(),
+  },
+  'no-solution': {
+    summary: 'verify of a spec that names no solution, in an environment where nothing was built',
+    argv: VERIFY,
+    ...unbuilt({ setup: org.setupSpec(withoutSolution()) }),
+  },
+  'refused-spec': {
+    summary: 'verify of a spec with no app: refused by the verification\'s validation before anything is read',
+    argv: VERIFY,
+    ...unbuilt({ setup: org.setupSpec(withoutApp()) }),
+  },
+  'malformed-spec': {
+    summary: 'verify of an app folder whose app-spec.json is not JSON',
+    argv: VERIFY,
+    ...unbuilt({ setup: writeSpecText('{ "schemaVersion": 2, "app":') }),
+  },
+  'inspect-components': {
+    summary: 'verify --inspect-components of the representative app right after a published build of it',
+    argv: [...VERIFY, '--inspect-components'],
+    cwd: '<run>/app',
+    setup: org.setupSpec(specs.appSpec(), { prior: { argv: specs.PUBLISH } }),
+    answer: org.answerWith({}),
+  },
+  'unverified-language': {
+    summary: 'verify of the representative app whose organisation language cannot be read: the form labels listed as unverified beside a pass',
+    argv: VERIFY,
+    cwd: '<run>/app',
+    setup: org.setupSpec(specs.appSpec(), { prior: { argv: specs.PUBLISH } }),
+    answer: org.answerWith({ inject: Array.from({ length: 8 }, (_, i) => ({ op: /^GET \/organizations\?\$select=languagecode/, attempt: i + 1, answer: FAULTS[500] })) }),
+  },
+  'dispatch-built-app': {
+    summary: 'the dispatcher\'s app.verify of the representative app right after a published build of it',
+    entry: DISPATCH,
+    argv: DISPATCHED,
+    cwd: '<run>/app',
+    setup: org.setupSpec(specs.appSpec(), { prior: { argv: specs.PUBLISH } }),
+    answer: org.answerWith({}),
+  },
+  'dispatch-missing-view': {
+    summary: 'the dispatcher\'s app.verify of the representative app after a build of it without its view',
+    entry: DISPATCH,
+    argv: DISPATCHED,
+    cwd: '<run>/app',
+    setup: org.setupSpec(specs.appSpec(), { prior: { spec: withoutView(), argv: specs.PUBLISH } }),
+    answer: org.answerWith({}),
+  },
+  'dispatch-themed-app': {
+    summary: 'the dispatcher\'s app.verify of a one-table app that declares an app theme, right after a published build of it',
+    entry: DISPATCH,
+    argv: DISPATCHED,
+    cwd: '<run>/app',
+    setup: org.setupSpec(themedSpec(), { prior: { argv: specs.PUBLISH }, envOptions: { themeDefinitions: true } }),
+    answer: org.answerWith({ themeDefinitions: true }),
+  },
+  'dispatch-inspect-components': {
+    summary: 'the dispatcher\'s app.verify --inspect-components of an app that was never built',
+    entry: DISPATCH,
+    argv: [...DISPATCHED, '--inspect-components'],
+    ...unbuilt(),
+  },
+  'dispatch-refused-spec': {
+    summary: 'the dispatcher\'s app.verify of a spec with no app: the refusal envelope',
+    entry: DISPATCH,
+    argv: DISPATCHED,
+    ...unbuilt({ setup: org.setupSpec(withoutApp()) }),
+  },
+  'dispatch-malformed-spec': {
+    summary: 'the dispatcher\'s app.verify of an app folder whose app-spec.json is not JSON',
+    entry: DISPATCH,
+    argv: DISPATCHED,
+    ...unbuilt({ setup: writeSpecText('{ "schemaVersion": 2, "app":') }),
+  },
   'captions-exported': {
     summary: 'verify in Spanish of a form built in English with Spanish translations imported: the captions read from one translation export, and a pass',
     argv: SPANISH,
