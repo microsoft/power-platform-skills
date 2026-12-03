@@ -36,7 +36,9 @@
 //   1 invalid arguments
 //   2 I/O error, or an existing package.json that lacks a required package or cannot be verified
 
+const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const {
   RUNTIME_DEPENDENCIES,
   DEV_DEPENDENCIES,
@@ -53,7 +55,9 @@ const VALID_FEATURES = new Set(Object.keys(FEATURE_RUNTIME_KEYS));
 
 // The checks and the writes are the engine's page-manifest rule (engine/features/pages/page-manifest-write.js) over the Node host,
 // required at the point of use so a usage refusal and `--help` load neither.
-const host = () => require('./host/page-manifest-node.js');
+// The modules the host works with are the ones this script took when it was loaded, as the writer always took them.
+const NODE = Object.freeze({ fs, path, crypto });
+const host = () => require('./host/page-manifest-node.js').pageManifestHost(NODE);
 
 function parseArgs(argv) {
   const args = { positional: [], features: [], force: false };
@@ -121,13 +125,15 @@ function main() {
   const workingDir = path.resolve(args.positional[0]);
   const slug = args.positional[1];
 
-  const folder = host().approveWorkingFolder(workingDir);
-  if (folder.refused) {
-    makeWritesBlocking(process.stdout, process.stderr);
-    console.error(`error: ${folder.refused}`);
-    process.exit(2);
-  }
-  const { approvedRoot } = folder;
+  // A refusal is printed, and the process ends, where the check decides it — inside the inspection's `try`, so a print that fails there
+  // is answered as a failure to inspect the folder, as it always was.
+  const { approvedRoot } = host().approveWorkingFolder(workingDir, {
+    refuse: (line) => {
+      makeWritesBlocking(process.stdout, process.stderr);
+      console.error(`error: ${line}`);
+      process.exit(2);
+    },
+  });
 
   if (!/^[a-z][a-z0-9-]*$/.test(slug)) {
     makeWritesBlocking(process.stdout, process.stderr);

@@ -17,18 +17,23 @@ const coded = (message, code) => Object.assign(new Error(message), { code });
 // on a symlink or junction that is already there — so a link pre-planted at that path would redirect every write the run makes, with
 // `--force` overwriting whatever it points at. A linked ANCESTOR is still followed: that is a normal setup (macOS temp dirs sit under a
 // symlinked `/var`), not a redirect of the directory the caller named. Answers `{ approvedRoot }` or `{ refused }` (the line after
-// "error: ").
+// "error: "). Each refusal is said through `report.refuse` where it is decided — inside the inspection's `try`, as the command always
+// said it — so a report that fails there is answered as a failure to inspect the folder.
 function approveWorkingFolder(workingDir, ports) {
-  const { files } = takePorts('approveWorkingFolder', ports, PAGE_MANIFEST_PORTS.folder);
+  const { files, report } = takePorts('approveWorkingFolder', ports, PAGE_MANIFEST_PORTS.folder);
+  const refuse = (line) => {
+    report.refuse(line);
+    return { refused: line };
+  };
   try {
-    if (!files.exists(workingDir)) return { refused: `working directory does not exist: ${workingDir}` };
+    if (!files.exists(workingDir)) return refuse(`working directory does not exist: ${workingDir}`);
     if (files.lstat(workingDir).isSymbolicLink()) {
-      return { refused: `refusing to use ${workingDir} as the working directory: it is a symbolic link or junction. Pass the directory it points to if that is intended.` };
+      return refuse(`refusing to use ${workingDir} as the working directory: it is a symbolic link or junction. Pass the directory it points to if that is intended.`);
     }
-    if (!files.stat(workingDir).isDirectory()) return { refused: `not a directory: ${workingDir}` };
+    if (!files.stat(workingDir).isDirectory()) return refuse(`not a directory: ${workingDir}`);
     return { approvedRoot: files.realpath(workingDir) };
   } catch (err) {
-    return { refused: `failed to stat working directory: ${err.message}` };
+    return refuse(`failed to stat working directory: ${err.message}`);
   }
 }
 
@@ -146,8 +151,10 @@ function writeConfined(files, filePath, content, force, approvedRoot) {
 
   // 4. ATOMIC REPLACE. The checks above describe the past: anything that can write this directory can swap a symlink in between the
   //    probe and the write. A fresh file renamed over the name replaces the directory ENTRY, so a link installed after the checks is
-  //    discarded rather than followed. A replaced file keeps its permission bits; a new one gets the process default.
-  files.replace(realDir, filePath, content, st ? st.mode & 0o777 : null);
+  //    discarded rather than followed. A replaced file keeps its permission bits; a new one gets the process default. The file lands at
+  //    `resolved`, the name checked above, and the bits are read from the entry when they are applied, inside the replace's own failure
+  //    answer.
+  files.replace(realDir, filePath, resolved, content, st);
   return { wrote: true };
 }
 

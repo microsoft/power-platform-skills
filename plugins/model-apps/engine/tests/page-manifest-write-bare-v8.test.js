@@ -40,10 +40,12 @@ function memoryFiles({ entries = {}, realpaths = {}, throws = {}, replaceFails }
     },
     realpath: (p) => { fail(p); if (!disk.has(p)) throw Object.assign(new Error(`ENOENT: ${p}`), { code: 'ENOENT' }); return realpaths[p] || p; },
     readText: (p) => { log.push(['readText', p]); return disk.get(p)[1].text; },
-    replace: (folder, p, text, mode) => {
-      log.push(['replace', folder, p, text.length, mode]);
+    replace: (folder, p, dest, text, entry) => {
+      log.push(['replace', folder, p, text.length, entry ? entry.mode & 0o777 : null]);
       if (replaceFails) throw Object.assign(new Error(`failed to write ${p}: EXDEV`), { code: 'IO_ERROR' });
-      disk.set(`${folder}/${p.slice(p.lastIndexOf('/') + 1)}`, ['file', { text }]);
+      // The file lands at the destination the writer checked, which is the name of `p` in that folder.
+      assert.equal(dest, `${folder}/${p.slice(p.lastIndexOf('/') + 1)}`);
+      disk.set(dest, ['file', { text }]);
     },
   };
   return { files, log };
@@ -87,7 +89,13 @@ const WRITES = [
 
 const clean = (value) => JSON.parse(JSON.stringify(value));
 const outcome = (fn) => { try { return clean({ answer: fn() }); } catch (e) { return { threw: e.message, code: e.code }; } };
-const folderRun = (rule, [, given]) => outcome(() => rule.approveWorkingFolder('/w', { files: memoryFiles(given).files }));
+// Each refusal is also said through the report, once, with the line it answers.
+const folderRun = (rule, [, given]) => {
+  const said = [];
+  const answer = outcome(() => rule.approveWorkingFolder('/w', { files: memoryFiles(given).files, report: { refuse: (line) => said.push(line) } }));
+  if (answer.answer) assert.deepStrictEqual(said, answer.answer.refused ? [answer.answer.refused] : []);
+  return answer;
+};
 const writeRun = (rule, [, given, at]) => {
   const { files, log } = memoryFiles(at);
   return { ...outcome(() => rule.writePageManifest(given, { files })), log: clean(log) };
