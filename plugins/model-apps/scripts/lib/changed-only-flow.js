@@ -1,6 +1,6 @@
 'use strict';
 // The `--changed-only` orchestration flow at the path the released plugin loaded it from. Its rules live in
-// lib/changed-only-flow-rules.js, made here once, when this module loads, over Node: the apply-snapshot store and the app's build
+// engine/build/changed-only/flow.js, made here once, when this module loads, over Node: the apply-snapshot store and the app's build
 // lease (files under locks), the envelope's generation minting (crypto.randomUUID), the spec's content hashes (the app's source
 // files), the configuration create receipt guard, Date.now and an Atomics.wait sleep. Each port is an arrow that reads the module it
 // binds when it is called, as the module's `store.readSnapshot(...)` did: a test that replaces a member of the store

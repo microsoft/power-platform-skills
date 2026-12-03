@@ -367,7 +367,7 @@ function liveTeardowns(disk, deps = {}) {
   const list = disk && Array.isArray(disk.teardowns) ? disk.teardowns : [];
   return list.filter((t) => t && typeof t.id === 'string' && typeof t.at === 'number' && now() - lastSeen(t) < TEARDOWN_STALE_MS && isAlive(t.pid));
 }
-// The teardowns a snapshot says are still running — what a changed-only build waits for (changed-only-flow.js).
+// The teardowns a snapshot says are still running — what a changed-only build waits for (engine/build/changed-only/flow.js).
 function teardownsInFlight(envelope) { return liveTeardowns(envelope); }
 
 // Refresh a running teardown's entry (see liveTeardowns). Best-effort and quiet: one attempt at the lease, and
@@ -539,7 +539,7 @@ function deleteSnapshot(workspaceDir) {
 }
 
 // A run that found the workspace changed under it and could not invalidate the snapshot there (every attempt refused,
-// the lease held by a live writer: distrustWorkspace, changed-only-flow.js) records that HERE, beside the snapshot and
+// the lease held by a live writer: distrustWorkspace, engine/build/changed-only/flow.js) records that HERE, beside the snapshot and
 // outside the lease. The lease is exactly what it could not get, and whatever that writer puts in the snapshot next,
 // an eligible baseline say, certifies a state this run may since have changed. The next --changed-only run finds a
 // marker and builds in full, however eligible the snapshot reads (decideChangedOnly); a full build that lands its own

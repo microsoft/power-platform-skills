@@ -24,12 +24,12 @@
 // Made over a host (createChangedOnlyFlow); the text below is the module's as it was, kept at its indent inside the factory. What it
 // reads of the machine it reads through its host, each port taken by the entrance that uses it before that entrance reads its arguments
 // (portsOnUse), so a host that hands one wrongly is refused typed PORT_MISSING with nothing read:
-//   snapshotStore   the workspace's apply-snapshot store (lib/apply-snapshot-store.js on Node: files under a snapshot lease), and
+//   snapshotStore   the workspace's apply-snapshot store (scripts/lib/apply-snapshot-store.js on Node: files under a snapshot lease), and
 //                   teardownStaleMs(), how long a teardown that stopped being seen still counts as running.
-//   lease           withAppBuildLease and applyWorkspaceOf, the app's build lease and the workspace it names (lib/app-operation-lease.js).
-//   generations     the envelope's members that mint a generation from entropy (lib/apply-snapshot.js); its others are pure.
-//   annotateContentHashes            the spec's content hashes, over the app's source files (lib/content-hash.js).
-//   assertConfigurationCreatesClear  the configuration create receipt guard, over the workspace's receipts (lib/configuration-create-guard.js).
+//   lease           withAppBuildLease and applyWorkspaceOf, the app's build lease and the workspace it names (scripts/lib/app-operation-lease.js).
+//   generations     the envelope's members that mint a generation from entropy (scripts/lib/apply-snapshot.js); its others are pure.
+//   annotateContentHashes            the spec's content hashes, over the app's source files (scripts/lib/content-hash.js).
+//   assertConfigurationCreatesClear  the configuration create receipt guard, over the workspace's receipts (scripts/lib/configuration-create-guard.js).
 //   clock()         now, in milliseconds since the epoch: how long ago a running teardown was last seen.
 //   sleep(ms)       a blocking wait, between two attempts to invalidate a snapshot another writer holds the lease of.
 

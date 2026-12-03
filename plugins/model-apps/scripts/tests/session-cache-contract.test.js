@@ -51,7 +51,9 @@ test('the changed-only flow does not read SDK artifacts across runs', () => {
   // --changed-only is the one flow built around state that OUTLIVES a run, so it is the obvious
   // place for a cross-run SDK read to appear. It must keep reading only its OWN snapshot metadata
   // and delegate all artifact work to a fresh buildModelApp (and therefore a fresh SDK session).
-  const src = fs.readFileSync(path.resolve(__dirname, '..', 'lib', 'changed-only-flow.js'), 'utf8');
+  // The flow's rules (engine/build/changed-only/flow.js) and the Node binding at its old path, which composes them.
+  const src = [path.resolve(__dirname, '..', 'lib', 'changed-only-flow.js'), path.resolve(__dirname, '..', '..', 'engine', 'build', 'changed-only', 'flow.js')]
+    .map((file) => fs.readFileSync(file, 'utf8')).join('\n');
   for (const banned of ['getArtifact', 'fetchArtifact', 'pushArtifact', 'listArtifacts', 'queryTree', 'findElements']) {
     assert.ok(!new RegExp(`\\.${banned}\\(`).test(src),
       `changed-only-flow.js must not call ${banned} directly — it spans runs, so an SDK artifact `
