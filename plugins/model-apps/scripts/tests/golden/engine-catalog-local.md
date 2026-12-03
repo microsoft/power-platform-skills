@@ -35,6 +35,10 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `solution.addPage` | Add an app, its generative pages and their connection references to an unmanaged solution. | yes | `environment` |
 | `dataverse.request` | Send one Dataverse Web API request to a path under the Web API root, and answer its status and data. | yes | `environment` |
 | `solution.settings` | Write a solution package's deployment-settings template, or import a package with a settings file applied. | yes | `environment`; `files` |
+| `dataverseOperation.list` | List the built-in Dataverse operations (WhoAmI, RetrieveVersion) a generative page may bind, from the reviewed catalogue. | no | — |
+| `connectionReference.create` | Create, or find and keep, a Dataverse connection reference (by logical name) for a connector, optionally bound to a connection and added to a solution. | yes | `environment` |
+| `entities.provision` | Provision Dataverse tables, columns, choices, keys, relationships and sample rows from a provisioning document, or plan them (a dry run). | yes | `environment` when apply is true |
+| `app.create` | Create a model-driven app that opens on the given generative pages, add it, its site map and its pages to a solution, and publish it when asked. | yes | `environment` |
 
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
 
@@ -357,6 +361,52 @@ Write a solution package's deployment-settings template, or import a package wit
 | `outPath` | string | no | template: the file the settings template is written to |
 | `force` | boolean | no | template: replace a file already at outPath |
 | `settingsPath` | string | no | import: the deployment-settings file to apply |
+
+## `dataverseOperation.list`
+
+List the built-in Dataverse operations (WhoAmI, RetrieveVersion) a generative page may bind, from the reviewed catalogue.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+
+## `connectionReference.create`
+
+Create, or find and keep, a Dataverse connection reference (by logical name) for a connector, optionally bound to a connection and added to a solution.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `env` | string | yes | the environment's origin (https://<org>.crm.dynamics.com) |
+| `logicalName` | string | yes | the connection reference's logical name — its identity |
+| `connectorId` | string | yes | the connector's API id, e.g. /providers/Microsoft.PowerApps/apis/shared_sharepointonline |
+| `connectionId` | string | no | an existing connection to bind it to now; none leaves the binding as it is |
+| `displayName` | string | no | the display name it is created with, or updated to |
+| `solution` | string | no | the unique name of the solution it is created in, or added to |
+| `authorized` | array | no | the consent keys for destructive changes (configurationAuthorizationKeys), e.g. rebinding it to another connection |
+
+## `entities.provision`
+
+Provision Dataverse tables, columns, choices, keys, relationships and sample rows from a provisioning document, or plan them (a dry run).
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `document` | any | no | the provisioning document: { solution, entities, relationships?, globalChoices?, sampleData?, languageCode? } |
+| `apply` | boolean | no | write; without it the plan only (a dry run) |
+| `sampleData` | boolean | no | also create the document's sample rows |
+| `languageCode` | any | no | the label language (LCID) to write in, when given |
+
+## `app.create`
+
+Create a model-driven app that opens on the given generative pages, add it, its site map and its pages to a solution, and publish it when asked.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `env` | string | yes | the environment's origin (https://<org>.crm.dynamics.com) |
+| `name` | string | yes | the app's display name (at most 100 characters) |
+| `solution` | string | yes | the unique name of an existing unmanaged solution the app, its site map and its pages join |
+| `pageIds` | array | yes | the generative pages' ids, at least one, in the navigation's order |
+| `uniqueName` | string | no | the app's unique name; derived from the name when not given |
+| `description` | string | no | the app's description (at most 2000 characters) |
+| `publish` | boolean | no | publish the app; without it the app is left unpublished |
 
 ## App Spec features allowed
 
