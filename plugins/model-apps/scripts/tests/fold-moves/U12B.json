@@ -45,6 +45,10 @@
     "scripts/host/engine-build-deps.js": [
       "scripts/host/engine-build-deps-rules.js",
       "scripts/host/engine-build-deps.js"
+    ],
+    "scripts/lib/changed-only-flow.js": [
+      "scripts/lib/changed-only-flow-rules.js",
+      "scripts/lib/changed-only-flow.js"
     ]
   }
 }

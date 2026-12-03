@@ -1125,3 +1125,24 @@ test('run: an edit of the earlier of two same-named views beside a page edit run
     } finally { rm(dir); }
   }
 });
+
+test('the flow made over a host that leaves out a port it uses is refused PORT_MISSING before the lease, the spec or the snapshot is read', async () => {
+  const { createChangedOnlyFlow } = require('../lib/changed-only-flow-rules.js');
+  const called = [];
+  const port = (name) => (...args) => { called.push(name); return args[0]; };
+  const members = (names) => Object.fromEntries(names.map((n) => [n, port(n)]));
+  const host = {
+    snapshotStore: members(['readSnapshot', 'readDistrust', 'teardownsInFlight', 'teardownStaleMs', 'claimBaselineSnapshot', 'invalidateSnapshot',
+      'dropBaselineClaim', 'casWriteSnapshot', 'clearDistrust', 'snapshotAbsent', 'markDistrusted']),
+    lease: members(['withAppBuildLease', 'applyWorkspaceOf']),
+    generations: members(['newGeneration', 'makeEnvelope', 'bumpGeneration']),
+    annotateContentHashes: port('annotateContentHashes'),
+    assertConfigurationCreatesClear: port('assertConfigurationCreatesClear'),
+    clock: port('clock'),
+  };
+  let read = false;
+  const input = new Proxy({ spec: baseSpec(), opts: {}, deps: {} }, { get(target, key) { read = true; return target[key]; } });
+  await assert.rejects(createChangedOnlyFlow(host).runChangedOnlyApply(input), (e) => e.code === 'PORT_MISSING' && e.ports.join() === 'sleep');
+  assert.equal(read, false);
+  assert.deepEqual(called, []);
+});
