@@ -427,7 +427,7 @@ const OTHER_WRITERS = {
   'lib/telemetry/lib/user-config.js': 'the telemetry choice a person made',
   'lib/telemetry/region/region-cache.js': 'a cached region name',
   'capture-fixture.js': 'a developer tool that copies test fixtures; it reads nothing from a service',
-  'generate-page-manifest.js': 'writes the manifest of a page from its own source; it reads nothing from a service',
+  'host/page-manifest-node.js': 'writes the manifest of a page from its own source (generate-page-manifest.js); it reads nothing from a service',
   'host/worker-output-node.js': 'a sidecar of the page worker\'s own file path and state (genpage-worker-output.js); it reads nothing from a service',
   'host/intent-promotion-node.js': 'writes the spec the agent gave back with pages added from its intent (promote-intent-pages.js); it calls no service',
   'regenerate-verified-icons.js': 'a developer tool that regenerates a list of icon names',
@@ -469,7 +469,7 @@ test('every write of file content in the plugin is a guarded writer or one of a 
     const file = productionScripts().find((candidate) => scriptLabel(candidate) === label);
     assert.doesNotMatch(withoutComments(fs.readFileSync(file, 'utf8')), /redactFileData/, `${label} writes its data as it is`);
   }
-  for (const label of ['capture-fixture.js', 'generate-page-manifest.js', 'host/worker-output-node.js', 'host/intent-promotion-node.js', 'regenerate-verified-icons.js', 'smoke-eval.js', 'host/page-plan-write-node.js', 'lib/temp-workspace.js', 'lib/private-folder.js', 'host/bundle-engine.js']) {
+  for (const label of ['capture-fixture.js', 'host/page-manifest-node.js', 'host/worker-output-node.js', 'host/intent-promotion-node.js', 'regenerate-verified-icons.js', 'smoke-eval.js', 'host/page-plan-write-node.js', 'lib/temp-workspace.js', 'lib/private-folder.js', 'host/bundle-engine.js']) {
     assertObtainsNoToken(label);
   }
 });

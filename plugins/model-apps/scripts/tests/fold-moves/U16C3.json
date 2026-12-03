@@ -1,6 +1,11 @@
 {
   "moves": [],
   "splits": {
+    "scripts/generate-page-manifest.js": [
+      "engine/features/pages/page-manifest-write.js",
+      "scripts/generate-page-manifest.js",
+      "scripts/host/page-manifest-node.js"
+    ],
     "scripts/promote-intent-pages.js": [
       "engine/features/pages/intent-promotion.js",
       "scripts/host/intent-promotion-node.js",
