@@ -7,14 +7,29 @@
 // `build(command)` answers what the phases answered — the plan's payload, whose `ok` is the plan's — or throws. `command` is what
 // the phases were handed: { env, spec, workspaceDir, previewPush } as the plan host was made with them, and `opts`, the options the
 // plan body ran the phases with. `fail`, when given, is thrown as it is by the plan host's construction, before any phase runs.
-// `report` receives the plan's progress text. Every other method answers as a clean workspace does: no receipt, no legacy copy,
-// no earlier apply, every source file present.
+// `report` receives the plan's progress text. `sources`, when given, are the app-folder paths (relative, `/`-separated) of the
+// source files present: a page code file or web resource contentPath the spec names that is not among them is reported missing, as
+// the Node check reports it; without `sources` every named source is present. Every other method answers as a clean workspace does:
+// no receipt, no legacy copy, no earlier apply.
+
+const { createContentHash } = require('../../state/content-hash.js');
+
 function planFiles(options = {}) {
-  const { build = () => ({ ok: true }), report = () => {} } = options;
+  const { build = () => ({ ok: true }), report = () => {}, sources } = options;
   const fails = Object.prototype.hasOwnProperty.call(options, 'fail');
+  const present = Array.isArray(sources)
+    ? createContentHash({
+      sha256: () => { throw new Error('the memory plan files hash nothing'); },
+      resolveAppSource: (appDir, rel) => {
+        if (!sources.includes(rel)) throw new Error('is not in the app folder');
+        return `${appDir}/${rel}`;
+      },
+    })
+    : null;
+  let runs = 0;
   return {
     report,
-    appSourceFileErrors: () => [],
+    appSourceFileErrors: (spec, appDir) => (present ? present.appSourceFileErrors(spec, appDir) : []),
     acknowledgeQuarantines: (workspaceDir, raw) => {
       // A clean workspace holds no quarantine, so any id named is one it does not hold (lib/configuration-create-guard.js).
       if (String(raw || '').split(',').some((id) => id.trim())) throw Object.assign(new Error('configuration-create-approval-stale: no such quarantine'), { code: 'configuration-create-approval-stale' });
@@ -22,19 +37,24 @@ function planFiles(options = {}) {
     },
     assertConfigurationCreatesClear: () => {},
     assertLegacyConfigurationCopiesClean: () => {},
+    lastApplied: () => () => undefined,
     contentReaderFor: () => () => null,
-    readLastApplied: () => undefined,
     annotateContentHashes: (spec) => spec,
+    runId: () => `memory-run-${++runs}`,
+    creates: () => null,
+    connections: () => undefined,
     publicationBarrier: () => null,
-    makePlanHost: async (request) => {
-      if (fails) throw options.fail;
-      const built = {
-        made: { cleanup() {} },
-        runBuild: async (spec, opts) => build({ env: request.env, spec, workspaceDir: request.workspaceDir, previewPush: request.previewPush, opts }),
-        settleOuter: ({ r, thrown }) => (thrown ? thrown.error : r),
-      };
-      return { built, transport: {}, provisionedLanguages: async () => [] };
-    },
+    openPlanHost: (env) => ({
+      make: async (request) => {
+        if (fails) throw options.fail;
+        const built = {
+          made: { cleanup() {} },
+          runBuild: async (spec, opts) => build({ env, spec, workspaceDir: request.workspaceDir, previewPush: request.previewPush, opts }),
+          settleOuter: ({ r, thrown }) => (thrown ? thrown.error : r),
+        };
+        return { built, transport: {}, provisionedLanguages: async () => [] };
+      },
+    }),
   };
 }
 

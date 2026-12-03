@@ -199,10 +199,13 @@ module.exports = {
       assertConfigurationCreatesClear: (dir, receipt) => ports.files.assertConfigurationCreatesClear(dir, receipt),
       assertLegacyConfigurationCopiesClean: (dir) => ports.files.assertLegacyConfigurationCopiesClean(dir),
       contentReaderFor: (appDir) => ports.files.contentReaderFor(appDir),
-      readLastApplied: (dir) => ports.files.readLastApplied(dir),
+      lastApplied: (dir) => ports.files.lastApplied(dir),
       annotateContentHashes: (spec, reader) => ports.files.annotateContentHashes(spec, reader),
+      runId: () => ports.files.runId(),
+      creates: () => ports.files.creates(),
+      connections: (env) => ports.files.connections(env),
       publicationBarrier: () => ports.files.publicationBarrier(),
-      makePlanHost: (request, options) => ports.files.makePlanHost(request, options),
+      openPlanHost: (env, options) => ports.files.openPlanHost(env, options),
     };
     return runPlanCommand({ env, spec: copy(input.spec), languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts }, {
       files,

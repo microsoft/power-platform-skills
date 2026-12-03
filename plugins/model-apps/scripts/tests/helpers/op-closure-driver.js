@@ -247,8 +247,8 @@ const commandOptions = (org, harness, apply) => ({
   await step('data.add', '--stage data, apply', () => dataStage(org, harness, root, edited, true), built);
   await step('app.plan', 'engine app.plan (the build\'s files port)', async () => {
     // The dispatcher's files port (host/engine-node-host.js defaultFiles), without the dispatcher's az token source.
-    const { planPortsOver, HOST_REQUIRE } = require('../../host/build-plan-ports.js');
-    const files = planPortsOver(HOST_REQUIRE, (text) => process.stderr.write(text));
+    const { planPortsOver, hostCaptures } = require('../../host/build-plan-ports.js');
+    const files = planPortsOver(hostCaptures, (text) => process.stderr.write(text));
     const engine = createNodeEngine({ env: process.env, files });
     const envelope = await hook.scope('app.plan', () => engine.run({ op: 'app.plan', input: { spec: edited, env: org.origin, workspaceDir: harness.workspaceDir, options: commandOptions(org, harness, false) } }));
     return envelope.ok ? envelope.result : envelope;

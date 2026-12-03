@@ -45,7 +45,8 @@ function cliEmit(log, opts = {}) {
 // either real decision — an unresolved probe is missing information, not a verdict. Within it, an item
 // the environment ANSWERED and the answer is "this would stop the build" (`wouldHalt`: a view filter
 // label that names no option) is a verdict too, so it is not counted as unreadable.
-// `changedOnlyPlan`: the plan of a --changed-only run (the closing line then names what --changed-only may still find).
+// `changedOnlyPlan()`: whether this is the plan of a --changed-only run (the closing line then names what --changed-only may still find),
+// asked only when that line refuses (a caller's `deps.changedOnlyPlan` is read there and nowhere else).
 function printDryRunSummary(r, spec, opts, changedOnlyPlan, log) {
   if (!(r && r.dryRun && Array.isArray(r.planItems))) return;
   const n = (s) => r.planItems.filter((p) => p.state === s).length;
@@ -61,7 +62,7 @@ function printDryRunSummary(r, spec, opts, changedOnlyPlan, log) {
   if (unprobed) parts.push(`${unprobed} not probed`);
   if (removing) parts.push(removing);
   // A dry run does not invite an apply that would stop: a step marked to stop the build (the spec-only summary counts those too: with no live probe the navigation check can still refuse a spec), or the collision gate above, which refuses an unattended apply of an app that exists without --allow-destructive — a flag an unattended caller must not add on its own, so the remedy is named here, before the apply.
-  const refusal = opts.nonInteractive === true && opts.allowDestructive !== true && r.appExists === true ? `An unattended apply (--non-interactive) will refuse${changedOnlyPlan ? ' unless --changed-only finds that only page content changed (that fast apply does not run this check)' : ''}: app '${appUniqueName(spec)}' already exists, and updating it needs --allow-destructive. Pass that flag only when the maker has approved updating this app, or run the apply interactively.` : '';
+  const refusal = opts.nonInteractive === true && opts.allowDestructive !== true && r.appExists === true ? `An unattended apply (--non-interactive) will refuse${changedOnlyPlan() ? ' unless --changed-only finds that only page content changed (that fast apply does not run this check)' : ''}: app '${appUniqueName(spec)}' already exists, and updating it needs --allow-destructive. Pass that flag only when the maker has approved updating this app, or run the apply interactively.` : '';
   const closing = wouldHalt ? `Fix the steps marked ? above, then re-run with --apply to execute.${refusal ? ` ${refusal}` : ''}` : refusal || 'Re-run with --apply to execute.';
   log(r.livePlan
     ? `\n▢ dry run — ${parts.join(', ')} (${r.planItems.length} steps). ${closing}`

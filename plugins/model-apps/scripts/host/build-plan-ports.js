@@ -2,23 +2,28 @@
 // The Node ports of a dry run of the build (engine/contract/app-plan-ports.js PLAN_PORTS, all on `files`): what the `app.plan` operation
 // and the command line's own plan (build-model-app.js runBuildCommand, engine/build/plan-run.js) read of this machine.
 //
-// planPortsOver(req, report, planHost?) loads every module through `req`, by the request string the BUILD ENTRY names it by
-// (PLAN_REQUESTS): build-model-app.js passes a loader over its own literal requires, the dispatcher HOST_REQUIRE below, over this
-// folder's. That keeps one module instance per process, and a test that runs the entry with a module replaced by its request string
-// (tests/helpers/reach-cli.js) still replaces it for the plan. Node's built-ins are required here: no test replaces one for the plan. `report` is the entry's own stderr writer: a test's sandbox tells the
-// entry's stderr from the process's by which `process` wrote it. `planHost`, when given, answers the plan host the caller has already
-// chosen (runBuildCommand reads it once, engine/build/host-select.js buildHostOf), so it is not looked up a second time.
+// planPortsOver(capture, report, planHost?) calls each function through the BINDINGS `capture()` answers, called once, at the first
+// method of the port that needs one. The bindings are the functions themselves, taken as the build entry took them before the dry run
+// became the engine's: a module's function destructured when the module loads (the entry's import), or a lazy group of them
+// (engine/support/lazy-functions.js) taken together at the first call of any. Each is called bare, as a destructured binding is, so
+// a test that replaces a module's export after that moment does not reach the plan, and one that replaces it before does
+// (scripts/tests/plan-node-captures.test.js pins both against a record of the earlier entry).
+//   build-model-app.js hands its own top-level bindings (a test that runs the entry with a module replaced by its request string,
+//   tests/helpers/reach-cli.js, replaces it for the plan too); the dispatcher's port (host/engine-node-host.js defaultFiles) hands
+//   hostCaptures() below, taken once per process at its first plan, as the dispatcher once loaded the entry at its first plan.
+// `report` is the entry's own stderr writer: a test's sandbox tells the entry's stderr from the process's by which `process` wrote it,
+// and what it answers is answered back. `planHost`, when given, answers the plan host the caller has already chosen (runBuildCommand
+// reads it once, engine/build/host-select.js buildHostOf), so it is not looked up a second time.
 //
-// Every module is loaded at the first call that needs it, never when the ports are made: a usage refusal or --describe loads none.
-// The files port's appSourceFileErrors is not among them: an engine host has its own stock one (host/engine-node-core.js NODE_CAPABILITIES), and the
-// command line's own plan hands the entry's.
+// The files port's appSourceFileErrors is not among the methods made here: an engine host has its own stock one
+// (host/engine-node-core.js NODE_CAPABILITIES), which spec.lint shares, and the command line's own plan hands the entry's.
 
-// The modules the plan's ports load, by the request string the build entry names each by (from scripts/).
-const PLAN_REQUESTS = Object.freeze([
-  './host/build-plan-host.js', './host/node-transport.js', './host/node/engine-node-tokens.js', './lib/configuration-create-guard.js',
-  './lib/content-hash.js', './lib/dataverse-auth.js', './lib/deployed-baseline.js', './lib/maker-sdk.js', './lib/publication-barrier.js',
-  './lib/sdk-build.js', './lib/workspace-configuration-memory.js',
-]);
+const fs = require('node:fs');
+const path = require('node:path');
+const { lazyFunctions } = require('../../engine/support/lazy-functions.js');
+
+// The modules the legacy-copies check loads (legacyCopiesCheck), by the request string the build entry names each by (from scripts/).
+const PLAN_REQUESTS = Object.freeze(['./lib/maker-sdk.js', './lib/workspace-configuration-memory.js']);
 
 /**
  * A loader over a table of literal requires (request string → thunk), naming exactly PLAN_REQUESTS: checked when the loader is made,
@@ -36,16 +41,7 @@ function planModuleLoader(table) {
 
 // The same modules from this folder, for a host that is not the entry (host/engine-node-host.js, the dispatcher's default files port).
 const HOST_REQUIRE = planModuleLoader({
-  './host/build-plan-host.js': () => require('./build-plan-host.js'),
-  './host/node-transport.js': () => require('./node-transport.js'),
-  './host/node/engine-node-tokens.js': () => require('./node/engine-node-tokens.js'),
-  './lib/configuration-create-guard.js': () => require('../lib/configuration-create-guard.js'),
-  './lib/content-hash.js': () => require('../lib/content-hash.js'),
-  './lib/dataverse-auth.js': () => require('../lib/dataverse-auth.js'),
-  './lib/deployed-baseline.js': () => require('../lib/deployed-baseline.js'),
   './lib/maker-sdk.js': () => require('../lib/maker-sdk.js'),
-  './lib/publication-barrier.js': () => require('../lib/publication-barrier.js'),
-  './lib/sdk-build.js': () => require('../lib/sdk-build.js'),
   './lib/workspace-configuration-memory.js': () => require('../lib/workspace-configuration-memory.js'),
 });
 
@@ -66,48 +62,77 @@ function legacyCopiesCheck(req) {
   };
 }
 
+// The dispatcher's bindings, taken as build-model-app.js takes its own when it loads: the eager ones destructured now, the rest in
+// the same lazy groups. Taken once per process, at the first plan (the dispatcher loaded the entry there), and kept.
+let hostBindings = null;
+function hostCaptures() {
+  if (hostBindings) return hostBindings;
+  const { randomUUID } = require('node:crypto');
+  const { nodeTransport } = require('./node-transport.js');
+  const { dataverseRequest, readProvisionedLanguages } = require('../lib/dataverse-auth.js');
+  const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('../lib/configuration-create-guard.js');
+  const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+  const { createEngineEntry } = lazyFunctions(() => require('../lib/sdk-build.js'));
+  const { createPublicationBarrier } = lazyFunctions(() => require('../lib/publication-barrier.js'));
+  const { annotateContentHashes } = lazyFunctions(() => require('../lib/content-hash.js'));
+  const { baselinePath, confinedReader } = lazyFunctions(() => require('../lib/deployed-baseline.js'));
+  const { readConnections } = lazyFunctions(() => require('../list-connections.js'));
+  hostBindings = Object.freeze({
+    randomUUID, nodeTransport, dataverseRequest, readProvisionedLanguages, assertConfigurationCreatesClear, acknowledgeQuarantines,
+    createPassthroughCreates, createEngineEntry, createPublicationBarrier, annotateContentHashes, baselinePath, confinedReader, readConnections,
+    assertLegacyConfigurationCopiesClean: legacyCopiesCheck(HOST_REQUIRE),
+  });
+  return hostBindings;
+}
+
 /**
- * @param {(request: string) => object} req the build entry's module loader (planModuleLoader)
- * @param {(text: string) => void} report the entry's stderr writer
+ * @param {() => object} capture answers the bindings (see the head of this file); called once, at the first method that needs one
+ * @param {(text: string) => unknown} report the entry's stderr writer
  * @param {() => { make: Function }} [planHost] the plan host already chosen (else host/build-plan-host.js planBuildHost)
  */
-function planPortsOver(req, report, planHost = () => req('./host/build-plan-host.js').planBuildHost) {
-  const guard = () => req('./lib/configuration-create-guard.js');
+function planPortsOver(capture, report, planHost = () => require('./build-plan-host.js').planBuildHost) {
+  let bound = null;
+  const take = () => bound || (bound = capture());
   return Object.freeze({
-    report: (text) => { report(text); },
-    acknowledgeQuarantines: (workspaceDir, raw) => guard().acknowledgeQuarantines(workspaceDir, raw),
-    assertConfigurationCreatesClear: (workspaceDir, facts) => guard().assertConfigurationCreatesClear(workspaceDir, facts),
-    assertLegacyConfigurationCopiesClean: legacyCopiesCheck(req),
-    contentReaderFor: (appDir) => req('./lib/deployed-baseline.js').confinedReader(require('node:path').resolve(appDir || '.')),
-    // The snapshot a prior apply left (deployed-baseline.js), read whole and parsed; undefined when there is none.
-    readLastApplied: (workspaceDir) => {
-      const fs = require('node:fs');
-      const at = req('./lib/deployed-baseline.js').baselinePath(workspaceDir);
-      return fs.existsSync(at) ? JSON.parse(fs.readFileSync(at, 'utf8')) : undefined;
+    report: (text) => report(text),
+    acknowledgeQuarantines: (workspaceDir, raw) => { const { acknowledgeQuarantines } = take(); return acknowledgeQuarantines(workspaceDir, raw); },
+    assertConfigurationCreatesClear: (workspaceDir, facts) => { const { assertConfigurationCreatesClear } = take(); return assertConfigurationCreatesClear(workspaceDir, facts); },
+    assertLegacyConfigurationCopiesClean: (workspaceDir) => { const { assertLegacyConfigurationCopiesClean } = take(); return assertLegacyConfigurationCopiesClean(workspaceDir); },
+    // The snapshot a prior apply left (deployed-baseline.js): its path resolved now, outside the diff's advisory catch; read and
+    // parsed when the answer is called, undefined when there is none.
+    lastApplied: (workspaceDir) => {
+      const { baselinePath } = take();
+      const at = baselinePath(workspaceDir);
+      return () => (fs.existsSync(at) ? JSON.parse(fs.readFileSync(at, 'utf8')) : undefined);
     },
-    annotateContentHashes: (spec, reader) => req('./lib/content-hash.js').annotateContentHashes(spec, reader),
-    publicationBarrier: () => req('./lib/publication-barrier.js').createPublicationBarrier(),
-    makePlanHost: async (request, options) => {
+    contentReaderFor: (appDir) => { const { confinedReader } = take(); return confinedReader(path.resolve(appDir || '.')); },
+    annotateContentHashes: (spec, reader) => { const { annotateContentHashes } = take(); return annotateContentHashes(spec, reader); },
+    runId: () => { const { randomUUID } = take(); return randomUUID(); },
+    creates: () => { const { createPassthroughCreates } = take(); return createPassthroughCreates(); },
+    connections: (env) => { const { readConnections } = take(); return async () => (await readConnections(env)).value; },
+    publicationBarrier: () => { const { createPublicationBarrier } = take(); return createPublicationBarrier(); },
+    openPlanHost: (env, options) => {
+      // The plan host first, then the engine entry pair of this invocation (engine/build/entry-pair.js: its sealer and runner go to
+      // the plan host, which hands the runner back as its `runBuild`) and the socket the page backend and the language read send on
+      // (host/node-transport.js): all three before the configuration receipt is read, as the command line made them.
       const host = planHost();
-      const { env } = request;
-      // The engine entry pair of this invocation (engine/build/entry-pair.js): its sealer and runner go to the plan host, which hands the
-      // runner back as its `runBuild`.
-      const engineEntry = req('./lib/sdk-build.js').createEngineEntry();
-      // The socket the page backend and the language read send on (host/node-transport.js), as an apply's.
-      const transport = req('./host/node-transport.js').nodeTransport(env);
-      const auth = req('./lib/dataverse-auth.js');
-      const getToken = request.getToken || (options && options.tokens ? req('./host/node/engine-node-tokens.js').legacyTokenGetter(options.tokens) : undefined);
-      const built = await host.make({
-        route: 'plan', env, spec: request.spec, workspaceDir: request.workspaceDir, authoringLanguageCode: undefined, throttle: request.throttle,
-        previewPush: request.previewPush, seal: engineEntry.seal, run: engineEntry.run, ...(getToken ? { getToken } : {}),
+      const { createEngineEntry, nodeTransport, dataverseRequest, readProvisionedLanguages } = take();
+      const engineEntry = createEngineEntry();
+      const transport = nodeTransport(env);
+      const runTokens = options && options.tokens ? require('./node/engine-node-tokens.js').legacyTokenGetter(options.tokens) : undefined;
+      const dataverseRead = (u, method, apiPath, body, opts) => dataverseRequest(u, method, apiPath, body, { ...opts, ...transport });
+      return Object.freeze({
+        make: async ({ spec, workspaceDir, throttle, previewPush, getToken }) => {
+          const tokenOf = runTokens || getToken;
+          const built = await host.make({
+            route: 'plan', env, spec, workspaceDir, authoringLanguageCode: undefined, throttle, previewPush,
+            seal: engineEntry.seal, run: engineEntry.run, ...(tokenOf ? { getToken: tokenOf } : {}),
+          });
+          return { built, transport, provisionedLanguages: () => readProvisionedLanguages(env, dataverseRead) };
+        },
       });
-      // The run id the build drew at its start, before it looked at --apply (build-model-app.js buildModelAppHeld): a plan never uses it,
-      // but the ids the plan draws after it (a new chart's, a new form's) are the same ones a dry run has always drawn.
-      require('node:crypto').randomUUID();
-      const dataverseRead = (u, method, apiPath, body, opts) => auth.dataverseRequest(u, method, apiPath, body, { ...opts, ...transport });
-      return { built, transport, provisionedLanguages: () => auth.readProvisionedLanguages(env, dataverseRead) };
     },
   });
 }
 
-module.exports = { planPortsOver, legacyCopiesCheck, planModuleLoader, HOST_REQUIRE };
+module.exports = { planPortsOver, hostCaptures, legacyCopiesCheck, planModuleLoader, HOST_REQUIRE };

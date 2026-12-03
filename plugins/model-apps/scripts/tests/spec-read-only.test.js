@@ -83,7 +83,7 @@ test('each spec operation reads the spec it is handed and changes nothing in it,
   }
   // Every port that takes a spec was reached somewhere, frozen; and the engine answered every family that is not native.
   const reached = new Set(vectors.flatMap((v) => v.handed.map(([port]) => port)));
-  assert.deepEqual([...reached].sort(), ['environment.readAppAccess', 'environment.verifyDeployment', 'files.appSourceFileErrors', 'files.makePlanHost', 'files.runBuild']);
+  assert.deepEqual([...reached].sort(), ['environment.readAppAccess', 'environment.verifyDeployment', 'files.appSourceFileErrors', 'files.openPlanHost', 'files.runBuild']);
   assert.ok(vectors.some((v) => v.handed.some(([, frozen]) => frozen)), 'a named read-only port was handed the snapshot itself');
   assert.ok(vectors.filter((v) => v.op === 'app.teardown.plan').some((v) => JSON.parse(v.frozen).answer.lines), 'a teardown preview was drawn');
   assert.ok(vectors.filter((v) => v.op === 'spec.render').some((v) => /"text"/.test(v.frozen)), 'a view was drawn');

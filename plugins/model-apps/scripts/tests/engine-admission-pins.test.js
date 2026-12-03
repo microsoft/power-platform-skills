@@ -294,9 +294,10 @@ const STARTS = Object.freeze([
     seen: (args, options) => [args.spec, options.tokens] },
   { op: 'spec.render', input: (spec) => ({ spec, view: 'doc', envUrl: ENV }), port: 'environment', method: 'readAppAccess',
     seen: (env, spec, options) => [spec, options.tokens] },
-  // A plan reaches the build's host after it awaited the workspace's own checks (engine/build/plan-run.js), so once the calls have
-  // returned: what it is handed is still the spec and the identity of the call.
-  { op: 'app.plan', input: (spec) => ({ spec, env: ENV, workspaceDir: 'w', options: {} }), port: 'files', method: 'makePlanHost',
+  // A plan starts the build's host at once and makes it after it awaited the workspace's own checks (engine/build/plan-run.js), so
+  // once the calls have returned: what the host is made with is still the spec and the identity of the call.
+  { op: 'app.plan', input: (spec) => ({ spec, env: ENV, workspaceDir: 'w', options: {} }), port: 'files', method: 'openPlanHost',
+    wrap: (method) => (env, options) => ({ make: (request) => method(request, options) }),
     seen: (request, options) => [request.spec, options.tokens], reached: 'after the calls' },
 ]);
 
@@ -319,7 +320,7 @@ test('every operation starts within the call: its input, identity and ports are 
       if (spec.probe.mode === 'throw') throw new Error(`immediate port, ${host.phase}`);
       return start.synchronous ? [] : Promise.reject(new Error(`rejected port, ${host.phase}`));
     };
-    const options = { env: {}, defaults: true, tokens, startAfterCall: true, [start.port]: { [start.method]: method } };
+    const options = { env: {}, defaults: true, tokens, startAfterCall: true, [start.port]: { [start.method]: start.wrap ? start.wrap(method) : method } };
     Object.defineProperty(options, 'startAfterLater', { enumerable: true, get() { throw new Error('an option this host does not name was read'); } });
     const engine = createNodeEngine(options);
     const specs = ['A', 'B'].map((caller) => {

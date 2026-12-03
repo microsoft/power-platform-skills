@@ -5,17 +5,23 @@
 // lease, reads no approval record and opens no binding store (a dry run never opens one: binding-groups.js storeSolution), and nothing
 // it is handed is written.
 //
-// Pure: everything it may not reach for itself is in `deps`, as the command line hands it (build-model-app.js buildModelApp):
+// Pure: everything it may not reach for itself is in `deps`, the CALLER's own object (build-model-app.js buildModelApp hands its
+// caller's as it is), read member by member in the order, and as many times, as the build read it before the dry run became the
+// engine's; or in `node`, what the caller's host gives where `deps` has none:
 //   log, warn            the progress lines (stderr), each line as it is;
 //   runBuild(spec, opts) the build runner of the plan host (host/build-plan-host.js), which strips what a root owns (creates,
 //                        connections, the barrier) from the options it is handed;
-//   publicationBarrier   the run's barrier, read on a halt only (its final outcomes and what it withheld);
-//   sleep(ms), now(), random()  the wait, the clock and the draw of a retry's backoff: read only when a halt is run again, which a
-//                        plan does only when its caller set `opts.maxRetries` (the command line never does: a plan's is 0);
-//   url                  { parse(text) → URL facts | null }, the parser a publish the customization lock refused is read with;
-//   emit?, journal?, throttle?, creates?, connections?, bindingGroups?, latchBindingGroups?, changedOnlyPlan?, and the build's
-//   pass-through seams (sdk, provisionSdk, sendObserver, publicationSettle, workflowEffectGate, managedCreateGate, commandStateClient,
-//   provisionedLanguages, genpage, transport, typescript, managed, previewHttpClient), each handed to the runner as the apply half hands it.
+//   publicationBarrier   the run's barrier, read on a halt only (its final outcomes and what it withheld); node.publicationBarrier()
+//                        when deps has none and no root;
+//   sleep(ms), now()     the wait and the clock of a retry (node.sleep, node.now when deps has none): read only when a halt is run
+//                        again, which a plan does only when its caller set `opts.maxRetries` (the command line never does: a plan's is 0);
+//   creates?, connections?  node.creates(), node.connections(env) when deps has none;
+//   emit?, journal?, throttle?, bindingGroups?, latchBindingGroups? (called on deps), changedOnlyPlan? (read only for the closing
+//   refusal line), and the build's pass-through seams (sdk, provisionSdk, sendObserver, publicationSettle, workflowEffectGate,
+//   managedCreateGate, commandStateClient, provisionedLanguages, genpage, transport, typescript, managed, previewHttpClient), each
+//   handed to the runner as the apply half hands it.
+// `node` alone holds runId() (the run's id, drawn where a build draws it), random() (a retry's backoff draw) and url
+// ({ parse(text) → URL facts | null }, the parser a publish the customization lock refused is read with).
 // The apply half (build-model-app.js buildModelAppHeld) keeps its own copy of the attempt loop until it is folded here too.
 
 const { PHASES } = require('../support/stages.js');
@@ -37,8 +43,10 @@ const { settleOwedLengths } = lazyFunctions(() => require('../features/tables/en
  * @param {object} opts the build options of a dry run (`apply` falsy)
  * @param {object} deps see the head of this file
  * @param {{ warnings?: string[] }} v the validation's answer
+ * @param {{ runId: Function, random: Function, url: { parse: Function }, sleep: Function, now: Function, creates: Function,
+ *   connections: Function, publicationBarrier: Function }} node see the head of this file
  */
-async function planBody(spec, opts, deps, v) {
+async function planBody(spec, opts, deps, v, node) {
   const log = deps.log || (() => undefined);
   // Non-blocking validation advisories (a PRE-EXISTING duplicate page name the build does not create, say) are narrated, not halted on.
   for (const w of v.warnings || []) log(`⚠ ${w}`);
@@ -47,10 +55,15 @@ async function planBody(spec, opts, deps, v) {
   // Tee the engine's progress events into the journal a caller hands in (the command line hands none to a plan).
   const baseEmit = deps.emit || cliEmit(log, { apply: opts.apply, counts });
   const emit = journal ? (e) => { baseEmit(e); journal.record(e); } : baseEmit;
-  const { sleep, now, random } = deps;
+  const sleep = deps.sleep || node.sleep;
   // One budget for all the waiting a run does when a service throttles (engine/transport/throttle-budget.js): the command line hands
   // the one it made before the SDK; a caller that gives none gets one of its own.
   const throttle = deps.throttle || makeThrottleBudget({ warn: deps.warn });
+  const now = deps.now || node.now;
+  const { random, url } = node;
+  // The run's id, drawn where a build draws it at its start (an apply binds its approval record to it): unused by a plan, drawn so
+  // the ids drawn after it are the ones a dry run has always drawn.
+  node.runId();
   // commandStates (engine/features/commands/command-state-run.js commandStateMode): refused here, before anything is read.
   const commandStateModeOfRun = commandStateMode(spec, { apply: !!opts.apply, publish: !!opts.publish, phases: opts.phases || PHASES, changedOnlyFast: !!(opts.changedOnly && opts.changedOnly.fastApply) });
   if (commandStateModeOfRun.mode === 'error') {
@@ -63,11 +76,12 @@ async function planBody(spec, opts, deps, v) {
 
   const maxRetries = opts.maxRetries != null ? opts.maxRetries : 0;
   const runBuild = typeof deps.runBuild === 'function' ? deps.runBuild : (() => { throw new TypeError('buildModelApp: deps.runBuild is the build runner the host hands in'); })();
-  const creates = deps.creates;
+  const creates = deps.creates || node.creates();
+  // A build over a run's root has the root's connections, barrier and end; one with no root makes its own.
   const rooted = typeof deps.complete === 'function';
-  const connections = deps.connections;
+  const connections = deps.connections || (!rooted && opts.env ? node.connections(opts.env) : undefined);
   const owedAcrossAttempts = new Map();
-  const publicationBarrier = deps.publicationBarrier;
+  const publicationBarrier = deps.publicationBarrier || (!rooted ? node.publicationBarrier() : undefined);
   let owedLengths = [];
   // Kept for the whole invocation and handed to every attempt, as the apply half does (build-model-app.js buildModelAppHeld).
   const createdTables = new Set(), seededSamples = new Map();
@@ -163,7 +177,7 @@ async function planBody(spec, opts, deps, v) {
       // A throttle that stopped a request in THIS run of the phases (the client's wait did not fit the budget): stop here.
       const refused = transient && ask.throttled && declinedCount() > declinedBefore ? throttle.declined() : null;
       // A publish the customization lock refused waits for the lock on the next run (retry-policy.js publishLockRefusalOf).
-      const lock = transient ? publishLockRefusalOf(err, deps.url) : null;
+      const lock = transient ? publishLockRefusalOf(err, url) : null;
       if (lock) lockRefusals += 1;
       if (refused) {
         halted = budgetHalt(Math.max(ask.askedMs, refused.askedMs), refused.waitMs);
@@ -214,7 +228,7 @@ async function planBody(spec, opts, deps, v) {
     }
   }
   // #559: a dry run closes with what an apply would DO (build-console.js printDryRunSummary).
-  printDryRunSummary(r, spec, opts, deps.changedOnlyPlan, log);
+  printDryRunSummary(r, spec, opts, () => deps.changedOnlyPlan, log);
   if (journal) journal.close({ status: r && r.dryRun ? 'dry-run' : 'done', ...counts });
   // The advisories ride on the result too, so programmatic callers see them; never over an error result's shape.
   if (r && typeof r === 'object' && (v.warnings || []).length) r.warnings = v.warnings;

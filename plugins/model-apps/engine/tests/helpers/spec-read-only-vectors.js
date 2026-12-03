@@ -100,18 +100,21 @@ function memoryPorts(handed, trusted) {
       assertConfigurationCreatesClear: () => {},
       assertLegacyConfigurationCopiesClean: () => {},
       contentReaderFor: () => () => null,
-      readLastApplied: () => undefined,
+      lastApplied: () => () => undefined,
       annotateContentHashes: (spec) => spec,
+      runId: () => 'run',
+      creates: () => null,
+      connections: () => undefined,
       publicationBarrier: () => null,
-      makePlanHost: async (request) => {
-        note('files.makePlanHost', request.spec);
+      openPlanHost: () => ({ make: async (request) => {
+        note('files.openPlanHost', request.spec);
         const built = {
           made: { cleanup() {} },
           runBuild: async (spec) => { note('files.runBuild', spec); return { ok: true, app: spec.app }; },
           settleOuter: ({ r, thrown }) => (thrown ? thrown.error : r),
         };
         return { built, transport: {}, provisionedLanguages: async () => [] };
-      },
+      } }),
     },
     records: { list: () => [], read: () => null },
     session: {

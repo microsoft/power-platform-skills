@@ -23,7 +23,7 @@ function memoryPorts() {
   const text = [];
   const files = {
     ...planFiles({ build: () => answer(), report: (t) => { text.push(t); } }),
-    readLastApplied: () => ({ phases: {} }),
+    lastApplied: () => () => ({ phases: {} }),
   };
   return { files, text };
 }
@@ -57,7 +57,7 @@ test('app.plan in a bare V8 context plans as it does on Node: the same envelope 
 test('app.plan in a bare V8 context: a plan body that reaches a Node global fails the proof', async () => {
   const mutant = loadBare({ index: 'index.js' }, {
     transform: (abs, source) => (/[\\/]build[\\/]plan-body\.js$/.test(abs)
-      ? source.replace('async function planBody(spec, opts, deps, v) {', 'async function planBody(spec, opts, deps, v) {\n  void process.env;')
+      ? source.replace('async function planBody(spec, opts, deps, v, node) {', 'async function planBody(spec, opts, deps, v, node) {\n  void process.env;')
       : asData(abs, source)),
   }).exports.index;
   const onNode = await planOn(nodeEngine.createEngine, {});

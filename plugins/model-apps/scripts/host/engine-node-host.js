@@ -11,13 +11,13 @@
 
 const core = require('./engine-node-core.js');
 
-// The dispatcher's files port for app.plan (host/build-plan-ports.js): the build command's own ports, each module loaded by the path
-// the command loads it by, so the dispatcher and the command line share one instance of it. Nothing loads until the
-// plan first calls a method. The run's tokens, when the engine hands them over, become the plan host's token source there: without
-// them a batch's second live plan would sign with the token the process memo kept for the first plan's account.
+// The dispatcher's files port for app.plan (host/build-plan-ports.js): the build command's own ports over the bindings the
+// dispatcher takes once per process at its first plan (build-plan-ports.js hostCaptures), as it once loaded the build entry there.
+// Nothing loads until the plan first calls a method. The run's tokens, when the engine hands them over, become the plan host's token
+// source there: without them a batch's second live plan would sign with the token the process memo kept for the first plan's account.
 function defaultFiles() {
-  const { planPortsOver, HOST_REQUIRE } = require('./build-plan-ports.js');
-  return planPortsOver(HOST_REQUIRE, (text) => process.stderr.write(text));
+  const { planPortsOver, hostCaptures } = require('./build-plan-ports.js');
+  return planPortsOver(hostCaptures, (text) => process.stderr.write(text));
 }
 
 // The run's tokens (engine/tokens.js), when the engine hands them over, become the `getToken` the legacy HTTP client takes; without them

@@ -58,7 +58,7 @@ function assertNothingLeaks(envelope, label) {
   assert.ok(!('stack' in envelope.error), `${label}: no stack`);
 }
 
-// An offline app.plan makes its plan host through ports.files.makePlanHost, which throws whatever the case gives it. (A plan is a read:
+// An offline app.plan makes its plan host through ports.files.openPlanHost, whose make throws whatever the case gives it. (A plan is a read:
 // it changes nothing, so its failure says so. The authoring operations run in the engine and have no port to throw.)
 function engineThrowing(thrown, options = {}) {
   const ports = { files: planFiles({ fail: thrown }) };

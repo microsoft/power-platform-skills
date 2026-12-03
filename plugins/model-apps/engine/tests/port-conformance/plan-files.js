@@ -4,8 +4,9 @@
 //
 //   registerPlanFilesConformance(label, async () => ({ files, workspace(), reported() }))
 //
-// workspace() answers a clean workspace folder; reported() the text written through `files.report` so far, joined. makePlanHost is
-// not exercised: it builds a socket to the environment (its contract is in app-plan-ports.js; the route oracle holds the Node one).
+// workspace() answers a clean workspace folder, holding no source file; reported() the text written through `files.report` so far,
+// joined. openPlanHost is not exercised: it builds a socket to the environment (its contract is in app-plan-ports.js; the route oracle
+// holds the Node one); connections(env) is made, never called, for the same reason.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -41,8 +42,37 @@ function registerPlanFilesConformance(label, makeFixture) {
     await files.assertLegacyConfigurationCopiesClean(dir);
   });
 
-  run('readLastApplied: a workspace no apply has written to has no baseline', async ({ files, workspace }) => {
-    assert.equal(files.readLastApplied(workspace()), undefined);
+  run('lastApplied: a workspace no apply has written to answers a reader that finds no baseline', async ({ files, workspace }) => {
+    const read = files.lastApplied(workspace());
+    assert.equal(typeof read, 'function');
+    assert.equal(read(), undefined);
+  });
+
+  run('appSourceFileErrors: a source the spec names that the app folder lacks is reported by name; a spec that names none has none', async ({ files, workspace }) => {
+    const dir = workspace();
+    const named = { ...SPEC(), webResources: [{ name: 'contoso_/scripts/x.js', displayName: 'X', type: 'js', contentPath: 'webresources/missing.js' }] };
+    const errors = files.appSourceFileErrors(named, dir);
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /^webResource 'contoso_\/scripts\/x\.js': contentPath 'webresources\/missing\.js' /);
+    assert.deepEqual(files.appSourceFileErrors(SPEC(), dir), []);
+  });
+
+  run('runId: each call a fresh id', async ({ files }) => {
+    const first = files.runId();
+    assert.equal(typeof first, 'string');
+    assert.notEqual(files.runId(), first);
+  });
+
+  run('creates: each call a create port of its own (or none, when the host makes none)', async ({ files }) => {
+    const first = files.creates();
+    if (first === null) assert.equal(files.creates(), null);
+    else assert.notEqual(files.creates(), first);
+  });
+
+  run('connections: the reader of the inventory of an environment is made without a read (or none, when the host has none)', async ({ files, reported }) => {
+    const reader = files.connections('https://contoso.crm.dynamics.com');
+    assert.ok(reader === undefined || typeof reader === 'function');
+    assert.equal(reported(), '');
   });
 
   run('annotateContentHashes over contentReaderFor: a spec that names no source comes back equal, the given one unchanged', async ({ files, workspace }) => {

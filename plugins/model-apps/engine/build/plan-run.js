@@ -6,32 +6,44 @@
 // carries succeeded, the payload the plan's result with the receipt's note beside it.
 //
 // Pure: what it reads of the machine is its ports, all on `files` (engine/contract/app-plan-ports.js), each read once here. The rest is
-// handed in by the caller: `validate(spec, { profile })`, the App Spec validation the caller's host binds, and `url`, the parser a
-// publish the customization lock refused is read with ({ parse(text) → URL facts | null }).
+// handed in by the caller: `validate(spec, { profile })`, the App Spec validation the caller's host binds, `url`, the parser a
+// publish the customization lock refused is read with ({ parse(text) → URL facts | null }), and `waits`, the wait, clock and draw of
+// a retry's backoff (only a caller that set `opts.maxRetries` reaches them: the operation's options carry none).
+//
+// The order of what it does is the command line's before the dry run became the engine's, step for step: the plan host started (its
+// engine entry and socket made), the receipt guard, the legacy copies, the baseline's path, the content reader, the baseline identity
+// (a spec with no solution or no app fails there, before the host is made), the host made, then — inside the boundary that settles
+// the construction and cleans it up — the diff, the validation, the source check and the body, which draws the run's id.
 
 const { takePorts } = require('../support/required-ports.js');
 const { PLAN_PORTS } = require('../contract/app-plan-ports.js');
 const { makeThrottleBudget } = require('../transport/throttle-budget.js');
 const { diffPhases, summarizeDiff } = require('../contract/phase-diff.js');
+const { dataverseOrigin } = require('../contract/dataverse-origin.js');
+const { appUniqueName } = require('../contract/app-unique-name.js');
 const { settleNet } = require('./root-settle.js');
 const { planBody } = require('./plan-body.js');
 
-// A plan never retries (its retry allowance is 0: app-plan.js PLAN_OPTIONS has no maxRetries), so it never waits, reads the clock or
-// draws a backoff. The body still takes all three, and a table settlement checks its wait is a function before it looks at its list.
+// The operation's plan never retries (its retry allowance is 0: app-plan.js PLAN_OPTIONS has no maxRetries), so it never waits, reads
+// the clock or draws a backoff. The body still takes all three, and a table settlement checks its wait is a function before it looks
+// at its list.
 const NEVER = (what) => () => { throw new Error(`a plan never ${what}`); };
 const NO_WAITS = Object.freeze({ sleep: NEVER('waits'), now: NEVER('reads the clock'), random: NEVER('draws a backoff') });
 
 /**
  * @param {{ env: string, spec: object, languageCode?: unknown, changedOnly?: boolean, workspaceDir: string, acknowledgeQuarantined?: string,
  *   opts: object, getToken?: Function }} input `opts` the build options of a dry run, owned by this call (it sets `preResolvedLanguageCode`
- *   and `configurationQuarantineAcknowledgment` on it, as runBuildCommand did); `getToken` the old dispatcher path's token source
- * @param {{ files: object, validate: Function, url: { parse: Function }, tokens?: object }} host `files` the plan's files port (PLAN_PORTS)
+ *   and `configurationQuarantineAcknowledgment` on it, as runBuildCommand did); `getToken` the old dispatcher path's token source, read
+ *   as the plan host is made. Each member is read once, `getToken` excepted (read twice when given, as the command line read it).
+ * @param {{ files: object, validate: Function, url: { parse: Function }, tokens?: object,
+ *   waits?: { sleep: Function, now: Function, random: Function } }} host `files` the plan's files port (PLAN_PORTS)
  * @returns {Promise<{ ok: boolean, payload: object }>}
  */
-async function runPlanCommand(input, { files: given, validate, url, tokens }) {
+async function runPlanCommand(input, { files: given, validate, url, tokens, waits = NO_WAITS }) {
   const { files } = takePorts('runPlanCommand', { files: given }, PLAN_PORTS);
   const { env, spec, changedOnly, workspaceDir, acknowledgeQuarantined, opts } = input;
   const report = (text) => files.report(text);
+  const planHost = files.openPlanHost(env, tokens ? { tokens } : undefined);
   // A dry run resolves no authoring language: it writes nothing, and the read is a round trip a plan does not need.
   opts.preResolvedLanguageCode = undefined;
   // #807: the configuration create receipt, read before the host is made. An apply stops on what it finds; a dry run sends no write,
@@ -52,14 +64,20 @@ async function runPlanCommand(input, { files: given, validate, url, tokens }) {
   } catch (err) {
     report(`⚠ ${err && err.message ? err.message : String(err)} An --apply of this App Spec stops here until the files are dealt with.\n`);
   }
+  // Where the baseline an earlier apply left is: named here, outside the diff's advisory catch, so a workspace it cannot name fails
+  // the plan before the host is made.
+  const readLastApplied = files.lastApplied(workspaceDir);
   // The diff below hashes page and web resource sources the way the build resolves them: from the app folder, confined to it.
   const readContent = files.contentReaderFor(opts.appDir);
+  // The identity an apply keeps its baseline under (its environment and the app's unique name): a plan keeps none, but computes it
+  // where a build does, so a spec with no solution or no app fails here, before the host is made, with the build's own error.
+  dataverseOrigin(env);
+  appUniqueName(spec);
   // The run's budget for waiting out a throttled service, made before anything that sends; a long wait is told on stderr.
   const throttle = makeThrottleBudget({ warn: (m) => report(`⚠ ${m}\n`) });
-  const { built, transport, provisionedLanguages } = await files.makePlanHost(
-    { env, spec, workspaceDir, throttle, previewPush: opts.previewPush === true, ...(input.getToken ? { getToken: input.getToken } : {}) },
-    tokens ? { tokens } : undefined,
-  );
+  const { built, transport, provisionedLanguages } = await planHost.make({
+    spec, workspaceDir, throttle, previewPush: opts.previewPush === true, ...(input.getToken ? { getToken: input.getToken } : {}),
+  });
   // From here the construction is made: whatever throws below reaches `net`, which settles it once (a plan's settles as it is).
   const net = settleNet(built, { report });
   const { publicationBarrier: rootBarrier, sendObserver, workflowEffectGate, managedCreateGate } = built;
@@ -70,7 +88,7 @@ async function runPlanCommand(input, { files: given, validate, url, tokens }) {
     // #3 (track the diff): when an earlier apply left a snapshot, say which phases changed since. Advisory only, never fatal; the
     // current spec is annotated with its sources' hashes so a source edit that left the spec as it was still reads as a change.
     try {
-      const prior = files.readLastApplied(workspaceDir);
+      const prior = readLastApplied();
       if (prior !== undefined) report(`\n▸ ${summarizeDiff(diffPhases(files.annotateContentHashes(spec, readContent), prior))}\n`);
     } catch { /* advisory only — never block a dry-run */ }
     const v = validate(spec, { profile: opts.profile || 'deploy' });
@@ -84,19 +102,20 @@ async function runPlanCommand(input, { files: given, validate, url, tokens }) {
         const deps = {
           log: (m) => report(m + '\n'),
           warn: (m) => report(`⚠ ${m}\n`),
-          sdk, provisionSdk, journal: null, throttle, sendObserver, latchBindingGroups: built.latchBindingGroups, runBuild: built.runBuild,
-          // The plan host roots nothing, so the run makes its own barrier, read only on a halt.
-          publicationBarrier: rootBarrier || files.publicationBarrier(),
+          sdk, provisionSdk, journal: null, throttle, publicationBarrier: rootBarrier, sendObserver, latchBindingGroups: built.latchBindingGroups, runBuild: built.runBuild,
           ...(commandStateClient ? { commandStateClient } : {}),
           ...(workflowEffectGate ? { workflowEffectGate } : {}),
           ...(managedCreateGate ? { managedCreateGate } : {}), ...(changedOnly && !managedCreateGate ? { changedOnlyPlan: true } : {}),
           ...(previewHttpClient ? { previewHttpClient } : {}),
           provisionedLanguages,
           transport,
-          ...NO_WAITS,
-          url,
         };
-        r = await planBody(spec, opts, deps, v);
+        // What the body takes from this machine where `deps` has none (plan-body.js): the plan host roots nothing, so the run makes
+        // its own create port, connection reader and barrier, each at the point a build makes it.
+        r = await planBody(spec, opts, deps, v, {
+          ...waits, url,
+          runId: () => files.runId(), creates: () => files.creates(), connections: (e) => files.connections(e), publicationBarrier: () => files.publicationBarrier(),
+        });
       }
     }
     r = await net.ok(r); // a plan's r comes back as it is

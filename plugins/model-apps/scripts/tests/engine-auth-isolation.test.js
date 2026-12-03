@@ -159,7 +159,7 @@ test('(c) a change of signed-in account is seen by the next operation, never hal
 });
 
 test('(c) a batch\'s live plans sign with their own run\'s tokens: a sign-in change between two plans reaches the second one', async () => {
-  // The real wiring (the files port's makePlanHost, host/build-plan-ports.js); only the plan host behind it is replaced, by a stand-in
+  // The real wiring (the files port's openPlanHost, host/build-plan-ports.js); only the plan host behind it is replaced, by a stand-in
   // that reads one token the way the plan host's client does and answers a build with no phases. Before the plan carried the run's
   // tokens it read the process memo instead, which is keyed by resource alone, so the second plan would have signed as the first
   // plan's account.

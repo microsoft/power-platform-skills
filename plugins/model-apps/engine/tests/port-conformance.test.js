@@ -444,7 +444,7 @@ registerClockConformance('memory host', async () => {
 registerEntropyConformance('memory host', async () => ({ port: createMemoryHost().ports.entropy }));
 registerPlanFilesConformance('memory plan files', async () => {
   const text = [];
-  return { files: planFiles({ report: (s) => text.push(s) }), workspace: () => '/work/ws', reported: () => text.join('') };
+  return { files: planFiles({ report: (s) => text.push(s), sources: [] }), workspace: () => '/work/ws', reported: () => text.join('') };
 });
 let leaseFolders = 0;
 registerLeasesConformance('memory leases', async () => ({ port: createMemoryLeases(), workspace: () => `/work/ws${++leaseFolders}`, appDir: () => `/work/app${++leaseFolders}` }));

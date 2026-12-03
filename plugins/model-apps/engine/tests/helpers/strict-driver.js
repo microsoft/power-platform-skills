@@ -45,9 +45,9 @@ const DRIVER = `(function (engineApi, services) {
     // app.plan's files port (engine/contract/app-plan-ports.js) over a clean workspace whose plan host cannot be made.
     const files = {
       report: () => {}, appSourceFileErrors: () => [], acknowledgeQuarantines: (w, raw) => raw, assertConfigurationCreatesClear: () => {},
-      assertLegacyConfigurationCopiesClean: () => {}, contentReaderFor: () => () => null, readLastApplied: () => undefined,
-      annotateContentHashes: (spec) => spec, publicationBarrier: () => null,
-      makePlanHost: () => { throw new Error('the planted build failed'); },
+      assertLegacyConfigurationCopiesClean: () => {}, contentReaderFor: () => () => null, lastApplied: () => () => undefined,
+      annotateContentHashes: (spec) => spec, runId: () => 'run', creates: () => null, connections: () => undefined, publicationBarrier: () => null,
+      openPlanHost: () => ({ make: () => { throw new Error('the planted build failed'); } }),
     };
     return engineApi.createEngine({ files }, { profile, services, capabilities: ['files'] });
   }

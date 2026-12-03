@@ -105,27 +105,26 @@ const { isTranslationExport } = lazyFunctions(() => require('./lib/translation-l
 const { configurationSendOnce } = require('./lib/configuration-transport.js');
 const buildSendOnce = (method, url, scope) => isTranslationExport(method, url) || configurationSendOnce(method, url, scope); // sent once, never retried
 
-// The modules the plan's Node ports load (host/build-plan-ports.js), each loaded through this entry's own require by the request
-// string the entry names it by, at the first call that needs it: one instance per process, and a test that runs this entry with a
-// module replaced by its request string (tests/helpers/reach-cli.js) replaces it for the plan too. A table of literal requires, not
-// `require` handed on: the build route's lock keeps `require` from being a value, and the graph follows only a literal path.
+// The modules the legacy-copies check loads (host/build-plan-ports.js legacyCopiesCheck), each loaded through this entry's own
+// require by the request string the entry names it by, at the first call that needs it: one instance per process, and a test that
+// runs this entry with a module replaced by its request string (tests/helpers/reach-cli.js) replaces it for the plan too. A table of
+// literal requires, not `require` handed on: the build route's lock keeps `require` from being a value, and the graph follows only a
+// literal path.
 const PLAN_MODULES = Object.freeze({
-  './host/build-plan-host.js': () => require('./host/build-plan-host.js'),
-  './host/node-transport.js': () => require('./host/node-transport.js'),
-  './host/node/engine-node-tokens.js': () => require('./host/node/engine-node-tokens.js'),
-  './lib/configuration-create-guard.js': () => require('./lib/configuration-create-guard.js'),
-  './lib/content-hash.js': () => require('./lib/content-hash.js'),
-  './lib/dataverse-auth.js': () => require('./lib/dataverse-auth.js'),
-  './lib/deployed-baseline.js': () => require('./lib/deployed-baseline.js'),
   './lib/maker-sdk.js': () => require('./lib/maker-sdk.js'),
-  './lib/publication-barrier.js': () => require('./lib/publication-barrier.js'),
-  './lib/sdk-build.js': () => require('./lib/sdk-build.js'),
   './lib/workspace-configuration-memory.js': () => require('./lib/workspace-configuration-memory.js'),
 });
 const entryRequire = planModuleLoader(PLAN_MODULES);
 // #807: the check of the configuration copies an earlier plugin version left in the workspace (host/build-plan-ports.js
 // legacyCopiesCheck), which an apply runs here and a dry run through its ports.
 const assertLegacyConfigurationCopiesClean = legacyCopiesCheck(entryRequire);
+// The bindings a dry run's ports call (host/build-plan-ports.js planPortsOver): this entry's own, taken above as it loaded (or in
+// their lazy groups, at the first call of any), so a dry run calls each as this entry always called it.
+const entryCaptures = () => ({
+  randomUUID, nodeTransport, dataverseRequest, readProvisionedLanguages, assertConfigurationCreatesClear, acknowledgeQuarantines,
+  createPassthroughCreates, createEngineEntry, createPublicationBarrier, annotateContentHashes, baselinePath, confinedReader, readConnections,
+  assertLegacyConfigurationCopiesClean,
+});
 
 // Whether this invocation's build needs the workflow effect gate (a rule or a business process flow is declared) and the managed-create
 // gate (protected configuration is in play on an apply). The engine host is told them (engineInput).
@@ -375,12 +374,8 @@ async function buildModelApp(spec, opts, deps) {
   }
   const fileErrors = appSourceFileErrors(spec, opts.appDir);
   if (fileErrors.length) return { ok: false, errors: fileErrors };
-  if (!opts.apply && typeof deps.complete !== 'function') {
-    // The run id buildModelAppHeld draws first (approvalRun): unused by a plan, drawn so the ids after it are the ones it always drew.
-    randomUUID();
-    return planBody(spec, opts, planDepsOnNode(deps, opts), v);
-  }
-  if (!opts.apply) return buildModelAppHeld(spec, opts, deps, v, undefined);
+  // The cut between the command's two halves: a dry run is the engine's plan body, over the caller's own `deps`.
+  if (!opts.apply) return planBody(spec, opts, deps, v, NODE_PLAN);
   // An APPLY runs under the app's build lease (lib/app-operation-lease.js), from the approval record it reads at its start, through every attempt
   // of the retry loop below and its waits, the settlement of what a halted run owes, the inline verify and the journal's close: a second apply of
   // the same app in the same workspace is refused before any of that. The CLI hands its own lease in (`opts.buildLease`), and it is borrowed; a
@@ -389,23 +384,21 @@ async function buildModelApp(spec, opts, deps) {
     (buildLease) => buildModelAppHeld(spec, opts, deps, v, buildLease));
 }
 
-// The cut between the command's two halves. A dry run (no --apply) is the engine's plan body (engine/build/plan-body.js), handed what
-// it may not reach for itself as this process holds it: the wait, the clock and the draw of a retry's backoff, and — for a caller with
-// no root, as buildModelAppHeld made them — the create port, the connection inventory and a publication barrier. An apply, and a plan
-// over a root, is buildModelAppHeld below.
+// The cut between the command's two halves. A dry run (no --apply) is the engine's plan body (engine/build/plan-body.js), over the
+// caller's own `deps` and, where they have none, what this process holds (NODE_PLAN): the run's id, the wait, the clock and the draw
+// of a retry's backoff, and — for a caller with no root, as buildModelAppHeld makes them — the create port, the connection inventory
+// and a publication barrier, each through this entry's own binding at the moment the body asks. An apply is buildModelAppHeld below.
 const NODE_URL = Object.freeze({ parse: (text) => require('./lib/contract-host.js').parseUrlFacts(text) });
-function planDepsOnNode(deps, opts) {
-  return {
-    ...deps,
-    sleep: deps.sleep || ((ms) => new Promise((res) => setTimeout(res, ms))),
-    now: deps.now || Date.now,
-    random: Math.random,
-    creates: deps.creates || createPassthroughCreates(),
-    connections: deps.connections || (opts.env ? async () => (await readConnections(opts.env)).value : undefined),
-    publicationBarrier: deps.publicationBarrier || createPublicationBarrier(),
-    url: NODE_URL,
-  };
-}
+const NODE_PLAN = Object.freeze({
+  runId: () => randomUUID(),
+  sleep: (ms) => new Promise((res) => setTimeout(res, ms)),
+  now: () => Date.now(),
+  random: () => Math.random(),
+  creates: () => createPassthroughCreates(),
+  connections: (env) => async () => (await readConnections(env)).value,
+  publicationBarrier: () => createPublicationBarrier(),
+  url: NODE_URL,
+});
 
 // The body of buildModelApp, run once the spec has been validated — under the build lease `buildLease` for an apply, which every attempt below borrows.
 async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
@@ -920,7 +913,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
     }
   }
   // #559: a dry run closes with what an apply would DO (build-console.js printDryRunSummary).
-  printDryRunSummary(r, spec, opts, deps.changedOnlyPlan, log);
+  printDryRunSummary(r, spec, opts, () => deps.changedOnlyPlan, log);
   if (opts.apply && r && r.ok && !r.dryRun) {
     log(`\n✓ build complete — ${counts.ok} created, ${counts.skip} skipped, ${counts.error} failed (${counts.ok + counts.skip + counts.error} steps)`);
     if (r.commandStates) printCommandStateResult(r.commandStates, log);
@@ -1686,7 +1679,12 @@ let completionRun = null;
 // rollout flags of every App Spec feature the spec uses — and then runs the plan (engine/build/plan-run.js) over the files ports handed
 // here (host/build-plan-ports.js): the answer, and everything printed on the way, is what the command line's dry run printed before. A thrown error is thrown again, to reach main().catch as before. Not async: that would keep `spec` alive across its await (see main()).
 function planThroughEngine({ env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined }, opts) {
-  return createNodeEngine({ env: process.env, files: planPortsOver(entryRequire, (text) => process.stderr.write(text)) })
+  const files = {
+    ...planPortsOver(entryCaptures, (text) => process.stderr.write(text), () => require('./host/build-plan-host.js').planBuildHost),
+    // The source check through this entry's own binding (lib/content-hash.js, the lazy group the diff's hashing shares).
+    appSourceFileErrors: (s, appDir) => appSourceFileErrors(s, appDir),
+  };
+  return createNodeEngine({ env: process.env, files })
     .run({ op: 'app.plan', input: { spec, env, workspaceDir, languageCode, changedOnly, acknowledgeQuarantined, options: opts } })
     .then((envelope) => (envelope.ok ? envelope.result : rethrow(envelope)));
 }
@@ -1758,11 +1756,13 @@ async function runBuildCommand(input) {
   // The cut: a dry run is the engine's (engine/build/plan-run.js), over this machine's ports and the plan host chosen above. Everything
   // below is the apply's.
   if (!opts.apply) {
-    return runPlanCommand(input, {
+    return runPlanCommand({ env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, get getToken() { return input.getToken; } }, {
       // The plan host chosen above, used as chosen: only its make (the build route's lock).
-      files: { ...planPortsOver(entryRequire, (text) => process.stderr.write(text), () => ({ make: (made) => host.make(made) })), appSourceFileErrors: (s, appDir) => appSourceFileErrors(s, appDir) },
+      files: { ...planPortsOver(entryCaptures, (text) => process.stderr.write(text), () => ({ make: (made) => host.make(made) })), appSourceFileErrors: (s, appDir) => appSourceFileErrors(s, appDir) },
       validate: (s, o) => validateAppSpec(s, o),
       url: NODE_URL,
+      // A caller of this export may set `opts.maxRetries`: its retries wait, read the clock and draw as an apply's do.
+      waits: { sleep: NODE_PLAN.sleep, now: NODE_PLAN.now, random: NODE_PLAN.random },
     });
   }
   // The engine entry pair, made once for this invocation (engine/build/entry-pair.js): its sealer goes to the host, its runner stays here — or, for a plan or a preview, goes to the plan
