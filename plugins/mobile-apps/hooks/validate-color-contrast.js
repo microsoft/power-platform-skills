@@ -27,7 +27,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ALLOWED_HINT =
-  'Use Tamagui semantic tokens ($color10, $color12, $blue11, $statusOverdue, etc.) — they auto-adapt across light + dark mode and are pre-tested for AA contrast. Never hardcode hex on color/bg/borderColor props in TSX. See shared/references/accessibility-checklist.md for the contrast bar (4.5:1 body / 3:1 large text + non-text UI).';
+  'Use the app\'s verified semantic tokens and validate both themes. The examples below use v2 spelling; v3 uses bare names (color10, text0, statusOverdue) or Tailwind text-text0. Do not copy $token syntax into v3. Never hardcode hex on color/bg/borderColor props in TSX. See shared/references/accessibility-checklist.md for the contrast bar (4.5:1 body / 3:1 large text + non-text UI).';
 
 // ─── Pattern 1: hardcoded hex on color/bg/borderColor props ──────────────────
 // Matches:  color="#abc"  bg="#abcdef"  borderColor='#aabbcc'  color={someVar ? '#aaa' : '#bbb'}

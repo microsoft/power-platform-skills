@@ -43,6 +43,13 @@ function copyTemplate(sourceRoot = templateRoot, relativeDirectory = '') {
     filter: (source) => path.basename(source) !== 'node_modules',
   });
   fs.mkdirSync(path.join(projectRoot, 'node_modules', 'expo'), { recursive: true });
+  const pkg = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
+  for (const name of ['tamagui', '@tamagui/core', '@tamagui/config']) {
+    if (!pkg.dependencies?.[name]) continue;
+    const directory = path.join(projectRoot, 'node_modules', name);
+    fs.mkdirSync(directory, { recursive: true });
+    fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ name, version: pkg.dependencies[name] }));
+  }
   return projectRoot;
 }
 
@@ -110,6 +117,24 @@ function removeGuidance(projectRoot) {
 }
 
 const guidanceOptions = { displayName: 'Guidance App', slug: 'guidance-app' };
+
+test('preparation selects v3 helpers without replacing existing app-owned components', () => {
+  const projectRoot = copyTemplate();
+  const pkgPath = path.join(projectRoot, 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  for (const name of ['tamagui', '@tamagui/core', '@tamagui/config']) {
+    pkg.dependencies[name] = '3.3.3';
+    fs.writeFileSync(path.join(projectRoot, 'node_modules', name, 'package.json'), JSON.stringify({ name, version: '3.3.3' }));
+  }
+  fs.writeFileSync(pkgPath, JSON.stringify(pkg));
+  prepareMobileTemplate({ workingDir: projectRoot, ...guidanceOptions });
+  const components = path.join(projectRoot, 'src/components/index.tsx');
+  assert.match(fs.readFileSync(components, 'utf8'), /Tamagui v3 shared UI components/);
+  assert.doesNotMatch(fs.readFileSync(components, 'utf8'), /['"]\$(?:status|color|surface|text)\w+['"]/);
+  fs.writeFileSync(components, 'export const CustomerComponent = () => null;\n');
+  prepareMobileTemplate({ workingDir: projectRoot, ...guidanceOptions });
+  assert.strictEqual(fs.readFileSync(components, 'utf8'), 'export const CustomerComponent = () => null;\n');
+});
 
 test('preparation CLI copies POSIX-relative guidance beneath a native root with spaces', () => {
   const projectRoot = copyTemplate(templateRoot, "app's folder [test]");

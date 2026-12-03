@@ -32,6 +32,12 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
 
 ## Hard Rules
 
+- **Version-matched styling.** Follow
+  [Tamagui and Tailwind authoring](../shared/references/tamagui-versioned-authoring.md)
+  using the owner's inspected styling context. The `$token` examples below
+  describe v2; for a v3 app use bare tokens/flat conditions or the installed
+  Tailwind frontend. Never copy v2 syntax into v3, add a second provider, or
+  upgrade an existing v2 app as part of a screen edit.
 - **App-matched release context.** Read
   [release lifecycle](../shared/references/mobile-release-lifecycle.md) and use
   the orchestrator's sanitized resolved context, not the newest bundled

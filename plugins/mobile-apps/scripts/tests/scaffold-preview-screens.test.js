@@ -21,6 +21,12 @@ const TEMPLATE_APP = path.join(PLUGIN_ROOT, 'template', 'app');
 function freshApp() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scaffold-preview-'));
   fs.cpSync(TEMPLATE_APP, path.join(root, 'app'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies: { tamagui: '2.4.5', '@tamagui/core': '2.4.5' } }));
+  for (const name of ['tamagui', '@tamagui/core']) {
+    const directory = path.join(root, 'node_modules', name);
+    fs.mkdirSync(directory, { recursive: true });
+    fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ name, version: '2.4.5' }));
+  }
   return root;
 }
 
@@ -38,6 +44,21 @@ const INSPECTIONS = {
     { name: 'Profile', file: 'app/(app)/profile.tsx', presentation: 'default', source: 'new' },
   ],
 };
+
+test('new v3 apps get flat-value placeholders while v2 apps retain their syntax', t => {
+  for (const version of ['2.4.5', '3.3.3']) {
+    const root = freshApp();
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies: { tamagui: version, '@tamagui/core': version } }));
+    for (const name of ['tamagui', '@tamagui/core']) {
+      fs.writeFileSync(path.join(root, 'node_modules', name, 'package.json'), JSON.stringify({ name, version }));
+    }
+    scaffoldPreviewScreens({ workingDir: root, graph: INSPECTIONS });
+    const content = read(root, 'app/(app)/home.tsx');
+    assert.ok(content.includes(version.startsWith('3') ? 'bg="surface0"' : 'bg="$surface0"'));
+    if (version.startsWith('3')) assert.doesNotMatch(content, /="\$/);
+  }
+});
 
 test('the screen graph becomes a navigation shell with a placeholder per planned screen', () => {
   const root = freshApp();

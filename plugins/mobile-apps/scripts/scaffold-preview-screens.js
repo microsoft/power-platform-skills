@@ -40,6 +40,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { inspectTamaguiSupport } = require('./inspect-tamagui-support');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..');
 const TEMPLATE_ROOT = path.join(PLUGIN_ROOT, 'template');
@@ -265,7 +266,8 @@ ${screens}
   return `${LAYOUT_MARKER}\n${out}`;
 }
 
-function placeholder(screen) {
+function placeholder(screen, support) {
+  const token = name => support.family === 'v3' ? name : `$${name}`;
   return `${PLACEHOLDER_MARKER}
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Spinner, Text, YStack } from 'tamagui';
@@ -273,12 +275,12 @@ import { Spinner, Text, YStack } from 'tamagui';
 export default function ${pascalCase(screen.name)}Placeholder() {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
-      <YStack flex={1} items="center" justify="center" gap="$3" px="$6" bg="$surface0">
+      <YStack flex={1} items="center" justify="center" gap="${token('3')}" px="${token('6')}" bg="${token('surface0')}">
         <Spinner size="large" />
-        <Text fontSize="$7" fontWeight="700" color="$text0" text="center">
+        <Text fontSize="${token('7')}" fontWeight="700" color="${token('text0')}" text="center">
           {${JSON.stringify(screen.name)}}
         </Text>
-        <Text fontSize="$4" color="$text2" text="center">
+        <Text fontSize="${token('4')}" color="${token('text2')}" text="center">
           Building this screen. It replaces this message as soon as it is ready.
         </Text>
       </YStack>
@@ -328,6 +330,10 @@ function scaffoldPreviewScreens({ workingDir, graph }) {
   }
   const unbuildable = navigationProblem(root, navigation);
   if (unbuildable) throw new Blocked(unbuildable);
+  const styling = inspectTamaguiSupport(root);
+  if (!['v2', 'v3'].includes(styling.family) || styling.issues.length) {
+    throw new Blocked(`Cannot scaffold version-matched Tamagui screens. Restore the reviewed dependencies first. ${styling.issues.join(' ')}`);
+  }
 
   const folders = folderTree(screens);
   const written = [];
@@ -382,7 +388,7 @@ function scaffoldPreviewScreens({ workingDir, graph }) {
       kept.push(screen.file);
       continue;
     }
-    writeIfChanged(root, screen.file, placeholder(screen), written);
+    writeIfChanged(root, screen.file, placeholder(screen, styling), written);
     placeholders.push(screen.file);
   }
 

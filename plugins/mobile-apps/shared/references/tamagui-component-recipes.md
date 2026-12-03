@@ -2,6 +2,12 @@
 
 Copy-paste snippets for mobile-app screens.
 
+Read [version-matched authoring](tamagui-versioned-authoring.md) first. The
+style-prop snippets below use v2 spelling. Keep them for v2 apps; use the v3
+examples and installed Tailwind frontend for v3 apps instead of copying
+`$tokens` or legacy conditional props. Existing app-owned primitives stay owned
+by the app and are migrated through the reviewed upgrade workflow.
+
 > **Prefer `src/components/`, `src/hooks/`, `src/utils/`** — the scaffold creates:
 > - `src/components/index.tsx` — UI primitives: `StatusPill`, `StatTile`, `Hero`, `SectionHeader`, `AvatarInitials`, `InfoRow`, `ActionRow`, `Gradient`, `LoadingState`, `ErrorState`, `EmptyState`, `BottomActionBar`, `ScreenHeader`, `ModalHeader`, `FormField`, `RowPick`
 > - `src/hooks/` — `useListData`, `useSearchFilter`

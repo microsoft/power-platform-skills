@@ -229,6 +229,15 @@ Do not add preparation rewrites for `scheme`, `package`, `bundleIdentifier`, `sr
     owns explicit same-lock restoration/restart approval and original-symptom
     verification. Upgrades remain with the separate dependency-update workflow;
     no lock deletion, automatic dependency updates, or host/MSAL patches.
+27. **Styling is app-version-matched** — Use
+    `scripts/inspect-tamagui-support.js` and
+    `shared/references/tamagui-versioned-authoring.md` for UI generation and
+    migration. Existing v2 apps retain v2 syntax; installed aligned v3 apps may
+    use flat values and the optional Tailwind frontend. The Host owns config,
+    platform animation drivers and coordinated source migration. Do not
+    duplicate providers, infer native counters from Tamagui versions, or add
+    the beta native registry. Preview placeholders and seeded helpers must
+    match the selected app's styling family.
     Creation reuses this workflow on an observed startup failure instead of
     launching another repair loop. Runtime monitoring still requires live logs.
 

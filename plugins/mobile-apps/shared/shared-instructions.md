@@ -59,6 +59,15 @@ their own operation-specific gates.
 
 ---
 
+## Version-matched UI authoring
+
+For UI creation, editing, prototypes, design-system integration and upgrade
+repair, follow [Tamagui and Tailwind authoring](references/tamagui-versioned-authoring.md).
+The owner inspects installed styling support once after dependency preparation
+and passes the result to builders. Retain v2 syntax in existing v2 apps; only
+use v3/Tailwind APIs supported by the installed, reviewed app dependency set.
+Do not force a dependency migration merely to follow a newer sample.
+
 ## Data-source invocation scope
 
 Before data-source work, bind the invocation through

@@ -2,6 +2,13 @@
 
 Reference for converting React Native / Tamagui screens to static HTML previews. Used by the `/preview-screens` skill.
 
+First resolve [the app's styling version](tamagui-versioned-authoring.md).
+The older tables below use v2 token spelling; v3 bare values and Tailwind
+classes resolve against the same app-owned themes and scales. For example,
+`bg-surface0` uses the resolved `surface0` color and Config v5 `p-4` is 18px.
+Do not substitute Tailwind's stock scale or treat a successful HTML preview as
+evidence that web-only utilities work on a device.
+
 ---
 
 ## 1. Component Mapping

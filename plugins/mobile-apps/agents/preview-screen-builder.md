@@ -29,6 +29,9 @@ The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absol
    - `<working_dir>/src/components/index.tsx`, for the shared components and their props.
    - The sample for your archetype, for Tamagui and import idioms only: `${PLUGIN_ROOT}/shared/samples/screen-list.tsx` (List, Dashboard), `screen-detail.tsx` (Detail, Settings), or `screen-form.tsx` (Form).
    - `<working_dir>/tamagui.config.ts`, for any custom tokens.
+   - `${PLUGIN_ROOT}/shared/references/tamagui-versioned-authoring.md`, using
+     the owner's installed styling context. Missing context goes back to the
+     owner; builders do not install packages or guess the major version.
    - `<working_dir>/src/hooks/data/index.ts`, if it exists yet.
 
    These reads are the complete set: [Data](#data) below gives every hook's shape, so `core.ts`, the hook sources, and the AGENTS.md files stay closed.
@@ -90,6 +93,10 @@ The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absol
 
 ### Tamagui
 
+- Match the installed family before using the examples below. They describe
+  v2. V3 uses bare tokens and flat conditional values; an installed, aligned
+  Tailwind frontend can use semantic classes instead. Keep Config v5 design
+  values and the Host's existing provider/animation ownership.
 - Tamagui 2 with Config v5 shorthands: `bg`, `p`/`px`/`py`, `m`, `gap`, `items`, `justify`, `rounded`, `self`, `text`; longhands for `flex`, `width`, `height`, `color`, `position`, `fontSize`, and `fontWeight`.
 - Colours are tokens: `$background`, `$borderColor`, the numbered scale (`$color12` primary text, `$color11` strong, `$color10` secondary; `$color2`-`$color4` surfaces), the host's `$surface0`-`$surface3`, `$accentBase`, `$accentSoft`, `$accentOnAccent`, and `$text0`-`$text3`, plus any token `tamagui.config.ts` defines.
   A raw React Native element takes its colour from `useThemeTokens()` (`theme.accentBase`).
