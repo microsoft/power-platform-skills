@@ -11,15 +11,15 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-568 stamped files; 488 older files carry no stamp yet.
+576 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
 | build | 110 | 27 | 8 | 13 | 20 | 178 |
-| cli | 7 | 13 | 5 | 1 | 0 | 26 |
+| cli | 7 | 16 | 6 | 1 | 0 | 30 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
-| engine-core | 49 | 10 | 4 | 1 | 7 | 71 |
+| engine-core | 53 | 10 | 4 | 1 | 7 | 75 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 18 | 2 | 1 | 3 | 9 | 33 |
 | genpage | 9 | 3 | 0 | 1 | 0 | 13 |
@@ -283,11 +283,15 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/read-scripts-pinned.test.js`
     - `scripts/tests/reads-exports-pinned.test.js`
     - `scripts/tests/reads-pinned.test.js`
+    - `scripts/tests/write-faults-apps.test.js`
+    - `scripts/tests/write-faults-create-connection-reference.test.js`
+    - `scripts/tests/write-faults-provision-entities.test.js`
     - `scripts/tests/write-scripts-pinned.test.js`
   - guard
     - `scripts/tests/entry-export-shapes.test.js`
     - `scripts/tests/entry-help-lazy.test.js`
     - `scripts/tests/solution-settings-footprint.test.js`
+    - `scripts/tests/write-scripts-footprint.test.js`
   - pin
     - `scripts/tests/entry-effect-order.test.js`
 - recorded
@@ -339,10 +343,13 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - unit
   - behaviour
     - `engine/tests/admission.test.js`
+    - `engine/tests/app-create-bare-v8.test.js`
     - `engine/tests/app-list.test.js`
     - `engine/tests/app-read-op.test.js`
+    - `engine/tests/connection-reference-create-bare-v8.test.js`
     - `engine/tests/dataverse-request-guards.test.js`
     - `engine/tests/engine-services.test.js`
+    - `engine/tests/entities-provision-bare-v8.test.js`
     - `engine/tests/environment-port-conformance.test.js`
     - `engine/tests/managed-contract-ports.test.js`
     - `engine/tests/page-write-ops-bare-v8.test.js`
@@ -359,6 +366,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/staging-publish.test.js`
     - `engine/tests/support-sdk-errors.test.js`
     - `engine/tests/write-ops-bare-v8.test.js`
+    - `engine/tests/write-scripts-bare-v8.test.js`
     - `scripts/tests/app-command-states-bare-v8.test.js`
     - `scripts/tests/engine-admission-pins.test.js`
     - `scripts/tests/engine-pages-primitives.test.js`
