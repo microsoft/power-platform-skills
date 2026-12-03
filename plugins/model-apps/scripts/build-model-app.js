@@ -36,20 +36,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { sha256 } = require('../engine/support/hash.js');
-require('./lib/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions, lazyExport } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, normalizePageSource, normalizeLanguageCode, specDeclaresAttribute } = lazyFunctions(() => require('./lib/app-spec.js'));
+require('./lib/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions, lazyExport } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, normalizePageSource, normalizeLanguageCode } = lazyFunctions(() => require('./lib/app-spec.js'));
 const { createEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths } = lazyFunctions(() => require('./lib/sdk-build.js'));
-const { authorizeFlag } = require('./lib/cli-failure.js');
 const { specTables } = lazyFunctions(() => require('../engine/managed/table-publish.js'));
 const { stagePhasesOrResolve, PHASES, STAGES } = require('../engine/support/stages.js');
 // #455: resolves the authoring LCID over the transport hatch, BEFORE constructing the SDK that
 // bakes it into the App/Form/Dashboard adapters.
-const { BuildHalt } = require('../engine/transport/halt.js'); const { resolveAuthoringLanguage, findExistingTable, entityHasLocalizedLabels } = lazyFunctions(() => require('./lib/entity-provision.js')); // BuildHalt is a class (made and matched), so it is taken eagerly from where entity-provision.js re-exports it
-const { SQL_DEADLOCK_VICTIM } = require('./lib/sdk-http-client.js');
+const { cliEmit, printDryRunSummary, printCommandStateResult, reportCommandStatesOfHalt } = require('../engine/features/app/build-console.js');
+const { BuildHalt } = require('../engine/transport/halt.js'); const { offerPublicationRisk, acceptPublicationRiskAtStart, stoppedAfterEarlierAttempts, isTransientHalt, backoffMs, lockWaitMs } = require('../engine/build/build-halts.js'); const { resolveAuthoringLanguage, findExistingTable, entityHasLocalizedLabels } = lazyFunctions(() => require('./lib/entity-provision.js')); // BuildHalt is a class (made and matched), so it is taken eagerly from where entity-provision.js re-exports it
 const { nodeTransport } = require('./host/node-transport.js');
 const { createPublicationBarrier, describeWithheld } = lazyFunctions(() => require('./lib/publication-barrier.js'));
 const { commandStateAuthorizationKeys } = require('./lib/command-state-contract.js');
 const { commandStateMode, createCommandStatePublicationObserver } = lazyFunctions(() => require('../engine/features/commands/command-state-run.js'));
-const { RETRY, judgeFailure, retryPolicyFor, throttleAskOf, publishLockRefusalOf, causeChain } = require('./lib/retry-policy.js');
+const { RETRY, retryPolicyFor, throttleAskOf, publishLockRefusalOf, causeChain } = require('./lib/retry-policy.js');
 const { makeThrottleBudget, waitDoesNotFit } = require('../engine/transport/throttle-budget.js');
 const { workspaceBindingError, probeWorkspaceBindingError } = require('./lib/workspace-binding.js');
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./lib/dataverse-auth.js');
@@ -131,41 +130,6 @@ function inlineVerifyReader(made, spec, { genpage, workspaceDir, ...readers }) {
     ...(made.commandStateClient ? { commandStateClient: made.commandStateClient } : {}),
   });
 }
-// Turn engine progress events into a phase-grouped, status-marked build log:
-//   ▶ <phase>
-//     [n/total] ✓ <label>        (created)
-//     [n/total] ⊘ <label>        (skipped — already exists)
-//     [n/total] ✗ <label> — err  (failed)
-// In a dry-run (opts.apply false) the same grouping lists the plan with a ▢ marker. `opts.counts`
-// (optional) accumulates ok/skip/error totals so the caller can print a closing summary.
-function cliEmit(log, opts = {}) {
-  const counts = opts.counts;
-  let phase = null;
-  return (e) => {
-    if (e.phase !== phase) { phase = e.phase; log(`\n▶ ${phase}`); }
-    if (e.status === 'start') return; // header only; the terminal event prints the status line
-    if (!opts.apply) {
-      // #559: the dry run now resolves each item against the live environment, so say which way it
-      // will go. A glyph alone cannot carry three states, and an unresolved one must not look like
-      // either decision — so name it.
-      if (e.status === 'warn') { log(`  ⚠ ${e.label}`); return; }
-      const mark = e.state === 'create' ? '+ create' : e.state === 'reuse' ? '= reuse ' : e.state === 'unknown' ? '? unknown' : '▢';
-      const why = e.state === 'unknown' && e.stateWhy ? ` — ${e.stateWhy}` : '';
-      log(`  [${e.n}/${e.total}] ${mark} ${e.label}${why}`);
-      return;
-    }
-    if (counts) {
-      // A step taken up again later in its phase keeps its number and names the outcome it replaces (`replaces`: a status reason its table's
-      // lag deferred, then retried — makeRunner, entity-provision.js), so the summary counts each step once, by the outcome it ended with.
-      if (e.replaces && counts[e.replaces] > 0) counts[e.replaces] -= 1;
-      counts[e.status] = (counts[e.status] || 0) + 1;
-    }
-    const glyph = e.status === 'ok' ? '✓' : e.status === 'skip' ? '⊘' : '✗';
-    const tail = e.status === 'error' ? ` — ${e.detail || ''}` : '';
-    log(`  [${e.n}/${e.total}] ${glyph} ${e.label}${tail}`);
-  };
-}
-
 // Pre-flight collision check: does an app (by deterministic unique name) or the solution already
 // exist? A match is NOT an error — the build idempotently UPDATES it — but the user should know they
 // are editing an existing app, not creating a fresh one. Best-effort (reads only). `provision` is
@@ -377,137 +341,6 @@ function findNewlyUnapprovedRemovals(current, approved) {
 function formatNewRemovalDetail(op) {
   if (op.kind === 'form-field-removal') return `removes field(s): ${op.fields.join(', ')} — not on the list the maker approved (another maker may have added them, or the spec changed since)`;
   return `drops navigation target(s): ${op.targets.join(', ')} — not on the list the maker approved (another maker may have added them, or the spec changed since)`;
-}
-
-// A managed publish whose answer was lost, and that no fresh read can settle (it carried only layers that were already live),
-// blocks its scope across runs until the maker accepts the risk (managed-bindings.js acceptUncertainPublication). Every refusal
-// over it carries the blocked dispatch as DATA (managed-bindings.js blockedPublication): { dispatchToken, approval:
-// 'publication-risk:<scopeKey>/<dispatchToken>', remedy } — on the error itself when the publish protocol or the store threw it,
-// on a cause when a feature's or the table publisher's halt wraps it (err.cause, err.cause.cause, …). So the dispatch is read
-// from those properties and never parsed out of a message. Answers { scope, dispatchToken, approval, remedy } or null.
-function blockedPublicationOf(err) {
-  const seen = new Set();
-  for (let e = err, depth = 0; e && typeof e === 'object' && depth < 8 && !seen.has(e); e = e.cause, depth += 1) {
-    seen.add(e);
-    if (typeof e.dispatchToken !== 'string' || !e.dispatchToken || typeof e.remedy !== 'string' || typeof e.approval !== 'string') continue;
-    // publication-risk:table:new_ticket/<dispatch> | publication-risk:dashboard:00000000-0000-0000-0000-000000000000/<dispatch>
-    const m = /^publication-risk:(table|dashboard):([^/]+)\//.exec(e.approval);
-    if (!m) continue;
-    const scope = m[1] === 'table' ? { type: 'table', table: m[2] } : { type: 'dashboard', id: m[2] };
-    // Only an approval that spells exactly this scope AND the dispatch the refusal carries: the round trip is the store's
-    // spelling, so a refusal can never offer one dispatch's decision for another.
-    if (publicationRiskApproval(scope, e.dispatchToken) !== e.approval) continue;
-    return { scope, dispatchToken: e.dispatchToken, approval: e.approval, remedy: e.remedy, sent: e.sent };
-  }
-  return null;
-}
-
-const scopeLabel = (scope) => (scope.type === 'table' ? `table ${scope.table}` : `dashboard ${scope.id}`);
-
-// What a halt over such a publish offers the maker: the remedy and the typed approval the refusal names, exactly as the
-// refusal carries them, for the NEXT run. It records nothing. The approval names the dispatch it is printed for, and a run
-// accepts it only as it starts, against the publishes its store holds unconfirmed then (acceptPublicationRiskAtStart). A key
-// this run was given that matched none of those grants nothing later in the run: a dispatch made during the run has a token
-// no earlier stop printed, so recording it here could only act on a decision the maker never saw. Never throws: the halt is
-// what this run reports.
-function offerPublicationRisk(err, { say } = {}) {
-  const blocked = blockedPublicationOf(err);
-  if (!blocked || typeof say !== 'function') return null;
-  say(`a managed publish of ${scopeLabel(blocked.scope)} ${blocked.sent === false ? 'may have been sent' : 'was sent'} and could not be confirmed (dispatch ${blocked.dispatchToken}): ${blocked.remedy}. Check what is live there; to accept that this lost publish may still complete, run the build again with ${authorizeFlag(blocked.approval)}`);
-  return blocked;
-}
-
-// Record the maker's typed acceptance of one blocked dispatch ({ scope, dispatchToken, approval }) and say what it did.
-// Answers what the store answered ({ released }), or null when the store refused it before writing anything (the
-// dispatch settled or changed under the lease, the store busy or full), so nothing was recorded and the scope stays
-// blocked. Any other failure (the replacement was attempted and its answer or read-back failed: refusedBeforeWrite is
-// not true) leaves the acceptance perhaps durable and perhaps not; the run must not go on as if nothing were recorded,
-// nor say the scope stayed blocked, so it ends the invocation with a halt that sends nothing more and is never retried.
-// The next build reads the store afresh and finds the dispatch either accepted or still blocked.
-function recordPublicationRisk(store, blocked, say) {
-  const detail = (e) => String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300);
-  try {
-    const out = store.acceptUncertainPublication({ scope: blocked.scope, dispatchToken: blocked.dispatchToken, approval: blocked.approval });
-    say(`accepted the risk of dispatch ${blocked.dispatchToken} (${blocked.approval}); ${(out && out.released ? out.released.length : 0)} managed group(s) owe their publish again. This run stays stopped: run the build again to publish it after the usual checks`);
-    return out;
-  } catch (e) {
-    if (e && e.refusedBeforeWrite === true) {
-      say(`--authorize ${blocked.approval} was not recorded: the store refused it before writing anything (${detail(e)}); dispatch ${blocked.dispatchToken} stays blocked`);
-      return null;
-    }
-    const halt = new BuildHalt(`the build could not confirm whether it recorded the accepted risk of dispatch ${blocked.dispatchToken} (${blocked.approval}): the store's replacement was attempted and its answer was lost (${detail(e)}), so the acceptance may or may not be recorded. The build stopped before writing anything to the environment and sends nothing more in this run. Run the build again: it reads the store afresh and finds that publish either accepted (owed again, and published after the usual checks) or still unconfirmed, with the same approval to give.`, {
-      phase: 'preflight', code: 'publication-risk-record-unconfirmed', recoverable: true, retry: RETRY.NEVER, cause: e,
-    });
-    // Nothing of this invocation may be sent after it (this is the first attempt, before any phase), so the final cleanup sends nothing.
-    Object.defineProperty(halt, 'stopsServiceWrites', { value: true, enumerable: false, configurable: true });
-    throw halt;
-  }
-}
-
-// The maker's decision, taken as the run starts and only then: every publish the store holds as sent and unconfirmed
-// ('dispatching' or 'unconfirmed') whose exact typed approval (its scope AND its dispatch token) this run was given is
-// accepted right after the store opens, before any phase and any service write. Waiting for a phase to stop on it is not
-// enough: the stop does not always carry the dispatch as data. With --publish a declared form's table is confirmed only in
-// the publish phase, so the app write, which the store's quarantine withholds, stops the build first; a removed
-// declaration, or a run without the phase that would confirm it, stops the same way. The scope, dispatch token and approval
-// are the store's own data (the same the printed remedy was made from), never parsed out of an earlier run's text. Only a
-// key the CLI parsed into `publicationRisk` (authorizationKeys) counts: --allow-destructive, --approve all and every other key
-// never do. A key for an earlier dispatch of the same scope, one already settled, or one for a dispatch that does not
-// exist matches nothing here and grants nothing for the rest of the run (offerPublicationRisk only prints); it is reported
-// as unused. A store that refuses before writing is said, and the run goes on as it would have; one whose write cannot be
-// confirmed halts (recordPublicationRisk). Answers the dispatches it recorded.
-function acceptPublicationRiskAtStart(store, accepted, say) {
-  if (!(accepted instanceof Set) || !accepted.size) return [];
-  const due = new Map();
-  const readable = store && typeof store.snapshot === 'function' && typeof store.acceptUncertainPublication === 'function';
-  if (readable) {
-    for (const unit of store.snapshot().units()) {
-      const pub = !unit.invalid && unit.group && unit.group.publication;
-      if (!pub || (pub.state !== 'dispatching' && pub.state !== 'unconfirmed') || !pub.scope || typeof pub.dispatchToken !== 'string' || !pub.dispatchToken) continue;
-      const approval = publicationRiskApproval(pub.scope, pub.dispatchToken);
-      if (!accepted.has(approval)) continue;
-      due.set(approval, { scope: { ...pub.scope }, dispatchToken: pub.dispatchToken, approval });
-    }
-  }
-  for (const key of accepted) {
-    if (due.has(key)) continue;
-    say(`--authorize ${key} was not used: ${readable ? 'no publish this run\'s managed binding store holds unconfirmed is that dispatch (it may have settled, or the key was printed for another one)' : 'this run has no managed binding store to accept it in'}; it grants nothing in this run`);
-  }
-  const recorded = [];
-  for (const blocked of due.values()) if (recordPublicationRisk(store, blocked, say)) recorded.push(blocked);
-  return recorded;
-}
-
-// What a run says when a halt that ends the invocation before any service write (`stopsServiceWrites`, sdk-build.js
-// haltOnUnconfirmedRetirements) stops it. The final cleanup sends nothing after such a halt (buildModelApp), so what an
-// EARLIER attempt of this run left unsettled is warned about instead, with what recovers it:
-//  - a table publish it deferred (`owedPublishes`, `[type, id, names?]` targets): the change is saved and not live, and the
-//    next build publishes it (it reconciles the same views and forms and publishes their tables, unchanged ones too);
-//  - a name column length it owed for a table it created (`owedLengths`, `{ table, column, asked, tried }`; one marked
-//    `tried` already had its own warning): a later build leaves the column of a table it finds as it is, so the maker sets it.
-// The halt's own words ("the build stopped before writing anything") are true of the attempt that raised it. A run past its
-// first attempt had an earlier one end on a transient failure, and what that attempt sent stays sent, so from the second
-// attempt on the halt is said again with that told apart. Its code, phase, findings and signal are the halt's own, so nothing
-// that reads them changes, and it is never retried, like the halt it says again (only the retirement halt,
-// managed-not-settled, and the start-of-run publication-risk-accepted and publication-risk-record-unconfirmed halts, all
-// RETRY.NEVER, carry the signal); on the first attempt the halt is returned as it is.
-function stoppedAfterEarlierAttempts(err, attempt, owedPublishes, owedLengths, warn) {
-  const say = (message) => { if (typeof warn === 'function') warn(message); };
-  const nameOf = (t) => (Array.isArray(t[2]) && t[2].length ? t[2].join(', ') : `${t[0]} ${t[1]}`);
-  const publishes = (Array.isArray(owedPublishes) ? owedPublishes : []).filter((t) => Array.isArray(t) && t[0] && t[1]);
-  if (publishes.length) {
-    say(`the build stopped before its publish phase and sends nothing more in this run; an earlier attempt of this run saved and did not publish ${publishes.map(nameOf).join('; ')} — the change is SAVED but the runtime still serves the previously published copy until the next build publishes it`);
-  }
-  for (const d of (Array.isArray(owedLengths) ? owedLengths : []).filter((x) => x && typeof x.table === 'string' && x.tried !== true)) {
-    say(`table ${d.table}, which an earlier attempt of this run created, may not have its name column ${d.column} at ${d.asked} characters: the environment may have given it another length, and this run did not check (it sends nothing more); a later build leaves the column of a table it finds as it is, so check ${d.column} in Maker and set it to ${d.asked} characters if it differs`);
-  }
-  if (!(attempt > 1)) return err;
-  const halt = new BuildHalt(`${err.message} That is attempt ${attempt} of this run: an earlier attempt ended on a transient failure and was retried, and what it had already sent stays as it is; nothing more is sent in this run.`, {
-    phase: err.phase, code: err.code, recoverable: !!err.recoverable, retry: RETRY.NEVER, cause: err,
-  });
-  Object.defineProperty(halt, 'findings', { value: err.findings, enumerable: false, configurable: true });
-  Object.defineProperty(halt, 'stopsServiceWrites', { value: true, enumerable: false, configurable: true });
-  return halt;
 }
 
 // The validation every build runs on load, with the profile its caller asked for. An APPLY never validates under the structural profile: that profile
@@ -833,7 +666,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   const retryFreshRead = async (err, table) => {
     if (retriesUsed >= maxRetries) return false;
     retriesUsed += 1;
-    const delay = opts.retryDelayMs != null ? opts.retryDelayMs : backoffMs(retriesUsed);
+    const delay = opts.retryDelayMs != null ? opts.retryDelayMs : backoffMs(retriesUsed, Math.random);
     if (journal) journal.record({ phase: err && err.phase, status: 'retry', label: `table ${table} not readable yet (retry ${retriesUsed}/${maxRetries}) — reading again in ${delay}ms`, detail: String((err && err.message) || err) });
     log(`\n⟳ table ${table} was created moments ago and is not readable yet — reading it again (retry ${retriesUsed}/${maxRetries}) after ${delay}ms…`);
     await sleep(delay);
@@ -977,11 +810,11 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         halted = budgetHalt(Math.max(ask.askedMs, refused.askedMs), refused.waitMs);
       } else if (retriesUsed < maxRetries && transient) {
         retriesUsed += 1;
-        const ordinary = backoffMs(retriesUsed);
+        const ordinary = backoffMs(retriesUsed, Math.random);
         // The lock's own wait takes no more than what is left of the budget, and never less than the ordinary backoff: a lock that outlasts the budget then stops the
         // run as any throttle does. A wait the caller set (`retryDelayMs`) is the wait, for the lock as for anything else.
         const left = typeof throttle.remainingMs === 'function' ? throttle.remainingMs() : Infinity;
-        const backoff = opts.retryDelayMs != null ? opts.retryDelayMs : lock ? Math.max(ordinary, Math.min(lockWaitMs(retriesUsed), left)) : ordinary;
+        const backoff = opts.retryDelayMs != null ? opts.retryDelayMs : lock ? Math.max(ordinary, Math.min(lockWaitMs(retriesUsed, Math.random), left)) : ordinary;
         // What the service asked of the next send, carried across the layers (retry-policy.js, throttleAskOf): when the page backend's sends ran out it handed over the moment before which nothing may be
         // sent. The wait is what is LEFT of it — the layers between did work — in whole seconds, the unit `Retry-After` counts in, and never less than the build's own backoff.
         const leftOf = (askedMs, notBefore) => (notBefore > 0 ? Math.ceil(Math.min(askedMs || Infinity, Math.max(0, notBefore - now())) / 1000) * 1000 : 0);
@@ -1049,33 +882,8 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       throw halted;
     }
   }
-  // #559: a dry run's whole purpose is to say what an apply would DO, so summarise the decision
-  // rather than only listing the spec back. `unknown` is counted separately and never folded into
-  // either real decision — an unresolved probe is missing information, not a verdict. Within it, an item
-  // the environment ANSWERED and the answer is "this would stop the build" (`wouldHalt`: a view filter
-  // label that names no option) is a verdict too, so it is not counted as unreadable.
-  if (r && r.dryRun && Array.isArray(r.planItems)) {
-    const n = (s) => r.planItems.filter((p) => p.state === s).length;
-    const unprobed = r.planItems.filter((p) => !p.state && !p.op).length;
-    const wouldHalt = r.planItems.filter((p) => p.state === 'unknown' && p.wouldHalt).length;
-    // An exact Main-form list's removal (`op`, sdk-build.js) is not an artifact the live plan probes: it is counted on its own, never as "not probed".
-    const removals = r.planItems.filter((p) => p.op && p.destructive).length;
-    const removing = removals ? `${removals} would take Main forms out of the app (--allow-destructive)` : '';
-    const unreadable = n('unknown') - wouldHalt;
-    const parts = [`${n('create')} to create`, `${n('reuse')} already present`];
-    if (unreadable) parts.push(`${unreadable} could not be read`);
-    if (wouldHalt) parts.push(`${wouldHalt} would stop the build`);
-    if (unprobed) parts.push(`${unprobed} not probed`);
-    if (removing) parts.push(removing);
-    // A dry run does not invite an apply that would stop: a step marked to stop the build (the spec-only summary counts those too: with no live probe the navigation check can still refuse a spec), or the collision gate above, which refuses an unattended apply of an app that exists without --allow-destructive — a flag an unattended caller must not add on its own, so the remedy is named here, before the apply.
-    const refusal = opts.nonInteractive === true && opts.allowDestructive !== true && r.appExists === true ? `An unattended apply (--non-interactive) will refuse${deps.changedOnlyPlan ? ' unless --changed-only finds that only page content changed (that fast apply does not run this check)' : ''}: app '${appUniqueName(spec)}' already exists, and updating it needs --allow-destructive. Pass that flag only when the maker has approved updating this app, or run the apply interactively.` : '';
-    const closing = wouldHalt ? `Fix the steps marked ? above, then re-run with --apply to execute.${refusal ? ` ${refusal}` : ''}` : refusal || 'Re-run with --apply to execute.';
-    log(r.livePlan
-      ? `\n▢ dry run — ${parts.join(', ')} (${r.planItems.length} steps). ${closing}`
-      : `\n▢ dry run — ${r.planItems.length} steps, spec-only (no live probe; --no-live-plan)${wouldHalt ? `, ${wouldHalt} would stop the build` : ''}${removing ? `, ${removing}` : ''}. ${closing}`);
-    if (r.pushPreview) printPushPreview(r.pushPreview, log);
-    if (r.commandStatePlan) printCommandStatePlan(r.commandStatePlan, log);
-  }
+  // #559: a dry run closes with what an apply would DO (build-console.js printDryRunSummary).
+  printDryRunSummary(r, spec, opts, deps.changedOnlyPlan, log);
   if (opts.apply && r && r.ok && !r.dryRun) {
     log(`\n✓ build complete — ${counts.ok} created, ${counts.skip} skipped, ${counts.error} failed (${counts.ok + counts.skip + counts.error} steps)`);
     if (r.commandStates) printCommandStateResult(r.commandStates, log);
@@ -1211,149 +1019,6 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // (they were already narrated via `log` above). Never overrides an error result's shape.
   if (r && typeof r === 'object' && (v.warnings || []).length) r.warnings = v.warnings;
   return r;
-}
-
-// What `--preview-push` found (lib/push-preview.js runPushPreview's result), printed under the dry-run summary.
-// Codes, keys, counts and the helper's own fixed words only: a refusal or a warning carries no SDK message in the
-// result (it can quote a record value), and a failure's `error` is already reduced to its code, HTTP status and
-// fixed words (readonly-operations.js findingOf). Every item the preview did not answer is printed, by its reason,
-// and a preview that did not answer them all says so — it must never read as covering the plan when it does not.
-// commandStates, as a dry run plans them (sdk-build.js planCommandStatesForDryRun): each row's stored and declared flags, and every exact
-// --authorize token an apply would need — a row token for each change, and a table token for each table the apply publishes.
-function printCommandStatePlan(plan, log) {
-  if (plan.status !== 'planned') {
-    log(`\n▢ command states — ${plan.status}: ${plan.reason}`);
-    return;
-  }
-  const changes = plan.rows.filter((row) => row.approval);
-  log(`\n▢ command states — ${plan.rows.length} row(s), ${changes.length} to change, ${plan.tables.length} table(s) to publish (an apply needs --publish)`);
-  for (const row of plan.rows) {
-    log(`  ${row.approval ? '~' : '='} ${row.description}${row.approval ? `\n      --authorize ${row.approval}${row.approved ? ' (given)' : ''}` : ' (no change)'}`);
-  }
-  for (const table of plan.tables) {
-    log(`  publish table ${table.entity}: publishes ALL saved customizations on it (anyone's), not only these buttons\n      --authorize ${table.token}${table.approved ? ' (given)' : ''}`);
-  }
-}
-
-// commandStates after an apply: each row's outcome and its history, worded from the row's facts (engine/features/commands/command-state-run.js ROW_MESSAGES), and each
-// declared table's publication, in fixed words.
-function printCommandStateResult(states, log) {
-  const { ROW_MESSAGES } = require('../engine/features/commands/command-state-run.js');
-  for (const row of states.rows || []) {
-    log(`  ${ROW_MESSAGES.resultLine(row)}`);
-  }
-  for (const table of states.publication || []) {
-    log(`  command-state table ${table.entity}: publication ${table.outcome}${table.reason ? ` (${table.reason})` : ''}`);
-  }
-}
-
-// What a halt leaves of the command states (sdk-build.js runSdkBuildAttempt: not enumerable, so never in a serialized error or the journal):
-// moved onto the halt this run reports when that is another error, then said — which rows were written, and which tables are saved and not
-// published. The halt's own code, message and retry policy are left as they are. An approval halt's exact --authorize tokens are not in its
-// message, which the build journal stores; they ride on it as `approvalDisplay` (engine/features/commands/command-state-run.js withApprovalDisplay) and are said
-// here, to the console only.
-function reportCommandStatesOfHalt(err, halted, say) {
-  if (!err || typeof err !== 'object') return;
-  const display = err.approvalDisplay || (halted && typeof halted === 'object' ? halted.approvalDisplay : undefined);
-  if (display) say(display);
-  const states = err.commandStates;
-  const publication = err.commandStatePublicationError;
-  if (!states && !publication) return;
-  if (halted && typeof halted === 'object' && halted !== err) {
-    try {
-      if (states) Object.defineProperty(halted, 'commandStates', { value: states, enumerable: false, configurable: true, writable: true });
-      if (publication) Object.defineProperty(halted, 'commandStatePublicationError', { value: publication, enumerable: false, configurable: true, writable: true });
-    } catch { /* a frozen halt carries nothing; the lines below still say it */ }
-  }
-  if (states) printCommandStateResult(states, say);
-  if (publication) say(`${publication.code}: ${publication.message}`);
-}
-
-const PREVIEW_REASON_WORDS = Object.freeze({
-  noTypedTarget: 'the build has no typed change for it to preview',
-  livePlanUnknown: 'its live state could not be read',
-  notInBatch: 'the batch preview did not answer it (no local edit), so it was not previewed',
-});
-function printPushPreview(p, log) {
-  const codes = (list) => (list || []).map((f) => (f && f.code) || '?').join(', ');
-  const s = p.summary;
-  log(s
-    ? `\n▢ push preview — ${s.ready || 0} ready, ${s.refused || 0} refused, ${s.unknown || 0} unknown, ${s.requiresSchema || 0} schema step(s), ${s.notPrepared || 0} not prepared, ${s.notEvaluated || 0} not evaluated`
-    : '\n▢ push preview');
-  for (const pv of p.previews || []) {
-    if (pv.outcome === 'ready') continue;
-    const found = [codes(pv.refusals) && `refused: ${codes(pv.refusals)}`, codes(pv.warnings) && `warnings: ${codes(pv.warnings)}`].filter(Boolean).join('; ');
-    log(`  ? ${pv.key} — ${pv.outcome}${found ? ` (${found})` : ''}`);
-  }
-  for (const np of p.notPrepared || []) {
-    log(`  ? ${np.key} — not prepared: ${np.code || 'PREVIEW_FAILED'}${np.statusCode ? ` (HTTP ${np.statusCode})` : ''}${np.message ? ` — ${np.message}` : ''}`);
-  }
-  for (const ne of p.notEvaluated || []) {
-    log(`  ? ${ne.key} — not evaluated: ${ne.reason}${PREVIEW_REASON_WORDS[ne.reason] ? ` (${PREVIEW_REASON_WORDS[ne.reason]})` : ''}`);
-  }
-  if (p.error) log(`  ✗ push preview failed: ${p.error.code || 'PREVIEW_FAILED'}${p.error.statusCode ? ` (HTTP ${p.error.statusCode})` : ''}${p.error.message ? ` — ${p.error.message}` : ''}`);
-  if (p.writeAttempts > 0) log(`  ✗ ${p.writeAttempts} write request(s) were attempted and refused before sending: this preview is not trustworthy`);
-  if (p.allEvaluated !== true) log('  the preview did not evaluate every planned change; see the items above');
-  if (p.disclaimer) log(`  ${p.disclaimer}`);
-}
-
-// A failure is transient (safe to auto-retry, since the build is idempotent) when the SERVICE said so, by the
-// structure of its answer: the HTTP status it answered (429, 502, 503, 504), a timeout or a reset of the
-// transport, or a condition it names by the `error.code` of its answer (a customization or solution lock, SQL
-// giving up waiting, a concurrent request on the same record, a SQL deadlock victim — the generic SQL error code
-// with the platform's deadlock signature in the service's own answer — the lag of a column the spec creates). A
-// status that is not one of those — a 403, a 404, a 400, a 500 — is final, whatever the answer says: an answer
-// echoes what the maker named, and "SQL Timeout Reader" is a legal name for a view, a role, a persona, a flow,
-// a page, and — `contoso_customizationlockexception` — a table. Only a failure that carries no HTTP status at
-// all (a plain error, the words a helper reported by value) is read by the service's own words as a fallback:
-// customization lock, concurrent-op guard, SQL timeout, "try again later". What the build or the maker named
-// is never read: a halt's message quotes views, roles, personas, flows, pages, paths and the workspace's
-// folder. So the decision is made from the STRUCTURE of the failure first, and the plugin's own text is out of
-// it — lib/retry-policy.js holds the rule (`judgeFailure`), and tests/halt-retry-policy.test.js holds every
-// halt the build raises to a policy of its own. A failure that says it must not be retried (`transient: false`
-// anywhere along its causes) or that the SDK or the plugin types as a refusal (VALIDATION_ERROR,
-// VERSION_CONFLICT, a file system error) is never retried, whatever it quotes.
-// NOTE: the engine's `recoverable` flag means "re-runnable phase", NOT "transient error", so it is
-// deliberately NOT used here.
-//
-// `spec` (optional) enables the one condition that depends on what the build itself creates — the lag of a
-// column the spec declares (see MISSING_ATTRIBUTE_CODES in lib/retry-policy.js). Without it that condition never
-// fires, so a caller that passes no spec gets exactly the classification it always had.
-function isTransientHalt(err, { spec } = {}) {
-  if (!err) return false;
-  // A dashboard the build could neither add to its solution nor remove again says `transient: false`
-  // (sdk-build.js): its message quotes the causes verbatim — a customization lock, "try again later" —
-  // but the add and its undo were both refused just now, which is a person's to look at, and a dashboard
-  // the build could not record (lib/dashboard-creation-records.js) would be found by a retry as a lone name
-  // match and reused outside the solution, the state the undo exists to prevent. One it recorded is added by
-  // the maker's next run. `never` is that, and the typed refusals, and a status that says no.
-  const judgement = judgeFailure(err, spec ? { declares: (table, column) => specDeclaresAttribute(spec, table, column) } : {});
-  if (judgement.never) return false;
-  if (judgement.transient) return true;
-  // Here the failure carries no HTTP status at all. `text` is only what the service said — a halt's own
-  // message, and what an error says of its url, are not in it — unless an error declares its own words
-  // (`retryText`), and then those alone are.
-  const msg = judgement.text;
-  return (
-    /CustomizationLockException|another solution (install|removal)|try again later|SQL timeout|concurrent [dD]elete/i.test(msg) ||
-    // A SQL deadlock victim was rolled back, so the idempotent build can simply run again — the same
-    // footing as the "SQL timeout" above, with a less ambiguous outcome (see SQL_DEADLOCK_VICTIM).
-    SQL_DEADLOCK_VICTIM.test(msg)
-  );
-}
-
-// Exponential backoff with jitter: ~3s, 6s, 12s (capped at 30s).
-function backoffMs(attempt) {
-  return Math.min(30000, 3000 * Math.pow(2, attempt - 1)) + Math.floor(Math.random() * 1000);
-}
-
-// The wait before the next run after a web-resource publish the customization lock refused (lib/retry-policy.js, publishLockRefusalOf): ~30 s, 60 s, 90 s, with the same jitter. The
-// lock is held for as long as the operation that holds it runs — a solution import, another publish — which is a minute and more, so the ordinary backoff spent all
-// three runs while it was still held (#848). The runs are the same three: only the wait before each is longer. 180 s in all, inside the five-minute budget a run
-// allows itself for waiting out a throttle (engine/transport/throttle-budget.js), which a 429 draws from.
-const LOCK_WAITS_MS = Object.freeze([30000, 60000, 90000]);
-function lockWaitMs(attempt) {
-  return LOCK_WAITS_MS[Math.min(attempt, LOCK_WAITS_MS.length) - 1] + Math.floor(Math.random() * 1000);
 }
 
 function list(v) {

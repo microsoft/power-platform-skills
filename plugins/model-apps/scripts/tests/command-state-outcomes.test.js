@@ -264,14 +264,14 @@ function claimWordingOutside(source, from = 0, to = 0) {
 const vocabularyOf = (run) => [run.indexOf('const ROW_OUTCOMES = '), run.indexOf('const named = ')];
 function writerSources() {
   const run = fs.readFileSync(LIB, 'utf8');
-  const cli = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
+  const cli = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'app', 'build-console.js'), 'utf8');
   const from = cli.indexOf('function printCommandStatePlan(');
   const to = cli.indexOf('const PREVIEW_REASON_WORDS');
   assert.ok(from > 0 && to > from, 'the CLI\'s command-state printing is where this reads it');
   return [
     ['engine/features/commands/command-state-run.js', run, ...vocabularyOf(run)],
     ['engine/features/commands/command-state-transport.js', fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'commands', 'command-state-transport.js'), 'utf8'), 0, 0],
-    ['build-model-app.js (command states)', cli.slice(from, to), 0, 0],
+    ['engine/features/app/build-console.js (command states)', cli.slice(from, to), 0, 0],
   ];
 }
 
