@@ -15,7 +15,7 @@ const FACTS = { pluginVersion: '0.0.0-test' };
 // Every call is recorded as [port, name, ...args] and answered by `call(port, name, argsText)` as JSON text (undefined stays undefined);
 // a method listed in `async` answers a promise of it. A callback method (the throwaway SDK workspace) calls its argument `arg` with a
 // `make` that records ['sdk', 'make', options] and answers an SDK whose methods (`sdk`, each async) are recorded and answered alike; the
-// method answers what the callback answers.
+// method answers what the callback answers. An SDK name with a dot ('dataverse.get') is a method of a nested object of the SDK.
 function buildPorts(spec, calls, call) {
   const parsed = (text) => (text === undefined ? undefined : JSON.parse(text));
   const answering = (port, name, args, isAsync) => {
@@ -35,7 +35,12 @@ function buildPorts(spec, calls, call) {
           const make = (options) => {
             calls.push(['sdk', 'make', options]);
             const sdk = {};
-            for (const method of callback.sdk) sdk[method] = (...a) => answering('sdk', method, a, true);
+            for (const method of callback.sdk) {
+              const answered = (...a) => answering('sdk', method, a, true);
+              const [head, tail] = method.split('.');
+              if (tail) (sdk[head] = sdk[head] || {})[tail] = answered;
+              else sdk[head] = answered;
+            }
             return sdk;
           };
           return args[callback.arg](make);

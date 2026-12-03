@@ -160,3 +160,23 @@ test('the engine route of provision-entities.js --apply loads little more than t
     ],
   }, t);
 });
+
+test('the engine route of apps.js create loads little more than the create itself needs', (t) => {
+  const page = '0f8fad5b-d9cb-469f-a165-70867728950e';
+  withinBudget('apps.js create', {
+    script: 'scripts/apps.js',
+    args: ['create', '--env', 'https://contoso.crm.dynamics.com', '--name', 'Account Metrics', '--solution', 'ContosoCore', '--page-id', page, '--publish'],
+    env: { FOOTPRINT_AT_CLIENT: '1', FAKE_APPS_ORG: JSON.stringify({ pages: [{ id: page, name: 'Overview' }], baseLanguage: 1033 }) },
+    preloads: [path.join(__dirname, 'helpers', 'fake-apps-org-preload.js')],
+    reference: [
+      'scripts/tests/helpers/fake-apps-org-preload.js',
+      'scripts/apps.js',
+      'scripts/host/app-create-node.js',
+      'scripts/host/node-transport.js',
+      'scripts/lib/throwaway-sdk.js',
+      'scripts/lib/maker-sdk.js',
+      'scripts/lib/temp-workspace.js',
+      'engine/features/app/app-create.js',
+    ],
+  }, t);
+});

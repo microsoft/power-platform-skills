@@ -1102,6 +1102,51 @@
           }
         }
       }
+    },
+    {
+      "id": "app.create",
+      "summary": "Create a model-driven app that opens on the given generative pages, add it, its site map and its pages to a solution, and publish it when asked.",
+      "mutates": true,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "env": {
+            "type": "string",
+            "description": "the environment's origin (https://<org>.crm.dynamics.com)"
+          },
+          "name": {
+            "type": "string",
+            "description": "the app's display name (at most 100 characters)"
+          },
+          "solution": {
+            "type": "string",
+            "description": "the unique name of an existing unmanaged solution the app, its site map and its pages join"
+          },
+          "pageIds": {
+            "type": "array",
+            "description": "the generative pages' ids, at least one, in the navigation's order"
+          },
+          "uniqueName": {
+            "type": "string",
+            "description": "the app's unique name; derived from the name when not given"
+          },
+          "description": {
+            "type": "string",
+            "description": "the app's description (at most 2000 characters)"
+          },
+          "publish": {
+            "type": "boolean",
+            "description": "publish the app; without it the app is left unpublished"
+          }
+        }
+      }
     }
   ],
   "features": [

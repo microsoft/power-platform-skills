@@ -42,7 +42,7 @@ const withRule = (rule, value) => { const p = clone(PROFILES.hosting); p.rules[r
 // writes a file in the maker's working tree, nor the data fix and the sample-data operations (their tests below), nor the solution
 // settings template and import, whose ports are pac, an az token and the local file system. Those are the only refusals, and they are
 // the profile's.
-const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'dataverse.request', 'spec.writeDoc', 'data.fix', 'data.plan', 'data.add', 'solution.settings', 'dataverseOperation.list', 'connectionReference.create', 'entities.provision']) });
+const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'dataverse.request', 'spec.writeDoc', 'data.fix', 'data.plan', 'data.add', 'solution.settings', 'dataverseOperation.list', 'connectionReference.create', 'entities.provision', 'app.create']) });
 
 // The teardown apply is a registered engine operation that changes the environment (it deletes), and hosting does not offer it: its
 // cell is off, so a hosted request is refused by name before any port. The apply has not been verified against a live environment
@@ -593,4 +593,14 @@ test('hosting does not offer table provisioning: its hosting cell is off, and it
   assert.deepEqual(codes(decide('hosting', 'entities.provision', spec())), ['NOT_ENABLED_IN_PROFILE']);
   assert.equal(PROFILES.local.operations['entities.provision'], 'on');
   assert.equal(findOperation('entities.provision').mutates, true);
+});
+
+// Creating an app runs over an az token and maker SDK workspaces on the local disk (the app's and the page backend's), which no host
+// binds, so its hosting cell is off and a hosted request is refused by name. It changes the environment.
+test('hosting does not offer the create of an app: its hosting cell is off, and it changes the environment', () => {
+  assert.equal(PROFILES.hosting.operations['app.create'], 'off');
+  assert.equal(typeof PROFILES.hosting.reasons['app.create'], 'string');
+  assert.deepEqual(codes(decide('hosting', 'app.create', spec())), ['NOT_ENABLED_IN_PROFILE']);
+  assert.equal(PROFILES.local.operations['app.create'], 'on');
+  assert.equal(findOperation('app.create').mutates, true);
 });

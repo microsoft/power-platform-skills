@@ -401,6 +401,52 @@ BRANCHES.push(
   },
 );
 
+// app.create answers the app it made (engine/features/app/app-create.js writeApp). An in-memory environment: a throwaway workspace whose
+// SDK finds the solution, the one page, a free unique name and the base language, reads no table for the page, and saves the push.
+const APP_PAGE = '0f8fad5b-d9cb-469f-a165-70867728950e';
+const appSdk = (solution) => {
+  const rows = (value) => ({ status: 200, headers: {}, body: { value } });
+  return {
+    dataverse: {
+      get: async (path) => {
+        if (path.startsWith('/uxagentprojects/')) return rows([{ uxagentprojectid: APP_PAGE, name: 'Overview', componentstate: 0 }]);
+        if (path.startsWith('/EntityDefinitions(')) return { status: 200, headers: {}, body: { ObjectTypeCode: 10372, MetadataId: '00000000-0000-4000-8000-000000000006' } };
+        return rows([]);
+      },
+    },
+    queryRecords: async (entity) => (entity === 'solution' ? [{ solutionid: '00000000-0000-4000-8000-000000000007', uniquename: solution, ismanaged: false }] : [{ languagecode: 1033 }]),
+    resolveArtifact: async () => [],
+    initWorkspace: async () => {},
+    createArtifact: async (type, def) => ({ id: '00000000-0000-4000-8000-000000000008', ...def }),
+    pushArtifact: async (type, id) => ({ id, saved: true }),
+    addSolutionComponent: async () => {},
+    publishArtifact: async () => ({ publish: { kind: 'submitted' } }),
+  };
+};
+const appWorld = (solution) => () => ({ environment: {
+  withThrowawaySdk: async (env, fn) => fn(() => appSdk(solution)),
+  readViewPins: async () => ({ dataSources: [], viewIds: [], warnings: [] }),
+  randomHex: () => '1a2b3c4d',
+  newId: () => '00000000-0000-4000-8000-000000000009',
+} });
+const appInput = (publish) => ({ env: 'https://contoso.crm.dynamics.com', name: 'Account Metrics', solution: 'ContosoCore', pageIds: [APP_PAGE], publish });
+BRANCHES.push(
+  {
+    op: 'app.create',
+    label: 'published, in a solution',
+    input: appInput(true),
+    ports: appWorld('ContosoCore'),
+    shows: (r) => r.ok === true && r.published === true && r.addedToSolution === true && r.navigation.pages.length === 1,
+  },
+  {
+    op: 'app.create',
+    label: 'a draft, in a system solution',
+    input: { ...appInput(false), solution: 'Default' },
+    ports: appWorld('Default'),
+    shows: (r) => r.ok === true && r.published === false && r.systemSolution === true && r.inSolution.length === 0,
+  },
+);
+
 async function rawAnswers(branch) {
   const op = OPERATIONS.find((o) => o.id === branch.op);
   if (branch.native) {

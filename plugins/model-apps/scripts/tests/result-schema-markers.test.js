@@ -482,6 +482,25 @@ function cases() {
       relationships: [{ kind: '1n', schemaName: 'cto_ticket_parent', metadataId: mark('relationship'), lookupLogicalName: mark('lookup') }],
       records: { cto_ticket: [mark('row')] },
     }),
+    // app.create answers the name it was asked for beside what the environment answered, or the run chose, for each (presence
+    // fields): the ids, the unique name, the solution's spelling, the language, the pages' titles, the tables, views and warnings.
+    projectedCase('app.create', ['appId', 'uniqueName', 'solution', 'sitemapId', 'languageCode', 'navigation.pages[].pageId', 'navigation.pages[].title', 'dataSources', 'pinnedViews', 'warnings'], {
+      ok: true,
+      appId: mark('app'),
+      uniqueName: mark('unique'),
+      name: 'Account Metrics',
+      published: false,
+      unpublishedChanges: true,
+      solution: mark('solution'),
+      addedToSolution: true,
+      inSolution: ['app', 'sitemap', 'pages'],
+      sitemapId: mark('sitemap'),
+      languageCode: mark('language'),
+      navigation: { area: 'Main', group: 'Pages', pages: [{ pageId: mark('page'), title: mark('title') }] },
+      dataSources: [mark('table')],
+      pinnedViews: [mark('view')],
+      warnings: [mark('warning')],
+    }),
   ];
   return { list, captured };
 }

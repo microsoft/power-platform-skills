@@ -38,6 +38,7 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `dataverseOperation.list` | List the built-in Dataverse operations (WhoAmI, RetrieveVersion) a generative page may bind, from the reviewed catalogue. | no | — |
 | `connectionReference.create` | Create, or find and keep, a Dataverse connection reference (by logical name) for a connector, optionally bound to a connection and added to a solution. | yes | `environment` |
 | `entities.provision` | Provision Dataverse tables, columns, choices, keys, relationships and sample rows from a provisioning document, or plan them (a dry run). | yes | `environment` |
+| `app.create` | Create a model-driven app that opens on the given generative pages, add it, its site map and its pages to a solution, and publish it when asked. | yes | `environment` |
 
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
 
@@ -392,6 +393,20 @@ Provision Dataverse tables, columns, choices, keys, relationships and sample row
 | `apply` | boolean | no | write; without it the plan only (a dry run) |
 | `sampleData` | boolean | no | also create the document's sample rows |
 | `languageCode` | any | no | the label language (LCID) to write in, when given |
+
+## `app.create`
+
+Create a model-driven app that opens on the given generative pages, add it, its site map and its pages to a solution, and publish it when asked.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `env` | string | no | the environment's origin (https://<org>.crm.dynamics.com) |
+| `name` | string | no | the app's display name (at most 100 characters) |
+| `solution` | string | no | the unique name of an existing unmanaged solution the app, its site map and its pages join |
+| `pageIds` | array | no | the generative pages' ids, at least one, in the navigation's order |
+| `uniqueName` | string | no | the app's unique name; derived from the name when not given |
+| `description` | string | no | the app's description (at most 2000 characters) |
+| `publish` | boolean | no | publish the app; without it the app is left unpublished |
 
 ## App Spec features allowed
 

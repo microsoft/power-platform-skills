@@ -36,6 +36,7 @@ const OPERATIONS = Object.freeze([
   require('./dataverse-operation-list.js'),
   require('./connection-reference-create.js'),
   require('./entities-provision.js'),
+  require('./app-create.js'),
 ]);
 // What each operation needs only to run (the requires its file makes inside a function), loaded by registry.js loadImplementation
 // before the operation's first run.
@@ -169,6 +170,9 @@ const IMPLEMENTATIONS = Object.freeze({
   },
   'entities.provision': () => {
     require('../features/tables/entities-provision.js');
+  },
+  'app.create': () => {
+    require('../features/app/app-create.js');
   },
 });
 module.exports = { OPERATIONS, IMPLEMENTATIONS };
