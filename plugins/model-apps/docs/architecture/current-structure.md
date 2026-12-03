@@ -29,7 +29,7 @@ orchestration still lives in entry scripts rather than in the library.
 | Verify, download, teardown and read-only operations | 5 | ~4,400 |
 | Transport: HTTP, retry, throttling, auth, compiler | 12 | ~1,500 |
 | Local state: workspace records, leases, file safety | 24 | ~4,700 |
-| Generative page backend and page analysis | 7 | ~430 |
+| Generative page backend and page analysis | 7 | ~440 |
 | Previews and document rendering | 0 | ~0 |
 | CLI, process and host plumbing | 7 | ~1,400 |
 | Telemetry (scripts/lib/telemetry/, a copy of the repository's shared library plus routing) | 19 | ~2,300 |
