@@ -11,19 +11,19 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-624 stamped files; 488 older files carry no stamp yet.
+628 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 3 | 0 | 35 |
 | build | 116 | 30 | 8 | 18 | 21 | 193 |
-| cli | 9 | 16 | 6 | 3 | 0 | 34 |
+| cli | 9 | 16 | 6 | 4 | 0 | 35 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
-| engine-core | 58 | 10 | 4 | 1 | 7 | 80 |
+| engine-core | 60 | 10 | 4 | 1 | 7 | 82 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 20 | 3 | 1 | 5 | 9 | 38 |
 | genpage | 18 | 3 | 0 | 5 | 0 | 26 |
-| hosts | 54 | 2 | 6 | 3 | 12 | 77 |
+| hosts | 55 | 2 | 6 | 3 | 12 | 78 |
 | support | 21 | 4 | 2 | 0 | 3 | 30 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
 
@@ -314,6 +314,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/entry-effect-order.test.js`
     - `scripts/tests/page-write-faults-genpage.test.js`
     - `scripts/tests/page-write-faults-upload.test.js`
+    - `scripts/tests/verify-entry-captures.test.js`
 - recorded
   - golden
     - `scripts/tests/engine-facade-goldens.test.js`
@@ -372,6 +373,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/app-list.test.js`
     - `engine/tests/app-plan-bare.test.js`
     - `engine/tests/app-read-op.test.js`
+    - `engine/tests/app-verify-bare-v8.test.js`
     - `engine/tests/capability-object.test.js`
     - `engine/tests/connection-reference-create-bare-v8.test.js`
     - `engine/tests/dataverse-request-guards.test.js`
@@ -392,6 +394,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/solution-settings-bare-v8.test.js`
     - `engine/tests/staging-publish.test.js`
     - `engine/tests/support-sdk-errors.test.js`
+    - `engine/tests/verify-environment-conformance.test.js`
     - `engine/tests/verify-spec-bare-v8.test.js`
     - `engine/tests/verify-spec-ports.test.js`
     - `engine/tests/write-operations-admission.test.js`
@@ -622,6 +625,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/transport-missing-ports.test.js`
     - `scripts/tests/transport-ports-contract.test.js`
     - `scripts/tests/transport-retry-evidence.test.js`
+    - `scripts/tests/verify-environment-conformance.test.js`
   - guard
     - `scripts/tests/host-exports-read.test.js`
     - `scripts/tests/host-node-records-harness.test.js`

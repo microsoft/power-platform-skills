@@ -215,6 +215,9 @@
     "scripts/host/teardown-records.js": [
       "path"
     ],
+    "scripts/host/verify-node.js": [
+      "path"
+    ],
     "scripts/launch-playwright-mcp.js": [
       "os",
       "path"
@@ -931,6 +934,13 @@
       "os",
       "vm",
       "zlib"
+    ],
+    "scripts/host/verify-node.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
     ],
     "scripts/launch-playwright-mcp.js": [
       "child_process",
