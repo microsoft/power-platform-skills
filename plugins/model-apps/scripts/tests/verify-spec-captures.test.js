@@ -11,6 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
+const { spawnSync } = require('node:child_process');
 const { replay } = require('../../engine/tests/helpers/verify-goldens-replay.js');
 
 const FIXTURE = path.join(__dirname, 'golden', 'verify-spec-goldens.json.gz');
@@ -90,6 +91,29 @@ test('stableViewIdentityFor is read where each pass first needs it, and called b
     await sameReport(verifySpec, rec);
     assert.ok(second.length > 0);
   });
+});
+
+// In a process of its own, since this file's other tests load the build's module: loading the old path, and a pass over views
+// that never needs a stable identity, leave lib/creates-stable-build.js unloaded; the first pass that needs one loads it.
+test('creates-stable-build.js stays unloaded until a pass needs a stable view identity', () => {
+  const without = smallest((r) => !r.ports.some((x) => x.p === 'stableViewIdentityFor') && !r.opts?.appDir && r.calls.some((c) => c.k === 'queryRecords' && JSON.stringify(c.a).includes('savedquery')));
+  const withIt = smallest((r) => r.ports.some((x) => x.p === 'stableViewIdentityFor') && !r.opts?.appDir);
+  assert.ok(without && withIt, 'golden passes with and without a stable view identity');
+  const child = `
+    const { replay } = require(${JSON.stringify(require.resolve('../../engine/tests/helpers/verify-goldens-replay.js'))});
+    const { records } = JSON.parse(require('node:zlib').gunzipSync(require('node:fs').readFileSync(${JSON.stringify(FIXTURE)})).toString('utf8'));
+    const pick = (source) => records.find((r) => r.source === source);
+    const loaded = () => Object.keys(require.cache).some((f) => /[\\\\/]creates-stable-build\\.js$/.test(f));
+    (async () => {
+      const { verifySpec } = require(${JSON.stringify(VERIFY)});
+      const seen = [loaded()];
+      seen.push((await replay(pick(${JSON.stringify(without.source)}), verifySpec)).report !== undefined, loaded());
+      seen.push((await replay(pick(${JSON.stringify(withIt.source)}), verifySpec)).report !== undefined, loaded());
+      process.stdout.write(JSON.stringify(seen));
+    })();`;
+  const run = spawnSync(process.execPath, ['-e', child], { encoding: 'utf8', timeout: 20000 });
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(JSON.parse(run.stdout), [false, true, false, true, true]);
 });
 
 test('the old path exports what it exported, in order, each of the same kind and arity', () => {

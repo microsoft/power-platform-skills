@@ -40,6 +40,7 @@ test('a host with no ports is refused when a pass starts, every member named, be
 });
 
 for (const [missing, strip] of [
+  ['pageRefs.extractNavTargets', (p) => { delete p.pageRefs.extractNavTargets; }],
   ['pageRefs.strayPageRefs', (p) => { delete p.pageRefs.strayPageRefs; }],
   ['webResources.contentState', (p) => { p.webResources = {}; }],
   ['aiSettings.proveAppOverride', (p) => { p.aiSettings.proveAppOverride = 'not a function'; }],
