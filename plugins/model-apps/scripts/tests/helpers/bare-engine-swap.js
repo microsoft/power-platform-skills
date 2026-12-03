@@ -54,8 +54,9 @@ function load(abs) {
 for (const abs of files) load(abs);
 
 // The engine files of the managed create chain (engine/managed/), as a proof swaps them.
-const CREATE_CHAIN = ['managed-create-set-scope', 'managed-create-batch', 'managed-create-batch-text', 'managed-create-transport',
-  'managed-create-context', 'managed-create-rows', 'creates-port', 'stable-view-refusal', 'creates-stable-build', 'stable-create-prove']
+const CREATE_CHAIN = ['managed-create-set-scope', 'managed-create-batch', 'managed-create-batch-text', 'managed-create-answer',
+  'managed-create-transport', 'managed-create-context', 'managed-create-rows', 'creates-port', 'stable-view-refusal', 'creates-stable-build',
+  'stable-create-prove']
   .map((name) => `managed/${name}.js`);
 
 // `node --test` over the test files `suites` (names under scripts/tests/) with `modules` swapped and, if given, the mutant planted.

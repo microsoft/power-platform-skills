@@ -80,13 +80,10 @@ const { portsOnUse } = require('../support/required-ports.js');
 //   refusal()                          the refused view create's rules (stable-view-refusal.js), asked for at each use, so the
 //                                      Node host loads that module at its first use, never on a healthy create;
 //   bindings(), featureContract()      the managed binding store's facts (managed-bindings.js: CODES, rootCreateAcknowledged,
-//                                      COMPLETION_MAX_BYTES, attemptProvenUnsent) and runManagedFeature (managed-feature-contract.js),
-//                                      asked for where each is read.
-// Each member is taken by the operation that uses it, when it first uses it (engine/support/required-ports.js portsOnUse): deriving a
-// view id takes compositePortForSpec alone; a settle takes featureContract and bindings on entry; a protected lookup takes markPreSend
-// before it reads anything; a draft's pin takes expectedCreateBody before it reads the draft, outside the try that turns a failure to
-// work the body out into the draft's refusal. A host that hands one wrongly is refused by name (PORT_MISSING) there, never read as one
-// of the build's own refusals. Each is called as a plain function, never on the host.
+//                                      COMPLETION_MAX_BYTES, attemptProvenUnsent) and runManagedFeature (managed-feature-contract.js).
+// Each is taken by the operation that uses it, when it first does (engine/support/required-ports.js portsOnUse): a view id takes only
+// compositePortForSpec; a draft's pin takes expectedCreateBody before it reads the draft, outside the try that makes a failure the
+// draft's refusal. A host that hands one wrongly is refused by name (PORT_MISSING) there. Each is called as a plain function.
 const HOST = Object.freeze({ compositePortForSpec: null, markPreSend: null, expectedCreateBody: null, refusal: null, bindings: null, featureContract: null });
 const handOf = (take) => (name, ...args) => take(name)[name](...args);
 
