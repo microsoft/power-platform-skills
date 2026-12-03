@@ -135,4 +135,4 @@ function planPortsOver(capture, report, planHost = () => require('./build-plan-h
   });
 }
 
-module.exports = { planPortsOver, hostCaptures, legacyCopiesCheck, planModuleLoader, HOST_REQUIRE };
+module.exports = { planPortsOver, hostCaptures, legacyCopiesCheck, planModuleLoader };
