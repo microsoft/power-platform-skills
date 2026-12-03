@@ -472,6 +472,16 @@ function cases() {
     // connectionReference.create answers the id the environment holds the reference at (a presence field) beside the logical name
     // the maker gave it.
     projectedCase('connectionReference.create', ['connectionReferenceId'], { ok: true, connectionReferenceId: mark('id'), logicalName: 'contoso_ref' }),
+    // entities.provision answers the names it was asked for beside what the environment answered for each (presence fields): the
+    // logical names, entity set names and metadata ids, a relationship's lookup, and the sample rows made.
+    projectedCase('entities.provision', ['entities[].logicalName', 'entities[].entitySetName', 'entities[].metadataId', 'columns[].logicalName', 'columns[].metadataId', 'relationships[].metadataId', 'relationships[].lookupLogicalName', 'records'], {
+      ok: true,
+      solution: 'ContosoSolution',
+      entities: [{ schemaName: 'cto_ticket', logicalName: mark('logical'), entitySetName: mark('set'), metadataId: mark('table') }],
+      columns: [{ table: 'cto_ticket', schemaName: 'cto_code', logicalName: mark('column'), metadataId: mark('column-id') }],
+      relationships: [{ kind: '1n', schemaName: 'cto_ticket_parent', metadataId: mark('relationship'), lookupLogicalName: mark('lookup') }],
+      records: { cto_ticket: [mark('row')] },
+    }),
   ];
   return { list, captured };
 }

@@ -365,6 +365,42 @@ BRANCHES.push(...['saved', 'unchanged'].map((outcome) => ({
   shows: (r) => r.ok === true && r.logicalName === 'contoso_ref' && r.connectionReferenceId === '00000000-0000-4000-8000-000000000001',
 })));
 
+// entities.provision answers a dry run's plan, or what it provisioned (engine/features/tables/entities-provision.js assembleResult). An
+// in-memory environment whose data model captured the table, one column and one relationship, and whose sample data made one row.
+const provisionDocument = () => ({
+  solution: { uniqueName: 'ContosoSolution', publisherPrefix: 'cto' },
+  entities: [{ schemaName: 'cto_ticket', displayName: 'Ticket', pluralName: 'Tickets', primaryAttribute: { schemaName: 'cto_name' }, columns: [{ schemaName: 'cto_code', type: 'Text' }] }],
+  relationships: [{ type: 'ManyToMany', schemaName: 'cto_ticket_ticket', entity1: 'cto_ticket', entity2: 'cto_ticket' }],
+  sampleData: { cto_ticket: [{ cto_name: 'One' }] },
+});
+const provisionWorld = () => ({ environment: {
+  emit: () => {},
+  checkLocalizedLabelLanguages: async () => {},
+  provisionSolution: async () => {},
+  provisionDataModel: async () => ({
+    entities: { cto_ticket: { logicalName: 'cto_ticket', entitySetName: 'cto_tickets', metadataId: '00000000-0000-4000-8000-000000000002' } },
+    columns: { cto_ticket: [{ schemaName: 'cto_code', logicalName: 'cto_code', metadataId: '00000000-0000-4000-8000-000000000003' }] },
+    relationships: [{ schemaName: 'cto_ticket_ticket', metadataId: '00000000-0000-4000-8000-000000000004' }],
+  }),
+  provisionSampleData: async () => ({ records: { cto_ticket: ['00000000-0000-4000-8000-000000000005'] } }),
+} });
+BRANCHES.push(
+  {
+    op: 'entities.provision',
+    label: 'dry run',
+    input: { document: provisionDocument(), apply: false, sampleData: true },
+    ports: provisionWorld,
+    shows: (r) => r.ok === true && r.dryRun === true && (Array.isArray(r.plan) ? r.plan.length === 5 : r.plan === 5),
+  },
+  {
+    op: 'entities.provision',
+    label: 'applied',
+    input: { document: provisionDocument(), apply: true, sampleData: true },
+    ports: provisionWorld,
+    shows: (r) => r.ok === true && r.solution === 'ContosoSolution' && r.entities.length === 1 && r.columns.length === 1 && r.relationships.length === 1,
+  },
+);
+
 async function rawAnswers(branch) {
   const op = OPERATIONS.find((o) => o.id === branch.op);
   if (branch.native) {

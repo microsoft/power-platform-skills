@@ -1069,6 +1069,39 @@
           }
         }
       }
+    },
+    {
+      "id": "entities.provision",
+      "summary": "Provision Dataverse tables, columns, choices, keys, relationships and sample rows from a provisioning document, or plan them (a dry run).",
+      "mutates": true,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "document": {
+            "type": "any",
+            "description": "the provisioning document: { solution, entities, relationships?, globalChoices?, sampleData?, languageCode? }"
+          },
+          "apply": {
+            "type": "boolean",
+            "description": "write; without it the plan only (a dry run)"
+          },
+          "sampleData": {
+            "type": "boolean",
+            "description": "also create the document's sample rows"
+          },
+          "languageCode": {
+            "type": "any",
+            "description": "the label language (LCID) to write in, when given"
+          }
+        }
+      }
     }
   ],
   "features": [

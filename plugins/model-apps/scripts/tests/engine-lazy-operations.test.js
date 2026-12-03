@@ -396,7 +396,7 @@ const isOperationFile = (m) => /^engine\/operations\/[^/]+\.js$/.test(m) && !['e
 
 test('creating the engine and --describe evaluate no module of an operation\'s run-body closure, read from the operation sources', async () => {
   const operations = operationFiles().map(runRoots);
-  assert.equal(operations.length, 31, `${operations.length} operation files were read`);
+  assert.equal(operations.length, 32, `${operations.length} operation files were read`);
   for (const { file, roots } of operations) assert.ok(roots.length, `${file}: no module of its run body was found, so the reading of its source is broken`);
   // The run-body closure of each operation: every plugin module a fresh process evaluates when it requires the operation's run
   // roots, nothing subtracted.

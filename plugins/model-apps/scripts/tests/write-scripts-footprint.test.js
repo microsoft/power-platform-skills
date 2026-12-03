@@ -141,3 +141,22 @@ test('the engine route of create-connection-reference.js loads little more than 
     ],
   }, t);
 });
+
+test('the engine route of provision-entities.js --apply loads little more than the provisioning itself needs', (t) => {
+  withinBudget('provision-entities.js', {
+    script: 'scripts/provision-entities.js',
+    args: ['--env', 'https://contoso.crm.dynamics.com', '--input', '@' + path.join(PLUGIN, 'samples', 'app-spec.support-desk.json'), '--apply'],
+    env: { FOOTPRINT_AT_CLIENT: '1' },
+    preloads: [path.join(__dirname, 'helpers', 'write-pin-lifecycle-org-preload.js')],
+    reference: [
+      'scripts/tests/helpers/write-pin-lifecycle-org-preload.js',
+      'scripts/provision-entities.js',
+      'scripts/host/entities-provision-node.js',
+      'scripts/host/node-transport.js',
+      'scripts/lib/entity-provision.js',
+      'scripts/lib/maker-sdk.js',
+      'scripts/lib/temp-workspace.js',
+      'engine/features/tables/entities-provision.js',
+    ],
+  }, t);
+});

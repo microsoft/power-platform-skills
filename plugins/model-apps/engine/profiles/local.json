@@ -36,7 +36,8 @@
     "dataverse.request": "on",
     "solution.settings": "on",
     "dataverseOperation.list": "on",
-    "connectionReference.create": "on"
+    "connectionReference.create": "on",
+    "entities.provision": "on"
   },
   "features": {
     "schemaVersion": "on",

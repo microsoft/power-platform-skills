@@ -37,6 +37,7 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `solution.settings` | Write a solution package's deployment-settings template, or import a package with a settings file applied. | yes | `environment`; `files` |
 | `dataverseOperation.list` | List the built-in Dataverse operations (WhoAmI, RetrieveVersion) a generative page may bind, from the reviewed catalogue. | no | — |
 | `connectionReference.create` | Create, or find and keep, a Dataverse connection reference (by logical name) for a connector, optionally bound to a connection and added to a solution. | yes | `environment` |
+| `entities.provision` | Provision Dataverse tables, columns, choices, keys, relationships and sample rows from a provisioning document, or plan them (a dry run). | yes | `environment` |
 
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
 
@@ -380,6 +381,17 @@ Create, or find and keep, a Dataverse connection reference (by logical name) for
 | `displayName` | string | no | the display name it is created with, or updated to |
 | `solution` | string | no | the unique name of the solution it is created in, or added to |
 | `authorized` | array | no | the consent keys for destructive changes (configurationAuthorizationKeys), e.g. rebinding it to another connection |
+
+## `entities.provision`
+
+Provision Dataverse tables, columns, choices, keys, relationships and sample rows from a provisioning document, or plan them (a dry run).
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `document` | any | no | the provisioning document: { solution, entities, relationships?, globalChoices?, sampleData?, languageCode? } |
+| `apply` | boolean | no | write; without it the plan only (a dry run) |
+| `sampleData` | boolean | no | also create the document's sample rows |
+| `languageCode` | any | no | the label language (LCID) to write in, when given |
 
 ## App Spec features allowed
 

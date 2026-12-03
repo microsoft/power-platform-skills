@@ -1,0 +1,19 @@
+{
+  "id": "entities.provision",
+  "order": 350,
+  "module": "entities-provision.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "entities.provision": "on"
+  },
+  "hosting": {
+    "entities.provision": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "entities.provision": "its environment port is an az token and two maker SDK workspaces on the local disk, which no host binds; offering table provisioning to a hosted author is its own reviewed change"
+    }
+  }
+}

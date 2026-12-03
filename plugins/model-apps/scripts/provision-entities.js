@@ -5,14 +5,13 @@
 //
 // Usage:
 //   node provision-entities.js --env <orgUrl> --input @<path> [--apply] [--sample-data] [--language-code|--languageCode <lcid>]
+//
+// The rules and the run are the engine's entities.provision (engine/operations/entities-provision.js, its rules in
+// engine/features/tables/entities-provision.js) over this machine's environment port (host/entities-provision-node.js). This file
+// is the command line: the arguments, the two SDK workspaces, the printing and the exit code. What it needs past the arguments is
+// loaded where it is first used.
 const path = require('node:path');
-const { validateProvisionInput } = require('../engine/features/tables/provision-input.js');
-const { makeRunner, provisionSolution, provisionDataModel, provisionSampleData, relationshipsInCreateOrder, checkLocalizedLabelLanguages } = require('./lib/entity-provision.js');
-const { quickCreateEnabledFor, normalizeLanguageCode, askedPrimaryNameLength, keyWaitsForNameLength } = require('./lib/app-spec.js');
-const { createAzHttpClient } = require('./lib/sdk-http-client.js');
-const { nodeTransport } = require('./host/node-transport.js');
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, readProvisionedLanguages, dataverseRequest } = require('./lib/dataverse-auth.js');
-const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 // Construct the SDK against the vendored bundle + an az-token HttpClient. Two clients:
@@ -22,6 +21,9 @@ const { makeWritesBlocking } = require('./lib/output-redaction.js');
 //                  fetchEntityMetadata/queryRecords).
 async function makeSdk(env, input) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js');
+  const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+  const { nodeTransport } = require('./host/node-transport.js');
+  const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
   const httpClient = createAzHttpClient(env, nodeTransport(env));
   const sdkTempDir = makeTempWorkspace('provision-');
   const provisionTempDir = makeTempWorkspace('provision-');
@@ -55,263 +57,38 @@ async function makeSdk(env, input) {
   return { sdk, provision, cleanup };
 }
 
-// Count the total steps in the plan for makeRunner's [n/total] narration.
-function computeTotal(input, opts) {
-  let total = 1; // solution
-  
-  // entities + columns + status reasons + alternate keys
-  for (const e of input.entities || []) {
-    total += 1; // table
-    // primary name column length step — MUST match provisionDataModel's condition (entity-provision.js) and buildPlan below:
-    // one narrated step (run, or skipped with the reason) whenever the input gives the name column a length.
-    if (askedPrimaryNameLength(e) !== undefined) total += 1;
-    // quick-create enable step — MUST match provisionDataModel's condition (entity-provision.js) and
-    // buildPlan below, or [n/total] drifts. This CLI's input has no forms[], so quickCreateEnabledFor
-    // fires only on an explicit entities[].quickCreate === true.
-    if (quickCreateEnabledFor(input, e)) total += 1;
-    total += (e.columns || []).filter((c) => c.type !== 'Lookup').length; // columns (Lookup comes from relationships)
-    total += (e.statusReasons || []).length; // status reasons
-    total += (e.alternateKeys || []).length; // alternate keys
-  }
-  
-  // relationships
-  total += (input.relationships || []).length;
-  
-  // global choices
-  total += (input.globalChoices || []).length;
-  
-  // sample data (if requested)
-  if (opts.sampleData && input.sampleData) {
-    total += Object.keys(input.sampleData).length;
-  }
-  
-  return total;
-}
-
-// Build a dry-run plan (list of steps that would be executed).
-function buildPlan(input, opts) {
-  const plan = [];
-  
-  plan.push(`solution ${input.solution.uniqueName}`);
-  
-  for (const gc of input.globalChoices || []) {
-    plan.push(`global choice ${gc.name}`);
-  }
-  
-  for (const e of input.entities || []) {
-    plan.push(`table ${e.schemaName}`);
-    if (quickCreateEnabledFor(input, e)) plan.push(`enable quick create on ${String(e.schemaName).toLowerCase()}`);
-    for (const c of e.columns || []) {
-      if (c.type !== 'Lookup') {
-        plan.push(`column ${e.schemaName}.${c.schemaName} (${c.type || 'Text'})`);
-      }
-    }
-    for (const sr of e.statusReasons || []) {
-      plan.push(`status reason ${e.schemaName}: ${sr.label}`);
-    }
-    for (const k of e.alternateKeys || []) {
-      if (!keyWaitsForNameLength(e, k)) plan.push(`alt key ${e.schemaName}.${k.schemaName}`);
-    }
-  }
-  
-  // In the order the apply creates them — a lookup labelled in several languages goes first — so the plan lists
-  // the steps in the order the run takes them (lib/entity-provision.js relationshipsInCreateOrder).
-  for (const rel of relationshipsInCreateOrder(input)) {
-    if (rel.type === 'OneToMany') {
-      plan.push(`relationship 1:N ${rel.referenced}->${rel.referencing}`);
-    } else if (rel.type === 'ManyToMany') {
-      plan.push(`relationship N:N ${rel.entity1}<->${rel.entity2}`);
-    }
-  }
-  
-  // After the relationships: where provisionDataModel sets the length of a table it creates (computeTotal counts the step too).
-  for (const e of input.entities || []) {
-    if (askedPrimaryNameLength(e) !== undefined) plan.push(`primary column length ${e.schemaName}.${e.primaryAttribute.schemaName}`);
-  }
-  // Then the alternate keys over a name column whose length is set: the apply makes such a key once that length is right
-  // (keyWaitsForNameLength, which depends on what the key's label is sent as and not on the language), where a table it creates has it.
-  // A key labelled in several languages that the environment made the name column too long to fit beside is made there too, which only the
-  // environment can say, so the plan lists it with its table and the apply makes it after the length step. computeTotal counts them with the other keys.
-  for (const e of input.entities || []) {
-    for (const k of e.alternateKeys || []) {
-      if (keyWaitsForNameLength(e, k)) plan.push(`alt key ${e.schemaName}.${k.schemaName}`);
-    }
-  }
-
-  if (opts.sampleData && input.sampleData) {
-    for (const [entityKey, records] of Object.entries(input.sampleData)) {
-      if (Array.isArray(records) && records.length > 0) {
-        plan.push(`${records.length} record(s) -> ${entityKey}`);
-      }
-    }
-  }
-  
-  return plan;
-}
-
-// The testable core: validates, computes plan, runs the shared provision functions.
-// `deps` injects { sdk, provision, emit, log, warn } so tests never touch the network.
+/**
+ * The testable core: validates, plans, or provisions — the engine's entities.provision under the command line's `local` profile
+ * (full diagnostics). `deps` injects { sdk, provision, emit, log, warn, provisionedLanguages } so tests never touch the network.
+ *
+ * Why what it answers cannot change: a refused document is the operation's INVALID_INPUT, whose details carry the validator's errors,
+ * answered as the { ok: false, errors } it always was (an input the engine cannot take as data — not JSON — is refused the same way,
+ * with the engine's reason); under 'full' diagnostics a throw is kept as the envelope's `cause` (the thrown value itself), so it is
+ * thrown again as it was; and this host gives the engine no token source, so no redaction scope rewrites a result (engine-node-core.js).
+ * @param {object} input - the provisioning document
+ * @param {object} [opts] - { apply, sampleData, languageCode }
+ * @param {object} [deps] - { sdk, provision, emit?, log?, warn?, provisionedLanguages? }
+ * @returns {Promise<object>} { ok: false, errors } | { ok: true, dryRun: true, plan } | { ok: true, solution, entities, columns, relationships, records }
+ */
 async function provisionEntities(input, opts = {}, deps = {}) {
-  // 1. Validation gate first — if invalid, return errors with ZERO SDK writes.
-  const v = validateProvisionInput(input);
-  if (!v.ok) {
-    return { ok: false, errors: v.errors };
-  }
-  
-  // 2. Dry-run default: without --apply, return a plan with NO SDK writes.
-  if (!opts.apply) {
-    const plan = buildPlan(input, opts);
-    return { ok: true, dryRun: true, plan };
-  }
-  
-  // 3. Apply: run the shared core (solution → data-model → sample-data-if-requested).
-  const log = deps.log || (() => undefined);
-  const emit = deps.emit || (() => undefined);
-  const warn = deps.warn || (() => undefined);
-  const sdk = deps.sdk;
-  const provision = deps.provision;
-  
-  const total = computeTotal(input, opts);
-  const runner = makeRunner({ emit, total });
-  
-  // Convert input to spec shape expected by the shared core
-  const spec = {
-    solution: input.solution,
-    entities: input.entities,
-    relationships: input.relationships || [],
-    globalChoices: input.globalChoices || [],
-    sampleData: input.sampleData,
-    // Carried through so a caller can pin the label LCID here exactly as an App Spec can. Without
-    // it the field would be silently dropped on this path while working on the build path.
-    ...(input.languageCode !== undefined ? { languageCode: input.languageCode } : {}),
-  };
-  
-  // A localized label in a language the organization has not provisioned stops here, before the publisher and the
-  // solution are created, rather than in the data-model phase after them (same check and halt as there; an
-  // unreadable language list does not stop the build). The data-model phase is told, so the list is read once.
-  await checkLocalizedLabelLanguages(spec, deps.provisionedLanguages);
-
-  // Provision solution
-  await provisionSolution({ sdk, provision, runner, solution: spec.solution });
-  
-  // Provision data model (entities, columns, relationships)
-  // `warn` is threaded so a fallback to the default label LCID is REPORTED here too. This CLI is the
-  // genpage create flow's data-model path, so without it a non-English org would hit the same opaque
-  // "language code 1033 is not a valid language for this organization" that #447 describes, with no
-  // diagnostic — the build path would explain itself and this one would not.
-  const dataModel = await provisionDataModel({
-    sdk,
-    provision,
-    runner,
-    spec,
-    apply: true,
-    languageCode: opts.languageCode,
-    // Same guard as the build path: an explicit override the org has not provisioned fails here,
-    // before any write, rather than half-succeeding (labels silently coerced to the base language,
-    // then a hard 400 on the first DateTime/Memo column).
-    provisionedLanguages: deps.provisionedLanguages,
-    localizedLabelsChecked: true,
-    warn,
+  const { apply, sampleData, languageCode } = opts;
+  const { entitiesProvisionPorts } = require('./host/entities-provision-node.js');
+  const { createNodeEngine } = require('./host/engine-node-core.js');
+  const engine = createNodeEngine({ env: process.env, capabilities: ['environment'], environment: entitiesProvisionPorts(deps) });
+  const answer = await engine.run({
+    op: 'entities.provision',
+    input: {
+      ...(input !== undefined ? { document: input } : {}),
+      apply: Boolean(apply),
+      sampleData: Boolean(sampleData),
+      ...(languageCode !== undefined ? { languageCode } : {}),
+    },
   });
-  
-  // Provision sample data (if requested)
-  let sampleResult = { records: {} };
-  if (opts.sampleData && spec.sampleData) {
-    sampleResult = await provisionSampleData({
-      sdk,
-      provision,
-      runner,
-      spec,
-      dataModel,
-    });
-  }
-  
-  // 4. Assemble the structured result from the captured maps.
-  // dataModel.entities is { [schemaName]: { logicalName, entitySetName, metadataId? } }
-  // We need to convert to the array shape: [{ schemaName, logicalName, entitySetName, metadataId? }]
-  const entities = Object.entries(dataModel.entities || {}).map(([schemaName, data]) => ({
-    schemaName,
-    logicalName: data.logicalName,
-    entitySetName: data.entitySetName,
-    metadataId: data.metadataId,
-  }));
-  
-  // Build columns array from dataModel.columns (real captured values) with fallback to input-derived
-  const columns = [];
-  for (const e of spec.entities) {
-    const capturedCols = dataModel.columns[e.schemaName] || [];
-    const capturedMap = new Map(capturedCols.map((c) => [c.schemaName, c]));
-    for (const c of e.columns || []) {
-      if (c.type !== 'Lookup') {
-        const captured = capturedMap.get(c.schemaName);
-        if (captured) {
-          columns.push({
-            table: e.schemaName.toLowerCase(),
-            schemaName: c.schemaName,
-            logicalName: captured.logicalName,
-            metadataId: captured.metadataId,
-          });
-        } else {
-          // Fallback for existing/uncaptured columns
-          columns.push({
-            table: e.schemaName.toLowerCase(),
-            schemaName: c.schemaName,
-            logicalName: c.schemaName.toLowerCase(),
-          });
-        }
-      }
-    }
-  }
-  
-  // Build relationships array from dataModel.relationships (real captured values) with fallback to input-derived
-  const relationships = [];
-  const capturedRelMap = new Map(dataModel.relationships.map((r) => [r.schemaName.toLowerCase(), r]));
-  for (const r of spec.relationships || []) {
-    let schema;
-    if (r.type === 'OneToMany') {
-      schema = r.schemaName || `${r.referenced}_${r.referencing}`;
-      const captured = capturedRelMap.get(schema.toLowerCase());
-      if (captured) {
-        relationships.push({
-          kind: '1n',
-          schemaName: captured.schemaName,
-          metadataId: captured.metadataId,
-          lookupLogicalName: captured.lookupLogicalName,
-        });
-      } else {
-        // Fallback for existing/uncaptured relationships
-        relationships.push({
-          kind: '1n',
-          schemaName: schema,
-        });
-      }
-    } else if (r.type === 'ManyToMany') {
-      schema = r.schemaName || `${r.entity1}_${r.entity2}`;
-      const captured = capturedRelMap.get(schema.toLowerCase());
-      if (captured) {
-        relationships.push({
-          kind: 'nn',
-          schemaName: captured.schemaName,
-          metadataId: captured.metadataId,
-        });
-      } else {
-        // Fallback for existing/uncaptured relationships
-        relationships.push({
-          kind: 'nn',
-          schemaName: schema,
-        });
-      }
-    }
-  }
-  
-  return {
-    ok: true,
-    solution: spec.solution.uniqueName,
-    entities,
-    columns,
-    relationships,
-    records: sampleResult.records || {},
-  };
+  if (answer.ok) return answer.result;
+  if ('cause' in answer.error) throw answer.error.cause;
+  const { details } = answer.error;
+  if (details && Array.isArray(details.errors)) return { ok: false, errors: details.errors };
+  return { ok: false, errors: [answer.error.message] };
 }
 
 async function main() {
@@ -343,6 +120,7 @@ async function main() {
   const rawLang = readAliasedFlag(flags, 'language-code', 'languageCode');
   let languageCode;
   if (rawLang !== undefined) {
+    const { normalizeLanguageCode } = require('./lib/app-spec.js');
     languageCode = normalizeLanguageCode(rawLang);
     if (languageCode === null) {
       makeWritesBlocking(process.stdout, process.stderr);
@@ -369,7 +147,7 @@ async function main() {
       provision,
       // Only consulted for an explicit override, and any failure resolves to null so a build never
       // breaks on the diagnostic itself.
-      provisionedLanguages: () => readProvisionedLanguages(env, (u, method, apiPath, body, options) => dataverseRequest(u, method, apiPath, body, { ...options, ...nodeTransport(u) })),
+      provisionedLanguages: () => readProvisionedLanguages(env, (u, method, apiPath, body, options) => dataverseRequest(u, method, apiPath, body, { ...options, ...require('./host/node-transport.js').nodeTransport(u) })),
     };
 
     r = await provisionEntities(input, opts, deps);

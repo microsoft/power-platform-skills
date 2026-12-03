@@ -36,7 +36,8 @@
     "dataverse.request": "off",
     "solution.settings": "off",
     "dataverseOperation.list": "off",
-    "connectionReference.create": "off"
+    "connectionReference.create": "off",
+    "entities.provision": "off"
   },
   "features": {
     "schemaVersion": "on",
@@ -119,6 +120,7 @@
     "solution.settings": "the environment port is pac and an az token, and the files port reads the package and the settings file and writes the template on the local file system, with work folders removed at the end of the process; no host binds those ports, and offering the import, which changes an environment, is its own reviewed change",
     "dataverseOperation.list": "the listing is offered only behind the dataverse-operations feature flag, which the command line reads from its own process environment; no host carries that switch, and offering built-in operation bindings to a hosted author is its own reviewed change",
     "connectionReference.create": "its environment port is an az token and a maker SDK workspace on the local disk, which no host binds; offering the create of a connection reference to a hosted author is its own reviewed change",
+    "entities.provision": "its environment port is an az token and two maker SDK workspaces on the local disk, which no host binds; offering table provisioning to a hosted author is its own reviewed change",
     "solutionRequired": "the solution is the boundary of what a hosted engine owns and may later delete, so every request names one",
     "existingTableUnchanged": "an existing table belongs to someone else: a hosted engine may add to it, never restyle it",
     "inlineContent": "a sandboxed engine has no disk to read a file from, so web resource content comes inline",
