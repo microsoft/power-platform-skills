@@ -95,6 +95,22 @@
     "fake/schema-unknown-operation": {"exit":1,"events":[[0,"tmp"],[3,"tmp"],[3,"out"],[3,"err"],[3,"end"]]},
     "fake/unknown-connector": {"exit":1,"events":[[0,"tmp"],[3,"tmp"],[3,"out"],[3,"err"],[3,"end"]]}
   },
+  "create-connection-reference.js": {
+    "contract/bad-env": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/connection-id-without-value": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/help": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/no-args": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/no-az": {"exit":1,"events":[[0,"tmp"],[0,"err"],[0,"end"]]},
+    "contract/short-connector-id": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/two-positionals": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/unknown-flag": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "fake/create": {"exit":0,"events":[[0,"tmp"],[1,"tmp"],[2,"tmp"],[3,"tmp"],[3,"out"],[3,"end"]]},
+    "fake/create-with-connection": {"exit":0,"events":[[0,"tmp"],[1,"tmp"],[2,"tmp"],[3,"tmp"],[8,"tmp"],[8,"out"],[8,"end"]]},
+    "fake/exists": {"exit":0,"events":[[0,"tmp"],[2,"tmp"],[2,"out"],[2,"end"]]},
+    "fake/refused-403": {"exit":1,"events":[[0,"tmp"],[1,"tmp"],[2,"tmp"],[2,"err"],[2,"end"]]},
+    "fake/refused-404": {"exit":1,"events":[[0,"tmp"],[1,"tmp"],[2,"tmp"],[2,"err"],[2,"end"]]},
+    "fake/refused-429": {"exit":1,"events":[[0,"tmp"],[1,"tmp"],[2,"tmp"],[2,"err"],[2,"end"]]}
+  },
   "data-fix.js": {
     "contract/apply-bad-plan-id": {"exit":1,"events":[[0,"tmp"],[0,"out"],[0,"err"],[0,"end"]]},
     "contract/apply-batch-size-not-a-number": {"exit":1,"events":[[0,"tmp"],[0,"out"],[0,"err"],[0,"end"]]},
@@ -275,6 +291,23 @@
     "fake/refused-404": {"exit":1,"events":[[1,"err"],[1,"write","requests.json"],[1,"end"]]},
     "fake/unbound": {"exit":0,"events":[[1,"out"],[1,"write","requests.json"],[1,"end"]]}
   },
+  "list-dataverse-operations.js": {
+    "contract/flag-off": {"exit":3,"events":[[0,"err"],[0,"end"]]},
+    "contract/flag-off-help": {"exit":3,"events":[[0,"err"],[0,"end"]]},
+    "contract/flag-on": {"exit":0,"events":[[0,"out"],[0,"end"]]},
+    "contract/flag-on-help": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/flag-on-unknown-flag": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/flag-zero": {"exit":3,"events":[[0,"err"],[0,"end"]]},
+    "fake/action": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "fake/empty": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "fake/missing": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "fake/not-an-object": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "fake/renamed": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "fake/reordered": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "fake/throws": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "fake/unloadable": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "fake/widened": {"exit":1,"events":[[0,"err"],[0,"end"]]}
+  },
   "list-languages.js": {
     "contract/bad-env": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/env-typo": {"exit":1,"events":[[0,"err"],[0,"end"]]},
@@ -375,6 +408,25 @@
     "contract/spec-without-at": {"exit":0,"events":[[0,"out"],[0,"end"]]},
     "contract/unknown-entity": {"exit":0,"events":[[0,"out"],[0,"end"]]},
     "contract/unparseable-spec": {"exit":1,"events":[[0,"end"]]}
+  },
+  "provision-entities.js": {
+    "contract/apply-no-az": {"exit":1,"events":[[0,"tmp"],[0,"err"],[0,"end"]]},
+    "contract/apply-with-value": {"exit":0,"events":[[0,"tmp"],[0,"out"],[0,"end"]]},
+    "contract/bad-env": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/bad-language-code": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/bom-input": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/help": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/input-without-value": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/missing-input": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/no-args": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/no-az": {"exit":0,"events":[[0,"tmp"],[0,"out"],[0,"end"]]},
+    "contract/unknown-flag": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/unparseable-input": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/without-env": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "contract/without-input": {"exit":1,"events":[[0,"err"],[0,"end"]]},
+    "fake/401": {"exit":1,"events":[[0,"tmp"],[6,"tmp"],[6,"err"],[6,"end"]]},
+    "fake/404": {"exit":1,"events":[[0,"tmp"],[1,"tmp"],[1,"err"],[1,"end"]]},
+    "fake/exit0-provisioned": {"exit":0,"events":[[0,"tmp"],[35,"tmp"],[35,"out"],[35,"end"]]}
   },
   "provision-solution.js": {
     "contract/bad-env": {"exit":1,"events":[[0,"tmp"],[0,"err"],[0,"end"]]},
