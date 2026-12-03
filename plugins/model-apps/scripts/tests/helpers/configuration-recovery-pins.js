@@ -412,7 +412,7 @@ async function recordAll({ route = 'script', scenarios = null, forms = null, ext
   }
 }
 
-module.exports = { recordAll, GOLDEN, KINDS, POSITIONS, payloadOf };
+module.exports = { recordAll, GOLDEN, KINDS, POSITIONS, payloadOf, faultedState, copyApp };
 
 if (require.main === module) {
   const mode = process.argv[2];
