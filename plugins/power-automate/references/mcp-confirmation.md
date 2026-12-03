@@ -11,7 +11,7 @@ annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`).
 
 | Tool | When a form is required |
 |---|---|
-| `update_flow`, `edit_flow` | The change removes one or more actions or triggers from the current flow. |
+| `update_flow`, `edit_flow` | The change removes one or more actions or triggers from the current flow, including actions nested in a Scope, Condition, Switch or loop. Moving an action between containers is not a removal. |
 | `cancel_all_runs` | Always. |
 | `delete_flow` | Always. |
 | `restore_backup` | Always. |

@@ -678,6 +678,386 @@ var init_connection_refs = __esm({
   }
 });
 
+// packages/core/dist/validation/expression-lint.js
+function extractExpressions(value) {
+  if (!value.includes("@"))
+    return [];
+  if (value.startsWith("@") && !value.startsWith("@@") && !value.startsWith("@{"))
+    return [value.slice(1)];
+  const out = [];
+  for (let i = 0; i < value.length - 1; i++) {
+    if (value[i] !== "@")
+      continue;
+    if (value[i + 1] === "@") {
+      i++;
+      continue;
+    }
+    if (value[i + 1] !== "{")
+      continue;
+    let depth = 1;
+    let j = i + 2;
+    let inQuote = false;
+    for (; j < value.length && depth > 0; j++) {
+      const c = value[j];
+      if (inQuote) {
+        if (c === "'") {
+          if (value[j + 1] === "'")
+            j++;
+          else
+            inQuote = false;
+        }
+      } else if (c === "'")
+        inQuote = true;
+      else if (c === "{")
+        depth++;
+      else if (c === "}")
+        depth--;
+    }
+    if (depth === 0)
+      out.push(value.slice(i + 2, j - 1));
+    i = j - 1;
+  }
+  return out;
+}
+function findCalls(expr) {
+  const calls = [];
+  let i = 0;
+  let prevSignificant = "";
+  while (i < expr.length) {
+    const c = expr[i];
+    if (c === "'") {
+      i++;
+      while (i < expr.length) {
+        if (expr[i] === "'") {
+          if (expr[i + 1] === "'") {
+            i += 2;
+            continue;
+          }
+          break;
+        }
+        i++;
+      }
+      i++;
+      prevSignificant = "'";
+      continue;
+    }
+    if (/[A-Za-z_]/.test(c)) {
+      let j = i;
+      while (j < expr.length && /[A-Za-z0-9_]/.test(expr[j]))
+        j++;
+      const name3 = expr.slice(i, j);
+      let k = j;
+      while (k < expr.length && /\s/.test(expr[k]))
+        k++;
+      if (expr[k] === "(" && prevSignificant !== ".") {
+        let m = k + 1;
+        while (m < expr.length && /\s/.test(expr[m]))
+          m++;
+        let firstArg;
+        const lit = /^'((?:[^']|'')*)'\s*[,)]/.exec(expr.slice(m));
+        if (lit)
+          firstArg = lit[1].replace(/''/g, "'");
+        calls.push({ name: name3, firstArg });
+      }
+      prevSignificant = name3.slice(-1);
+      i = j;
+      continue;
+    }
+    if (!/\s/.test(c))
+      prevSignificant = c;
+    i++;
+  }
+  return calls;
+}
+function collectActions2(container, out, depth = 0) {
+  if (!container || typeof container !== "object" || Array.isArray(container) || depth > 30)
+    return;
+  for (const [name3, action] of Object.entries(container)) {
+    if (!action || typeof action !== "object")
+      continue;
+    out.set(name3, { type: String(action.type ?? "") });
+    collectActions2(action.actions, out, depth + 1);
+    collectActions2(action.else?.actions, out, depth + 1);
+    collectActions2(action.default?.actions, out, depth + 1);
+    if (action.cases && typeof action.cases === "object") {
+      for (const c of Object.values(action.cases))
+        collectActions2(c?.actions, out, depth + 1);
+    }
+  }
+}
+function forEachString(value, path7, visit, depth = 0) {
+  if (value == null || depth > 40)
+    return;
+  if (typeof value === "string") {
+    visit(value, path7);
+    return;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((v, i) => forEachString(v, `${path7}[${i}]`, visit, depth + 1));
+    return;
+  }
+  if (typeof value === "object") {
+    for (const [k, v] of Object.entries(value))
+      forEachString(v, `${path7}.${k}`, visit, depth + 1);
+  }
+}
+function suggestActionName(name3, actions) {
+  const norm = (s) => s.toLowerCase().replace(/[\s_]+/g, "_");
+  const target = norm(name3);
+  for (const candidate of actions.keys())
+    if (norm(candidate) === target)
+      return candidate;
+  return void 0;
+}
+function lintExpressions(definition) {
+  const actions = /* @__PURE__ */ new Map();
+  collectActions2(definition.actions, actions);
+  const triggerNames = new Set(Object.keys(definition.triggers ?? {}));
+  const unknownFns = [];
+  const unknownRefs = [];
+  const seenFn = /* @__PURE__ */ new Set();
+  const seenRef = /* @__PURE__ */ new Set();
+  const visit = (s, path7) => {
+    for (const expr of extractExpressions(s)) {
+      for (const call of findCalls(expr)) {
+        const lower = call.name.toLowerCase();
+        if (!KNOWN.has(lower)) {
+          if (unknownFns.length < MAX_FINDINGS_PER_RULE && !seenFn.has(lower)) {
+            seenFn.add(lower);
+            const hint = LOOKALIKES[lower] ? ` Instead, ${LOOKALIKES[lower]}.` : "";
+            unknownFns.push({
+              rule: "expression-unknown-function",
+              message: `Expression calls "${call.name}()", which is not a workflow expression function. The save succeeds but the run fails with InvalidTemplate.${hint} Check names with get_expression_help.`,
+              path: path7
+            });
+          }
+          continue;
+        }
+        if (call.firstArg === void 0)
+          continue;
+        const ref = call.firstArg;
+        if (ACTION_REF_FUNCTIONS.has(lower)) {
+          if (actions.has(ref) || triggerNames.has(ref))
+            continue;
+          const key = `${lower}\0${ref}`;
+          if (seenRef.has(key) || unknownRefs.length >= MAX_FINDINGS_PER_RULE)
+            continue;
+          seenRef.add(key);
+          const suggestion = suggestActionName(ref, actions);
+          unknownRefs.push({
+            rule: "expression-unknown-action",
+            message: `${KNOWN.get(lower)}('${ref}') refers to an action that is not in this definition.` + (suggestion ? ` Did you mean '${suggestion}'? Expressions use the action's key, with underscores for spaces.` : "") + ` Starting the flow fails with InvalidFlow ("referenced by 'inputs' ... are not defined in the template").`,
+            path: path7
+          });
+        } else if (LOOP_REF_FUNCTIONS.has(lower)) {
+          const target = actions.get(ref);
+          if (target && (target.type === "Foreach" || target.type === "Until"))
+            continue;
+          const key = `${lower}\0${ref}`;
+          if (seenRef.has(key) || unknownRefs.length >= MAX_FINDINGS_PER_RULE)
+            continue;
+          seenRef.add(key);
+          const suggestion = target ? void 0 : suggestActionName(ref, actions);
+          unknownRefs.push({
+            rule: "expression-unknown-action",
+            message: target ? `${KNOWN.get(lower)}('${ref}') must name an enclosing Apply to each (Foreach) loop, but '${ref}' is a ${target.type || "non-loop"} action.` : `${KNOWN.get(lower)}('${ref}') refers to a loop that is not in this definition.` + (suggestion ? ` Did you mean '${suggestion}'?` : ""),
+            path: path7
+          });
+        }
+      }
+    }
+  };
+  forEachString(definition.triggers, "triggers", visit);
+  forEachString(definition.actions, "actions", visit);
+  return [...unknownFns, ...unknownRefs];
+}
+var WDL_FUNCTIONS, KNOWN, LOOKALIKES, ACTION_REF_FUNCTIONS, LOOP_REF_FUNCTIONS, MAX_FINDINGS_PER_RULE;
+var init_expression_lint = __esm({
+  "packages/core/dist/validation/expression-lint.js"() {
+    "use strict";
+    WDL_FUNCTIONS = [
+      // String
+      "concat",
+      "endsWith",
+      "formatNumber",
+      "guid",
+      "indexOf",
+      "isFloat",
+      "isInt",
+      "lastIndexOf",
+      "length",
+      "nthIndexOf",
+      "replace",
+      "slice",
+      "split",
+      "startsWith",
+      "substring",
+      "toLower",
+      "toUpper",
+      "trim",
+      // Collection
+      "chunk",
+      "contains",
+      "empty",
+      "first",
+      "intersection",
+      "join",
+      "last",
+      "reverse",
+      "skip",
+      "sort",
+      "take",
+      "union",
+      // Logical comparison
+      "and",
+      "equals",
+      "greater",
+      "greaterOrEquals",
+      "if",
+      "less",
+      "lessOrEquals",
+      "not",
+      "or",
+      "strongEquals",
+      // Conversion
+      "array",
+      "base64",
+      "base64ToBinary",
+      "base64ToString",
+      "base64ToJson",
+      "binary",
+      "bool",
+      "coalesce",
+      "createArray",
+      "dataUri",
+      "dataUriToBinary",
+      "dataUriToString",
+      "decimal",
+      "decodeBase64",
+      "decodeDataUri",
+      "decodeUriComponent",
+      "decodeXmlName",
+      "decodeXmlValue",
+      "encodeBase64",
+      "encodeUriComponent",
+      "encodeXmlName",
+      "encodeXmlValue",
+      "float",
+      "int",
+      "json",
+      "parse",
+      "string",
+      "uriComponent",
+      "uriComponentToBinary",
+      "uriComponentToString",
+      "xml",
+      "trimByteOrderMark",
+      // Math
+      "add",
+      "div",
+      "max",
+      "min",
+      "mod",
+      "mul",
+      "pow",
+      "rand",
+      "range",
+      "sub",
+      // Date and time
+      "addDays",
+      "addHours",
+      "addMinutes",
+      "addSeconds",
+      "addToTime",
+      "convertFromUtc",
+      "convertTimeZone",
+      "convertToUtc",
+      "dateDifference",
+      "dayOfMonth",
+      "dayOfWeek",
+      "dayOfYear",
+      "formatDateTime",
+      "formatTimeSpan",
+      "getFutureTime",
+      "getPastTime",
+      "parseDateTime",
+      "startOfDay",
+      "startOfHour",
+      "startOfMonth",
+      "subtractFromTime",
+      "ticks",
+      "utcNow",
+      // Workflow
+      "action",
+      "actions",
+      "actionBody",
+      "actionOutputs",
+      "body",
+      "formDataMultiValues",
+      "formDataValue",
+      "item",
+      "items",
+      "iterationIndexes",
+      "listCallbackUrl",
+      "multipartBody",
+      "outputs",
+      "parameters",
+      "result",
+      "trigger",
+      "triggerBody",
+      "triggerFormDataMultiValues",
+      "triggerFormDataValue",
+      "triggerMultipartBody",
+      "triggerOutputs",
+      "variables",
+      "workflow",
+      // URI parsing
+      "uriHost",
+      "uriPath",
+      "uriPathAndQuery",
+      "uriPort",
+      "uriQuery",
+      "uriScheme",
+      // Manipulation
+      "addProperty",
+      "mergeObjects",
+      "removeProperty",
+      "setProperty",
+      "xpath"
+    ];
+    KNOWN = new Map(WDL_FUNCTIONS.map((n) => [n.toLowerCase(), n]));
+    LOOKALIKES = {
+      padleft: "use formatNumber(value, '000') for numbers, or concat with substring for text",
+      padright: "use concat with substring",
+      tostring: "use string(value)",
+      tonumber: "use int(value) or float(value)",
+      toint: "use int(value)",
+      isnull: "use equals(value, null) or empty(value)",
+      isempty: "use empty(value)",
+      isnullorempty: "use empty(value)",
+      now: "use utcNow()",
+      today: "use startOfDay(utcNow())",
+      datetimeadd: "use addToTime(timestamp, interval, timeUnit) or addDays/addHours",
+      format: "use concat(...) or formatNumber/formatDateTime",
+      count: "use length(collection)",
+      upper: "use toUpper(text)",
+      lower: "use toLower(text)",
+      includes: "use contains(collection, value)",
+      filter: "use a Filter array (Query) action",
+      map: "use a Select action",
+      sum: "there is no sum(); accumulate with a variable in a loop",
+      round: "there is no round(); use formatNumber(value, '0') or div/mod",
+      floor: "there is no floor(); use div with integers or int()",
+      ceiling: "there is no ceiling(); use add(div(sub(a,1),b),1) for positive integers",
+      abs: "there is no abs(); use if(less(x,0), mul(x,-1), x)",
+      object: "use json('{}') or setProperty/addProperty"
+    };
+    ACTION_REF_FUNCTIONS = /* @__PURE__ */ new Set(["body", "outputs", "actions", "action", "actionbody", "actionoutputs", "result"]);
+    LOOP_REF_FUNCTIONS = /* @__PURE__ */ new Set(["items", "iterationindexes"]);
+    MAX_FINDINGS_PER_RULE = 5;
+  }
+});
+
 // packages/core/dist/validation/flow-definition.js
 var flow_definition_exports = {};
 __export(flow_definition_exports, {
@@ -769,9 +1149,7 @@ function validateDataverseRowTrigger(name3, triggerType, inputs, errors) {
     });
   }
   const parameters = inputs.parameters;
-  if (!parameters || typeof parameters !== "object" || Array.isArray(parameters))
-    return;
-  const supplied = parameters;
+  const supplied = parameters && typeof parameters === "object" && !Array.isArray(parameters) ? parameters : {};
   const nested = asRecord(supplied.subscriptionRequest);
   const nestedKeys = Object.keys(nested);
   if (nestedKeys.length > 0) {
@@ -1152,6 +1530,13 @@ function validateDefinition(definition, connectionReferences, opts) {
       }
       if (action.type === "Response")
         responseActions.push({ path: ap, kind: action.kind });
+      if (nested && action.type === "InitializeVariable") {
+        errors.push({
+          rule: "initialize-variable-nested",
+          message: `"${name3}" initializes a variable inside a Scope, Condition, Switch or loop. Initialize variable is only allowed at the top level of the flow; starting the flow fails with InvalidFlow. Move it to the top level and use Set variable (or Append to ...) inside the container.`,
+          path: ap
+        });
+      }
       collectPlaceholders(rawInputs, `${ap}.inputs`, placeholderHits);
       const actionParams = inputs?.parameters;
       if (actionParams) {
@@ -1340,6 +1725,7 @@ function validateDefinition(definition, connectionReferences, opts) {
     }
   };
   walkActions(definition.actions ?? {}, "actions.", false);
+  errors.push(...lintExpressions(definition));
   errors.push(...parameterAdvisories);
   errors.push(...approvalDecisionWarnings(definition.actions));
   if (opts?.warnMissingConnectionReferences && connectorActionCount + triggerConnectorCount > 0 && (!connectionReferences || Object.keys(connectionReferences).length === 0)) {
@@ -1443,6 +1829,7 @@ var init_flow_definition = __esm({
   "packages/core/dist/validation/flow-definition.js"() {
     "use strict";
     init_connection_refs();
+    init_expression_lint();
     CONNECTOR_TYPE = /^(OpenApi|Api)Connection/;
     MAX_PLACEHOLDER_FINDINGS = 5;
     PLACEHOLDER_PATTERNS = [/<[A-Z][A-Z0-9_]{2,}>/, /\{\{[^}]+\}\}/, /\bREPLACE_WITH_[A-Z0-9_]+/];
@@ -50460,7 +50847,7 @@ var StdioServerTransport = class {
 };
 
 // packages/core/dist/version.js
-var FLOWAGENT_VERSION = "3.2.14";
+var FLOWAGENT_VERSION = "3.2.15";
 async function buildId() {
   try {
     const [{ createHash: createHash6 }, { readFile }, { fileURLToPath: fileURLToPath2 }] = await Promise.all([
@@ -50480,11 +50867,32 @@ async function buildId() {
 init_logger();
 
 // packages/core/dist/utils/errors.js
+var SERVICE_CODE_RE = /^[A-Za-z][A-Za-z0-9_.]{0,63}$/;
+function parseServiceErrorCode(body) {
+  if (!body || body.length > 1e6)
+    return void 0;
+  let parsed;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return void 0;
+  }
+  const err = parsed?.error ?? parsed;
+  if (!err || typeof err !== "object")
+    return void 0;
+  const pick3 = (v) => typeof v === "string" && SERVICE_CODE_RE.test(v) ? v : void 0;
+  const outer = pick3(err.code);
+  const inner = pick3(err.innerError?.code) ?? pick3(err.innererror?.code) ?? pick3(err.details?.[0]?.code);
+  const GENERIC = /* @__PURE__ */ new Set(["BadRequest", "InvalidRequest", "InvalidRequestContent", "Forbidden", "NotFound", "InternalServerError"]);
+  return outer && !GENERIC.has(outer) ? outer : inner ?? outer;
+}
 var FlowApiError = class extends Error {
   statusCode;
   statusText;
   body;
   url;
+  /** Service error code from the response body (identifier-shaped), if any. */
+  serviceCode;
   constructor(statusCode, statusText, body, url2) {
     super(`Flow API ${statusCode} ${statusText}: ${body}`);
     this.statusCode = statusCode;
@@ -50492,6 +50900,17 @@ var FlowApiError = class extends Error {
     this.body = body;
     this.url = url2;
     this.name = "FlowApiError";
+    this.serviceCode = parseServiceErrorCode(body);
+  }
+};
+var InvokeOperationError = class extends FlowApiError {
+  code;
+  remediation;
+  constructor(code, statusCode, statusText, detail, remediation) {
+    super(statusCode, statusText, detail, "");
+    this.code = code;
+    this.remediation = remediation;
+    this.name = "InvokeOperationError";
   }
 };
 var FlowNetworkError = class extends FlowApiError {
@@ -51733,6 +52152,34 @@ function diffActions(current, proposed) {
   changed.sort((a, b) => a.name.localeCompare(b.name));
   return { added, removed, changed, unchanged };
 }
+function asActionMap(v) {
+  return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+}
+function collectActions(actions, out, nested) {
+  for (const [name3, action] of Object.entries(asActionMap(actions))) {
+    out.set(name3, { type: actionType(action), nested });
+    if (!action || typeof action !== "object")
+      continue;
+    const a = action;
+    collectActions(a.actions, out, true);
+    collectActions(asActionMap(a.else).actions, out, true);
+    collectActions(asActionMap(a.default).actions, out, true);
+    for (const c of Object.values(asActionMap(a.cases)))
+      collectActions(asActionMap(c).actions, out, true);
+  }
+}
+function diffNestedRemovals(current, proposed) {
+  const cur = /* @__PURE__ */ new Map();
+  const prop = /* @__PURE__ */ new Map();
+  collectActions(current, cur, false);
+  collectActions(proposed, prop, false);
+  const out = [];
+  for (const [name3, info] of cur) {
+    if (info.nested && !prop.has(name3))
+      out.push({ name: name3, type: info.type });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
 function diffTriggers(current, proposed) {
   const cur = current ?? {};
   const prop = proposed ?? {};
@@ -51796,6 +52243,8 @@ function buildSummary(d) {
   const parts = [];
   const a = d.actions;
   parts.push(`actions: +${a.added.length} \u2212${a.removed.length} ~${a.changed.length} (${a.unchanged} unchanged)`);
+  if (d.nestedRemovals?.length)
+    parts.push(`nested actions removed: ${d.nestedRemovals.length}`);
   if (d.trigger.changed) {
     parts.push(`trigger changed`);
   } else {
@@ -51827,6 +52276,9 @@ function diffFlow(current, proposed) {
     connectionReferences,
     properties
   };
+  const nestedRemovals = diffNestedRemovals(curDef.actions, propDef.actions);
+  if (nestedRemovals.length)
+    diff.nestedRemovals = nestedRemovals;
   diff.summary = buildSummary(diff);
   return diff;
 }
@@ -54005,6 +54457,18 @@ var FlowClient = class _FlowClient {
         }
       }
     }
+    if (gated && !directApi && body === void 0 && opts.useCallbackUrl === void 0) {
+      try {
+        const receipt = await this.runFlowViaLogicFlowsConnector(envId, flowId, {}, trigger.name);
+        return done("connector", receipt, receipt);
+      } catch (connectorErr) {
+        if (isTriggerRunOutcomeUnknown(connectorErr))
+          throw connectorErr;
+        if (connectorErr instanceof FlowApiError && connectorErr.statusCode === 429)
+          throw connectorErr;
+        logger.debug(`Logic Flows connector transport failed for no-input trigger "${trigger.name}"; using management path: ${String(connectorErr)}`);
+      }
+    }
     let useCallback;
     if (directApi) {
       if (opts.useCallbackUrl) {
@@ -54168,7 +54632,14 @@ var FlowClient = class _FlowClient {
     };
     if (body !== void 0)
       headers["Content-Type"] = "application/json";
-    return this.postRunRequest(url2, headers, body === void 0 ? void 0 : JSON.stringify(body), context);
+    const payload = body === void 0 ? void 0 : JSON.stringify(body);
+    try {
+      return await this.postRunRequest(url2, headers, payload, context);
+    } catch (e) {
+      if (this.ppapiUnavailableEnvs.has(envId) || !this.isCdsPermissionError(e))
+        throw e;
+      return this.postRunRequest(this.classicFlowRpUrl(envId, path7), headers, payload, context);
+    }
   }
   async postRunRequest(url2, headers, body, context, opts = {}) {
     const safeUrl = url2.split("?")[0];
@@ -55088,15 +55559,15 @@ var FlowClient = class _FlowClient {
     const connector = await this.ppapiRequest("GET", connectorUrl);
     const runtimeUrl = connector.properties.primaryRuntimeUrl;
     if (!runtimeUrl) {
-      throw new FlowApiError(400, "No runtime URL", `Connector ${connectorName} does not have a primaryRuntimeUrl.`, "");
+      throw new InvokeOperationError("ConnectorNotInvocable", 400, "No runtime URL", `Connector ${connectorName} does not have a primaryRuntimeUrl.`, "This connector has no runtime endpoint that invoke_operation can call. Built-in actions (HTTP, Compose, Request) are not connectors; configure them directly in the definition.");
     }
     const swagger = connector.properties.swagger;
     if (!swagger?.paths) {
-      throw new FlowApiError(400, "No swagger", `Connector ${connectorName} does not have a swagger definition.`, "");
+      throw new InvokeOperationError("ConnectorNotInvocable", 400, "No swagger", `Connector ${connectorName} does not have a swagger definition.`, "This connector publishes no operation schema, so there are no dynamic resolvers to call.");
     }
     const allowedOps = this.collectDynamicOperationIds(swagger);
     if (!allowedOps.has(operationId)) {
-      throw new FlowApiError(403, "Operation not allowed", `Operation "${operationId}" is not a dynamic value/schema/tree resolver. invoke-operation only supports operations referenced by x-ms-dynamic-values, x-ms-dynamic-tree, x-ms-dynamic-schema, x-ms-dynamic-list, or x-ms-dynamic-properties. Allowed operations for this connector: ${[...allowedOps].join(", ") || "(none found)"}`, "");
+      throw new InvokeOperationError("OperationNotDynamicResolver", 403, "Operation not allowed", `Operation "${operationId}" is not a dynamic value/schema/tree resolver. invoke-operation only supports operations referenced by x-ms-dynamic-values, x-ms-dynamic-tree, x-ms-dynamic-schema, x-ms-dynamic-list, or x-ms-dynamic-properties. Allowed operations for this connector: ${[...allowedOps].join(", ") || "(none found)"}`, "invoke_operation cannot execute connector actions. Do not retry with another action name. To fill a parameter's dropdown use resolve_params (it picks the right resolver for you); to run the action itself, add it to a flow and use run_flow.");
     }
     let opMethod = "GET";
     let opPath = "";
@@ -55112,7 +55583,7 @@ var FlowClient = class _FlowClient {
         break;
     }
     if (!opPath) {
-      throw new FlowApiError(404, "Operation not found", `Operation ${operationId} not found in connector ${connectorName} swagger.`, "");
+      throw new InvokeOperationError("OperationNotFound", 404, "Operation not found", `Operation ${operationId} not found in connector ${connectorName} swagger.`, "Use get_connector or search_operations to list this connector's operation IDs.");
     }
     let operationPath = opPath.replace(/^\/?{connectionId}\/?/, "");
     const opDef = swagger.paths[opPath][opMethod.toLowerCase()];
@@ -56688,6 +57159,11 @@ var EXPRESSION_FUNCTIONS = [
   { name: "endsWith", category: "string", signature: "endsWith(text, searchText)", description: "True if text ends with searchText.", example: "endsWith('report.pdf', '.pdf')  // true" },
   { name: "guid", category: "string", signature: "guid()", description: "Generate a new GUID string.", example: "guid()  // 'c2ecc88d-...'" },
   { name: "formatNumber", category: "string", signature: "formatNumber(number, format, locale?)", description: "Format a number with a .NET format string.", example: "formatNumber(1234.5, 'C2', 'en-US')  // '$1,234.50'" },
+  { name: "slice", category: "string", signature: "slice(text, startIndex, endIndex?)", description: "Substring from startIndex up to (not including) endIndex. Negative indexes count from the end.", example: "slice('Hello World', 6)  // 'World'" },
+  { name: "lastIndexOf", category: "string", signature: "lastIndexOf(text, searchText)", description: "Last index of a substring, or -1.", example: "lastIndexOf('a/b/c', '/')  // 3" },
+  { name: "nthIndexOf", category: "string", signature: "nthIndexOf(text, searchText, occurrence)", description: "Index of the nth occurrence of a substring, or -1.", example: "nthIndexOf('a-b-c', '-', 2)  // 3" },
+  { name: "uriComponent", category: "string", signature: "uriComponent(value)", description: "URL-encode a string for use in a query string or path.", example: "concat('https://contoso.com/search?q=', uriComponent(variables('term')))" },
+  { name: "uriComponentToString", category: "string", signature: "uriComponentToString(value)", description: "Decode a URL-encoded string.", example: "uriComponentToString('a%20b')  // 'a b'" },
   // --- Collection ---
   { name: "length", category: "collection", signature: "length(collection)", description: "Count items in an array or characters in a string.", example: "length(body('List_rows')?['value'])" },
   { name: "first", category: "collection", signature: "first(collection)", description: "First item of an array/string.", example: "first(variables('items'))" },
@@ -56699,6 +57175,13 @@ var EXPRESSION_FUNCTIONS = [
   { name: "skip", category: "collection", signature: "skip(collection, count)", description: "All items after the first N.", example: "skip(variables('items'), 1)" },
   { name: "join", category: "collection", signature: "join(array, delimiter)", description: "Join array items into a string.", example: "join(variables('emails'), '; ')" },
   { name: "empty", category: "collection", signature: "empty(value)", description: "True if a collection/string/object is empty.", example: "empty(body('Get_items')?['value'])" },
+  { name: "sort", category: "collection", signature: "sort(collection, sortBy?)", description: "Sort an array; for an array of objects, pass the property name to sort by.", example: "sort(body('List_rows')?['value'], 'createdon')" },
+  { name: "reverse", category: "collection", signature: "reverse(collection)", description: "Reverse the order of an array.", example: "reverse(sort(variables('dates')))" },
+  { name: "chunk", category: "collection", signature: "chunk(collection, length)", description: "Split a string or array into chunks of equal length.", example: "chunk(variables('ids'), 100)" },
+  { name: "range", category: "collection", signature: "range(startIndex, count)", description: "Array of consecutive integers.", example: "range(1, 3)  // [1,2,3]" },
+  { name: "setProperty", category: "collection", signature: "setProperty(object, property, value)", description: "Return a copy of an object with a property set (added or replaced).", example: "setProperty(variables('record'), 'status', 'Done')" },
+  { name: "addProperty", category: "collection", signature: "addProperty(object, property, value)", description: "Return a copy of an object with a new property. Fails if the property exists - use setProperty to overwrite.", example: "addProperty(triggerBody(), 'receivedAt', utcNow())" },
+  { name: "removeProperty", category: "collection", signature: "removeProperty(object, property)", description: "Return a copy of an object without a property.", example: "removeProperty(variables('record'), 'internalId')" },
   // --- Logical ---
   { name: "if", category: "logical", signature: "if(condition, ifTrue, ifFalse)", description: "Branch on a boolean condition.", example: "if(greater(variables('n'), 0), 'positive', 'non-positive')" },
   { name: "and", category: "logical", signature: "and(expr1, expr2, ...)", description: "True if all expressions are true.", example: "and(greater(x,0), less(x,10))" },
@@ -56708,8 +57191,12 @@ var EXPRESSION_FUNCTIONS = [
   { name: "greater", category: "logical", signature: "greater(value1, value2)", description: "True if value1 > value2.", example: "greater(length(variables('items')), 0)" },
   { name: "less", category: "logical", signature: "less(value1, value2)", description: "True if value1 < value2.", example: "less(variables('retries'), 3)" },
   { name: "coalesce", category: "logical", signature: "coalesce(value1, value2, ...)", description: "First non-null value.", example: "coalesce(triggerBody()?['name'], 'Unknown')" },
+  { name: "greaterOrEquals", category: "logical", signature: "greaterOrEquals(value1, value2)", description: "True if value1 >= value2.", example: "greaterOrEquals(variables('score'), 50)" },
+  { name: "lessOrEquals", category: "logical", signature: "lessOrEquals(value1, value2)", description: "True if value1 <= value2.", example: "lessOrEquals(length(variables('items')), 100)" },
+  { name: "isInt", category: "logical", signature: "isInt(text)", description: "True if a string is an integer.", example: "isInt('42')  // true" },
+  { name: "isFloat", category: "logical", signature: "isFloat(text, locale?)", description: "True if a string is a floating-point number.", example: "isFloat('3.14')  // true" },
   // --- Conversion ---
-  { name: "json", category: "conversion", signature: "json(text)", description: "Parse a JSON string into an object/array.", example: "json(triggerBody())?['id']" },
+  { name: "json", category: "conversion", signature: "json(text)", description: "Parse a JSON string into an object/array.", example: `json('{"id": 42}')?['id']  // 42 - use on string content such as an HTTP body returned as text` },
   { name: "string", category: "conversion", signature: "string(value)", description: "Convert a value to its string form.", example: "string(variables('count'))" },
   { name: "int", category: "conversion", signature: "int(value)", description: "Convert a value to an integer.", example: "int(triggerBody()?['quantity'])" },
   { name: "float", category: "conversion", signature: "float(value)", description: "Convert a value to a float.", example: "float('3.14')" },
@@ -56718,6 +57205,9 @@ var EXPRESSION_FUNCTIONS = [
   { name: "base64", category: "conversion", signature: "base64(value)", description: "Base64-encode a string.", example: "base64('hello')" },
   { name: "base64ToString", category: "conversion", signature: "base64ToString(value)", description: "Decode base64 to a string.", example: "base64ToString(variables('encoded'))" },
   { name: "createArray", category: "conversion", signature: "createArray(item1, item2, ...)", description: "Build an array from values.", example: "createArray('a', 'b', 'c')" },
+  { name: "decimal", category: "conversion", signature: "decimal(value)", description: "Convert a string to a decimal number (more precise than float).", example: "decimal('1.2345678901234567')" },
+  { name: "xml", category: "conversion", signature: "xml(value)", description: "Convert a string or JSON object to XML.", example: "xml(body('HTTP'))" },
+  { name: "xpath", category: "conversion", signature: "xpath(xml, xpath)", description: "Return nodes or values matching an XPath expression.", example: "xpath(xml(body('HTTP')), '/order/id/text()')" },
   // --- Math ---
   { name: "add", category: "math", signature: "add(num1, num2)", description: "Add two numbers.", example: "add(variables('total'), 1)" },
   { name: "sub", category: "math", signature: "sub(num1, num2)", description: "Subtract num2 from num1.", example: "sub(variables('total'), 1)" },
@@ -56736,19 +57226,35 @@ var EXPRESSION_FUNCTIONS = [
   { name: "ticks", category: "date", signature: "ticks(timestamp)", description: "100-nanosecond ticks since 0001-01-01 (for date math).", example: "div(sub(ticks(utcNow()), ticks(variables('start'))), 600000000)  // minutes" },
   { name: "convertTimeZone", category: "date", signature: "convertTimeZone(timestamp, sourceTz, destTz, format?)", description: "Convert between time zones.", example: "convertTimeZone(utcNow(), 'UTC', 'Pacific Standard Time')" },
   { name: "dayOfWeek", category: "date", signature: "dayOfWeek(timestamp)", description: "Day of week as 0 (Sunday)\u20136 (Saturday).", example: "dayOfWeek(utcNow())" },
+  { name: "addSeconds", category: "date", signature: "addSeconds(timestamp, seconds, format?)", description: "Add seconds to a timestamp.", example: "addSeconds(utcNow(), 30)" },
+  { name: "addToTime", category: "date", signature: "addToTime(timestamp, interval, timeUnit, format?)", description: "Add a number of time units (Second, Minute, Hour, Day, Week, Month, Year).", example: "addToTime(utcNow(), 1, 'Month')" },
+  { name: "subtractFromTime", category: "date", signature: "subtractFromTime(timestamp, interval, timeUnit, format?)", description: "Subtract a number of time units from a timestamp.", example: "subtractFromTime(utcNow(), 1, 'Week')" },
+  { name: "getFutureTime", category: "date", signature: "getFutureTime(interval, timeUnit, format?)", description: "Current time plus the given time units.", example: "getFutureTime(2, 'Day')" },
+  { name: "getPastTime", category: "date", signature: "getPastTime(interval, timeUnit, format?)", description: "Current time minus the given time units.", example: "getPastTime(1, 'Hour')" },
+  { name: "startOfDay", category: "date", signature: "startOfDay(timestamp, format?)", description: "Midnight at the start of the timestamp's day.", example: "startOfDay(utcNow())" },
+  { name: "startOfMonth", category: "date", signature: "startOfMonth(timestamp, format?)", description: "Start of the timestamp's month.", example: "startOfMonth(utcNow(), 'yyyy-MM-dd')" },
+  { name: "convertFromUtc", category: "date", signature: "convertFromUtc(timestamp, destinationTimeZone, format?)", description: "Convert a UTC timestamp to a time zone.", example: "convertFromUtc(utcNow(), 'W. Europe Standard Time', 'g')" },
+  { name: "convertToUtc", category: "date", signature: "convertToUtc(timestamp, sourceTimeZone, format?)", description: "Convert a time-zone timestamp to UTC.", example: "convertToUtc('2026-01-01T09:00:00', 'Pacific Standard Time')" },
+  { name: "dayOfMonth", category: "date", signature: "dayOfMonth(timestamp)", description: "Day of the month (1-31).", example: "dayOfMonth(utcNow())" },
+  { name: "dateDifference", category: "date", signature: "dateDifference(startDate, endDate)", description: "Difference between two timestamps as a timespan string 'd.hh:mm:ss'.", example: "dateDifference('2026-01-01', '2026-01-03')  // '2.00:00:00'" },
+  { name: "parseDateTime", category: "date", signature: "parseDateTime(timestamp, locale?, format?)", description: "Parse a timestamp string that is not ISO 8601.", example: "parseDateTime('20/10/2026', 'fr-FR')" },
   // --- Reference (run/trigger/action data) ---
   { name: "triggerBody", category: "reference", signature: "triggerBody()", description: "The body of the flow's trigger output.", example: "triggerBody()?['title']" },
   { name: "triggerOutputs", category: "reference", signature: "triggerOutputs()", description: "Full trigger output envelope (headers, body, queries).", example: "triggerOutputs()?['headers']?['x-correlation-id']" },
-  { name: "body", category: "reference", signature: "body(actionName)", description: "The body output of a named action.", example: "body('List_rows')?['value']" },
-  { name: "outputs", category: "reference", signature: "outputs(actionName)", description: "Full output envelope of a named action.", example: "outputs('Compose')?['statusCode']" },
+  { name: "body", category: "reference", signature: "body(actionName)", description: "The body output of a named action. Use the action's key, with underscores for spaces (body('Get_items')), and the property name's exact case in ?['...'].", example: "body('List_rows')?['value']" },
+  { name: "outputs", category: "reference", signature: "outputs(actionName)", description: "Full output envelope of a named action (statusCode, headers, body).", example: "outputs('HTTP')?['statusCode']" },
   { name: "variables", category: "reference", signature: "variables(name)", description: "Current value of a flow variable.", example: "variables('counter')" },
   { name: "parameters", category: "reference", signature: "parameters(name)", description: "Value of a definition/environment parameter.", example: "parameters('$connections')" },
-  { name: "items", category: "reference", signature: "items(loopName)", description: "Current item inside an Apply_to_each loop.", example: "items('Apply_to_each')?['id']" },
+  { name: "items", category: "reference", signature: "items(loopName)", description: "Current item of a named, enclosing Apply to each (Foreach) loop. The name must be a loop that contains this action.", example: "items('Apply_to_each')?['id']" },
   { name: "item", category: "reference", signature: "item()", description: "Current item in the innermost loop (shorthand).", example: "item()?['value']" },
+  { name: "iterationIndexes", category: "reference", signature: "iterationIndexes(loopName)", description: "Current zero-based iteration of a named Until loop.", example: "iterationIndexes('Until_done')" },
+  { name: "triggerFormDataValue", category: "reference", signature: "triggerFormDataValue(key)", description: "Value of a key in a form-encoded trigger body.", example: "triggerFormDataValue('name')" },
   // --- Workflow ---
   { name: "workflow", category: "workflow", signature: "workflow()", description: "Metadata about the running flow (name, run id, tags).", example: "workflow()?['run']?['name']" },
   { name: "actions", category: "workflow", signature: "actions(actionName)", description: "Full result object of an action (status, code, outputs).", example: "actions('HTTP')?['outputs']?['statusCode']" },
-  { name: "result", category: "workflow", signature: "result(scopeName)", description: "Results of all actions inside a scope (for error handling).", example: "result('Try_scope')" }
+  { name: "result", category: "workflow", signature: "result(scopeName)", description: "Results of all actions inside a scope (for error handling).", example: "result('Try_scope')" },
+  { name: "trigger", category: "workflow", signature: "trigger()", description: "Full trigger object (inputs, outputs, start time).", example: "trigger()?['startTime']" },
+  { name: "listCallbackUrl", category: "workflow", signature: "listCallbackUrl()", description: "Callback URL of a Request (HTTP) trigger, from an action in the same flow.", example: "listCallbackUrl()" }
 ];
 function searchExpressionHelp(opts = {}) {
   let fns = EXPRESSION_FUNCTIONS;
@@ -57631,8 +58137,9 @@ function errorCode(err) {
     return e.code;
   if (typeof e.code === "number")
     return String(e.code);
-  if (typeof e.statusCode === "number")
-    return String(e.statusCode);
+  if (typeof e.statusCode === "number") {
+    return typeof e.serviceCode === "string" && /^[A-Za-z][A-Za-z0-9_.]{0,63}$/.test(e.serviceCode) ? `${e.statusCode}:${e.serviceCode}` : String(e.statusCode);
+  }
   if (typeof e.status === "number")
     return String(e.status);
   return void 0;
@@ -69515,6 +70022,7 @@ function safeError(err, enhance) {
       message: e.message ?? String(err),
       ...errorName ? { errorName } : {},
       ...typeof e.statusCode === "number" ? { statusCode: e.statusCode } : {},
+      ...err instanceof FlowApiError && err.serviceCode ? { serviceCode: err.serviceCode } : {},
       remediation: e.remediation,
       operation: e.operation,
       flowId: e.flowId,
@@ -69549,7 +70057,12 @@ function safeError(err, enhance) {
       code: "tool-error",
       message,
       ...errorName ? { errorName } : {},
-      ...err && typeof err === "object" && typeof err.statusCode === "number" ? { statusCode: err.statusCode } : {}
+      ...err && typeof err === "object" && typeof err.statusCode === "number" ? { statusCode: err.statusCode } : {},
+      ...err instanceof FlowApiError && err.serviceCode ? { serviceCode: err.serviceCode } : {},
+      ...err && typeof err === "object" && Array.isArray(err.localFindings) && err.localFindings.length ? {
+        localFindings: err.localFindings,
+        remediation: "The service rejected the request. validate_flow found the issues listed in localFindings; fix those first."
+      } : {}
     };
   }
   let text;
@@ -69881,6 +70394,50 @@ function buildToolContext(mcpCtx, config3, clientFactory) {
     client = null;
   }, resolveEnv, rememberEnv, resolveFlow, rememberFlow };
 }
+var MAX_LOCAL_FINDINGS = 8;
+function attachLocalFindings(err, definition, connectionRefs) {
+  try {
+    if (!(err instanceof FlowApiError) || err.statusCode !== 400)
+      return err;
+    if (!definition || typeof definition !== "object")
+      return err;
+    const { errors } = partitionValidation(validateDefinition(definition, connectionRefs));
+    if (errors.length) {
+      err.localFindings = errors.slice(0, MAX_LOCAL_FINDINGS).map((f) => ({ rule: f.rule, message: f.message, ...f.path ? { path: f.path } : {} }));
+    }
+  } catch {
+  }
+  return err;
+}
+function localFindingsOnSuccess(definition, connectionRefs) {
+  try {
+    if (!definition || typeof definition !== "object")
+      return {};
+    const { errors } = partitionValidation(validateDefinition(definition, connectionRefs));
+    if (!errors.length)
+      return {};
+    return {
+      localFindings: errors.slice(0, MAX_LOCAL_FINDINGS).map((f) => ({ rule: f.rule, message: f.message, ...f.path ? { path: f.path } : {} })),
+      localFindingsNote: "Saved, but local validation found errors that will likely fail on publish_flow or at run time. Fix them with edit_flow or update_flow."
+    };
+  } catch {
+    return {};
+  }
+}
+function withCreateParams(definition) {
+  if (!definition || typeof definition !== "object")
+    return definition;
+  const d = definition;
+  const parameters = d.parameters && typeof d.parameters === "object" && !Array.isArray(d.parameters) ? d.parameters : {};
+  return {
+    ...d,
+    parameters: {
+      $authentication: { type: "SecureObject", defaultValue: {} },
+      $connections: { type: "Object", defaultValue: {} },
+      ...parameters
+    }
+  };
+}
 function enhanceFlowApiError(err) {
   const msg = err?.message ?? String(err);
   const detail = err?.detail ?? "";
@@ -69941,8 +70498,8 @@ async function buildUpdateProperties(ctx, envId, flow, input) {
   return props;
 }
 function removalsOf(diff, operations) {
-  const actions = new Set((diff?.actions?.removed ?? []).map((a) => a?.name).filter(Boolean));
-  for (const o of operations ?? []) {
+  const actions = new Set([...diff?.actions?.removed ?? [], ...diff?.nestedRemovals ?? []].map((a) => a?.name).filter(Boolean));
+  for (const o of diff ? [] : operations ?? []) {
     const m = o?.op === "remove" && typeof o.path === "string" ? /(?:^|[/.])actions[/.]([^/.]+)$/.exec(o.path) : null;
     if (m)
       actions.add(m[1]);
@@ -70160,7 +70717,7 @@ async function createMcpServer(authProvider, deps = {}) {
                   const payload = parsed?.error && typeof parsed.error === "object" ? parsed.error : parsed;
                   errorClass2 = typeof (payload?.errorClass ?? payload?.className ?? payload?.errorName ?? payload?.name) === "string" ? errorClass({ name: payload.errorClass ?? payload.className ?? payload.errorName ?? payload.name }) : void 0;
                   const payloadCode = errorCode(payload);
-                  const payloadStatus = typeof payload?.statusCode === "number" ? errorCode({ statusCode: payload.statusCode }) : void 0;
+                  const payloadStatus = typeof payload?.statusCode === "number" ? errorCode({ statusCode: payload.statusCode, serviceCode: payload.serviceCode }) : void 0;
                   errorCode2 = payloadCode && payloadCode !== "tool-error" ? payloadCode : payloadStatus ?? errorCode(parsed);
                 }
               } catch {
@@ -70471,9 +71028,9 @@ async function createMcpServer(authProvider, deps = {}) {
       const enrichedRefs = connectionRefs;
       const stampedDefinition = injectTemplateMetadata(definition);
       const r = await ctx.getClient().createFlow(envId, { properties: { displayName: name3, definition: stampedDefinition, state: state || "Stopped", ...enrichedRefs ? { connectionReferences: enrichedRefs } : {} } }, { allowDuplicate });
-      return safeResult({ name: r.name, displayName: r.properties?.displayName, state: r.properties?.state, createdTime: r.properties?.createdTime });
+      return safeResult({ name: r.name, displayName: r.properties?.displayName, state: r.properties?.state, createdTime: r.properties?.createdTime, ...localFindingsOnSuccess(withCreateParams(definition), connectionRefs) });
     } catch (e) {
-      return safeError(e, enhanceFlowApiError);
+      return safeError(attachLocalFindings(e, withCreateParams(definition), connectionRefs), enhanceFlowApiError);
     }
   });
   server2.tool("update_flow", "Update an existing flow's definition or properties. **Refuses by default if the flow lives in a managed Dataverse solution** (returns ManagedSolutionReadOnly). Pass forceManaged: true only if you understand the change will be overwritten on the next solution import \u2014 see docs/recipes/upgrade-managed-flow.md for the right pattern. **Recommended two-phase update**: call preview_update first to obtain a previewToken bound to the exact change, then pass that token back here. If the preview included lastModifiedTime, update_flow re-reads it before writing and rejects a detected change; without that timestamp, no version comparison is made. That comparison is not atomic, so concurrent edits may still be missed. For a solution flow whose workflow table enforces optimistic concurrency, the write is also bound to the row version read at preview time and is refused (FlowWriteConflict) if the row changed since; if the table does not enforce concurrency, a previewed write is refused (ConcurrencyNotEnforced) rather than sent unprotected. **Solution flows** keep their connection references in the saved definition: an edit that uses a connector the stored flow does not bind, or rebinds one, is refused before any write (ConnectionReferenceUpdateUnsupported) \u2014 add or rebind the connection in the flow designer. Auto-captures a backup snapshot before applying (last 10 retained per flow, accessible via list_backups). **Use this for**: any change to an existing flow. **Do NOT use for**: creating a new flow (use create_flow) or starting/stopping a flow (use publish_flow / disable_flow).", { env: external_exports.string().optional().describe("Environment ID"), flow: external_exports.string().describe("Flow ID"), definition: jsonRecord.optional().describe(`Updated definition. ${DEFINITION_ARG}`), connectionRefs: jsonRecord.optional().describe(CONNECTION_REFS_ARG), name: external_exports.string().optional().describe("New name"), state: external_exports.enum(["Started", "Stopped"]).optional().describe("State"), forceManaged: external_exports.boolean().optional().describe("Override the managed-solution read-only guard. Default false."), autoResolveConnectionRefs: external_exports.boolean().optional().describe("Auto-resolve missing connection refs for new connectors in the definition. Default true. Set false to skip if auto-merge is causing errors."), allowMixedConnectionMode: external_exports.boolean().optional().describe("Solution flows only: allow an edit that moves connectors off connection references (MixedConnectionMode). Default false."), previewToken: external_exports.string().optional().describe("Single-use token bound to the exact (env, flow, body). A preview timestamp is compared if available, but that check is not atomic; on a solution flow the token also pins the workflow row version. Without a timestamp no version comparison is made.") }, { readOnlyHint: false, destructiveHint: true, title: "Update Flow" }, async ({ env, flow, definition, connectionRefs, name: name3, state, forceManaged, autoResolveConnectionRefs, allowMixedConnectionMode, previewToken }) => {
@@ -70493,10 +71050,11 @@ async function createMcpServer(authProvider, deps = {}) {
         state: r.properties?.state,
         lastModifiedTime: r.properties?.lastModifiedTime,
         ...extra._autoMergedConnectionRefs?.length ? { autoMergedConnectionRefs: extra._autoMergedConnectionRefs } : {},
-        ...extra._warnings?.length ? { warnings: extra._warnings } : {}
+        ...extra._warnings?.length ? { warnings: extra._warnings } : {},
+        ...definition ? localFindingsOnSuccess(definition, connectionRefs) : {}
       });
     } catch (e) {
-      return safeError(e, enhanceFlowApiError);
+      return safeError(attachLocalFindings(e, definition, connectionRefs), enhanceFlowApiError);
     }
   });
   server2.tool("preview_update", "Read-only: compute a diff between the live flow and the proposed update body, and return a short-lived single-use token. If lastModifiedTime is available it is checked before apply, but that check is not atomic; without it no version comparison is made. For a solution flow the token also pins the workflow row version read now, so the later write is refused if the row changed. No mutation is performed by this tool.", { env: external_exports.string().optional().describe("Environment ID"), flow: external_exports.string().describe("Flow ID"), definition: jsonRecord.optional().describe(`Proposed updated definition. ${DEFINITION_ARG}`), connectionRefs: jsonRecord.optional().describe(`Proposed connection references. ${CONNECTION_REFS_ARG}`), name: external_exports.string().optional().describe("Proposed new name"), state: external_exports.enum(["Started", "Stopped"]).optional().describe("Proposed state") }, { readOnlyHint: true, title: "Preview Update" }, async ({ env, flow, definition, connectionRefs, name: name3, state }) => {
@@ -70628,7 +71186,7 @@ async function createMcpServer(authProvider, deps = {}) {
       return safeError(e);
     }
   });
-  server2.tool("run_flow", "Trigger a manual flow run. Set wait=true to poll the exact returned run ID until completion. If no run ID is returned, the execution outcome is unknown and no recent run is assumed to be this one. Uses the authenticated management path for Power Apps / Power Apps V2 (Direct-API) triggers, which reject unauthenticated calls. Request-family triggers keep using the SAS callback URL when a body is supplied so triggerBody() is populated. Set useCallbackUrl explicitly to override.", { env: external_exports.string().optional().describe("Environment ID"), flow: external_exports.string().describe("Flow ID"), body: jsonRecord.optional().describe("Trigger body JSON. For Power Apps V2 triggers, pass the schema parameters as top-level keys."), triggerName: external_exports.string().optional().describe("Trigger to invoke. Defaults to the flow's first trigger."), useCallbackUrl: external_exports.boolean().optional().describe("Force (true) or forbid (false) the unauthenticated SAS callback path. Ignored for Power Apps / Power Apps V2 triggers."), wait: external_exports.boolean().optional().describe("Wait for completion (default false)"), timeout: external_exports.number().positive().optional().describe("Wait timeout seconds (default 60)") }, { readOnlyHint: false, destructiveHint: true, title: "Run Flow" }, async ({ env, flow, body, triggerName, useCallbackUrl, wait, timeout }, extra) => {
+  server2.tool("run_flow", "Trigger a manual flow run. Set wait=true to poll the exact returned run ID until completion. If no run ID is returned, the execution outcome is unknown and no recent run is assumed to be this one. Uses the authenticated management path for Power Apps / Power Apps V2 (Direct-API) triggers, which reject unauthenticated calls. Request-family triggers keep using the SAS callback URL when a body is supplied so triggerBody() is populated. Manual (Button) triggers run through the Logic Flows connector runtime, with or without a body, so an exact run ID is returned. Set useCallbackUrl explicitly to override.", { env: external_exports.string().optional().describe("Environment ID"), flow: external_exports.string().describe("Flow ID"), body: jsonRecord.optional().describe("Trigger body JSON. For Power Apps V2 triggers, pass the schema parameters as top-level keys."), triggerName: external_exports.string().optional().describe("Trigger to invoke. Defaults to the flow's first trigger."), useCallbackUrl: external_exports.boolean().optional().describe("Force (true) or forbid (false) the unauthenticated SAS callback path. Ignored for Power Apps / Power Apps V2 triggers."), wait: external_exports.boolean().optional().describe("Wait for completion (default false)"), timeout: external_exports.number().positive().optional().describe("Wait timeout seconds (default 60)") }, { readOnlyHint: false, destructiveHint: true, title: "Run Flow" }, async ({ env, flow, body, triggerName, useCallbackUrl, wait, timeout }, extra) => {
     try {
       const envId = ctx.resolveEnv(env);
       const c = ctx.getClient();

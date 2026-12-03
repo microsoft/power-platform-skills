@@ -235,6 +235,25 @@ Alternative pattern where the prompt text is defined inline in the flow (not sav
 - Functions: `concat()`, `formatDateTime()`, `utcNow()`, `body('<action>')`, `outputs('<action>')`
 - Null handling: `coalesce()`, `if()`, `equals()`
 - Connection ref: `@parameters('$connections')['shared_teams']['connectionId']`
+- Action references use the action's **key**, with underscores for spaces:
+  `body('Get_items')`, not `body('Get items')`. `items('<loop>')` must name an
+  enclosing Apply to each loop.
+- Property names in `?['...']` are case-sensitive and must match the output
+  schema exactly.
+- Only functions in the
+  [workflow expression function reference](https://learn.microsoft.com/azure/logic-apps/expression-functions-reference)
+  exist. There is no `padLeft`, `toString`, `isNull` or `now`; use
+  `formatNumber`, `string`, `equals(x, null)` and `utcNow`. An unknown function
+  is accepted on save and fails the run with `InvalidTemplate`. Use
+  `get_expression_help` to check a name.
+- `Initialize variable` is only valid at the top level of the flow, never inside
+  a Scope, Condition, Switch or loop
+  ([Logic Apps variables](https://learn.microsoft.com/azure/logic-apps/logic-apps-create-variables-store-values#initialize-variable)).
+  Initialize at the top level and use `Set variable` / `Append to ...` inside
+  the container.
+- A flow saved as **Stopped** skips the service's start-time checks, so an
+  invalid reference or nested variable only fails later when the flow is turned
+  on or runs. Run `validate_flow` before saving.
 
 ## Validation Rules (checked by `validate-flow`)
 
@@ -242,8 +261,12 @@ Alternative pattern where the prompt text is defined inline in the flow (not sav
 2. Use `"type": "OpenApiConnection"` (NOT `ApiConnection`)
 3. Do NOT add `"authentication"` to action inputs (auto-injected by PA)
 4. `host.connectionName` must match a key in connection references
-5. `runAfter` must reference existing action names
+5. `runAfter` must reference existing sibling action names
 6. No `@odata.bind` parameter suffixes
+7. `Initialize variable` only at the top level (`initialize-variable-nested`)
+8. Every expression function exists (`expression-unknown-function`)
+9. `body()`/`outputs()`/`actions()`/`result()` name an existing action or the
+   trigger, and `items()`/`iterationIndexes()` name a loop (`expression-unknown-action`)
 
 ## Dynamic Parameters
 

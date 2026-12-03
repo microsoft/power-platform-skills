@@ -144,6 +144,9 @@ validated function reference. Common patterns:
 - String interpolation: `@{expression}`
 - Functions: `concat()`, `formatDateTime()`, `utcNow()`, `triggerBody()`, `body('ActionName')`, `outputs('ActionName')`
 - Null handling: `coalesce()`, `@if(empty(...), 'default', ...)`
+- Reference actions by key with underscores (`body('Get_items')`); match property case exactly in `?['...']`
+- Only documented functions exist - no `padLeft`, `toString`, `isNull` or `now`. Unknown functions save but fail the run; `validate_flow` flags them
+- `Initialize variable` goes at the top level only; use `Set variable` inside Scope/Condition/loops
 - `result()` function only works inside Scope/ForEach/Until/Switch actions
 - `triggerBody()` may be null when flow is triggered via management API (use `coalesce`)
 

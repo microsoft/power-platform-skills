@@ -75,20 +75,31 @@ details. Both guides ship inside the plugin.
 
 ## Mutation confirmation
 
-Creating, editing, deleting, enabling/disabling or running flows, changing
-connections, and resetting credentials require approval through the MCP client's
-native confirmation form. Each form authorizes only the displayed operation and
-arguments, not later repairs or runs. Diagnosis, previews (`edit_flow dryRun:true`),
-connection `find-only`, and session selection remain available without approval.
+High-impact operations ask the user directly through the MCP client's native
+confirmation form: edits that remove actions or triggers (at any depth),
+`cancel_all_runs`, `delete_flow`, `restore_backup`, `run_desktop_flow`,
+`delete_connection` with `confirm:true`, and `switch_account` to another account.
+Each form authorizes only the displayed operation and arguments, not later
+repairs or runs.
 
-**Compatibility change:** even an explicit edit/run request requires the native
-form. A client without form support cannot mutate; an unattended client that
-declines forms remains read-only. Model-supplied `confirmed`, `confirmBulk`,
-`forceManaged`, preview tokens, and chat claims of approval cannot substitute.
-Decline, cancel, malformed responses, and protocol errors make no changes.
+Other writes - `create_flow`, `copy_flow`, `publish_flow`, `disable_flow`,
+`run_flow`, `resubmit_run`, `cancel_run`, connection repair and edits that don't
+remove steps - don't show a form. They rely on the host's own tool approval, so
+a client without form support can still make them where the host allows the
+call. Diagnosis, previews (`edit_flow dryRun:true`), connection `find-only` and
+session selection need no approval.
+
+For gated operations, model-supplied `confirmed`, `confirmBulk`, `forceManaged`,
+preview tokens and chat claims of approval cannot substitute for the form.
+A client without form support gets `ConfirmationRequired` and nothing changes;
+decline, cancel, malformed responses and protocol errors also make no changes.
 Do not retry through another tool or shell command after refusal. After a
 decline, agents don't re-preview or re-call the tool for the same change unless
 the user asks again.
+
+Operators can set `PA_CONSENT_MODE=host` where the host already gates every tool
+call. In that mode no forms are shown and the host's tool approval is the
+consent for every write, including the operations above.
 
 The form is the single confirmation: agents state what they are about to change
 (names, counts, the diff) and call the tool, without asking "are you sure?" in
@@ -104,8 +115,9 @@ coverage, client requirements and machine-readable policy metadata.
 ## Local flow backups
 
 Before every update or delete, the engine saves the flow's current definition
-so `list_backups` / `restore_backup` can roll it back. These local snapshots
-provide a recovery option alongside Power Automate's recovery features.
+so `list_backups` / `restore_backup` can roll it back. Power Automate's own
+version history is available only for solution flows, so for non-solution flows
+the local copy is often the only way back.
 
 - **Location**: `%LOCALAPPDATA%\flowagent\backups` on Windows, otherwise
   `$XDG_CACHE_HOME/flowagent/backups` (default `~/.cache/flowagent/backups`).
