@@ -83,7 +83,7 @@ CLI-only operations or when no MCP tools are present.
 
 5. **Suggest fix**
    - Provide a specific fix with code/expression changes.
-   - If the fix is a definition change, offer to apply it with `edit_flow` (surgical, one action/parameter) — fall back to `update_flow` only for large rewrites. Preview with `dryRun: true`, show the diff, and apply only after the user approves. Escape a literal `/` in a path segment as `~1`.
+   - If the fix is a definition change, offer to apply it with `edit_flow` (surgical, one action/parameter) — fall back to `update_flow` only for large rewrites. Preview first and apply only after the user approves: for `edit_flow`, preview with `dryRun: true` and apply with its `previewToken`; for a whole-definition rewrite, call `preview_update` (`update_flow` has no dry run) and pass its token to `update_flow`. Escape a literal `/` in a path segment as `~1`.
 
 6. **Re-test**
    - Offer to call `run_flow` with `wait: true` to verify the fix works (or `resubmit_run` to retry the original run with its trigger inputs).

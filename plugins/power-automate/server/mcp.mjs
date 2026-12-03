@@ -70355,7 +70355,7 @@ function objectParameterGuidance(name3, def) {
     return {};
   const dynamicSchema = def["x-ms-dynamic-properties"] || def["x-ms-dynamic-schema"] ? true : void 0;
   const flattenedKeys = flattenedParameterKeys(name3, def);
-  const rule = `write its fields as flattened keys "${name3}/<field>" (deeper levels "${name3}/<a>/<b>"), each holding a string or scalar rather than a nested object`;
+  const rule = `write its fields as flattened keys "${name3}/<field>" (deeper levels "${name3}/<a>/<b>"), each holding the value its schema declares (a string, number, array or free-form object) rather than re-nesting structured fields`;
   return {
     ...flattenedKeys.length ? { flattenedKeys } : {},
     authoring: flattenedKeys.length ? `Structured object: ${rule}.` : dynamicSchema ? `Structured object whose fields depend on other parameter values and are not listed here: ${rule}.` : `If this object has defined fields, ${rule}. A free-form dictionary stays one object.`
