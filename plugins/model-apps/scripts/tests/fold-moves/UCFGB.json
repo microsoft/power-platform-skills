@@ -7,6 +7,10 @@
     [
       "scripts/lib/configuration-create-writer-rules.js",
       "engine/features/configuration/configuration-create-writer.js"
+    ],
+    [
+      "scripts/lib/configuration-create-guard-rules.js",
+      "engine/features/configuration/configuration-create-guard.js"
     ]
   ],
   "splits": {

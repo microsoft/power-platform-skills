@@ -27,8 +27,8 @@
 //   createRecovery, createState, createPlan, configurationArtifacts, pageBindingTargets, pageBindings
 //                                     suppliers of the modules the module required lazily, each called where it required it
 // acknowledgeQuarantines takes only `files.resolve`: it lists nothing.
-const { takePorts, portsOnUse, HELD } = require('../../engine/support/required-ports.js');
-const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
+const { takePorts, portsOnUse, HELD } = require('../../support/required-ports.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
 
 const HOST = Object.freeze({ BuildHalt: HELD, RETRY: HELD });
 const ON_USE = Object.freeze({

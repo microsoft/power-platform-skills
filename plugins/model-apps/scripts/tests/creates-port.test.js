@@ -487,7 +487,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // The receipt guard: one lazy supplier per receipt module in its Node binding, and one accessor per supplier in its rules, reached
   // only past the no-evidence fast path of each guard (the ports an entry takes first are only checked, never called).
   const guard = fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-create-guard.js'), 'utf8');
-  const guardRules = fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-create-guard-rules.js'), 'utf8');
+  const guardRules = fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'features', 'configuration', 'configuration-create-guard.js'), 'utf8');
   assert.match(guard, /^ {2}createRecovery: \(\) => require\('\.\/configuration-create-recovery\.js'\),$/m);
   assert.match(guard, /^ {2}createState: \(\) => require\('\.\/configuration-create-state\.js'\),$/m);
   assert.match(guard, /^ {2}createPlan: \(\) => require\('\.\/configuration-create-plan\.js'\),$/m);

@@ -14,7 +14,7 @@
 const { BuildHalt } = require('./entity-provision.js');
 const { RETRY } = require('./retry-policy.js');
 const { filesPort } = require('../host/node/ports/files.js');
-const { createConfigurationCreateGuard } = require('./configuration-create-guard-rules.js');
+const { createConfigurationCreateGuard } = require('../../engine/features/configuration/configuration-create-guard.js');
 
 const {
   createDeclarationsOf, configurationWorkOf, assertConfigurationCreatesClear, acknowledgeQuarantines, assertTeardownClear, toBuildHalt,
