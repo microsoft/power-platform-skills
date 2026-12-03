@@ -3,9 +3,9 @@
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
 
-const { odataLit } = require('../../../engine/contract/odata.js');
-const { isDeclaredChart, declaredChartKey } = require('../../../engine/managed/chart-reconcile.js');
-const { chartContentChecks } = require('../../../engine/features/charts/verify.js');
+const { odataLit } = require('../contract/odata.js');
+const { isDeclaredChart, declaredChartKey } = require('../managed/chart-reconcile.js');
+const { chartContentChecks } = require('../features/charts/verify.js');
 const { openBindingIn, notSettledDetail } = require('./binding-identity.js');
 
 /**

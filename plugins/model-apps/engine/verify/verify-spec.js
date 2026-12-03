@@ -6,10 +6,10 @@
 // (neither a pass nor a failure), `unverified: ["<kind>:<name> (<reason>)"]`. A passing check may also carry a `note` that
 // qualifies what it proves (a same-named declared view present only as a distinct row, not attributed to its key: #845).
 
-const { resolveSurfaces } = require('../../../engine/contract/surface-resolver.js');
-const { formOrderSpecOf, isMainForm, selectDefaultForm } = require('../../../engine/contract/form-order.js');
+const { resolveSurfaces } = require('../contract/surface-resolver.js');
+const { formOrderSpecOf, isMainForm, selectDefaultForm } = require('../contract/form-order.js');
 const { VERIFY_CONCURRENCY, makeCheckPlan } = require('./check-plan.js');
-const { portsOnUse } = require('../../../engine/support/required-ports.js');
+const { portsOnUse } = require('../support/required-ports.js');
 const { registerEntities, registerRelationships } = require('./table-checks.js');
 const { registerBindingIdentity } = require('./binding-identity.js');
 const { registerViews } = require('./view-checks.js');

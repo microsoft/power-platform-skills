@@ -3,10 +3,10 @@
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
 
-const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../../../engine/features/dashboards/dashboard-lookup.js');
-const { isDeclaredDashboard, dashboardKey } = require('../../../engine/features/dashboards/dashboard-reconcile.js');
-const { declaredFeatureOn } = require('../../../engine/contract/declared-features.js');
-const { hostsCustomControl } = require('../../../engine/features/dashboards/tiles.js');
+const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../features/dashboards/dashboard-lookup.js');
+const { isDeclaredDashboard, dashboardKey } = require('../features/dashboards/dashboard-reconcile.js');
+const { declaredFeatureOn } = require('../contract/declared-features.js');
+const { hostsCustomControl } = require('../features/dashboards/tiles.js');
 const { openBindingIn, notSettledDetail } = require('./binding-identity.js');
 
 // The declared dashboards (dashboards[].reconcile "declared") the spec holds while the declared dashboard build is on

@@ -3,8 +3,8 @@
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
 
-const { resolveExistingFormId } = require('../../../engine/features/forms/form-lookup.js');
-const { isDeclaredFormOn, isMainForm, plannedMainFormSequence, displayConditionsOrder, compareServedOrder } = require('../../../engine/contract/form-order.js');
+const { resolveExistingFormId } = require('../features/forms/form-lookup.js');
+const { isDeclaredFormOn, isMainForm, plannedMainFormSequence, displayConditionsOrder, compareServedOrder } = require('../contract/form-order.js');
 const { once } = require('./check-plan.js');
 const { boundFormAbsent } = require('./binding-identity.js');
 

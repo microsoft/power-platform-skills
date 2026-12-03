@@ -3,9 +3,9 @@
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
 
-const { distinctRows } = require('../../../engine/support/query-completeness.js');
-const { businessRuleFilter } = require('../../../engine/features/process-flows/business-rule-filter.js');
-const { bpfFilter } = require('../../../engine/features/process-flows/bpf-def.js');
+const { distinctRows } = require('../support/query-completeness.js');
+const { businessRuleFilter } = require('../features/process-flows/business-rule-filter.js');
+const { bpfFilter } = require('../features/process-flows/bpf-def.js');
 const { boundWorkflowOf } = require('./binding-identity.js');
 
 // The definition rows of a `top: 50` duplicate read, counted by DISTINCT `workflowid` (a paginating server can

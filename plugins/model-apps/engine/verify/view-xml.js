@@ -1,11 +1,11 @@
 'use strict';
 // Readers of a view's FetchXML and LayoutXML, and the quick-find check: what a deployed view holds, compared with what the spec declares.
 
-const { odataLit } = require('../../../engine/contract/odata.js');
-const { viewDef } = require('../../../engine/features/views/view-def.js');
-const { isDeclaredView, compileViewIntent } = require('../../../engine/managed/view-reconcile.js');
-const { expectedQuickFindProjection } = require('../../../engine/features/views/quick-find.js');
-const { readXmlElements, XML_PREDEFINED } = require('../../../engine/codec/strict-xml.js');
+const { odataLit } = require('../contract/odata.js');
+const { viewDef } = require('../features/views/view-def.js');
+const { isDeclaredView, compileViewIntent } = require('../managed/view-reconcile.js');
+const { expectedQuickFindProjection } = require('../features/views/quick-find.js');
+const { readXmlElements, XML_PREDEFINED } = require('../codec/strict-xml.js');
 
 function expectedViewFetchParts(spec, view, resolution) {
   const def = viewDef(spec, view, resolution);

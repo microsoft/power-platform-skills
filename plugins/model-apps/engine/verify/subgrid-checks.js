@@ -1,10 +1,10 @@
 'use strict';
 // Where a declared subgrid sits on its form, and which view it shows.
 
-const { odataLit } = require('../../../engine/contract/odata.js');
-const { formLayoutNames, subgridRelationshipName } = require('../../../engine/contract/app-spec.js');
-const { FULL_BUILD } = require('../../../engine/contract/form-timeline.js');
-const { placementOf, resolvePlacement, columnSequence, neighbourOf, tokenLabel, findGridSection } = require('../../../engine/contract/form-subgrid-placement.js');
+const { odataLit } = require('../contract/odata.js');
+const { formLayoutNames, subgridRelationshipName } = require('../contract/app-spec.js');
+const { FULL_BUILD } = require('../contract/form-timeline.js');
+const { placementOf, resolvePlacement, columnSequence, neighbourOf, tokenLabel, findGridSection } = require('../contract/form-subgrid-placement.js');
 
 // The view the build embeds in a sub-grid of a declared form, resolved the way the build resolves it (sdk-build.js
 // subgridViewId): the spec view the sub-grid names on its child table, else the first spec view of that table, else the

@@ -3,12 +3,12 @@
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
 
-const { odataLit } = require('../../../engine/contract/odata.js');
-const { hasMoreOf } = require('../../../engine/support/query-completeness.js');
-const { hasLabelUses, resolveViewFilterLabels, describeProblem } = require('../../../engine/features/tables/filter-labels.js');
-const { isDeclaredView, declaredViewKey } = require('../../../engine/managed/view-reconcile.js');
-const { normalizeGuid } = require('../../../engine/contract/declared-reconcile.js');
-const { declaredViewGroups, createOwnerLedger, viewCandidates, matchDistinctRows } = require('../../../engine/features/views/assignment.js');
+const { odataLit } = require('../contract/odata.js');
+const { hasMoreOf } = require('../support/query-completeness.js');
+const { hasLabelUses, resolveViewFilterLabels, describeProblem } = require('../features/tables/filter-labels.js');
+const { isDeclaredView, declaredViewKey } = require('../managed/view-reconcile.js');
+const { normalizeGuid } = require('../contract/declared-reconcile.js');
+const { declaredViewGroups, createOwnerLedger, viewCandidates, matchDistinctRows } = require('../features/views/assignment.js');
 const { expectedViewFetchParts, parseFetchXml, conditionMatches, orderMatches, formatCondition, formatOrder, layoutColumnNames, specViewColumnNames } = require('./view-xml.js');
 
 /**

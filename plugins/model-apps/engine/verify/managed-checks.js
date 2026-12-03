@@ -3,16 +3,16 @@
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
 
-const { odataLit } = require('../../../engine/contract/odata.js');
-const { subgridRelationshipName, childRelationshipsFor } = require('../../../engine/contract/app-spec.js');
-const { compileFormIntent } = require('../../../engine/features/forms/artifact-intent.js');
-const { TIMELINE_CLASS_ID } = require('../../../engine/contract/form-timeline.js');
-const { isDeclaredForm, formLayoutKey, verifyDeclaredForm } = require('../../../engine/features/forms/form-layout-reconcile.js');
-const { committedDeclaration } = require('../../../engine/features/dashboards/dashboard-reconcile.js');
-const { verifyDeclaredDashboard } = require('../../../engine/features/dashboards/declared-dashboard-io.js');
-const { verifyDeclaredRule, declaredRulesByKey } = require('../../../engine/features/process-flows/declared-rule-io.js');
-const { verifyDeclaredBpf, declaredBpfsByKey } = require('../../../engine/features/process-flows/declared-bpf-io.js');
-const { declaredFeatureOn } = require('../../../engine/contract/declared-features.js');
+const { odataLit } = require('../contract/odata.js');
+const { subgridRelationshipName, childRelationshipsFor } = require('../contract/app-spec.js');
+const { compileFormIntent } = require('../features/forms/artifact-intent.js');
+const { TIMELINE_CLASS_ID } = require('../contract/form-timeline.js');
+const { isDeclaredForm, formLayoutKey, verifyDeclaredForm } = require('../features/forms/form-layout-reconcile.js');
+const { committedDeclaration } = require('../features/dashboards/dashboard-reconcile.js');
+const { verifyDeclaredDashboard } = require('../features/dashboards/declared-dashboard-io.js');
+const { verifyDeclaredRule, declaredRulesByKey } = require('../features/process-flows/declared-rule-io.js');
+const { verifyDeclaredBpf, declaredBpfsByKey } = require('../features/process-flows/declared-bpf-io.js');
+const { declaredFeatureOn } = require('../contract/declared-features.js');
 const { boundFormAbsent } = require('./binding-identity.js');
 const { resolveSubgridView } = require('./subgrid-checks.js');
 const { declaredDashboardsByKey } = require('./dashboard-checks.js');
@@ -166,7 +166,7 @@ function registerManaged(ctx) {
   // missing — the API is deployed; whether it runs is not something a read can prove. A reader without the getter says so. Under
   // `configurationIdentity: "stable-v1"` the getter reads each item at the id the workspace's binding store holds (`opts.managedManifest`),
   // and an item whose attempt is still pending (managed-settlement-pending) proves nothing yet: it is unverified, never a pass.
-  if (require('../../../engine/contract/configuration-artifacts.js').usesConfiguration(spec)) {
+  if (require('../contract/configuration-artifacts.js').usesConfiguration(spec)) {
     plan.section(async ({ add, unverified }) => {
       if (!read || typeof read.configuration !== 'function') {
         unverified.push('configuration (this reader cannot read configuration items)');

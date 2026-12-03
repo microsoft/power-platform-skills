@@ -3,11 +3,11 @@
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
 
-const { FORM_TYPE_CODE } = require('../../../engine/contract/app-spec.js');
-const { formLayoutKey } = require('../../../engine/features/forms/form-layout-reconcile.js');
-const { isDeclaredFormOn } = require('../../../engine/contract/form-order.js');
-const { memoizeChoiceReader } = require('../../../engine/features/tables/filter-labels.js');
-const { isDeclaredView, declaredViewKey } = require('../../../engine/managed/view-reconcile.js');
+const { FORM_TYPE_CODE } = require('../contract/app-spec.js');
+const { formLayoutKey } = require('../features/forms/form-layout-reconcile.js');
+const { isDeclaredFormOn } = require('../contract/form-order.js');
+const { memoizeChoiceReader } = require('../features/tables/filter-labels.js');
+const { isDeclaredView, declaredViewKey } = require('../managed/view-reconcile.js');
 
 // The entry of a managed manifest's `pending` or `invalid` list that leaves the declared `family` artifact `key` unsettled: its own
 // group's, or the one entry readManagedManifest lists for a binding store it cannot read at all, e.g.

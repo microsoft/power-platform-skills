@@ -1,7 +1,7 @@
 'use strict';
 // The verify pass as an ordered plan of check tasks, and the per-pass memo of a read.
 
-const { mapLimit } = require('../../../engine/support/map-limit.js');
+const { mapLimit } = require('../support/map-limit.js');
 
 // How many verification reads may be in flight at once. A verify pass is nothing but reads, but each is a
 // Dataverse request that already retries on its own 429s (lib/sdk-http-client.js), so the bound is small:

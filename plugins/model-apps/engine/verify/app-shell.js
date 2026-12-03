@@ -1,8 +1,8 @@
 'use strict';
 // Readers of the app's SiteMap XML and app shell: whether a subarea, dashboard or page is there.
 
-const { liveNavEntries } = require('../../../engine/features/app/sitemap-pages.js');
-const { isDashboardLauncherUrl, subAreaTargetKey } = require('../../../engine/features/app/sitemap-merge.js');
+const { liveNavEntries } = require('../features/app/sitemap-pages.js');
+const { isDashboardLauncherUrl, subAreaTargetKey } = require('../features/app/sitemap-merge.js');
 
 function escapeRe(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

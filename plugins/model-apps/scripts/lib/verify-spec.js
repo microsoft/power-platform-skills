@@ -13,11 +13,11 @@
 // Each function is handed as an arrow over the one loaded here: the rules' port set calls a port with the host object as its
 // receiver (engine/support/required-ports.js), and the pass called its own imports with none.
 
-const { createVerifySpec } = require('./verify/verify-spec.js');
+const { createVerifySpec } = require('../../engine/verify/verify-spec.js');
 const { liveNavEntries } = require('../../engine/features/app/sitemap-pages.js');
-const { hasElement, subareaHasDashboard, subareaDashboardHasLauncher, subareaHasGenPage, appShellReferencesPage } = require('./verify/app-shell.js');
-const { layoutColumnNames, parseFetchXml } = require('./verify/view-xml.js');
-const { notesHostInspector } = require('./verify/form-topology.js');
+const { hasElement, subareaHasDashboard, subareaDashboardHasLauncher, subareaHasGenPage, appShellReferencesPage } = require('../../engine/verify/app-shell.js');
+const { layoutColumnNames, parseFetchXml } = require('../../engine/verify/view-xml.js');
+const { notesHostInspector } = require('../../engine/verify/form-topology.js');
 const { webResourceContentState } = require('./web-resource-content.js');
 const { extractNavTargets, strayPageRefs } = require('./pageref-resolver.js');
 const { proveAppOverride } = require('./ai-app-settings.js');

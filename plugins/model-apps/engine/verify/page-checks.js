@@ -3,11 +3,11 @@
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
 
-const { normalizePageSource } = require('../../../engine/contract/app-spec.js');
-const { resolveExistingFormId } = require('../../../engine/features/forms/form-lookup.js');
-const { describePageRefLocations } = require('../../../engine/features/pages/pageref-resolver.js');
-const { formEmbedsOfPage } = require('../../../engine/contract/form-page-embeds.js');
-const { verifyFormPageEmbed } = require('../../../engine/features/app/form-page-embeds.js');
+const { normalizePageSource } = require('../contract/app-spec.js');
+const { resolveExistingFormId } = require('../features/forms/form-lookup.js');
+const { describePageRefLocations } = require('../features/pages/pageref-resolver.js');
+const { formEmbedsOfPage } = require('../contract/form-page-embeds.js');
+const { verifyFormPageEmbed } = require('../features/app/form-page-embeds.js');
 const { once } = require('./check-plan.js');
 const { boundFormAbsent } = require('./binding-identity.js');
 const { subareaHasGenPage, appShellReferencesPage } = require('./app-shell.js');

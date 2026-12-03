@@ -3,10 +3,10 @@
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
 
-const { sitemapEntityTables } = require('../../../engine/contract/app-spec.js');
-const { liveNavEntries } = require('../../../engine/features/app/sitemap-pages.js');
-const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { DASHBOARD_LAUNCHER_URL, specSubAreaTargetKey, specSubAreas, chromeByTargetKey, keepsLiveValue } = require('../../../engine/features/app/sitemap-merge.js');
+const { sitemapEntityTables } = require('../contract/app-spec.js');
+const { liveNavEntries } = require('../features/app/sitemap-pages.js');
+const { appUniqueName } = require('../contract/app-unique-name.js');
+const { DASHBOARD_LAUNCHER_URL, specSubAreaTargetKey, specSubAreas, chromeByTargetKey, keepsLiveValue } = require('../features/app/sitemap-merge.js');
 const { once } = require('./check-plan.js');
 const { hasElement, subareaHasDashboard, dashboardNavEntries, subareaDashboardHasLauncher } = require('./app-shell.js');
 

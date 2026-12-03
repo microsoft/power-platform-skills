@@ -3,11 +3,11 @@
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
 
-const { odataLit } = require('../../../engine/contract/odata.js');
-const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
-const { AI_APP_SETTING, resolveAiFlags, specOptsIntoAi, featureWantValue, sameSettingValue, proofBudget } = require('../../../engine/contract/ai-app-settings.js');
-const { resolveAppModuleId } = require('../../../engine/features/app/ai-app-settings.js');
-const { selectSummaryTables } = require('../../../engine/contract/ai-candidates.js');
+const { odataLit } = require('../contract/odata.js');
+const { appUniqueName } = require('../contract/app-unique-name.js');
+const { AI_APP_SETTING, resolveAiFlags, specOptsIntoAi, featureWantValue, sameSettingValue, proofBudget } = require('../contract/ai-app-settings.js');
+const { resolveAppModuleId } = require('../features/app/ai-app-settings.js');
+const { selectSummaryTables } = require('../contract/ai-candidates.js');
 
 /**
  * AI settings, the AI description and the summary tables.

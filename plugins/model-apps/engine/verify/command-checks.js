@@ -3,7 +3,7 @@
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
 
-const { usesCommandStates, normalizeCommandStates } = require('../../../engine/contract/command-state-contract.js');
+const { usesCommandStates, normalizeCommandStates } = require('../contract/command-state-contract.js');
 
 /**
  * The command bar, command states and web resources.
@@ -48,7 +48,7 @@ function registerCommands(ctx) {
           checks = await read.commandStates(spec);
         } catch (error) {
           // Said as the feature says a failed read (lib/command-state-read.js readFailureText): a status and a code, never the service's text.
-          const { readFailureText } = require('../../../engine/features/commands/command-state-read.js');
+          const { readFailureText } = require('../features/commands/command-state-read.js');
           checks = normalizeCommandStates(spec).map((s) => ({ name: label(s), present: false, detail: `could not be read: ${readFailureText(error)}` }));
         }
       }

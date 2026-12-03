@@ -3,11 +3,11 @@
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
 
-const { odataLit } = require('../../../engine/contract/odata.js');
-const { SDK_ROLE_MARKER, canonicalPersonaName, bpfUniqueName, BPF_ROLE_ACCESS } = require('../../../engine/contract/app-spec.js');
-const { resolveRoleBusinessUnit, roleBuClause } = require('../../../engine/features/security/role-lookup.js');
-const { bpfFilter } = require('../../../engine/features/process-flows/bpf-def.js');
-const { declaredPrivileges, compareRolePrivileges } = require('../../../engine/features/security/role-privileges.js');
+const { odataLit } = require('../contract/odata.js');
+const { SDK_ROLE_MARKER, canonicalPersonaName, bpfUniqueName, BPF_ROLE_ACCESS } = require('../contract/app-spec.js');
+const { resolveRoleBusinessUnit, roleBuClause } = require('../features/security/role-lookup.js');
+const { bpfFilter } = require('../features/process-flows/bpf-def.js');
+const { declaredPrivileges, compareRolePrivileges } = require('../features/security/role-privileges.js');
 const { boundWorkflowOf } = require('./binding-identity.js');
 
 /**

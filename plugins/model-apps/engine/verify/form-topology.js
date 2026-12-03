@@ -1,12 +1,12 @@
 'use strict';
 // Readers of a deployed form's FormXML: its tabs, sections and fields, the engine-owned host sections, and the identity of a form's layout.
 
-const { isEngineHostSection } = require('../../../engine/contract/form-container-match.js');
-const { decodeXmlEntities, XML_TAG, XML_ATTR } = require('../../../engine/features/app/sitemap-pages.js');
-const { formColumnsOf, normalizeLanguageCode, isLocalizedLabelMap } = require('../../../engine/contract/app-spec.js');
-const { compileFormIntent, isNonFieldControl, formFieldLogicals, declaredSectionByField } = require('../../../engine/features/forms/artifact-intent.js');
-const { formRemovals } = require('../../../engine/features/app/op-diff.js');
-const { AUTO_TAB_NAME } = require('../../../engine/contract/form-subgrid-placement.js');
+const { isEngineHostSection } = require('../contract/form-container-match.js');
+const { decodeXmlEntities, XML_TAG, XML_ATTR } = require('../features/app/sitemap-pages.js');
+const { formColumnsOf, normalizeLanguageCode, isLocalizedLabelMap } = require('../contract/app-spec.js');
+const { compileFormIntent, isNonFieldControl, formFieldLogicals, declaredSectionByField } = require('../features/forms/artifact-intent.js');
+const { formRemovals } = require('../features/app/op-diff.js');
+const { AUTO_TAB_NAME } = require('../contract/form-subgrid-placement.js');
 
 // The read-only / hidden flags the build writes for an AUTO-layout form: one entry per field the compiled
 // layout places — the primary column, the table's declared columns, its parent lookups — whose compiled cell

@@ -3,14 +3,14 @@
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
 
-const { matchContainer, isEngineOwnedSection, isEngineHostSection, claimedByAuthoredName } = require('../../../engine/contract/form-container-match.js');
-const { authoredSectionNames, authoredTabNames, generatedTabName, generatedSectionName, formColumnsOf } = require('../../../engine/contract/app-spec.js');
-const { resolveExistingFormId } = require('../../../engine/features/forms/form-lookup.js');
-const { resolveLanguageCode } = require('../../../engine/features/tables/language-code.js');
-const { settleCaption } = require('../../../engine/verify/translation-labels.js');
-const { sectionGridWidth, mergeFieldOptions, fieldOptionsMap, normalizeFieldEntry, compileFormIntent, isNonFieldControl } = require('../../../engine/features/forms/artifact-intent.js');
-const { rowOccupancy } = require('../../../engine/contract/form-occupancy.js');
-const { wantsTimeline, timelineVerifyProblem } = require('../../../engine/contract/form-timeline.js');
+const { matchContainer, isEngineOwnedSection, isEngineHostSection, claimedByAuthoredName } = require('../contract/form-container-match.js');
+const { authoredSectionNames, authoredTabNames, generatedTabName, generatedSectionName, formColumnsOf } = require('../contract/app-spec.js');
+const { resolveExistingFormId } = require('../features/forms/form-lookup.js');
+const { resolveLanguageCode } = require('../features/tables/language-code.js');
+const { settleCaption } = require('./translation-labels.js');
+const { sectionGridWidth, mergeFieldOptions, fieldOptionsMap, normalizeFieldEntry, compileFormIntent, isNonFieldControl } = require('../features/forms/artifact-intent.js');
+const { rowOccupancy } = require('../contract/form-occupancy.js');
+const { wantsTimeline, timelineVerifyProblem } = require('../contract/form-timeline.js');
 const { once } = require('./check-plan.js');
 const { autoLayoutFieldFlags, notesHostInspector, formIdentityProblems, layoutAutoMatch, declaredLabels, authorsStringLabel, parseFormTopology } = require('./form-topology.js');
 const { subgridPlacementChecks } = require('./subgrid-checks.js');

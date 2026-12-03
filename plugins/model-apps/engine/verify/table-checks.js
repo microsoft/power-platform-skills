@@ -3,12 +3,12 @@
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
 
-const { relationshipSchemaName, manyToManySchemaName } = require('../../../engine/contract/app-spec.js');
-const { sameRelationship, compareRelationship, describeRelationship, describeIncomplete } = require('../../../engine/features/tables/relationship-metadata.js');
-const { isVisualizationUnsupported } = require('../../../engine/features/charts/visualization-support.js');
-const { answerOf, statusReasonChecks, alternateKeyChecks } = require('../../../engine/features/tables/status-reasons-keys.js');
-const { columnTypeChecks, declaredTableFlags, verifyTableFlags } = require('../../../engine/features/tables/schema-feature-contract.js');
-const { verifyDateBehaviors } = require('../../../engine/features/tables/date-behavior.js');
+const { relationshipSchemaName, manyToManySchemaName } = require('../contract/app-spec.js');
+const { sameRelationship, compareRelationship, describeRelationship, describeIncomplete } = require('../features/tables/relationship-metadata.js');
+const { isVisualizationUnsupported } = require('../features/charts/visualization-support.js');
+const { answerOf, statusReasonChecks, alternateKeyChecks } = require('../features/tables/status-reasons-keys.js');
+const { columnTypeChecks, declaredTableFlags, verifyTableFlags } = require('../features/tables/schema-feature-contract.js');
+const { verifyDateBehaviors } = require('../features/tables/date-behavior.js');
 const { quickFindCheck } = require('./view-xml.js');
 
 // A feature check (`{ kind, target, status: pass | fail | unknown, detail }`, engine/features/tables/schema-feature-contract.js, engine/features/tables/date-behavior.js,
