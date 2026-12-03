@@ -1,26 +1,23 @@
 'use strict';
-// The Node host of the model-apps engine with its default ports: host/engine-node-core.js, plus the legacy implementations, the
+// The Node host of the model-apps engine with its default ports: host/engine-node-core.js, plus the build's plan ports, the
 // environment methods and the Azure CLI token source the one-process dispatcher (scripts/modelapps.js) is given when it names none.
 //
 // Two ways in:
 //   createNodeEngine({ env, legacy, environment }) — the host over the caller's own ports, exactly as host/engine-node-core.js makes
 //     it. A CLI shim that wants no defaults requires engine-node-core.js itself, so it does not load this file, which names the
 //     command-line scripts.
-//   createNodeEngine({ env, defaults: true }) — for the one-process dispatcher: every legacy port is loaded here, lazily, on first
+//   createNodeEngine({ env, defaults: true }) — for the one-process dispatcher: every default port is loaded here, lazily, on first
 //     use, so `--describe` loads none of the build engine.
 
 const core = require('./engine-node-core.js');
 
-// The dispatcher's legacy port, loaded on first use: the one member app.plan still delegates to (its op.legacy). Required from the
-// script itself (not its libraries) because the CLI holds the logic, so the dispatcher and the CLI run the same code. Every other
-// operation (app.verify, spec.validate, spec.lint, spec.render …) judges the spec in the engine and takes none.
-function defaultLegacy() {
-  return {
-    // The script's export is read at each call, so the module is loaded on first use. The run's tokens, when the engine hands them
-    // over, become the plan's token source (legacyAuth below): without them a batch's second live plan would sign with the token the
-    // process memo kept for the first plan's account.
-    planBuild: (input, options) => require('../build-model-app.js').runBuildCommand({ ...input, ...legacyAuth(options) }),
-  };
+// The dispatcher's files port for app.plan (host/build-plan-ports.js): the build command's own ports over the bindings the
+// dispatcher takes once per process at its first plan (build-plan-ports.js hostCaptures), as it once loaded the build entry there.
+// Nothing loads until the plan first calls a method. The run's tokens, when the engine hands them over, become the plan host's token
+// source there: without them a batch's second live plan would sign with the token the process memo kept for the first plan's account.
+function defaultFiles() {
+  const { planPortsOver, hostCaptures } = require('./build-plan-ports.js');
+  return planPortsOver(hostCaptures, (text) => process.stderr.write(text));
 }
 
 // The run's tokens (engine/tokens.js), when the engine hands them over, become the `getToken` the legacy HTTP client takes; without them
@@ -37,7 +34,7 @@ function defaultEnvironment() {
 // The defaults, as factories host/engine-node-core.js calls at the point each is needed, and only when the caller asked for defaults:
 // the caller's own ports still win over them, port by port, and a capability that is not supplied never has its default made.
 const DEFAULT_PORTS = Object.freeze({
-  legacy: defaultLegacy,
+  files: defaultFiles,
   environment: defaultEnvironment,
   tokens: (env) => require('./node/engine-node-tokens.js').createAzTokenSource({ env }),
 });

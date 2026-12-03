@@ -18,6 +18,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEngine, CAPABILITIES, CODES } = require('../index.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
+const { planFiles } = require('./helpers/plan-files.js');
 
 const deepFreeze = (value) => { if (value && typeof value === 'object') { Object.values(value).forEach(deepFreeze); Object.freeze(value); } return value; };
 
@@ -37,19 +38,16 @@ const warningSpec = () => {
   return s;
 };
 
-// Ports that answer: the plan delegate records the spec it was handed, so a test can compare it with the one admitted.
+// Ports that answer: the plan's build phases record what they were handed (the spec among it), so a test can compare it with the
+// one admitted.
 function answeringPorts() {
   const seen = [];
-  const legacy = {
-    migrateAppSpec: (s) => s,
-    validateAppSpec: () => ({ errors: [], warnings: [] }),
-    planBuild: (command) => { seen.push(command); return { ok: true, payload: { planned: true } }; },
-  };
-  return { ports: { legacy, files: {}, environment: {} }, seen };
+  const files = planFiles({ build: (command) => { seen.push(command); return { ok: true, planned: true }; } });
+  return { ports: { files, environment: {} }, seen };
 }
 // The engine services the command line gives (services.js), so an author runs as it does there.
 const SERVICES = Object.freeze({ url: { parse: nodeUrlFacts }, facts: { pluginVersion: '2.25.0' } });
-const engineOf = (ports, options = {}) => createEngine(ports, { profile: 'local', capabilities: [...CAPABILITIES, 'legacy'], services: SERVICES, ...options });
+const engineOf = (ports, options = {}) => createEngine(ports, { profile: 'local', capabilities: [...CAPABILITIES], services: SERVICES, ...options });
 
 test('the spec dispatched is the spec admitted: a changing accessor is refused, not read twice', async () => {
   for (const profile of ['local', 'hosting']) {
@@ -206,10 +204,7 @@ test('values that are not plain data are refused as invalid input, under both pr
 });
 
 test('the operation is handed a copy it may change, and changing it changes neither the caller nor a later run', async () => {
-  const mutating = {
-    legacy: { planBuild: ({ spec: s }) => { s.app.name = 'changed by the operation'; return { ok: true, payload: {} }; } },
-    files: {},
-  };
+  const mutating = { files: planFiles({ build: ({ spec: s }) => { s.app.name = 'changed by the operation'; return { ok: true }; } }) };
   const original = spec();
   const envelope = await engineOf(mutating).run(plan(original, { options: { livePlan: false } }));
   assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
@@ -301,10 +296,12 @@ test('a changed-only plan is a named later refusal under hosting, and runs under
     const ok = await engineOf(answeringPorts().ports, { profile: 'hosting' }).run(plan(spec(), changedOnly === undefined ? {} : { changedOnly }));
     assert.equal(ok.ok, true, JSON.stringify(ok.error));
   }
-  const { ports, seen } = answeringPorts();
-  const local = await engineOf(ports, { profile: 'local' }).run(plan(spec(), { changedOnly: true }));
+  // Under local it runs, and a changed-only plan's closing line names what --changed-only may still find.
+  let text = '';
+  const files = planFiles({ build: () => ({ ok: true, dryRun: true, planItems: [], appExists: true }), report: (s) => { text += s; } });
+  const local = await engineOf({ files, environment: {} }, { profile: 'local' }).run(plan(spec(), { changedOnly: true, options: { nonInteractive: true } }));
   assert.equal(local.ok, true, JSON.stringify(local.error));
-  assert.equal(seen[0].changedOnly, true);
+  assert.match(text, /will refuse unless --changed-only finds that only page content changed/);
 });
 
 // The authoring operations' two seams that follow a caller-named place — lint's app folder and the document's environment — are
@@ -505,15 +502,15 @@ test('every kind of refusal reads no property of the ports', async () => {
 
 test('an accepted run reads only the bindings it declared, and the redactor and token source only when it does credential work', async () => {
   const started = [];
-  const legacy = { planBuild: () => { started.push('legacy'); return { ok: true, payload: {} }; } };
-  const { ports, log } = instrumentedPorts({ answer: { legacy, files: {}, redact: undefined, tokens: undefined } });
-  const engine = createEngine(ports, { profile: 'hosting', capabilities: [...CAPABILITIES, 'legacy'] });
+  const files = planFiles({ build: () => { started.push('build'); return { ok: true }; } });
+  const { ports, log } = instrumentedPorts({ answer: { files, redact: undefined, tokens: undefined } });
+  const engine = createEngine(ports, { profile: 'hosting', capabilities: [...CAPABILITIES], services: SERVICES });
   const envelope = await engine.run(plan(spec(), { options: { livePlan: false } }));
   assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
-  assert.deepEqual(started, ['legacy'], 'the operation started');
-  // A plan hands no token to any port, so it reads neither the redactor nor the token source: only its two bindings.
-  assert.deepEqual(log, ['legacy', 'files'], `a plan reads its bindings and nothing else: ${log.join(', ')}`);
-  // An operation that runs in the engine reads no port at all: neither a capability, the legacy port, nor the credential ones.
+  assert.deepEqual(started, ['build'], 'the operation started');
+  // An offline plan hands no token to any port, so it reads neither the redactor nor the token source: only its one binding.
+  assert.deepEqual(log, ['files'], `a plan reads its binding and nothing else: ${log.join(', ')}`);
+  // An operation that declares no port reads none: neither a capability, the legacy port, nor the credential ones.
   const native = instrumentedPorts({ answer: { redact: undefined, tokens: undefined } });
   const validated = await createEngine(native.ports, { profile: 'hosting', capabilities: [...CAPABILITIES], services: SERVICES }).run({ op: 'spec.validate', input: { spec: spec() } });
   assert.equal(validated.ok, true, JSON.stringify(validated.error));
@@ -533,15 +530,14 @@ test('capability metadata is a closed list of names, checked when the engine is 
 
 test('a capability declared but not bound is CAPABILITY_UNAVAILABLE once admitted, before the operation starts', async () => {
   const started = [];
-  const legacy = new Proxy({}, { get: (_, key) => (...args) => { started.push(String(key)); return { ok: true, payload: {} }; } });
   // A verification that starts warns at once (its spec has a warning), so a warning is the mark that it was dispatched.
   const verify = { op: 'app.verify', input: { spec: warningSpec(), env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: '.maker-workspace' } };
   const onWarning = () => started.push('warn');
   const cases = [
-    ['offline plan, no files port', plan(spec(), { options: { livePlan: false } }), { legacy }, 'files'],
-    ['verify, no environment port', verify, { legacy, files: {} }, 'environment'],
-    ['verify, environment bound to null', verify, { legacy, files: {}, environment: null }, 'environment'],
-    ['live plan, environment a number', plan(spec()), { legacy, files: {}, environment: 1 }, 'environment'],
+    ['offline plan, no files port', plan(spec(), { options: { livePlan: false } }), {}, 'files'],
+    ['verify, no environment port', verify, { files: {} }, 'environment'],
+    ['verify, environment bound to null', verify, { files: {}, environment: null }, 'environment'],
+    ['live plan, environment a number', plan(spec()), { files: planFiles(), environment: 1 }, 'environment'],
   ];
   for (const [label, request, ports, capability] of cases) {
     for (const diagnostics of ['safe', 'full']) {
@@ -556,9 +552,10 @@ test('a capability declared but not bound is CAPABILITY_UNAVAILABLE once admitte
     }
   }
   // Bound, the same requests reach their operation.
-  const bound = await createEngine({ legacy, files: {} }, { profile: 'local', capabilities: ['files'] }).run(plan(spec(), { options: { livePlan: false } }));
+  const files = planFiles({ build: () => { started.push('build'); return { ok: true }; } });
+  const bound = await createEngine({ files }, { profile: 'local', capabilities: ['files'], services: SERVICES }).run(plan(spec(), { options: { livePlan: false } }));
   assert.equal(bound.ok, true, JSON.stringify(bound.error));
-  assert.ok(started.includes('planBuild'));
+  assert.ok(started.includes('build'));
   started.length = 0;
   const environment = { verifyDeployment: () => ({ report: { ok: true, checks: [] } }) };
   const verified = await createEngine({ files: {}, environment }, { profile: 'local', capabilities: [...CAPABILITIES], diagnostics: 'full', services: SERVICES }).run(verify, { onWarning });
@@ -605,9 +602,13 @@ test('the binding checked is the binding dispatched: each capability port, and e
       assert.deepEqual(envelope.warnings, [], label + ': nothing warned');
     }
   }
-  // A presence-only capability (files for a plan: the operation calls nothing on it) is still checked for presence only.
-  const marker = await createEngine({ legacy: answeringPorts().ports.legacy, files: {} }, { profile: 'local', capabilities: ['files'] }).run(plan(spec(), { options: { livePlan: false } }));
-  assert.equal(marker.ok, true, JSON.stringify(marker.error));
+  // A plan calls its files port's members, so a files port without one of them is unavailable before the plan starts.
+  const { report: _report, ...withoutReport } = planFiles({ build: () => assert.fail('a plan without its report member was dispatched') });
+  const lacking = await createEngine({ files: withoutReport }, { profile: 'hosting', capabilities: ['files'], services: SERVICES }).run(plan(spec(), { options: { livePlan: false } }));
+  assert.equal(lacking.error && lacking.error.code, CODES.CAPABILITY_UNAVAILABLE, JSON.stringify(lacking.error));
+  assert.deepEqual(lacking.error.details, { operation: 'app.plan', capability: 'files' });
+  const whole = await createEngine({ files: planFiles() }, { profile: 'local', capabilities: ['files'], services: SERVICES }).run(plan(spec(), { options: { livePlan: false } }));
+  assert.equal(whole.ok, true, JSON.stringify(whole.error));
 });
 
 // The legacy port an operation that delegates is handed holds the members it declares (op.legacy) and nothing more, so the
@@ -627,32 +628,30 @@ test('an operation that delegates is handed only the legacy members it declares,
   assert.equal(pinned.notCallable, 'not callable');
   assert.deepEqual(reads, ['planBuild', 'tag', 'notCallable'], 'read when reached; `this.tag` is the method reading its own object');
   for (const port of [undefined, null, 1]) assert.equal(pinLegacy(port, ['planBuild']), port);
-  // Through the engine: app.plan declares planBuild, and reads no other member of the host's port.
+  // Through the binding, for a descriptor that delegates (no registered operation does now): the command line's lazy binding reads
+  // no member until the operation reaches it, and then only the one it declared, on the host's object.
+  const { pinPorts } = require('../bindings.js');
+  const delegating = { ...require('../operations/app-verify.js'), legacy: ['planBuild'] };
+  const verifyInput = { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' };
   const seen = [];
-  const legacy = new Proxy({ planBuild: () => ({ ok: true, payload: {} }), migrateAppSpec: (s) => s, validateAppSpec: () => ({}) }, { get: (t, k) => { seen.push(k); return t[k]; } });
-  const offlinePlan = plan(spec(), { options: { livePlan: false } });
-  const envelope = await createEngine({ legacy, files: {} }, { profile: 'local', capabilities: [...CAPABILITIES] }).run(offlinePlan);
-  assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
+  const legacy = new Proxy({ planBuild: () => ({ ok: true }), migrateAppSpec: (s) => s, validateAppSpec: () => ({}) }, { get: (t, k) => { seen.push(k); return t[k]; } });
+  const lazy = pinPorts({ legacy, files: {}, environment: { verifyDeployment: () => ({}) } }, delegating, verifyInput, false);
+  assert.equal(lazy.refusal, undefined, JSON.stringify(lazy.refusal));
+  assert.deepEqual(seen, [], 'the lazy binding reads no member');
+  assert.deepEqual(lazy.ports.legacy.planBuild(), { ok: true });
   assert.deepEqual(seen, ['planBuild']);
-  // Which failure a run answers follows the order the operation works in: a member is read only where the operation reaches it, so a
-  // plan refused before it starts never reads it, and a member that fails when reached is the answer, read once.
-  for (const diagnostics of ['full', 'safe']) {
-    const order = [];
-    const failing = {};
-    Object.defineProperty(failing, 'planBuild', { enumerable: true, get() { order.push('planBuild'); return () => { throw new Error('planning failed'); }; } });
-    const engine = createEngine({ legacy: failing, files: {} }, { profile: 'local', capabilities: [...CAPABILITIES], diagnostics });
-    const refused = await engine.run(plan(spec(), { options: { livePlan: false, unknownOption: true } }));
-    assert.equal(refused.error && refused.error.code, CODES.INVALID_INPUT, `${diagnostics}: ${JSON.stringify(refused.error)}`);
-    assert.deepEqual(order, [], `${diagnostics}: a plan refused before it starts reads no member`);
-    const answer = await engine.run(offlinePlan);
-    assert.equal(answer.ok, false, diagnostics);
-    if (diagnostics === 'full') assert.equal(answer.error.message, 'planning failed');
-    assert.deepEqual(order, ['planBuild'], diagnostics);
-  }
+  // A member that fails is read where it is reached, once, and its own throw is the answer.
+  const order = [];
+  const failing = {};
+  Object.defineProperty(failing, 'planBuild', { enumerable: true, get() { order.push('planBuild'); return () => { throw new Error('planning failed'); }; } });
+  const late = pinPorts({ legacy: failing, files: {}, environment: { verifyDeployment: () => ({}) } }, delegating, verifyInput, false);
+  assert.deepEqual(order, [], 'binding reads no member');
+  assert.throws(() => late.ports.legacy.planBuild(), /planning failed/);
+  assert.deepEqual(order, ['planBuild']);
 });
 
-// app.plan declares one legacy member today, so a descriptor that declares two is made here, from app.plan's own, and handed to the
-// binding as the engine hands it: the binding's loop over op.legacy must still read, check and hand on every member it lists.
+// No registered operation declares a legacy member now, so a descriptor that declares two is made here, from app.plan's own, and handed
+// to the binding as the engine hands it: the binding's loop over op.legacy must still read, check and hand on every member it lists.
 test('an operation that declares two legacy members is handed those two only, and is refused when one of them is not bound', () => {
   const { pinPorts } = require('../bindings.js');
   const { OPERATIONS } = require('../operations/registry.js');
@@ -662,7 +661,7 @@ test('an operation that declares two legacy members is handed those two only, an
   const host = { tag: 'host', planBuild() { return `build ${this.tag}`; }, planOther() { return `other ${this.tag}`; }, undeclared: () => 'undeclared' };
   // Hosted (members checked at binding): each declared member read once, in order, and nothing else.
   const reads = [];
-  const bound = pinPorts({ legacy: watched(host, reads), files: {} }, two, input, true);
+  const bound = pinPorts({ legacy: watched(host, reads), files: planFiles() }, two, input, true);
   assert.equal(bound.refusal, undefined, JSON.stringify(bound.refusal));
   assert.deepEqual(Object.keys(bound.ports.legacy), ['planBuild', 'planOther']);
   assert.deepEqual(reads, ['planBuild', 'planOther']);
@@ -670,7 +669,7 @@ test('an operation that declares two legacy members is handed those two only, an
   assert.equal(bound.ports.legacy.undeclared, undefined);
   // One member bound, the other not: refused as the legacy capability, naming the missing member — whichever of the two it is.
   for (const [present, missing] of [['planBuild', 'planOther'], ['planOther', 'planBuild']]) {
-    const half = pinPorts({ legacy: { [present]: () => 'ran' }, files: {} }, two, input, true);
+    const half = pinPorts({ legacy: { [present]: () => 'ran' }, files: planFiles() }, two, input, true);
     assert.equal(half.refusal && half.refusal.code, CODES.CAPABILITY_UNAVAILABLE, `${missing} unbound`);
     assert.deepEqual(half.refusal.details, { operation: 'app.plan', capability: 'legacy' });
     assert.match(half.refusal.message, new RegExp(`without a ${missing} function`));
@@ -678,12 +677,12 @@ test('an operation that declares two legacy members is handed those two only, an
   // Every member throws when read: both are read, the first throw is the one kept, and it is not taken for an unbound member.
   const thrownReads = [];
   const throwing = new Proxy({}, { get: (_, k) => { thrownReads.push(k); throw new Error(`${String(k)} unavailable`); } });
-  const failed = pinPorts({ legacy: throwing, files: {} }, two, input, true);
+  const failed = pinPorts({ legacy: throwing, files: planFiles() }, two, input, true);
   assert.equal(failed.refusal, undefined);
   assert.equal(failed.thrown.cause.message, 'planBuild unavailable');
   assert.deepEqual(thrownReads, ['planBuild', 'planOther']);
   // The command line keeps its lazy members: a missing one is not refused at binding, and both are still the only ones handed on.
-  const lazy = pinPorts({ legacy: { planBuild: () => 'ran' }, files: {} }, two, input, false);
+  const lazy = pinPorts({ legacy: { planBuild: () => 'ran' }, files: planFiles() }, two, input, false);
   assert.equal(lazy.refusal, undefined);
   assert.deepEqual(Object.keys(lazy.ports.legacy), ['planBuild', 'planOther']);
   assert.equal(lazy.ports.legacy.planOther, undefined);
@@ -697,7 +696,7 @@ test('a binding whose lookup throws keeps its own error: the implementation port
   const offlinePlan = plan(spec(), { options: { livePlan: false } });
   const throwing = (target, key, boom, counter) => Object.defineProperty(target, key, { enumerable: true, get() { counter.reads += 1; throw boom; } });
   const cases = [
-    ['a lazy legacy binding', offlinePlan, (boom, counter) => throwing({ files: {}, environment: {} }, 'legacy', boom, counter)],
+    ["the plan's files port", offlinePlan, (boom, counter) => throwing({ environment: {} }, 'files', boom, counter)],
     ['a capability port', verify, (boom, counter) => throwing({ files: {} }, 'environment', boom, counter)],
     ['a capability method', verify, (boom, counter) => ({ files: {}, environment: throwing({}, 'verifyDeployment', boom, counter) })],
   ];
@@ -749,13 +748,13 @@ test("under 'safe', a throw from the token source's identity, the redactor, or a
     environment: { verifyDeployment: () => { verified += 1; return { report: { ok: true, checks: [] } }; } },
   });
   const verify = { request: { op: 'app.verify', input: { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' } }, capabilities: ['environment', 'files'] };
-  // The result accessor needs an answer the engine did not build itself: the plan's delegate (an offline plan reads files only).
-  const offline = { request: plan(spec(), { options: { livePlan: false } }), capabilities: ['files', 'legacy'] };
+  // The result accessor needs an answer the engine did not build itself: the plan's build phases (an offline plan reads files only).
+  const offline = { request: plan(spec(), { options: { livePlan: false } }), capabilities: ['files'] };
   const cases = [
     ['identity()', { ...verifying(), tokens: { read: () => ({ token: null }), now: () => 0, identity() { throw secret; } } }, verify],
     ['a redact getter', Object.defineProperty(verifying(), 'redact', { enumerable: true, get() { throw secret; } }), verify],
     ['a tokens getter', Object.defineProperty(verifying(), 'tokens', { enumerable: true, get() { throw secret; } }), verify],
-    ['a result accessor', { legacy: { planBuild: () => Object.defineProperty({}, 'ok', { enumerable: true, get() { throw secret; } }) }, files: {} }, offline],
+    ['a result accessor', { files: planFiles({ build: () => Object.defineProperty({}, 'ok', { enumerable: true, get() { throw secret; } }) }) }, offline],
   ];
   for (const [label, ports, { request, capabilities }] of cases) {
     let envelope;
@@ -851,10 +850,11 @@ test("full diagnostics are a local-host choice: 'full' with the hosting profile 
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// The legacy delegates. app.plan still hands its work to a function that lives in scripts/ (the `legacy` port), which only a host
-// with those scripts can bind: the command line always does, a sandboxed host cannot. So a host of any profile but `local` says
-// whether it binds them, by naming 'legacy' beside its capabilities, and one that does not is neither offered that operation nor
-// crashes inside it. app.verify judges the spec in the engine, so it needs no delegate and is offered without one.
+// The legacy delegates. An operation that hands its work to a function that lives in scripts/ (the `legacy` port) can run only on a
+// host with those scripts: the command line always binds them, a sandboxed host cannot. So a host of any profile but `local` says
+// whether it binds them, by naming 'legacy' beside its capabilities, and one that does not is neither offered such an operation nor
+// crashes inside it. No registered operation delegates now: app.plan runs in the engine over the build's files port
+// (engine/contract/app-plan-ports.js), and app.verify judges the spec in the engine; the binding is exercised on a descriptor that does.
 
 const untouchable = () => new Proxy({}, { get: (_, key) => { throw new Error(`a port was read: ${String(key)}`); } });
 const ids = (engine) => engine.describe().operations.map((o) => o.id);
@@ -872,9 +872,9 @@ const READ_INPUTS = {
   'promotion.plan': { package: 'pkg.zip', app: 'contoso_Tickets' },
 };
 
-test('a hosted engine that does not bind the legacy delegates is not offered an operation that needs them, and refuses it before any port', async () => {
+test('a hosted engine is offered what its capabilities cover, and refuses the rest by the capability it lacks, before any port', async () => {
   const hosted = createEngine(untouchable(), { profile: 'hosting', capabilities: ['files', 'environment'], services: SERVICES });
-  assert.deepEqual(ids(hosted), ['spec.validate', 'spec.lint', 'spec.render', 'app.verify', 'solution.provision', 'app.list', ...HOSTED_READS, 'solution.addPage', 'dataverse.request'], 'only what this host can run is offered: verification, provisioning a solution, listing apps, the read operations over the environment port, adding a page to a solution and the general Web API request need no delegate');
+  assert.deepEqual(ids(hosted), ['spec.validate', 'spec.lint', 'spec.render', 'app.plan', 'app.verify', 'solution.provision', 'app.list', ...HOSTED_READS, 'solution.addPage', 'dataverse.request'], 'every operation hosting has on, and this host\'s capabilities cover, is offered: app.plan runs in the engine over the files port, and needs no delegate');
   // The read operations need the environment port and nothing else: a host that does not declare it is not offered them, and each is
   // refused naming that port before any port is read (`untouchable` throws on the first read). connector.describe and connection.list
   // start no process of their own: the command line's pac fallback is ITS binding of their environment methods, so a host reaches pac
@@ -886,48 +886,45 @@ test('a hosted engine that does not bind the legacy delegates is not offered an 
     assert.equal(envelope.error.code, CODES.CAPABILITY_UNAVAILABLE, `${op}: ${JSON.stringify(envelope.error)}`);
     assert.deepEqual(envelope.error.details, { operation: op, capability: 'environment' }, op);
   }
-  for (const request of [plan(spec())]) {
-    const envelope = await hosted.run(request);
-    assert.equal(envelope.ok, false, request.op);
-    assert.equal(envelope.error.code, CODES.CAPABILITY_UNAVAILABLE, `${request.op}: ${JSON.stringify(envelope.error)}`);
-    assert.deepEqual(envelope.error.details, { operation: request.op, capability: 'legacy' }, request.op);
-  }
-  // What the profile decides is still decided first: a section hosting has later is refused by name, not as a missing delegate.
+  // What the profile decides is still decided first: a section hosting has later is refused by name, not as a missing port.
   const pages = await hosted.run(plan(spec({ pages: [{ key: 'home', name: 'Home' }] })));
   assert.equal(pages.error.code, CODES.NOT_ENABLED_IN_PROFILE, JSON.stringify(pages.error));
-  // A capability the operation needs and the host lacks is named before the delegates, as it always was.
+  // A capability the operation needs and the host lacks is named before any port is read.
   const noFiles = await createEngine(untouchable(), { profile: 'hosting', capabilities: [], services: SERVICES }).run(plan(spec()));
   assert.equal(noFiles.error.details.capability, 'files');
-  // A host that says it binds them is offered both, and the command line's profile is offered them without saying so.
+  // Naming the delegates adds no operation now, and they are not listed as a capability of the host.
   const declaring = createEngine(untouchable(), { profile: 'hosting', capabilities: ['files', 'environment', 'legacy'], services: SERVICES });
-  assert.deepEqual(ids(declaring).filter((id) => id.startsWith('app.')), ['app.plan', 'app.verify', 'app.list', 'app.commandStates'], 'app.plan is added; app.commandStates is a read over the environment port');
+  assert.deepEqual(ids(declaring), ids(hosted));
   assert.deepEqual(declaring.describe().capabilities, ['files', 'environment'], 'the delegates are not listed as a capability of the host');
   const local = createEngine(untouchable(), { profile: 'local', capabilities: ['files', 'environment'], services: SERVICES });
   assert.ok(ids(local).includes('app.plan') && ids(local).includes('app.verify'));
 });
 
-test('legacy delegates a host declared but did not bind are a capability refusal before the operation starts, never a crash inside it', async () => {
-  const declared = { capabilities: ['files', 'environment', 'legacy'], services: SERVICES };
-  for (const [label, profile, legacy] of [['hosting, no port', 'hosting', undefined], ['hosting, null', 'hosting', null], ['hosting, no such member', 'hosting', {}],
-    ['hosting, a member that is not a function', 'hosting', { planBuild: 'planBuild' }], ['local, no port', 'local', undefined]]) {
-    const ports = { files: {}, environment: {} };
+test('legacy delegates a host declared but did not bind are a capability refusal before the operation starts, never a crash inside it', () => {
+  const { pinPorts } = require('../bindings.js');
+  const delegating = { ...require('../operations/app-verify.js'), legacy: ['planBuild'] };
+  const input = { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' };
+  const environment = { verifyDeployment: () => ({}) };
+  for (const [label, legacy] of [['no port', undefined], ['null', null], ['no such member', {}], ['a member that is not a function', { planBuild: 'planBuild' }]]) {
+    const ports = { files: {}, environment };
     if (legacy !== undefined) ports.legacy = legacy;
-    const envelope = await createEngine(ports, { ...declared, profile }).run(plan(spec()));
-    assert.equal(envelope.ok, false, label);
-    assert.equal(envelope.error.code, CODES.CAPABILITY_UNAVAILABLE, `${label}: ${JSON.stringify(envelope.error)}`);
-    assert.deepEqual(envelope.error.details, { operation: 'app.plan', capability: 'legacy' }, label);
+    const bound = pinPorts(ports, delegating, input, true);
+    assert.equal(bound.refusal && bound.refusal.code, CODES.CAPABILITY_UNAVAILABLE, `${label}: ${JSON.stringify(bound.refusal)}`);
+    assert.deepEqual(bound.refusal.details, { operation: 'app.verify', capability: 'legacy' }, label);
   }
   // A bound hosted port is read once per member, before the run, and the run calls what was read (on the host's own object).
   const reads = [];
-  const self = { planBuild() { return { ok: true, payload: { planned: this === self } }; } };
+  const self = { planBuild() { return { planned: this === legacy }; } };
   const legacy = new Proxy(self, { get: (t, k) => { reads.push(k); return t[k]; } });
-  const ran = await createEngine({ legacy, files: {}, environment: {} }, { ...declared, profile: 'hosting' }).run(plan(spec()));
-  assert.equal(ran.ok, true, JSON.stringify(ran.error));
+  const ran = pinPorts({ legacy, files: {}, environment }, delegating, input, true);
+  assert.equal(ran.refusal, undefined, JSON.stringify(ran.refusal));
   assert.deepEqual(reads, ['planBuild']);
+  assert.deepEqual(ran.ports.legacy.planBuild(), { planned: true });
   // The command line keeps failing as it did on a port that is there but lacks a member: the member is read where the operation
-  // reaches it, so which failure a run answers is unchanged.
-  const local = await createEngine({ legacy: {}, files: {}, environment: {} }, { ...declared, profile: 'local', diagnostics: 'full' }).run(plan(spec()));
-  assert.equal(local.error.code, CODES.OPERATION_FAILED, JSON.stringify(local.error));
+  // reaches it, so the binding refuses nothing and the member is simply absent.
+  const local = pinPorts({ legacy: {}, files: {}, environment }, delegating, input, false);
+  assert.equal(local.refusal, undefined);
+  assert.equal(local.ports.legacy.planBuild, undefined);
 });
 
 // A read that throws is a binding that is there and failed, whichever read it is: the first throw is the run's failure, and a
@@ -939,12 +936,10 @@ test('a second binding read that throws is still the operation\'s failure, never
   const offlinePlan = plan(spec(), { options: { livePlan: false } });
   const throwingPort = (target, key, error) => Object.defineProperty(target, key, { enumerable: true, get() { throw error; } });
   const cases = [
-    // The legacy member app.plan lists throws when read (a hosted run reads it before the run starts).
-    ['hosting: every legacy member throws', 'hosting', { legacy: throwingMembers, files: {}, environment: {} }, plan(spec()), 'planBuild unavailable'],
-    // A capability's port throws, then the legacy member does.
-    ['hosting: the files port, then a legacy member', 'hosting', throwingPort({ legacy: throwingMembers }, 'files', boom('files')), offlinePlan, 'files unavailable'],
-    // The legacy port throws, then a capability's own port does.
-    ['local: the legacy port, then the files port', 'local', throwingPort(throwingPort({}, 'files', boom('files')), 'legacy', boom('legacy')), offlinePlan, 'legacy unavailable'],
+    // The plan's files port throws: its first read is the answer.
+    ['hosting: the files port', 'hosting', throwingPort({ environment: {} }, 'files', boom('files')), offlinePlan, 'files unavailable'],
+    // Every member of the plan's files port throws when read (a hosted run reads them before the run starts): the first is kept.
+    ['hosting: every files member throws', 'hosting', { files: throwingMembers, environment: {} }, offlinePlan, 'report unavailable'],
     // A method the operation calls on a capability throws, then a capability's own port does (app.verify reads the environment's port and its
     // method before the files port).
     ['local: a capability method, then the files port', 'local', throwingPort({ environment: throwingPort({}, 'verifyDeployment', boom('verifyDeployment')) }, 'files', boom('files')), verify, 'verifyDeployment unavailable'],
@@ -958,10 +953,18 @@ test('a second binding read that throws is still the operation\'s failure, never
       else assert.ok(!JSON.stringify(envelope).includes('unavailable'), `${label}: nothing of the thrown text`);
     }
   }
-  // The legacy port, then a method an operation calls on a capability: no operation lists both now (app.verify no longer delegates), so
-  // the binding is read for a descriptor that does, as the engine reads it — the first throw is kept, and neither is taken for an absent binding.
+  // The legacy members and port: no operation delegates now, so the binding is read for a descriptor that does, as the engine reads
+  // it — the first throw is kept, and none is taken for an absent binding.
   const { pinPorts } = require('../bindings.js');
   const both = { ...require('../operations/app-verify.js'), legacy: ['planBuild'] };
+  const verifier = { verifyDeployment: () => ({}) };
+  const members = pinPorts({ legacy: throwingMembers, files: {}, environment: verifier }, both, verify.input, true);
+  assert.ok(!members.refusal, JSON.stringify(members.refusal));
+  assert.equal(members.thrown.cause.message, 'planBuild unavailable', 'hosting: every legacy member throws');
+  const portThenMember = pinPorts(throwingPort({ legacy: throwingMembers, environment: verifier }, 'files', boom('files')), both, verify.input, true);
+  assert.equal(portThenMember.thrown.cause.message, 'files unavailable', 'hosting: the files port, then a legacy member');
+  const portThenPort = pinPorts(throwingPort(throwingPort({ environment: verifier }, 'files', boom('files')), 'legacy', boom('legacy')), both, verify.input, false);
+  assert.ok(portThenPort.thrown, 'local: the legacy port, then the files port');
   const pinned = pinPorts(throwingPort({ files: {}, environment: throwingPort({}, 'verifyDeployment', boom('verifyDeployment')) }, 'legacy', boom('legacy')), both, verify.input);
   assert.ok(!pinned.refusal, JSON.stringify(pinned.refusal));
   assert.equal(pinned.thrown.cause.message, 'legacy unavailable', 'the legacy port, then a capability method: the first throw is the one kept');
