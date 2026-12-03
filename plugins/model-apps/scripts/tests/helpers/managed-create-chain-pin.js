@@ -87,7 +87,9 @@ function answers() {
 function shapes() {
   const out = {};
   for (const name of MODULES) {
-    const m = require(path.join(LIB, `${name}.js`));
+    // A module whose library path was removed when it moved (nothing outside the tests required it there) is read where it moved.
+    const at = path.join(LIB, `${name}.js`);
+    const m = require(fs.existsSync(at) ? at : path.resolve(LIB, '..', '..', 'engine', 'managed', `${name}.js`));
     out[name] = Object.fromEntries(Object.keys(m).sort().map((k) => [k, shapeOf(m[k])]));
   }
   return out;
