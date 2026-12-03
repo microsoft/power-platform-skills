@@ -634,10 +634,12 @@ test('only the protected configuration step and the root\'s create drivers name 
   // The seam's rules (where the accessor and the sealer are defined) and its Node binding at the path the plugin always loaded.
   const seam = 'scripts/lib/configuration-protected-sets.js';
   const rules = 'engine/features/configuration/configuration-protected-sets.js';
-  const allowed = new Set([seam, rules, 'scripts/lib/configuration-protected.js', 'scripts/host/build-create-drivers.js']);
+  // The protected configuration step's rules, and its Node binding, which hands them the seam's functions.
+  const step = ['scripts/lib/configuration-protected.js', 'scripts/lib/configuration-protected-rules.js'];
+  const allowed = new Set([seam, rules, ...step, 'scripts/host/build-create-drivers.js']);
   assert.deepEqual(found.protectedLeasePort.filter((f) => !allowed.has(f)), [], found.protectedLeasePort.join(','));
-  assert.deepEqual(found.sealLeasePorts.sort(), [rules, seam, 'scripts/lib/configuration-protected.js'].sort());
-  assert.deepEqual(found.leaseBindingsOf.sort(), [rules, seam, 'scripts/lib/configuration-protected.js'].sort());
+  assert.deepEqual(found.sealLeasePorts.sort(), [rules, seam, ...step].sort());
+  assert.deepEqual(found.leaseBindingsOf.sort(), [rules, seam, ...step].sort());
   assert.deepEqual(found.selectLeasePort.sort(), [drivers, 'scripts/host/build-protected-hookup.js'], 'the lending function: its definer and the hookup cell only');
   assert.deepEqual(found.managedSetOf.sort(), [drivers, 'scripts/host/build-root-leases.js'], 'the managed set reader: its definer and the root\'s leases only');
   assert.deepEqual(whole, [], 'a requirer that keeps the whole create drivers module could reach the lending function unnamed');
@@ -671,7 +673,7 @@ test('only the configuration runtime\'s own module and the root\'s create driver
 
 test('only the protected configuration step requires the seam\'s and the checked run\'s modules (and the root\'s create drivers, once they exist); the context\'s own module only seals its checked run', () => {
   const root = path.join(__dirname, '..', '..');
-  const allowed = new Set(['scripts/lib/configuration-protected.js', 'scripts/host/build-create-drivers.js', 'scripts/host/build-protected-hookup.js']);
+  const allowed = new Set(['scripts/lib/configuration-protected.js', 'scripts/lib/configuration-protected-rules.js', 'scripts/host/build-create-drivers.js', 'scripts/host/build-protected-hookup.js']);
   const found = [];
   const runModule = [];
   const checked = [];

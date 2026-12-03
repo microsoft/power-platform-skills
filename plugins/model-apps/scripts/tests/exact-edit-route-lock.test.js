@@ -19,7 +19,8 @@ function framesOf(stack) {
   return stack.split('\n').slice(2).flatMap((line) => {
     const m = /^\s*at (?:async )?(?:(.+?) \()?(.+?):\d+:\d+\)?$/.exec(line);
     if (!m || m[2].startsWith('node:')) return [];
-    return [`${m[2].split(/[\\/]/).pop()}#${m[1] || ''}`];
+    // A module's rules split out beside it (`<name>-rules.js`) answer for its file until they move to the engine under its own name.
+    return [`${m[2].split(/[\\/]/).pop().replace(/-rules\.js$/, '.js')}#${m[1] || ''}`];
   });
 }
 const guidless = (value) => JSON.parse(JSON.stringify(value).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>'));

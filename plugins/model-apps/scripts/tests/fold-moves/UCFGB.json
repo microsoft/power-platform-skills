@@ -16,6 +16,10 @@
     "scripts/lib/configuration-build.js": [
       "scripts/lib/configuration-build-rules.js",
       "scripts/lib/configuration-build.js"
+    ],
+    "scripts/lib/configuration-protected.js": [
+      "scripts/lib/configuration-protected-rules.js",
+      "scripts/lib/configuration-protected.js"
     ]
   }
 }
