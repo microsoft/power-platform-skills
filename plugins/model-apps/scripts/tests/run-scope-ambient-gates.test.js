@@ -674,15 +674,17 @@ test('no product module loads node:async_hooks in any form: there is no ambient 
 });
 
 // Nor does a gate keep a run's scope in a module-level slot, the other way state follows a run without being handed: the seven
-// gate modules (engine half and old-path binding), and the host files that make them for a run, hold no top-level `let` / `var`
-// and no collection that starts empty at top level to be filled later — the engine's module-state rule
+// gate modules (engine half and old-path binding), the modules that make the Node adapters a binding hands its gate, and the
+// host files that make them for a run, hold no top-level `let` / `var` and no collection that starts empty at top level to be
+// filled later — the engine's module-state rule
 // (helpers/architecture.js engineFileFindings), read the same way for the scripts/lib and scripts/host files.
 const GATE_FILES = [
   'engine/context/configuration-transport.js', 'scripts/lib/configuration-transport.js',
   'engine/managed/workflow-effect-context.js', 'scripts/lib/workflow-effect-context.js',
   'engine/features/app/app-theme-reads.js', 'scripts/lib/app-theme-reads.js',
   'engine/managed/managed-feature-contract.js', 'scripts/lib/managed-feature-contract.js',
-  'scripts/lib/creates-stable-build.js', 'scripts/lib/managed-create-transport.js', 'scripts/lib/publication-barrier.js',
+  'scripts/lib/creates-stable-build.js', 'scripts/lib/managed-create-transport.js',
+  'engine/gates/publication-barrier.js', 'scripts/lib/publication-barrier.js', 'scripts/lib/publication-pin-screen-ports.js', 'scripts/lib/withhold-all-batch-ports.js',
   'scripts/host/build-lease-ports.js', 'scripts/host/build-root-leases.js', 'scripts/host/build-write-parts.js', 'scripts/host/engine-build-parts.js',
 ];
 // The one module-level state allowed, and why it is not a run's scope: the theme binding's per-SDK theme run (a WeakMap keyed on

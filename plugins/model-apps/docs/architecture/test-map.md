@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-579 stamped files; 488 older files carry no stamp yet.
+582 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -21,7 +21,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 50 | 10 | 4 | 1 | 7 | 72 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
-| gates | 18 | 2 | 1 | 3 | 9 | 33 |
+| gates | 19 | 3 | 1 | 4 | 9 | 36 |
 | genpage | 11 | 3 | 0 | 5 | 0 | 19 |
 | hosts | 53 | 2 | 6 | 3 | 12 | 76 |
 | support | 21 | 4 | 2 | 0 | 3 | 30 |
@@ -477,6 +477,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/gate-create-run.test.js`
     - `engine/tests/gate-dispatch.test.js`
     - `engine/tests/gate-run.test.js`
+    - `engine/tests/publication-barrier.test.js`
     - `engine/tests/publication-pin-screen.test.js`
     - `engine/tests/scope-lineage.test.js`
     - `scripts/tests/gate-managed-create.test.js`
@@ -486,11 +487,13 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/workflow-keyed-facet.test.js`
     - `scripts/tests/workflow-refused-effect-compat.test.js`
   - golden
+    - `scripts/tests/publication-barrier-matrix.test.js`
     - `scripts/tests/withhold-all-batch-golden.test.js`
   - pin
     - `engine/tests/hand-off-order.test.js`
     - `scripts/tests/ambient-scope-pins.test.js`
     - `scripts/tests/hand-off-order-managed-create.test.js`
+    - `scripts/tests/publication-barrier-capture.test.js`
 - root
   - behaviour
     - `engine/tests/combined-seven.test.js`
