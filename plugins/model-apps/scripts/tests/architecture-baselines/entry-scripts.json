@@ -19,13 +19,13 @@
       "scripts/dataverse-request.js": 98,
       "scripts/download-model-app.js": 245,
       "scripts/feature-flags.js": 15,
-      "scripts/generate-page-manifest.js": 398,
+      "scripts/generate-page-manifest.js": 179,
       "scripts/genpage-base.js": 191,
-      "scripts/genpage-plan-provenance.js": 498,
+      "scripts/genpage-plan-provenance.js": 119,
       "scripts/genpage-shared-check.js": 158,
       "scripts/genpage-upload.js": 1044,
-      "scripts/genpage-worker-output.js": 152,
-      "scripts/genpage.js": 630,
+      "scripts/genpage-worker-output.js": 60,
+      "scripts/genpage.js": 415,
       "scripts/get-lookup-metadata.js": 116,
       "scripts/launch-playwright-mcp.js": 75,
       "scripts/lint-app-spec.js": 180,
@@ -39,7 +39,7 @@
       "scripts/plan-app-promotion.js": 91,
       "scripts/preview-app.js": 41,
       "scripts/preview-form.js": 50,
-      "scripts/promote-intent-pages.js": 201,
+      "scripts/promote-intent-pages.js": 123,
       "scripts/provision-entities.js": 168,
       "scripts/provision-solution.js": 139,
       "scripts/regenerate-verified-icons.js": 64,
@@ -51,7 +51,7 @@
       "scripts/teardown-model-app.js": 129,
       "scripts/verify-model-app.js": 908,
       "scripts/write-app-spec-doc.js": 115,
-      "scripts/write-page-plan.js": 165
+      "scripts/write-page-plan.js": 88
     }
   }
 }

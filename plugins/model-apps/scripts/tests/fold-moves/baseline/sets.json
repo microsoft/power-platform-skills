@@ -1187,6 +1187,11 @@
       "vm",
       "zlib"
     ],
+    "scripts/lib/host-page-views.js": [
+      "fs",
+      "vm",
+      "zlib"
+    ],
     "scripts/lib/maker-sdk.js": [
       "child_process",
       "fs",

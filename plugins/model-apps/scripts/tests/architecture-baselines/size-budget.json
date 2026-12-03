@@ -31,7 +31,6 @@
       "scripts/build-model-app.js": 2276,
       "scripts/configuration-recovery.js": 620,
       "scripts/genpage-upload.js": 1043,
-      "scripts/genpage.js": 629,
       "scripts/host/node/records.js": 619,
       "scripts/lib/apply-snapshot-store.js": 773,
       "scripts/lib/configuration-artifacts.js": 3069,
