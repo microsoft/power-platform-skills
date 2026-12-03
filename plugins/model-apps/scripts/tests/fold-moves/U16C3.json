@@ -1,6 +1,11 @@
 {
   "moves": [],
   "splits": {
+    "scripts/genpage-plan-provenance.js": [
+      "engine/features/pages/plan-provenance.js",
+      "scripts/genpage-plan-provenance.js",
+      "scripts/host/plan-provenance-node.js"
+    ],
     "scripts/generate-page-manifest.js": [
       "engine/features/pages/page-manifest-write.js",
       "scripts/generate-page-manifest.js",
