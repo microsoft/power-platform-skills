@@ -16,26 +16,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const client = require(path.resolve(__dirname, '..', '..', 'lib', 'sdk-http-client.js'));
-const { FakeGenPageServer, ACCOUNT_TABLE, appTransport } = require('./fake-genpage-server.js');
+const { fakeWorld } = require('./fake-genpage-server.js');
 const { runFolderNormaliser } = require('./run-folder.js');
 
 const spec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const root = process.cwd();
 const SCRIPT = path.resolve(__dirname, '..', '..', spec.script);
 
-function makeWorld(world) {
-  const server = new FakeGenPageServer();
-  server.serveTable(ACCOUNT_TABLE);
-  for (const { id, ...page } of world.pages || []) server.seedPage(id, page);
-  const app = world.app ? appTransport(server, world.app === true ? {} : { publishFailures: world.app.publishFailures || 0 }) : null;
-  if (app && world.app !== true) {
-    const entry = (id) => `<SubArea Id="s_${id}" GenPageId="${id}"><Titles><Title LCID="1033" Title="Page ${id.slice(0, 4)}"/></Titles></SubArea>`;
-    const into = (xml, ids) => xml.replace('</Group>', `${ids.map(entry).join('')}</Group>`);
-    app.state.publishedXml = into(app.state.publishedXml, world.app.published || []);
-    app.state.xml = into(into(app.state.xml, world.app.published || []), world.app.savedOnly || []);
-  }
-  return { server, http: app ? app.http : server.http() };
-}
+const makeWorld = (world) => fakeWorld(world);
 
 // Wraps the client the scripts are handed: records every call, in order, and arms ONE fault at the `at`-th write. The app's own rows
 // (its navigation, its components, its publish) are served by `appTransport` above the page tables, so this is the one layer that sees
