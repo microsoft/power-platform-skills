@@ -11,19 +11,19 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-578 stamped files; 488 older files carry no stamp yet.
+581 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 110 | 27 | 8 | 13 | 20 | 178 |
+| build | 110 | 27 | 8 | 14 | 20 | 179 |
 | cli | 7 | 13 | 5 | 1 | 0 | 26 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
-| engine-core | 50 | 10 | 4 | 1 | 7 | 72 |
+| engine-core | 51 | 10 | 4 | 1 | 7 | 73 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 19 | 3 | 1 | 4 | 9 | 36 |
 | genpage | 11 | 3 | 0 | 5 | 0 | 19 |
-| hosts | 53 | 2 | 6 | 3 | 12 | 76 |
+| hosts | 54 | 2 | 6 | 3 | 12 | 77 |
 | support | 21 | 4 | 2 | 0 | 3 | 30 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
 
@@ -230,6 +230,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/route-oracle-build-faults.test.js`
   - pin
     - `scripts/tests/build-entry-switch.test.js`
+    - `scripts/tests/plan-entry-pins.test.js`
 - recorded
   - behaviour
     - `scripts/tests/route-oracle-reach-frames.test.js`
@@ -340,6 +341,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - behaviour
     - `engine/tests/admission.test.js`
     - `engine/tests/app-list.test.js`
+    - `engine/tests/app-plan-bare.test.js`
     - `engine/tests/app-read-op.test.js`
     - `engine/tests/capability-object.test.js`
     - `engine/tests/dataverse-request-guards.test.js`
@@ -561,6 +563,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/host-node-storage.test.js`
     - `scripts/tests/output-redaction-differential.test.js`
     - `scripts/tests/output-redaction-rule.test.js`
+    - `scripts/tests/plan-ports-conformance.test.js`
     - `scripts/tests/reach-store-probe.test.js`
     - `scripts/tests/receipts-port-contract.test.js`
     - `scripts/tests/sdk-http-client-request-scope.test.js`

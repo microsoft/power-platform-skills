@@ -9,13 +9,13 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
-| Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 49 | ~13,800 |
+| Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 49 | ~13,500 |
 | Library | `scripts/lib/**` | 165 | ~32,100 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 576 | ~138,800 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 582 | ~139,600 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
 
-The largest entry script has ~2,300 lines and the median one ~150: much of the
+The largest entry script has ~2,000 lines and the median one ~150: much of the
 orchestration still lives in entry scripts rather than in the library.
 
 ## Library by responsibility
@@ -44,7 +44,7 @@ classified.
 |---|---:|---:|---:|
 | `(root files: the facade)` | top | 13 | ~2,700 |
 | `engine/operations/` | 7 | 31 | ~3,200 |
-| `engine/build/` | 6 | 67 | ~15,600 |
+| `engine/build/` | 6 | 72 | ~16,300 |
 | `engine/data/` | 6 | 2 | ~710 |
 | `engine/read/` | 6 | 23 | ~5,500 |
 | `engine/teardown/` | 6 | 14 | ~3,700 |
@@ -69,7 +69,7 @@ classified.
 | `engine/transport/` | 2 | 30 | ~6,700 |
 | `engine/context/` | 1 | 9 | ~1,600 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
-| `engine/contract/` | 0 | 82 | ~16,000 |
+| `engine/contract/` | 0 | 83 | ~16,000 |
 | `engine/ports/` | 0 | 29 | ~4,900 |
 | `engine/support/` | 0 | 44 | ~4,100 |
 | `engine/compat/` | side | 3 | ~1,300 |
@@ -91,12 +91,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/lib/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 56 of 874
+- Modules whose require closure reaches the SDK: 57 of 881
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 655 of 874.
+- Modules whose require closure reaches no hard I/O built-in: 661 of 881.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 
