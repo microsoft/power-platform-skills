@@ -429,6 +429,9 @@ test('the connection inventory\'s refusal brand tells an error it marked from a 
 // the binding now comes where its next requirer loads it; and the store's library binding itself, which the build's binding-group
 // openers required and no longer do (they make the rules over the writer's `stores.managedBindings` file store), so on a dry run it
 // too comes where its next requirer loads it.
+// Exempt last, by name: the ambient carrier the gates once made their stores through (scripts/host/ambient-context.js), and the gates'
+// shared refusals (engine/context/run-scope-gates.js). No gate keeps a store now, so nothing loads the carrier; and the publication
+// barrier, which now takes its refusing enter from those refusals, loads them earlier than the first gate that loaded them before.
 test('a help, a dry run and an apply load every module they loaded before, in the same order', async () => {
   const { loadOrders, sharedOrder } = require('./helpers/entry-load-order.js');
   const reference = require('./fixtures/entry-load-order.json');
@@ -443,13 +446,14 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     'scripts/lib/genpage-compiler-identity.js', 'engine/features/pages/compiler-identity.js', 'engine/ports/writer.js',
     'engine/ports/leases.js', 'engine/features/commands/command-state-transport.js', 'scripts/lib/creates-passthrough.js',
     'engine/contract/operation-inputs.js']);
+  const AMBIENT_CARRIER = new Set(['scripts/host/ambient-context.js', 'engine/context/run-scope-gates.js']);
   const CUT_WITH_THE_BINDING_STORE = new Set(['engine/managed/binding-facts.js', 'engine/contract/declared-reconcile.js',
     'engine/support/unsynced-edits.js', 'scripts/lib/record-lease.js', 'scripts/lib/managed-bindings.js']);
   const orders = await loadOrders();
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {
     const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name) && !MOVED_WITH_THE_TAIL.has(name)
-      && !CUT_WITH_THE_BINDING_STORE.has(name));
+      && !AMBIENT_CARRIER.has(name) && !CUT_WITH_THE_BINDING_STORE.has(name));
     const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
     assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);
     const at = (name) => names.indexOf(name);

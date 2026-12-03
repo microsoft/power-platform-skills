@@ -113,6 +113,28 @@ test('ambient-use ratchet: a library module that newly reads process, fs or asyn
   assert.doesNotMatch(failure, /old\.js/);
 });
 
+test('ambient-use ratchet: node:async_hooks loaded any way, or AsyncLocalStorage named, in any product file is a new ambient carrier', () => {
+  const root = tree({ 'scripts/lib/a.js': 'module.exports = 1;' });
+  const baselineDir = baselinesOf(root);
+  const planted = {
+    'scripts/lib/esm.mjs': "import { AsyncLocalStorage } from 'node:async_hooks';\nexport default AsyncLocalStorage;\n",
+    'scripts/lib/dynamic.js': "module.exports = () => import('node:async_hooks');",
+    'scripts/host/builtin.js': "module.exports = process.getBuiltinModule('node:async_hooks');",
+    'engine/context/template.cjs': 'module.exports = require(`async_hooks`);',
+    'engine/context/named.js': 'module.exports = (hooks) => new hooks.AsyncLocalStorage();',
+    'hooks/module-require.js': "module.exports = module.require('async_hooks');",
+  };
+  for (const [rel, text] of Object.entries(planted)) {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), text);
+  }
+  // A string that only mentions the module is not a load: the literal must be the whole specifier.
+  fs.writeFileSync(path.join(root, 'scripts', 'lib', 'a.js'), "module.exports = 'see node:async_hooks for why';");
+  const failure = arch.ratchetFailure('ambient-use', { root, baselineDir });
+  for (const rel of Object.keys(planted)) assert.match(failure, new RegExp(`async_hooks › ${rel.replace(/\./g, '\\.')}`), rel);
+  assert.doesNotMatch(failure, /scripts\/lib\/a\.js/);
+});
+
 test('size-budget ratchet: growth past the tolerance fails, growth within it passes, a new large file fails', () => {
   const root = tree({ 'scripts/lib/big.js': lines(700), 'scripts/lib/small.js': lines(10) });
   const baselineDir = baselinesOf(root);

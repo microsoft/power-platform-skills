@@ -9,27 +9,29 @@ const { markReach, callClock, fresh, binding, measureCall: measure } = require('
 const configuration = require('../lib/configuration-transport.js');
 const workflow = require('../lib/workflow-effect-context.js');
 const managed = require('../lib/managed-create-transport.js');
-const { scopeOf } = require('../../engine/context/request-scope.js');
+const { scopeOf, transferRequestScope } = require('../../engine/context/request-scope.js');
 const contractFile = require.resolve('../lib/managed-feature-contract.js');
 const workflowFile = require.resolve('../lib/workflow-drive.js');
 const contextFile = require.resolve('../lib/managed-create-context.js');
 const writerFile = require.resolve('../lib/configuration-create-writer.js');
 const artifactsFile = require.resolve('../lib/configuration-artifacts.js');
 
-test('configuration write scope forwards the exact synchronous answer or throw in the send turn', () => {
+test('configuration write scope over a view forwards the exact synchronous answer or throw in the send turn; the ambient enter refuses before its send', () => {
   const answer = { sent: true };
   const error = new Error('send failed');
   const events = [];
   const mark = callClock(events);
-  const send = () => {
-    assert.equal(configuration.inConfigurationWrite(), true);
+  const send = (view) => {
+    assert.equal(typeof view, 'function', 'the send is handed its view');
     mark('send');
     return answer;
   };
-  assert.equal(configuration.withConfigurationWrite(send), answer);
+  assert.equal(configuration.withConfigurationWriteView(send), answer);
   mark('returned');
-  assert.throws(() => configuration.withConfigurationWrite(() => { mark('throwing send'); throw error; }), (seen) => seen === error);
+  assert.throws(() => configuration.withConfigurationWriteView(() => { mark('throwing send'); throw error; }), (seen) => seen === error);
   mark('caught');
+  // No send-once scope follows an awaited call any more: the ambient enter refuses RUN_SCOPE_MISSING before its send runs.
+  assert.throws(() => configuration.withConfigurationWrite(() => { mark('ambient send'); return answer; }), { code: 'RUN_SCOPE_MISSING' });
   assert.deepEqual(events, [['send', 0], ['returned', 0], ['throwing send', 0], ['caught', 0]]);
   assert.equal(configuration.inConfigurationWrite(), false);
 });
@@ -295,8 +297,9 @@ test('configuration artifacts look up four write scopes at call time without giv
   assert.deepEqual(org.unexpected, []);
 });
 
-test('a publication permit does not join its dispatch mark, but a synchronous mark throw prevents the send', async () => {
+test('a publication permit over a view does not join its dispatch mark, but a synchronous mark throw prevents the send; with no view it refuses before the publish', async () => {
   const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { withRequestScope } = require('../../engine/context/request-scope.js');
   const barrier = createPublicationBarrier();
   const events = [];
   const error = new Error('dispatch mark failed');
@@ -311,7 +314,8 @@ test('a publication permit does not join its dispatch mark, but a synchronous ma
   for (const failing of [false, true]) {
     events.length = 0;
     mark = callClock(events);
-    const result = barrier.withSendPermit({
+    // The publish carries the permit as a request of its view does (sendPermitFacets), ended once the call has returned.
+    const permit = barrier.sendPermitFacets({
       token: 'publish', scope,
       onDispatch() {
         assert.notEqual(this, undefined, 'the permit supplies the dispatch mark receiver');
@@ -320,7 +324,9 @@ test('a publication permit does not join its dispatch mark, but a synchronous ma
         // A thenable is sufficient to detect a join and cannot leave a rejection after this test.
         return { then(resolve) { mark('join'); resolve(); } };
       },
-    }, () => request(req));
+    });
+    let result;
+    try { result = request(withRequestScope(req, permit.facets)); } finally { permit.end(); }
     mark('returned');
     if (failing) {
       await result.catch((seen) => { assert.equal(seen, error); mark('rejected'); });
@@ -328,9 +334,13 @@ test('a publication permit does not join its dispatch mark, but a synchronous ma
     else assert.equal(result, answer);
     assert.deepEqual(events, failing ? [['mark', 0], ['returned', 0], ['rejected', 1]] : [['mark', 0], ['send', 0], ['returned', 0]]);
   }
+  // The ambient enter has nothing to carry its permit on: refused before the publish runs, nothing marked or sent.
+  events.length = 0;
+  assert.throws(() => barrier.withSendPermit({ token: 'publish', scope, onDispatch: () => mark('mark') }, () => request(req)), { code: 'RUN_SCOPE_MISSING' });
+  assert.deepEqual(events, []);
 });
 
-test('a dashboard receipt opens before the send, forwards the same answer and rejects a throwing push', async () => {
+test('a dashboard receipt over a view opens before the send, forwards the same answer and rejects a throwing push; with no view it refuses before the push', async () => {
   const { createHash } = require('node:crypto');
   const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
   const observer = createAttemptSendObserver();
@@ -351,14 +361,17 @@ test('a dashboard receipt opens before the send, forwards the same answer and re
   };
   const receipt = { store, token: 'dashboard', sendEpoch: 1, rootId, bodySha256: createHash('sha256').update(body).digest('hex') };
   const req = { method: 'POST', url: 'https://contoso.crm.dynamics.com/api/data/v9.0/systemforms', body };
+  // The least client a view wraps: it hands the request on with the scope its options carry, as the build's client does.
+  const client = { get: () => { throw new Error('no read here'); }, post: (url, sent, options = {}) => request(transferRequestScope(options, req)) };
+  assert.throws(() => observer.withDashboardCreateReceipt(receipt, () => { mark('push'); }), { code: 'RUN_SCOPE_MISSING' }, 'no view: refused, the push never run');
   for (const failing of [false, true]) {
     events.length = 0;
     mark = callClock(events);
-    const result = observer.withDashboardCreateReceipt(receipt, (...args) => {
+    const result = observer.withDashboardReceiptView(receipt, (...args) => {
       mark('push');
-      assert.deepEqual(args, []);
+      assert.equal(args.length, 1);
       if (failing) throw error;
-      return request(req);
+      return args[0](client).post(req.url, req.body);
     });
     mark('returned');
     await result.then(

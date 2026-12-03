@@ -61,7 +61,7 @@
 // Without a store (no workspace folder, or a target no store can be kept for) the port and lookup still work by identity alone and
 // nothing is persisted: a rerun finds the row by its derived id the same way, and an observed row is unbound the same way.
 
-const { ambient } = require('../host/ambient-context.js');
+const { noAmbientScope } = require('../../engine/context/run-scope-gates.js');
 const { openPins, releasePins, trackPush, fenceLate } = require('../../engine/managed/create-pin-scope.js');
 const { createCompositePortForSpec, markPreSend } = require('./creates-port.js');
 const { createStop } = require('../../engine/contract/creates-identity.js');
@@ -136,11 +136,13 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
   // Creates this run saw acknowledged at their stable id (the composite port's 'created'), by `${kind}\0${key}`.
   const acknowledged = new Set();
 
-  // Each create runs in its own pin scope (createRuns): the pins its `materialised` sets belong to it alone and are released when
+  // Each create runs in its own pin scope (runCreate): the pins its `materialised` sets belong to it alone and are released when
   // its own run ends — after its push and every retry the push awaits — whatever another create running alongside does. The
   // build runs creates in parallel (the engine's concurrency, and charts through mapLimit), so a pin shared across creates
   // would let one create's end release another's pin while that one's push was still to dispatch.
-  // `enter(own, work)` carries the scope (`run`: the ambient store; `runScoped`: nothing, `bind` hands it, `fence` ends its late pushes: fenceLate).
+  // `enter(own, work)` carries the scope (`runScoped`: nothing, `bind` hands it, `fence` ends its late pushes: fenceLate). `run` has no
+  // scope to carry: a create's pins reach its callbacks only as `runScoped` hands them, so `run` keeps its export and refuses
+  // RUN_SCOPE_MISSING before `execute` runs (its pin scope opened and released unused), as it did on a host with no async context.
   async function runCreate(request, execute, enter, bind, fence = false) {
     const own = openPins();
     const target = !request || !protects(request.kind, request.key) ? basePort : composite;
@@ -155,7 +157,7 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
     return out;
   }
   const port = {
-    run: (request, execute) => runCreate(request, execute, (own, work) => createRuns.run(own, work), () => execute),
+    run: (request, execute) => runCreate(request, execute, () => { throw noAmbientScope(); }, () => execute),
     // `run`'s explicit form, nothing ambient: `execute(ids, create)` gets this create's own `materialised` and `push`.
     // A handed `push` kept past its create (its pins released) is refused before `fn` runs: it would send outside the pin it was for.
     // A push admitted while the create was live and still in flight when it ends is fenced (create-pin-scope.js fenceLate): its create is
@@ -165,10 +167,10 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
     // The push of a view create an apply witnesses (`witnesses`): `fn(view)` sends through that view of the SDK, scoped as a view refusal
     // witness (managed-feature-contract.js withDashboardReceiptView, kind 'view'), so a service protection 429 to its own pinned create is
     // noted not started on its own window alone. Any other push is `fn()` as it is.
-    // `createRun`: the create's own scope on the explicit route (runScoped), which then alone decides; else the ambient one.
+    // `createRun`: the create's own scope on the explicit route (runScoped), which alone decides; without one, `fn()` as it is.
     push: (kind, id, fn, createRun) => {
       const w = witnesses.get(draftKey(kind, id));
-      const own = createRun !== undefined ? createRun : createRuns.getStore();
+      const own = createRun;
       return w && w.bodySha256 && own && own.wants.has(draftKey(kind, id)) ? w.observer.withDashboardReceiptView({ token: w.token, sendEpoch: w.sendEpoch, rootId: id, bodySha256: w.bodySha256 }, fn, 'view') : fn();
     },
     // The draft a proved refused create left at `id` (acceptRefusal), pushed again in place of a new one; null for any other create.
@@ -206,12 +208,11 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
 
   // What ties a create request to the draft this run made, by `${kind}\0${id}`: the publication barrier's pin (pinCreate) of
   // the row's create, holding the request body the SDK serialises from the draft as createArtifact answered it. Set by
-  // `materialised` before the push into the pin scope of the create that made the draft (createRuns), and released by that
-  // create's `port.run` once it has run; `draftRefusals` records why a create was not sent (the pin refused it, or it could not
+  // `materialised` before the push into the pin scope of the create that made the draft (runCreate), and released by that
+  // create's `port.runScoped` once it has run; `draftRefusals` records why a create was not sent (the pin refused it, or it could not
   // be pinned), for `apply` to report as `create-local-draft-changed`. A create's release never touches another's entries.
-  // Per create, around its `execute`, which the reconcilers run on the shared SDK: the scope follows that call's awaits
-  // (scripts/host/ambient-context.js, the compatibility path). It is read by the reconcilers' callbacks, never by a transport.
-  const createRuns = new ambient.Store();
+  // Per create, handed to its `execute` (runScoped), which the reconcilers run on the shared SDK. It is read by the reconcilers'
+  // callbacks, never by a transport.
   const draftRefusals = new Map();
   const draftKey = (kind, id) => `${kind}\0${normalizeGuid(id) || String(id)}`;
 
@@ -246,9 +247,9 @@ function createStableCreates({ spec, sdk, store = null, barrier = null, basePort
       refuse(`the create request the draft makes could not be worked out (${String((err && err.message) || err).slice(0, 200)})`);
     }
     if ([...refusedHeld.values()].some((h) => h.viewId === normalizeGuid(id) && h.bodySha256 !== intentSha256(expected))) refuse('the create request is not the one the service protection limits refused');
-    // The pin belongs to the create running this push (port.run's scope). Outside one there is no lifetime to tie it to, and a
+    // The pin belongs to the create running this push (the scope port.runScoped hands). Outside one there is no lifetime to tie it to, and a
     // pin nobody releases would hold the row for the rest of the run, so the draft is refused instead.
-    const own = createRun !== undefined ? createRun : createRuns.getStore();
+    const own = createRun;
     if (!own) refuse('the create request cannot be tied to the draft this build made (it is not pushed under the build\'s create port)');
     if (own.ended) refuse('the create request cannot be tied to the draft this build made (its create ended before its draft was pinned)');
     const want = canonicalJson(expected);

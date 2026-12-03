@@ -1,14 +1,13 @@
 'use strict';
-// The run-scope contract (engine/context/request-scope.js) for the seven library gates that also keep, for today's local
-// route, an ambient store (scripts/host/ambient-context.js): which of the two decides a request, and how long a facet a
-// run's view carries stays authority.
+// The run-scope contract (engine/context/request-scope.js) for the seven gates that once also kept an ambient store of their
+// own: what decides a request, and how long a facet a run's view carries stays authority.
 //
 // Strict precedence, never mixed. A request that carries a scope (sent through a run's scoped view) is judged ONLY by that
-// scope: by its own facet, or as one outside the facet when the scope does not name it (an explicit null included). The
-// ambient store is read only for a request that carries no scope at all, which is every request of today's local route, so
-// that route reads exactly what it always read. So one run's ambient state (a publish permit, a create receipt, a sealed
-// theme scope) never decides a request of a run that sends through its own view, and a view never borrows the ambient run
-// its await happens to sit in.
+// scope: by its own facet, or as one outside the facet when the scope does not name it (an explicit null included). A request
+// that carries no scope is judged as one outside every run (the ambient value is always `undefined`, NO_AMBIENT_SLOT below):
+// what the local route's requests were always judged as, its stores never entered. So one run's state (a publish permit, a
+// create receipt, a sealed theme scope) never decides a request of another run, and a view borrows nothing from the code its
+// await happens to sit in.
 //
 // Lifetime. A facet that is authority is opened live by the operation that makes it and ended by that operation, on success
 // and on throw: the boundary an ambient store's run() gave it. A request whose facet has ended, or whose facet another gate
@@ -58,6 +57,15 @@ function gateFacet(scope, name, ambientValue) {
 
 // The refusal of a `missing` request (gateFacet): `what` names the request, `holder` what the ambient operation holds.
 const missingScope = (what, holder) => coded('RUN_SCOPE_MISSING', `${what} was not sent: it carries a run scope without the ${holder} the operation it runs in holds, so it has no authority of its own and is not judged by that operation's`);
+
+// The answer of every gate's ambient enter (withConfigurationWrite, runWithWorkflowEffect, runWithManagedCreateSet, a barrier's
+// withSendPermit, withThemeReadScope, withDashboardCreateReceipt, the stable creates' `port.run`): no gate keeps a run's state
+// anywhere but on the requests it is handed, so an enter has nothing to open and refuses before its operation runs, nothing
+// sent, with the words a host without async context always answered (engine/build/run-settlements.js NO_SLOT says the same).
+// A read of that state answers `undefined`, what a store that was never entered answered: the local route never entered one.
+const noAmbientScope = () => coded('RUN_SCOPE_MISSING', 'run scope missing: this host has no async context, so a gate cannot open an ambient scope; the run must send through a scoped view that carries its facets');
+// The same as a `{ read, run }` port, for a context that takes its ambient slot as one (managed/workflow-effect-context.js).
+const NO_AMBIENT_SLOT = Object.freeze({ read: () => undefined, run: () => { throw noAmbientScope(); } });
 
 /** gateFacet for a request's options object, or a raw request the client stamped (scopeOf reads either). */
 const requestFacet = (carrier, name, ambientValue) => gateFacet(carrier !== null && typeof carrier === 'object' ? scopeOf(carrier) : null, name, ambientValue);
@@ -130,4 +138,4 @@ function scopedView(target, facets) {
   return view;
 }
 
-module.exports = { Lifetime, ViewMark, gateFacet, requestFacet, refuseUnusable, unusable, runScoped, coded, missingScope, liveAfterMark, liveAtLeave, scopedView };
+module.exports = { Lifetime, ViewMark, gateFacet, requestFacet, refuseUnusable, unusable, runScoped, coded, missingScope, noAmbientScope, NO_AMBIENT_SLOT, liveAfterMark, liveAtLeave, scopedView };

@@ -27,7 +27,7 @@ const { STAGES } = require('../../engine/support/stages.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { SOL, API, RULE, configSpec, configHarness, savedUnpublishedRule, shapeOf } = require('./helpers/protected-config-harness.js');
-const { withConfigurationWrite } = require('../lib/configuration-transport.js');
+const { writeThroughChild } = require('./helpers/configuration-write-view.js');
 const { configurationCreateBridgeOf } = require('../lib/configuration-create-bridge.js');
 const { STATE_FILE } = require('../lib/configuration-create-state.js');
 const fs = require('node:fs');
@@ -178,7 +178,7 @@ function scopedPort(h, raw = h.sdk.dataverse.httpClient) {
   const child = Object.freeze({ dataverse: raw });
   const run = async (fn) => {
     const mark = h.org.requests.length;
-    try { return await withConfigurationWrite(() => fn(child)); } finally { for (const r of h.org.requests.slice(mark)) inside.add(r); }
+    try { return await writeThroughChild(child, fn); } finally { for (const r of h.org.requests.slice(mark)) inside.add(r); }
   };
   return { inside, calls: spies.calls, ops: Object.freeze({ configuration: Object.freeze({ ...spies.port, run }) }) };
 }
@@ -383,7 +383,8 @@ test('a lease create whose post rejects is sent once and left pending; a write s
   const spec = notOptedIn({ environmentVariables: [PLAIN_VAR] });
   const h = await configHarness();
   const posts = [];
-  const reset = { post: (url) => { posts.push(url); return Promise.reject(Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' })); } };
+  // A client (it has get, so the send-once scope can view it) whose every post is reset.
+  const reset = { get: () => assert.fail('nothing is read through the child'), post: (url) => { posts.push(url); return Promise.reject(Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' })); } };
   const r = await engineBuild(h, spec, () => null, { ops: scopedPort(h, reset).ops });
   assert.equal(r.error && r.error.code, 'configuration-create-pending', r.error ? r.error.stack : 'no error');
   assert.equal(posts.length, 1, 'one send');
@@ -626,7 +627,7 @@ test('the configuration writer on a lease never reads the build\'s `opts.creates
   };
   const refused = (name) => () => { calls.push(name); throw new Error(`${name} was called`); };
   const port = Object.freeze({
-    run: (fn) => within('run', () => withConfigurationWrite(() => fn(Object.freeze({ dataverse: h.sdk.dataverse.httpClient })))), claimValue: refused('claimValue'), valueWrite: refused('valueWrite'),
+    run: (fn) => within('run', () => writeThroughChild({ dataverse: h.sdk.dataverse.httpClient }, fn)), claimValue: refused('claimValue'), valueWrite: refused('valueWrite'),
     creates: Object.freeze({ run: refused('creates.run') }),
     edits: Object.freeze({ run: (grant, through) => within(`edits.run ${grant.kind} ${grant.key}`, () => through({ push: () => h.sdk.pushArtifact(grant.kind, grant.id) }, grant).then((result) => ({ result }))) }),
   });
@@ -818,7 +819,8 @@ test('the command\'s options reach a lease\'s default create: its receipt in the
   assert.equal(fs.existsSync(receiptFile), false, 'nor saves a receipt');
   // A post that rejects after it left keeps the receipt open (the lease create test above), so the next build reads it as saved.
   const posts = [];
-  const reset = { post: (url) => { posts.push(url); return Promise.reject(Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' })); } };
+  // A client (it has get, so the send-once scope can view it) whose every post is reset.
+  const reset = { get: () => assert.fail('nothing is read through the child'), post: (url) => { posts.push(url); return Promise.reject(Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' })); } };
   const first = await engineBuild(h, spec, () => null, { ops: scopedPort(h, reset).ops, opts: command() });
   assert.equal(first.error && first.error.code, 'configuration-create-pending', first.error ? first.error.stack : 'no error');
   assert.equal(posts.length, 1, 'the lease\'s writer sent the create, not the command\'s port');

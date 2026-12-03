@@ -1,7 +1,7 @@
 'use strict';
 // Loads a scripts/lib module and everything it reaches into a bare V8 realm (helpers/bare-context.js), for a test that shows a
-// library gate's decision runs with no Node: no async context above all, since scripts/host/ambient-context.js still finds no
-// `node:async_hooks` there (its require is left as it is, and the realm refuses it).
+// library gate's decision runs with no Node: no async context above all: a `node:async_hooks` require is left as it
+// is, and the realm refuses it.
 //
 // The library modules are not engine-pure: their closures name Node built-ins for work no gate decision does (files, child
 // processes, a token cache). So each such require is answered with a stub that loads but throws BARE_NODE_API on any use: a

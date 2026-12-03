@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-567 stamped files; 488 older files carry no stamp yet.
+568 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -21,7 +21,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 49 | 10 | 4 | 1 | 7 | 71 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
-| gates | 18 | 2 | 1 | 2 | 9 | 32 |
+| gates | 18 | 2 | 1 | 3 | 9 | 33 |
 | genpage | 9 | 3 | 0 | 1 | 0 | 13 |
 | hosts | 53 | 2 | 6 | 3 | 12 | 76 |
 | support | 21 | 4 | 2 | 0 | 3 | 30 |
@@ -483,6 +483,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/withhold-all-batch-golden.test.js`
   - pin
     - `engine/tests/hand-off-order.test.js`
+    - `scripts/tests/ambient-scope-pins.test.js`
     - `scripts/tests/hand-off-order-managed-create.test.js`
 - root
   - behaviour

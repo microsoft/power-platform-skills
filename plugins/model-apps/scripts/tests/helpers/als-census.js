@@ -3,9 +3,9 @@
 // empty, and holds while a send is screened. ambient-reach.test.js pins what it finds, so an operation that starts to
 // enter a store it did not enter before fails a test, and the change has to be reviewed.
 //
-// Seven stores in scripts/lib still carry a gate's context ambiently (the `async_hooks` group of
-// architecture-baselines/ambient-use.json). The census tells them apart by the module that made them, and calls any
-// other store made in scripts/ or engine/ `other:<module>`, which the test refuses: a new ambient store is a finding.
+// Seven stores in scripts/lib once carried a gate's context ambiently; none is left (no product module requires
+// `node:async_hooks`, run-scope-ambient-gates.test.js), so the census names no gate store: any store made in scripts/ or
+// engine/ is `other:<module>`, which the test refuses — a new ambient store is a finding.
 //
 // How it works, and why:
 //   - `AsyncLocalStorage.prototype.run`, `enterWith` and `getStore` are wrapped while the census is installed, and put
@@ -51,17 +51,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const hooks = require('node:async_hooks');
+const { syncBuiltinESMExports } = require('node:module');
 
 const PLUGIN = path.resolve(__dirname, '..', '..', '..');
-const STORES = Object.freeze({
-  C: 'scripts/lib/configuration-transport.js',
-  W: 'scripts/lib/workflow-effect-context.js',
-  T: 'scripts/lib/app-theme-reads.js',
-  R: 'scripts/lib/creates-stable-build.js',
-  M: 'scripts/lib/managed-create-transport.js',
-  D: 'scripts/lib/managed-feature-contract.js',
-  P: 'scripts/lib/publication-barrier.js',
-});
+// The gate stores the census tells apart, by id: none now (they were C configuration-transport, W workflow-effect-context,
+// T app-theme-reads, R creates-stable-build, M managed-create-transport, D managed-feature-contract, P publication-barrier).
+const STORES = Object.freeze({});
 const STORE_OF_MODULE = new Map(Object.entries(STORES).map(([id, rel]) => [rel, id]));
 // The recorder whose stores name the operation running now.
 const LABEL_MODULE = 'scripts/tests/helpers/op-closure.js';
@@ -281,6 +276,11 @@ function installAlsCensus() {
   };
 
   Object.defineProperty(hooks, 'AsyncLocalStorage', { value: CensusAsyncLocalStorage, configurable: true, enumerable: true, writable: true });
+  // Every way of loading node:async_hooks reaches the census's class: `require` and `process.getBuiltinModule` answer this
+  // same module object, and an ES-module importer (`import { AsyncLocalStorage } from 'node:async_hooks'`, `import()`) reads
+  // Node's ES-module view of it, which follows the object only when synced. The prototype wrapping above sees every store's
+  // use however its class was loaded; the sync is what lets its construction be seen, and so named, too.
+  syncBuiltinESMExports();
 
   const sorted = (set) => [...set].sort();
   const wrapped = { run: proto.run, getStore: proto.getStore, enterWith: proto.enterWith };
@@ -314,6 +314,7 @@ function installAlsCensus() {
       for (const name of Object.keys(orig)) if (proto[name] === wrapped[name]) proto[name] = orig[name];
       const now = Object.getOwnPropertyDescriptor(hooks, 'AsyncLocalStorage');
       if (now && now.value === CensusAsyncLocalStorage) Object.defineProperty(hooks, 'AsyncLocalStorage', classDescriptor);
+      syncBuiltinESMExports();
       if (globalThis[INSTALLED] === handle) delete globalThis[INSTALLED];
       return true;
     },

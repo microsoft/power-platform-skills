@@ -198,6 +198,10 @@ const HOST_GLOBALS = new Set([
   'setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask', 'TextEncoder', 'TextDecoder', 'fetch',
 ]);
 const EMPTY_COLLECTIONS = new Set(['Map', 'Set', 'WeakMap', 'WeakSet', 'Array', 'Object']);
+// The specifier of node:async_hooks as a string literal, however the module is then loaded: `require('…')`, `module.require`,
+// `import … from '…'`, `import('…')`, `process.getBuiltinModule('…')`, `createRequire(…)('…')`. Reading the literal rather
+// than one call shape is what lets a scan see every form; a specifier assembled at run time (`'async_' + 'hooks'`) is not seen.
+const ASYNC_HOOKS_SPEC = /^(?:node:)?async_hooks(?:\/|$)/;
 
 // Whether tokens[k], a `require` name token, is the member of a bare `module`: `module.require('…')` loads exactly as
 // `require('…')` does, so every check that follows requires reads it too. `x.module.require` and `loader.require` are
@@ -220,6 +224,7 @@ function scanSource(src) {
     dynamicRequires: [], // line numbers of a require whose argument is not a literal
     processRefs: [], // { line, member } every reference to the global `process`
     asyncLocalStorage: [], // lines
+    asyncHooks: [], // lines of a string literal naming node:async_hooks (ASYNC_HOOKS_SPEC), in any load form
     clockOrRandom: [], // { line, what }
     topLevelMutable: [], // { line, kind }
     hostApis: [], // { line, what } a global that a bare V8 host does not have
@@ -229,6 +234,7 @@ function scanSource(src) {
   const isPunct = (tok, value) => !!tok && tok.type === 'punct' && tok.value === value;
   for (let k = 0; k < tokens.length; k++) {
     const t = tokens[k];
+    if ((t.type === 'string' || (t.type === 'template' && t.simple)) && ASYNC_HOOKS_SPEC.test(t.value)) facts.asyncHooks.push(t.line);
     if (t.type !== 'name') continue;
     const before = tokens[k - 1];
     const after = tokens[k + 1];
@@ -1395,9 +1401,15 @@ const measures = {
       const key = toPosix(path.relative(root, abs));
       const facts = scanSource(fs.readFileSync(abs, 'utf8'));
       const bases = new Set(facts.requires.map((r) => builtinBase(r.spec)).filter(Boolean));
-      if (bases.has('async_hooks')) groups.async_hooks[key] = 1;
       if (facts.processRefs.some((r) => r.member)) groups.process[key] = 1;
       if (bases.has('fs')) groups.fs[key] = 1;
+    }
+    // An ambient carrier anywhere in the product is one, not only in scripts/lib: every source file (.js, .cjs, .mjs) under
+    // scripts/, engine/ and hooks/ outside tests and vendored code that names node:async_hooks in any load form or the
+    // AsyncLocalStorage class. process and fs stay scoped to scripts/lib, where their lists were taken.
+    for (const abs of ['scripts', 'engine', 'hooks'].flatMap((dir) => listSources(path.join(root, dir)))) {
+      const facts = scanSource(fs.readFileSync(abs, 'utf8'));
+      if (facts.asyncHooks.length || facts.asyncLocalStorage.length) groups.async_hooks[toPosix(path.relative(root, abs))] = 1;
     }
     return { groups };
   },
@@ -1686,8 +1698,9 @@ const RATCHETS = {
     // Every value is 1 (the file has the fact), so a fact a file cut into parts (fold-switch.js FOLD_SPLITS) had is carried into
     // each part that still has it: see splitCarried.
     presence: true,
-    newKey: (group) => `a library module that uses ${group === 'process' ? '`process.*`' : `node:${group}`} directly`,
-    what: { async_hooks: 'uses node:async_hooks', process: 'reads `process.*`', fs: 'requires node:fs directly' },
+    newKey: (group) => (group === 'async_hooks' ? 'a product module that loads node:async_hooks or names AsyncLocalStorage'
+      : `a library module that uses ${group === 'process' ? '`process.*`' : `node:${group}`} directly`),
+    what: { async_hooks: 'loads node:async_hooks (require, import, import(), process.getBuiltinModule) or names AsyncLocalStorage', process: 'reads `process.*`', fs: 'requires node:fs directly' },
     fix: {
       async_hooks: 'pass the context explicitly instead of through AsyncLocalStorage',
       process: 'read process.* in the entry script and pass the value in',
