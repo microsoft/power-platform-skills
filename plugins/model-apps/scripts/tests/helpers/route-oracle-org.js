@@ -497,6 +497,8 @@ function setupSpec(spec, { prior = null, chain = null, envOptions = {}, files = 
       if (prior.prepare) await prior.prepare(env);
       const sent = [];
       let cutLeft = prior.cut ? 1 : 0;
+      // `cut.call`: the n-th send matching `cut.op` (and `cut.body`) is the one cut, counting every send of it, a resend included.
+      let cutSeen = 0;
       const request = (r) => {
         const one = { url: r.url, method: r.method, headers: r.headers, body: r.body === undefined || r.body === null ? undefined : Buffer.isBuffer(r.body) ? r.body.toString('utf8') : String(r.body) };
         const p = pathOf(r.url);
@@ -504,7 +506,8 @@ function setupSpec(spec, { prior = null, chain = null, envOptions = {}, files = 
         // replay (prepare) has nothing to send for it.
         const here = answeredHere({ method: r.method, path: p }, envOptions, env);
         if (here) return Promise.resolve({ statusCode: here.status, headers: here.headers, body: here.body });
-        const cut = cutLeft && prior.cut.op.test(`${r.method} ${p}`) && (!prior.cut.body || prior.cut.body.test(one.body || '')) ? { unapplied: Boolean(prior.cut.unapplied), ...(prior.cut.answer ? { answer: prior.cut.answer } : {}) } : null;
+        const matches = cutLeft && prior.cut.op.test(`${r.method} ${p}`) && (!prior.cut.body || prior.cut.body.test(one.body || ''));
+        const cut = matches && (cutSeen += 1) === (prior.cut.call || 1) ? { unapplied: Boolean(prior.cut.unapplied), ...(prior.cut.answer ? { answer: prior.cut.answer } : {}) } : null;
         if (cut) cutLeft = 0;
         const entry = cut ? { ...one, cut } : one;
         sent.push(entry);
@@ -524,7 +527,8 @@ function setupSpec(spec, { prior = null, chain = null, envOptions = {}, files = 
       const failed = Boolean(result.thrown) || (result.exitCode !== null && result.exitCode !== 0);
       // An apply that passed wrote through the engine host: one that passed without it ran on some other construction.
       if (!failed && argv.includes('--apply') && result.engineHost !== true) throw new Error('the prior build passed without reaching the engine host');
-      if (failed !== Boolean(prior.fails) || unmodelledOf(env) || (prior.cut && cutLeft)) {
+      // `fails: 'either'`: a prior whose end is not the point (a fault swept over every write), only that its cut was reached.
+      if ((prior.fails !== 'either' && failed !== Boolean(prior.fails)) || unmodelledOf(env) || (prior.cut && cutLeft)) {
         throw new Error(`the prior build ${failed ? 'failed' : 'passed'} (${result.exitCode}), cut ${prior.cut && cutLeft ? 'never reached' : 'as declared'}: ${[...env.org.unexpected, ...(env.rules ? env.rules.unexpected : []), ...(env.commands ? env.commands.unexpected.map((r) => `${r.method} ${r.path}`) : [])].join('; ')}\n${result.stderr}\n${result.processStderr}`);
       }
       // What the maker does to the app folder between the two runs (a step the build's own advice names), on disk only.

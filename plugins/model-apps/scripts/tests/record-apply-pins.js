@@ -1,0 +1,224 @@
+#!/usr/bin/env node
+'use strict';
+// The apply pins: what the build's apply half does today, recorded from the code as it stands so that its move into the engine is
+// checked against it rather than against itself. Each section writes one committed fixture under fixtures/apply-pins/:
+//
+//   sweep.json       a fault at each write of a small cold apply, and the rerun after it (fixtures/apply-pins/scenarios.js), plus a
+//                    build lease another process holds: each run's exit, its writes and a digest of
+//                    its route-oracle text with the stack-frame keys left out (a frame's file or line is not part of the contract)
+//   dispatcher.json  scripts/modelapps.js app.build's answers (stdout, stderr, exit code) for no input and for malformed specs
+//   base64.json      the two byte conversions of the apply's hosts, as Node's Buffer gives them, for the inputs a port can hand
+//
+//   node scripts/tests/record-apply-pins.js [--check] [--only <section>[,<section>]] [--jobs <n>]
+//
+// Record from the code being pinned; --check runs everything again and compares. The sweep takes a few minutes.
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const recorder = require('./helpers/route-oracle-recorder.js');
+
+const PLUGIN = path.resolve(__dirname, '..', '..');
+const OUT = path.join(__dirname, 'fixtures', 'apply-pins');
+const SCENARIOS = path.join(OUT, 'scenarios.js');
+const REPLAY_SEED = 20250101;
+const FRAME_KEYS = ['by', 'from', 'createdBy', 'at', 'reach'];
+
+function parseArgs(argv) {
+  const opts = { check: false, only: null, jobs: 3 };
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--check') opts.check = true;
+    else if (argv[i] === '--only') opts.only = argv[++i].split(',');
+    else if (argv[i] === '--jobs') opts.jobs = Number(argv[++i]);
+    else if (argv[i] === '--scenario') opts.scenarios = argv[++i].split(',');
+    else throw new Error(`unknown argument ${argv[i]}`);
+  }
+  return opts;
+}
+
+const sha = (text) => recorder.sha256(text);
+
+// One run of a sweep scenario, summarised. The header line (it names the commit) and the frame keys are left out of the digest.
+async function sweepOne(name, work) {
+  const mod = require(SCENARIOS);
+  const scenario = mod.scenarios[name];
+  const files = await recorder.seedInputs({ scenarioModule: SCENARIOS, scenario: name, workDir: path.join(work, 'seed'), seed: REPLAY_SEED });
+  const header = {
+    schema: recorder.SCHEMA,
+    recorderVersion: recorder.RECORDER_VERSION,
+    operation: 'build',
+    scenario: name,
+    summary: scenario.summary,
+    source: { sha: 'pinned', entry: mod.entry, level: 'command-line', route: 'product' },
+    scope: recorder.SCOPE,
+    replaySeed: REPLAY_SEED,
+    inputs: { environment: recorder.ENVIRONMENT, argv: scenario.argv, cwd: scenario.cwd, credentials: { token: recorder.FAKE_TOKEN }, answerTurn: mod.answerTurn, files },
+    facts: [],
+  };
+  const run = await recorder.runEntry({ header, mode: 'record', workDir: path.join(work, 'run'), scenarioModule: SCENARIOS, buildRoute: null });
+  const text = recorder.oracleLines(header, run);
+  // The SDK's atomic writes of its manifest go through temp files named with 16 random bytes the recorder's seed does not reach
+  // (.manifest.json.<ms>.<32 hex>.tmp), and how many of them a run makes depends on timing; the manifest's settled writes stay.
+  const lines = text.split('\n').slice(1).filter(Boolean).filter((l) => !/\.[0-9a-f]{32}\.tmp/.test(l)).map((l) => {
+    const value = JSON.parse(l);
+    for (const key of FRAME_KEYS) delete value[key];
+    return value;
+  });
+  const end = lines.find((l) => l.ev === 'end') || null;
+  const writes = lines.filter((l) => l.ev === 'send' && l.method && l.method !== 'GET').map((l) => `${l.op}${l.attempt > 1 ? ` #${l.attempt}` : ''}`);
+  const unexpected = run.events.filter((e) => e.ev === 'unexpected').map((e) => e.op);
+  const said = (ev) => lines.filter((l) => l.ev === ev).map((l) => l.text).join('').split('\n').filter((l) => /✗|error|refus|halt|held|lock/i.test(l)).slice(0, 3).map((l) => l.slice(0, 240));
+  return { end, writes, ...(unexpected.length ? { unexpected } : {}), stderr: said('stderr'), digest: sha(lines.map((l) => JSON.stringify(l)).join('\n')) };
+}
+
+async function sweep(opts) {
+  const names = opts.scenarios || Object.keys(require(SCENARIOS).scenarios);
+  const out = {};
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-pins-'));
+  let next = 0;
+  const worker = async () => {
+    while (next < names.length) {
+      const i = next++;
+      const name = names[i];
+      try {
+        out[name] = await sweepOne(name, path.join(root, String(i)));
+      } catch (err) {
+        out[name] = { error: String(err && err.message ? err.message : err).split('\n')[0] };
+      }
+      process.stderr.write(`${name}: ${out[name].error ? `ERROR ${out[name].error}` : `exit ${out[name].end && out[name].end.exitCode}`}\n`);
+    }
+  };
+  await Promise.all(Array.from({ length: opts.jobs }, worker));
+  fs.rmSync(root, { recursive: true, force: true });
+  return Object.fromEntries(names.map((n) => [n, out[n]]));
+}
+
+// The dispatcher: the build is a policy-only operation it refuses, whatever it is handed.
+function dispatcher() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-pins-dispatch-'));
+  fs.writeFileSync(path.join(dir, 'bad.json'), '{not json');
+  fs.writeFileSync(path.join(dir, 'string.json'), '"not an object"');
+  fs.writeFileSync(path.join(dir, 'no-app.json'), '{"schemaVersion":2}');
+  fs.writeFileSync(path.join(dir, 'batch.json'), JSON.stringify([['app.build', '--spec', '@no-app.json', '--apply'], ['app.build']]));
+  const cases = {
+    'no-input': ['app.build'],
+    'missing-file': ['app.build', '--spec', '@missing.json', '--apply'],
+    'bad-json': ['app.build', '--spec', '@bad.json', '--apply'],
+    'spec-not-object': ['app.build', '--spec', '@string.json'],
+    'spec-missing-app': ['app.build', '--spec', '@no-app.json', '--apply', '--non-interactive'],
+    'unknown-flag': ['app.build', '--nonsense'],
+    batch: ['--batch', '@batch.json'],
+  };
+  const out = {};
+  for (const [name, args] of Object.entries(cases)) {
+    const r = spawnSync(process.execPath, [path.join(PLUGIN, 'scripts', 'modelapps.js'), ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } });
+    out[name] = { args, status: r.status, signal: r.signal, stdout: r.stdout.replace(/\r\n/g, '\n'), stderr: r.stderr.replace(/\r\n/g, '\n') };
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+  return out;
+}
+
+// The hosts' two conversions: build-root-leases.js `Buffer.from(file, 'base64')` (a file's base64 text to bytes) and
+// engine-build-deps.js `Buffer.from(value).toString('base64')` (a translation export to base64 text). Each input is named by a
+// description so the fixture is readable; a conversion that throws records the error's name.
+function base64() {
+  const decodeInputs = {
+    empty: '', plain: 'SGVsbG8=', 'no-padding': 'SGVsbG8', 'url-alphabet': '-_-_', 'mixed-alphabets': '+/-_', whitespace: 'SG Vs\nbG8=',
+    'stops-at-first-pad': 'SGk=SGk=', 'junk-characters': 'S*G!V@s#b$G%8', 'wide-code-unit': 'S\u0147Vs', 'lone-surrogate': 'SG\ud800Vs', 'one-char': 'S',
+  };
+  const hex = (bytes) => Buffer.from(bytes).toString('hex');
+  const decode = {};
+  for (const [name, text] of Object.entries(decodeInputs)) decode[name] = { input: text, hex: hex(Buffer.from(text, 'base64')) };
+  const encodeInputs = {
+    'buffer': () => Buffer.from([0, 1, 2, 250, 255]),
+    'uint8array': () => new Uint8Array([104, 105]),
+    'arraybuffer': () => new Uint8Array([1, 2, 3]).buffer,
+    'string-utf8': () => 'héllo',
+    'string-lone-surrogate': () => 'a\ud800b',
+    'array-mod-256': () => [1, 256, 257, -1],
+    'number': () => 42,
+    'null': () => null,
+    'undefined': () => undefined,
+    'object': () => ({ a: 1 }),
+  };
+  const encode = {};
+  for (const [name, make] of Object.entries(encodeInputs)) {
+    try { encode[name] = { base64: Buffer.from(make()).toString('base64') }; } catch (err) { encode[name] = { throws: err.name }; }
+  }
+  return { decode, encode };
+}
+
+// The retained export's options and the caller's deps object (helpers/apply-export-probe.js), one child process per case.
+function exportsSection() {
+  const out = {};
+  for (const which of ['retry-then-pass', 'pass-defaults', 'no-retry']) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-pins-export-'));
+    const r = spawnSync(process.execPath, [path.join(__dirname, 'helpers', 'apply-export-probe.js'), dir, which], { cwd: PLUGIN, encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } });
+    fs.rmSync(dir, { recursive: true, force: true });
+    out[which] = r.status === 0 && r.stdout.trim() ? JSON.parse(r.stdout.trim()) : { status: r.status, stderr: r.stderr.slice(0, 400) };
+  }
+  return out;
+}
+
+// The apply's capture table (helpers/apply-capture-probe.js): committed route-oracle recordings replayed with the probe preloaded.
+// The replay must still equal its recording (the probe is passive), and the table it leaves beside the run is the pin.
+const CAPTURE_SCENARIOS = Object.freeze(['cold-representative', 'full-reapply-unchanged', 'changed-only-unchanged', 'whole-build-retry', 'refused-write', 'managed-create-retry', 'page-changed']);
+async function captures() {
+  const fold = require('./helpers/fold-switch.js');
+  const recordings = path.resolve(PLUGIN, '..', '..', 'evals', 'model-apps', 'engine', 'recordings', 'route-oracle', 'build');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-pins-capture-'));
+  const out = {};
+  for (const name of CAPTURE_SCENARIOS) {
+    const expected = fold.foldRecording(fs.readFileSync(path.join(recordings, `${name}.jsonl`), 'utf8').replace(/\r\n/g, '\n'));
+    const header = JSON.parse(expected.slice(0, expected.indexOf('\n')));
+    const work = path.join(root, name);
+    const run = await recorder.runEntry({ header, mode: 'replay', workDir: path.join(work, 'run'), preloads: [path.join(__dirname, 'helpers', 'apply-capture-probe.js')], buildRoute: null });
+    const same = (text) => (fold.relaxed() ? recorder.foldProvenance(text) : text);
+    // The probe's own sidecar write is the one line it adds (the recorder marks every write); an interrupted run is not listed, as its
+    // process is ended before the probe can write anything.
+    const actual = recorder.oracleLines(header, run).split('\n').filter((l) => !l.includes('/apply-captures.json\"')).join('\n');
+    const diff = recorder.diffLines(same(expected), same(actual));
+    const sidecar = path.join(fs.realpathSync.native(path.join(work, 'run')), 'apply-captures.json');
+    out[name] = { passive: diff.length === 0, ...(diff.length ? { diff: diff.slice(0, 6) } : {}), table: fs.existsSync(sidecar) ? JSON.parse(fs.readFileSync(sidecar, 'utf8')) : null };
+  }
+  fs.rmSync(root, { recursive: true, force: true });
+  return out;
+}
+
+const SECTIONS = { dispatcher, base64, exports: exportsSection, captures, sweep };
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const names = opts.only || Object.keys(SECTIONS);
+  let bad = 0;
+  for (const name of names) {
+    const file = path.join(OUT, `${name}.json`);
+    const value = await SECTIONS[name](opts);
+    const text = `${JSON.stringify(value, null, 1)}\n`;
+    if (opts.check) {
+      const expected = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+      const want = JSON.parse(expected);
+      if (opts.scenarios && name === 'sweep') {
+        const bad1 = opts.scenarios.filter((k) => JSON.stringify(want[k]) !== JSON.stringify(value[k]));
+        for (const key of bad1) console.log(`${name}/${key}: differs\n  - ${JSON.stringify(want[key])}\n  + ${JSON.stringify(value[key])}`);
+        if (bad1.length) bad += 1; else console.log(`${name}: ${opts.scenarios.length} identical`);
+        continue;
+      }
+      if (expected === text) { console.log(`${name}: identical`); continue; }
+      bad += 1;
+      const keys = new Set([...Object.keys(want), ...Object.keys(value)]);
+      for (const key of keys) if (JSON.stringify(want[key]) !== JSON.stringify(value[key])) console.log(`${name}/${key}: differs\n  - ${JSON.stringify(want[key])}\n  + ${JSON.stringify(value[key])}`);
+    } else {
+      // A partial sweep (--scenario) is merged into the recorded one, in the scenario module's order.
+      const merged = opts.scenarios && name === 'sweep' && fs.existsSync(file)
+        ? (() => { const was = JSON.parse(fs.readFileSync(file, 'utf8')); const all = { ...was, ...value }; return Object.fromEntries(Object.keys(require(SCENARIOS).scenarios).filter((k) => k in all).map((k) => [k, all[k]])); })()
+        : value;
+      fs.writeFileSync(file, `${JSON.stringify(merged, null, 1)}\n`);
+      console.log(`${name}: recorded`);
+    }
+  }
+  process.exitCode = bad ? 1 : 0;
+}
+
+main().catch((err) => { console.error(err); process.exitCode = 1; });
