@@ -61,18 +61,18 @@
 // Without a store (no workspace folder, or a target no store can be kept for) the port and lookup still work by identity alone and
 // nothing is persisted: a rerun finds the row by its derived id the same way, and an observed row is unbound the same way.
 
-const { noAmbientScope } = require('../../engine/context/run-scope-gates.js');
-const { openPins, releasePins, trackPush, fenceLate } = require('../../engine/managed/create-pin-scope.js');
-const { createStop } = require('../../engine/contract/creates-identity.js');
-const { assertCleanContinuation, readLocalCreateState } = require('../../engine/managed/creates-local.js');
+const { noAmbientScope } = require('../context/run-scope-gates.js');
+const { openPins, releasePins, trackPush, fenceLate } = require('./create-pin-scope.js');
+const { createStop } = require('../contract/creates-identity.js');
+const { assertCleanContinuation, readLocalCreateState } = require('./creates-local.js');
 // The declared views' and charts' catalog intents, their families and the completion bound (engine/managed/stable-create-facts.js):
 // pure, so the engine reads the same definitions.
 const {
   SHIPPED_KINDS, PROOF_SCHEMA, FAMILY, completionBytesFor, stableIntents, viewIntentOf, isNotFound, notFoundCode, committedRecord, tableOf,
-} = require('../../engine/managed/stable-create-facts.js');
-const { intentSha256, normalizeGuid, projectionBaseline, isApproved, canonicalJson } = require('../../engine/contract/declared-reconcile.js');
-const { proverFor } = require('../../engine/managed/stable-create-prove.js');
-const { takePorts } = require('../../engine/support/required-ports.js');
+} = require('./stable-create-facts.js');
+const { intentSha256, normalizeGuid, projectionBaseline, isApproved, canonicalJson } = require('../contract/declared-reconcile.js');
+const { proverFor } = require('./stable-create-prove.js');
+const { takePorts } = require('../support/required-ports.js');
 
 // What the stable creates read through the host that makes them (createStableBuild below), each a function:
 //   compositePortForSpec, markPreSend  the composite create port and the pre-send certification (creates-port.js);
@@ -577,7 +577,7 @@ function stableCreatesOver(ports, { spec, sdk, store = null, barrier = null, bas
     port,
     managed: { lookup, observe },
     ...(store ? { settle, recoverUndeclared } : {}),
-    ...(runFeature ? { managedPort: Object.freeze({ creates: creationPort }), ...(store ? { lane: require('../../engine/managed/stable-create-lane.js').createStableCreateLane() } : {}) } : {}),
+    ...(runFeature ? { managedPort: Object.freeze({ creates: creationPort }), ...(store ? { lane: require('./stable-create-lane.js').createStableCreateLane() } : {}) } : {}),
     recordBinding,
     protects,
     identityFor: (kind, key) => (protects(kind, key) ? composite.identityFor(kind, key) : null),
