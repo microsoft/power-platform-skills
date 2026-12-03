@@ -9,15 +9,8 @@
 const { sha256Hex: sha256 } = require('../../support/sha256.js');
 // A page's content as the write normalizes it, and the name pac escaped: already engine modules; re-exported so a caller takes every
 // page helper the writer uses from one place.
-const { sourceText } = require('../pages/content.js');
+const { sourceText, suppliedButBlank } = require('../pages/content.js');
 const { unescapePacName } = require('../pages/page-folder.js');
-
-// A provenance value the caller SUPPLIED but left blank. `undefined`/`null` mean "not supplied", and a default then applies
-// legitimately. A present-but-blank value is different: the caller asked for THAT text, so substituting generated provenance
-// deploys words nobody wrote. Whitespace-, newline- and BOM-only files are the realistic ways an empty value arrives.
-function suppliedButBlank(value) {
-  return value !== undefined && value !== null && !String(value).trim();
-}
 
 // The table an SDK failure says is not there, or null when it does not say so. The SDK reads each table's own metadata first and names the table in the request that fails:
 //   HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='nosuchtable')?$select=LogicalName%2CSchemaName%2C…&$expand=Attributes(…): Could not find entity nosuchtable
