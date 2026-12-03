@@ -35,8 +35,9 @@ const ORG_PRELOAD = path.join(__dirname, 'helpers', 'data-fix-org-preload.js');
 const HEAP_PRELOAD = path.join(__dirname, 'helpers', 'data-fix-heap-preload.js');
 const SMALL = 2000;
 const LARGE = 20000;
-// Measured: the entry holds 6 MB more than the runner at both sizes (Node 20, 22, 26); an engine that loaded every operation held 9 MB
-// more, and a request copied into the engine's input grew 4 MB more than the runner from SMALL to LARGE rows.
+// Measured: the entry holds 1.8–2.1 MB more than the runner at both sizes (Node 20, 22, 26; three runs each, within 0.15 MB per
+// Node) — the engine route's fixed cost; an engine that loaded every operation held 9 MB more, and a request copied into the engine's
+// input grew 4 MB more than the runner from SMALL to LARGE rows.
 const CODE_MARGIN_MB = 7.5;
 const ROW_MARGIN_MB = 1.5;
 const FULL = process.env.MODEL_APPS_DATA_FIX_MEMORY_FULL === '1';
@@ -155,15 +156,24 @@ describe('the data fix through the engine holds no more than the runner called d
     });
   }
 
-  test('the clean-up removes a folder whose access list a stopped child left empty', { skip: process.platform !== 'win32' && 'Windows access lists only' }, () => {
+  test('the clean-up removes a folder whose access list a stopped child left empty', { skip: process.platform !== 'win32' && 'Windows access lists only' }, (t) => {
     const dir = path.join(root, 'stopped');
     const locked = path.join(dir, 'app', '.data-fix', 'plan');
     fs.mkdirSync(locked, { recursive: true });
     fs.writeFileSync(path.join(locked, 'plan.json'), '{}');
     const icacls = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'icacls.exe');
     assert.equal(spawnSync(icacls, [locked, '/inheritance:r'], { stdio: 'ignore' }).status, 0);
-    assert.throws(() => fs.rmSync(dir, { recursive: true, force: true }), { code: 'EPERM' });
-    removeTree(dir);
+    // Whether a plain removal is refused depends on the account, not the code: an ordinary user is refused (EPERM), while an
+    // administrator (as on hosted CI runners) holds the privileges that bypass an empty access list and removes it at once. Where
+    // the plain removal is refused, the hardened clean-up must remove the folder; where it is not, there is nothing to prove.
+    let refused = null;
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch (error) { refused = error; }
+    if (refused) {
+      assert.equal(refused.code, 'EPERM', refused.stack);
+      removeTree(dir);
+    } else {
+      t.diagnostic('this account removes a folder with an empty access list plainly (an administrator): the hardened clean-up has nothing to prove on this machine');
+    }
     assert.equal(fs.existsSync(dir), false);
   });
 });

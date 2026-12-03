@@ -142,8 +142,11 @@ function all() {
         if (record.files[key] === 'removed' || rel === undefined) { files[scrub(key)] = record.files[key] === 'removed' ? 'removed' : '<not found>'; continue; }
         const text = fs.readFileSync(path.join(dir, rel), 'utf8').replace(/\r\n/g, '\n');
         const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        // The lease scope records the workspace as the runner resolved it (lower-cased on Windows), so the folder is matched in any case.
-        const at = [dir.replace(/\\/g, '\\\\'), dir, dir.replace(/\\/g, '/')].map((d) => new RegExp(esc(d), 'gi'));
+        // The lease scope records the workspace as the runner resolved it (lower-cased on Windows; through the temp folder's link on
+        // macOS, where /var is /private/var), so the run's folder is matched in any case and in both spellings, the resolved (longer)
+        // one first — otherwise /private<RUN> would be left.
+        const spellings = [...new Set([fs.realpathSync.native(dir), fs.realpathSync(dir), dir])].sort((a, b) => b.length - a.length);
+        const at = spellings.flatMap((d) => [d.replace(/\\/g, '\\\\'), d, d.replace(/\\/g, '/')]).map((d) => new RegExp(esc(d), 'gi'));
         files[scrub(key)] = scrub(at.reduce((t, re) => t.replace(re, '<RUN>'), text)).replace(/<RUN>((?:\\\\[^"\\]+)+)/g, (_, p) => `<RUN>${p.replace(/\\\\/g, '/')}`);
       }
       out[name(c.id)] = { argv: record.argv, exit: record.exit, stdout: scrub(record.stdout), stderr: scrub(record.stderr), files, requests: record.requests };
