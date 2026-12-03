@@ -121,6 +121,35 @@ const RELEASED = {
     'attachConfigurationCreateBridge', 'configurationCreateBridgeOf'],
   'scripts/lib/managed-standalone-fence.js': ['APP_WRITE_WITHHELD', 'assertStandaloneAppWrite', 'createUnreadableStoreBarrier', 'openStandaloneAppWriteFence',
     'openStandaloneManagedFence', 'rereadManagedFence'],
+  'scripts/lib/configuration-value-entrance.js': [
+    'acceptValueResult', 'classifierFor',
+  ],
+  'scripts/lib/configuration-create-writer.js': [
+    'attachConfigurationCreateBridge', 'classifyCreateAcknowledgment', 'classifyNewRulePublicationAcknowledgment', 'configurationCreateBridgeOf',
+    'createDefaultConfigurationWriter',
+  ],
+  'scripts/lib/configuration-create-guard.js': [
+    'acknowledgeQuarantines', 'assertConfigurationCreatesClear', 'assertTeardownClear', 'configurationWorkOf', 'createDeclarationsOf', 'toBuildHalt',
+  ],
+  'scripts/lib/configuration-build.js': [
+    'carriedConfiguration', 'createConfigurationRuntime', 'createEngineConfigurationRuntime', 'namedByPages', 'sweepPendingConfiguration',
+  ],
+  'scripts/lib/configuration-protected.js': [
+    'API_EDIT_MESSAGE', 'EDIT_CODE', 'OPT_IN_CODE', 'RULE_EDIT_MESSAGE', 'configurationIdentityOf', 'createProtectedConfiguration', 'editVerdict',
+    'optInObligations', 'pendingSweep', 'preflightProtectedConfiguration', 'protectedConfigurationPort', 'protectedVerifyPort', 'restoreProofOf', 'slotOf',
+  ],
+  'scripts/lib/declared-configuration-io.js': [
+    'CONFIGURATION_RESTORE_MIN_VERSION', 'restoreManagedConfiguration',
+  ],
+};
+
+// Where the released module's export literal stops Node's CommonJS export detection part-way (a `name: (args) => ...` entry ends
+// it), an ES-module importer found only the names before that entry as named exports; it still finds exactly those.
+const LEXED = {
+  'scripts/lib/configuration-protected.js': [
+    'API_EDIT_MESSAGE', 'EDIT_CODE', 'OPT_IN_CODE', 'RULE_EDIT_MESSAGE', 'configurationIdentityOf', 'editVerdict', 'optInObligations', 'pendingSweep',
+    'preflightProtectedConfiguration',
+  ],
 };
 
 // The order of an old path's exports where it was pinned (`Object.keys` of the released module): a caller that walks them finds
@@ -168,6 +197,26 @@ const ORDER = {
   ],
   'scripts/lib/managed-standalone-fence.js': ['openStandaloneManagedFence', 'assertStandaloneAppWrite', 'openStandaloneAppWriteFence', 'rereadManagedFence',
     'createUnreadableStoreBarrier', 'APP_WRITE_WITHHELD'],
+  'scripts/lib/configuration-value-entrance.js': [
+    'classifierFor', 'acceptValueResult',
+  ],
+  'scripts/lib/configuration-create-writer.js': [
+    'attachConfigurationCreateBridge', 'configurationCreateBridgeOf', 'createDefaultConfigurationWriter', 'classifyCreateAcknowledgment',
+    'classifyNewRulePublicationAcknowledgment',
+  ],
+  'scripts/lib/configuration-create-guard.js': [
+    'createDeclarationsOf', 'configurationWorkOf', 'assertConfigurationCreatesClear', 'acknowledgeQuarantines', 'assertTeardownClear', 'toBuildHalt',
+  ],
+  'scripts/lib/configuration-build.js': [
+    'createConfigurationRuntime', 'createEngineConfigurationRuntime', 'carriedConfiguration', 'sweepPendingConfiguration', 'namedByPages',
+  ],
+  'scripts/lib/configuration-protected.js': [
+    'EDIT_CODE', 'OPT_IN_CODE', 'RULE_EDIT_MESSAGE', 'API_EDIT_MESSAGE', 'configurationIdentityOf', 'editVerdict', 'optInObligations', 'pendingSweep',
+    'preflightProtectedConfiguration', 'protectedConfigurationPort', 'protectedVerifyPort', 'restoreProofOf', 'slotOf', 'createProtectedConfiguration',
+  ],
+  'scripts/lib/declared-configuration-io.js': [
+    'restoreManagedConfiguration', 'CONFIGURATION_RESTORE_MIN_VERSION',
+  ],
 };
 for (const [file, names] of Object.entries(ORDER)) {
   test(`the exports of ${file} are in the order they were before the move`, () => {
@@ -178,7 +227,7 @@ for (const [file, names] of Object.entries(ORDER)) {
 for (const [file, names] of Object.entries(RELEASED)) {
   test(`an ES-module importer of ${file} finds the named exports it found before the move`, async () => {
     const namespace = await import(pathToFileURL(path.join(__dirname, '..', '..', file)).href);
-    assert.deepEqual(Object.keys(namespace).filter((k) => k !== 'default' && k !== 'module.exports').sort(), names);
+    assert.deepEqual(Object.keys(namespace).filter((k) => k !== 'default' && k !== 'module.exports').sort(), LEXED[file] || names);
     assert.deepEqual(Object.keys(require(path.join(__dirname, '..', '..', file))).sort(), names);
   });
 }

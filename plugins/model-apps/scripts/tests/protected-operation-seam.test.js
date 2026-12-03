@@ -639,10 +639,12 @@ test('only the protected configuration step and the root\'s create drivers name 
   const driversRules = 'engine/build/apply-create-drivers.js';
   const hookup = ['scripts/host/build-protected-hookup.js', 'engine/build/apply-protected-hookup.js'];
   const leases = ['scripts/host/build-root-leases.js', 'engine/build/apply-root-leases.js'];
-  const allowed = new Set([seam, rules, 'scripts/lib/configuration-protected.js', drivers, driversRules]);
+  // The protected configuration step's rules, and its Node binding, which hands them the seam's functions.
+  const step = ['scripts/lib/configuration-protected.js', 'engine/features/configuration/configuration-protected.js'];
+  const allowed = new Set([seam, rules, ...step, drivers, driversRules]);
   assert.deepEqual(found.protectedLeasePort.filter((f) => !allowed.has(f)), [], found.protectedLeasePort.join(','));
-  assert.deepEqual(found.sealLeasePorts.sort(), [rules, seam, 'scripts/lib/configuration-protected.js'].sort());
-  assert.deepEqual(found.leaseBindingsOf.sort(), [rules, seam, 'scripts/lib/configuration-protected.js'].sort());
+  assert.deepEqual(found.sealLeasePorts.sort(), [rules, seam, ...step].sort());
+  assert.deepEqual(found.leaseBindingsOf.sort(), [rules, seam, ...step].sort());
   assert.deepEqual(found.selectLeasePort.sort(), [drivers, driversRules, ...hookup].sort(), 'the lending function: its definer and the hookup cell only');
   assert.deepEqual(found.managedSetOf.sort(), [drivers, driversRules, ...leases].sort(), 'the managed set reader: its definer and the root\'s leases only');
   for (const file of [driversRules, hookup[1], leases[1]]) assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /require\([^)]*(?:build-create-drivers|managed-checked-run|configuration-protected-sets)/, file);
@@ -655,7 +657,7 @@ test('only the protected configuration step and the root\'s create drivers name 
 test('only the configuration runtime\'s own module and the root\'s create drivers name the engine\'s configuration entry; every other requirer takes listed members', () => {
   const root = path.join(__dirname, '..', '..');
   const own = 'scripts/lib/configuration-build.js';
-  const allowed = new Set([own, 'scripts/host/build-create-drivers.js']);
+  const allowed = new Set([own, 'engine/features/configuration/configuration-build.js', 'scripts/host/build-create-drivers.js']);
   const naming = [];
   const whole = [];
   const walk = (dir) => {
@@ -680,7 +682,7 @@ test('only the protected configuration step requires the seam\'s and the checked
   // The create drivers' and the hookup cell's rules (made over a host by the Node binding at each path the plugin always loaded) name the
   // seam and the checked run in their prose and as host ports only: they require neither, and are handed the checked run's brand.
   const ruleFiles = ['engine/build/apply-create-drivers.js', 'engine/build/apply-protected-hookup.js'];
-  const allowed = new Set(['scripts/lib/configuration-protected.js', 'scripts/host/build-create-drivers.js', 'scripts/host/build-protected-hookup.js', ...ruleFiles]);
+  const allowed = new Set(['scripts/lib/configuration-protected.js', 'engine/features/configuration/configuration-protected.js', 'scripts/host/build-create-drivers.js', 'scripts/host/build-protected-hookup.js', ...ruleFiles]);
   const found = [];
   const runModule = [];
   const checked = [];
