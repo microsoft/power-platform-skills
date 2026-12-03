@@ -90,6 +90,7 @@ function createMemoryStatePorts(root = '/memory', { url } = {}) {
   const files = Object.freeze({
     join: (...parts) => norm(parts.join('/')),
     resolve: (...parts) => parts.reduce((at, part) => collapse(String(part).startsWith('/') ? String(part) : `${at}/${part}`), root),
+    joinResolved: (base, ...parts) => files.join(files.resolve(base), ...parts),
     basename,
     dirname,
     readText: (p) => textOf(readable(p)),
@@ -120,6 +121,13 @@ function createMemoryStatePorts(root = '/memory', { url } = {}) {
     },
     removeSafe: (p) => { const k = absolute(p); fileTexts.delete(k); versions.delete(k); },
     safeDir,
+    // No links here, so a name is taken by a file or a folder, and what was made is always what the name holds ('moved' never).
+    createNew: (p, text) => {
+      const k = absolute(p);
+      if (fileTexts.has(k) || folders.has(k)) return 'taken';
+      publish(p, text);
+      return null;
+    },
     appSource: (rootDir, file) => {
       if (!isAppSourcePath(file)) throw failure('APP_SOURCE_PATH', APP_SOURCE_INVALID, { reason: 'invalid-path' });
       const k = absolute(`${absolute(rootDir)}/${file.replace(/\\/g, '/')}`);

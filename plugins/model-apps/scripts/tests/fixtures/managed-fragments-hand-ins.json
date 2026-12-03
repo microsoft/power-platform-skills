@@ -1,0 +1,416 @@
+{
+  "first": {
+    "table": [
+      "get path.join",
+      "get path.resolve",
+      "call path.resolve(\"<tmp>/first\") this=path",
+      "call path.join(\"<tmp>/first\", \".maker-workspace\") this=path",
+      "call safeDir(\"<tmp>/first/.maker-workspace\", {\"create\":true})",
+      "new Date()",
+      "get crypto.randomBytes",
+      "call crypto.randomBytes(3) this=crypto",
+      "get path.join",
+      "call path.join(\"<tmp>/first/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path",
+      "get path.join",
+      "call path.join(\"<tmp>/first/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path",
+      "get fs.lstatSync",
+      "call fs.lstatSync(\"<tmp>/first/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\") this=fs",
+      "get fs.openSync",
+      "call fs.openSync(\"<tmp>/first/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\", \"wx\") this=fs",
+      "get fs.fstatSync",
+      "call fs.fstatSync(\"<fd>\", {\"bigint\":true}) this=fs",
+      "get fs.lstatSync",
+      "call fs.lstatSync(\"<tmp>/first/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\", {\"bigint\":true}) this=fs",
+      "get fs.writeFileSync",
+      "call redact",
+      "call fs.writeFileSync(\"<fd>\", \"{\\n  \\\"kind\\\": \\\"model-apps.managed-download-fragments\\\",\\n  \\\"formatVersion\\\": 1,\\n  \\\"app\\\": \\\"contoso_app\\\",\\n  \\\"note\\\": \\\"Managed items the download proved but left out of app-spec.json for what it could not bring. Add each /\\\"paste/\\\" entry to the same array in app-spec.json, together with what its /\\\"needs/\\\" lists (from the spec it was built from), then build.\\\",\\n  \\\"items\\\": [\\n    {\\n      \\\"family\\\": \\\"form\\\",\\n      \\\"key\\\": \\\"k\\\",\\n      \\\"reason\\\": \\\"r\\\",\\n      \\\"needs\\\": [\\n        {\\n          \\\"webResource\\\": \\\"x_/a.js\\\"\\n        }\\n      ],\\n      \\\"paste\\\": {\\n        \\\"forms\\\": [\\n          {\\n            \\\"name\\\": \\\"F\\\"\\n          }\\n        ]\\n      }\\n    }\\n  ]\\n}\\n\") this=fs",
+      "get fs.fsyncSync",
+      "call fs.fsyncSync(\"<fd>\") this=fs",
+      "get fs.closeSync",
+      "call fs.closeSync(\"<fd>\") this=fs",
+      "get path.join",
+      "call path.join(\"<tmp>/first/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path"
+    ],
+    "result": {
+      "value": {
+        "file": "<tmp>/first/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json",
+        "keys": [
+          {
+            "family": "form",
+            "key": "k"
+          }
+        ]
+      }
+    },
+    "files": [
+      "managed-fragments-20261103T171412Z-3fa9c2.json"
+    ]
+  },
+  "taken": {
+    "table": [
+      "get path.join",
+      "get path.resolve",
+      "call path.resolve(\"<tmp>/taken\") this=path",
+      "call path.join(\"<tmp>/taken\", \".maker-workspace\") this=path",
+      "call safeDir(\"<tmp>/taken/.maker-workspace\", {\"create\":true})",
+      "new Date()",
+      "get crypto.randomBytes",
+      "call crypto.randomBytes(3) this=crypto",
+      "get path.join",
+      "call path.join(\"<tmp>/taken/.maker-workspace\", \"managed-fragments-20261103T171412Z-aabbcc.json\") this=path",
+      "get path.join",
+      "call path.join(\"<tmp>/taken/.maker-workspace\", \"managed-fragments-20261103T171412Z-aabbcc.json\") this=path",
+      "get fs.lstatSync",
+      "call fs.lstatSync(\"<tmp>/taken/.maker-workspace/managed-fragments-20261103T171412Z-aabbcc.json\") this=fs",
+      "new Date()",
+      "get crypto.randomBytes",
+      "call crypto.randomBytes(3) this=crypto",
+      "get path.join",
+      "call path.join(\"<tmp>/taken/.maker-workspace\", \"managed-fragments-20261103T171412Z-ddeeff.json\") this=path",
+      "get path.join",
+      "call path.join(\"<tmp>/taken/.maker-workspace\", \"managed-fragments-20261103T171412Z-ddeeff.json\") this=path",
+      "get fs.lstatSync",
+      "call fs.lstatSync(\"<tmp>/taken/.maker-workspace/managed-fragments-20261103T171412Z-ddeeff.json\") this=fs",
+      "get fs.openSync",
+      "call fs.openSync(\"<tmp>/taken/.maker-workspace/managed-fragments-20261103T171412Z-ddeeff.json\", \"wx\") this=fs",
+      "get fs.fstatSync",
+      "call fs.fstatSync(\"<fd>\", {\"bigint\":true}) this=fs",
+      "get fs.lstatSync",
+      "call fs.lstatSync(\"<tmp>/taken/.maker-workspace/managed-fragments-20261103T171412Z-ddeeff.json\", {\"bigint\":true}) this=fs",
+      "get fs.writeFileSync",
+      "call redact",
+      "call fs.writeFileSync(\"<fd>\", \"{\\n  \\\"kind\\\": \\\"model-apps.managed-download-fragments\\\",\\n  \\\"formatVersion\\\": 1,\\n  \\\"app\\\": \\\"contoso_app\\\",\\n  \\\"note\\\": \\\"Managed items the download proved but left out of app-spec.json for what it could not bring. Add each /\\\"paste/\\\" entry to the same array in app-spec.json, together with what its /\\\"needs/\\\" lists (from the spec it was built from), then build.\\\",\\n  \\\"items\\\": [\\n    {\\n      \\\"family\\\": \\\"form\\\",\\n      \\\"key\\\": \\\"k\\\",\\n      \\\"reason\\\": \\\"r\\\",\\n      \\\"needs\\\": [\\n        {\\n          \\\"webResource\\\": \\\"x_/a.js\\\"\\n        }\\n      ],\\n      \\\"paste\\\": {\\n        \\\"forms\\\": [\\n          {\\n            \\\"name\\\": \\\"F\\\"\\n          }\\n        ]\\n      }\\n    }\\n  ]\\n}\\n\") this=fs",
+      "get fs.fsyncSync",
+      "call fs.fsyncSync(\"<fd>\") this=fs",
+      "get fs.closeSync",
+      "call fs.closeSync(\"<fd>\") this=fs",
+      "get path.join",
+      "call path.join(\"<tmp>/taken/.maker-workspace\", \"managed-fragments-20261103T171412Z-ddeeff.json\") this=path"
+    ],
+    "result": {
+      "value": {
+        "file": "<tmp>/taken/.maker-workspace/managed-fragments-20261103T171412Z-ddeeff.json",
+        "keys": [
+          {
+            "family": "form",
+            "key": "k"
+          }
+        ]
+      }
+    },
+    "files": [
+      "managed-fragments-20261103T171412Z-aabbcc.json",
+      "managed-fragments-20261103T171412Z-ddeeff.json"
+    ]
+  },
+  "overrides": {
+    "table": [
+      "get path.join",
+      "get path.resolve",
+      "call path.resolve(\"<tmp>/overrides\") this=path",
+      "call path.join(\"<tmp>/overrides\", \".maker-workspace\") this=path",
+      "call safeDir(\"<tmp>/overrides/.maker-workspace\", {\"create\":true})",
+      "get path.join",
+      "call path.join(\"<tmp>/overrides/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path",
+      "get path.join",
+      "call path.join(\"<tmp>/overrides/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path",
+      "get fs.lstatSync",
+      "call fs.lstatSync(\"<tmp>/overrides/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\") this=fs",
+      "get fs.openSync",
+      "call fs.openSync(\"<tmp>/overrides/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\", \"wx\") this=fs",
+      "get fs.fstatSync",
+      "call fs.fstatSync(\"<fd>\", {\"bigint\":true}) this=fs",
+      "get fs.lstatSync",
+      "call fs.lstatSync(\"<tmp>/overrides/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\", {\"bigint\":true}) this=fs",
+      "get fs.writeFileSync",
+      "call redact",
+      "call fs.writeFileSync(\"<fd>\", \"{\\n  \\\"kind\\\": \\\"model-apps.managed-download-fragments\\\",\\n  \\\"formatVersion\\\": 1,\\n  \\\"app\\\": \\\"a\\\",\\n  \\\"note\\\": \\\"Managed items the download proved but left out of app-spec.json for what it could not bring. Add each /\\\"paste/\\\" entry to the same array in app-spec.json, together with what its /\\\"needs/\\\" lists (from the spec it was built from), then build.\\\",\\n  \\\"items\\\": [\\n    {\\n      \\\"family\\\": \\\"form\\\",\\n      \\\"key\\\": \\\"k\\\",\\n      \\\"reason\\\": \\\"r\\\",\\n      \\\"needs\\\": [\\n        {\\n          \\\"webResource\\\": \\\"x_/a.js\\\"\\n        }\\n      ],\\n      \\\"paste\\\": {\\n        \\\"forms\\\": [\\n          {\\n            \\\"name\\\": \\\"F\\\"\\n          }\\n        ]\\n      }\\n    }\\n  ]\\n}\\n\") this=fs",
+      "get fs.fsyncSync",
+      "call fs.fsyncSync(\"<fd>\") this=fs",
+      "get fs.closeSync",
+      "call fs.closeSync(\"<fd>\") this=fs",
+      "get path.join",
+      "call path.join(\"<tmp>/overrides/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path"
+    ],
+    "result": {
+      "value": {
+        "file": "<tmp>/overrides/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json",
+        "keys": [
+          {
+            "family": "form",
+            "key": "k"
+          }
+        ]
+      }
+    },
+    "files": [
+      "managed-fragments-20261103T171412Z-3fa9c2.json"
+    ]
+  },
+  "none": {
+    "table": [],
+    "result": {
+      "value": null
+    },
+    "files": null
+  },
+  "join1": {
+    "table": [
+      "get path.join",
+      "get path.resolve",
+      "call path.resolve(\"<tmp>/join1\") this=path",
+      "call path.join(\"<tmp>/join1\", \".maker-workspace\") this=path"
+    ],
+    "result": {
+      "threw": {
+        "message": "path.join failed",
+        "code": "EFAULT",
+        "same": false
+      }
+    },
+    "files": null
+  },
+  "join2": {
+    "table": [
+      "get path.join",
+      "get path.resolve",
+      "call path.resolve(\"<tmp>/join2\") this=path",
+      "call path.join(\"<tmp>/join2\", \".maker-workspace\") this=path",
+      "call safeDir(\"<tmp>/join2/.maker-workspace\", {\"create\":true})",
+      "get path.join",
+      "call path.join(\"<tmp>/join2/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path"
+    ],
+    "result": {
+      "threw": {
+        "message": "the managed fragments file could not be written in <tmp>/join2/.maker-workspace (path.join failed). No other output was written.",
+        "code": "managed-fragments-unwritable",
+        "same": false
+      }
+    },
+    "files": []
+  },
+  "join3": {
+    "table": [
+      "get path.join",
+      "get path.resolve",
+      "call path.resolve(\"<tmp>/join3\") this=path",
+      "call path.join(\"<tmp>/join3\", \".maker-workspace\") this=path",
+      "call safeDir(\"<tmp>/join3/.maker-workspace\", {\"create\":true})",
+      "get path.join",
+      "call path.join(\"<tmp>/join3/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path",
+      "get path.join",
+      "call path.join(\"<tmp>/join3/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path"
+    ],
+    "result": {
+      "threw": {
+        "message": "the managed fragments file could not be written in <tmp>/join3/.maker-workspace (path.join failed). No other output was written.",
+        "code": "managed-fragments-unwritable",
+        "same": false
+      }
+    },
+    "files": []
+  },
+  "join4": {
+    "table": [
+      "get path.join",
+      "get path.resolve",
+      "call path.resolve(\"<tmp>/join4\") this=path",
+      "call path.join(\"<tmp>/join4\", \".maker-workspace\") this=path",
+      "call safeDir(\"<tmp>/join4/.maker-workspace\", {\"create\":true})",
+      "get path.join",
+      "call path.join(\"<tmp>/join4/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path",
+      "get path.join",
+      "call path.join(\"<tmp>/join4/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path",
+      "get fs.lstatSync",
+      "call fs.lstatSync(\"<tmp>/join4/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\") this=fs",
+      "get fs.openSync",
+      "call fs.openSync(\"<tmp>/join4/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\", \"wx\") this=fs",
+      "get fs.fstatSync",
+      "call fs.fstatSync(\"<fd>\", {\"bigint\":true}) this=fs",
+      "get fs.lstatSync",
+      "call fs.lstatSync(\"<tmp>/join4/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\", {\"bigint\":true}) this=fs",
+      "get fs.writeFileSync",
+      "call redact",
+      "call fs.writeFileSync(\"<fd>\", \"{\\n  \\\"kind\\\": \\\"model-apps.managed-download-fragments\\\",\\n  \\\"formatVersion\\\": 1,\\n  \\\"app\\\": \\\"a\\\",\\n  \\\"note\\\": \\\"Managed items the download proved but left out of app-spec.json for what it could not bring. Add each /\\\"paste/\\\" entry to the same array in app-spec.json, together with what its /\\\"needs/\\\" lists (from the spec it was built from), then build.\\\",\\n  \\\"items\\\": [\\n    {\\n      \\\"family\\\": \\\"form\\\",\\n      \\\"key\\\": \\\"k\\\",\\n      \\\"reason\\\": \\\"r\\\",\\n      \\\"needs\\\": [\\n        {\\n          \\\"webResource\\\": \\\"x_/a.js\\\"\\n        }\\n      ],\\n      \\\"paste\\\": {\\n        \\\"forms\\\": [\\n          {\\n            \\\"name\\\": \\\"F\\\"\\n          }\\n        ]\\n      }\\n    }\\n  ]\\n}\\n\") this=fs",
+      "get fs.fsyncSync",
+      "call fs.fsyncSync(\"<fd>\") this=fs",
+      "get fs.closeSync",
+      "call fs.closeSync(\"<fd>\") this=fs",
+      "get path.join",
+      "call path.join(\"<tmp>/join4/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path"
+    ],
+    "result": {
+      "threw": {
+        "message": "path.join failed",
+        "code": "EFAULT",
+        "same": false
+      }
+    },
+    "files": [
+      "managed-fragments-20261103T171412Z-3fa9c2.json"
+    ]
+  },
+  "resolve": {
+    "table": [
+      "get path.join",
+      "get path.resolve",
+      "call path.resolve(\"<tmp>/resolve\") this=path"
+    ],
+    "result": {
+      "threw": {
+        "message": "path.resolve failed",
+        "code": "EFAULT",
+        "same": false
+      }
+    },
+    "files": null
+  },
+  "writeTagged": {
+    "table": [
+      "get path.join",
+      "get path.resolve",
+      "call path.resolve(\"<tmp>/write-tagged\") this=path",
+      "call path.join(\"<tmp>/write-tagged\", \".maker-workspace\") this=path",
+      "call safeDir(\"<tmp>/write-tagged/.maker-workspace\", {\"create\":true})",
+      "get path.join",
+      "call path.join(\"<tmp>/write-tagged/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path",
+      "get path.join",
+      "call path.join(\"<tmp>/write-tagged/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path",
+      "get fs.lstatSync",
+      "call fs.lstatSync(\"<tmp>/write-tagged/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\") this=fs",
+      "get fs.openSync",
+      "call fs.openSync(\"<tmp>/write-tagged/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\", \"wx\") this=fs",
+      "get fs.fstatSync",
+      "call fs.fstatSync(\"<fd>\", {\"bigint\":true}) this=fs",
+      "get fs.lstatSync",
+      "call fs.lstatSync(\"<tmp>/write-tagged/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\", {\"bigint\":true}) this=fs",
+      "get fs.writeFileSync",
+      "call redact",
+      "call fs.writeFileSync(\"<fd>\", \"{\\n  \\\"kind\\\": \\\"model-apps.managed-download-fragments\\\",\\n  \\\"formatVersion\\\": 1,\\n  \\\"app\\\": \\\"a\\\",\\n  \\\"note\\\": \\\"Managed items the download proved but left out of app-spec.json for what it could not bring. Add each /\\\"paste/\\\" entry to the same array in app-spec.json, together with what its /\\\"needs/\\\" lists (from the spec it was built from), then build.\\\",\\n  \\\"items\\\": [\\n    {\\n      \\\"family\\\": \\\"form\\\",\\n      \\\"key\\\": \\\"k\\\",\\n      \\\"reason\\\": \\\"r\\\",\\n      \\\"needs\\\": [\\n        {\\n          \\\"webResource\\\": \\\"x_/a.js\\\"\\n        }\\n      ],\\n      \\\"paste\\\": {\\n        \\\"forms\\\": [\\n          {\\n            \\\"name\\\": \\\"F\\\"\\n          }\\n        ]\\n      }\\n    }\\n  ]\\n}\\n\") this=fs",
+      "get fs.closeSync",
+      "call fs.closeSync(\"<fd>\") this=fs"
+    ],
+    "result": {
+      "threw": {
+        "message": "the managed fragments file could not be written in X (late).",
+        "code": "managed-fragments-unwritable",
+        "same": true
+      }
+    },
+    "files": [
+      "managed-fragments-20261103T171412Z-3fa9c2.json"
+    ]
+  },
+  "writeFails": {
+    "table": [
+      "get path.join",
+      "get path.resolve",
+      "call path.resolve(\"<tmp>/write-fails\") this=path",
+      "call path.join(\"<tmp>/write-fails\", \".maker-workspace\") this=path",
+      "call safeDir(\"<tmp>/write-fails/.maker-workspace\", {\"create\":true})",
+      "get path.join",
+      "call path.join(\"<tmp>/write-fails/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path",
+      "get path.join",
+      "call path.join(\"<tmp>/write-fails/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path",
+      "get fs.lstatSync",
+      "call fs.lstatSync(\"<tmp>/write-fails/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\") this=fs",
+      "get fs.openSync",
+      "call fs.openSync(\"<tmp>/write-fails/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\", \"wx\") this=fs",
+      "get fs.fstatSync",
+      "call fs.fstatSync(\"<fd>\", {\"bigint\":true}) this=fs",
+      "get fs.lstatSync",
+      "call fs.lstatSync(\"<tmp>/write-fails/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\", {\"bigint\":true}) this=fs",
+      "get fs.writeFileSync",
+      "call redact",
+      "call fs.writeFileSync(\"<fd>\", \"{\\n  \\\"kind\\\": \\\"model-apps.managed-download-fragments\\\",\\n  \\\"formatVersion\\\": 1,\\n  \\\"app\\\": \\\"a\\\",\\n  \\\"note\\\": \\\"Managed items the download proved but left out of app-spec.json for what it could not bring. Add each /\\\"paste/\\\" entry to the same array in app-spec.json, together with what its /\\\"needs/\\\" lists (from the spec it was built from), then build.\\\",\\n  \\\"items\\\": [\\n    {\\n      \\\"family\\\": \\\"form\\\",\\n      \\\"key\\\": \\\"k\\\",\\n      \\\"reason\\\": \\\"r\\\",\\n      \\\"needs\\\": [\\n        {\\n          \\\"webResource\\\": \\\"x_/a.js\\\"\\n        }\\n      ],\\n      \\\"paste\\\": {\\n        \\\"forms\\\": [\\n          {\\n            \\\"name\\\": \\\"F\\\"\\n          }\\n        ]\\n      }\\n    }\\n  ]\\n}\\n\") this=fs",
+      "get fs.closeSync",
+      "call fs.closeSync(\"<fd>\") this=fs",
+      "get path.join",
+      "call path.join(\"<tmp>/write-fails/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path"
+    ],
+    "result": {
+      "threw": {
+        "message": "the managed fragments file could not be written in <tmp>/write-fails/.maker-workspace (disk full). A partial file was left at <tmp>/write-fails/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json; delete it. No other output was written.",
+        "code": "managed-fragments-unwritable",
+        "same": false
+      }
+    },
+    "files": [
+      "managed-fragments-20261103T171412Z-3fa9c2.json"
+    ]
+  },
+  "fsyncCode": {
+    "table": [
+      "get path.join",
+      "get path.resolve",
+      "call path.resolve(\"<tmp>/fsync-code\") this=path",
+      "call path.join(\"<tmp>/fsync-code\", \".maker-workspace\") this=path",
+      "call safeDir(\"<tmp>/fsync-code/.maker-workspace\", {\"create\":true})",
+      "get path.join",
+      "call path.join(\"<tmp>/fsync-code/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path",
+      "get path.join",
+      "call path.join(\"<tmp>/fsync-code/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path",
+      "get fs.lstatSync",
+      "call fs.lstatSync(\"<tmp>/fsync-code/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\") this=fs",
+      "get fs.openSync",
+      "call fs.openSync(\"<tmp>/fsync-code/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\", \"wx\") this=fs",
+      "get fs.fstatSync",
+      "call fs.fstatSync(\"<fd>\", {\"bigint\":true}) this=fs",
+      "get fs.lstatSync",
+      "call fs.lstatSync(\"<tmp>/fsync-code/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\", {\"bigint\":true}) this=fs",
+      "get fs.writeFileSync",
+      "call redact",
+      "call fs.writeFileSync(\"<fd>\", \"{\\n  \\\"kind\\\": \\\"model-apps.managed-download-fragments\\\",\\n  \\\"formatVersion\\\": 1,\\n  \\\"app\\\": \\\"a\\\",\\n  \\\"note\\\": \\\"Managed items the download proved but left out of app-spec.json for what it could not bring. Add each /\\\"paste/\\\" entry to the same array in app-spec.json, together with what its /\\\"needs/\\\" lists (from the spec it was built from), then build.\\\",\\n  \\\"items\\\": [\\n    {\\n      \\\"family\\\": \\\"form\\\",\\n      \\\"key\\\": \\\"k\\\",\\n      \\\"reason\\\": \\\"r\\\",\\n      \\\"needs\\\": [\\n        {\\n          \\\"webResource\\\": \\\"x_/a.js\\\"\\n        }\\n      ],\\n      \\\"paste\\\": {\\n        \\\"forms\\\": [\\n          {\\n            \\\"name\\\": \\\"F\\\"\\n          }\\n        ]\\n      }\\n    }\\n  ]\\n}\\n\") this=fs",
+      "get fs.fsyncSync",
+      "call fs.fsyncSync(\"<fd>\") this=fs",
+      "get error.code",
+      "get fs.closeSync",
+      "call fs.closeSync(\"<fd>\") this=fs",
+      "get path.join",
+      "call path.join(\"<tmp>/fsync-code/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path"
+    ],
+    "result": {
+      "threw": {
+        "message": "the managed fragments file could not be written in <tmp>/fsync-code/.maker-workspace (device error). A partial file was left at <tmp>/fsync-code/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json; delete it. No other output was written.",
+        "code": "managed-fragments-unwritable",
+        "same": false
+      }
+    },
+    "files": [
+      "managed-fragments-20261103T171412Z-3fa9c2.json"
+    ]
+  },
+  "moved": {
+    "table": [
+      "get path.join",
+      "get path.resolve",
+      "call path.resolve(\"<tmp>/moved\") this=path",
+      "call path.join(\"<tmp>/moved\", \".maker-workspace\") this=path",
+      "call safeDir(\"<tmp>/moved/.maker-workspace\", {\"create\":true})",
+      "get path.join",
+      "call path.join(\"<tmp>/moved/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path",
+      "get path.join",
+      "call path.join(\"<tmp>/moved/.maker-workspace\", \"managed-fragments-20261103T171412Z-3fa9c2.json\") this=path",
+      "get fs.lstatSync",
+      "call fs.lstatSync(\"<tmp>/moved/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\") this=fs",
+      "get fs.openSync",
+      "call fs.openSync(\"<tmp>/moved/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\", \"wx\") this=fs",
+      "get fs.fstatSync",
+      "call fs.fstatSync(\"<fd>\", {\"bigint\":true}) this=fs",
+      "get fs.lstatSync",
+      "call fs.lstatSync(\"<tmp>/moved/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json\", {\"bigint\":true}) this=fs",
+      "get fs.closeSync",
+      "call fs.closeSync(\"<fd>\") this=fs"
+    ],
+    "result": {
+      "threw": {
+        "message": "the managed fragments file could not be made at <tmp>/moved/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json: a link or another file took the name while it was made, so nothing was written to it (if it was a link, an empty file may have been made where it points). No other output was written.",
+        "code": "managed-fragments-unwritable",
+        "same": false
+      }
+    },
+    "files": [
+      "managed-fragments-20261103T171412Z-3fa9c2.json"
+    ]
+  }
+}
