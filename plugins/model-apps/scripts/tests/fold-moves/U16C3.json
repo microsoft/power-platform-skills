@@ -1,6 +1,11 @@
 {
   "moves": [],
   "splits": {
+    "scripts/promote-intent-pages.js": [
+      "engine/features/pages/intent-promotion.js",
+      "scripts/host/intent-promotion-node.js",
+      "scripts/promote-intent-pages.js"
+    ],
     "scripts/genpage-worker-output.js": [
       "engine/features/pages/worker-output.js",
       "scripts/genpage-worker-output.js",
