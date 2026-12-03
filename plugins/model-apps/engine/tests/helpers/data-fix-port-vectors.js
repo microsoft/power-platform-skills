@@ -101,13 +101,23 @@ function standInSdk(log) {
 }
 
 // `wrap` (optional) hands the ports through a caller's wrapper first: a test that counts each port read passes one.
-async function dataFixPortVectors(engine, wrap) {
+function dataFixPortVectors(engine, wrap) {
+  return dataFixSteps((ports, session) => {
+    const runner = engine.createDataFixRunner(wrap ? wrap(ports) : ports);
+    const verb = (name) => (args) => runner[name]({ ...session, ...args });
+    return { planDataFix: verb('planDataFix'), applyApprovedPlan: verb('applyApprovedPlan'), resumeRemaining: verb('resumeRemaining'), revertApplied: verb('revertApplied') };
+  });
+}
+
+// The steps, over a runner `makeRunner(ports, session)` makes from the in-memory ports and the session (origin, HttpClient, SDK
+// factory): the runner's own methods (above), or the engine's data.fix operation over the same ports (data-fix-op-vectors.js).
+async function dataFixSteps(makeRunner) {
   const log = [];
   const state = { leaseHeld: false, buildHeld: false };
   const { ports, texts } = memoryPorts(log, state);
-  const runner = engine.createDataFixRunner(wrap ? wrap(ports) : ports);
   const httpClient = { get: async (url) => { log.push(`GET ${url}`); return { status: 200, body: { UserId: USER, OrganizationId: ORG } }; } };
-  const base = { origin: ORIGIN, httpClient, makeSdk: () => standInSdk(log), appDir: APP };
+  const runner = makeRunner(ports, { origin: ORIGIN, httpClient, makeSdk: () => standInSdk(log) });
+  const base = { appDir: APP };
   const steps = [];
   const at = async (name, fn) => {
     try {
@@ -138,10 +148,10 @@ async function dataFixPortVectors(engine, wrap) {
   // the plan's lease must still be released and the send left without a result.
   const cutLog = [];
   const cut = memoryPorts(cutLog, { leaseHeld: false, buildHeld: false });
-  const cutRunner = engine.createDataFixRunner(wrap ? wrap(cut.ports) : cut.ports);
   const cutSdk = () => ({ ...standInSdk(cutLog), applyDataFix: async () => { cutLog.push('sdk apply throws'); const err = new Error('socket hang up'); err.code = 'ECONNRESET'; throw err; } });
   const cutHttp = { get: async (url) => { cutLog.push(`GET ${url}`); return { status: 200, body: { UserId: USER, OrganizationId: ORG } }; } };
-  const cutBase = { ...base, httpClient: cutHttp, makeSdk: cutSdk };
+  const cutRunner = makeRunner(cut.ports, { origin: ORIGIN, httpClient: cutHttp, makeSdk: cutSdk });
+  const cutBase = base;
   let cutDigest = null;
   await at('cut: plan', async () => { const r = await cutRunner.planDataFix({ ...cutBase, request: { table: 'contoso_ticket', filter: "contoso_status eq 'open'", set: { contoso_note: 'fixed' }, maxRows: 10 } }); cutDigest = r.planDigest; return r; });
   await at('cut: apply, the SDK throwing mid-send', () => cutRunner.applyApprovedPlan({ ...cutBase, appUniqueName: 'Contoso_App', planId: PLAN, approve: cutDigest }));
@@ -150,4 +160,4 @@ async function dataFixPortVectors(engine, wrap) {
   return JSON.parse(JSON.stringify({ steps, log, files, cut: { log: cutLog, files: cutFiles } }));
 }
 
-module.exports = { dataFixPortVectors };
+module.exports = { dataFixPortVectors, dataFixSteps, memoryPorts, standInSdk, plan, APP, ORIGIN, USER, ORG, PLAN };

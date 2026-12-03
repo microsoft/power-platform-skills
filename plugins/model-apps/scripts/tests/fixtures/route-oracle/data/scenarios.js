@@ -33,6 +33,22 @@ const CONFIGURATION = { org: { configuration: true } };
 // The service's refusal of a table create the caller holds no privilege for (the ids are placeholders).
 const PRIVILEGE_REFUSAL = org.odataError(403, '0x80040220', "Principal user (Id=11111111-0000-4000-8000-000000000001, type=8, roleCount=1, privilegeCount=0, accessMode=0), is missing prvCreateEntity privilege (Id=22222222-0000-4000-8000-000000000002) on OTC=1 for entity 'entity'.");
 
+// The sample rows over a table an earlier stage without rows made: the sample-data phase alone planned (`--only sample-data`, no
+// --apply; an apply of one phase is refused, so the inserts run in the data stage), and the stage's inserts with the answers a maker's
+// run can meet (lost, throttled), a keyless group, a rerun after an interrupted insert and a column the spec secures.
+const ONLY_SAMPLES = ['--env', org.ENVIRONMENT, '--spec', '@app-spec.json', '--non-interactive', '--only', 'sample-data', '--sample-data'];
+const TABLE_MADE = { prior: { argv: STAGE_NO_SAMPLES } };
+const ROWS_OP = /^POST \/contoso_projects\/Microsoft\.Dynamics\.CRM\.CreateMultiple$/;
+const THROTTLED = org.odataError(429, '0x80072322', 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.', { 'retry-after': '1' });
+// The same table, its second row without a name: no key every row has, so the group is inserted without one (keyless).
+const keylessSpec = () => ({ ...dataSpec(), sampleData: { contoso_project: [{ contoso_name: 'Bridge', contoso_budget: 1200 }, { contoso_budget: 800 }] } });
+// The same table with a column the spec secures, which a sample row writes.
+const securedSpec = () => {
+  const s = dataSpec();
+  s.entities[0].columns.push({ schemaName: 'contoso_cost', displayName: 'Cost', type: 'Integer', isSecured: true });
+  s.sampleData.contoso_project[0].contoso_cost = 50;
+  return s;
+};
 const scenarios = {
   'stage-cold': {
     summary: 'the data stage with sample rows, cold: the solution, the table and its columns, then the sample rows',
@@ -102,8 +118,71 @@ const scenarios = {
     answer: org.answerWith({}),
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: ROWS, count: 1 }],
   },
+  'samples-plan': {
+    summary: 'the sample-data phase alone, planned (no --apply) over the table an earlier stage made: what it says it would insert, and nothing sent',
+    argv: ONLY_SAMPLES,
+    cwd: '<run>/app',
+    setup: org.setupSpec(dataSpec(), TABLE_MADE),
+    answer: org.answerWith({}),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: ROWS, count: 0 }],
+  },
+  'samples-apply': {
+    summary: 'the data stage with sample rows over the table an earlier stage made: the rows are inserted in one bulk insert',
+    argv: STAGE,
+    cwd: '<run>/app',
+    setup: org.setupSpec(dataSpec(), TABLE_MADE),
+    answer: org.answerWith({}),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: ROWS, count: 1 }],
+  },
+  'samples-keyless': {
+    summary: 'the data stage over sample rows with no key every row has: the warning that a rerun duplicates them, and the insert',
+    argv: STAGE,
+    cwd: '<run>/app',
+    setup: org.setupSpec(keylessSpec(), TABLE_MADE),
+    answer: org.answerWith({}),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: ROWS, count: 1 }],
+  },
+  'samples-unanswered': {
+    summary: 'the data stage whose bulk insert loses its answer (not carried out): the insert is not sent again and the run stops saying what a later run does',
+    argv: STAGE,
+    cwd: '<run>/app',
+    setup: org.setupSpec(dataSpec(), TABLE_MADE),
+    answer: org.answerWith({ inject: [{ op: ROWS_OP, answer: org.lost(false) }] }),
+    facts: [{ kind: 'end', status: 1 }, { kind: 'sends', op: ROWS, count: 1 }],
+  },
+  'samples-throttled': {
+    summary: 'the data stage whose bulk insert is answered 429 with Retry-After: what the run waits and sends again',
+    argv: STAGE,
+    cwd: '<run>/app',
+    setup: org.setupSpec(dataSpec(), TABLE_MADE),
+    answer: org.answerWith({ inject: [{ op: ROWS_OP, answer: THROTTLED }] }),
+    facts: [{ kind: 'end', status: 0 }],
+  },
+  'samples-rerun-after-lost': {
+    summary: 'the data stage run again after one whose bulk insert the environment carried out but whose answer was lost: the keyed rows are found and not inserted a second time',
+    argv: STAGE,
+    cwd: '<run>/app',
+    setup: org.setupSpec(dataSpec(), { prior: { argv: STAGE, cut: { op: ROWS_OP }, fails: true } }),
+    answer: org.answerWith({}),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: ROWS, count: 0 }],
+  },
+  'samples-secured-column': {
+    summary: 'the data stage over sample rows that write a column the spec secures: the column is secured by the data-model phase before the rows',
+    argv: STAGE,
+    cwd: '<run>/app',
+    setup: org.setupSpec(securedSpec(), TABLE_MADE),
+    answer: org.answerWith({}),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: ROWS, count: 1 }],
+  },
+  'samples-secured-plan': {
+    summary: 'the sample-data phase alone, planned, over rows that write a column the spec secures: the plan names the check that the column is secured before the first row',
+    argv: ONLY_SAMPLES,
+    cwd: '<run>/app',
+    setup: org.setupSpec(securedSpec(), TABLE_MADE),
+    answer: org.answerWith({}),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: ROWS, count: 0 }],
+  },
 };
-
 // A data stage sends a few dozen requests and a whole build about a hundred; each is recorded whole.
 const maxBytes = 512 * 1024;
 // The in-memory organisation answers asynchronously (helpers/route-oracle-org.js), so every answer is given on a turn of its

@@ -35,6 +35,8 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { securedApp, recordDownload, hostAnswering, runInNode } = require('./helpers/app-read-replay.js');
 const { recordPlan, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
 const { teardownOpCase } = require('../../engine/tests/helpers/teardown-op-vectors.js');
+const { dataFixVerbCase } = require('../../engine/tests/helpers/data-fix-op-vectors.js');
+const { sampleDataCase } = require('../../engine/tests/helpers/sample-data-op-vectors.js');
 const { settingsWorld } = require('../../engine/tests/helpers/solution-settings-vectors.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -303,6 +305,22 @@ BRANCHES.push(
     (r) => r.ok === true && typeof r.snapshotKept === 'string'),
 );
 
+// data.fix answers what the runner (engine/data/fix-runner.js) answers each verb: here over an in-memory folder, clock and leases and a
+// stand-in SDK (engine/tests/helpers/data-fix-op-vectors.js), a fresh folder per run holding what the verb reads.
+const dataFixBranch = (label, verb, before, shows) => ({ op: 'data.fix', label, ...dataFixVerbCase(verb, before), shows });
+BRANCHES.push(
+  dataFixBranch('a plan', 'plan', [], (r) => typeof r.planDigest === 'string' && typeof r.review === 'string' && r.gets === 1),
+  dataFixBranch('an approved plan applied', 'apply', ['plan'], (r) => r.phase === 'apply' && r.operation.status === 'repaired' && typeof r.resultFile === 'string'),
+  dataFixBranch('an applied plan resumed: nothing remains', 'resume', ['plan', 'apply'], (r) => r.phase === 'resume' && r.nothingRemaining === true),
+  dataFixBranch('a revert reviewed', 'revert review', ['plan', 'apply'], (r) => r.approvalNeeded === true && typeof r.revertDigest === 'string' && r.continuation === false && r.rows === 2),
+);
+
+// data.plan and data.add answer the build's sample-data phase: here over a stand-in environment and SDK
+// (engine/tests/helpers/sample-data-op-vectors.js), a keyed and a keyless group of two rows each, the rows by reference through the port.
+BRANCHES.push(
+  { op: 'data.plan', label: 'a plan of two tables', ...sampleDataCase('data.plan'), shows: (r) => r.steps.length === 2 && r.steps.every((s) => s.phase === 'sample-data') },
+  { op: 'data.add', label: 'a keyed and a keyless group inserted', ...sampleDataCase('data.add'), shows: (r) => r.tables.length === 2 && r.tables.every((t) => t.rows === 2) },
+);
 // solution.settings answers what the template and import runs (engine/features/solution/settings-run.js) answer: here over its two
 // ports held in memory (engine/tests/helpers/solution-settings-vectors.js), a fresh world per run. A failed run throws, so only its
 // answering branches are here.

@@ -43,7 +43,7 @@ const HEADER = (what) => [
 // operation that arrives on) fails to load until this list says so. request-policy.test.js pins the 'off' half.
 const HOSTING_NOT_OFF = Object.freeze({
   'spec.validate': 'on', 'spec.lint': 'on', 'spec.render': 'on', 'app.plan': 'on', 'app.plan.changedOnly': 'later',
-  'app.build': 'on', 'app.verify': 'on', 'data.plan': 'on', 'data.add': 'on',
+  'app.build': 'on', 'app.verify': 'on',
   // On for a host that binds the environment port (absent, each is a CAPABILITY_UNAVAILABLE refusal naming it before any I/O); the
   // bare-V8 proof is engine/tests/write-ops-bare-v8.test.js.
   'solution.provision': 'on', 'app.list': 'on',

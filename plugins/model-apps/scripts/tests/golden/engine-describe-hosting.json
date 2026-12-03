@@ -764,16 +764,6 @@
       "id": "app.build",
       "cell": "on",
       "reason": "policy only: the engine registers no build operation, so this cell decides a build request for a host's own writer, and a call to the engine is refused OPERATION_NOT_CALLABLE. A host enables hosted builds only once it supplies what docs/architecture/hosted-operations.md lists, durable hold state included"
-    },
-    {
-      "id": "data.plan",
-      "cell": "on",
-      "reason": "policy only: the engine registers no data-stage operation, so this cell decides a sample-data plan for a host's own writer, and a call to the engine is refused OPERATION_NOT_CALLABLE"
-    },
-    {
-      "id": "data.add",
-      "cell": "on",
-      "reason": "policy only: the engine registers no data-stage operation, so this cell decides a sample-data apply for a host's own writer, and a call to the engine is refused OPERATION_NOT_CALLABLE. A host enables it only once it supplies what docs/architecture/hosted-operations.md lists"
     }
   ]
 }

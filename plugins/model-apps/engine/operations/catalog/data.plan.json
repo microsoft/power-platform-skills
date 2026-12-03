@@ -1,21 +1,19 @@
 {
   "id": "data.plan",
   "order": 100,
-  "module": null,
-  "policyOnly": true,
+  "module": "data-plan.js",
+  "policyOnly": false,
   "variants": [],
   "local": {
     "data.plan": "on"
   },
   "hosting": {
-    "data.plan": "on"
+    "data.plan": "off"
   },
   "reasons": {
-    "local": {
-      "data.plan": "policy only: the command line's build runs it (--stage data, as a dry run), not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
-    },
+    "local": {},
     "hosting": {
-      "data.plan": "policy only: the engine registers no data-stage operation, so this cell decides a sample-data plan for a host's own writer, and a call to the engine is refused OPERATION_NOT_CALLABLE"
+      "data.plan": "the sample-data preview reads its rows from the host's own object (environment.sampleRows), which no hosted host supplies yet, and it has not been verified through a hosted host"
     }
   }
 }

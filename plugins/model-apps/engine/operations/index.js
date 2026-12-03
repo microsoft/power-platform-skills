@@ -12,6 +12,9 @@ const OPERATIONS = Object.freeze([
   require('./app-read.js'),
   require('./app-teardown-plan.js'),
   require('./app-teardown.js'),
+  require('./data-plan.js'),
+  require('./data-add.js'),
+  require('./data-fix.js'),
   require('./solution-provision.js'),
   require('./app-list.js'),
   require('./ai-preflight.js'),
@@ -84,6 +87,17 @@ const IMPLEMENTATIONS = Object.freeze({
     require('../teardown/apply.js');
     require('../teardown/apply-end.js');
     require('../teardown/lines.js');
+  },
+  'data.plan': () => {
+    require('../build/sample-rows.js');
+  },
+  'data.add': () => {
+    require('../features/tables/entity-provision.js');
+    require('../build/writer/sample-data.js');
+    require('../build/sample-rows.js');
+  },
+  'data.fix': () => {
+    require('../data/fix-runner.js');
   },
   'solution.provision': () => {
     require('../features/solution/provision.js');

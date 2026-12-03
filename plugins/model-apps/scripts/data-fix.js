@@ -14,12 +14,14 @@
 
 const fs = require('node:fs');
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { findingOf } = require('../engine/support/readonly-operations.js');
 const runner = require('./lib/data-fix-runner.js');
+// The engine's host is loaded when a verb runs, not for --help or a refused flag (the entry scripts' lazy-loading rule).
+const { lazyFunctions } = require('../engine/support/lazy-functions.js');
+const { runDataFixOnEngine, dataFixInput } = lazyFunctions(() => require('./host/data-fix-run.js'));
 
 const USAGE = [
   'Usage:',
@@ -66,22 +68,12 @@ function requestOf(flags) {
   return { table: flags.table, filter: flags.filter, set, ...(maxRows === undefined ? {} : { maxRows }) };
 }
 
-function optionsOf(flags) {
-  const options = {};
-  if (flags['batch-size'] !== undefined) options.batchSize = Number(flags['batch-size']);
-  if (flags['max-throttle-wait-ms'] !== undefined) options.maxThrottleWaitMs = Number(flags['max-throttle-wait-ms']);
-  return options;
-}
-
-async function run(verb, flags, env, httpClient = createAzHttpClient(env, nodeTransport(env))) {
-  return withThrowawaySdk({ env, httpClient, prefix: 'data-fix-' }, async (make) => {
-    const base = { origin: env, httpClient, makeSdk: (client) => make({ httpClient: client }), appDir: flags['app-dir'] };
-    if (verb === 'plan') return runner.planDataFix({ ...base, request: flags.parsedRequest });
-    const common = { ...base, planId: flags['plan-id'], approve: flags.approve, appUniqueName: flags.app, workspaceDir: flags.workspace, options: optionsOf(flags) };
-    if (verb === 'apply') return runner.applyApprovedPlan(common);
-    if (verb === 'resume') return runner.resumeRemaining(common);
-    return runner.revertApplied(common);
-  });
+// What the engine's host is handed: the client for the environment and a plan's checked request, read and checked first, as before.
+// Made here and held by nothing else (not `flags`, not a variable of main): an async function keeps its variables until it returns, and a
+// plan's request can name 50,000 rows, which the host takes over and lets go of once the plan has read them.
+function sessionOf(verb, flags, env) {
+  const request = verb === 'plan' ? runner.checkRequest(requestOf(flags)) : undefined;
+  return { env, httpClient: createAzHttpClient(env, nodeTransport(env)), request };
 }
 
 async function main() {
@@ -104,8 +96,8 @@ async function main() {
   }
   let result;
   try {
-    if (verb === 'plan') flags.parsedRequest = runner.checkRequest(requestOf(flags));
-    result = await run(verb, flags, env);
+    // The data fix runs as the engine's data.fix (host/data-fix-run.js): the runner, its files and leases are the same, and so is every request.
+    result = await runDataFixOnEngine(dataFixInput(verb, flags), sessionOf(verb, flags, env));
   } catch (err) {
     // Code, HTTP status and fixed (or this plugin's own) words only: a service's error text can quote a row value
     // (engine/support/readonly-operations.js findingOf). The SDK's column refusals name the column and the reason only
