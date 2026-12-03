@@ -459,8 +459,10 @@ test('the catalogue tells an operation that writes into the caller\'s folder fro
     // request, of any method) and solution.settings (its import imports a solution; its template writes one file the caller names, as
     // spec.writeDoc does) change the environment; none writes into a folder (data.fix keeps its plan and results as private records of
     // its own, not an output); connectionReference.create creates or updates a connection reference; entities.provision
-    // creates tables, columns and rows; app.create creates an app; configuration.recover resolves or moves aside a workspace's create receipt.
-    assert.equal(op.mutates, ['app.teardown', 'data.fix', 'data.add', 'solution.provision', 'solution.addPage', 'dataverse.request', 'solution.settings', 'connectionReference.create', 'entities.provision', 'app.create', 'configuration.recover'].includes(op.id), op.id);
+    // creates tables, columns and rows; app.create creates an app; page.upload creates and updates a page;
+    // page.command places a page in an app, takes it out or deletes it; configuration.recover resolves or moves aside a workspace's
+    // create receipt.
+    assert.equal(op.mutates, ['app.teardown', 'data.fix', 'data.add', 'solution.provision', 'solution.addPage', 'dataverse.request', 'solution.settings', 'connectionReference.create', 'entities.provision', 'app.create', 'page.upload', 'page.command', 'configuration.recover'].includes(op.id), op.id);
   }
   const row = renderCatalog('local').split('\n').find((l) => l.startsWith('| `app.read`'));
   assert.match(row, /\| files in the output folder \|/, 'its catalogue row says what it changes');

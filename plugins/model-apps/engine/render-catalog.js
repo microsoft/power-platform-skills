@@ -35,7 +35,7 @@ function renderDescription(description) {
     for (const s of op.missingServices || []) lines.push(`Not offered by this host when ${cell(s.when)}: it needs the \`${s.service}\` engine service.`, '');
     lines.push('| Input | Type | Required | Description |', '|---|---|---|---|');
     for (const [name, property] of Object.entries(op.input.properties)) {
-      const type = property.enum ? property.enum.map((v) => `\`${v}\``).join(' \\| ') : property.type;
+      const type = property.enum ? property.enum.map((v) => `\`${v}\``).join(' \\| ') : Array.isArray(property.type) ? property.type.join(' \\| ') : property.type;
       lines.push(`| \`${name}\` | ${type} | ${op.input.required.includes(name) ? 'yes' : 'no'} | ${cell(property.description)} |`);
     }
   }

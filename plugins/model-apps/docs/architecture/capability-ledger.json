@@ -60,8 +60,8 @@
     },
     "Generative-page management — three-authority, id-based": {
       "status": "🧪 tested",
-      "servedBy": ["op:app.plan", "script:build-model-app.js", "script:genpage.js", "script:genpage-upload.js"],
-      "profile": ["operations.app.plan", "features.pages"],
+      "servedBy": ["op:app.plan", "op:page.upload", "op:page.command", "script:build-model-app.js", "script:genpage.js", "script:genpage-upload.js"],
+      "profile": ["operations.app.plan", "operations.page.upload", "operations.page.command", "features.pages"],
       "tests": ["scripts/tests/page-ownership.test.js", "scripts/tests/genpage.test.js", "scripts/tests/genpage-upload.test.js"]
     },
     "AI-first features": {
@@ -96,15 +96,8 @@
     },
     "Configuration creates and recovery": {
       "status": "🧪 tested",
-      "servedBy": ["op:app.plan", "op:configuration.recover", "script:build-model-app.js", "script:configuration-recovery.js"],
-      "profile": [
-        "operations.app.plan",
-        "operations.configuration.recover",
-        "features.environmentVariables",
-        "features.connectionReferences",
-        "features.customApis",
-        "features.duplicateDetectionRules"
-      ],
+      "servedBy": ["op:app.plan", "script:build-model-app.js", "script:configuration-recovery.js"],
+      "profile": ["operations.app.plan", "features.environmentVariables", "features.connectionReferences", "features.customApis", "features.duplicateDetectionRules"],
       "tests": ["scripts/tests/configuration-create-build-integration.test.js", "scripts/tests/configuration-recovery-cli.test.js"]
     }
   },
@@ -928,6 +921,8 @@
         "op:app.verify",
         "op:app.read",
         "op:app.teardown.plan",
+        "op:page.upload",
+        "op:page.command",
         "op:configuration.recover",
         "script:modelapps.js"
       ],
@@ -939,6 +934,8 @@
         "operations.app.verify",
         "operations.app.read",
         "operations.app.teardown.plan",
+        "operations.page.upload",
+        "operations.page.command",
         "operations.configuration.recover"
       ],
       "commands": {

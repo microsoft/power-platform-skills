@@ -1,0 +1,12 @@
+{
+  "moves": [],
+  "splits": {
+    "scripts/genpage-upload.js": [
+      "engine/features/pages/page-upload-checks.js",
+      "engine/features/pages/page-upload.js",
+      "scripts/genpage-upload.js",
+      "scripts/host/page-operations-node.js",
+      "scripts/host/page-upload-node.js"
+    ]
+  }
+}

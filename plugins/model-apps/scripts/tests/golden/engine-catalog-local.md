@@ -39,6 +39,8 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `connectionReference.create` | Create, or find and keep, a Dataverse connection reference (by logical name) for a connector, optionally bound to a connection and added to a solution. | yes | `environment` |
 | `entities.provision` | Provision Dataverse tables, columns, choices, keys, relationships and sample rows from a provisioning document, or plan them (a dry run). | yes | `environment` when apply is true |
 | `app.create` | Create a model-driven app that opens on the given generative pages, add it, its site map and its pages to a solution, and publish it when asked. | yes | `environment` |
+| `page.upload` | Create, update or complete a generative page from its source file, publish it unless it is a draft, place it in an app's navigation when asked, and add it to a solution. | yes | `environment`; `files` |
+| `page.command` | Run one page command: list, download or describe pages, place a page in an app's navigation or take it out, delete a page, or prepare its compiler refresh. | yes | `environment`; `files` when the verb is download, types, prepare-compiler-refresh |
 | `configuration.recover` | Inspect, prepare or resolve the recovery of an interrupted default configuration create recorded in an app workspace; reads the environment with GETs only. | yes | `environment` |
 
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
@@ -408,6 +410,44 @@ Create a model-driven app that opens on the given generative pages, add it, its 
 | `uniqueName` | string | no | the app's unique name; derived from the name when not given |
 | `description` | string | no | the app's description (at most 2000 characters) |
 | `publish` | boolean | no | publish the app; without it the app is left unpublished |
+
+## `page.upload`
+
+Create, update or complete a generative page from its source file, publish it unless it is a draft, place it in an app's navigation when asked, and add it to a solution.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `env` | string | yes | the environment's origin (https://<org>.crm.dynamics.com) |
+| `codeFile` | string | yes | the page's source file (.tsx) |
+| `compiledCodeFile` | string | no | not accepted: given at all, the upload is refused, because the page is compiled from the TypeScript in codeFile that the Griffel check reads |
+| `appId` | string | no | the app the page is placed in, and whose pages lease the upload runs under |
+| `pageId` | string | no | the page to update, or to complete when an earlier upload left it unfinished |
+| `name` | string | no | the page's name |
+| `nameFile` | string | no | a file holding the page's name |
+| `dataSources` | string | no | the tables the page reads, comma-separated logical names |
+| `clearDataSources` | boolean \| string | no | an update leaves the page reading no table: on for true or 'true'; false, 'false' or any other text is off |
+| `prompt` | string | no | the prompt the page was made from |
+| `promptFile` | string | no | a file holding the prompt |
+| `agentMessage` | string | no | the agent's message about the page |
+| `agentMessageFile` | string | no | a file holding the agent's message |
+| `model` | string | no | the model id recorded with the page |
+| `connectors` | string | no | a file holding the page's connector bindings, a JSON array |
+| `actions` | string | no | a file holding the page's action bindings, a JSON array |
+| `addToSitemap` | boolean \| string | no | place the page in the app's navigation: on for true or 'true'; false, 'false' or any other text is off |
+| `overwriteDeployed` | boolean \| string | no | an update replaces a deployed page that changed since the base marker: on for true or 'true'; false, 'false' or any other text is off |
+| `solution` | string | no | the unique name of the solution the page joins |
+| `appDir` | string | no | the app's folder: its workspace holds the lease, the managed fence and the turn records |
+| `draft` | boolean \| string | no | save the page (and its placement) without publishing it: on for true or 'true', off for false or 'false'; any other value is refused |
+| `turnId` | string | no | the caller-held turn a retried upload resumes |
+
+## `page.command`
+
+Run one page command: list, download or describe pages, place a page in an app's navigation or take it out, delete a page, or prepare its compiler refresh.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `verb` | `list` \| `download` \| `types` \| `add-to-app` \| `remove-from-app` \| `delete` \| `prepare-compiler-refresh` | yes | the command |
+| `args` | object | yes | the command's arguments as the command line hands them on (scripts/genpage.js parseCommand); types takes its detail word, and the backend level detailLevel when given. Each command's are checked before anything is read, sent or leased (engine/features/pages/page-commands.js commandArgsProblems) |
 
 ## `configuration.recover`
 
