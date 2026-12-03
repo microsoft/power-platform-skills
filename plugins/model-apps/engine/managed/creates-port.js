@@ -262,12 +262,13 @@ const HOST = Object.freeze({ createPassthroughCreates: null });
  */
 function createCreatesPorts(host) {
   let taken = null;
+  // A handed function is called as `(0, ports().member)(...)`: with no receiver, as the library called its own export before.
   const ports = () => taken || (taken = takePorts('createCreatesPorts', host, HOST));
 
   // mode: 'passthrough' — every kind is the plain pass-through (the build without createIdentity and without new feature declarations);
   //       'stable'      — the kinds in `protectedKinds` are allocated from `intents`; any other kind is the plain pass-through.
   function createCreatesPort({ mode = 'passthrough', protectedKinds = [], intents = [], newId } = {}) {
-    const passthrough = ports().createPassthroughCreates(newId === undefined ? {} : { newId });
+    const passthrough = (0, ports().createPassthroughCreates)(newId === undefined ? {} : { newId });
     if (mode === 'passthrough') {
       return { mode, run: passthrough.run, protects: () => false, identityFor: () => null };
     }
@@ -395,7 +396,7 @@ function createCreatesPorts(host) {
   function createCompositeCreatesPort({ catalog, newId, onAttempt } = {}) {
     if (!isIntentCatalog(catalog)) throw createStop('create-identity-invalid', 'creates: the composite port needs a catalog from creates-catalog.js createIntentCatalog');
     if (onAttempt !== undefined && typeof onAttempt !== 'function') throw new TypeError('creates port: onAttempt must be a function');
-    const passthrough = ports().createPassthroughCreates(newId === undefined ? {} : { newId });
+    const passthrough = (0, ports().createPassthroughCreates)(newId === undefined ? {} : { newId });
 
     async function run(request, execute) {
       const { kind, key, childKeys } = validateRequest(request, execute);

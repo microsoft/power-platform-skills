@@ -53,6 +53,7 @@ const HOST = Object.freeze({ sealCheckedRun: null, withManagedCreateSetView: nul
  */
 function createManagedCreateContextKit(host) {
   let taken = null;
+  // A handed function is called as `(0, ports().member)(...)`: with no receiver, as the library called its own export before.
   const ports = () => taken || (taken = takePorts('createManagedCreateContextKit', host, HOST));
 
   /**
@@ -202,7 +203,7 @@ function createManagedCreateContextKit(host) {
       }
       return { value: outcome.value, error: outcome.error, localError, facts: outcome.facts, checked };
     }
-    return ports().sealCheckedRun({
+    return (0, ports().sealCheckedRun)({
       /** Prepare every plan (buildRowPlan input) in ONE write, then mark them sending in ONE write: [{ family, key, token, epoch, expected }]. */
       begin(plans) {
         const built = plans.map(buildRowPlan);
@@ -409,7 +410,7 @@ function createManagedCreateContextKit(host) {
         const env = snapshot();
         return tokens.map((token) => {
           attemptOf(env, token);
-          return ports().readOnlyCapture(env, token);
+          return (0, ports().readOnlyCapture)(env, token);
         });
       },
       /**
