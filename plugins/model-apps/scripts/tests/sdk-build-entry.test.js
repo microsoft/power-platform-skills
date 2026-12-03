@@ -446,6 +446,19 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     'scripts/lib/genpage-compiler-identity.js', 'engine/features/pages/compiler-identity.js', 'engine/ports/writer.js',
     'engine/ports/leases.js', 'engine/features/commands/command-state-transport.js', 'scripts/lib/creates-passthrough.js',
     'engine/contract/operation-inputs.js']);
+  // Exempt too, by name, since the app component limit's logic moved into the engine (engine/features/app/app-component-scope.js): the
+  // Node ports and engine support its library binding (lib/app-component-scope.js) now loads first, when the page backend's module loads
+  // it. They were loaded later, by other modules; the limit's binding, the backend and every other module keep their places.
+  const LOADED_BY_THE_APP_LIMIT = new Set(['scripts/host/node/ports/hostBytes.js', 'scripts/host/node/url.js', 'engine/support/required-ports.js',
+    'engine/support/utf8.js', 'engine/support/errors.js', 'engine/support/bytes.js']);
+  // Exempt too, by name, since the page backend's logic moved out of its module (lib/genpage-sdk.js, now its Node binding) into
+  // engine/features/app/genpage-backend.js: the binding takes the library bindings it hands the backend first and then loads the backend, so the engine
+  // modules the backend requires itself, which the module loaded at its top, now load after those bindings, and the Node ports the
+  // page turn binding loads come before them. Every other module, the binding and the backend's place before the barrier keep theirs.
+  const LOADED_AFTER_THE_BACKEND_BINDINGS = new Set(['engine/features/app/genpage-subarea.js', 'engine/support/hash.js', 'engine/support/sha256.js',
+    'engine/support/hash-blocks.js', 'engine/features/pages/content.js', 'engine/pages/utf8.js', 'engine/contract/page-content.js',
+    'engine/features/pages/page-folder.js', 'engine/features/app/genpage-sdk.js', 'engine/transport/throttle-budget.js',
+    'scripts/host/node/ports.js', 'scripts/host/node/ports/url.js']);
   const AMBIENT_CARRIER = new Set(['scripts/host/ambient-context.js', 'engine/context/run-scope-gates.js']);
   const CUT_WITH_THE_BINDING_STORE = new Set(['engine/managed/binding-facts.js', 'engine/contract/declared-reconcile.js',
     'engine/support/unsynced-edits.js', 'scripts/lib/record-lease.js', 'scripts/lib/managed-bindings.js']);
@@ -453,6 +466,7 @@ test('a help, a dry run and an apply load every module they loaded before, in th
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {
     const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name) && !MOVED_WITH_THE_TAIL.has(name)
+      && !LOADED_BY_THE_APP_LIMIT.has(name) && !LOADED_AFTER_THE_BACKEND_BINDINGS.has(name)
       && !AMBIENT_CARRIER.has(name) && !CUT_WITH_THE_BINDING_STORE.has(name));
     const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
     assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);

@@ -7,6 +7,11 @@
 //   text(body)  the body's text as UTF-8, each malformed sequence replaced with U+FFFD and a leading byte order mark kept (as
 //               Buffer#toString('utf8') reads it), or undefined when `body` is not bytes of the host's. Synchronous; never throws
 //               for a value that is not bytes.
+//   owns(body)  whether `body` is bytes of the host's own byte type: what the host's transport sends as bytes it holds (a Buffer on Node).
+//               Synchronous; never throws.
+//   adopt(bytes) `bytes`, a plain Uint8Array of the engine's, as the host's byte type over the same memory, not a copy (on Node a
+//               Buffer view of it), for a body the engine copied from one the host owned and sends on as the host's again
+//               (engine/features/app/app-component-scope.js). Synchronous.
 //
 // engineHostBytes is the port for a host with no byte type of its own: every Uint8Array is its bytes, read by the engine's own
 // decoder (engine/support/utf8.js, REPLACE mode). The Node port is scripts/host/node/ports/hostBytes.js.
@@ -16,7 +21,7 @@ const { isBytes } = require('../support/bytes.js');
 const { decodeUtf8, UTF8_MODES } = require('../support/utf8.js');
 
 /**
- * @typedef {{ text(body: unknown): string | undefined }} HostBytesPort
+ * @typedef {{ text(body: unknown): string | undefined, owns(body: unknown): boolean, adopt(bytes: Uint8Array): Uint8Array }} HostBytesPort
  */
 
 /**
@@ -34,6 +39,8 @@ function engineHostBytes() {
         return undefined;
       }
     },
+    owns: (body) => isBytes(body),
+    adopt: (bytes) => bytes,
   });
 }
 

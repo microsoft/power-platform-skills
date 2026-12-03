@@ -215,7 +215,6 @@
       "path"
     ],
     "scripts/lib/app-component-scope.js": [
-      "buffer",
       "crypto"
     ],
     "scripts/lib/app-operation-lease.js": [

@@ -50,6 +50,12 @@ const RELEASED = {
   'scripts/lib/creates-stable-build.js': ['PROOF_SCHEMA', 'SHIPPED_KINDS', 'createStableCreates', 'stableIntents', 'stableViewIdentityFor'],
   'scripts/lib/publication-pin-screen.js': ['answerTo', 'bodyText', 'headerValue', 'isBatchPath', 'isReadMethod', 'pathnameOf', 'pinPathOf', 'screenPinnedBatch', 'screenPinnedWrite'],
   'scripts/lib/withhold-all-batch.js': ['MAX_BATCH_PARTS', 'MAX_BATCH_TEXT', 'MAX_XML_ELEMENTS', 'screenWithheldAll'],
+  'scripts/lib/genpage-sdk.js': ['GUID_RE', 'PRE_WRITE_REFUSALS', 'configJson', 'contentFingerprint', 'dataSourcesOf', 'describeDivergence', 'draftOf', 'entityTablesOfSiteMap',
+    'genPagesOfSiteMap', 'genpageError', 'holdsWhatWasSent', 'makeGenpageSdk', 'makeTurnBindingStore', 'missingTableOf', 'normalizeTurnId', 'pageFolderFiles', 'promptTranscript',
+    'readTurnRecord', 'sourceText', 'suppliedButBlank', 'unescapePacName', 'watchThrottles', 'writeOutcome'],
+  'scripts/lib/app-component-scope.js': ['makeAppComponentScope'],
+  'scripts/lib/page-turn-intent.js': ['MIGRATION_ADVICE', 'TURN_INTENT_DOMAIN', 'TURN_RECORD_FORMAT', 'TURN_REQUEST_DOMAIN', 'canonicalJson', 'environmentFingerprint', 'finalTurnIntent',
+    'hashEffectiveInputs', 'hashTurnRequest', 'incompleteRecord', 'makeTurnRecord', 'normalizeTurnId', 'normalizeTurnRequest', 'strictJsonCopy', 'turnDifference', 'validateTurnRecord'],
   'scripts/lib/configuration-transport.js': ['configurationSendOnce', 'configurationWriteFacets', 'inConfigurationWrite', 'withConfigurationWrite', 'withConfigurationWriteView'],
   'scripts/lib/app-theme-reads.js': ['HEADER_SETTING', 'IDENTITY_UNPROVEN', 'KEY_ATTRIBUTES', 'MAX_PAGES', 'READ_INCOMPLETE', 'THEME_BASES', 'THEME_SETTING', 'ambientThemeReads',
     'ambientThemeRunFor', 'assertThemeIdentityConstraint', 'assertThemeReadGuard', 'guardAppThemeReads', 'isReadIncomplete', 'isThemeReadGuarded', 'markThemeReadGuarded',
@@ -60,6 +66,8 @@ const RELEASED = {
     'isStoreEnvironment', 'managedManifestView', 'openManagedBindings', 'openManagedContext', 'parseEnvelope', 'publicationRemedy', 'publicationRiskApproval', 'readManagedManifest',
     'readOnlyCapture', 'resumableCreate', 'rootCreateAcknowledged', 'storeFileName'],
   'scripts/lib/record-lease.js': ['LEASE_ATTEMPTS', 'LEASE_WAIT_MS', 'withRecordLease'],
+  'scripts/lib/publication-barrier.js': ['createPublicationBarrier', 'createWithholdAllBarrier', 'describeWithheld', 'describeWithheldApp'],
+  'scripts/lib/publication-permits.js': ['permitFacets', 'permitFor', 'permitRecord'],
 };
 
 // The order of an old path's exports where it was pinned (`Object.keys` of the released module): a caller that walks them finds
@@ -69,6 +77,8 @@ const ORDER = {
   'scripts/lib/app-theme-reads.js': ['guardAppThemeReads', 'markThemeReadGuarded', 'isThemeReadGuarded', 'assertThemeReadGuard', 'withThemeReadScope', 'themeReadFacets',
     'themeReadView', 'ambientThemeReads', 'ambientThemeRunFor', 'themeRunsOver', 'THEME_BASES', 'isReadIncomplete', 'assertThemeIdentityConstraint',
     'readThemeSettingIdentity', 'READ_INCOMPLETE', 'IDENTITY_UNPROVEN', 'MAX_PAGES', 'THEME_SETTING', 'HEADER_SETTING', 'KEY_ATTRIBUTES'],
+  'scripts/lib/publication-barrier.js': ['createPublicationBarrier', 'createWithholdAllBarrier', 'describeWithheld', 'describeWithheldApp'],
+  'scripts/lib/publication-permits.js': ['permitRecord', 'permitFor', 'permitFacets'],
 };
 for (const [file, names] of Object.entries(ORDER)) {
   test(`the exports of ${file} are in the order they were before the move`, () => {
@@ -118,6 +128,15 @@ const SHAPES = {
   'scripts/lib/build-writer/run.js': { runSdkBuildPhases: '8/call/runSdkBuildPhases' },
   'scripts/lib/build-writer/steps.js': { BUILD_STEPS: 'object', driveBuildSteps: '3/call/driveBuildSteps' },
   'scripts/lib/build-writer/run-feature-state.js': { setupFeatureState: '1/new/setupFeatureState' },
+  'scripts/lib/genpage-sdk.js': {
+    GUID_RE: 'object', PRE_WRITE_REFUSALS: 'object', configJson: '1/new/configJson', contentFingerprint: '1/new/contentFingerprint', dataSourcesOf: '1/new/dataSourcesOf',
+    describeDivergence: '2/new/describeDivergence', draftOf: '1/new/draftOf', entityTablesOfSiteMap: '1/new/entityTablesOfSiteMap', genPagesOfSiteMap: '1/new/genPagesOfSiteMap',
+    genpageError: '1/new/genpageError', holdsWhatWasSent: '2/new/holdsWhatWasSent', makeGenpageSdk: '1/new/makeGenpageSdk', makeTurnBindingStore: '1/call/makeTurnBindingStore',
+    missingTableOf: '2/new/missingTableOf', normalizeTurnId: '1/new/normalizeTurnId', pageFolderFiles: '1/new/pageFolderFiles', promptTranscript: '1/new/promptTranscript',
+    readTurnRecord: '2/call/readTurnRecord', sourceText: '1/new/sourceText', suppliedButBlank: '1/new/suppliedButBlank', unescapePacName: '1/new/unescapePacName',
+    watchThrottles: '2/new/watchThrottles', writeOutcome: '1/new/writeOutcome',
+  },
+  'scripts/lib/app-component-scope.js': { makeAppComponentScope: '0/new/makeAppComponentScope' },
   'scripts/lib/configuration-transport.js': {
     configurationSendOnce: '3/new/configurationSendOnce', configurationWriteFacets: '0/new/configurationWriteFacets', inConfigurationWrite: '0/call/inConfigurationWrite',
     withConfigurationWrite: '1/new/withConfigurationWrite', withConfigurationWriteView: '1/new/withConfigurationWriteView',
@@ -141,6 +160,11 @@ const SHAPES = {
     resumableCreate: '3/new/resumableCreate', rootCreateAcknowledged: '1/new/rootCreateAcknowledged', storeFileName: '3/new/storeFileName',
   },
   'scripts/lib/record-lease.js': { LEASE_ATTEMPTS: 'number', LEASE_WAIT_MS: 'number', withRecordLease: '3/new/withRecordLease' },
+  'scripts/lib/publication-barrier.js': {
+    createPublicationBarrier: '0/call/createPublicationBarrier', createWithholdAllBarrier: '1/call/createWithholdAllBarrier',
+    describeWithheld: '1/new/describeWithheld', describeWithheldApp: '1/new/describeWithheldApp',
+  },
+  'scripts/lib/publication-permits.js': { permitFacets: '2/new/permitFacets', permitFor: '4/new/permitFor', permitRecord: '1/new/permitRecord' },
 };
 
 // The functions of an old path that were native async functions before the move: a caller that tells one by its constructor (or that
@@ -150,10 +174,14 @@ const ASYNC = {
   'scripts/lib/build-writer/run.js': ['runSdkBuildPhases'],
   'scripts/lib/build-writer/steps.js': ['driveBuildSteps'],
   'scripts/lib/build-writer/run-feature-state.js': [],
+  'scripts/lib/genpage-sdk.js': ['readTurnRecord'],
+  'scripts/lib/app-component-scope.js': [],
   'scripts/lib/configuration-transport.js': [],
   'scripts/lib/app-theme-reads.js': ['assertThemeIdentityConstraint', 'readThemeSettingIdentity'],
   'scripts/lib/managed-bindings.js': [],
   'scripts/lib/record-lease.js': [],
+  'scripts/lib/publication-barrier.js': [],
+  'scripts/lib/publication-permits.js': [],
 };
 for (const [file, names] of Object.entries(ASYNC)) {
   test(`the async functions of ${file} are still native async functions`, () => {
