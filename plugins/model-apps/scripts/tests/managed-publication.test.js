@@ -222,6 +222,75 @@ test('publication debt: saved equals the declaration and the published layer is 
   assert.equal(next.wire.publishes().length, 0, 'the identical next run publishes nothing');
 });
 
+// A host's publication barrier may offer its request permit (sendPermitFacets) only once its hold exists: the member is read
+// where it always was, at the send, after the hold (twice: its kind, then the call), and a call with nothing owed reads none
+// of it. A member truly absent at the send fails closed before the publisher runs: nothing is journaled or sent.
+test('the barrier\'s request permit is read at the send, after the hold: a hold-dependent or throwing-until-hold member publishes once, a debt-free call never reads it', async () => {
+  // A form committed by an earlier run with its publish owed: saved v2, published v1.
+  const owed = async () => {
+    const s = await setup();
+    s.wire.putForm({ formid: MAIN, name: 'Main', objecttypecode: 'account', type: 2, formxml: '<form v="1"/>' }, { publishedToo: true });
+    s.wire.saved.get(MAIN).formxml = '<form v="2"/>';
+    const t = s.store.prepareAttempt({ family: 'form', key: 'account/main', baseGeneration: null, root: { kind: 'form', key: 'account/main', id: MAIN }, knownScopes: [ACCOUNT], declarationSha256: H('e'), publication: { scope: ACCOUNT, state: 'owed' } });
+    s.store.markSending(t, expected(MAIN));
+    s.store.noteSaved(t, { proof: null, acknowledgedRoot: true });
+    s.store.commitGroup({ token: t, baseGeneration: null, records: [rec('form', 'account/main', MAIN)], proof: PROOF, consumerState: consumer('form'), publication: { scope: ACCOUNT, state: 'owed', desiredSha256: layerHash(s.wire.saved.get(MAIN)), dispatchToken: null } });
+    return s;
+  };
+  // The real barrier, wrapped: its hold and release mark whether a hold is active, its request-permit member answers
+  // through `member(held, real)` with each read's moment noted, and its legacy withSendPermit throws if called.
+  const wrap = (real, member) => {
+    const reads = [];
+    let held = 0;
+    const w = Object.create(real);
+    Object.defineProperties(w, {
+      hold: { value: (...a) => { const r = real.hold(...a); held += 1; return r; } },
+      release: { value: (...a) => { held -= 1; return real.release(...a); } },
+      withSendPermit: { value: () => { throw new Error('the legacy withSendPermit was called'); } },
+      sendPermitFacets: { get: () => { reads.push(held > 0 ? 'after hold' : 'before hold'); return member(held > 0, real); } },
+    });
+    return { w, reads };
+  };
+  const whileHeld = (held, real) => (held ? real.sendPermitFacets : undefined);
+  const throwsUntilHeld = (held, real) => { if (!held) throw new Error('no hold yet'); return real.sendPermitFacets; };
+  const always = (_held, real) => real.sendPermitFacets;
+  const sent = (s) => s.wire.log.map((e) => `${e.method} ${e.path}`);
+  const groups = [{ family: 'form', key: 'account/main' }];
+
+  // The stock barrier's trace is the reference: one publish of account, read back, confirmed.
+  const ref = await owed();
+  const refOut = await publishForms(ref.sdk, ref.store, ref.barrier, groups);
+  assert.equal(refOut.sent, true);
+  assert.equal(ref.wire.publishes('account').length, 1);
+  for (const [name, member] of [['hold-dependent', whileHeld], ['throwing until held', throwsUntilHeld], ['always valid', always]]) {
+    const s = await owed();
+    const { w, reads } = wrap(s.barrier, member);
+    assert.deepEqual(await publishForms(s.sdk, s.store, w, groups), refOut, name);
+    assert.deepEqual(reads, ['after hold', 'after hold'], `${name}: read twice at the send, as it always was`);
+    assert.equal(s.wire.publishes('account').length, 1, name);
+    assert.deepEqual(sent(s), sent(ref), `${name}: the stock barrier's requests, in its order`);
+    assert.equal(s.store.readGroup('form', 'account/main').committed.publication.state, 'confirmed', name);
+  }
+
+  // Nothing owed: the normal no-op answer, and the member is never read.
+  const free = await setup();
+  free.wire.putForm({ formid: MAIN, name: 'Main', objecttypecode: 'account', type: 2, formxml: '<form v="1"/>' }, { publishedToo: true });
+  const quiet = wrap(free.barrier, whileHeld);
+  assert.deepEqual(await publishForms(free.sdk, free.store, quiet.w, groups), { sent: false, withheld: false, confirmed: [] });
+  assert.deepEqual(quiet.reads, []);
+  assert.equal(free.wire.publishes().length, 0);
+
+  // Truly absent at the send: the existing refusal, before the publisher runs; nothing journaled or sent, the hold ended.
+  const gone = await owed();
+  const absent = wrap(gone.barrier, () => undefined);
+  await assert.rejects(publishForms(gone.sdk, gone.store, absent.w, groups), (e) => e.code === 'managed-not-settled' && /sendPermitFacets/.test(e.message));
+  assert.deepEqual(absent.reads, ['after hold']);
+  assert.equal(gone.wire.publishes().length, 0);
+  assert.equal(gone.store.readGroup('form', 'account/main').committed.publication.state, 'owed', 'no dispatch was journaled');
+  assert.equal(gone.store.readGroup('form', 'account/main').committed.publication.dispatchToken, null);
+  assert.equal(gone.barrier.allowScope(ACCOUNT, 'after'), true, 'its own hold ended and nothing was blocked');
+});
+
 test('a first publish whose answer is lost is never sent a second time, in this run or the next', async () => {
   const s = await setup();
   const p = ports(s.wire, s.sdk, { key: 'account/main', id: MAIN, formxml: '<form v="1"/>' });

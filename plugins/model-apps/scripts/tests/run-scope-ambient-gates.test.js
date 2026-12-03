@@ -1468,8 +1468,10 @@ each('publication permit and dashboard receipt: a re-send the client scheduled i
 });
 
 // The managed scope publish rides on one permit or the other: the producer half's (`publication`) or the barrier's request
-// permit (`sendPermitFacets`, carried on the run's view). A gate that can issue neither is refused before anything is read,
-// held or sent: no gate's own withSendPermit runs the publish in their place, so no publish leaves outside a run's view.
+// permit (`sendPermitFacets`, carried on the run's view). The member is read where it always was, at the send after the hold
+// (managed-publication.test.js pins a member offered only while held), so a gate that can issue neither is refused there:
+// its layers were read and its hold taken, but the publisher never runs, nothing is journaled or sent, and the hold ends. No
+// gate's own withSendPermit runs the publish in their place, so no publish leaves outside a run's view.
 test('a managed scope publish with neither the producer\'s permit nor the barrier\'s request permit is refused unsent', async () => {
   const M = require('../lib/managed-feature-contract.js');
   const { createMemoryManagedStore } = require('../../engine/tests/helpers/memory-managed-store.js');
@@ -1487,6 +1489,6 @@ test('a managed scope publish with neither the producer\'s permit nor the barrie
     M.publishManagedScope({ store, barrier: gate, scope: { type: 'table', table: 'account' }, groups: [{ family: 'form', key: 'account/main' }], client, readers, publish, newToken: () => 'publish-1', settle: { delaysMs: [1], sleep: async () => {} } }),
     (e) => e.code === 'managed-not-settled' && /sendPermitFacets/.test(e.message),
   );
-  assert.deepEqual(seen, []);
+  assert.deepEqual(seen, ['read', 'allowScope', 'hold', 'release']);
   assert.deepEqual(store.trace.filter((t) => /Dispatch|Outcome|confirm/.test(JSON.stringify(t))), []);
 });
