@@ -88,6 +88,7 @@ const RELEASED = {
   'scripts/lib/declared-dashboard-io.js': ['dashboardProofIssues', 'readLiveDashboard', 'restoreManagedDashboards', 'verifyDeclaredDashboard'],
   'scripts/lib/declared-rule-io.js': ['declaredRulesByKey', 'readLiveRule', 'restoreManagedRules', 'ruleProofIssues', 'verifyDeclaredRule'],
   'scripts/lib/declared-bpf-io.js': ['bpfProofIssues', 'declaredBpfsByKey', 'readLiveBpf', 'restoreManagedBpfs', 'verifyDeclaredBpf'],
+  'scripts/lib/verify-spec.js': ['appShellReferencesPage', 'hasElement', 'layoutColumnNames', 'liveNavEntries', 'notesHostInspector', 'parseFetchXml', 'subareaDashboardHasLauncher', 'subareaHasDashboard', 'subareaHasGenPage', 'verifySpec'],
 };
 
 // The order of an old path's exports where it was pinned (`Object.keys` of the released module): a caller that walks them finds
@@ -99,6 +100,8 @@ const ORDER = {
     'readThemeSettingIdentity', 'READ_INCOMPLETE', 'IDENTITY_UNPROVEN', 'MAX_PAGES', 'THEME_SETTING', 'HEADER_SETTING', 'KEY_ATTRIBUTES'],
   'scripts/lib/publication-barrier.js': ['createPublicationBarrier', 'createWithholdAllBarrier', 'describeWithheld', 'describeWithheldApp'],
   'scripts/lib/publication-permits.js': ['permitRecord', 'permitFor', 'permitFacets'],
+  'scripts/lib/verify-spec.js': ['verifySpec', 'hasElement', 'subareaHasDashboard', 'subareaDashboardHasLauncher', 'liveNavEntries', 'subareaHasGenPage', 'appShellReferencesPage',
+    'layoutColumnNames', 'parseFetchXml', 'notesHostInspector'],
 };
 for (const [file, names] of Object.entries(ORDER)) {
   test(`the exports of ${file} are in the order they were before the move`, () => {
@@ -185,6 +188,11 @@ const SHAPES = {
     describeWithheld: '1/new/describeWithheld', describeWithheldApp: '1/new/describeWithheldApp',
   },
   'scripts/lib/publication-permits.js': { permitFacets: '2/new/permitFacets', permitFor: '4/new/permitFor', permitRecord: '1/new/permitRecord' },
+  'scripts/lib/verify-spec.js': {
+    appShellReferencesPage: '2/new/appShellReferencesPage', hasElement: '3/new/hasElement', layoutColumnNames: '1/new/layoutColumnNames', liveNavEntries: '1/new/liveNavEntries',
+    notesHostInspector: '3/new/notesHostInspector', parseFetchXml: '1/new/parseFetchXml', subareaDashboardHasLauncher: '2/new/subareaDashboardHasLauncher',
+    subareaHasDashboard: '2/new/subareaHasDashboard', subareaHasGenPage: '2/new/subareaHasGenPage', verifySpec: '2/call/verifySpec',
+  },
 };
 
 // The functions of an old path that were native async functions before the move: a caller that tells one by its constructor (or that
@@ -202,6 +210,7 @@ const ASYNC = {
   'scripts/lib/record-lease.js': [],
   'scripts/lib/publication-barrier.js': [],
   'scripts/lib/publication-permits.js': [],
+  'scripts/lib/verify-spec.js': ['verifySpec'],
 };
 for (const [file, names] of Object.entries(ASYNC)) {
   test(`the async functions of ${file} are still native async functions`, () => {
