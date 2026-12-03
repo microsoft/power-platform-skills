@@ -9,7 +9,7 @@
 // One instance answers every caller of this path in a process, as the module's one set of functions did.
 // The exports are written out by name (an ES-module importer finds each one by name), so the shape a caller of this path reads is the one it always was.
 const { apiPath } = require('./workflow-effect-context.js');
-const { MISMATCH, composeWriteGates, inManagedCreateSet, sentProjection, createManagedCreateTransport } = require('./managed-create-transport-rules.js');
+const { MISMATCH, composeWriteGates, inManagedCreateSet, sentProjection, createManagedCreateTransport } = require('../../engine/managed/managed-create-transport.js');
 // Loaded here, where the released module loaded it, so a command loads its modules in the order it always did
 // (sdk-build-entry.test.js); nothing of it is read here.
 require('./managed-create-batch.js');

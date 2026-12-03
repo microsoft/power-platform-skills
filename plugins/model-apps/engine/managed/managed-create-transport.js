@@ -34,12 +34,12 @@
 // own (or nothing), so runWithManagedCreateSet answers the FIRST local failure as `localError`, and a caller must surface
 // it as the typed local failure it is — never as a network error to retry, and never as a saved result.
 
-const { sha256Hex } = require('../../engine/support/sha256.js');
-const { takePorts } = require('../../engine/support/required-ports.js');
-const { Lifetime, gateFacet, missingScope, liveAfterMark, liveAtLeave, NO_AMBIENT_SLOT } = require('../../engine/context/run-scope-gates.js');
-const { MISMATCH, CREATE_SET_FACET, openCreateSet, closeCreateSet, createSetFacets, createSetView } = require('../../engine/managed/managed-create-set-scope.js');
-const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
-const { MAX_BATCH_PARTS, ROLES: BATCH_ROLES, parseCustomApiChangeset, constituentFault, createManagedCreateBatch } = require('./managed-create-batch-rules.js');
+const { sha256Hex } = require('../support/sha256.js');
+const { takePorts } = require('../support/required-ports.js');
+const { Lifetime, gateFacet, missingScope, liveAfterMark, liveAtLeave, NO_AMBIENT_SLOT } = require('../context/run-scope-gates.js');
+const { MISMATCH, CREATE_SET_FACET, openCreateSet, closeCreateSet, createSetFacets, createSetView } = require('./managed-create-set-scope.js');
+const { canonicalJson, normalizeGuid } = require('../contract/declared-reconcile.js');
+const { MAX_BATCH_PARTS, ROLES: BATCH_ROLES, parseCustomApiChangeset, constituentFault, createManagedCreateBatch } = require('./managed-create-batch.js');
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_@.]{0,127}$/;

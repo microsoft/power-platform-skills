@@ -8,7 +8,7 @@
 //   apiPath    workflow-effect-context.js apiPath, as this module loaded it
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
 const { apiPath } = require('./workflow-effect-context.js');
-const { MAX_BATCH_PARTS, ROLES, parseCustomApiChangeset, constituentFault, createManagedCreateBatch } = require('./managed-create-batch-rules.js');
+const { MAX_BATCH_PARTS, ROLES, parseCustomApiChangeset, constituentFault, createManagedCreateBatch } = require('../../engine/managed/managed-create-batch.js');
 
 const { batchConfig, readChangesetAnswer } = createManagedCreateBatch({
   parseUrl: (text) => new URL(text),

@@ -3,6 +3,14 @@
     [
       "scripts/lib/managed-create-set-scope.js",
       "engine/managed/managed-create-set-scope.js"
+    ],
+    [
+      "scripts/lib/managed-create-batch-rules.js",
+      "engine/managed/managed-create-batch.js"
+    ],
+    [
+      "scripts/lib/managed-create-transport-rules.js",
+      "engine/managed/managed-create-transport.js"
     ]
   ]
 }
