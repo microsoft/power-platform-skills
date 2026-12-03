@@ -10,7 +10,8 @@
 // `app-spec.json`, the page manifest, /genpage's own plan — and the plan would overwrite it, so the working folder alone decides the path.
 //
 // Pure: the folder is the `files` port (engine/contract/page-plan-write-ports.js), taken once before anything is read; the Node host is
-// scripts/host/page-plan-write-node.js. Every refusal is answered `{ ok: false, message }` before anything is written.
+// scripts/host/page-plan-write-node.js. Every refusal is said through the `report` port where it is decided, before anything is written, and
+// answered `{ ok: false, message }`.
 
 const { takePorts } = require('../../support/required-ports.js');
 const { buildPagePlan, pageKey, pageFile, planFile, pageDataMode, mdText } = require('./page-plan.js');
@@ -20,9 +21,14 @@ const PLAN_FILE = 'app-builder-page-plan.md';
 
 // `input`: the migrated spec, the working folder and the plugin root as absolute paths, the samples folder, and the three plan labels.
 function writePagePlan(input, ports) {
-  const { files } = takePorts('writePagePlan', ports, PAGE_PLAN_WRITE_PORTS);
+  const { files, report } = takePorts('writePagePlan', ports, PAGE_PLAN_WRITE_PORTS);
   const { spec, workingDir, pluginRoot, samplesDir, envUrl, appLabel, languages } = input;
-  const refuse = (message) => ({ ok: false, message });
+  // Said where it is decided: the refusal of a working folder that is not a folder is made inside the inspection's own `try`, as the
+  // command always made it, so a report that fails there is read as a failure to inspect the folder.
+  const refuse = (message) => {
+    report.refuse(message);
+    return { ok: false, message };
+  };
 
   const markdown = buildPagePlan(spec, {
     envUrl,

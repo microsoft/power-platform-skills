@@ -65,8 +65,10 @@ const SCENARIOS = [
 const run = (rule, [, given, at]) => {
   const { files, log } = memoryFiles(at);
   // A spec with no pages is thrown out of the projection, as the command always let it out (an uncaught failure, before any write).
+  // Each refusal is said through the report as it is decided, and lands in the same log as the writes.
+  const report = { refuse: (message) => log.push(['refuse', message]) };
   let answer;
-  try { answer = rule.writePagePlan(given, { files }); } catch (e) { answer = { threw: e.message }; }
+  try { answer = rule.writePagePlan(given, { files, report }); } catch (e) { answer = { threw: e.message }; }
   return JSON.parse(JSON.stringify({ answer, log }));
 };
 
@@ -79,6 +81,11 @@ test('the writer in a bare V8 context answers and writes what it answers and wri
   assert.deepStrictEqual(run(nodeRealm, SCENARIOS[0]), { answer: { threw: 'buildPagePlan: the App Spec declares no pages[]' }, log: [] });
   assert.equal(run(nodeRealm, SCENARIOS[2]).answer.pages.length, 200);
   for (const s of SCENARIOS.filter((x) => !written.includes(x[0]))) assert.ok(!run(nodeRealm, s).log.some(([kind]) => kind === 'writeText'), s[0]);
+  // Each refusal is said once, as it is decided, and answered with the same message.
+  for (const s of SCENARIOS.slice(1).filter((x) => !written.includes(x[0]))) {
+    const { answer, log } = run(nodeRealm, s);
+    assert.deepStrictEqual(log.filter(([kind]) => kind === 'refuse'), [['refuse', answer.message]], s[0]);
+  }
 });
 
 test('a writer that reaches a Node global fails the proof', () => {

@@ -25,10 +25,17 @@
 
 // The projection, every refusal and the `pages[]` echo are engine/features/pages/page-plan-write.js; this entry parses the flags, reads the
 // spec, resolves the paths against this process, composes the writer's Node ports (scripts/host/page-plan-write-node.js) once the flags
-// are checked, and prints the result.
+// are checked, says each refusal where the writer decides it, and prints the result.
+const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./lib/dataverse-auth.js');
+// Taken now, when this script is loaded, as the command always took them: the spec migration and the page-file rule are the ones the
+// libraries exported at start-up, whatever replaces them later.
+const { migrateAppSpec } = require('./lib/app-spec.js');
+const { pageFileProblems } = require('./lib/page-file-targets.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
+
+const NODE = Object.freeze({ fs, path, pageFileProblems });
 
 function main() {
   const argv = process.argv.slice(2);
@@ -55,11 +62,13 @@ function main() {
   }
 
   const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
-  const { migrateAppSpec } = require('./lib/app-spec.js');
   const spec = migrateAppSpec(readJsonArg('@' + specPath));
   const absWorkingDir = path.resolve(workingDir);
 
-  const result = require('./host/page-plan-write-node.js').writePagePlan({
+  // A refusal is printed (and the process ends) at the point the writer decides it — inside the check that decided it, so a failing
+  // print there is met by that check, as it always was.
+  const report = { refuse: (message) => emitResult(false, new Error(message)) };
+  const result = require('./host/page-plan-write-node.js').pagePlanWriteHost(NODE).writePagePlan({
     spec,
     workingDir: absWorkingDir,
     // __dirname is `<plugin>/scripts`, so the plugin root is one level UP. The worker resolves `${PLUGIN_ROOT}/references/...` and
@@ -69,11 +78,8 @@ function main() {
     envUrl: flags.env,
     appLabel: flags.app,
     languages: flags.languages,
-  });
-  if (!result.ok) {
-    emitResult(false, new Error(result.message));
-    return;
-  }
+  }, report);
+  if (!result.ok) return;
   emitResult(true, result);
 }
 
