@@ -215,9 +215,6 @@
     "scripts/host/teardown-records.js": [
       "path"
     ],
-    "scripts/host/verify-node.js": [
-      "path"
-    ],
     "scripts/launch-playwright-mcp.js": [
       "os",
       "path"
@@ -236,13 +233,6 @@
     "scripts/lib/apply-snapshot-store.js": [
       "fs",
       "path"
-    ],
-    "scripts/lib/configuration-create-guard.js": [
-      "fs",
-      "path"
-    ],
-    "scripts/lib/configuration-protected.js": [
-      "crypto"
     ],
     "scripts/lib/dashboard-create-answers.js": [
       "crypto"
@@ -1733,9 +1723,6 @@
     ],
     "scripts/lib/cli-failure.js": [
       "process.true"
-    ],
-    "scripts/lib/configuration-create-guard.js": [
-      "node:fs"
     ],
     "scripts/lib/dashboard-create-journal.js": [
       "node:fs"
