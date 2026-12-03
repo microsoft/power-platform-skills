@@ -639,7 +639,7 @@ test('an operation that delegates is handed only the legacy members it declares,
   const verifyInput = { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' };
   const seen = [];
   const legacy = new Proxy({ planBuild: () => ({ ok: true }), migrateAppSpec: (s) => s, validateAppSpec: () => ({}) }, { get: (t, k) => { seen.push(k); return t[k]; } });
-  const lazy = pinPorts({ legacy, files: {}, environment: { verifyDeployment: () => ({}) } }, delegating, verifyInput, false);
+  const lazy = pinPorts({ legacy, files: {}, environment: memoryVerifyEnvironment() }, delegating, verifyInput, false);
   assert.equal(lazy.refusal, undefined, JSON.stringify(lazy.refusal));
   assert.deepEqual(seen, [], 'the lazy binding reads no member');
   assert.deepEqual(lazy.ports.legacy.planBuild(), { ok: true });
@@ -648,7 +648,7 @@ test('an operation that delegates is handed only the legacy members it declares,
   const order = [];
   const failing = {};
   Object.defineProperty(failing, 'planBuild', { enumerable: true, get() { order.push('planBuild'); return () => { throw new Error('planning failed'); }; } });
-  const late = pinPorts({ legacy: failing, files: {}, environment: { verifyDeployment: () => ({}) } }, delegating, verifyInput, false);
+  const late = pinPorts({ legacy: failing, files: {}, environment: memoryVerifyEnvironment() }, delegating, verifyInput, false);
   assert.deepEqual(order, [], 'binding reads no member');
   assert.throws(() => late.ports.legacy.planBuild(), /planning failed/);
   assert.deepEqual(order, ['planBuild']);
@@ -908,7 +908,7 @@ test('legacy delegates a host declared but did not bind are a capability refusal
   const { pinPorts } = require('../bindings.js');
   const delegating = { ...require('../operations/app-verify.js'), legacy: ['planBuild'] };
   const input = { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' };
-  const environment = { verifyDeployment: () => ({}) };
+  const environment = memoryVerifyEnvironment();
   for (const [label, legacy] of [['no port', undefined], ['null', null], ['no such member', {}], ['a member that is not a function', { planBuild: 'planBuild' }]]) {
     const ports = { files: {}, environment };
     if (legacy !== undefined) ports.legacy = legacy;
