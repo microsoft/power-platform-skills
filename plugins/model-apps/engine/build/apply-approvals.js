@@ -111,4 +111,7 @@ function formatNewRemovalDetail(op) {
 return { normalizeApprovalRecord, removalRecordFromOps, authorizedFormRemovalMap, findNewlyUnapprovedRemovals, formatNewRemovalDetail };
 }
 
-module.exports = { createApplyApprovals, HOST };
+// The record's file name in the workspace, which the refusals and warnings name.
+const DESTRUCTIVE_APPROVAL_FILE = 'destructive-approval.json';
+
+module.exports = { createApplyApprovals, HOST, DESTRUCTIVE_APPROVAL_FILE };

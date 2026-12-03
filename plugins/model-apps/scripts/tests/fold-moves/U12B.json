@@ -56,6 +56,8 @@
     ],
     "scripts/build-model-app.js": [
       "engine/build/apply-approvals.js",
+      "engine/build/apply-body.js",
+      "engine/build/apply-preflight.js",
       "scripts/build-model-app.js"
     ]
   }
