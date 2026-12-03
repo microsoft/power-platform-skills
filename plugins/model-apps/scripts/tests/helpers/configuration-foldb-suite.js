@@ -12,8 +12,10 @@ const V = require('./configuration-fold-vectors.js');
 
 // `fixture`: the file under tests/fixtures; `record`: rewrite it (only ever from the code the pins are meant to hold). Answers
 // `pin(section, value)`, compared section by section so a failure names the section, and `env()`, a fresh case folder with its
-// normaliser.
-function pinSuite({ fixture, record }) {
+// normaliser. `shared`: several test files pin sections of this one fixture (helpers/configuration-foldb-fault-groups.js), so a
+// recording rewrites only the sections this file pinned and keeps the others as they are; record such files one at a time
+// (`node --test --test-concurrency=1 <files>`), since two of them writing the fixture together would each drop the other's sections.
+function pinSuite({ fixture, record, shared = false }) {
   const FIXTURE = path.join(__dirname, '..', 'fixtures', fixture);
   const answers = {};
   let tmpRoot = null;
@@ -27,20 +29,23 @@ function pinSuite({ fixture, record }) {
   test.after(() => {
     restoreTimers();
     if (tmpRoot) fs.rmSync(tmpRoot, { recursive: true, force: true });
-    if (record) fs.writeFileSync(FIXTURE, `${JSON.stringify(answers, null, 2)}\n`);
+    if (!record) return;
+    const kept = shared && fs.existsSync(FIXTURE) ? readFixture() : {};
+    fs.writeFileSync(FIXTURE, `${JSON.stringify({ ...kept, ...answers }, null, 2)}\n`);
   });
 
+  const readFixture = () => JSON.parse(fs.readFileSync(FIXTURE, 'utf8').replace(/\r\n/g, '\n'));
   function pin(section, value) {
     answers[section] = value;
     if (record) return;
-    if (!recorded) recorded = JSON.parse(fs.readFileSync(FIXTURE, 'utf8').replace(/\r\n/g, '\n'));
+    if (!recorded) recorded = readFixture();
     assert.deepEqual(value, recorded[section], section);
   }
   function env() {
     const caseDir = fs.mkdtempSync(path.join(tmpRoot, 'case-'));
     return { makeTemp: (prefix) => fs.mkdtempSync(path.join(caseDir, prefix)), norm: require('./configuration-foldb-vectors.js').caseNorm([caseDir]) };
   }
-  return { pin, env };
+  return { pin, env, sections: () => Object.keys(readFixture()) };
 }
 
 function constructible(fn) {
