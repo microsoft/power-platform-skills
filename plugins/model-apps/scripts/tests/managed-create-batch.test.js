@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { MISMATCH, createDeferredManagedCreateGate, runWithManagedCreateSet } = require('../lib/managed-create-transport.js');
+const { MISMATCH, createDeferredManagedCreateGate, withManagedCreateSetView, managedCreateSetFacets } = require('../lib/managed-create-transport.js');
 const { batchConfig, parseCustomApiChangeset, readChangesetAnswer } = require('../lib/managed-create-batch.js');
 const { createManagedCreateContext } = require('../lib/managed-create-context.js');
 const { ENV, SOL, H, API, REQ, API_KEY, open } = require('./helpers/managed-rows.js');
@@ -42,11 +42,28 @@ async function harness({ respond, drive } = {}) {
   return { dir, store, ctx, attempts, token, sent, set, post, via, before: attemptOn(dir) };
 }
 
+// The set rides on each request its operation sends through its view (withManagedCreateSetView), as the build's sends do: while
+// `fn` runs, the harness's `post` is its `via(view)`. Answers { value, error, localError, facts }; the set closes when `fn` settles.
+const inSet = (h, fn, set = h.set) => withManagedCreateSetView(set, async (view) => {
+  const own = h.post;
+  h.post = h.via(view);
+  try { return await fn(); } finally { h.post = own; }
+});
+// A screen asked directly inside a set: `fn(scope)` stamps the set's facet on the request as the client does (scopeOf), and the
+// set closes when `fn` settles, answered as withManagedCreateSetView answers.
+async function withFacets(set, fn) {
+  const run = managedCreateSetFacets(set);
+  let value;
+  let error = null;
+  try { value = await fn(run.facets); } catch (e) { error = e; }
+  return { value, error, ...run.end() };
+}
+
 const outcomes = (facts) => facts.filter((f) => f.type === 'row').map((f) => [f.contentId, f.id, f.outcome, f.status]);
 
 test('the captured change set — the API\'s PATCH and one new request parameter — is sealed once, sent once and acknowledged by its 200 and 201 bodies', async () => {
   const h = await harness({ drive: { children: [reqBody()] }, respond: () => answer(200, [rootPart(1), reqPart(2)]) });
-  const out = await runWithManagedCreateSet(h.set, () => h.post(changeset([rootOp(), reqOp()])));
+  const out = await inSet(h, () => h.post(changeset([rootOp(), reqOp()])));
   assert.equal(out.localError, null);
   assert.equal(out.error, null);
   assert.equal(h.sent.length, 1, 'one request left');
@@ -62,7 +79,7 @@ test('the captured change set — the API\'s PATCH and one new request parameter
 
 test('the API\'s PATCH, new request parameters and new response properties in the SDK\'s order are read by Content-ID, not position', async () => {
   const h = await harness({ respond: () => answer(200, [respPart(3), rootPart(1), reqPart(2)]) });
-  const out = await runWithManagedCreateSet(h.set, () => h.post(changeset([rootOp(), reqOp(), respOp()])));
+  const out = await inSet(h, () => h.post(changeset([rootOp(), reqOp(), respOp()])));
   assert.equal(out.localError, null);
   assert.deepEqual(dispatchedOf(h.sent[0].attempt), [API, NEW_REQ, NEW_RESP].sort());
   assert.deepEqual(outcomes(out.facts), [[1, API, 'acknowledged', 200], [2, NEW_REQ, 'acknowledged', 201], [3, NEW_RESP, 'acknowledged', 201]]);
@@ -71,7 +88,7 @@ test('the API\'s PATCH, new request parameters and new response properties in th
 test('children only, of both kinds, in LF and quoted boundaries: admitted and acknowledged by 201 parts with no root part', async () => {
   const h = await harness({ drive: { root: null }, respond: () => answer(200, [reqPart(1), respPart(2)], { eol: '\n', boundary: `Content-Type: multipart/mixed; boundary="${RC_ID}"` }) });
   const text = changeset([reqOp(), respOp()], { eol: '\n', boundary: `Content-Type: multipart/mixed; boundary="${CS_ID}"` });
-  const out = await runWithManagedCreateSet(h.set, () => h.post(text, { 'content-type': `multipart/mixed; boundary="${BATCH_ID}"` }));
+  const out = await inSet(h, () => h.post(text, { 'content-type': `multipart/mixed; boundary="${BATCH_ID}"` }));
   assert.equal(out.localError, null);
   assert.deepEqual(dispatchedOf(h.sent[0].attempt), [NEW_REQ, NEW_RESP].sort(), 'the bound API is not sealed: it is not written');
   assert.deepEqual(outcomes(out.facts), [[1, NEW_REQ, 'acknowledged', 201], [2, NEW_RESP, 'acknowledged', 201]]);
@@ -83,7 +100,7 @@ test('children only, of both kinds, in LF and quoted boundaries: admitted and ac
 // sealed as the row's own change, compared with what the driver prepared — and nothing wider.
 test('a label edit on an environment with several languages — the bound row\'s PATCH and its SetLocLabels call — is sealed with the label as the row\'s change and acknowledged by its 200 and 204 parts', async () => {
   const child = await harness({ drive: { edit: { displayname: 'Alpha' } }, respond: () => answer(200, [editPart(1), labelPart(2)]) });
-  const out = await runWithManagedCreateSet(child.set, () => child.post(changeset([editOp(), labelOp()])));
+  const out = await inSet(child, () => child.post(changeset([editOp(), labelOp()])));
   assert.equal(out.localError, null, out.localError && out.localError.message);
   assert.equal(child.sent.length, 1);
   assert.deepEqual(dispatchedOf(child.sent[0].attempt), [REQ], 'only the edited parameter is sealed');
@@ -91,14 +108,14 @@ test('a label edit on an environment with several languages — the bound row\'s
   assert.deepEqual(outcomes(out.facts), [[1, REQ, 'acknowledged', 200]]);
 
   const api = await harness({ drive: { root: { isprivate: true, description: 'Calc' }, children: [reqBody()] }, respond: () => answer(200, [rootPart(1), reqPart(2), labelPart(3)]) });
-  const labelled = await runWithManagedCreateSet(api.set, () => api.post(changeset([rootOp(), reqOp(), labelOp(labelBody({ AttributeName: 'description', Labels: [{ Label: 'Calc', LanguageCode: 1033 }] }, { set: 'customapis', id: API }))])));
+  const labelled = await inSet(api, () => api.post(changeset([rootOp(), reqOp(), labelOp(labelBody({ AttributeName: 'description', Labels: [{ Label: 'Calc', LanguageCode: 1033 }] }, { set: 'customapis', id: API }))])));
   assert.equal(labelled.localError, null, labelled.localError && labelled.localError.message);
   assert.deepEqual(outcomes(labelled.facts), [[1, API, 'acknowledged', 200], [2, NEW_REQ, 'acknowledged', 201]]);
 
   // The label call's own answer is part of the proof: without its 204, nothing of the change set is acknowledged.
   for (const parts of [[editPart(1)], [editPart(1), labelPart(2, 'HTTP/1.1 200 OK')], [editPart(1), { ...labelPart(2), text: '{}' }]]) {
     const h = await harness({ drive: { edit: { displayname: 'Alpha' } }, respond: () => answer(200, parts) });
-    const read = await runWithManagedCreateSet(h.set, () => h.post(changeset([editOp(), labelOp()])));
+    const read = await inSet(h, () => h.post(changeset([editOp(), labelOp()])));
     assert.deepEqual(outcomes(read.facts), [[1, REQ, 'unknown', 200]]);
   }
 });
@@ -142,12 +159,12 @@ test('a SetLocLabels call is admitted only for a label column of a row the chang
     'a child PATCH beside a new child': [reqOp(), editOp({}, { contentId: 2 }), labelOp(labelBody(), { contentId: 3 })],
   };
   for (const [name, ops] of Object.entries(cases)) {
-    const out = await runWithManagedCreateSet(h.set, () => swallow(h.post(changeset(ops))));
+    const out = await inSet(h, () => swallow(h.post(changeset(ops))));
     assert.equal(out.localError && out.localError.code, MISMATCH, name);
   }
   assert.equal(h.sent.length, 0, 'nothing left');
   assert.deepEqual(attemptOn(h.dir), h.before, 'nothing was sealed or counted');
-  const good = await runWithManagedCreateSet(h.set, () => h.post(changeset([editOp(), labelOp()])));
+  const good = await inSet(h, () => h.post(changeset([editOp(), labelOp()])));
   assert.equal(good.localError, null, 'the control is admitted');
 });
 
@@ -202,7 +219,7 @@ test('every other $batch is refused unsent, nothing is sealed, and the refusal i
     'a lone root PATCH': changeset([rootOp()]),
   };
   const refused = async (text, headers = CT, url = BATCH_URL) => {
-    const out = await runWithManagedCreateSet(h.set, () => swallow(h.post(text, headers, url)));
+    const out = await inSet(h, () => swallow(h.post(text, headers, url)));
     return out.localError && out.localError.code;
   };
   for (const [name, text] of Object.entries(cases)) assert.equal(await refused(text), MISMATCH, name);
@@ -213,7 +230,7 @@ test('every other $batch is refused unsent, nothing is sealed, and the refusal i
   assert.equal(h.sent.length, 0, 'nothing left');
   assert.deepEqual(attemptOn(h.dir), h.before, 'nothing was sealed or counted');
   // The control: the same text is admitted.
-  const good = await runWithManagedCreateSet(h.set, () => h.post(ok));
+  const good = await inSet(h, () => h.post(ok));
   assert.equal(good.localError, null);
   assert.equal(h.sent.length, 1);
 });
@@ -230,26 +247,26 @@ test('shapes from outside the admitted family stay refused: a duplicate rule\'s 
     { method: 'POST', path: 'customapirequestparameters', headers: ['Content-Type: application/json;type=entry', `MSCRM.SolutionUniqueName: ${SOL}`], body: reqBody() },
   ]);
   for (const text of [rule, handMade]) {
-    const out = await runWithManagedCreateSet(h.set, () => swallow(h.post(text)));
+    const out = await inSet(h, () => swallow(h.post(text)));
     assert.equal(out.localError.code, MISMATCH);
   }
   const { batch, ...without } = h.set;
   assert.ok(batch);
-  const out = await runWithManagedCreateSet(without, () => swallow(h.post(changeset([rootOp(), reqOp(), respOp()]))));
+  const out = await inSet(h, () => swallow(h.post(changeset([rootOp(), reqOp(), respOp()]))), without);
   assert.equal(out.localError.code, MISMATCH);
   assert.match(out.localError.message, /sends each change on its own/, 'a set that did not opt in refuses as before');
   assert.equal(h.sent.length, 0);
   assert.deepEqual(attemptOn(h.dir), h.before);
   assert.throws(() => batchConfig({ apiBase: `${API9}/`, solution: SOL }), TypeError);
   assert.throws(() => batchConfig({ apiBase: API9 }), TypeError, 'the solution header is stated, never assumed');
-  await assert.rejects(runWithManagedCreateSet({ ...h.set, batch: { apiBase: 'http://contoso.crm.dynamics.com/api/data/v9.0', solution: null } }, async () => null), TypeError);
+  await assert.rejects(withManagedCreateSetView({ ...h.set, batch: { apiBase: 'http://contoso.crm.dynamics.com/api/data/v9.0', solution: null } }, async () => null), TypeError);
 });
 
 test('a constituent the driver describes otherwise, or under an edit that would create the API, is refused unsent', async () => {
   const h = await harness();
   const ok = changeset([rootOp(), reqOp(), respOp()]);
   const run = async (classify) => {
-    const out = await runWithManagedCreateSet({ ...h.set, classify }, () => swallow(h.post(ok)));
+    const out = await inSet(h, () => swallow(h.post(ok)), { ...h.set, classify });
     return out.localError && out.localError.code;
   };
   const base = driver(h.token);
@@ -270,8 +287,8 @@ test('a constituent the driver describes otherwise, or under an edit that would 
   const [fresh] = ctx.begin([planOf(rowsOf('create', NEW_ROWS))]);
   const gate = createDeferredManagedCreateGate();
   gate.bind(store);
-  const handle = await runWithManagedCreateSet({ store, entries: [{ token: fresh.token, epoch: fresh.epoch }], classify: driver(fresh.token), batch: h.set.batch }, async () => {
-    try { gate.screen({ method: 'POST', url: BATCH_URL, body: ok, headers: CT }); } catch (e) { return e.code; }
+  const handle = await withFacets({ store, entries: [{ token: fresh.token, epoch: fresh.epoch }], classify: driver(fresh.token), batch: h.set.batch }, async (scope) => {
+    try { gate.screen({ method: 'POST', url: BATCH_URL, body: ok, headers: CT, scope }); } catch (e) { return e.code; }
     return null;
   });
   assert.equal(handle.value, MISMATCH);
@@ -285,7 +302,7 @@ test('one seal, one send: no transport or SDK re-send, and a swallowed refusal s
   ]) {
     const h = await harness({ respond });
     const text = changeset([rootOp(), reqOp(), respOp()]);
-    const out = await runWithManagedCreateSet(h.set, async () => {
+    const out = await inSet(h, async () => {
       await swallow(h.post(text));
       // The SDK, or a caller, sends the same change set again.
       return swallow(h.post(text));
@@ -297,7 +314,7 @@ test('one seal, one send: no transport or SDK re-send, and a swallowed refusal s
     assert.deepEqual(dispatchedOf(attemptOn(h.dir)), [API, NEW_REQ, NEW_RESP].sort(), `${name}: the seals stay`);
   }
   const h = await harness();
-  const out = await runWithManagedCreateSet(h.set, async () => {
+  const out = await inSet(h, async () => {
     const first = await swallow(h.post(changeset([rootOp(rootBody({ isprivate: false })), reqOp(), respOp()])));
     const second = await swallow(h.post(changeset([rootOp(), reqOp(), respOp()])));
     return [first.code, second.code];
@@ -310,7 +327,7 @@ test('one seal, one send: no transport or SDK re-send, and a swallowed refusal s
 test('the captured atomic failure, a failure inside a 200, a contradiction or a lost answer acknowledges nothing and is never re-sent', async () => {
   const run = async (respond) => {
     const h = await harness({ respond });
-    const out = await runWithManagedCreateSet(h.set, () => swallow(h.post(changeset([rootOp(), reqOp(), respOp()]))));
+    const out = await inSet(h, () => swallow(h.post(changeset([rootOp(), reqOp(), respOp()]))));
     assert.equal(h.sent.length, 1);
     return out.facts;
   };
@@ -330,7 +347,7 @@ test('the captured atomic failure, a failure inside a 200, a contradiction or a 
   assert.deepEqual(lost.map((f) => f.outcome), ['unknown', 'unknown', 'unknown']);
   // An answer that never arrives while the operation runs: unknown, unanswered.
   const h = await harness({ respond: () => new Promise(() => {}) });
-  const out = await runWithManagedCreateSet(h.set, async () => { h.post(changeset([rootOp(), reqOp(), respOp()])); });
+  const out = await inSet(h, async () => { h.post(changeset([rootOp(), reqOp(), respOp()])); });
   assert.ok(out.facts.length === 3 && out.facts.every((f) => f.outcome === 'unknown' && f.unanswered === true));
 });
 

@@ -1,7 +1,7 @@
 'use strict';
 // The managed create set facet of the explicit write gates: the send-once row protocol of a protected create set
 // (lib/managed-bindings.js `rowProtocol`) decided per set, from the facet the request's ticket carries, without
-// AsyncLocalStorage. It stands beside the ambient gate (lib/managed-create-transport.js), which every caller still uses;
+// async context. It stands beside the command line's gate (lib/managed-create-transport.js), which reads the request's view;
 // engine/gates/gate-run.js is the only module that calls this one (`managedCreateSet(set)`, `runManagedCreateSet`).
 //
 // The decisions are the ambient gate's, in the same order and with the same refusals, so a pair of the two routes can

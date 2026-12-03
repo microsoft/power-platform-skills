@@ -1,12 +1,12 @@
 'use strict';
 // app.theme (Preview): the rules of the strict theme read policy, as pure decisions over an answer and the state of one
 // theme operation. Two routes use them and must agree:
-//   - the ambient guard (scripts/lib/app-theme-reads.js), a Proxy over the SDK's HTTP client scoped by AsyncLocalStorage,
-//     which the build's and verify's theme operations use;
+//   - the client guard (scripts/lib/app-theme-reads.js), a Proxy over the SDK's HTTP client scoped by the theme read view
+//     each request carries, which the build's and verify's theme operations use;
 //   - the explicit `themeRead` facet of the gate run (engine/gates/gate-run.js), which judges the answer inside the HTTP
 //     client, for the scope the request's ticket was admitted in, and so needs no AsyncLocalStorage — what a host with
 //     none (a bare JavaScript engine) needs to capture a theme. The download's capture uses it (engine/gates/session-root.js).
-// What is judged and why is said once, in the ambient guard's head comment: every row a judged read answers is placed
+// What is judged and why is said once, in the client guard's head comment: every row a judged read answers is placed
 // against what it asked for, every page is read (to MAX_PAGES), or the read fails with APP_THEME_READ_INCOMPLETE; the
 // first such failure is latched on the operation's state, and the writes sent while it runs are counted.
 // Nothing here holds state: the state of an operation is the object `createThemeReadState` makes, owned by its caller.

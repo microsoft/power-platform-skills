@@ -43,7 +43,7 @@ test('hosted write: the host refuses an operation the hosting profile does not o
 });
 
 test('hosted write: a refused create gets its OData error and is not applied; a throttled one is waited out on the hosted clock and sent again', async () => {
-  const host = createHostedWriteHost({ operation: 'data.add' });
+  const host = createHostedWriteHost({ operation: 'data.add', profileOverride: 'data.add' });
   const dv = host.views.dataverse;
   host.verbs.create('accounts', { answer: { refuse: { status: 400, code: '0x80040203', message: 'Invalid argument.' } } });
   const refused = await dv.post(host.url('accounts'), { name: 'x' }).then((r) => r, (e) => e);
@@ -70,7 +70,7 @@ test('hosted write: a refused create gets its OData error and is not applied; a 
 
 
 test('hosted write: the other recorded write verbs answer as the recordings did — delete, CreateMultiple, AddSolutionComponent, PublishXml and a $batch change set', async () => {
-  const host = createHostedWriteHost({ operation: 'data.add' });
+  const host = createHostedWriteHost({ operation: 'data.add', profileOverride: 'data.add' });
   const dv = host.views.dataverse;
   const ids = host.verbs.createMultiple('contacts', { count: 2 });
   const bulk = await dv.post(host.url('contacts/Microsoft.Dynamics.CRM.CreateMultiple'), { Targets: [{}, {}] });
@@ -187,7 +187,7 @@ test('hosted write: the realm copy keeps symbol marks, null prototypes and froze
 
 // ---- the server's ledger and its answers ---------------------------------------------------------------------------------
 test('hosted write: what the server holds changes when a write is SENT — a read sent before it sees nothing, a read after sees the row', async () => {
-  const host = createHostedWriteHost({ operation: 'data.add' });
+  const host = createHostedWriteHost({ operation: 'data.add', profileOverride: 'data.add' });
   const dv = host.views.dataverse;
   const id = host.verbs.create('accounts', { body: { name: 'A' } });
   host.verbs.readBack('accounts', id);
@@ -203,7 +203,7 @@ test('hosted write: what the server holds changes when a write is SENT — a rea
 });
 
 test('hosted write: a not-sent attempt is neither accepted nor flushed, and leaves no dispatch record', async () => {
-  const host = createHostedWriteHost({ operation: 'data.add' });
+  const host = createHostedWriteHost({ operation: 'data.add', profileOverride: 'data.add' });
   host.verbs.create('accounts', { answer: { notSent: 'other' } });
   const refused = await host.views.dataverse.post(host.url('accounts'), { name: 'A' }).then(() => null, (e) => e);
   assert.ok(refused instanceof Error);
@@ -215,7 +215,7 @@ test('hosted write: a not-sent attempt is neither accepted nor flushed, and leav
 });
 
 test('hosted write: answers carry the recorded shapes — a representation, an ETag on update, and the server\'s own 412 and 404', async () => {
-  const host = createHostedWriteHost({ operation: 'data.add' });
+  const host = createHostedWriteHost({ operation: 'data.add', profileOverride: 'data.add' });
   const dv = host.views.dataverse;
   const view = host.verbs.create('savedqueries', { body: { name: 'V' }, representation: 'savedqueryid' });
   const created = await dv.post(host.url('savedqueries?$select=savedqueryid'), { name: 'V' }, { headers: { Prefer: 'return=representation' } });
@@ -245,7 +245,7 @@ test('hosted write: answers carry the recorded shapes — a representation, an E
 });
 
 test('hosted write: a $batch answer is framed as the service frames it, each part with its own status; a failed change set answers that part alone and applies nothing', async () => {
-  const host = createHostedWriteHost({ operation: 'data.add' });
+  const host = createHostedWriteHost({ operation: 'data.add', profileOverride: 'data.add' });
   const dv = host.views.dataverse;
   const headers = { headers: { 'Content-Type': 'multipart/mixed; boundary=batch_x' } };
   let applied = 0;

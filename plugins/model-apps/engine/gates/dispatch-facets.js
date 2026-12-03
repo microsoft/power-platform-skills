@@ -2,8 +2,8 @@
 // The dispatch facets of a gate run (engine/gates/gate-run.js): the dashboard create receipt (`runDashboardReceipt`), the
 // publish permit (`runPublishPermit`) and the attempt windows (`openAttemptWindow`) — the explicit form of what the
 // ambient route does in two wrappers of the build's transport: the publication barrier's gate (lib/publication-barrier.js
-// gateRequest, reading the permit from an AsyncLocalStorage) and, under it, the attempt send observer
-// (lib/managed-feature-contract.js createAttemptSendObserver, reading the receipt from another). Here both run INSIDE the
+// gateRequest, reading the permit from the request's scope) and, under it, the attempt send observer
+// (lib/managed-feature-contract.js createAttemptSendObserver, reading the receipt from that scope too). Here both run INSIDE the
 // fence, after its last check (`send`, called from the run's handoff), so what they decide is about the very request the
 // socket is handed, and every raw re-send of the client is a handoff of its own that they see again.
 //

@@ -83,8 +83,9 @@ function commitThenEnd(window, commitAttempt, release) {
  * own view) that a managed scope publish (managed-feature-contract.js publishManagedScope) runs its publish under in place
  * of the barrier's withSendPermit: read once here, and refused before anything is read or written when it is not a
  * function. Answered in the barrier's shape, `{ withSendPermit(args, fn) }`, calling the permit on `publication`. Null
- * without one, so the publish calls `barrier.withSendPermit(args, fn)` exactly as it always did: nothing else is read off
- * the barrier's function, and no frame of this module is added to its stack (which the route recordings keep).
+ * without one, so the publish rides on the barrier's request permit (`barrier.sendPermitFacets(args)`) as it always did:
+ * nothing else is read off the barrier's function, and no frame of this module is added to its stack (which the route
+ * recordings keep).
  */
 function sendPermitOf(publication) {
   if (!publication) return null;

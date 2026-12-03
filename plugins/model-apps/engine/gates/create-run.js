@@ -1,8 +1,8 @@
 'use strict';
 // The create run handle of the explicit write gates: not an HTTP facet, but the lifetime a stable create's pins belong to
 // — threaded into the hook the view and chart reconcilers call between `createArtifact` and the push. It stands beside
-// the ambient route (lib/creates-stable-build.js `port.run`, `materialised`, `releasePins`, an AsyncLocalStorage of pin
-// scopes), which every caller still uses; engine/gates/gate-run.js is the only module that makes one (`createRun()`).
+// the ambient route (lib/creates-stable-build.js `port.runScoped`, `materialised`, `releasePins`, the pin scope each
+// create is handed), which every caller still uses; engine/gates/gate-run.js is the only module that makes one (`createRun()`).
 //
 // The rule (the ambient one): each create runs in its own pin scope; the pin its draft gets (the publication barrier's
 // pinCreate, holding the body the push must carry) belongs to that scope alone and is released when the scope ends,

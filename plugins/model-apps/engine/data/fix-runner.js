@@ -21,7 +21,7 @@
 //      write, or a 403/throttle stop that left rows notAttempted) can be CONTINUED: the rows still pending get a new
 //      review and a new digest, and a row the revert already wrote — or whose outcome is unknown — is never sent again.
 //      A forward write the SDK gives no inverse for (an `unknown` row, or one acknowledged without the token it
-//      produced) is never treated as undone: the revert reports it as `unrevertible` (see unrevertibleOf).
+//      produced) is never treated as undone: the revert reports it as `unrevertible` (see fix-outcomes.js unrevertibleOf).
 //   6. One writer at a time. Every write takes a lease on the environment and table; a repair bound to an app
 //      (`appUniqueName`) also takes THE SAME build lease a build of that app takes — the app's lock in the build's
 //      workspace (scripts/lib/app-operation-lease.js applyWorkspaceOf: `<appDir>/.maker-workspace`, or the `workspaceDir` the
@@ -39,6 +39,7 @@
 const { sha256 } = require('../support/hash.js');
 const { GUID_RE, readOnlyHttpClient, isNonEmptyString, findingOf } = require('../support/readonly-operations.js');
 const { takePorts } = require('../support/required-ports.js');
+const { ROW_STATUSES, resultSummary, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText } = require('./fix-outcomes.js');
 
 
 const MAX_ROWS = 50000;
@@ -48,7 +49,6 @@ const REVIEW_FILE = 'review.txt';
 const APPROVAL_FILE = 'approval.json';
 const JOURNAL_RE = /^journal-(\d{3})-(apply|resume|revert)-(send|result)\.json$/;
 const RESULT_RE = /^result-(\d{3})-(apply|resume|revert)\.json$/;
-const ROW_STATUSES = ['applied', 'conflict', 'gone', 'failed', 'unknown', 'notAttempted'];
 // The operation statuses that mean every planned change was made (or there was none to make). Anything else —
 // unknown, failed, conflicted, partial, unverified, unrevertible — is a repair (or revert) that did not do what was
 // approved. `nothingToRevert` is a proven no-op only: no forward write may have been made.
@@ -137,18 +137,31 @@ function planSummary(plan) {
 
 // The maker's review: every row's before and after, in a private file. Values are rendered as JSON so an empty string,
 // null and a number stay distinguishable.
+//
+// The rows' lines are joined a block at a time, not all at once: a plan can hold 50,000 rows, and every line of the text, held as its own
+// string of parts until one join, took about twice the finished text's memory on top of it. This was the plan's largest moment, and a
+// plan made through the engine has the engine's code in memory as well. Joining each block's lines with '\n' and then the blocks with
+// '\n' gives the same text as joining every line.
+const REVIEW_BLOCK_ROWS = 500;
 function reviewText(plan, title) {
-  const lines = [title, `table: ${plan.table.logicalName}`, `rows to write: ${plan.rows.length}`, ''];
-  if (plan.selection.by === 'filter') lines.splice(2, 0, `filter: ${plan.selection.filter} (maxRows ${plan.selection.maxRows}, matched ${plan.selection.matched})`);
-  for (const row of plan.rows) {
-    lines.push(`${row.id}  ${row.name === null ? '(no name)' : JSON.stringify(row.name)}`);
-    for (const column of Object.keys(row.after)) lines.push(`  ${column}: ${JSON.stringify(row.before[column])} -> ${JSON.stringify(row.after[column])}`);
+  const head = [title, `table: ${plan.table.logicalName}`, `rows to write: ${plan.rows.length}`, ''];
+  if (plan.selection.by === 'filter') head.splice(2, 0, `filter: ${plan.selection.filter} (maxRows ${plan.selection.maxRows}, matched ${plan.selection.matched})`);
+  const blocks = [head.join('\n')];
+  for (let start = 0; start < plan.rows.length; start += REVIEW_BLOCK_ROWS) {
+    const lines = [];
+    for (const row of plan.rows.slice(start, start + REVIEW_BLOCK_ROWS)) {
+      lines.push(`${row.id}  ${row.name === null ? '(no name)' : JSON.stringify(row.name)}`);
+      for (const column of Object.keys(row.after)) lines.push(`  ${column}: ${JSON.stringify(row.before[column])} -> ${JSON.stringify(row.after[column])}`);
+    }
+    blocks.push(lines.join('\n'));
   }
+  const tail = [];
   for (const [label, list] of [['unchanged', plan.unchanged], ['missing', plan.missing], ['staleSinceRead', plan.staleSinceRead]]) {
-    if (list.length) lines.push('', `${label}: ${list.join(', ')}`);
+    if (list.length) tail.push('', `${label}: ${list.join(', ')}`);
   }
-  if (plan.excluded.length) lines.push('', 'excluded:', ...plan.excluded.map((e) => `  ${e.id} ${e.column}: ${e.reason}`));
-  return `${lines.join('\n')}\n`;
+  if (plan.excluded.length) tail.push('', 'excluded:', ...plan.excluded.map((e) => `  ${e.id} ${e.column}: ${e.reason}`));
+  if (tail.length) blocks.push(tail.join('\n'));
+  return `${blocks.join('\n')}\n`;
 }
 
 // A send with no result after it: the process ended while a write was in flight, so its rows may or may not have been
@@ -168,108 +181,18 @@ const pad = (n) => String(n).padStart(3, '0');
 // so the operation reads as outcome-unknown, which is the safe reading of an error nobody classified.
 const refusedBeforeWrite = (err) => !!err && ((typeof err.code === 'string' && /^DATA_FIX_/.test(err.code)) || err.name === 'InvalidArgumentError');
 
-function resultSummary(result) {
-  const counts = {};
-  for (const status of ROW_STATUSES) counts[status] = (result.counts && result.counts[status]) || 0;
-  return {
-    complete: result.complete === true,
-    counts,
-    verification: result.verification,
-    remaining: result.remaining ? result.remaining.rows.length : 0,
-    revertible: result.revert ? result.revert.rows.length : 0,
-    throttle: result.throttle,
-    ...(result.stoppedBy ? { stoppedBy: { code: result.stoppedBy.code, ...(result.stoppedBy.httpStatus !== undefined ? { httpStatus: result.stoppedBy.httpStatus } : {}) } } : {}),
-  };
+// What the fold of a recorded plan's outcomes reads of its rows (foldRows reads only `id`): the row's own id string, which the plan in
+// the SDK's hands keeps alive anyway, rather than a copy of the row. A row that is not an object with a string id is kept as it is, so the
+// fold reads it — and fails on it — as it always did.
+function rowIdsOf(record) {
+  return record.plan.rows.map((row) => (row !== null && typeof row === 'object' && typeof row.id === 'string' ? row.id : row));
 }
 
-// The status of what an operation has done so far, from its rows' folded outcomes. The worst row decides: an unknown
-// row (it may or may not have been written) outranks a failed one, that a conflict or a deleted row (another maker's
-// change kept), that a row not yet attempted, and that a written row whose read-back did not show the planned value
-// (the SDK's verification "notAsPlanned", or "unverified" when the read-back itself failed).
-function operationStatus(kind, counts, verification) {
-  if (counts.unknown) return 'unknown';
-  if (counts.failed) return 'failed';
-  if (counts.conflict || counts.gone) return 'conflicted';
-  if (counts.notAttempted) return 'partial';
-  if (verification.notAsPlanned || verification.unverified) return 'unverified';
-  return kind === 'revert' ? 'reverted' : 'repaired';
-}
-
-// A row the SDK proved already holds its before-image: the write was acknowledged with a complete, trustworthy echo (the
-// row's identity, its stored values and the post-write version token) and no stored value differs from the original — for
-// example a synchronous service rule put the old value back while the update was processed. The SDK then reports
-// verification "notAsPlanned" with revertible:false and omits the row from the revert plan, because nothing is left to
-// undo. An acknowledgement WITHOUT that echo is "unverified", has no token or stored values, and is not this.
-function isVerifiedUnchanged(outcome) {
-  return outcome.status === 'applied' && outcome.verification === 'notAsPlanned' && outcome.revertible === false
-    && typeof outcome.etag === 'string' && outcome.etag !== '' && Boolean(outcome.stored) && typeof outcome.stored === 'object';
-}
-
-// Folds per-row outcomes across an operation's results, in order. Every planned row starts notAttempted; a result's
-// outcome replaces only a row still notAttempted, so a later run never overwrites an earlier unknown, conflict or
-// failure (the SDK's remaining plans hold only notAttempted rows, so a well-formed journal never asks it to).
-function foldRows(planRows, results) {
-  const rows = new Map(planRows.map((r) => [String(r.id).toLowerCase(), { status: 'notAttempted' }]));
-  for (const result of results) {
-    for (const o of result.outcomes || []) {
-      const id = String(o.id).toLowerCase();
-      const prior = rows.get(id);
-      if (!prior || prior.status === 'notAttempted') rows.set(id, { status: o.status, verification: o.verification, verifiedUnchanged: isVerifiedUnchanged(o) });
-    }
-  }
-  return rows;
-}
-
-const zeroCounts = () => Object.fromEntries(ROW_STATUSES.map((s) => [s, 0]));
-const zeroVerification = () => ({ asPlanned: 0, notAsPlanned: 0, unverified: 0 });
-
-function operationOf(kind, rows) {
-  const counts = zeroCounts();
-  const verification = zeroVerification();
-  for (const row of rows.values()) {
-    counts[row.status] = (counts[row.status] || 0) + 1;
-    if (row.status === 'applied' && Object.prototype.hasOwnProperty.call(verification, row.verification)) verification[row.verification] += 1;
-  }
-  return { status: operationStatus(kind, counts, verification), counts, verification, rows: rows.size };
-}
-
-// The forward writes no revert plan can undo. The SDK's `revert` holds only `applied` rows whose write it can prove
-// (`revertible`), so it gives no inverse for a row whose outcome is `unknown` (the answer was lost: it may or may not
-// have been written) nor for an `applied` row acknowledged without the echo that proves the token our write produced.
-// The absence of an inverse is therefore NOT proof that nothing was written: these rows are counted so a revert is
-// never reported as `reverted` or `nothingToRevert` while one remains. Nothing is ever sent for them — an inverse
-// cannot be invented, and an unknown row is never re-sent. Ids go only to the private review file.
-// The one exception is a row the SDK verified to hold its before-image already (isVerifiedUnchanged): it has no inverse
-// because there is no change to undo, so it is not counted — the SDK's own evidence is used, not the mere absence of an
-// inverse.
-function unrevertibleOf(planRows, forward, plans) {
-  const inverse = new Set(plans.flatMap((p) => p.rows.map((r) => String(r.id).toLowerCase())));
-  const counts = { rows: 0, unknown: 0, noInverse: 0 };
-  const rows = [];
-  for (const [id, row] of foldRows(planRows, forward)) {
-    let reason = null;
-    if (row.status === 'unknown') reason = 'unknown';
-    else if (row.status === 'applied' && !inverse.has(id) && !row.verifiedUnchanged) reason = 'noInverse';
-    if (!reason) continue;
-    counts.rows += 1;
-    counts[reason] += 1;
-    rows.push({ id, reason });
-  }
-  return { counts, rows };
-}
-
-// A revert's operation, with the forward writes it cannot undo: while one remains, a revert that otherwise finished
-// (`reverted`, or `unverified`) is `unrevertible` — not a success. A worse status (unknown, failed, conflicted,
-// partial) is kept; the counts say both.
-function withUnrevertible(operation, unrevertible) {
-  const finished = operation.status === 'reverted' || operation.status === 'unverified';
-  return { ...operation, status: unrevertible.rows && finished ? 'unrevertible' : operation.status, unrevertible };
-}
-
-function unrevertibleText(rows) {
-  if (!rows.length) return '';
-  return ['', `cannot be undone by this revert: ${rows.length} row(s) (unknown: the answer to the write was lost, so it may have been written; noInverse: written, but acknowledged without the token the revert would need) — they are left as they are:`,
-    ...rows.map((r) => `  ${r.id}  ${r.reason}`), ''].join('\n');
+// Moves a record's plan into a holder for the send (sendJournaled), so the record no longer reaches it.
+function takePlan(record) {
+  const held = { plan: record.plan };
+  record.plan = null;
+  return held;
 }
 
 /**
@@ -311,14 +234,23 @@ function createDataFixRunner(ports) {
    * @param {object} args.httpClient - the SDK's HttpClient for `origin`
    * @param {(httpClient: object) => object} args.makeSdk - builds a Maker SDK over the given HttpClient
    * @param {string} args.appDir - the user's app directory
-   * @param {object} args.request - the SDK request: {table, filter, set, maxRows} or {table, rows}
+   * @param {object} args.request - the SDK request: {table, filter, set, maxRows} or {table, rows}. Taken: once checked, `args.request`
+   *   is set to undefined (below).
    * @returns {Promise<{planId, planDigest, folder, review, summary, gets}>}
    */
-  async function planDataFix({ origin, httpClient, makeSdk, appDir, request }) {
-    const checked = checkRequest(request);
+  async function planDataFix(args) {
+    const { origin, httpClient, makeSdk, appDir } = args;
+    // A plan of named rows can name 50,000 of them, and the SDK needs the request only to read them. An async function keeps its
+    // arguments, and every variable it has set, until it returns, so the request is taken out of `args` here and `checked` is dropped
+    // once the SDK has read: what is left of the request is then free while the plan is digested, written and rendered for review,
+    // the plan's largest moments.
+    let checked = checkRequest(args.request);
+    args.request = undefined;
     const readOnly = readOnlyHttpClient(httpClient);
     const identity = await readIdentity(readOnly.client, origin);
     const plan = await makeSdk(readOnly.client).planDataFix(checked);
+    const recorded = { table: checked.table, by: checked.filter !== undefined ? 'filter' : 'rows', ...(checked.maxRows ? { maxRows: checked.maxRows } : {}) };
+    checked = null;
     if (readOnly.stats.refusedWrites > 0) {
       throw new DataFixRunnerError('DATA_FIX_PLAN_NOT_READ_ONLY', 'Planning attempted a write; it was refused before it was sent, and no plan was recorded.');
     }
@@ -327,7 +259,7 @@ function createDataFixRunner(ports) {
     const dir = operationDir(appDir, plan.planId);
     files.mkdirp(files.dirname(dir));
     operations.mkdirNew(dir);
-    writePrivateJson(dir, PLAN_FILE, { kind: 'dataFixOperation', version: 1, planDigest, ...identity, request: { table: checked.table, by: checked.filter !== undefined ? 'filter' : 'rows', ...(checked.maxRows ? { maxRows: checked.maxRows } : {}) }, plan });
+    writePrivateJson(dir, PLAN_FILE, { kind: 'dataFixOperation', version: 1, planDigest, ...identity, request: recorded, plan });
     const review = operations.createPrivate(dir, REVIEW_FILE, reviewText(plan, `Data fix plan ${plan.planId}`));
     return { planId: plan.planId.toLowerCase(), planDigest, folder: dir, review, summary: planSummary(plan), gets: readOnly.stats.gets };
   }
@@ -372,12 +304,18 @@ function createDataFixRunner(ports) {
 
   // Sends one plan through the SDK with a journal entry on each side of it. The send entry carries the binding the caller
   // gives — the lease scope included (see withOperationLease) — so every later write of the operation can be held to it.
-  async function sendJournaled({ dir, journal, phase, sdk, plan, options, binding }) {
+  //
+  // The plan comes in a holder (`held.plan`) that the send empties, and the SDK's result is turned into its file's text and summary
+  // inside applyAndRender, whose frame ends before that text is written. With 50,000 rows the recorded plan, the result and the
+  // result's text are each tens of MB, and writing the text makes one flat copy of it (JSON.stringify answers a string of many parts):
+  // a plan or a result still reachable from a waiting caller's frame at that moment is what decides whether a heap of 80 MB is enough.
+  // What is written, read and thrown, and in what order, is what it always was.
+  async function sendJournaled({ dir, journal, phase, sdk, held, options, binding }) {
     const seq = journal.next;
-    writePrivateJson(dir, `journal-${pad(seq)}-${phase}-send.json`, { seq, phase, ...binding, planId: plan.planId, rows: plan.rows.length, at: isoNow() });
-    let result;
+    writePrivateJson(dir, `journal-${pad(seq)}-${phase}-send.json`, { seq, phase, ...binding, planId: held.plan.planId, rows: held.plan.rows.length, at: isoNow() });
+    let rendered;
     try {
-      result = await sdk.applyDataFix(plan, options);
+      rendered = await applyAndRender(sdk, held, options);
     } catch (err) {
       if (!refusedBeforeWrite(err)) throw err;
       // The refusal is printed, so only a real code (findingOf's check) or the SDK's error class name is named in it —
@@ -387,9 +325,35 @@ function createDataFixRunner(ports) {
       writePrivateJson(dir, `journal-${pad(seq + 1)}-${phase}-result.json`, { seq: seq + 1, phase, refusedBeforeWrite: { code: label }, at: isoNow() });
       throw new DataFixRunnerError(code, `The SDK refused the ${phase} before writing anything: ${label}.`, { refusedBeforeWrite: true });
     }
-    const resultFile = writePrivateJson(dir, `result-${pad(seq + 1)}-${phase}.json`, result);
-    writePrivateJson(dir, `journal-${pad(seq + 1)}-${phase}-result.json`, { seq: seq + 1, phase, result: files.basename(resultFile), summary: resultSummary(result), at: isoNow() });
-    return { result, resultFile };
+    if (rendered.unrendered) throw rendered.unrendered.err;
+    const resultFile = operations.createPrivate(dir, `result-${pad(seq + 1)}-${phase}.json`, rendered.text);
+    if (rendered.unsummarised) throw rendered.unsummarised.err;
+    const { summary } = rendered;
+    rendered = null;
+    writePrivateJson(dir, `journal-${pad(seq + 1)}-${phase}-result.json`, { seq: seq + 1, phase, result: files.basename(resultFile), summary, at: isoNow() });
+    // Only the summary leaves: the caller reads the operation's results back from their files.
+    return { summary, resultFile };
+  }
+
+  // The SDK's write of `held.plan`, and its result as the text of its file and its summary. A throw of the SDK's is thrown as it is (the
+  // caller tells a refusal before the first write from any other); a throw of the rendering is handed back, to be thrown where it
+  // always was — the text's before anything is written, the summary's after the result file.
+  async function applyAndRender(sdk, held, options) {
+    let plan = held.plan;
+    held.plan = null;
+    const result = await sdk.applyDataFix(plan, options);
+    plan = null;
+    let text;
+    try {
+      text = `${JSON.stringify(result, null, 2)}\n`;
+    } catch (err) {
+      return { unrendered: { err } };
+    }
+    try {
+      return { text, summary: resultSummary(result) };
+    } catch (err) {
+      return { text, unsummarised: { err } };
+    }
   }
 
   // The lease scope of a write: the app whose build lease it holds (lower-cased: lib/app-operation-lease.js compares app
@@ -478,9 +442,13 @@ function createDataFixRunner(ports) {
       if (journal.entries.some((e) => e.phase === 'apply' && e.event === 'result' && !isRefusal(dir, e))) {
         throw new DataFixRunnerError('DATA_FIX_ALREADY_APPLIED', 'This plan was already applied; use `resume` for its remaining rows or `revert`.');
       }
-      const { result, resultFile } = await sendJournaled({ dir, journal, phase: 'apply', sdk: makeSdk(httpClient), plan: record.plan, options, binding: { ...binding, leaseScope } });
-      const operation = operationOf('apply', foldRows(record.plan.rows, forwardResults(dir, journalOf(dir))));
-      return { planId: record.plan.planId, phase: 'apply', summary: resultSummary(result), operation, resultFile };
+      // Only the plan's id and its rows' ids are kept past the send: the recorded plan (every row's before and after) moves into the
+      // send's holder, which the send empties (sendJournaled says why). Read through `record`, never into a local of this frame.
+      const recordedId = record.plan.planId;
+      const planRows = rowIdsOf(record);
+      const { summary, resultFile } = await sendJournaled({ dir, journal, phase: 'apply', sdk: makeSdk(httpClient), held: takePlan(record), options, binding: { ...binding, leaseScope } });
+      const operation = operationOf('apply', foldRows(planRows, forwardResults(dir, journalOf(dir))));
+      return { planId: recordedId, phase: 'apply', summary, operation, resultFile };
     });
   }
 
@@ -519,9 +487,9 @@ function createDataFixRunner(ports) {
       if (!last.remaining.rows.every((row) => notAttempted.has(row.id.toLowerCase()))) {
         throw new DataFixRunnerError('DATA_FIX_REMAINING_INVALID', 'The recorded remaining rows include a row that was attempted; nothing was sent. Plan again.');
       }
-      const { result, resultFile } = await sendJournaled({ dir, journal, phase: 'resume', sdk: makeSdk(httpClient), plan: last.remaining, options, binding: { ...binding, leaseScope } });
+      const { summary, resultFile } = await sendJournaled({ dir, journal, phase: 'resume', sdk: makeSdk(httpClient), held: { plan: last.remaining }, options, binding: { ...binding, leaseScope } });
       const operation = operationOf('apply', foldRows(record.plan.rows, forwardResults(dir, journalOf(dir))));
-      return { planId: record.plan.planId, phase: 'resume', summary: resultSummary(result), operation, resultFile };
+      return { planId: record.plan.planId, phase: 'resume', summary, operation, resultFile };
     });
   }
 
@@ -606,8 +574,8 @@ function createDataFixRunner(ports) {
       const summaries = [];
       for (const plan of toSend) {
         // eslint-disable-next-line no-await-in-loop
-        const { result } = await sendJournaled({ dir, journal: journalOf(dir), phase: 'revert', sdk: makeSdk(httpClient), plan, options, binding });
-        summaries.push(resultSummary(result));
+        const { summary } = await sendJournaled({ dir, journal: journalOf(dir), phase: 'revert', sdk: makeSdk(httpClient), held: { plan }, options, binding });
+        summaries.push(summary);
       }
       const counts = Object.fromEntries(ROW_STATUSES.map((s) => [s, summaries.reduce((n, x) => n + x.counts[s], 0)]));
       const { operation } = revertState(dir, journalOf(dir), plans);

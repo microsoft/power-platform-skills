@@ -1,10 +1,12 @@
 'use strict'; // @test area=architecture layer=entry kind=pin
 // Which operation reaches which ambient gate store today, measured (helpers/als-census.js) and pinned.
 //
-// Seven stores in scripts/lib still carry a gate's context through AsyncLocalStorage: C configuration-transport.js,
+// Seven stores in scripts/lib once carried a gate's context through AsyncLocalStorage: C configuration-transport.js,
 // W workflow-effect-context.js, T app-theme-reads.js, R creates-stable-build.js, M managed-create-transport.js,
-// D managed-feature-contract.js and P publication-barrier.js. Before a store can be replaced by an explicit route, every
-// operation that enters or reads it has to be known, and so has every path no drive here reaches. This file pins both:
+// D managed-feature-contract.js and P publication-barrier.js. None is left, and no product module requires node:async_hooks
+// (run-scope-ambient-gates.test.js): every row below is empty (ambient reach: none), and a store any drive makes is a finding.
+// Before a store can be replaced by an explicit route, every operation that enters or reads it has to be known, and so has every
+// path no drive here reaches. This file pins both:
 //
 //   - REACH: per drive and operation, what each store did, as flags: E entered, A read while it held a value, e read
 //     while empty, X held a value while the transport screened a send (enforcing), `-` driven and never touched. An
@@ -49,12 +51,12 @@ const row = (flags = {}) => ({ ...NONE, ...flags });
 // created (lib/dashboard-plain-publication.js) carries its permit on the request (a scoped view), so it enters no permit store either.
 const OP_DRIVER_REACH = {
   // The plan runs on the plan host (host/build-plan-host.js): no root and no gates, so it reads none of the configuration, workflow
-  // or dashboard-receipt stores the older route read (always empty there); the publication barrier is still read, empty.
-  'app.plan': row({ P: 'e' }),
-  // The build applies on the engine host, which reads none of those stores either (the older route read them, always empty).
-  'app.build': row({ P: 'e' }),
-  'app.build>app.verify': row({ P: 'e' }),
-  'app.build>data.add.phase': row({ P: 'e' }),
+  // or dashboard-receipt stores the older route read (always empty there), nor a publication permit store (the barrier reads its
+  // permit from the request it screens).
+  'app.plan': row(),
+  // The build applies on the engine host, which reads none of those stores either (the older route read them, always empty). The verify
+  // and the data phase inside it reach no store at all, so the census has no row for them: one appears here if either starts to.
+  'app.build': row(),
   'app.verify': row(),
   // The data phase runs only inside a build here (the row above); on its own it never touched a store.
   'data.add.phase': row(),
@@ -71,17 +73,17 @@ const OP_DRIVER_REACH = {
 const READ_DRIVER_REACH = {
   'app.read': row(),
   // Outside any operation: the builds of the lifecycle trail the driver downloads from. They are gated, as the command line's are, and
-  // publish the plain dashboard they create with its permit on the request (lib/dashboard-plain-publication.js); no read reaches a store.
-  none: row({ P: 'e' }),
+  // publish the plain dashboard they create with its permit on the request (lib/dashboard-plain-publication.js); they reach no store, so
+  // the census has no row outside an operation: one appears here if they start to.
 };
 
 // The command lines this file drives over the strict lifecycle org.
 const COMMAND_LINE_REACH = {
   // A gated build of stable creates (views and charts declared, createIdentity "stable-v1"): each create runs scoped, its pin
-  // scope handed to the view and chart reconcilers' create (creates-stable-build.js runScoped), so no create run store is entered
-  // or read; the publication permit rides on each publish
-  // request (publishManagedScope hands its publish a scoped view), so the barrier only reads its store, empty, at each send.
-  'app.build gated, stable creates': row({ P: 'e' }),
+  // scope handed to the view and chart reconcilers' create (creates-stable-build.js runScoped): the create run has no
+  // store; the publication permit rides on each publish
+  // request (publishManagedScope hands its publish a scoped view), and the barrier has no store.
+  'app.build gated, stable creates': row(),
   'app.download --include-managed': row(),
   // The plan is the engine's registered operation over the fake org (its socket stood in for), reading the workspace's receipts only.
   'app.teardown.plan (command line)': row(),
@@ -90,59 +92,51 @@ const COMMAND_LINE_REACH = {
   'app.teardown (command line)': row(),
   // A gated build of protected configuration: the configuration write and the managed create set ride on each request they
   // screen (configuration-transport.js withConfigurationWriteView, managed-create-transport.js withManagedCreateSetView hand
-  // scoped views), so their stores are only read, empty, at each send; the barrier is read, empty (no stable creates, so no permit).
-  'app.build gated, protected configuration': row({ C: 'e', M: 'e', P: 'e' }),
+  // scoped views), so the configuration store is only read, empty, at each send, and neither the create set nor the barrier has a
+  // store.
+  'app.build gated, protected configuration': row(),
   'app.download --include-managed, protected configuration': row(),
   // create-connection-reference.js: the standalone connection reference create, a configuration write sent once through the
   // write scope's view, so the store is only read, empty, at each send.
-  'connection-reference.create (command line)': row({ C: 'e' }),
+  'connection-reference.create (command line)': row(),
 };
+// The create set rides on the requests its view sends (managed-create-transport.js withManagedCreateSetView): no store.
 const STALE_CREATE_REACH = {
-  'managed create, 503': row({ M: 'EAX' }),
-  'managed create, 429': row({ M: 'EAX' }),
-  'managed create, outside a create set': row({ M: 'e' }),
+  'managed create, 503': row(),
+  'managed create, 429': row(),
+  'managed create, outside a create set': row(),
 };
 const RETRIED_WRITES_REACH = {
-  'stable view create, 503': row({ P: 'e' }),
-  'stable view create, 429': row({ P: 'e' }),
-  'stable view create, service protection 429': row({ P: 'e' }),
-  'stable view create, deadlock victim': row({ P: 'e' }),
-  'publish, service protection 429': row({ P: 'e' }),
-  'publish under a send permit, service protection 429': row({ P: 'EAX' }),
+  // The barrier keeps no store: a permit rides on the requests of its view (sendPermitFacets), re-read at every physical send.
+  'stable view create, 503': row(),
+  'stable view create, 429': row(),
+  'stable view create, service protection 429': row(),
+  'stable view create, deadlock victim': row(),
+  'publish, service protection 429': row(),
+  'publish under a send permit, service protection 429': row(),
 };
 
-// Store instances per drive process. The module-level stores are made once per process; the create run (R) is made per
-// stable build and the dashboard receipt (D) per managed feature contract, so theirs follow what the drive ran. The op driver's build
+// Store instances per drive process. The module-level stores are made once per process (the create run, the dashboard receipt,
+// the workflow effect and the managed create set have no store: each create's pin scope, each receipted push, each effect and
+// each create set is handed a view or a scope; the publication barrier reads a permit from the request). The op driver's build
 // applies on the engine host, which makes no managed feature contract (its plan runs on the plan host, host/build-plan-host.js, which
-// makes none either) and reads the app's theme through the theme read store (T) once.
+// makes none either); the theme reads judge each request by the scope it carries, so no drive makes any store.
 const INSTANCES = {
-  op: { C: 1, M: 1, P: 1, T: 1, W: 1 },
-  read: { C: 1, M: 1, P: 1, W: 1 },
-  'command-line': { C: 1, M: 1, P: 1, R: 1, W: 1 },
-  'stale-create': { M: 1, W: 1 },
-  'retried-writes': { P: 1 },
+  op: {},
+  read: {},
+  'command-line': {},
+  'stale-create': {},
+  'retried-writes': {},
 };
 
 // Where an enforcing read was asked from: the store's module and the transport file that asked (lines are not pinned).
-const SCREENED_FROM = {
-  C: ['scripts/lib/configuration-transport.js <- engine/transport/send-hooks.js'],
-  M: ['scripts/lib/managed-create-transport.js <- engine/transport/send-hooks.js'],
-  P: ['scripts/lib/publication-barrier.js <- engine/transport/http-client.js'],
-};
+const SCREENED_FROM = {};
 
 // What no drive here reaches: no evidence either way. A path leaves this table only when a drive above reaches it and
-// its row is pinned, and the list of ids below changes with it.
-const UNKNOWN = [
-  { id: 'page-fence', path: 'the page backend behind the standalone page fence (lib/genpage-sdk.js deps.publicationBarrier.gateRequest, from genpage.js and genpage-upload.js)', stores: 'P', evidence: 'none', settle: 'run genpage-upload.js main over a page server fake, with a managed store in the workspace, under the census' },
-  { id: 'data-stage-standalone', path: 'the standalone data stage (build-model-app.js main --apply --stage data, a process of its own)', stores: 'C, M, W', evidence: 'none', settle: 'run the data stage command line child under als-census.js --out' },
-  { id: 'theme', path: 'a build or a verify of a spec that declares an app theme (lib/app-theme-reads.js through engine/features/app/app-theme.js): it enters no theme store now (ambientThemeReads.open hands each theme operation a theme read view), so only the read each request of the guarded client makes', stores: 'T', evidence: 'none', settle: 'a gated build and a verify of a theme spec over helpers/app-theme-server.js, under the census' },
-  { id: 'dashboard-in-flight', path: 'a build whose dashboard create is in flight: it enters no receipt store now (managed-feature-contract.js withDashboardReceiptView hands its push a view), so only the read each request of the send observer makes', stores: 'D', evidence: 'none', settle: 'a gated build of a spec with a declared dashboard, under the census' },
-  { id: 'workflow-resume', path: 'a build that resumes a pending workflow effect (workflow-drive.js entering withWorkflowEffectView)', stores: 'W', evidence: 'none', settle: 'a gated build of a spec with a business rule whose state effect is left pending by an earlier run, under the census' },
-  { id: 'teardown-managed-debt', path: 'a teardown that finds managed debt left by a build (lib/managed-standalone-fence.js withholding a publish)', stores: 'P', evidence: 'none', settle: 'the command line teardown over a workspace whose binding store holds an unconfirmed publish, under the census' },
-  { id: 'gated-build-retry', path: 'a whole gated build whose writes are retried (5xx or a service-protection 429 on a gated build client); the client-and-gate rows of the retried-writes drive pin the screen per send', stores: 'C, M, P, W', evidence: 'none', settle: 'a gated build whose org answers 503 to the first send of each write, under the census, counting screens per logical call' },
-  { id: 'two-live-entries', path: 'two entries of one store alive at once in an operation (declared views and charts reconciled side by side)', stores: 'R', evidence: 'none', settle: 'a gated build that reconciles a view and a chart concurrently, under the census (concurrent count per cell)' },
-  { id: 'late-412-second-process', path: 'a 412 that a second writer of the same workspace makes late, in production (another process over the same binding store)', stores: 'W', evidence: 'none', settle: 'two processes over one workspace, one marking the dispatch unconfirmed while the other waits on its answer' },
-];
+// its row is pinned, or when no store is left for it to reach. That is every path now: the five listed last (the page fence,
+// the standalone data stage, a theme spec's build and verify, a teardown over managed debt, a retried gated build) could reach
+// only the P, C, M and T stores, and no module keeps any store, so the list is empty.
+const UNKNOWN = [];
 
 // ---- Drives (run in a child, under the census) ----------------------------------------------------------------------
 
@@ -275,7 +269,7 @@ async function driveCommandLine(census, dir) {
 
 async function driveStaleCreate(census, dir) {
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { createDeferredManagedCreateGate, runWithManagedCreateSet } = require('../lib/managed-create-transport.js');
+  const { createDeferredManagedCreateGate, withManagedCreateSetView } = require('../lib/managed-create-transport.js');
   const { ENV, URL_API, open, apiPlan, apiExpected, apiBody, apiClassifier } = require('./helpers/managed-rows.js');
   // One sending Custom API attempt, a gate bound to it (as build-model-app.js composes it for a build), and a client
   // whose socket answers `first` to the first send and 204 after.
@@ -303,13 +297,14 @@ async function driveStaleCreate(census, dir) {
     };
     const client = createAzHttpClient(ENV, { getToken: () => TOKEN, request, sleep: async () => {}, workflowEffectGate: gate });
     const set = { store, entries: [entry], classify: apiClassifier(token), deleteCode: 'configuration-protected-removal-unsupported' };
-    const post = () => answered(client.post(URL_API, JSON.stringify(apiBody())));
+    // The set's own sends go through its view of the client (withManagedCreateSetView), which carries the set on each.
+    const post = (view = (c) => c) => answered(view(client).post(URL_API, JSON.stringify(apiBody())));
     return { sent, raced, set, post };
   }
   const out = {};
   for (const first of [{ statusCode: 503, headers: {}, body: '' }, { statusCode: 429, headers: { 'Retry-After': '0' }, body: '' }]) {
     const h = createHarness(first);
-    const [r, again] = await census.operation(`managed create, ${first.statusCode}`, async () => [await runWithManagedCreateSet(h.set, h.post), await runWithManagedCreateSet(h.set, h.post)]);
+    const [r, again] = await census.operation(`managed create, ${first.statusCode}`, async () => [await withManagedCreateSetView(h.set, h.post), await withManagedCreateSetView(h.set, h.post)]);
     out[first.statusCode] = {
       raced: h.raced, sent: h.sent, value: r.value, localError: r.localError ? r.localError.code : null,
       facts: r.facts.map((f) => [f.kind, f.outcome, f.status]), again: again.localError ? again.localError.code : null,
@@ -376,7 +371,10 @@ async function driveRetriedWrites(census) {
     const events = [];
     const gate = barrier.gateRequest(async (req) => { wire.push(entitiesOf(String(req.body))); return { statusCode: 429, headers: { 'Retry-After': '0' }, body: SERVICE_PROTECTION }; });
     const client = clientOver((req) => gate(req).then((a) => { events.push(a.statusCode); return a; }));
-    const answer = await census.operation('publish under a send permit, service protection 429', () => barrier.withSendPermit({ token: 'own', scope, onDispatch: () => events.push('dispatch') }, () => answered(client.post(`${ENV}/api/data/v9.2/PublishXml`, publishOf(['contact'])))));
+    // The permit rides on the requests of its view, as a run's publish carries it (sendPermitFacets), and ends once the publish settles.
+    const { scopedClient } = require('../../engine/context/request-scope.js');
+    const permit = barrier.sendPermitFacets({ token: 'own', scope, onDispatch: () => events.push('dispatch') });
+    const answer = await census.operation('publish under a send permit, service protection 429', () => answered(scopedClient(client, permit.facets).post(`${ENV}/api/data/v9.2/PublishXml`, publishOf(['contact']))).finally(() => permit.end()));
     out.permit = { answer, wire, events };
   }
   return out;
@@ -389,13 +387,23 @@ async function driveSelfCheck() {
   const proto = hooks.AsyncLocalStorage.prototype;
   const original = { run: proto.run, getStore: proto.getStore, Class: hooks.AsyncLocalStorage };
   const before = new hooks.AsyncLocalStorage();
+  // Node's ES-module view of node:async_hooks, taken before the install, as a module imported early would hold it.
+  const esm = await import('node:async_hooks');
   const a = installAlsCensus();
   const second = codeOf(() => installAlsCensus()) || 'installed twice';
-  // A module loaded under the install has its store seen made (W); a store made before the install and used after it
-  // is not named after where it was used, but `unattributed`.
-  require('../lib/workflow-effect-context.js');
+  // A module of the plugin loaded under the install has its store seen made, named by that module (no gate module makes one
+  // any more, so the drive compiles a stand-in under a path no file has: a new store there is what the census exists to
+  // catch); a store made before the install and used after it is not named after where it was used, but `unattributed`.
+  const Module = require('node:module');
+  const standIn = path.join(__dirname, '..', 'lib', 'census-stand-in.js');
+  const made = new Module(standIn, module);
+  made.filename = standIn;
+  made.paths = Module._nodeModulePaths(path.dirname(standIn));
+  made._compile("'use strict';\nmodule.exports = new (require('node:async_hooks').AsyncLocalStorage)();\n", standIn);
   before.run({}, () => before.getStore());
   const preInstall = Object.keys(a.report().stores);
+  // An ES-module import of node:async_hooks and process.getBuiltinModule reach the census's class as require does.
+  const loads = { esm: esm.AsyncLocalStorage === hooks.AsyncLocalStorage, builtin: process.getBuiltinModule('node:async_hooks').AsyncLocalStorage === hooks.AsyncLocalStorage, censusClass: hooks.AsyncLocalStorage !== original.Class };
   const first = a.uninstall();
   const again = a.uninstall();
   const b = installAlsCensus();
@@ -403,8 +411,9 @@ async function driveSelfCheck() {
   const bActive = activeCensus() === b && proto.run !== original.run;
   b.uninstall();
   return {
-    second, preInstall, first, again, stale, bActive,
-    restored: proto.run === original.run && proto.getStore === original.getStore && hooks.AsyncLocalStorage === original.Class && activeCensus() === null,
+    second, preInstall, first, again, stale, bActive, loads,
+    restored: proto.run === original.run && proto.getStore === original.getStore && hooks.AsyncLocalStorage === original.Class && activeCensus() === null
+      && esm.AsyncLocalStorage === original.Class,
   };
 }
 
@@ -474,7 +483,7 @@ function measured(name) {
   return started[name];
 }
 
-// The reach table of a census report: a row per operation it saw and per operation in `ran`, all seven stores.
+// The reach table of a census report: a row per operation it saw and per operation in `ran`, every store the census names.
 function reachOf(report, ran = []) {
   const table = {};
   for (const op of ran) table[op] = row();
@@ -535,8 +544,13 @@ function defineTests() {
     assert.deepEqual(reachOf(census, Object.keys(COMMAND_LINE_REACH)), COMMAND_LINE_REACH);
   });
 
-  test('every path no drive reaches stays listed as unknown — no evidence, never unreachable — with what would settle it', () => {
-    assert.deepEqual(UNKNOWN.map((u) => u.id), ['page-fence', 'data-stage-standalone', 'theme', 'dashboard-in-flight', 'workflow-resume', 'teardown-managed-debt', 'gated-build-retry', 'two-live-entries', 'late-412-second-process']);
+  test('ambient reach: none for every command, and no path is left unknown, there being no store to reach', () => {
+    assert.deepEqual(STORES, {});
+    for (const table of [OP_DRIVER_REACH, READ_DRIVER_REACH, COMMAND_LINE_REACH, STALE_CREATE_REACH, RETRIED_WRITES_REACH]) {
+      for (const [op, flags] of Object.entries(table)) assert.deepEqual(flags, {}, `${op}: ambient reach: none`);
+    }
+    assert.deepEqual(Object.values(INSTANCES), [{}, {}, {}, {}, {}]);
+    assert.deepEqual(UNKNOWN.map((u) => u.id), []);
     const driven = new Set([OP_DRIVER_REACH, READ_DRIVER_REACH, COMMAND_LINE_REACH, STALE_CREATE_REACH, RETRIED_WRITES_REACH].flatMap(Object.keys));
     for (const entry of UNKNOWN) {
       assert.deepEqual(Object.keys(entry), ['id', 'path', 'stores', 'evidence', 'settle']);
@@ -590,7 +604,8 @@ function defineTests() {
   test('the census installs once per process, uninstalls idempotently, never undoes a later install, and names no store it did not see made', opts, async () => {
     const { result } = await measured('self-check');
     assert.deepEqual(result, {
-      second: 'Error', preInstall: ['W', 'unattributed'], first: true, again: false, stale: false, bActive: true, restored: true,
+      second: 'Error', preInstall: ['other:scripts/lib/census-stand-in.js', 'unattributed'], first: true, again: false, stale: false, bActive: true, restored: true,
+    loads: { esm: true, builtin: true, censusClass: true },
     });
   });
 }

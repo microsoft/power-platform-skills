@@ -6,8 +6,8 @@
 //
 // Why not the gate the test seam's old host hands (scripts/lib/deferred-workflow-gate.js): a gate run's connection takes only a
 // gate that also rechecks at the handoff and reads an effect
-// record (gate-run.js `decisions`), which that stand-in does not; and its unbound screen asks the AsyncLocalStorage context
-// (`currentWorkflowEffect`), which no engine-route request may consult. This gate reads only the request's explicit scope.
+// record (gate-run.js `decisions`), which that stand-in does not; and its unbound screen asks the ambient context
+// (`currentWorkflowEffect`, now always none), which no engine-route request may consult. This gate reads only the request's explicit scope.
 
 const { MISMATCH, workflowEffectOf } = require('../context/workflow-effect-gate.js');
 

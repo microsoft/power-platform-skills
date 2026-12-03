@@ -444,15 +444,42 @@ function replay(mode, client, verb, url, body) {
   return offered(client, mode.trace)[verb](...args);
 }
 
+// The ambient side of every pair, as the ambient gates answered it before they were removed: each gate now takes a run's
+// scope only from the requests it is handed, so the ambient route no longer exists to be driven, and the explicit side is
+// held to what it answered (fixtures/gate-pairs-ambient.json). A side is found by the test file that asked, the scenario's
+// source and the pair's options, and how many such pairs that file asked for before it (a file runs its tests in order).
+// The scenario's source is read with LF line ends, as git stores it: a Windows checkout's CRLF must not move the key.
+// Values JSON cannot hold are tagged: `undefined` as { "$": "u" }; a recorded object never has a "$" key of its own.
+const AMBIENT_FIXTURE = path.join(__dirname, '..', 'fixtures', 'gate-pairs-ambient.json');
+const ambientSides = new Map();
+const ambientAsked = new Map();
+function ambientKey(scenario, options) {
+  const caller = (new Error().stack.split('\n').find((line) => /\.test\.js/.test(line)) || '').match(/([\w.-]+\.test\.js)/);
+  const base = `${caller ? caller[1] : '?'} ${crypto.createHash('sha256').update(`${String(scenario).replace(/\r\n/g, '\n')}\0${JSON.stringify(options)}`).digest('hex').slice(0, 16)}`;
+  const n = ambientAsked.get(base) || 0;
+  ambientAsked.set(base, n + 1);
+  return `${base} #${n}`;
+}
+const decodeAmbient = (v) => (Array.isArray(v) ? v.map(decodeAmbient)
+  : v && typeof v === 'object' ? (v.$ === 'u' && Object.keys(v).length === 1 ? undefined : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, decodeAmbient(x)])))
+    : v);
+function recordedAmbient(scenario, options, fixture = AMBIENT_FIXTURE) {
+  const key = ambientKey(scenario, options);
+  if (!ambientSides.has(fixture)) ambientSides.set(fixture, JSON.parse(fs.readFileSync(fixture, 'utf8')));
+  const sides = ambientSides.get(fixture);
+  if (!Object.prototype.hasOwnProperty.call(sides, key)) throw new Error(`gate pairs: no recorded ambient side for ${key}; a new pair compares its explicit side with its own expectation instead`);
+  return decodeAmbient(sides[key]);
+}
+
 /**
- * Run `scenario(mode)` in both modes (`themeReads`: see ambientMode and explicitMode). Answers { ambient, explicit, lookups }: each side's result with its trace, and what
+ * Run `scenario(mode)` in the explicit mode, and answer it beside the ambient side recorded for it (recordedAmbient).
+ * Answers { ambient, explicit, lookups }: each side's result with its trace, and what
  * the explicit side must never do — every real AsyncLocalStorage call made while it ran (countingProcessStores) and every
  * event its realm recorded (a read of a global it does not have, code from text: each also threw where it was made).
  * `changes` and `scan`: see buildExplicit.
  */
 async function pair(scenario, { marks = 'plain', sdk = 'fake', plant = null, changes = [], scan = true, themeReads = false, managedCreate = false } = {}) {
-  const a = ambientMode({ marks, sdk, themeReads, managedCreate });
-  const ambient = { ...(await scenario(a)), trace: a.trace };
+  const ambient = recordedAmbient(scenario, { marks, sdk, themeReads, managedCreate });
   const e = explicitMode({ marks, sdk, plant, changes, scan, themeReads, managedCreate });
   const from = denied.length;
   const events = e.realm.events.length;
@@ -520,5 +547,5 @@ const settleSdk = (promise) => Promise.resolve(promise).then(() => S.settle(prom
 
 module.exports = {
   TOKEN, sha256Of, settleSdk, ambientMode, explicitMode, explicitSide, explicitClosure, deniedCount: () => denied.length,
-  pair, replay, world, handoffLine, short, gateCode, gateError, NODE_HOST, MC_KIT, sockets, offered, countingProcessStores,
+  pair, replay, world, handoffLine, short, gateCode, gateError, NODE_HOST, MC_KIT, sockets, offered, countingProcessStores, recordedAmbient,
 };

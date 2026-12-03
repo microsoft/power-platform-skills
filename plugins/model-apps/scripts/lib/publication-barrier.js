@@ -89,7 +89,7 @@
 
 const { readXmlElements } = require('../../engine/codec/strict-xml.js');
 const { transferRequestScope } = require('../../engine/context/request-scope.js');
-const { ambient } = require('../host/ambient-context.js');
+const { NO_AMBIENT_SLOT } = require('../../engine/context/run-scope-gates.js');
 const { permitRecord, permitFor, permitFacets } = require('./publication-permits.js');
 const { tableKey, dashboardKey, withheldAnswer, refusedAnswer, permitOwn, permitSentOnceAnswer, permitRefusedAnswer, permitWithheldAnswer, withoutEmptyElements } = require('../../engine/gates/publication-answers.js');
 const { createChangeTally, addLabelled, addScopes, createCutRecord } = require('../../engine/gates/barrier-changes.js');
@@ -99,10 +99,11 @@ const { describeWithheld, describeWithheldApp } = require('../../engine/support/
 // Named by its registered key (withPendingOwner sets it) so a build takes no data from the words module, only its functions.
 const PENDING_OWNER = Symbol.for('model-apps.publication.pending-owner');
 
-// The permit a managed publication runs under (withSendPermit). Module-wide because an async context crosses every
-// barrier, but each permit names its barrier, and a gate honours only its own. It follows the awaits of the publish it wraps
-// (scripts/host/ambient-context.js); a request sent through a run's view is judged by its own permit (lib/publication-permits.js).
-const permits = new ambient.Store();
+// The permit a managed publication runs under rides on the requests its run's view sends (sendPermitFacets,
+// lib/publication-permits.js permitFacets); each permit names its barrier, and a gate honours only its own. Nothing holds a permit
+// beside the requests (engine/context/run-scope-gates.js NO_AMBIENT_SLOT): a request that carries no scope is judged with no
+// permit, as every request of the command line always was, and withSendPermit refuses before its publish runs.
+const permits = NO_AMBIENT_SLOT;
 
 /** A row id as a pinned create names it: lowercased, without braces, or '' (dashboardKey's rule). */
 const guidKey = dashboardKey;
@@ -544,7 +545,7 @@ function barrierOver(everything) {
       gated = true;
       const onward = (req) => {
         // The raw request carries the scope its client call was sent under (engine/transport/http-client.js withRequestScope).
-        const { permit, answer } = permitFor(req, barrier, permits.getStore(), isPublish);
+        const { permit, answer } = permitFor(req, barrier, permits.read(), isPublish);
         if (answer) return Promise.resolve(answer);
         if (permit) return permitted(permit, req, request);
         if (!anyGated()) return request(req);
@@ -569,7 +570,7 @@ function barrierOver(everything) {
     /**
      * The create-pin screen of gateRequest on its own, for a transport the explicit write gates compose
      * (engine/gates/create-run.js): `(req) =>` the 409 answer of a request a pin stops, or null to send it. It is the same
-     * check gateRequest makes first, without the publish permit (which gateRequest reads from the request's scope or the ambient carrier; the explicit
+     * check gateRequest makes first, without the publish permit (which gateRequest reads from the request's scope; the explicit
      * route's dispatch facets hold their own). Asking for it gates the transport (gatesTransport), as gateRequest does. `answerTo`: publication-pin-screen.js's.
      */
     pinScreen() {
@@ -637,6 +638,8 @@ function barrierOver(everything) {
      * sent under it); `onWithheld()` when the request is not
      * sent because the scope is withheld by something else; `onRefused()` once, when a request is refused unsent because its
      * publish targets are not exactly `scope` (the permit is refused for good before it is told). Answers what `fn` answers.
+     * Nothing carries a permit to `fn` but a view (sendPermitFacets): its arguments are checked as before, then it throws
+     * RUN_SCOPE_MISSING before `fn` runs, nothing sent.
      */
     withSendPermit(args = {}, fn) {
       return permits.run(permitRecord(barrier, args, 'withSendPermit', ', onDispatch and the publish to run are', typeof fn === 'function'), fn);

@@ -193,21 +193,21 @@ const MISMATCH = { text: "the app's theme differs from the spec — re-run the b
 const INCOMPLETE = { text: 'unknown (APP_THEME_READ_INCOMPLETE) — unverified, not proven correct', ascii: 'unknown (APP_THEME_READ_INCOMPLETE) \\u2014 unverified, not proven correct' };
 const CASES = {
   match: {
-    theme: SEEDED_THEME, exitCode: 0, stores: ['theme 0/0/15'], carried: 15,
+    theme: SEEDED_THEME, exitCode: 0, stores: [], carried: 15,
     stdout: '{"ok":true,"present":4,"total":4,"missing":[],"errors":[]}\n',
     stderr: `${CHECK_LINES}  ✓ app-theme: app.theme\n\n✓ verify PASS (4/4 present)\n`,
   },
-  mismatch: { theme: OTHER_THEME, exitCode: 1, stores: ['theme 0/0/8'], carried: 8, ...failed(MISMATCH) },
-  'second definitions page fails': { theme: SEEDED_THEME, exitCode: 1, stores: ['theme 0/0/2'], carried: 2, ...failed(INCOMPLETE) },
+  mismatch: { theme: OTHER_THEME, exitCode: 1, stores: [], carried: 8, ...failed(MISMATCH) },
+  'second definitions page fails': { theme: SEEDED_THEME, exitCode: 1, stores: [], carried: 2, ...failed(INCOMPLETE) },
   none: {
     theme: undefined, exitCode: 0, stores: [], carried: 0,
     stdout: '{"ok":true,"present":3,"total":3,"missing":[],"errors":[]}\n',
     stderr: `${CHECK_LINES}\n✓ verify PASS (3/3 present)\n`,
   },
 };
-// The store counts are exact (entered/readValue/readEmpty): the ambient scope is never entered and each theme request reads it
-// once, empty; `carried` counts the theme requests that carried the operation's scope on themselves (every one of them) — so a
-// route that opens an ambient scope again, reads it more or less often, or sends a theme read outside the view shows here.
+// No ambient store is touched (there is none: a theme request is judged by the scope it carries alone); `carried` counts the
+// theme requests that carried the operation's scope on themselves (every one of them) — so a route that sends a theme read
+// outside the view, or more or fewer of them, shows here.
 async function caseEnvironment(name) {
   const env = await themedEnvironment(CASES[name].theme);
   // The setting definitions come in pages of one, and the second page fails (HTTP 400).

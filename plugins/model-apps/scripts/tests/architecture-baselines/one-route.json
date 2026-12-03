@@ -112,7 +112,7 @@
     },
     "scripts/data-fix.js": {
       "mode": "W",
-      "site": "runner.applyApprovedPlan(common)",
+      "site": "runDataFixOnEngine(dataFixInput(verb, flags), sessionOf(verb, flags, env))",
       "reachesWriteRoot": false
     },
     "scripts/dataverse-request.js": {

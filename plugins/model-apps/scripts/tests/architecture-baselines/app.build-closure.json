@@ -71,7 +71,6 @@
     "scripts/verify-model-app.js"
   ],
   "constants": [
-    "scripts/host/ambient-context.js",
     "scripts/host/build-root-leases.js",
     "scripts/host/build-root.js",
     "scripts/host/engine-build-deps.js",
