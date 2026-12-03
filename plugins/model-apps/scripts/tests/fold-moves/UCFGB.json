@@ -19,6 +19,10 @@
     [
       "scripts/lib/configuration-protected-rules.js",
       "engine/features/configuration/configuration-protected.js"
+    ],
+    [
+      "scripts/lib/declared-configuration-io-rules.js",
+      "engine/managed/declared-configuration-io.js"
     ]
   ],
   "splits": {

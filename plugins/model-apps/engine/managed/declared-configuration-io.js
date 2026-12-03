@@ -28,8 +28,8 @@
 //   connectionInventory           the configuration artifacts' connection inventory
 //   pagesStatingBindings          the pages' binding targets (a managed module does not reach into a feature: it is handed in)
 // The contract's GUID rule (declared-reconcile.js) is the engine's own.
-const { normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
-const { takePorts, HELD } = require('../../engine/support/required-ports.js');
+const { normalizeGuid } = require('../contract/declared-reconcile.js');
+const { takePorts, HELD } = require('../support/required-ports.js');
 
 const HOST = Object.freeze({
   readManagedFormFile: null, bindings: HELD, protectedConfiguration: HELD, omission: null, compareVersions: null, isPluginVersion: null,

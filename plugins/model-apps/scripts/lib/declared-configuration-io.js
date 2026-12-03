@@ -19,7 +19,7 @@ const { compareVersions, isPluginVersion } = require('./app-spec.js');
 const { namedByPages } = require('./configuration-build.js');
 const { connectionInventory } = require('./configuration-artifacts.js');
 const { pagesStatingBindings } = require('../../engine/features/pages/page-binding-targets.js');
-const { createDeclaredConfigurationIo } = require('./declared-configuration-io-rules.js');
+const { createDeclaredConfigurationIo } = require('../../engine/managed/declared-configuration-io.js');
 
 const { restoreManagedConfiguration, CONFIGURATION_RESTORE_MIN_VERSION } = createDeclaredConfigurationIo({
   readManagedFormFile: (...args) => readManagedFormFile(...args),
