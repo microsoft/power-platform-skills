@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { sha256 } = require('../../engine/support/hash.js');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/canonical.js');
-const rules = require('./stable-view-refusal-rules.js');
+const rules = require('../../engine/managed/stable-view-refusal.js');
 
 const { PREFIX, SCHEMA_VERSION, MAX_BYTES, HEX64, FIELDS } = rules.COMPANION;
 

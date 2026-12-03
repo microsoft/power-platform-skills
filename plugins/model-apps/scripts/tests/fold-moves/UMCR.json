@@ -19,6 +19,10 @@
     [
       "scripts/lib/creates-port-rules.js",
       "engine/managed/creates-port.js"
+    ],
+    [
+      "scripts/lib/stable-view-refusal-rules.js",
+      "engine/managed/stable-view-refusal.js"
     ]
   ],
   "splits": {

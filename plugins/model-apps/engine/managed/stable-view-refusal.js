@@ -15,11 +15,11 @@
 // It also holds the stable create's advice and resume reader (moved here from creates-stable-build.js, which loads this module lazily).
 // The companion's file is the host's (createStableViewRefusal below: the writer's `stores.refusedViewCreates` port); every rule here only
 // decides what is written, read and said.
-const { sha256 } = require('../../engine/support/hash.js');
-const { normalizeGuid } = require('../../engine/contract/canonical.js');
-const { takePorts } = require('../../engine/support/required-ports.js');
-const { authorizeFlag } = require('../../engine/contract/cli-failure.js');
-const { attemptProvenUnsent } = require('../../engine/managed/binding-facts.js');
+const { sha256 } = require('../support/hash.js');
+const { normalizeGuid } = require('../contract/canonical.js');
+const { takePorts } = require('../support/required-ports.js');
+const { authorizeFlag } = require('../contract/cli-failure.js');
+const { attemptProvenUnsent } = require('./binding-facts.js');
 
 const PREFIX = 'stable-view-refused.';
 const SCHEMA_VERSION = 1;
@@ -145,8 +145,8 @@ function keptRefusedDraft(sdk, heldByKey, kind, id) {
   return held ? rereadKept(sdk, held, kind, id) : null;
 }
 async function rereadKept(sdk, held, kind, id) {
-  const local = await require('../../engine/managed/creates-local.js').readLocalCreateState(sdk, kind, id);
-  if (local.state !== 'pending' || require('../../engine/contract/declared-reconcile.js').intentSha256(local.draft) !== held.draftSha256) {
+  const local = await require('./creates-local.js').readLocalCreateState(sdk, kind, id);
+  if (local.state !== 'pending' || require('../contract/declared-reconcile.js').intentSha256(local.draft) !== held.draftSha256) {
     throw Object.assign(new Error(`${kind} ${id}: the local draft changed since its rate-limited create was checked, so it was not sent; the local copy was kept as it is`), { code: 'create-local-draft-changed' });
   }
   return local.draft;
@@ -210,7 +210,7 @@ function createStableViewRefusal(host) {
       // proved unsent, so the hold is placed again in the same turn as the pending change it is: no publish can pass between the two.
       if (barrier && scope) {
         barrier.release(token);
-        barrier.hold(token, require('../../engine/support/publication-withheld-text.js').withPendingOwner([scope], { family: kind, key }), [normalizeGuid(id)], label);
+        barrier.hold(token, require('../support/publication-withheld-text.js').withPendingOwner([scope], { family: kind, key }), [normalizeGuid(id)], label);
       }
       return { key: label, code: 'view-create-rate-limited', definite: true, message: `${said} Wait before running the build again.` };
     }
@@ -249,8 +249,8 @@ function createStableViewRefusal(host) {
       return null;
     }
     if (!held) return null;
-    const { intentSha256 } = require('../../engine/contract/declared-reconcile.js');
-    const local = await require('../../engine/managed/creates-local.js').readLocalCreateState(sdk, kind, held.viewId);
+    const { intentSha256 } = require('../contract/declared-reconcile.js');
+    const local = await require('./creates-local.js').readLocalCreateState(sdk, kind, held.viewId);
     const draft = local.state === 'pending' && intentSha256(local.draft) === held.draftSha256;
     const body = draft ? await ports().expectedCreateBody(sdk, { kind, collection: fam.collection, idField: fam.idField, load: 'create' }, held.viewId, local.draft) : null;
     if (!body || intentSha256(body) !== held.bodySha256) {
