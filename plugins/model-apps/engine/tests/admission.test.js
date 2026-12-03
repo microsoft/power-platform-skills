@@ -874,7 +874,7 @@ const READ_INPUTS = {
 
 test('a hosted engine that does not bind the legacy delegates is not offered an operation that needs them, and refuses it before any port', async () => {
   const hosted = createEngine(untouchable(), { profile: 'hosting', capabilities: ['files', 'environment'], services: SERVICES });
-  assert.deepEqual(ids(hosted), ['spec.validate', 'spec.lint', 'spec.render', 'app.verify', 'solution.provision', 'app.list', ...HOSTED_READS, 'solution.addPage'], 'only what this host can run is offered: verification, provisioning a solution, listing apps, the read operations over the environment port and adding a page to a solution need no delegate');
+  assert.deepEqual(ids(hosted), ['spec.validate', 'spec.lint', 'spec.render', 'app.verify', 'solution.provision', 'app.list', ...HOSTED_READS, 'solution.addPage', 'dataverse.request'], 'only what this host can run is offered: verification, provisioning a solution, listing apps, the read operations over the environment port, adding a page to a solution and the general Web API request need no delegate');
   // The read operations need the environment port and nothing else: a host that does not declare it is not offered them, and each is
   // refused naming that port before any port is read (`untouchable` throws on the first read). connector.describe and connection.list
   // start no process of their own: the command line's pac fallback is ITS binding of their environment methods, so a host reaches pac

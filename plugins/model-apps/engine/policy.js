@@ -161,11 +161,16 @@ function gate({ op, input, profile, rollout, capabilities, variants, perCall = {
       }),
     };
   }
+  return capabilityRefusal(op, input, capabilities) ? { error: capabilityRefusal(op, input, capabilities) } : { notices: decision.notices };
+}
+
+/** The first capability an admitted input needs that the host did not declare, as its refusal, or null. */
+function capabilityRefusal(op, input, capabilities) {
   // The legacy delegates come last, so a host that lacks a capability is told about that one first, as it always was.
   for (const capability of [...requiredCapabilities(op, input), ...(op.legacy ? [LEGACY] : [])]) {
-    if (!capabilities.includes(capability)) return { error: capabilityUnavailable(op, capability, 'which this host did not supply') };
+    if (!capabilities.includes(capability)) return capabilityUnavailable(op, capability, 'which this host did not supply');
   }
-  return { notices: decision.notices };
+  return null;
 }
 
 // The name a host uses to say it binds the legacy delegates (`ports.legacy`: the function in scripts/ that app.plan still hands its
@@ -181,12 +186,17 @@ const alwaysNeeded = (op) => (op.legacy ? [...op.capabilities, LEGACY] : op.capa
 /**
  * What a host declared, from the names it gave: `capabilities`, those of the known list, in that list's order (what describe() shows),
  * and `declared`, the same with the legacy delegates when the host has them. The command line's own scripts are the delegates, so
- * `local` always has them and its list is not searched for the name; any other host has them only by saying so.
+ * `local` always has them and its list is not searched for the name; any other host has them only by saying so. A host that hands
+ * the one capability object (index.js) says so by handing them, under every profile (`byPresence`): describe() and run() then agree.
  */
-function declare(profile, named, known) {
+function declare(profile, named, known, byPresence = false) {
   const capabilities = Object.freeze(known.filter((name) => named.includes(name)));
-  return { capabilities, declared: profile.name === 'local' || named.includes(LEGACY) ? Object.freeze([...capabilities, LEGACY]) : capabilities };
+  const legacy = (profile.name === 'local' && !byPresence) || named.includes(LEGACY);
+  return { capabilities, declared: legacy ? Object.freeze([...capabilities, LEGACY]) : capabilities };
 }
+
+// The option key, private to the engine, through which index.js says its names come from the members present (declare above).
+const BY_PRESENCE = Symbol('capabilities by presence');
 
 /** The capabilities an admitted input needs: the operation's own, and each input-dependent one whose condition holds. */
 function requiredCapabilities(op, input) {
@@ -213,4 +223,4 @@ function notCallable(id, profile, callable) {
   return engineError(CODES.OPERATION_NOT_CALLABLE, notCallableMessage(/** @type {string} */ (id), callable), { details });
 }
 
-module.exports = { CELLS, RULE_CELLS, SECTIONS, assertProfileComplete, gate, requiredCapabilities, capabilityUnavailable, LEGACY, alwaysNeeded, declare, policyOnlyListing, notCallable };
+module.exports = { CELLS, RULE_CELLS, SECTIONS, assertProfileComplete, gate, capabilityRefusal, requiredCapabilities, capabilityUnavailable, LEGACY, BY_PRESENCE, alwaysNeeded, declare, policyOnlyListing, notCallable };

@@ -29,7 +29,7 @@
 // `copy`, which knows the frozen values that snapshot made (clone.js MADE HERE) and so copies them without the brand probes; the
 // set it keeps is the snapshot's, made with it and dropped with it, so nothing one run admits is known to another.
 
-const { clonePlain } = require('./support/clone.js');
+const { clonePlain, isObjectPrototype } = require('./support/clone.js');
 const { LocalInputs } = require('./support/local-inputs.js');
 
 // WeakSet's own methods, captured at load and called on the host's set by brand, so a set whose methods were replaced runs no code.
@@ -171,4 +171,25 @@ function handOver(admitted) {
   return input;
 }
 
-module.exports = { snapshot, copy, copyWithoutSnapshot, readOwnedInputs, takeOwned, runFacts, handOver };
+// The request around the input: a plain object (in any realm) whose own properties are all data properties; its `input` value, or
+// the refusal code and where. Only the request's own keys are looked at here — the input's values are the snapshot's to copy.
+// It is classified from what reading it cannot run: not a list, a prototype that is null or some realm's Object.prototype (by
+// identity, support/clone.js isObjectPrototype), and own properties read as descriptors. Object.prototype.toString is not used: it
+// reads Symbol.toStringTag, own or inherited, through any getter there, so a request could run code before it was refused.
+function requestShell(request) {
+  try {
+    const proto = Object.getPrototypeOf(request);
+    if (Array.isArray(request) || (proto !== null && !isObjectPrototype(proto))) return { refusal: 'not-plain-data', path: [] };
+    for (const key of Reflect.ownKeys(request)) {
+      const descriptor = Object.getOwnPropertyDescriptor(request, key);
+      if (!('value' in descriptor)) return { refusal: 'not-plain-data', path: typeof key === 'string' ? [key] : [] };
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(request, 'input');
+    return { input: descriptor ? descriptor.value : undefined };
+  } catch {
+    // A Proxy's trap that throws: the request is not plain data.
+    return { refusal: 'not-plain-data', path: [] };
+  }
+}
+
+module.exports = { snapshot, copy, copyWithoutSnapshot, readOwnedInputs, takeOwned, runFacts, handOver, requestShell };

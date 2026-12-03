@@ -17,7 +17,10 @@
 //
 // What crosses in from the host is host-made on purpose: the memory ports, the fake service, the command rows' client, the plain
 // configuration lease and the Node host halves that have no memory supplier yet (the publication barrier, the configuration and
-// view-recovery defaults, the stable creates, the dashboard settlement, the page backend). The realm's guarantee is that the engine's
+// view-recovery defaults, the stable creates, the dashboard settlement, the page backend). The page backend's own logic
+// (engine/features/app/genpage-backend.js) runs in a bare realm in genpage-backend-bare-v8.test.js; what it is handed — the vendored
+// SDK and its compiler, the HTTP client, the workspace folder and the committed provenance files — is still Node's, so it is handed here
+// as the Node host makes it. The realm's guarantee is that the engine's
 // own code reaches no Node global: the mutant case plants a `process` read in one writer phase and the comparison must then fail.
 // No path of the real disk but this file's own temp folder is named: the Node configuration guard reads the workspace folder it is
 // handed.
