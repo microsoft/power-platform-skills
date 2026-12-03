@@ -27,6 +27,9 @@ const recorded = () => fs.readdirSync(ROOT).filter((f) => f.endsWith('.jsonl')).
 const sha256 = (text) => require('crypto').createHash('sha256').update(text, 'utf8').digest('hex');
 const stdoutOf = (name) => JSON.parse(read(name).events.filter((e) => e.ev === 'stdout').map((e) => e.text).join(''));
 const stderrOf = (name) => read(name).events.filter((e) => e.ev === 'stderr').map((e) => e.text).join('');
+// The dry runs whose spec is refused (a spec that fails validation, a spec file that starts with a byte order mark): they end 1,
+// and the second prints nothing on stdout.
+const REFUSED = ['plan-refused-spec', 'plan-spec-bom'];
 
 test('every plan scenario has a recording, each one well-formed, within its size, and stating its scope', { skip }, () => {
   kit.assertRecordingsWellFormed('plan', { offerless: OFFERLESS });
@@ -57,7 +60,8 @@ test('--check passes for a plan recording in a copy of the plugin with no git an
 // A word added to the dry run's summary line is a difference.
 test('--check fails a plan recording when the dry run\'s summary line changes', { skip }, (t) => {
   const { root, copy, runnerPath } = kit.copyPlugin(t);
-  const entry = path.join(copy, 'scripts', 'build-model-app.js');
+  // The dry run's console lines are the engine's (engine/build/build-console.js); the command line prints what they return.
+  const entry = path.join(copy, 'engine', 'build', 'build-console.js');
   const text = fs.readFileSync(entry, 'utf8');
   const line = '(${r.planItems.length} steps). ${closing}`';
   assert.ok(text.includes(line), 'the dry run\'s summary line is where the plant expects it');
@@ -92,7 +96,8 @@ test('a dry run leaves the app folder as it found it and no temporary folder beh
     assert.deepStrictEqual([...after.keys()].sort(), [...before.keys()].sort(), `${name}: the files in the run folder`);
     for (const [file, digest] of after) assert.strictEqual(digest, before.get(file), `${name}: ${file} changed`);
     for (const ev of ['temp-left', 'home-left']) assert.deepStrictEqual(events.find((e) => e.ev === ev).entries, [], `${name}: ${ev}`);
-    assert.deepStrictEqual(events.find((e) => e.ev === 'end'), { ev: 'end', status: 0 }, `${name}: a dry run ends 0, whatever it could read`);
+    const status = REFUSED.includes(name) ? 1 : 0;
+    assert.deepStrictEqual(events.find((e) => e.ev === 'end'), { ev: 'end', status }, `${name}: a dry run ends ${status}, whatever it could read`);
   }
 });
 
@@ -112,7 +117,7 @@ test('a push preview attempts no write and previews the edit the apply would sen
     const unevaluated = out.notEvaluated.map((n) => n.key);
     for (const key of ['form:contoso_project:Project', 'app::5']) assert.ok(unevaluated.includes(key), `${name}: ${key} is listed as not evaluated`);
   }
-  for (const name of recorded().filter((n) => !n.startsWith('preview-'))) {
+  for (const name of recorded().filter((n) => !n.startsWith('preview-') && n !== 'plan-spec-bom')) {
     assert.strictEqual(stdoutOf(name).pushPreview, undefined, `${name}: no preview unless asked`);
   }
 });

@@ -32,10 +32,11 @@ const TEARDOWN = 'scripts/teardown-model-app.js';
 const at = (recorded, entry, min = 1) => ({ recorded, entry, min });
 const OPERATIONS = Object.freeze({
   'app.plan': {
-    recorded: ['app.plan'], entries: [BUILD], minRuns: 3,
+    recorded: ['app.plan'], entries: [BUILD], minRuns: 1,
     steps: [
       { label: 'dry run before the first build', expect: [at('app.plan', `${BUILD}#buildModelApp`)] },
-      { label: 'engine app.plan (runBuildCommand)', expect: [at('app.plan', 'scope'), at('app.plan', `${BUILD}#runBuildCommand`), at('app.plan', `${BUILD}#buildModelApp`)] },
+      // The engine's app.plan runs natively: it enters no entry of the command, only its own scope.
+      { label: 'engine app.plan (the build\'s files port)', expect: [at('app.plan', 'scope')] },
     ],
   },
   'app.build': {

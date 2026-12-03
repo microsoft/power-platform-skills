@@ -27,32 +27,34 @@ const vm = require('node:vm');
 const path = require('node:path');
 const { measure } = require('./helpers/memory-budget.js');
 const { createNodeEngine } = require('../host/engine-node-host.js');
+const { planFiles, planSpec } = require('../../engine/tests/helpers/plan-files.js');
 // Loaded here, at the top of the file, so its removal of the temp folders is a hook of the file's root test: loaded first inside one of
 // the concurrent cases below, it would be that case's hook and remove the other cases' certificates the moment that case ended.
 require('./helpers/temp-dirs.js');
 
 // The plan rows (a dry, live or sample-data plan of a large spec): what the engine admitted must not stay live beside the copy its
-// plan delegate is handed. Measured in this process, against the size of one copy of the same spec measured here: the live heap
-// after a full collection, inside the delegate once the engine's call has returned. The branch before the engine's frames let go of
+// plan's build is handed (the plan runs in the engine; its build's phases are this test's, engine/tests/helpers/plan-files.js).
+// Measured in this process, against the size of one copy of the same spec measured here: the live heap after a full collection,
+// inside the build once the engine's call has returned. The branch before the engine's frames let go of
 // the admitted snapshot held two copies there (2.04x one, on Node 20, 22 and 26); now only the delegate's own is (1.20-1.21x: a
 // copy the engine builds is a little larger than the spec as written). The limit, 1.6x, is a third over the one and a fifth under
 // the other. Run first and alone, so no concurrent case's traffic is in the heap it reads.
-test('a plan: once its delegate runs, the engine holds no copy of the spec beside the delegate\'s own', async () => {
+test('a plan: once its build runs, the engine holds no copy of the spec beside the build\'s own', async () => {
   v8.setFlagsFromString('--expose-gc');
   const gc = vm.runInNewContext('gc');
   const rows = 300000;
-  const spec = () => ({ appName: 'Memory', probe: Array.from({ length: rows }, (_, i) => ({ i, name: `row ${i}` })) });
+  const spec = () => ({ ...planSpec(), probe: Array.from({ length: rows }, (_, i) => ({ i, name: `row ${i}` })) });
   const live = () => { gc(); gc(); return process.memoryUsage().heapUsed; };
   let seen = null;
-  const engine = createNodeEngine({ env: {}, legacy: { planBuild: async (args) => {
+  const engine = createNodeEngine({ env: {}, files: planFiles({ build: async (args) => {
     await new Promise((resolve) => setImmediate(resolve));
     seen = { heap: live(), rows: args.spec.probe.length };
-    args.spec.probe.push('written'); // the delegate's own: it may write it
-    return { ok: true, payload: {} };
-  } } });
+    args.spec.probe.push('written'); // the build's own: it may write it
+    return { ok: true };
+  } }) });
   const request = (given) => ({ op: 'app.plan', input: { spec: given, env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: {} } });
   // A first run loads the operation's modules, so what the measured run reads is its spec alone.
-  const first = await engine.run(request({ appName: 'Memory', probe: [] }));
+  const first = await engine.run(request({ ...planSpec(), probe: [] }));
   assert.equal(first.ok, true, JSON.stringify(first.error));
   let one = spec();
   const empty = (one = null, live());
@@ -64,7 +66,7 @@ test('a plan: once its delegate runs, the engine holds no copy of the spec besid
   assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
   assert.equal(seen.rows, rows);
   const ratio = (seen.heap - before) / copy;
-  assert.ok(ratio < 1.6, `live while the delegate plans: ${ratio.toFixed(2)}x one copy of the spec (${(copy / 1048576).toFixed(1)} MiB)`);
+  assert.ok(ratio < 1.6, `live while the build plans: ${ratio.toFixed(2)}x one copy of the spec (${(copy / 1048576).toFixed(1)} MiB)`);
 });
 
 // The lint of a large spec: the spec the command line parsed must not stay live beside the engine's copy while the operation runs. The

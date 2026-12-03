@@ -62,6 +62,21 @@ const UNREACHABLE = [1, 2, 3, 4].flatMap((call) => [1, 2, 3, 4, 5, 6].map((attem
 const EXPIRED = [{ op: FIRST_READ, answer: org.odataError(401, '0x80040220', 'the token has expired') }];
 const THROTTLED = [{ op: FIRST_READ, answer: org.odataError(429, '0x80072322', 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.', { 'retry-after': '1' }) }];
 
+// A large app: the representative app's table with 200 views and 200 main forms on it.
+const large = () => {
+  const s = specs.appSpec();
+  const view = s.views[0], form = s.forms[0];
+  return { ...s, views: Array.from({ length: 200 }, (_, i) => ({ ...view, name: `${view.name} ${i + 1}` })), forms: Array.from({ length: 200 }, (_, i) => ({ ...form, name: `${form.name} ${i + 1}` })) };
+};
+// The representative app with its view on a table the spec does not declare.
+const unknownTable = () => { const s = specs.appSpec(); s.views[0].entity = 'contoso_nothere'; return s; };
+// The representative app's spec file, rewritten as `shape` makes its text (a byte order mark, CRLF line ends).
+const rawSpec = (shape) => async (context) => {
+  await org.setupSpec(specs.appSpec())(context);
+  const file = path.join(context.runDir, 'app', 'app-spec.json');
+  fs.writeFileSync(file, shape(fs.readFileSync(file, 'utf8')));
+};
+
 const plan = (summary, extra) => ({ summary, argv: PLAN, cwd: '<run>/app', answer: org.answerWith({}), facts: [{ kind: 'end', status: 0 }], ...extra });
 
 // A preview reads each written component's solution layers (msdyn_componentlayers), which the in-memory organisation does not
@@ -140,6 +155,34 @@ const scenarios = {
     setup: org.setupSpec(specs.appSpec()),
     answer: org.answerWith({ inject: THROTTLED }),
     facts: [{ kind: 'end', status: 0 }],
+  }),
+  'plan-large': plan('a cold dry run of a large app: 200 views and 200 main forms on one table', {
+    setup: org.setupSpec(large()),
+  }),
+  'plan-large-offline': plan('a dry run with --no-live-plan of a large app (200 views and 200 main forms): the plan from the spec alone', {
+    argv: [...PLAN, '--no-live-plan'],
+    setup: org.setupSpec(large()),
+  }),
+  'plan-pageless-offline': plan('a cold dry run with --no-live-plan of an app with no page', {
+    argv: [...PLAN, '--no-live-plan'],
+    setup: org.setupSpec(specs.appSpec()),
+  }),
+  'plan-changed-only-offline': plan('a --changed-only dry run with --no-live-plan over an app folder no apply has used', {
+    argv: [...PLAN, '--changed-only', '--no-live-plan'],
+    setup: org.setupSpec(specs.appSpec()),
+  }),
+  'plan-refused-spec': plan('a dry run of a spec the build refuses (a view on a table the spec does not declare): the findings, nothing sent', {
+    setup: org.setupSpec(unknownTable()),
+    facts: [{ kind: 'end', status: 1 }],
+  }),
+  'plan-spec-bom': plan('a dry run with --no-live-plan of a spec file that starts with a byte order mark', {
+    argv: [...PLAN, '--no-live-plan'],
+    setup: rawSpec((text) => `\uFEFF${text}`),
+    facts: [{ kind: 'end', status: 1 }],
+  }),
+  'plan-spec-crlf': plan('a dry run with --no-live-plan of a spec file written with CRLF line ends', {
+    argv: [...PLAN, '--no-live-plan'],
+    setup: rawSpec((text) => text.replace(/\n/g, '\r\n')),
   }),
 };
 

@@ -15,6 +15,7 @@ const vm = require('node:vm');
 const PLUGIN = path.resolve(__dirname, '..', '..');
 const { createNodeEngine } = require('../host/engine-node-host.js');
 const { legacyTokenGetter } = require('../host/node/engine-node-tokens.js');
+const { planFiles } = require('../../engine/tests/helpers/plan-files.js');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { memoryVerifyEnvironment } = require('../../engine/tests/helpers/verify-environment.js');
 const { CASES_SOURCE, describeValue } = require('./helpers/admission-cases.js');
@@ -27,7 +28,9 @@ const foreign = (text) => vm.runInNewContext(text);
 
 function recordingEngine() {
   const seen = [];
-  const engine = createNodeEngine({ env: {}, legacy: { planBuild: async (args) => { seen.push(args); return { ok: true, payload: {} }; } } });
+  // The plan runs in the engine over a files port whose build records what its phases were handed (engine/tests/helpers/plan-files.js):
+  // the engine's copy of the spec and the options the plan ran them with.
+  const engine = createNodeEngine({ env: {}, files: planFiles({ build: (command) => { seen.push(command); return { ok: true }; } }) });
   return { engine, seen };
 }
 
@@ -233,7 +236,9 @@ test('the Node host: a plan option takes the collection it stands for, or a list
     actual[`environmentVariables given ${label}`] = await outcome(engine, seen,
       plan(sample(), { configurationBindings: { environmentVariables: make(), connectionReferences: new Map(), errors: [] } }), (args) => args.opts.configurationBindings);
   }
-  actual['an option left undefined'] = await outcome(engine, seen, plan(sample(), { sampleData: undefined, livePlan: false }), (args) => args.opts);
+  // The phases are handed every option by name (engine/build/plan-body.js); what was set is what arrives defined.
+  const defined = (opts) => Object.fromEntries(['sampleData', 'livePlan', 'apply'].filter((k) => opts[k] !== undefined).map((k) => [k, opts[k]]));
+  actual['an option left undefined'] = await outcome(engine, seen, plan(sample(), { sampleData: undefined, livePlan: false }), (args) => defined(args.opts));
   compare(actual, EXPECTED_POSITIONS, 'EXPECTED_POSITIONS');
 });
 
@@ -297,8 +302,11 @@ const STARTS = Object.freeze([
     }) },
   { op: 'spec.render', input: (spec) => ({ spec, view: 'doc', envUrl: ENV }), port: 'environment', method: 'readAppAccess',
     seen: (env, spec, options) => [spec, options.tokens] },
-  { op: 'app.plan', input: (spec) => ({ spec, env: ENV, workspaceDir: 'w', options: {} }), port: 'legacy', method: 'planBuild',
-    seen: (args, options) => [args.spec, options.tokens] },
+  // A plan starts the build's host at once and makes it after it awaited the workspace's own checks (engine/build/plan-run.js), so
+  // once the calls have returned: what the host is made with is still the spec and the identity of the call.
+  { op: 'app.plan', input: (spec) => ({ spec, env: ENV, workspaceDir: 'w', options: {} }), port: 'files', method: 'openPlanHost',
+    wrap: (method) => (env, options) => ({ make: (request) => method(request, options) }),
+    seen: (request, options) => [request.spec, options.tokens], reached: 'after the calls' },
 ]);
 
 test('every operation starts within the call: its input, identity and ports are bound before run() returns, whatever else the options carry', async () => {
@@ -320,7 +328,7 @@ test('every operation starts within the call: its input, identity and ports are 
       if (spec ? spec.probe.mode === 'throw' : String(token).includes('caller-A')) throw new Error(`immediate port, ${host.phase}`);
       return start.synchronous ? [] : Promise.reject(new Error(`rejected port, ${host.phase}`));
     };
-    const options = { env: {}, defaults: true, tokens, startAfterCall: true, [start.port]: start.members ? start.members(method, host) : { [start.method]: method } };
+    const options = { env: {}, defaults: true, tokens, startAfterCall: true, [start.port]: start.members ? start.members(method, host) : { [start.method]: start.wrap ? start.wrap(method) : method } };
     Object.defineProperty(options, 'startAfterLater', { enumerable: true, get() { throw new Error('an option this host does not name was read'); } });
     const engine = createNodeEngine(options);
     const specs = ['A', 'B'].map((caller) => {
@@ -340,10 +348,11 @@ test('every operation starts within the call: its input, identity and ports are 
     host.phase = 'after the calls';
     const envelopes = await Promise.all(runs);
     const credentialed = start.op !== 'spec.lint';
+    const reached = start.reached || 'during the call';
     const token = (caller) => (credentialed ? `synthetic.caller-${caller}.not-a-credential` : null);
-    assert.deepStrictEqual(seen, ['A', 'B'].map((caller) => (start.members ? `${start.op} ${token(caller)} during the call` : `${start.op} ${caller} 1 ${token(caller)} during the call`)), start.op);
+    assert.deepStrictEqual(seen, ['A', 'B'].map((caller) => (start.members ? `${start.op} ${token(caller)} ${reached}` : `${start.op} ${caller} 1 ${token(caller)} ${reached}`)), start.op);
     assert.deepStrictEqual(envelopes.map((envelope) => envelope.ok ? 'ok' : envelope.error.message),
-      ['immediate port, during the call', start.synchronous ? 'ok' : 'rejected port, during the call'], start.op);
+      [`immediate port, ${reached}`, start.synchronous ? 'ok' : `rejected port, ${reached}`], start.op);
   }
 });
 

@@ -67,12 +67,15 @@ test('each spec operation reads the spec it is handed and changes nothing in it,
     assert.equal(v.unchanged, true, `${v.name}: the mutable copy is as it was`);
     assert.equal(v.answerFrozen, false, `${v.name}: no object in an answer is frozen`);
     // A port that writes is handed a copy of its own; only the host's named read-only methods are handed the snapshot itself (a
-    // legacy spec's, the migration's new object). No call sees what another wrote.
-    for (const [port, frozen, clean] of v.handed) {
-      const shared = v.trusted && (port === 'files.appSourceFileErrors' || port === 'environment.verifySpec') && !v.name.startsWith('legacy');
+    // legacy spec's, the migration's new object). No call sees what another wrote — save app.plan's: the plan is one conversation
+    // with the host's build (engine/contract/app-plan-ports.js) over the one copy the operation made of the spec, as the build's
+    // delegate was handed it whole, so its members share that copy, and only the first is handed it unwritten.
+    v.handed.forEach(([port, frozen, clean], index) => {
+      const plan = v.op === 'app.plan';
+      const shared = !plan && v.trusted && (port === 'files.appSourceFileErrors' || port === 'environment.verifySpec') && !v.name.startsWith('legacy');
       assert.equal(frozen, shared, `${v.name}: ${port} was handed ${shared ? 'the deeply frozen snapshot' : 'a copy of its own'}`);
-      assert.equal(clean, true, `${v.name}: ${port} saw no earlier call's write`);
-    }
+      if (!plan || index === 0) assert.equal(clean, true, `${v.name}: ${port} saw no earlier call's write`);
+    });
     if (v.engine !== null) {
       assert.ok(JSON.parse(v.engine).ok !== undefined, v.name);
       assert.ok(!/"threw"|Cannot assign|read.only/.test(v.engine), `${v.name}: ${v.engine.slice(0, 300)}`);
@@ -81,7 +84,7 @@ test('each spec operation reads the spec it is handed and changes nothing in it,
   }
   // Every port that takes a spec was reached somewhere, frozen; and the engine answered every family that is not native.
   const reached = new Set(vectors.flatMap((v) => v.handed.map(([port]) => port)));
-  assert.deepEqual([...reached].sort(), ['environment.readAppAccess', 'environment.verifySpec', 'files.appSourceFileErrors', 'legacy.planBuild']);
+  assert.deepEqual([...reached].sort(), ['environment.readAppAccess', 'environment.verifySpec', 'files.appSourceFileErrors', 'files.openPlanHost', 'files.runBuild']);
   assert.ok(vectors.some((v) => v.handed.some(([, frozen]) => frozen)), 'a named read-only port was handed the snapshot itself');
   assert.ok(vectors.filter((v) => v.op === 'app.teardown.plan').some((v) => JSON.parse(v.frozen).answer.lines), 'a teardown preview was drawn');
   assert.ok(vectors.filter((v) => v.op === 'spec.render').some((v) => /"text"/.test(v.frozen)), 'a view was drawn');

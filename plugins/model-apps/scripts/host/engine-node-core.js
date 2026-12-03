@@ -315,10 +315,10 @@ function composeNodeEngine(options, fill, stockEnvironment) {
   const filled = defaults && fill ? fill : null;
   const env = hostEnv(options);
   const supplied = options.capabilities || Object.keys(NODE_CAPABILITIES);
-  const ports = { legacy: { ...(filled ? filled.legacy() : {}), ...legacy } };
+  const ports = { legacy: { ...(filled && filled.legacy ? filled.legacy() : {}), ...legacy } };
   for (const name of supplied) if (Object.prototype.hasOwnProperty.call(NODE_CAPABILITIES, name)) ports[name] = NODE_CAPABILITIES[name];
   if (ports.environment) ports.environment = { ...ports.environment, ...stockEnvironment, ...(filled ? filled.environment() : {}), ...environment };
-  if (ports.files) ports.files = { ...ports.files, ...files };
+  if (ports.files) ports.files = { ...ports.files, ...(filled && filled.files ? filled.files() : {}), ...files };
   if (ports.journal) ports.journal = { ...ports.journal, ...journal };
   // The dispatcher's engine reads each token once per identity and environment for the whole batch, and scrubs each run's own tokens
   // from that run's envelope (engine/tokens.js, engine/redaction.js). A CLI shim is given neither: it is a process per step, and keeps

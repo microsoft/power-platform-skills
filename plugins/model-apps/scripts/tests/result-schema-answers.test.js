@@ -32,6 +32,7 @@ const { verifySpec } = require('../lib/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
 const { memoryVerifyEnvironment } = require('../../engine/tests/helpers/verify-environment.js');
 const { membershipSpec } = require('./helpers/app-membership-sdk.js');
+const { planFiles } = require('../../engine/tests/helpers/plan-files.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { securedApp, recordDownload, hostAnswering, runInNode } = require('./helpers/app-read-replay.js');
 const { recordPlan, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
@@ -92,14 +93,14 @@ const BRANCHES = [
     op: 'app.plan',
     label: 'a live dry run whose reads fail',
     input: { spec: membershipSpec(), env: ENV, workspaceDir: 'w', options: {} },
-    ports: () => ({ legacy: { planBuild: async ({ spec }) => ({ ok: true, payload: await dryRun(spec) }) }, files: {}, environment: {} }),
+    ports: () => ({ files: planFiles({ build: ({ spec }) => dryRun(spec) }), environment: {} }),
     shows: (r) => r.payload.livePlan === true && r.payload.planItems.some((p) => p.state === 'unknown'),
   },
   {
     op: 'app.plan',
     label: 'an offline dry run',
     input: { spec: membershipSpec(), env: ENV, workspaceDir: 'w', options: { livePlan: false } },
-    ports: () => ({ legacy: { planBuild: async ({ spec, opts }) => ({ ok: true, payload: await dryRun(spec, { livePlan: opts.livePlan }) }) }, files: {} }),
+    ports: () => ({ files: planFiles({ build: ({ spec, opts }) => dryRun(spec, { livePlan: opts.livePlan }) }) }),
     shows: (r) => r.payload.livePlan === false,
   },
   {
@@ -109,13 +110,9 @@ const BRANCHES = [
     label: 'a dry run with the real, empty push preview',
     input: { spec: membershipSpec(), env: ENV, workspaceDir: 'w', options: { previewPush: true } },
     ports: () => ({
-      legacy: {
-        planBuild: async ({ spec }) => ({
-          ok: true,
-          payload: { ...await dryRun(spec), pushPreview: await runPushPreview({ env: ENV, httpClient: refusingClient, items: [], deps: inertMakerSdk }) },
-        }),
-      },
-      files: {},
+      files: planFiles({
+        build: async ({ spec }) => ({ ...await dryRun(spec), pushPreview: await runPushPreview({ env: ENV, httpClient: refusingClient, items: [], deps: inertMakerSdk }) }),
+      }),
       environment: {},
     }),
     shows: (r) => r.payload.pushPreview.disclaimer === DISCLAIMER && r.payload.pushPreview.ok === true,
@@ -483,7 +480,7 @@ test("the final raw answer of every operation, on each of its producers' branche
 test("a hosted plan keeps the push preview's fixed disclaimer, the producer's own words", async () => {
   const branch = BRANCHES.find((b) => b.label === 'a dry run with the real, empty push preview');
   for (const profile of ['local', 'hosting']) {
-    const safe = await createEngine(branch.ports(), { profile, capabilities: [...CAPABILITIES, 'legacy'] }).run({ op: branch.op, input: branch.input });
+    const safe = await createEngine(branch.ports(), { profile, capabilities: [...CAPABILITIES], services }).run({ op: branch.op, input: branch.input });
     assert.equal(safe.ok, true, `${profile}: ${JSON.stringify(safe.error)}`);
     assert.equal(safe.result.payload.pushPreview.disclaimer, DISCLAIMER, profile);
   }
