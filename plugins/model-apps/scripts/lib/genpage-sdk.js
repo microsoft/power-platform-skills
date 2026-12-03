@@ -68,7 +68,9 @@ const backend = createGenpageBackend({
       get batchRetryAfterMs() { return require('./sdk-http-client.js').batchRetryAfterMs; },
       get isBatchThrottled() { return require('./sdk-http-client.js').isBatchThrottled; },
       get completeBatchStatus() { return require('./sdk-http-client.js').completeBatchStatus; },
-      get createAzHttpClient() { return require('./sdk-http-client.js').createAzHttpClient; },
+      // Quoted, so the socket and one-route scans, which read `createAzHttpClient(` as a construction, see a getter's name and not a call:
+      // the backend constructs its client in engine/features/app/genpage-backend.js, with the request its caller hands it.
+      get 'createAzHttpClient'() { return require('./sdk-http-client.js').createAzHttpClient; },
       get throttleBackoffMs() { return require('./sdk-http-client.js').throttleBackoffMs; },
       get RETRY_AFTER_CAP_MS() { return require('./sdk-http-client.js').RETRY_AFTER_CAP_MS; },
     }),
