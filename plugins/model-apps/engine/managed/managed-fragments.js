@@ -38,8 +38,8 @@
  *     stages the page tree and writes it, the spec and the baseline only after this), so a failure here leaves every output that
  *     was there as it was.
  */
-// I/O is the host's, through ports (createManagedFragments): the folder check and the path math (`files.safeDir`, `files.resolve`,
-// `files.join`), the exclusive create (`files.createNew`, whose Node half is scripts/lib/exclusive-file.js), the time a name
+// I/O is the host's, through ports (createManagedFragments): the folder check and the path math (`files.safeDir`,
+// `files.joinResolved`, `files.join`), the exclusive create (`files.createNew`, whose Node half is scripts/lib/exclusive-file.js), the time a name
 // is stamped with (`clock.now`) and its random part (`entropy.bytes`). What is decided — the text, the name, the attempts, every
 // refusal and its words — is here, so it runs the same with no Node built-in.
 const { takePorts } = require('../support/required-ports.js');
@@ -52,7 +52,7 @@ const WORKSPACE_DIR = '.maker-workspace';
 // first between two downloads in the same second, or a maker made a file of that very name.
 const MAX_ATTEMPTS = 8;
 const NOTE = 'Managed items the download proved but left out of app-spec.json for what it could not bring. Add each "paste" entry to the same array in app-spec.json, together with what its "needs" lists (from the spec it was built from), then build.';
-const PORTS = { files: ['join', 'resolve', 'safeDir', 'createNew'], clock: ['now'], entropy: ['bytes'] };
+const PORTS = { files: ['joinResolved', 'join', 'safeDir', 'createNew'], clock: ['now'], entropy: ['bytes'] };
 
 function codeError(code, message) {
   const e = new Error(message);
@@ -76,12 +76,13 @@ function unwritableError(where, e, extra = '') {
   return codeError('managed-fragments-unwritable', `the managed fragments file could not be written in ${where} (${(e && e.message) || (e && e.code) || e}).${extra} No other output was written.`);
 }
 
-// The writer, over the host's ports. They are taken (engine/support/required-ports.js) once, when a download first has items to
-// write: a download with none touches no port, as it touched no file before. A host that lacks one is refused by name
-// (PORT_MISSING) before the folder is checked or made.
+// The writer, over the host's ports. Each port is taken (engine/support/required-ports.js) once, where it is first USED: `files` when a
+// download first has items to write (a download with none touches no port, as it touched no file before), and the clock and the
+// entropy only when the default time or suffix is asked for (a caller that hands its own `now` and `suffix` never asks the host
+// for either). A host that lacks one is refused by name (PORT_MISSING) at that use: `files` before the folder is checked or made.
 function createManagedFragments(ports) {
-  let taken = null;
-  const portsNow = () => taken || (taken = takePorts('createManagedFragments', ports, PORTS));
+  const taken = {};
+  const port = (name) => taken[name] || (taken[name] = takePorts('createManagedFragments', ports, { [name]: PORTS[name] })[name]);
 
   /**
    * Writes `items` to a NEW fragments file (see the header: created exclusively, never over anything). Called after the spec
@@ -91,16 +92,16 @@ function createManagedFragments(ports) {
    * file) or no new file could be made there. `now` and `suffix` are seams for the tests; by default the time is the host's clock
    * and the suffix 3 bytes of its entropy, as lower-case hex.
    */
-  function settleFragments(outDir, { app, items, now = () => new Date(taken.clock.now()), suffix = () => encodeHex(taken.entropy.bytes(3)) } = {}) {
+  function settleFragments(outDir, { app, items, now = () => new Date(port('clock').now()), suffix = () => encodeHex(port('entropy').bytes(3)) } = {}) {
     const list = Array.isArray(items) ? items : [];
     if (!list.length) return null;
-    const { files } = portsNow();
+    const files = port('files');
     // Two forms of one folder. Every filesystem operation (the create, the link and identity checks) goes through `dir`, the real
     // path files.safeDir answers for the folder it actually checked: a parent junction or symlink retargeted after that
     // check cannot move the write into a folder nobody checked. `shown` is the same folder in the form of the <out> the caller
     // gave (a parent link kept, an 8.3 short name such as C:\Users\RUNNER~1 not expanded), as every other output of the
     // download is reported; it is used ONLY for what is reported (the result, the warning, the error text), never for I/O.
-    const shown = files.join(files.resolve(outDir), WORKSPACE_DIR);
+    const shown = files.joinResolved(outDir, WORKSPACE_DIR);
     let dir;
     try {
       // Created when missing; refused when it is a link or junction (a write there would land outside <out>) or not a folder.
@@ -111,11 +112,14 @@ function createManagedFragments(ports) {
     const text = fragmentsText(app, list);
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
       const name = fragmentsName(now(), suffix());
-      // `shownFile` names the file in what is reported only; every operation goes through `real`, in the checked folder.
-      const real = files.join(dir, name);
-      const shownFile = files.join(shown, name);
+      // Both names are joined inside the `try`, as the create's arguments were before the writer moved, so a join that fails is
+      // worded as unwritable. `shownFile` names the file in what is reported only; every operation goes through `real`, in the
+      // checked folder.
+      let shownFile;
       let outcome;
       try {
+        const real = files.join(dir, name);
+        shownFile = files.join(shown, name);
         outcome = files.createNew(real, text);
       } catch (e) {
         throw e && e.code === 'managed-fragments-unwritable' ? e : unwritableError(shown, e);
@@ -124,8 +128,11 @@ function createManagedFragments(ports) {
       if (outcome === 'moved') {
         throw codeError('managed-fragments-unwritable', `the managed fragments file could not be made at ${shownFile}: a link or another file took the name while it was made, so nothing was written to it (if it was a link, an empty file may have been made where it points). No other output was written.`);
       }
-      if (outcome && outcome.partial) throw unwritableError(shown, outcome.partial, ` A partial file was left at ${shownFile}; delete it.`);
-      return { file: shownFile, keys: [...list].sort(byFamilyThenKey).map((i) => ({ family: i.family, key: i.key })) };
+      // The reported name is joined once more after the create, outside the `try`, as it was before the writer moved: a join that
+      // fails here is let through as it is.
+      const file = files.join(shown, name);
+      if (outcome && outcome.partial) throw unwritableError(shown, outcome.partial, ` A partial file was left at ${file}; delete it.`);
+      return { file, keys: [...list].sort(byFamilyThenKey).map((i) => ({ family: i.family, key: i.key })) };
     }
     throw unwritableError(shown, `every name tried (${MAX_ATTEMPTS}) was taken`);
   }

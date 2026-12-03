@@ -44,6 +44,9 @@ function createNodeStateFiles({ fs: customFs } = {}) {
     // modules print name the path exactly as today.
     join: (...parts) => path.join(...parts),
     resolve: (...parts) => path.resolve(...parts),
+    // `base` resolved against the working folder, then the parts joined to it: one member, because a caller that did both in one
+    // expression read path.join before path.resolve (managed-fragments.js), and two members would read them the other way round.
+    joinResolved: (base, ...parts) => path.join(path.resolve(base), ...parts),
     basename: (p, ext) => (ext === undefined ? path.basename(p) : path.basename(p, ext)),
     dirname: (p) => path.dirname(p),
     readText: (file) => fs().readFileSync(file, 'utf8'),

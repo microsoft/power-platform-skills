@@ -90,6 +90,7 @@ function createMemoryStatePorts(root = '/memory', { url } = {}) {
   const files = Object.freeze({
     join: (...parts) => norm(parts.join('/')),
     resolve: (...parts) => parts.reduce((at, part) => collapse(String(part).startsWith('/') ? String(part) : `${at}/${part}`), root),
+    joinResolved: (base, ...parts) => files.join(files.resolve(base), ...parts),
     basename,
     dirname,
     readText: (p) => textOf(readable(p)),

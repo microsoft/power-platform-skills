@@ -7,7 +7,8 @@
 //                    so nothing was written to it;
 //   { partial: e }   the file was made but writing it failed (it is the caller's own, half-written);
 //   null             made and written.
-// Any other failure to make it (the look or the open) is thrown as Node's error, for the caller to word.
+// Any other failure to make it (the look or the open), and a write failure already tagged `managed-fragments-unwritable`, is thrown
+// as it is, for the caller to word or let through.
 //
 // WHY the lstat before and the identity check after the open: on Windows an exclusive create (CREATE_NEW) FOLLOWS a symbolic link
 // whose target does not exist and creates the target, where POSIX O_EXCL refuses any link. So a name holding anything, a dangling
@@ -43,6 +44,9 @@ function createExclusiveFile(fs, file, text, redact) {
     fs.writeFileSync(fd, redact(text));
     fs.fsyncSync(fd);
   } catch (e) {
+    // A failure the caller has already worded (the managed-fragments-unwritable refusal a write may raise) keeps its identity and its
+    // words; `code` is read here, once and before the close, as the writer read it before it moved.
+    if (e && e.code === 'managed-fragments-unwritable') throw e;
     return { partial: e };
   } finally {
     try { fs.closeSync(fd); } catch { /* the write's own outcome is what is reported */ }

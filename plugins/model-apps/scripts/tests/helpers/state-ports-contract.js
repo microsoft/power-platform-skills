@@ -135,6 +135,7 @@ function stateFilesContract(test, label, make) {
     assert.equal(files.dirname(file), files.join(root, 'sub'));
     assert.equal(files.resolve(file), file, 'a joined path under the root is already resolved');
     assert.equal(files.resolve(root, 'sub', '..', 'name.json'), files.join(root, 'name.json'), 'resolve takes a parent step away');
+    assert.equal(files.joinResolved(files.join(root, 'sub', '..'), 'a', 'name.json'), files.join(root, 'a', 'name.json'), 'joinResolved is resolve, then join');
   });
 
   test(`${label}: an interrupted atomic replace leaves the previous text whole: no part of the new one is ever read`, () => {
