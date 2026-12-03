@@ -1,0 +1,10 @@
+{
+  "moves": [],
+  "splits": {
+    "scripts/verify-model-app.js": [
+      "engine/verify/verify-reader.js",
+      "scripts/host/verify-node.js",
+      "scripts/verify-model-app.js"
+    ]
+  }
+}
