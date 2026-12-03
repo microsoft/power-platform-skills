@@ -1,4 +1,4 @@
-'use strict'; // @test area=genpage layer=integration kind=behaviour
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // The page scripts take what their hosts work with when they are loaded — the `fs`, `path` and `crypto` modules, the page readers, the
 // spec migration, the page-file rules — as they always took it, and call each on the object they always called it on: a module or a
 // reader replaced after start-up is not the one that runs, and a path that never read one (a stamp, a prepare) still reads none. A

@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-607 stamped files; 489 older files carry no stamp yet.
+608 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -22,7 +22,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | engine-core | 55 | 10 | 4 | 1 | 7 | 77 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 20 | 3 | 1 | 5 | 9 | 38 |
-| genpage | 17 | 3 | 0 | 5 | 0 | 25 |
+| genpage | 18 | 3 | 0 | 5 | 0 | 26 |
 | hosts | 53 | 2 | 6 | 3 | 12 | 76 |
 | support | 21 | 4 | 2 | 0 | 3 | 30 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
@@ -560,6 +560,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/genpage-backend-body-golden.test.js`
     - `scripts/tests/genpage-backend-captures.test.js`
     - `scripts/tests/genpage-backend-hand-ins.test.js`
+- entry
+  - behaviour
+    - `scripts/tests/page-scripts-host-captures.test.js`
 - recorded
   - golden
     - `scripts/tests/lookup-metadata-golden.test.js`
