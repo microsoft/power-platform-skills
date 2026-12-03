@@ -30,9 +30,9 @@
 // uses (engine/support/required-ports.js takePorts), checked and bound once, before it fills a barrier or asks the workspace: a read
 // takes the discovery's members as soon as the environment can hold a store, the spec's reading members only when no spec is handed.
 // A host that hands one wrongly is refused then, typed PORT_MISSING (`<group>.<member>`), with nothing of that read done.
-const { describeWithheldApp } = require('../../engine/gates/publication-barrier.js');
-const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
-const { takePorts, PORT_MISSING } = require('../../engine/support/required-ports.js');
+const { describeWithheldApp } = require('../gates/publication-barrier.js');
+const { appUniqueName } = require('../contract/app-unique-name.js');
+const { takePorts, PORT_MISSING } = require('../support/required-ports.js');
 
 // The code of an app write a standalone entry refused because managed debt withholds a table or dashboard it may put live.
 const APP_WRITE_WITHHELD = 'publication-withheld';
