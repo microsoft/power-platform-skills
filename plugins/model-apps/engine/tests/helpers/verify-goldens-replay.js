@@ -10,11 +10,12 @@
 //           made, with what it answered (`p` says how a promise settled; a pending one never settles);
 //   ports   [{ p: 'pageRefs.extractNavTargets' | …, r }] — what each host port the pass called answered, in call order.
 //
-// The tagged encoding keeps what plain JSON loses: `undefined`, the non-finite numbers and -0, an array's own named members (the
-// SDK's `hasMore`), Map, Set, Date, an Error's name, message and own members, and a function (as a marker only). A key that starts
-// with `$` is escaped as `$$` so data cannot forge a tag:
+// The tagged encoding keeps what plain JSON loses: `undefined`, the non-finite numbers and -0, an array's own named members,
+// enumerable or not (the SDK's non-enumerable `hasMore`), Map, Set, Date, an Error's name, message and own members, and a function
+// (as a marker only). A key that starts with `$` is escaped as `$$` so data cannot forge a tag:
 //   encode(undefined) -> { "$u": 1 }      encode(new Error('x')) -> { "$e": { "name": "Error", "message": "x" } }
-//   encode(Object.assign([1], { hasMore: true })) -> { "$a": [1], "$p": { "hasMore": true } }
+//   encode(Object.assign([1], { note: 'x' })) -> { "$a": [1], "$p": { "note": "x" } }
+//   encode(Object.defineProperty([1], 'hasMore', { value: true })) -> { "$a": [1], "$h": { "hasMore": true } }   (decoded non-enumerable)
 const isIndex = (k) => /^(0|[1-9]\d*)$/.test(k);
 
 function encode(value, seen = new Set()) {
@@ -35,11 +36,16 @@ function encode(value, seen = new Set()) {
   try {
     if (Array.isArray(value)) {
       const items = Array.from(value, (v) => encode(v, seen));
-      const extra = Object.keys(value).filter((k) => !isIndex(k));
-      if (!extra.length) return items;
-      const p = {};
-      for (const k of extra) p[k] = encode(value[k], seen);
-      return { $a: items, $p: p };
+      // Own named members, enumerable ones in `$p` and hidden ones in `$h`: the SDK's page of rows carries `hasMore` NON-enumerable
+      // (engine/support/query-completeness.js), so Object.keys alone would drop it. `length` is every array's own and is not data.
+      const named = Object.getOwnPropertyNames(value).filter((k) => !isIndex(k) && k !== 'length');
+      if (!named.length) return items;
+      const out = { $a: items };
+      for (const k of named) {
+        const bag = Object.prototype.propertyIsEnumerable.call(value, k) ? 'p' : 'h';
+        (out[`$${bag}`] || (out[`$${bag}`] = {}))[k] = encode(value[k], seen);
+      }
+      return out;
     }
     if (value instanceof Map) return { $m: Array.from(value, ([k, v]) => [encode(k, seen), encode(v, seen)]) };
     if (value instanceof Set) return { $s: Array.from(value, (v) => encode(v, seen)) };
@@ -72,7 +78,8 @@ function decode(value) {
   if ('$cyc' in value) return null;
   if ('$a' in value) {
     const a = value.$a.map(decode);
-    for (const [k, v] of Object.entries(value.$p)) a[k] = decode(v);
+    for (const [k, v] of Object.entries(value.$p || {})) a[k] = decode(v);
+    for (const [k, v] of Object.entries(value.$h || {})) Object.defineProperty(a, k, { value: decode(v), writable: true, configurable: true, enumerable: false });
     return a;
   }
   if ('$m' in value) return new Map(value.$m.map(([k, v]) => [decode(k), decode(v)]));
