@@ -59,6 +59,11 @@ const RELEASED = {
   'scripts/lib/persona-restore.js': ['JOB_NAME', 'createPersonaProver'],
   'scripts/lib/managed-fragments.js': ['FRAGMENTS_FORMAT', 'FRAGMENTS_KIND', 'fragmentsText', 'settleFragments', 'stubPersona', 'stubWebResource'],
   'scripts/lib/declared-form-io.js': ['committedUnits', 'readLiveForm', 'readManagedFormFile', 'readVerifyManifest', 'restoreManagedForms'],
+  'scripts/lib/declared-view-io.js': ['restoreManagedViews', 'viewDeclarationFromLive'],
+  'scripts/lib/declared-chart-io.js': ['chartDeclarationFromLive', 'restoreManagedCharts'],
+  'scripts/lib/declared-dashboard-io.js': ['dashboardProofIssues', 'readLiveDashboard', 'restoreManagedDashboards', 'verifyDeclaredDashboard'],
+  'scripts/lib/declared-rule-io.js': ['declaredRulesByKey', 'readLiveRule', 'restoreManagedRules', 'ruleProofIssues', 'verifyDeclaredRule'],
+  'scripts/lib/declared-bpf-io.js': ['bpfProofIssues', 'declaredBpfsByKey', 'readLiveBpf', 'restoreManagedBpfs', 'verifyDeclaredBpf'],
 };
 
 for (const [file, names] of Object.entries(RELEASED)) {

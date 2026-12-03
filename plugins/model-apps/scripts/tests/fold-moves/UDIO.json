@@ -26,6 +26,26 @@
       "engine/managed/declared-store-read.js",
       "engine/features/forms/declared-form-io.js",
       "scripts/lib/declared-form-io.js"
+    ],
+    "scripts/lib/declared-view-io.js": [
+      "engine/managed/declared-view-io.js",
+      "scripts/lib/declared-view-io.js"
+    ],
+    "scripts/lib/declared-chart-io.js": [
+      "engine/features/charts/declared-chart-io.js",
+      "scripts/lib/declared-chart-io.js"
+    ],
+    "scripts/lib/declared-dashboard-io.js": [
+      "engine/features/dashboards/declared-dashboard-io.js",
+      "scripts/lib/declared-dashboard-io.js"
+    ],
+    "scripts/lib/declared-rule-io.js": [
+      "engine/features/process-flows/declared-rule-io.js",
+      "scripts/lib/declared-rule-io.js"
+    ],
+    "scripts/lib/declared-bpf-io.js": [
+      "engine/features/process-flows/declared-bpf-io.js",
+      "scripts/lib/declared-bpf-io.js"
     ]
   }
 }
