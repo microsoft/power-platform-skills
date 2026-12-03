@@ -3,7 +3,7 @@
 // built-in — over an in-memory page backend and folder and answer there, and write there, exactly what the same module loaded by Node
 // answers and writes: every command, its refusals, a download over files it replaces (BOM, CRLF, non-ASCII, a lone surrogate) and one
 // that reads a page it cannot, and what a failure prints. A mutant that reaches a Node global fails. The command's own bytes are pinned by
-// the entry goldens (golden/effect-order-entries.json, golden/page-write-pins-genpage.json).
+// the entry goldens (golden/effect-order-entries.json, golden/page-write-faults-genpage.json).
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -1,9 +1,8 @@
 'use strict';
 // The Node ports of the page commands (engine/features/pages/page-commands.js, engine/contract/page-command-ports.js) for scripts/genpage.js:
 // the page backend the command line made, and this machine's disk. The safe writes and the compiler refresh are the functions the command
-// line captured when it was loaded (`captured`), each called bare; `fs` and `path` are read at each call, as the command line read them.
-const fs = require('node:fs');
-const path = require('node:path');
+// line captured when it was loaded (`captured`), each called bare; so are the `fs` and `path` modules, whose methods are looked up at each
+// call, as the command line looked them up.
 
 // The page backend's methods, each called on the backend as the command line called it.
 function backendPort(genpage, prepareCompilerRefresh) {
@@ -22,7 +21,7 @@ function backendPort(genpage, prepareCompilerRefresh) {
   };
 }
 
-function filesPort({ assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, removeFileSafe, sameFile }) {
+function filesPort({ fs, path, assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, removeFileSafe, sameFile }) {
   return {
     resolve: (p) => path.resolve(p),
     dirname: (p) => path.dirname(p),

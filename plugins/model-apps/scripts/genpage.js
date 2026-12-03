@@ -146,6 +146,7 @@
 //
 // Like every script here it emits no telemetry of its own (the plugin's hooks do), and it never prints a token.
 
+const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
 const { makeGenpageSdk, dataSourcesOf, GUID_RE } = require('./lib/genpage-sdk.js');
@@ -229,7 +230,6 @@ class UsageError extends Error {
   }
 }
 
-// A failure of this script's own, in the shape of the backend's: a `code` the caller can branch on, and whatever else is known.
 function exitWithUsage(message, verb) {
   makeWritesBlocking(process.stdout, process.stderr);
   process.stderr.write(`✗ ${message}\n${usageFor(verb)}\n`);
@@ -330,10 +330,12 @@ function parseCommand(argv) {
 
 
 // The commands are the engine's rules (engine/features/pages/page-commands.js) over this machine's ports (host/page-command-node.js),
-// loaded once a command line has been read, so a usage refusal loads neither. The safe writes and the compiler refresh are captured here,
-// when this script is loaded, as they always were, and handed on to be called bare.
+// loaded once a command line has been read, so a usage refusal loads neither. The `fs` and `path` modules, the safe writes and the
+// compiler refresh are captured here, when this script is loaded, as they always were, and handed on to be called bare.
 const pageCommands = () => require('../engine/features/pages/page-commands.js');
 const CAPTURED = {
+  fs,
+  path,
   assertSafeOutputDir: (...args) => assertSafeOutputDir(...args),
   assertPlainFileTarget: (...args) => assertPlainFileTarget(...args),
   writeFileSafe: (...args) => writeFileSafe(...args),
@@ -345,6 +347,10 @@ const CAPTURED = {
 const LEASED = new Set(['add-to-app', 'remove-from-app']);
 const failureOf = (error) => pageCommands().failureOf(error);
 
+/**
+ * Runs one command line and reports its outcome. `deps` is a test seam: `makeGenpageSdk(env)` (the page backend), `emit(ok, payload)`, `usageError(message, verb)`, `stderr(text)`
+ * and `appDir` (the folder whose .maker-workspace holds the lease when --app-dir is not given; default the current folder).
+ */
 async function main(argv = process.argv.slice(2), deps = {}) {
   const emit = deps.emit || ((ok, payload) => emitResult(ok, payload, { ascii: true }));
   let command;

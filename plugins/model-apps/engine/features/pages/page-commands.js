@@ -226,10 +226,6 @@ function failureOf(error) {
   return { ok: false, error: String((error && error.message) || error), ...(code ? { code } : {}), ...known };
 }
 
-/**
- * Runs one command line and reports its outcome. `deps` is a test seam: `makeGenpageSdk(env)` (the page backend), `emit(ok, payload)`, `usageError(message, verb)`, `stderr(text)`
- * and `appDir` (the folder whose .maker-workspace holds the lease when --app-dir is not given; default the current folder).
- */
 const RUN = { list, download, types, 'add-to-app': addToApp, 'remove-from-app': removeFromApp, delete: deletePage, 'prepare-compiler-refresh': prepareRefresh };
 
 // One command, by its verb, over the ports: what it answers, or what it throws.
