@@ -88,6 +88,36 @@ const RELEASED = {
   'scripts/lib/declared-dashboard-io.js': ['dashboardProofIssues', 'readLiveDashboard', 'restoreManagedDashboards', 'verifyDeclaredDashboard'],
   'scripts/lib/declared-rule-io.js': ['declaredRulesByKey', 'readLiveRule', 'restoreManagedRules', 'ruleProofIssues', 'verifyDeclaredRule'],
   'scripts/lib/declared-bpf-io.js': ['bpfProofIssues', 'declaredBpfsByKey', 'readLiveBpf', 'restoreManagedBpfs', 'verifyDeclaredBpf'],
+  // Released, Node saw only the first 25 of these here (the export list turns to an inline function after them); the binding now writes all
+  // of them out, so an importer finds those and the rest. Released, Node saw only familyAnswer of the body creates and nothing of the
+  // create bridge (each spread its table's functions in); both bindings now write them out.
+  'scripts/lib/configuration-artifacts.js': [
+    'CHILD_MEMBERSHIP_TABLES', 'CLASSIC_MEMBERSHIP_TYPES', 'CONFIGURATION_CREATE_KINDS', 'CONFIGURATION_MIN_VERSION', 'MAX_PUBLISHED_RULES_PER_TABLE',
+    'MEMBERSHIP_TABLES', 'applyConfiguration', 'applyConnectionReferences', 'applyCustomApis', 'applyDuplicateRules', 'applyEnvironmentVariables',
+    'applySolutionVersion', 'authorizeFlags', 'buildArtifact', 'canonicalConfigurationJson', 'classifyFailure', 'configurationAcceptsPort',
+    'configurationAuthorizationKeys', 'configurationBlocking', 'configurationContext', 'configurationCreateHaltOf', 'configurationCreateIntents',
+    'configurationCreates', 'configurationDestructive', 'configurationHaltMessage', 'configurationIntentOf', 'configurationManagedRecords',
+    'configurationPageBlockers', 'configurationPlanItems', 'configurationReadiness', 'configurationStableCreates', 'configurationTeardownNotes',
+    'connectionInventory', 'describes', 'hasConfigurationDefinitions', 'hasConfigurationFields', 'normalCondition', 'observeConfiguration', 'planConfiguration',
+    'planConnectionReferences', 'planCustomApis', 'planDuplicateRules', 'planEnvironmentVariables', 'planSolutionVersion', 'portKeyOf', 'portableIntent',
+    'readConfigurationForDownload', 'readDeploymentBindings', 'referenceBinding', 'ruleStatus', 'runConfigurationStep', 'usesConfiguration',
+    'validateConfiguration', 'valueRefusedHint', 'verifyConfiguration', 'verifySolutionVersion'],
+  'scripts/lib/configuration-create-plan.js': [
+    'CODES', 'CONFIGURATION_CREATE_KIND_TABLE', 'CONFIGURATION_CREATE_RECEIPT_KIND_TABLE', 'captureConfigurationBaseline', 'classifyConfigurationMutation',
+    'compileConfigurationCreateUnit', 'compiledPublicationRequest', 'compiledRowRequest', 'compiledUnitOf', 'deriveConfigurationCreateIds',
+    'publicIntentSha256', 'publicPlanSha256', 'publicProjectionFromObserved', 'publicProjectionFromPost', 'validatePublicRow', 'validateRecordedCreateUnit'],
+  'scripts/lib/configuration-create-bindings.js': [
+    'API_BINDINGS', 'API_STEPS', 'DEFAULT_READ_COLUMNS', 'DELETE_CODE', 'EV_TYPES', 'KINDS', 'MATCH_CODES', 'NOT_FOUND_CODE', 'PARAM_TYPES', 'PRIVATE_MISMATCH',
+    'acceptResultFor', 'artifactFor', 'classifyConstituent', 'createClassifier', 'createSetClassifier', 'declarationSha256Of', 'decodeConfigurationRow',
+    'decodeSelectedRow', 'editShapeOf', 'observe', 'pinApiLabels', 'planOf', 'postPlannedVariableValue', 'projectionOf', 'readAllPages', 'readComponentTypes',
+    'readConfigurationConflicts', 'readConfigurationRow', 'readDefaultConfigurationRow', 'readMembers', 'ruleStateOf', 'semanticOf'],
+  'scripts/lib/configuration-protected-sets.js': [
+    'leaseBindingsOf', 'portCheckedAnswer', 'portSetRefusal', 'portValuePair', 'protectedLeasePort', 'protectedOperationSeam', 'sealLeasePorts',
+    'sealOperationSeam', 'setThroughPort'],
+  'scripts/lib/configuration-body-creates.js': [
+    'bindBodyCreates', 'bodyCreatesOf', 'familyAnswer'],
+  'scripts/lib/configuration-create-bridge.js': [
+    'attachConfigurationCreateBridge', 'configurationCreateBridgeOf'],
 };
 
 // The order of an old path's exports where it was pinned (`Object.keys` of the released module): a caller that walks them finds

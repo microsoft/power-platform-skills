@@ -5,4 +5,7 @@
 // bodyCreatesOf) must be the same table, and this module is where both find it.
 const { familyAnswer, createBodyCreates } = require('../../engine/features/configuration/configuration-body-creates.js');
 
-module.exports = { familyAnswer, ...createBodyCreates() };
+// The exports are written out by name, so an ES-module importer of this path finds each of them.
+const { bindBodyCreates, bodyCreatesOf } = createBodyCreates();
+
+module.exports = { familyAnswer, bindBodyCreates, bodyCreatesOf };
