@@ -91,6 +91,9 @@
 // The host's part (makePublicationBarriers): the barrier reads no Node built-in and nothing ambient. What it needs of its host it
 // takes as ports, each read once, when the factory is made (engine/support/required-ports.js takePorts):
 //   url.parse(text, base?)   the parser an address is read with (engine/ports/url.js), by the create pin and the publish screen;
+//   batchUrl.parse(text, base?)  the parser the withhold-all screen reads each part of a `$batch` with. A host may hand the same
+//                            parser as `url`; the Node binding hands the one its withhold-all binding made, as it did before
+//                            the barrier moved here (lib/withhold-all-batch-ports.js);
 //   hostBytes.text(body)     the reading of a body the host holds as bytes (engine/ports/host-bytes.js), as text or undefined;
 //   defaultTransport()       the transport gateRequest wraps when it is handed none, asked at each such call and never before.
 // Each barrier makes its own create-pin screen and withhold-all screen over those ports (engine/gates/publication-pin-screen.js,
@@ -102,6 +105,13 @@
 // that throws on a lone PublishXml under a hold, or on a permitted publish. 'halt' (the default) halts it as above; 'unread' reads
 // it as a body that could not be read, as the Node route always did there — the hold's 409 "could not be read", and a refused
 // permit. Node's reader throws only for a value that is no plain body (a revoked Proxy, a Buffer whose own toString throws).
+// Under 'unread' a request whose own `body` property throws when read is such a body too, as `JSON.parse(bodyText(req.body))`
+// inside one try read it; under 'halt' that throw is the caller's own and goes to the caller as it came.
+// Under a send permit, once the request's address has shown it is a publish the permit is asked about (permitFor), any later
+// halt of that request by a port — reading its targets or the final screen past the permit's own hold — refuses the permit for
+// good, told once, before the halt is thrown: a permit whose request could not be read is never sent later. A halt before that
+// point (the address read to learn whether it is a publish at all; the body of a `$batch`, read for the same reason) leaves the
+// permit as it was: it never saw the request.
 
 const { readXmlElements } = require('../codec/strict-xml.js');
 const { transferRequestScope } = require('../context/request-scope.js');
@@ -249,14 +259,16 @@ const allLabel = (label, who) => { if (typeof label !== 'string' || !label.trim(
 /**
  * The barrier's two constructors over a host's ports (see the header, "The host's part"). The ports are taken here, once: a
  * missing or uncallable one is a TypeError coded PORT_MISSING before anything is read or made.
- * @param {{ url: { parse(text: string, base?: string): object | null }, hostBytes: { text(body: unknown): string | undefined },
+ * @param {{ url: { parse(text: string, base?: string): object | null }, batchUrl: { parse(text: string, base?: string): object | null }, hostBytes: { text(body: unknown): string | undefined },
  *   defaultTransport: () => Function }} ports
  * @param {{ readerFault?: 'halt' | 'unread' }} [options]
  * @returns {Readonly<{ createPublicationBarrier: () => object, createWithholdAllBarrier: (label: string) => object }>}
  */
 function makePublicationBarriers(ports, options = undefined) {
-  const taken = takePorts('makePublicationBarriers', ports, { url: ['parse'], hostBytes: ['text'], defaultTransport: null });
-  const readerFault = options && options.readerFault !== undefined ? options.readerFault : READER_FAULTS.HALT;
+  const taken = takePorts('makePublicationBarriers', ports, { url: ['parse'], batchUrl: ['parse'], hostBytes: ['text'], defaultTransport: null });
+  // Read once, as each port is: a getter answers what it answers at that one read.
+  const asked = options ? options.readerFault : undefined;
+  const readerFault = asked !== undefined ? asked : READER_FAULTS.HALT;
   if (readerFault !== READER_FAULTS.HALT && readerFault !== READER_FAULTS.UNREAD) throw new TypeError('makePublicationBarriers: readerFault is \'halt\' or \'unread\'');
   // The screens read a body through this: the host's answer is text, or undefined for a value it does not hold as bytes. Any
   // other answer has not read the body, so it throws, and the screen halts the request with this error as the cause — never
@@ -268,7 +280,7 @@ function makePublicationBarriers(ports, options = undefined) {
       throw Object.assign(new TypeError(`the host's byte reader answered ${text === null ? 'null' : typeof text}, not text`), { code: SCOPE_REFUSED });
     },
   });
-  const host = Object.freeze({ url: taken.url, hostBytes, defaultTransport: taken.defaultTransport, readerFault });
+  const host = Object.freeze({ url: taken.url, batchUrl: taken.batchUrl, hostBytes, defaultTransport: taken.defaultTransport, readerFault });
   const createPublicationBarrier = () => barrierOver(null, host);
   const createWithholdAllBarrier = (label) => barrierOver(allLabel(label, 'createWithholdAllBarrier'), host);
   return Object.freeze({ createPublicationBarrier, createWithholdAllBarrier });
@@ -278,14 +290,15 @@ function barrierOver(everything, host) {
   // This barrier's own screens: a pin's per-attempt record (answerTo) is kept by the screen that passed it.
   const { isReadMethod, isBatchPath, pinPathOf, headerValue, screenPinnedWrite, screenPinnedBatch, answerTo, pathnameOf, bodyText } =
     makePublicationPinScreen({ url: host.url, hostBytes: host.hostBytes });
-  const { screenWithheldAll } = makeWithholdAllBatch({ url: host.url });
-  // A body read as JSON, or null when it is not JSON. The text is read apart from its parse, so a reader's fault is told
-  // apart from a body that is not JSON: under 'halt' the fault halts the request (bodyText's typed error); under 'unread' it is
-  // a body that could not be read, null, as `JSON.parse(bodyText(body))` inside one try read it.
-  const jsonBody = (body) => {
+  const { screenWithheldAll } = makeWithholdAllBatch({ url: host.batchUrl });
+  // A request's body read as JSON, or null when it is not JSON. The text is read apart from its parse, so a reader's fault is
+  // told apart from a body that is not JSON: under 'halt' the fault halts the request (bodyText's typed error); under 'unread'
+  // it is a body that could not be read, null, as `JSON.parse(bodyText(req.body))` inside one try read it — the read of the
+  // request's own `body` property included.
+  const jsonBodyOf = (req) => {
     let text;
     try {
-      text = bodyText(body);
+      text = bodyText(req.body);
     } catch (err) {
       if (host.readerFault === READER_FAULTS.HALT) throw err;
       return null;
@@ -811,6 +824,14 @@ function barrierOver(everything, host) {
     return text === null || /Publish(?:All)?Xml/i.test(text);
   }
 
+  // A request under a permit that a port halted after the permit saw it (see the header, "The host's part"): the permit is refused
+  // for good before the caller is told, once, so a throwing onRefused cannot leave it live.
+  function refuseHalted(permit) {
+    const first = !permit.refused;
+    permit.refused = true;
+    if (first && typeof permit.onRefused === 'function') permit.onRefused();
+  }
+
   // A publish request inside a send permit: screened past the permit's own hold only, sent at most once, with the
   // dispatch recorded by `onDispatch` at the moment it is sent. Before anything else, its complete publish target set
   // must be exactly the permit's one scope (permitTargets): a publish of everything, of another scope, of the scope plus
@@ -832,8 +853,7 @@ function barrierOver(everything, host) {
       // A host port could not read the request (its address or its body: a typed gate-scope-refused halt). Its targets are
       // unknown, so the permit is refused for good as for a request it cannot read, and the request halts with the port's
       // error rather than the refusal's 409, so the caller sees why. (permitTargets runs only on a permit not yet refused.)
-      permit.refused = true;
-      if (typeof permit.onRefused === 'function') permit.onRefused();
+      refuseHalted(permit);
       throw halt;
     }
     if (!targets || targets.length !== 1 || targets[0] !== permit.own) {
@@ -843,13 +863,20 @@ function barrierOver(everything, host) {
       return Promise.resolve(permitRefusedAnswer(permit.own, targets));
     }
     let screened;
-    exceptToken = permit.token;
-    exceptRoute = permit.own;
     try {
-      screened = anyGated() ? screenPublish(req) : { req, hit: [] };
-    } finally {
-      exceptToken = null;
-      exceptRoute = null;
+      exceptToken = permit.token;
+      exceptRoute = permit.own;
+      try {
+        screened = anyGated() ? screenPublish(req) : { req, hit: [] };
+      } finally {
+        exceptToken = null;
+        exceptRoute = null;
+      }
+    } catch (halt) {
+      // The same request, read again past the permit's own hold, could not be read this time: refused as above. Only the
+      // screen's own reading is caught; the transport the request may go to below is called outside it.
+      refuseHalted(permit);
+      throw halt;
     }
     if (screened.answer || (screened.hit || []).includes(permit.own)) {
       if (typeof permit.onWithheld === 'function') permit.onWithheld();
@@ -869,7 +896,7 @@ function barrierOver(everything, host) {
   // everything and a $batch is a change set of parts, so both are null. See parameterTargets for the subset read.
   function permitTargets(req) {
     if (!PUBLISH_XML.test(pathnameOf(req && req.url))) return null;
-    const payload = jsonBody(req.body);
+    const payload = jsonBodyOf(req);
     if (!payload || typeof payload.ParameterXml !== 'string') return null;
     return parameterTargets(payload.ParameterXml);
   }
@@ -903,7 +930,7 @@ function barrierOver(everything, host) {
     }
     if (!PUBLISH_XML.test(path)) return { req };
 
-    const payload = jsonBody(req.body);
+    const payload = jsonBodyOf(req);
     // Unreadable, so it cannot be shown not to name a blocked table: fail closed.
     if (!payload || typeof payload.ParameterXml !== 'string') {
       const tables = all();

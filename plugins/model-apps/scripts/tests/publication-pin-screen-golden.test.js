@@ -58,7 +58,7 @@ function barriersOverParse(parse) {
   const { makePublicationBarriers } = require('../../engine/gates/publication-barrier.js');
   const { hostBytesPort } = require('../host/node/ports/hostBytes.js');
   const defaultTransport = () => { throw new Error('this test hands each barrier its transport'); };
-  return makePublicationBarriers({ url: { parse }, hostBytes: hostBytesPort(), defaultTransport });
+  return makePublicationBarriers({ url: { parse }, batchUrl: { parse }, hostBytes: hostBytesPort(), defaultTransport });
 }
 
 const HELD = 'contoso_project';
