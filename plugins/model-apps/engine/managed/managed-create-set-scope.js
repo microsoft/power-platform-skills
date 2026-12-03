@@ -5,7 +5,7 @@
 // The batch option's parser is handed in (`parseBatch`, managed-create-batch.js batchConfig): that module requires the
 // transport, so requiring it here would close a require cycle through this module.
 
-const { Lifetime, scopedView } = require('../../engine/context/run-scope-gates.js');
+const { Lifetime, scopedView } = require('../context/run-scope-gates.js');
 
 const MISMATCH = 'managed-create-request-mismatch';
 const CREATE_SET_FACET = 'managedCreateSet';

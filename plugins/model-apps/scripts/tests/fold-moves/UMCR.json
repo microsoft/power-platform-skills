@@ -1,0 +1,8 @@
+{
+  "moves": [
+    [
+      "scripts/lib/managed-create-set-scope.js",
+      "engine/managed/managed-create-set-scope.js"
+    ]
+  ]
+}
