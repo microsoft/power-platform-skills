@@ -5,7 +5,7 @@
 //   answeredBy   managed-checked-run.js's, as this module loaded it, called with no receiver as the module called it
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
 const { answeredBy } = require('./managed-checked-run.js');
-const { createConfigurationProtectedSets } = require('./configuration-protected-sets-rules.js');
+const { createConfigurationProtectedSets } = require('../../engine/features/configuration/configuration-protected-sets.js');
 
 const {
   setThroughPort, portSetRefusal, sealOperationSeam, protectedOperationSeam, leaseBindingsOf, sealLeasePorts, protectedLeasePort, portValuePair,

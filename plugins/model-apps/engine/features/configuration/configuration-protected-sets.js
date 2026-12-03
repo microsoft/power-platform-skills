@@ -8,7 +8,7 @@
 // taken by the operation that uses it, before its first effect (engine/support/required-ports.js portsOnUse): sealing a seam takes
 // it before the seam is kept, judging a port's value-write answer before the answer is judged. A host that hands it wrongly is
 // refused then, typed PORT_MISSING, with nothing of that operation done.
-const { portsOnUse } = require('../../engine/support/required-ports.js');
+const { portsOnUse } = require('../../support/required-ports.js');
 
 const HOST = Object.freeze({ answeredBy: null });
 

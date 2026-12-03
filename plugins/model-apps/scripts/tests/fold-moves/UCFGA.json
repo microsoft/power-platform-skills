@@ -1,0 +1,8 @@
+{
+  "moves": [
+    [
+      "scripts/lib/configuration-protected-sets-rules.js",
+      "engine/features/configuration/configuration-protected-sets.js"
+    ]
+  ]
+}

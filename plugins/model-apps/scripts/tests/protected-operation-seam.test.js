@@ -633,7 +633,7 @@ test('only the protected configuration step and the root\'s create drivers name 
   for (const dir of ['scripts', 'engine', 'hooks']) if (fs.existsSync(path.join(root, dir))) walk(path.join(root, dir));
   // The seam's rules (where the accessor and the sealer are defined) and its Node binding at the path the plugin always loaded.
   const seam = 'scripts/lib/configuration-protected-sets.js';
-  const rules = 'scripts/lib/configuration-protected-sets-rules.js';
+  const rules = 'engine/features/configuration/configuration-protected-sets.js';
   const allowed = new Set([seam, rules, 'scripts/lib/configuration-protected.js', 'scripts/host/build-create-drivers.js']);
   assert.deepEqual(found.protectedLeasePort.filter((f) => !allowed.has(f)), [], found.protectedLeasePort.join(','));
   assert.deepEqual(found.sealLeasePorts.sort(), [rules, seam, 'scripts/lib/configuration-protected.js'].sort());
@@ -691,7 +691,7 @@ test('only the protected configuration step requires the seam\'s and the checked
   const sealer = 'scripts/lib/managed-create-context.js';
   const seam = 'scripts/lib/configuration-protected-sets.js';
   // The seam's rules name the checked run in their prose only: they require nothing of it, and are handed the answer check.
-  const rules = 'scripts/lib/configuration-protected-sets-rules.js';
+  const rules = 'engine/features/configuration/configuration-protected-sets.js';
   const home = 'scripts/lib/managed-checked-run.js';
   assert.doesNotMatch(fs.readFileSync(path.join(root, rules), 'utf8'), /require\([^)]*managed-checked-run/);
   allowed.add(rules);
