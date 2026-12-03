@@ -266,7 +266,6 @@ function child(part) {
           managed = { managedFenceError: error };
         }
         const gate = settle(() => teardownBarrier(managed));
-        if (c.turnsUnreadable) c.turnsUnreadable(at);
         const opts = { apply: true, env: environment, workspaceDir: at.workspaceDir, ...managed };
         const reread = settle(() => fence.rereadManagedFence(opts, SPEC, fence.openStandaloneManagedFence));
         const again = reread.value || {};
@@ -347,8 +346,6 @@ function child(part) {
       const fence = require(fencePath);
       const seeded = make((x) => seed(x));
       const prefixed = make((x) => { seed(x); fs.renameSync(storeFile(x), path.join(x.workspaceDir, `other-prefix.${'c'.repeat(64)}.json`)); fs.rmSync(path.join(x.appDir, 'app-spec.json')); });
-      const listing = make((x) => fs.writeFileSync(x.workspaceDir, 'x'));
-      void listing;
       return {
         storeWithOriginalPrefix: settle(() => fenceState(fence.openStandaloneManagedFence({ environment: ENV, appDir: seeded.appDir }))),
         storeWithReplacedPrefix: settle(() => fenceState(fence.openStandaloneManagedFence({ environment: ENV, appDir: prefixed.appDir }))),

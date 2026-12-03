@@ -60,8 +60,18 @@ function namesOf(spec) {
   return { app: name, solution };
 }
 
-// What each operation takes of the host, by group (see the head of this file). The two values of `bindings` are read with its methods.
-const VALUES = Object.freeze({ PREFIX: (v) => typeof v === 'string', CODES: (v) => v !== null && typeof v === 'object' });
+// What each operation takes of the host, by group (see the head of this file). The two values of `bindings` are read with its methods,
+// each by a reader that answers the value to hold, or undefined to refuse it (a read that throws is refused by the caller). CODES is
+// held as the one code the fence uses, read once: a missing, array or unreadable CODES is refused before the workspace is asked,
+// rather than failing at the refusal it would have coded.
+const VALUES = Object.freeze({
+  PREFIX: (v) => (typeof v === 'string' ? v : undefined),
+  CODES: (v) => {
+    if (v === null || typeof v !== 'object' || Array.isArray(v)) return undefined;
+    const unreadable = v.unreadable;
+    return typeof unreadable === 'string' && unreadable !== '' ? Object.freeze({ unreadable }) : undefined;
+  },
+});
 
 /**
  * The standalone fence over a host's managed binding store, barriers, leases and files (see the head of this file).
@@ -84,28 +94,31 @@ function makeStandaloneFence(host) {
   const taken = new Map();
   const take = (where, spec) => {
     const missing = [];
+    const values = [];
     const methods = {};
     const ports = {};
     for (const [group, members] of Object.entries(spec)) {
+      const wanted = members.filter((member) => !taken.has(`${group}.${member}`));
+      // A group none of whose members this read still needs is not read: a later operation that needs it reads it then.
+      if (wanted.length === 0) continue;
       const holder = groupOf(group);
-      for (const member of members) {
+      for (const member of wanted) {
         const key = `${group}.${member}`;
-        if (taken.has(key)) continue;
         if (Object.hasOwn(VALUES, member) && group === 'bindings') {
           let value;
-          try { value = holder === null || (typeof holder !== 'object' && typeof holder !== 'function') ? undefined : holder[member]; } catch { value = undefined; }
-          if (VALUES[member](value)) taken.set(key, value);
-          else missing.push(key);
+          try { value = holder === null || (typeof holder !== 'object' && typeof holder !== 'function') ? undefined : VALUES[member](holder[member]); } catch { value = undefined; }
+          if (value === undefined) missing.push(key);
+          else values.push([key, value]);
           continue;
         }
         (methods[group] = methods[group] || []).push(member);
         ports[group] = holder;
       }
     }
+    let got = null;
     if (Object.keys(methods).length > 0) {
       try {
-        const got = takePorts(where, ports, methods);
-        for (const [group, members] of Object.entries(methods)) for (const member of members) taken.set(`${group}.${member}`, got[group][member]);
+        got = takePorts(where, ports, methods);
       } catch (error) {
         if (!error || error.code !== PORT_MISSING) throw error;
         missing.push(...error.ports);
@@ -115,6 +128,9 @@ function makeStandaloneFence(host) {
       const order = Object.entries(spec).flatMap(([group, members]) => members.map((m) => `${group}.${m}`)).filter((k) => missing.includes(k));
       throw Object.assign(new TypeError(`${where}: the host must supply ${order.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(order) });
     }
+    // Held only once every member this read asked for is good: a refused read holds nothing of it.
+    for (const [key, value] of values) taken.set(key, value);
+    if (got) for (const [group, members] of Object.entries(methods)) for (const member of members) taken.set(`${group}.${member}`, got[group][member]);
     const out = {};
     for (const [group, members] of Object.entries(spec)) for (const member of members) out[member] = taken.get(`${group}.${member}`);
     return out;
@@ -246,6 +262,8 @@ function makeStandaloneFence(host) {
       openFence({ environment: opts.env, workspaceDir: opts.workspaceDir, spec, barrier });
       return opts;
     } catch (error) {
+      // A host that lacks a member is refused as it is, with the barrier untouched: a missing port is not an unreadable store.
+      if (error && error.code === PORT_MISSING) throw error;
       barrier.withholdAll(UNREADABLE_STORE);
       return { ...opts, managedFenceError: error };
     }

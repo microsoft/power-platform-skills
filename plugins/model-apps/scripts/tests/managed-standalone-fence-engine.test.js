@@ -104,6 +104,55 @@ test('each group is read from the host once and each member once, however many o
   assert.equal(fence.APP_WRITE_WITHHELD, APP_WRITE_WITHHELD);
 });
 
+test('a re-read over a host that lacks a member is refused PORT_MISSING, with the barrier it was handed untouched', () => {
+  let withheld = 0;
+  const barrier = { withholdAll: () => { withheld += 1; } };
+  const fence = makeStandaloneFence({ bindings: {}, barriers: {}, leases: {}, files: {} });
+  const refused = refusal(() => fence.rereadManagedFence({ env: ENV, workspaceDir: '/ws', publicationBarrier: barrier }, SPEC));
+  assert.deepEqual(refused, { code: 'PORT_MISSING', ports: ['bindings.isStoreEnvironment'], type: 'TypeError' });
+  assert.equal(withheld, 0);
+});
+
+test('a barrier handed in leaves the host\'s barriers unread, so the operation that needs them reads them first', () => {
+  let reads = 0;
+  let ready = false;
+  const host = { bindings: { isStoreEnvironment: () => false }, get barriers() { reads += 1; return ready ? { createWithholdAllBarrier: () => 'withhold-all' } : undefined; } };
+  const fence = makeStandaloneFence(host);
+  fence.openStandaloneManagedFence({ environment: 'http://contoso.crm.dynamics.com', barrier: { checkAppWrite: () => ({ ok: true }) } });
+  assert.equal(reads, 0);
+  ready = true;
+  assert.equal(fence.createUnreadableStoreBarrier(), 'withhold-all');
+  assert.equal(reads, 1);
+});
+
+test('CODES that is not an object naming a readable unreadable code is refused before the workspace is asked, and held once when good', () => {
+  const { proxy, revoke } = Proxy.revocable({ unreadable: 'x' }, {});
+  revoke();
+  for (const [label, codes] of [['revoked proxy', proxy], ['empty', {}], ['array', []], ['not a string', { unreadable: 5 }], ['empty string', { unreadable: '' }], ['null', null]]) {
+    const { host, calls } = recordingHost();
+    host.bindings.CODES = codes;
+    const refused = refusal(() => makeStandaloneFence(host).openStandaloneManagedFence({ environment: ENV, workspaceDir: '/ws', appDir: '/app' }));
+    assert.deepEqual(refused, { code: 'PORT_MISSING', ports: ['bindings.CODES'], type: 'TypeError' }, label);
+    assert.deepEqual(calls.filter((c) => /workspaceOf|readdir|readText/.test(c)), [], label);
+  }
+  // A refused read holds nothing of what it asked: the PREFIX it read is read again by the next read, which holds CODES' code as it was then.
+  const { host } = recordingHost({ store: true });
+  let prefixReads = 0;
+  const prefix = host.bindings.PREFIX;
+  Object.defineProperty(host.bindings, 'PREFIX', { get() { prefixReads += 1; return prefix; } });
+  host.bindings.CODES = {};
+  const fence = makeStandaloneFence(host);
+  assert.equal(refusal(() => fence.openStandaloneManagedFence({ environment: ENV, workspaceDir: '/ws', appDir: '/app' })).code, 'PORT_MISSING');
+  const codes = { unreadable: 'held-code' };
+  host.bindings.CODES = codes;
+  host.files.readText = () => '{}';
+  const read = () => refusal(() => fence.openStandaloneManagedFence({ environment: ENV, workspaceDir: '/ws', appDir: '/app' }));
+  assert.equal(read().code, 'held-code');
+  codes.unreadable = 'changed-code';
+  assert.equal(read().code, 'held-code');
+  assert.equal(prefixReads, 2);
+});
+
 // ---- bare V8 -----------------------------------------------------------------------------------------------------------------------
 // One pending form attempt (prepared, never sent), as engine/tests/port-conformance/managed-bindings.js plants it; `phase` 'bogus' is an
 // attempt the store cannot vouch for.
@@ -139,6 +188,8 @@ function trace(fence, appDir, workspaceDir) {
     }
   };
   const open = settle(() => fence.openStandaloneManagedFence({ environment: ENV, appDir, appUniqueName: 'contoso_leased' }));
+  // Named by its workspace only: the app folder is the workspace's parent, read through files.dirname(files.resolve(ws)).
+  const workspaceOnly = settle(() => fence.openStandaloneManagedFence({ environment: ENV, workspaceDir }));
   const early = settle(() => fence.openStandaloneAppWriteFence({ environment: ENV, appDir, appId: 'app-1' }));
   let leased = null;
   try {
@@ -149,7 +200,7 @@ function trace(fence, appDir, workspaceDir) {
   }
   const barrier = fence.createUnreadableStoreBarrier();
   const reread = fence.rereadManagedFence({ env: ENV, workspaceDir, publicationBarrier: barrier }, SPEC);
-  return JSON.stringify(scrub({ open, early, leased, reread: { failed: reread.managedFenceError ? reread.managedFenceError.code : null, withheld: barrier.withheld(), appWrite: barrier.checkAppWrite({ existingApp: true }) } }), null, 1);
+  return JSON.stringify(scrub({ open, workspaceOnly, early, leased, reread: { failed: reread.managedFenceError ? reread.managedFenceError.code : null, withheld: barrier.withheld(), appWrite: barrier.checkAppWrite({ existingApp: true }) } }), null, 1);
 }
 
 function bareProof(transform) {
@@ -184,6 +235,9 @@ test('in bare V8 over memory ports, the fence answers on every route what its No
   // The debt itself, so a case that answered the same wrong thing on both sides still fails.
   const pending = JSON.parse(trace(fence, '/memory/pending', '/memory/pending/.maker-workspace'));
   assert.deepEqual([pending.open.absent, pending.open.withheld.map((w) => w.table), pending.early.thrown.code, pending.leased.early], [false, ['contoso_project'], APP_WRITE_WITHHELD, APP_WRITE_WITHHELD]);
+  assert.deepEqual(pending.workspaceOnly.withheld.map((w) => w.table), ['contoso_project']);
+  const unparseable = JSON.parse(trace(fence, '/memory/spec-unparseable', '/memory/spec-unparseable/.maker-workspace'));
+  assert.equal(unparseable.workspaceOnly.thrown.code, 'managed-binding-store-unreadable');
   const unreadable = JSON.parse(trace(fence, '/memory/unreadable', '/memory/unreadable/.maker-workspace'));
   assert.equal(unreadable.reread.failed, 'managed-binding-store-unreadable');
 });
