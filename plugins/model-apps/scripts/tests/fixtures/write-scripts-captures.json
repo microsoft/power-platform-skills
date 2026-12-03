@@ -1,0 +1,39 @@
+{
+  "about": "What each of the four write scripts' Node side captures, when, and how it calls it, as the scripts did before they ran their work as engine operations. 'import': destructured when the entry is required, so an export replaced afterwards is not the one used. 'first use': read when the run first needs it. 'bare': called as a plain function (a strict function sees this === undefined). 'callback': a function of the caller's, called bare with its own arguments only. scripts/tests/write-scripts-retained-calls.test.js probes every 'import' and 'callback' row.",
+  "scripts": {
+    "apps.js": {
+      "export": "createApp",
+      "captures": [
+        { "module": "node:crypto", "name": "randomBytes", "moment": "import", "receiver": "bare", "use": "the unique name's 8 hex digits, when no randomHex seam is given" },
+        { "module": "node:crypto", "name": "randomUUID", "moment": "import", "receiver": "bare", "use": "the site map's id, when no newId seam is given" },
+        { "module": "./lib/throwaway-sdk.js", "name": "withThrowawaySdk", "moment": "import", "receiver": "bare", "use": "the throwaway SDK workspace the reads and writes are made in" },
+        { "module": "./host/node-transport.js", "name": "nodeTransport", "moment": "import", "receiver": "bare", "use": "the client's transport for the run's environment" },
+        { "module": "./lib/genpage-sdk.js", "name": "makeGenpageSdk", "moment": "first use", "receiver": "bare", "use": "the page backend the default views are read through, when no makeGenpageSdk seam is given; taken with the title decoder (one lazy group), so before a derived name's random suffix is drawn (probed by write-scripts-retained-calls.test.js)" }
+      ]
+    },
+    "create-connection-reference.js": {
+      "export": "createConnectionReference",
+      "captures": [
+        { "module": "./lib/configuration-artifacts.js", "name": "readDeploymentBindings", "moment": "import", "receiver": "bare", "use": "the binding a --connection-id asks for, read first" },
+        { "module": "./host/standalone-read.js", "name": "standaloneClient", "moment": "import", "receiver": "bare", "use": "the default client, when no httpClient is given" },
+        { "module": "./lib/sdk-http-client.js", "name": "createAzHttpClient", "moment": "import", "receiver": "bare", "use": "the az-token client the default client is made with" },
+        { "module": "./host/node-transport.js", "name": "nodeTransport", "moment": "import", "receiver": "bare", "use": "the default client's transport" },
+        { "module": "./lib/configuration-transport.js", "name": "configurationSendOnce", "moment": "import", "receiver": "as the client calls it", "use": "the send-once the default client writes through" },
+        { "module": "./lib/throwaway-sdk.js", "name": "withThrowawaySdk", "moment": "import", "receiver": "bare", "use": "the throwaway SDK workspace" },
+        { "module": "./lib/configuration-artifacts.js", "name": "configurationContext", "moment": "import", "receiver": "bare", "use": "the configuration context" },
+        { "module": "./lib/configuration-artifacts.js", "name": "planConfiguration", "moment": "import", "receiver": "bare", "use": "the plan" },
+        { "module": "./lib/configuration-artifacts.js", "name": "applyConfiguration", "moment": "import", "receiver": "bare", "use": "the apply" }
+      ]
+    },
+    "provision-entities.js": {
+      "export": "provisionEntities",
+      "captures": [
+        { "module": "./lib/entity-provision.js", "name": "checkLocalizedLabelLanguages", "moment": "import", "receiver": "bare", "use": "the language check before the solution" },
+        { "module": "./lib/entity-provision.js", "name": "provisionSolution", "moment": "import", "receiver": "bare", "use": "the publisher and the solution" },
+        { "module": "./lib/entity-provision.js", "name": "provisionDataModel", "moment": "import", "receiver": "bare", "use": "the tables, columns and relationships" },
+        { "module": "./lib/entity-provision.js", "name": "provisionSampleData", "moment": "import", "receiver": "bare", "use": "the sample rows, with --sample-data" },
+        { "module": "deps", "name": "emit", "moment": "callback", "receiver": "bare", "use": "the caller's progress callback, called with the event only" }
+      ]
+    }
+  }
+}

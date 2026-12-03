@@ -99,8 +99,20 @@ function helpRuns() {
     .flatMap((script) => contract(script, [['help', ['--help'], { setup: spec }]]));
 }
 
+// provision-entities.js has its normal run over the fake lifecycle environment, the one fake that makes tables, columns,
+// relationships and records as it is asked to: the run with the most writes of any entry here.
+function provisionRuns() {
+  return [{
+    script: 'provision-entities.js',
+    id: 'fake/exit0-provisioned',
+    argv: ['--env', ENV, '--input', '@app/app-spec.json', '--apply', '--sample-data'],
+    preload: path.join(__dirname, 'write-pin-lifecycle-org-preload.js'),
+    setup: (ctx) => copy(ctx, SPEC, 'app/app-spec.json'),
+  }];
+}
+
 function extraEffectOrderCases() {
-  return [...normalRuns(), ...helpRuns()];
+  return [...normalRuns(), ...helpRuns(), ...provisionRuns()];
 }
 
 module.exports = { extraEffectOrderCases };

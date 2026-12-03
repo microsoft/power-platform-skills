@@ -44,6 +44,9 @@ function createNodeStateFiles({ fs: customFs } = {}) {
     // modules print name the path exactly as today.
     join: (...parts) => path.join(...parts),
     resolve: (...parts) => path.resolve(...parts),
+    // `base` resolved against the working folder, then the parts joined to it: one member, because a caller that did both in one
+    // expression read path.join before path.resolve (managed-fragments.js), and two members would read them the other way round.
+    joinResolved: (base, ...parts) => path.join(path.resolve(base), ...parts),
     basename: (p, ext) => (ext === undefined ? path.basename(p) : path.basename(p, ext)),
     dirname: (p) => path.dirname(p),
     readText: (file) => fs().readFileSync(file, 'utf8'),
@@ -58,6 +61,9 @@ function createNodeStateFiles({ fs: customFs } = {}) {
     removeSafe: (file) => require('../../lib/safe-fs.js').removeFileSafe(file, ...(own ? [withFs(undefined)] : [])),
     writeSafe: (file, text, options) => require('../../lib/safe-fs.js').writeFileSafe(file, text, withFs(options)),
     safeDir: (dir, options) => require('../../lib/safe-fs.js').assertSafeOutputDir(dir, withFs(options)),
+    // An exclusive create that never writes over a name holding anything (lib/exclusive-file.js says what it answers, and why it looks
+    // before and after the open); written through the output guard, as writeSafe writes.
+    createNew: (file, text) => require('../../lib/exclusive-file.js').createExclusiveFile(fs(), file, text, (data) => require('../../lib/output-redaction.js').redactFileData(data)),
     appSource: own ? refuse('appSource') : (rootDir, file) => require('../../lib/app-source-path.js').resolveAppSource(rootDir, file),
   });
 }

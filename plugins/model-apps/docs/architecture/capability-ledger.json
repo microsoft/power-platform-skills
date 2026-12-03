@@ -334,8 +334,8 @@
       "untestedFlags": []
     },
     "apps.js": {
-      "servedBy": ["op:app.list", "script:apps.js"],
-      "profile": ["operations.app.list"],
+      "servedBy": ["op:app.list", "op:app.create", "script:apps.js"],
+      "profile": ["operations.app.list", "operations.app.create"],
       "commands": {
         "create": ["env", "name", "solution", "page-id", "unique-name", "description", "publish"],
         "list": ["env", "search"]
@@ -529,8 +529,8 @@
       "untestedFlags": []
     },
     "create-connection-reference.js": {
-      "servedBy": ["script:create-connection-reference.js"],
-      "profile": [],
+      "servedBy": ["op:connectionReference.create", "script:create-connection-reference.js"],
+      "profile": ["operations.connectionReference.create"],
       "flags": ["connection-id", "display-name", "solution", "authorize"],
       "tests": ["scripts/tests/create-connection-reference.test.js", "scripts/tests/golden/cli-create-connection-reference.json"],
       "passedBy": {
@@ -880,8 +880,8 @@
       "untestedFlags": []
     },
     "list-dataverse-operations.js": {
-      "servedBy": ["script:list-dataverse-operations.js"],
-      "profile": [],
+      "servedBy": ["op:dataverseOperation.list", "script:list-dataverse-operations.js"],
+      "profile": ["operations.dataverseOperation.list"],
       "sourceFlags": [],
       "notFlags": ["help", "bogus"],
       "tests": ["scripts/tests/list-dataverse-operations.test.js", "scripts/tests/golden/cli-list-dataverse-operations.json"],
@@ -1038,8 +1038,8 @@
       "untestedFlags": []
     },
     "provision-entities.js": {
-      "servedBy": ["script:provision-entities.js"],
-      "profile": [],
+      "servedBy": ["op:entities.provision", "script:provision-entities.js"],
+      "profile": ["operations.entities.provision"],
       "flags": ["env", "input", "apply", "sample-data", "language-code", "languageCode"],
       "tests": ["scripts/tests/provision-entities.test.js", "scripts/tests/golden/cli-provision-entities.json"],
       "passedBy": {

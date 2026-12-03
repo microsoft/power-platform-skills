@@ -93,7 +93,7 @@
     },
     "scripts/apps.js": {
       "mode": "W",
-      "site": "sdk.createArtifact('app'",
+      "site": "engine.run({ op: 'app.create'",
       "reachesWriteRoot": false
     },
     "scripts/configuration-recovery.js": {
@@ -107,7 +107,7 @@
     },
     "scripts/create-connection-reference.js": {
       "mode": "W",
-      "site": "await applyConfiguration(plan, ctx)",
+      "site": "op: 'connectionReference.create'",
       "reachesWriteRoot": false
     },
     "scripts/data-fix.js": {
@@ -168,7 +168,7 @@
     },
     "scripts/provision-entities.js": {
       "mode": "W",
-      "site": "await provisionSolution({ sdk, provision, runner, solution: spec.solution })",
+      "site": "op: 'entities.provision'",
       "reachesWriteRoot": false
     },
     "scripts/provision-solution.js": {

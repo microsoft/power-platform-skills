@@ -7,7 +7,8 @@
 // source, loaded afresh for each composition — with their I/O pointed at the composition's memory files and locks rather than the disk.
 // The managed binding store is already cut that way: its rules are engine/managed/managed-bindings.js, and its port here is the FILE
 // side only (memoryManagedBindingsStore below, the memory twin of scripts/host/node/managed-bindings-store.js, held to the same
-// conformance table); stable-view-refusal's `require('./managed-bindings.js')` is answered by the rules made over that store.
+// conformance table); a library module's `require('./managed-bindings.js')` is answered by the rules made over that store (the refused
+// view create's rules, engine/managed/stable-view-refusal.js, read the store's proofs from engine/managed/binding-facts.js, as those rules do).
 // In the library bindings:
 // every refusal, schema check, message, barrier call and write rule is the library's, so a proof over memory holds of the Node store
 // too, and the later fold has a faithful double to drive from a bare V8 context. What is pointed elsewhere, by the module's own

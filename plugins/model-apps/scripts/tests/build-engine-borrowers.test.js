@@ -102,7 +102,7 @@ const READERS = [
   'scripts/lib/sdk-teardown.js',
   'scripts/lib/rule-settlement.js',
   'scripts/lib/bpf-settlement.js',
-  'scripts/lib/persona-restore.js',
+  'engine/features/app/persona-restore.js',
 ];
 
 test('verify, teardown, the settlements of declared rules and flows and the persona restore never load the build, nor any other command-line or lint script', () => {

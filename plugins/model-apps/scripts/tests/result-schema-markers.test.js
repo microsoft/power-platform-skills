@@ -462,6 +462,45 @@ function cases() {
       app: { uniqueName: mark('app'), appId: mark('app id') }, optimisticConcurrency: true,
       tables: [{ entity: 'contoso_note', metadataId: mark('table id'), inApp: true }], count: 0, candidates: 0, commands: [],
     }),
+    // dataverseOperation.list reads nothing from the environment or the maker's files — every value it answers is the reviewed
+    // catalogue's own — so it declares no diagnostic field. A fixture of its answer's shape with a field it does not declare, planted,
+    // shows the safe projector keeps to the schema.
+    projectedCase('dataverseOperation.list', [], {
+      ok: true, catalogueVersion: 1, verification: { mode: 'catalog', environment: 'not-checked', runtime: 'not-checked', privileges: 'not-checked' },
+      operations: [], undeclared: mark('undeclared'),
+    }),
+    // connectionReference.create answers the id the environment holds the reference at (a presence field) beside the logical name
+    // the maker gave it.
+    projectedCase('connectionReference.create', ['connectionReferenceId'], { ok: true, connectionReferenceId: mark('id'), logicalName: 'contoso_ref' }),
+    // entities.provision answers the names it was asked for beside what the environment answered for each (presence fields): the
+    // logical names, entity set names and metadata ids, a relationship's lookup, and the sample rows made.
+    projectedCase('entities.provision', ['entities[].logicalName', 'entities[].entitySetName', 'entities[].metadataId', 'columns[].logicalName', 'columns[].metadataId', 'relationships[].metadataId', 'relationships[].lookupLogicalName', 'records'], {
+      ok: true,
+      solution: 'ContosoSolution',
+      entities: [{ schemaName: 'cto_ticket', logicalName: mark('logical'), entitySetName: mark('set'), metadataId: mark('table') }],
+      columns: [{ table: 'cto_ticket', schemaName: 'cto_code', logicalName: mark('column'), metadataId: mark('column-id') }],
+      relationships: [{ kind: '1n', schemaName: 'cto_ticket_parent', metadataId: mark('relationship'), lookupLogicalName: mark('lookup') }],
+      records: { cto_ticket: [mark('row')] },
+    }),
+    // app.create answers the name it was asked for beside what the environment answered, or the run chose, for each (presence
+    // fields): the ids, the unique name, the solution's spelling, the language, the pages' titles, the tables, views and warnings.
+    projectedCase('app.create', ['appId', 'uniqueName', 'solution', 'sitemapId', 'languageCode', 'navigation.pages[].pageId', 'navigation.pages[].title', 'dataSources', 'pinnedViews', 'warnings'], {
+      ok: true,
+      appId: mark('app'),
+      uniqueName: mark('unique'),
+      name: 'Account Metrics',
+      published: false,
+      unpublishedChanges: true,
+      solution: mark('solution'),
+      addedToSolution: true,
+      inSolution: ['app', 'sitemap', 'pages'],
+      sitemapId: mark('sitemap'),
+      languageCode: mark('language'),
+      navigation: { area: 'Main', group: 'Pages', pages: [{ pageId: mark('page'), title: mark('title') }] },
+      dataSources: [mark('table')],
+      pinnedViews: [mark('view')],
+      warnings: [mark('warning')],
+    }),
   ];
   return { list, captured };
 }

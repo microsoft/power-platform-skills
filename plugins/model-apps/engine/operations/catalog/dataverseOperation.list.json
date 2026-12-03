@@ -1,0 +1,19 @@
+{
+  "id": "dataverseOperation.list",
+  "order": 330,
+  "module": "dataverse-operation-list.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "dataverseOperation.list": "on"
+  },
+  "hosting": {
+    "dataverseOperation.list": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "dataverseOperation.list": "the listing is offered only behind the dataverse-operations feature flag, which the command line reads from its own process environment; no host carries that switch, and offering built-in operation bindings to a hosted author is its own reviewed change"
+    }
+  }
+}

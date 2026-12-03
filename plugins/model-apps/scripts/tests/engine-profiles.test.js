@@ -413,7 +413,8 @@ test('describe() lists only what the capabilities supplied allow', () => {
   assert.deepStrictEqual(description.capabilities, []);
   // app.read and app.teardown.plan are native: the capabilities they need come with each call (engine/native-views.js), so
   // construction cannot narrow them.
-  assert.deepStrictEqual(description.operations.map((o) => o.id), ['spec.validate', 'spec.lint', 'spec.render', 'app.read', 'app.teardown.plan']);
+  assert.deepStrictEqual(description.operations.map((o) => o.id), ['spec.validate', 'spec.lint', 'spec.render', 'app.read', 'app.teardown.plan', 'dataverseOperation.list', 'entities.provision']);
+  // entities.provision needs its environment only to apply, so its dry run is offered without it.
   // spec.lint can read page sources only with files; spec.render reads app roles only with environment. Without them, not offered.
   for (const op of description.operations) assert.deepStrictEqual(op.conditionalCapabilities, []);
 });
@@ -428,7 +429,7 @@ test('the Node host reads its options object as given: inherited policy is honou
     const description = createNodeEngine(options).describe();
     assert.strictEqual(description.profile.name, 'local');
     assert.deepStrictEqual(description.capabilities, []);
-    assert.deepStrictEqual(description.operations.map((o) => o.id), ['spec.validate', 'spec.lint', 'spec.render', 'app.read', 'app.teardown.plan']);
+    assert.deepStrictEqual(description.operations.map((o) => o.id), ['spec.validate', 'spec.lint', 'spec.render', 'app.read', 'app.teardown.plan', 'dataverseOperation.list', 'entities.provision']);
   }
   for (const options of [restricted({}, 'hosting'), restricted({ defaults: true, tokens: {} }, 'maker')]) {
     assert.throws(() => createNodeEngine(options), (err) => err instanceof TypeError && /'local' profile only/.test(err.message));
@@ -457,8 +458,9 @@ test('the catalogue tells an operation that writes into the caller\'s folder fro
     // what it owns), data.fix (it writes existing rows), data.add (it inserts sample rows), dataverse.request (it sends the caller's
     // request, of any method) and solution.settings (its import imports a solution; its template writes one file the caller names, as
     // spec.writeDoc does) change the environment; none writes into a folder (data.fix keeps its plan and results as private records of
-    // its own, not an output).
-    assert.equal(op.mutates, ['app.teardown', 'data.fix', 'data.add', 'solution.provision', 'solution.addPage', 'dataverse.request', 'solution.settings'].includes(op.id), op.id);
+    // its own, not an output); connectionReference.create creates or updates a connection reference; entities.provision
+    // creates tables, columns and rows; app.create creates an app.
+    assert.equal(op.mutates, ['app.teardown', 'data.fix', 'data.add', 'solution.provision', 'solution.addPage', 'dataverse.request', 'solution.settings', 'connectionReference.create', 'entities.provision', 'app.create'].includes(op.id), op.id);
   }
   const row = renderCatalog('local').split('\n').find((l) => l.startsWith('| `app.read`'));
   assert.match(row, /\| files in the output folder \|/, 'its catalogue row says what it changes');

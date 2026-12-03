@@ -351,3 +351,78 @@ test('inside a set, a refusal anywhere in the composed boundary is kept as the l
   assert.equal(composeWriteGates(workflow).screen({ method: 'POST', url: `${ENV}/api/data/v9.2/workflows` }), owner, 'outside a set the handle is the gate\'s own');
   assert.throws(() => composeWriteGates(refusing).screen({ method: 'POST', url: URL_API }), { code: 'managed-workflow-effect-mismatch' });
 });
+// A rejection reads managed-feature-contract.js's two rejection readers together, at the point it is judged and before either is
+// called, as this path always did: a reader that cannot be read leaves the store's send window as the send left it, and a predicate
+// that replaces the other reader does not change the code read for this answer.
+test('a rejection reads the contract\'s two rejection readers together, before calling either', async () => {
+  const contract = require('../lib/managed-feature-contract.js');
+  const own = Object.getOwnPropertyDescriptors(contract);
+  const restore = () => { for (const k of ['notStartedAnswer', 'dataverseErrorCode']) Object.defineProperty(contract, k, own[k]); };
+  const rejected = () => ({ statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040237', message: 'Duplicate.' } }) });
+  const set = (k, v) => Object.defineProperty(contract, k, { value: v, configurable: true, writable: true, enumerable: true });
+  const unreadable = () => Object.defineProperty(contract, 'dataverseErrorCode', { get() { throw new Error('the code reader cannot be read'); }, configurable: true, enumerable: true });
+  async function rejectWith(install) {
+    const h = harness({ answer: rejected });
+    install();
+    try {
+      const out = await inSet(h, () => swallow(h.client.post(URL_API, JSON.stringify(apiBody()))));
+      const w = diskOf(h.dir).attempts[0].sendWindow;
+      return { error: out.value && out.value.message, window: [w.possible, w.notStarted], facts: out.facts.map((f) => [f.kind, f.notStarted, f.serviceCode]) };
+    } finally {
+      restore();
+    }
+  }
+  const unread = { error: 'the code reader cannot be read', window: [1, 0], facts: [] };
+  assert.deepEqual(await rejectWith(() => { set('notStartedAnswer', () => true); unreadable(); }), unread, 'the predicate is not called');
+  assert.deepEqual(await rejectWith(() => { set('notStartedAnswer', () => false); unreadable(); }), unread, 'read even when the predicate would say no');
+  const replaced = await rejectWith(() => set('notStartedAnswer', (req, res) => { set('dataverseErrorCode', () => 'replaced'); return own.notStartedAnswer.value(req, res); }));
+  assert.deepEqual(replaced.facts, [['customApi', true, '0x80040237'], ['customApiRequestParameter', true, '0x80040237']]);
+
+  // Read as a pair, the code reader is the one the export held at the decision point, even when it is no function yet: a getter
+  // that answers null until the predicate installs a callable fails the code read after the window counted the row not started.
+  let code = null;
+  const late = await rejectWith(() => {
+    Object.defineProperty(contract, 'dataverseErrorCode', { get: () => code, configurable: true, enumerable: true });
+    set('notStartedAnswer', () => { code = () => 'late'; return true; });
+  });
+  assert.match(late.error || '', /is not a function/);
+  assert.deepEqual([late.window, late.facts], [[0, 1], []]);
+});
+
+// Each rejection holds its own pair: a predicate that installs another code reader and answers a second handle (another store, another
+// gate, through the same module) before it returns does not change the code the first handle's facts carry, as on the base.
+test('a rejection answered inside another rejection\'s predicate keeps each its own code reader', async () => {
+  const contract = require('../lib/managed-feature-contract.js');
+  const own = Object.getOwnPropertyDescriptors(contract);
+  const set = (k, v) => Object.defineProperty(contract, k, { value: v, configurable: true, writable: true, enumerable: true });
+  const rejected = () => ({ statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040237', message: 'Duplicate.' } }) });
+  for (const innerSays of [true, false]) {
+    const outer = harness();
+    const inner = harness();
+    try {
+      let innerOut;
+      const outerOut = await withFacets(outer.set, async (so) => {
+        const ho = outer.gate.screen({ method: 'POST', url: URL_API, body: JSON.stringify(apiBody()), headers: {}, scope: so });
+        ho.dispatching();
+        innerOut = await withFacets(inner.set, async (si) => {
+          const hi = inner.gate.screen({ method: 'POST', url: URL_API, body: JSON.stringify(apiBody()), headers: {}, scope: si });
+          hi.dispatching();
+          let calls = 0;
+          set('dataverseErrorCode', () => 'outer-code');
+          set('notStartedAnswer', () => {
+            calls += 1;
+            if (calls > 1) return innerSays;
+            set('dataverseErrorCode', () => 'inner-code');
+            hi.answered(rejected());
+            return true;
+          });
+          ho.answered(rejected());
+        });
+      });
+      assert.deepEqual(outerOut.facts.map((f) => f.serviceCode), ['outer-code', 'outer-code'], `outer, inner predicate ${innerSays}`);
+      assert.deepEqual(innerOut.facts.map((f) => f.serviceCode), innerSays ? ['inner-code', 'inner-code'] : [undefined, undefined], `inner, its predicate ${innerSays}`);
+    } finally {
+      for (const k of ['notStartedAnswer', 'dataverseErrorCode']) Object.defineProperty(contract, k, own[k]);
+    }
+  }
+});

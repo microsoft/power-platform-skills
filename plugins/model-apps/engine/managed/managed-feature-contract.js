@@ -1178,7 +1178,7 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
   if ('readLayers' in rest) throw codedError(CODES.notSettled, 'publishManagedScope reads every covered group with its family\'s shared reader (client, engine/managed/layer-readers.js); a caller\'s readLayers is not accepted');
   if (!store || !client || typeof client.get !== 'function' || !readers || typeof readers !== 'object' || typeof publish !== 'function') throw codedError(CODES.notSettled, 'publishManagedScope needs the store, a Dataverse client to read the saved and published layers with, and the publish');
   const gate = barrier || store;
-  for (const op of ['allowScope', 'blockScope', 'hold', 'release', 'withSendPermit']) {
+  for (const op of ['allowScope', 'blockScope', 'hold', 'release']) {
     if (typeof gate[op] !== 'function') throw codedError(CODES.notSettled, `publishManagedScope needs the publication barrier (${op})`);
   }
   const producerGate = sendPermitOf(publication);

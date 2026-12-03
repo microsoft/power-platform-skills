@@ -43,7 +43,7 @@ const withRule = (rule, value) => { const p = clone(PROFILES.hosting); p.rules[r
 // below), nor the solution settings template and import, whose ports are pac, an az token and the local file system. Those are the
 // only refusals, and they are the profile's. The general Web API request is on: a host that supplies its capabilities runs it
 // (pinned below).
-const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'spec.writeDoc', 'data.fix', 'data.plan', 'data.add', 'solution.settings']) });
+const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'spec.writeDoc', 'data.fix', 'data.plan', 'data.add', 'solution.settings', 'dataverseOperation.list', 'connectionReference.create', 'entities.provision', 'app.create']) });
 
 // The general Web API request is on under hosting for a host that hands the `environment` member — its bound origin, `origin()`, and
 // its one-attempt Web API transport, `request(request, { tokens })` — and the `url` service. There is no `http` or `dataverse`
@@ -626,4 +626,45 @@ test('the warnings and notices run() returns are the ones the pure decision give
       assert.deepEqual((envelope.policyNotices || []).map((n) => n.message), pure.warnings, `${profile} ${label}`);
     }
   }
+});
+
+// The built-in operation listing asks the environment nothing, but it is offered only behind the dataverse-operations feature flag,
+// which the command line reads from its own process environment; no host carries that switch, so its hosting cell is off and a hosted
+// request is refused by name. It changes nothing.
+test('hosting does not offer the built-in Dataverse operation listing: its hosting cell is off, and it is read-only', () => {
+  assert.equal(PROFILES.hosting.operations['dataverseOperation.list'], 'off');
+  assert.equal(typeof PROFILES.hosting.reasons['dataverseOperation.list'], 'string');
+  assert.deepEqual(codes(decide('hosting', 'dataverseOperation.list', spec())), ['NOT_ENABLED_IN_PROFILE']);
+  assert.equal(PROFILES.local.operations['dataverseOperation.list'], 'on');
+  assert.equal(findOperation('dataverseOperation.list').mutates, false);
+});
+
+// The create of a connection reference runs over an az token and a maker SDK workspace on the local disk, which no host binds, so its
+// hosting cell is off and a hosted request is refused by name. It changes the environment.
+test('hosting does not offer the create of a connection reference: its hosting cell is off, and it changes the environment', () => {
+  assert.equal(PROFILES.hosting.operations['connectionReference.create'], 'off');
+  assert.equal(typeof PROFILES.hosting.reasons['connectionReference.create'], 'string');
+  assert.deepEqual(codes(decide('hosting', 'connectionReference.create', spec())), ['NOT_ENABLED_IN_PROFILE']);
+  assert.equal(PROFILES.local.operations['connectionReference.create'], 'on');
+  assert.equal(findOperation('connectionReference.create').mutates, true);
+});
+
+// Provisioning tables runs over an az token and two maker SDK workspaces on the local disk, which no host binds, so its hosting cell is
+// off and a hosted request is refused by name. With `apply` it changes the environment.
+test('hosting does not offer table provisioning: its hosting cell is off, and it changes the environment', () => {
+  assert.equal(PROFILES.hosting.operations['entities.provision'], 'off');
+  assert.equal(typeof PROFILES.hosting.reasons['entities.provision'], 'string');
+  assert.deepEqual(codes(decide('hosting', 'entities.provision', spec())), ['NOT_ENABLED_IN_PROFILE']);
+  assert.equal(PROFILES.local.operations['entities.provision'], 'on');
+  assert.equal(findOperation('entities.provision').mutates, true);
+});
+
+// Creating an app runs over an az token and maker SDK workspaces on the local disk (the app's and the page backend's), which no host
+// binds, so its hosting cell is off and a hosted request is refused by name. It changes the environment.
+test('hosting does not offer the create of an app: its hosting cell is off, and it changes the environment', () => {
+  assert.equal(PROFILES.hosting.operations['app.create'], 'off');
+  assert.equal(typeof PROFILES.hosting.reasons['app.create'], 'string');
+  assert.deepEqual(codes(decide('hosting', 'app.create', spec())), ['NOT_ENABLED_IN_PROFILE']);
+  assert.equal(PROFILES.local.operations['app.create'], 'on');
+  assert.equal(findOperation('app.create').mutates, true);
 });

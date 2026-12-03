@@ -330,9 +330,10 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // lib/creates-*.js but the plain pass-through, which today's route wires.
 // Listed by their library paths and followed through the fold's recorded moves (helpers/fold-switch.js), so a module that moves into
 // engine/ stays in the list under its new path and the relaxed check below never runs on an empty list.
-const STABLE_IDENTITY_AT_FOLD = ['creates-capabilities.js', 'creates-catalog.js', 'creates-identity.js', 'creates-local.js', 'creates-port.js', 'creates-stable-build.js'].map((n) => `scripts/lib/${n}`);
+const STABLE_IDENTITY_AT_FOLD = ['creates-capabilities.js', 'creates-catalog.js', 'creates-identity.js', 'creates-local.js', 'creates-port.js', 'creates-port-rules.js', 'creates-stable-build.js', 'creates-stable-build-rules.js'].map((n) => `scripts/lib/${n}`);
 // A moved module whose library path stays as a binding (it re-exports the engine module) is listed under both paths: loading
-// either loads the stable-identity module.
+// either loads the stable-identity module. creates-port.js and creates-stable-build.js were each cut into their rules (-rules.js,
+// then engine/managed/) and the binding that makes them over the Node host: both are stable-identity modules.
 const stableIdentity = (moves = fold.readMoves()) => STABLE_IDENTITY_AT_FOLD.flatMap((f) => (moves.has(f) && fs.existsSync(path.join(PLUGIN, f)) ? [moves.get(f), f] : [moves.get(f) || f]));
 // A creates module added after the fold began — to the library or to the engine, where the fold moves them — joins the list by hand:
 // this fails until it does. Every creates-*.js but the plain pass-through (its engine half and its Node binding) is a stable-identity one.
@@ -392,12 +393,16 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // The process-flow helper likewise: the facade's forwarder, which the flows phase calls only in its declared branch, and the spec gate.
   assert.equal(engine.match(/require\('\.\.?\/bpf-settlement\.js'\)/g).length, 1);
   assert.equal(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'contract', 'app-spec.js'), 'utf8').match(/require\('\.\/bpf-settlement\.js'\)/g).length, 1);
-  // The rule reader loads it only through one lazy accessor, which verify and the download call only for a committed rule group.
-  assert.match(fs.readFileSync(path.join(SCRIPTS, 'lib', 'declared-rule-io.js'), 'utf8'), /^const settlement = \(\) => require\('\.\/rule-settlement\.js'\);$/m);
-  assert.equal(fs.readFileSync(path.join(SCRIPTS, 'lib', 'declared-rule-io.js'), 'utf8').match(/require\('\.\/rule-settlement\.js'\)/g).length, 1);
+  // The rule reader (its engine half; lib/declared-rule-io.js binds it) loads it only through one lazy accessor, which verify and the download call only for a committed rule group.
+  assert.match(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'features', 'process-flows', 'declared-rule-io.js'), 'utf8'), /^const settlement = \(\) => require\('\.\/rule-settlement\.js'\);$/m);
+  assert.equal(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'features', 'process-flows', 'declared-rule-io.js'), 'utf8').match(/require\('\.\/rule-settlement\.js'\)/g).length, 1);
   // The flow reader likewise, through one lazy accessor called only for a committed flow group.
-  assert.match(fs.readFileSync(path.join(SCRIPTS, 'lib', 'declared-bpf-io.js'), 'utf8'), /^const settlement = \(\) => require\('\.\/bpf-settlement\.js'\);$/m);
-  assert.equal(fs.readFileSync(path.join(SCRIPTS, 'lib', 'declared-bpf-io.js'), 'utf8').match(/require\('\.\/bpf-settlement\.js'\)/g).length, 1);
+  assert.match(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'features', 'process-flows', 'declared-bpf-io.js'), 'utf8'), /^const settlement = \(\) => require\('\.\/bpf-settlement\.js'\);$/m);
+  assert.equal(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'features', 'process-flows', 'declared-bpf-io.js'), 'utf8').match(/require\('\.\/bpf-settlement\.js'\)/g).length, 1);
+  // Their library paths are bindings over those readers: neither loads a settlement helper itself, so the only loads are the lazy ones above.
+  for (const name of ['declared-rule-io.js', 'declared-bpf-io.js']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(SCRIPTS, 'lib', name), 'utf8'), /(?:rule|bpf)-settlement\.js/, name);
+  }
   // The dashboard helper likewise, through one lazy accessor that only a declared dashboard's create calls. Its rules are the
   // engine's dashboard modules (engine/features/dashboards; the library paths are bindings over them), so each names the stable
   // module by a path relative to where it lives.

@@ -3584,7 +3584,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   plan's `declaration` mode: no workflow request, and a commit that records it, so the store keeps the current
   intent; an identical one is a no-op with no store write. Nothing is published. The managed download restores
   a flow with `securityRoles` only when every persona it names is in the downloaded spec or is PROVED from its
-  role (`lib/persona-restore.js` `createPersonaProver`, read-only, memoised per run). A persona owns its role
+  role (`features/app/persona-restore.js` `createPersonaProver`, read-only, memoised per run). A persona owns its role
   and is converged onto exactly what it declares (ReplacePrivilegesRole), so a persona is written only when a
   rebuild provably leaves the role as it is, all gates fail closed: exactly one role of the name in the ROOT
   business unit (`resolveRoleBusinessUnit` + `roleBuClause`; a lookup cut short — `hasMore` — refuses), carrying `SDK_ROLE_MARKER` with

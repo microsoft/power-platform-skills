@@ -58,6 +58,11 @@ const INPUTS = {
   'data.add': [{ spec: SPEC }],
   'data.fix': [{ verb: 'plan', appDir: 'app' }],
   'solution.settings': [{ command: 'template', solution: 'ContosoCore' }],
+  'dataverseOperation.list': [{}],
+  'connectionReference.create': [{ env: ENV, logicalName: 'contoso_office365users', connectorId: '/providers/Microsoft.PowerApps/apis/shared_office365users' }],
+  // entities.provision needs its environment only to apply, so both: the applied run takes it, the dry run is answered without it.
+  'entities.provision': [{ document: { solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' }, entities: [{ schemaName: 'contoso_task', displayName: 'Task', pluralName: 'Tasks', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] }], relationships: [] }, apply: true }, { document: { solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' }, entities: [{ schemaName: 'contoso_task', displayName: 'Task', pluralName: 'Tasks', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] }], relationships: [] }, apply: false }],
+  'app.create': [{ env: ENV, name: 'Task Tracker', solution: 'ContosoCore', pageIds: [PAGE] }],
 };
 
 // What a run needs, as capability-object members: its ports (and the delegates), and its services by the member that carries each.

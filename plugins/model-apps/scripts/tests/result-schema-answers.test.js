@@ -336,6 +336,113 @@ BRANCHES.push(
   settingsBranch('import-resent', (r) => r.importAttempts === 2 && r.importRefusals.length === 1),
   settingsBranch('import-pac', (r) => r.source === 'pac' && r.fallback.code === 'SOLUTION_STAGING_UNREADABLE'),
 );
+// dataverseOperation.list answers the reviewed catalogue's listing (engine/features/pages/dataverse-operation-offer.js): it takes no port
+// and no input. A catalogue that is not the reviewed pair fails the run, so only the answering branch is here.
+BRANCHES.push(
+  { op: 'dataverseOperation.list', label: 'the reviewed pair', input: {}, ports: () => ({}), shows: (r) => r.ok === true && r.operations.length === 2 },
+);
+
+// connectionReference.create answers only when the configuration helper saved or kept the reference; every other outcome is a failure
+// with the maker's message (engine/features/configuration/connection-reference-create.js settle). An in-memory environment whose plan
+// finds nothing unreadable and whose apply saves the line, or keeps it as it is.
+const connectionReferenceWorld = (outcome) => ({ environment: {
+  client: () => ({}),
+  withThrowawaySdk: async (options, fn) => fn(() => ({ initWorkspace: async () => {} })),
+  refusalText: () => null,
+  readDeploymentBindings: () => ({ errors: [] }),
+  configurationContext: () => ({}),
+  planConfiguration: async () => ({ unknown: [] }),
+  applyConfiguration: async () => ({ saved: [], unchanged: [], refused: [], unknown: [], [outcome]: [{ kind: 'connectionReference', id: '00000000-0000-4000-8000-000000000001' }] }),
+} });
+BRANCHES.push(...['saved', 'unchanged'].map((outcome) => ({
+  op: 'connectionReference.create',
+  label: outcome,
+  input: { env: 'https://contoso.crm.dynamics.com', logicalName: 'contoso_ref', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sharepointonline' },
+  ports: () => connectionReferenceWorld(outcome),
+  shows: (r) => r.ok === true && r.logicalName === 'contoso_ref' && r.connectionReferenceId === '00000000-0000-4000-8000-000000000001',
+})));
+
+// entities.provision answers a dry run's plan, or what it provisioned (engine/features/tables/entities-provision.js assembleResult). An
+// in-memory environment whose data model captured the table, one column and one relationship, and whose sample data made one row.
+const provisionDocument = () => ({
+  solution: { uniqueName: 'ContosoSolution', publisherPrefix: 'cto' },
+  entities: [{ schemaName: 'cto_ticket', displayName: 'Ticket', pluralName: 'Tickets', primaryAttribute: { schemaName: 'cto_name' }, columns: [{ schemaName: 'cto_code', type: 'Text' }] }],
+  relationships: [{ type: 'ManyToMany', schemaName: 'cto_ticket_ticket', entity1: 'cto_ticket', entity2: 'cto_ticket' }],
+  sampleData: { cto_ticket: [{ cto_name: 'One' }] },
+});
+const provisionWorld = () => ({ environment: {
+  emit: () => {},
+  checkLocalizedLabelLanguages: async () => {},
+  provisionSolution: async () => {},
+  provisionDataModel: async () => ({
+    entities: { cto_ticket: { logicalName: 'cto_ticket', entitySetName: 'cto_tickets', metadataId: '00000000-0000-4000-8000-000000000002' } },
+    columns: { cto_ticket: [{ schemaName: 'cto_code', logicalName: 'cto_code', metadataId: '00000000-0000-4000-8000-000000000003' }] },
+    relationships: [{ schemaName: 'cto_ticket_ticket', metadataId: '00000000-0000-4000-8000-000000000004' }],
+  }),
+  provisionSampleData: async () => ({ records: { cto_ticket: ['00000000-0000-4000-8000-000000000005'] } }),
+} });
+BRANCHES.push(
+  {
+    op: 'entities.provision',
+    label: 'dry run',
+    input: { document: provisionDocument(), apply: false, sampleData: true },
+    ports: provisionWorld,
+    shows: (r) => r.ok === true && r.dryRun === true && (Array.isArray(r.plan) ? r.plan.length === 5 : r.plan === 5),
+  },
+  {
+    op: 'entities.provision',
+    label: 'applied',
+    input: { document: provisionDocument(), apply: true, sampleData: true },
+    ports: provisionWorld,
+    shows: (r) => r.ok === true && r.solution === 'ContosoSolution' && r.entities.length === 1 && r.columns.length === 1 && r.relationships.length === 1,
+  },
+);
+
+// app.create answers the app it made (engine/features/app/app-create.js writeApp). An in-memory environment: a throwaway workspace whose
+// SDK finds the solution, the one page, a free unique name and the base language, reads no table for the page, and saves the push.
+const APP_PAGE = '0f8fad5b-d9cb-469f-a165-70867728950e';
+const appSdk = (solution) => {
+  const rows = (value) => ({ status: 200, headers: {}, body: { value } });
+  return {
+    dataverse: {
+      get: async (path) => {
+        if (path.startsWith('/uxagentprojects/')) return rows([{ uxagentprojectid: APP_PAGE, name: 'Overview', componentstate: 0 }]);
+        if (path.startsWith('/EntityDefinitions(')) return { status: 200, headers: {}, body: { ObjectTypeCode: 10372, MetadataId: '00000000-0000-4000-8000-000000000006' } };
+        return rows([]);
+      },
+    },
+    queryRecords: async (entity) => (entity === 'solution' ? [{ solutionid: '00000000-0000-4000-8000-000000000007', uniquename: solution, ismanaged: false }] : [{ languagecode: 1033 }]),
+    resolveArtifact: async () => [],
+    initWorkspace: async () => {},
+    createArtifact: async (type, def) => ({ id: '00000000-0000-4000-8000-000000000008', ...def }),
+    pushArtifact: async (type, id) => ({ id, saved: true }),
+    addSolutionComponent: async () => {},
+    publishArtifact: async () => ({ publish: { kind: 'submitted' } }),
+  };
+};
+const appWorld = (solution) => () => ({ environment: {
+  withThrowawaySdk: async (env, fn) => fn(() => appSdk(solution)),
+  readViewPins: async () => ({ dataSources: [], viewIds: [], warnings: [] }),
+  randomHex: () => '1a2b3c4d',
+  newId: () => '00000000-0000-4000-8000-000000000009',
+} });
+const appInput = (publish) => ({ env: 'https://contoso.crm.dynamics.com', name: 'Account Metrics', solution: 'ContosoCore', pageIds: [APP_PAGE], publish });
+BRANCHES.push(
+  {
+    op: 'app.create',
+    label: 'published, in a solution',
+    input: appInput(true),
+    ports: appWorld('ContosoCore'),
+    shows: (r) => r.ok === true && r.published === true && r.addedToSolution === true && r.navigation.pages.length === 1,
+  },
+  {
+    op: 'app.create',
+    label: 'a draft, in a system solution',
+    input: { ...appInput(false), solution: 'Default' },
+    ports: appWorld('Default'),
+    shows: (r) => r.ok === true && r.published === false && r.systemSolution === true && r.inSolution.length === 0,
+  },
+);
 
 async function rawAnswers(branch) {
   const op = OPERATIONS.find((o) => o.id === branch.op);
