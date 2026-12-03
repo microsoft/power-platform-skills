@@ -498,7 +498,7 @@ test('on the engine route a protected build whose environment variable and conne
 // The protected port's create identity lookup (its resolve) reads the identity's row through lib/configuration-create-bindings.js. A throw
 // planted there, only while that lookup is on the stack, stands for a lookup that fails: by a typed failure of a read or the store, or by a
 // defect of the code itself. `writesAfter` is every request that is not a read sent once the lookup has thrown.
-const RESOLVE_FRAME = /at (async )?Object\.resolve \([^)]*configuration-protected(?:-rules)?\.js/;
+const RESOLVE_FRAME = /at (async )?Object\.resolve \([^)]*configuration-protected\.js/;
 async function resolveThrowing(t, thrown) {
   const bindings = require('../lib/configuration-create-bindings.js');
   const spec = boundSpec();
