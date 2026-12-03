@@ -28,7 +28,7 @@ const {
   createPlan: () => require('./configuration-create-plan.js'),
   configurationArtifacts: () => require('./configuration-artifacts.js'),
   pageBindingTargets: () => require('../../engine/features/pages/page-binding-targets.js'),
-  pageBindings: () => require('./page-bindings.js'),
+  pageBindings: () => require('../../engine/contract/page-bindings.js'),
 });
 
 module.exports = {
