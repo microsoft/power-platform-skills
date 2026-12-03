@@ -42,6 +42,12 @@ that they accept the risk.
   on a built-in `Http` action is valid.)
 - **If a flow has no runs, say so** — do not invent or infer a failure cause.
 - **If an inventory covers only some environments or flows, say which.**
+- **Bound cross-environment inventory work.** Keep at most two environment reads
+  in flight and follow each environment's cursors sequentially. Start with a
+  bounded set (normally 10 environments). After the client's retries return an
+  error, record that environment as failed or partial and move on; do not launch
+  repeated full-tenant scans. Return partial coverage before the execution
+  budget expires. Failed reads are not zero-flow counts.
 
 ## Layout
 
