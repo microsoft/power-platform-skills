@@ -38,9 +38,9 @@
 //   wait(ms)                     a promise settled after about `ms` milliseconds: the default pause between publication reads
 //                                when the caller hands no `sleep` (on Node, setTimeout looked up at each wait, as before)
 // The create bridge is not part of these rules: the Node binding re-exports configuration-create-bridge.js's own functions.
-const { takePorts, portsOnUse, HELD } = require('../../engine/support/required-ports.js');
-const { isRestrictedSolution } = require('../../engine/managed/system-solutions.js');
-const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
+const { takePorts, portsOnUse, HELD } = require('../../support/required-ports.js');
+const { isRestrictedSolution } = require('../../managed/system-solutions.js');
+const { canonicalJson, normalizeGuid } = require('../../contract/declared-reconcile.js');
 
 const HOST = Object.freeze({ plan: HELD, bindings: HELD, state: HELD, withConfigurationWriteView: null });
 const ON_USE = Object.freeze({ wait: null });

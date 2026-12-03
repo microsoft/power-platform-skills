@@ -17,7 +17,7 @@ const S = require('./configuration-create-state.js');
 const { withConfigurationWriteView } = require('./configuration-transport.js');
 const { attachConfigurationCreateBridge, configurationCreateBridgeOf } = require('./configuration-create-bridge.js');
 const { waitPort } = require('../host/node/ports/wait.js');
-const { createConfigurationCreateWriter } = require('./configuration-create-writer-rules.js');
+const { createConfigurationCreateWriter } = require('../../engine/features/configuration/configuration-create-writer.js');
 
 const { createDefaultConfigurationWriter, classifyCreateAcknowledgment, classifyNewRulePublicationAcknowledgment } = createConfigurationCreateWriter({
   plan: P,

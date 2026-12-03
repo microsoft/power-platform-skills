@@ -3,6 +3,10 @@
     [
       "scripts/lib/configuration-value-entrance-rules.js",
       "engine/features/configuration/configuration-value-entrance.js"
+    ],
+    [
+      "scripts/lib/configuration-create-writer-rules.js",
+      "engine/features/configuration/configuration-create-writer.js"
     ]
   ],
   "splits": {
