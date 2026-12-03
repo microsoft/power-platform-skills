@@ -18,7 +18,7 @@
 const { R } = require('../contract/result-schema.js');
 const { PAGE_COMMAND_PORTS } = require('../contract/page-command-ports.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
-const { runPageCommand, failureOf } = lazyFunctions(() => require('../features/pages/page-commands.js'));
+const { runPageCommand, commandArgsProblems, failureOf } = lazyFunctions(() => require('../features/pages/page-commands.js'));
 
 const VERBS = Object.freeze(Object.keys(PAGE_COMMAND_PORTS));
 // The commands that write an app's navigation, each under the app's pages lease.
@@ -48,11 +48,21 @@ module.exports = {
     required: ['verb', 'args'],
     properties: {
       verb: { type: 'string', enum: VERBS, description: 'the command' },
-      args: { type: 'object', description: 'the command\'s arguments as the command line hands them on (scripts/genpage.js parseCommand)' },
+      args: { type: 'object', description: 'the command\'s arguments as the command line hands them on (scripts/genpage.js parseCommand); types takes its detail word, and the backend level detailLevel when given. Each command\'s are checked before anything is read, sent or leased (engine/features/pages/page-commands.js commandArgsProblems)' },
     },
   },
   async run({ input, ports, failure, CODES }) {
     const { verb, args } = input;
+    // A command's arguments are checked before any port is called: a malformed one is refused with nothing read, sent or leased, and
+    // add-to-app / remove-from-app never run without the app whose lease and write fence hold them.
+    const problems = commandArgsProblems(verb, args);
+    if (problems.length) {
+      return failure(CODES.INVALID_INPUT, `${problems.map((p) => p.problem).join('; ')}. Nothing was read, written or sent.`, {
+        outcome: 'nothing',
+        details: { problems: problems.map((p) => p.problem) },
+        safe: { findings: problems.map((p) => ({ code: 'invalid', path: p.path })) },
+      });
+    }
     // The command is handed the pinned methods only, as arrows that look each up at call time (the forms engine-crossings allows).
     const environment = {
       enumerateEnv: () => ports.environment.enumerateEnv(),

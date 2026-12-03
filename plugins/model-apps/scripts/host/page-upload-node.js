@@ -17,15 +17,14 @@ const fs = require('node:fs');
 // process racing the skill to plant one between its check and its write is out of their reach. Such a process
 // already holds the user's rights over the whole working directory (its pages, plan and manifest), and no check
 // inside the skill can stop it.
+// What the file is, read here; the words are the rules' (engine/features/pages/page-upload-checks.js linkProblemText).
 function notPlainFile(abs) {
+  const { linkProblemText } = require('../../engine/features/pages/page-upload-checks.js');
   let st;
   try { st = fs.lstatSync(abs); } catch (e) {
-    return e && e.code === 'ENOENT' ? null : `${abs} could not be inspected (${(e && e.code) || e})`;
+    return linkProblemText(abs, e && e.code === 'ENOENT' ? null : { unreadable: (e && e.code) || e });
   }
-  if (st.isFile() && st.nlink <= 1) return null;
-  if (st.isSymbolicLink()) return `${abs} is a symbolic link or junction, not a file written in place — writing it may have changed the file it points to; check that file, remove the link and re-run`;
-  if (st.isFile()) return `${abs} is a hard link (${st.nlink} names for one file), not a file written in place — writing it changed its other names too; check them, remove this one and re-run`;
-  return `${abs} is not a plain file (a folder or a special file) — remove it and re-run`;
+  return linkProblemText(abs, { file: st.isFile(), link: st.isSymbolicLink(), names: st.nlink });
 }
 
 // The page backend's methods, each called on the backend as the command line called it.

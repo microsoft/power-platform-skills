@@ -19,7 +19,7 @@ const { dataSourcesOf } = require('./content.js');
 const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelWarning } = require('./griffel-styles.js');
 const { checkPageName } = require('./page-name-taken.js');
 // The first phase, and what the second reads again under a turn, are the checks' own module.
-const { prepareUpload, beginUpload, finishUpload, uploadAppId, classifyRun, completionMarker, textInput, KNOWN, NEED_VALUE, USAGE, KIND_REFUSALS } = require('./page-upload-checks.js');
+const { prepareUpload, beginUpload, finishUpload, uploadAppId, classifyRun, completionMarker, textInput, linkProblemText, beforeDeployCode, KNOWN, NEED_VALUE, USAGE, KIND_REFUSALS } = require('./page-upload-checks.js');
 
 // Reads the deployed page once, for the update's guards: the base-marker comparison needs its source, and the Griffel check
 // compares a file with it. It never rejects — a page that cannot be read is `deployedError`, and one that is not there says
@@ -590,4 +590,4 @@ async function deploy(context) {
   }
 }
 
-module.exports = { prepareUpload, beginUpload, finishUpload, classifyRun, runUpload, takeRunPorts, deployUpload, uploadAppId, uploadCompletion, textInput, KNOWN, NEED_VALUE, USAGE, KIND_REFUSALS };
+module.exports = { prepareUpload, beginUpload, finishUpload, classifyRun, runUpload, takeRunPorts, deployUpload, uploadAppId, uploadCompletion, textInput, linkProblemText, beforeDeployCode, KNOWN, NEED_VALUE, USAGE, KIND_REFUSALS };

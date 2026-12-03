@@ -19,20 +19,23 @@
 const { R } = require('../contract/result-schema.js');
 const { PAGE_UPLOAD_PORTS } = require('../contract/page-upload-ports.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
-const { prepareUpload, runUpload, uploadAppId } = lazyFunctions(() => require('../features/pages/page-upload.js'));
+const { prepareUpload, runUpload, uploadAppId, beforeDeployCode } = lazyFunctions(() => require('../features/pages/page-upload.js'));
 
-// The command line's flags, each under its camelCase name; the switches are booleans.
+// The command line's flags, each under its camelCase name. A switch is true, or the text the command line read after its '='.
 const VALUES = ['env', 'app-id', 'code-file', 'compiled-code-file', 'page-id', 'name', 'name-file', 'data-sources', 'prompt', 'prompt-file',
   'agent-message', 'agent-message-file', 'model', 'connectors', 'actions', 'solution', 'app-dir', 'turn-id'];
 const SWITCHES = ['add-to-sitemap', 'clear-data-sources', 'overwrite-deployed', 'draft'];
 const camel = (flag) => flag.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 const LEFT = new Set(['nothing', 'partial', 'unknown']);
 
-// The flags the command line would have parsed: a value as given, a switch that is on as `true` (one that is off is not there).
+// The flags the command line would have parsed: a value as given; a switch as given — `true`, or the text after its `=`
+// (`--draft=false` is the string 'false') — and one that is `false` not there. The checks read each switch as the command line's are
+// read (page-upload-checks.js finishUpload): on only for `true` or 'true', and a --draft that is neither 'true' nor 'false' refused, so a
+// draft never publishes and a published create never becomes a draft.
 function flagsOf(input) {
   const flags = {};
   for (const flag of VALUES) if (input[camel(flag)] !== undefined) flags[flag] = input[camel(flag)];
-  for (const flag of SWITCHES) if (input[camel(flag)] === true) flags[flag] = true;
+  for (const flag of SWITCHES) if (input[camel(flag)] !== undefined && input[camel(flag)] !== false) flags[flag] = input[camel(flag)];
   return flags;
 }
 
@@ -59,7 +62,7 @@ module.exports = {
       name: { type: 'string', description: 'the page\'s name' },
       nameFile: { type: 'string', description: 'a file holding the page\'s name' },
       dataSources: { type: 'string', description: 'the tables the page reads, comma-separated logical names' },
-      clearDataSources: { type: 'boolean', description: 'an update leaves the page reading no table' },
+      clearDataSources: { type: 'any', description: 'an update leaves the page reading no table: on for true or \'true\'; false, \'false\' or any other text is off' },
       prompt: { type: 'string', description: 'the prompt the page was made from' },
       promptFile: { type: 'string', description: 'a file holding the prompt' },
       agentMessage: { type: 'string', description: 'the agent\'s message about the page' },
@@ -67,11 +70,11 @@ module.exports = {
       model: { type: 'string', description: 'the model id recorded with the page' },
       connectors: { type: 'string', description: 'a file holding the page\'s connector bindings, a JSON array' },
       actions: { type: 'string', description: 'a file holding the page\'s action bindings, a JSON array' },
-      addToSitemap: { type: 'boolean', description: 'place the page in the app\'s navigation' },
-      overwriteDeployed: { type: 'boolean', description: 'an update replaces a deployed page that changed since the base marker' },
+      addToSitemap: { type: 'any', description: 'place the page in the app\'s navigation: on for true or \'true\'; false, \'false\' or any other text is off' },
+      overwriteDeployed: { type: 'any', description: 'an update replaces a deployed page that changed since the base marker: on for true or \'true\'; false, \'false\' or any other text is off' },
       solution: { type: 'string', description: 'the unique name of the solution the page joins' },
       appDir: { type: 'string', description: 'the app\'s folder: its workspace holds the lease, the managed fence and the turn records' },
-      draft: { type: 'boolean', description: 'save the page (and its placement) without publishing it' },
+      draft: { type: 'any', description: 'save the page (and its placement) without publishing it: on for true or \'true\', off for false or \'false\'; any other value is refused' },
       turnId: { type: 'string', description: 'the caller-held turn a retried upload resumes' },
     },
   },
@@ -123,7 +126,8 @@ module.exports = {
     } catch (e) {
       // A refusal of the lease or the fence comes before the deploy reads or writes anything: the command line prints it so.
       if (entered || !appId) throw e;
-      const code = e && typeof e.code === 'string' && e.code ? e.code : 'GENPAGE_APP_LEASE_UNRESOLVED';
+      // The host marks the app's managed write fence it could not open (`fenceUnopened`); the code is the rule's (beforeDeployCode).
+      const code = beforeDeployCode(e, { fenceUnopened: Boolean(e && e.fenceUnopened === true) });
       const payload = { ok: false, appId, code, outcome: 'nothing', error: String((e && e.message) || e) };
       return failure(CODES.OPERATION_FAILED, payload.error, { outcome: 'nothing', details: { outcome: payload } });
     }

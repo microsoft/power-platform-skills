@@ -25,8 +25,6 @@ const { pageCommandPorts } = require('./page-command-node.js');
 
 // The time genpage.js gives the backend's removal (its DISPOSE_WAIT_MS): a scanner's handle on the workspace is waited out that long.
 const COMMAND_DISPOSE = Object.freeze({ waitMs: 10000 });
-// genpage.js's `--detail` words and the backend's names for them (its DETAILS): `types` hands the backend the name.
-const DETAILS = Object.freeze({ none: 'None', colors: 'ColorsDefaultsConstraints', descriptions: 'ColorsDefaultsConstraintsDescriptions' });
 
 // What each operation's Node side uses: taken once, before anything is made, read or sent; a missing one is PORT_MISSING, naming it.
 const COMMON_HANDS = { makeGenpageSdk: null, nodeTransport: null, withStandalonePagesLease: null, openStandaloneAppWriteFence: null, leftOnDiskWarning: null, writeFileSafe: null };
@@ -68,19 +66,27 @@ function nodeHands() {
 /**
  * The ports of one run of a page operation, and its clean-up.
  * @param {'page.upload'|'page.command'} op
- * @param {{ env: string, input: object }} run the environment's origin and the operation's input (the dispatcher's request)
+ * @param {{ env: string, input: object, onWarning?: (message: string) => void }} run the environment's origin and the operation's input
+ *   (the dispatcher's request), and who is told the upload's throttle and lease warnings as they happen (default: stderr, as
+ *   genpage-upload.js prints them)
  * @param {object} [hands] the Node functions used (default: this machine's)
- * @returns {{ environment: object, files: object, settle: () => Promise<string[]> }}
+ * @returns {{ environment: object, files: object, early: () => string[], settle: () => Promise<string[]> }} `early()` the throttle and
+ *   lease warnings so far, in the order given; `settle()` those and then the folder the backend's removal left, if any
  * @throws {TypeError & { code: 'PORT_MISSING' }} a hand missing, before anything is made
  */
-function pageOperationPorts(op, { env, input }, hands = nodeHands()) {
+function pageOperationPorts(op, { env, input, onWarning }, hands = nodeHands()) {
   if (!Object.prototype.hasOwnProperty.call(HANDS, op)) throw new TypeError(`pageOperationPorts: no Node ports for '${op}'`);
   const h = takePorts(`${op} on the Node host`, hands, HANDS[op]);
   const upload = op === 'page.upload';
   const appDir = upload ? input.appDir : input.args && input.args.appDir;
   const warnings = [];
-  // The upload's throttle and lease warnings go to stderr as the upload prints them; genpage.js keeps its lease's for the result.
-  const warn = upload ? (message) => h.stderr(`WARNING: ${message}\n`) : (message) => warnings.push(message);
+  // Every throttle and lease warning is kept, in order, for the result. The upload's are also told as they happen, as genpage-upload.js
+  // prints them on stderr; genpage.js prints its lease's beside its result, so a command's are told when it has answered (runPageLine).
+  const tell = typeof onWarning === 'function' ? onWarning : (message) => h.stderr(`WARNING: ${message}\n`);
+  const warn = (message) => {
+    warnings.push(message);
+    if (upload) tell(message);
+  };
   let genpage = null;
   let stock = null;
   const make = (fence) => {
@@ -88,6 +94,8 @@ function pageOperationPorts(op, { env, input }, hands = nodeHands()) {
     genpage = upload
       ? h.makeGenpageSdk(env, { ...h.nodeTransport(env), warn, throttle: h.makeThrottleBudget({ warn }), ...(input.turnId ? { turnBindings: h.appTurnStore(appDir) } : {}), ...barrier })
       : h.makeGenpageSdk(env, { ...h.nodeTransport(env), ...barrier });
+    // A command's ports are made over the backend: a backend made again (a second underLease) is the one they call.
+    stock = null;
     return genpage;
   };
   const backend = () => genpage || make(null);
@@ -104,9 +112,10 @@ function pageOperationPorts(op, { env, input }, hands = nodeHands()) {
       try {
         fence = h.openStandaloneAppWriteFence({ environment: env, appDir, appId });
       } catch (e) {
-        // The upload names an unreadable store so when its error has no code of its own (genpage-upload.js); genpage.js prints the error.
-        if (!upload || (e && e.code)) throw e;
-        throw Object.assign(new Error(String((e && e.message) || e)), { code: 'managed-binding-store-unreadable', outcome: 'nothing', cause: e });
+        // genpage.js prints the fence's error as it is. The upload's is marked as a fence not opened, and the operation names its code
+        // (engine/features/pages/page-upload-checks.js beforeDeployCode), as genpage-upload.js does.
+        if (!upload) throw e;
+        throw Object.assign(new Error(String((e && e.message) || e)), { ...(e && e.code ? { code: e.code } : {}), fenceUnopened: true, cause: e });
       }
     }
     const made = make(fence);
@@ -120,12 +129,12 @@ function pageOperationPorts(op, { env, input }, hands = nodeHands()) {
     ? uploadFilesPort({ path, readFile: fs.readFileSync, chooseBase: () => h.genpageBase, captured: { writeFileSafe: h.writeFileSafe, readTurnRecord: h.readTurnRecord, appTurnStore: h.appTurnStore } })
     : pageCommandPorts({}, captured).files;
   const settle = async () => {
-    if (!genpage) return warnings;
+    if (!genpage) return warnings.slice();
     let left = null;
     try { left = h.leftOnDiskWarning(await (upload ? genpage.dispose() : genpage.dispose(COMMAND_DISPOSE))); } catch { /* the backend's own folder; nothing to say when it cannot even answer */ }
-    return left ? [...warnings, left] : warnings;
+    return left ? [...warnings, left] : warnings.slice();
   };
-  return { environment, files, settle };
+  return { environment, files, early: () => warnings.slice(), settle };
 }
 
 const camel = (flag) => flag.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
@@ -133,7 +142,8 @@ const camel = (flag) => flag.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 /**
  * One dispatcher line of a page operation → its request, read as the page script reads its command line. Throws `usage(message)` for a
  * line the script would refuse as a usage error.
- *   page.upload  [genpage-upload.js flags]  →  { op, input: the flags in camelCase (a switch `true`), env }
+ *   page.upload  [genpage-upload.js flags]  →  { op, input: the flags in camelCase, each as parsed (a switch `true`, or the text after
+ *                                               its `=`), env } — a word that is not a flag is passed over, as the script passes it over
  *   page.command <verb> [genpage.js flags]  →  { op, input: { verb, args }, env }
  */
 function pageRequest(op, argv, usage) {
@@ -142,8 +152,7 @@ function pageRequest(op, argv, usage) {
     const { KNOWN, NEED_VALUE } = require('../../engine/features/pages/page-upload-checks.js');
     const flagError = validateFlags(argv, { known: KNOWN, needValue: NEED_VALUE });
     if (flagError) throw usage(flagError);
-    const { positional, flags } = parseArgs(argv);
-    if (positional.length) throw usage(`unexpected argument '${positional[0]}'`);
+    const { flags } = parseArgs(argv);
     const input = {};
     for (const [flag, value] of Object.entries(flags)) input[camel(flag)] = value;
     return { op, input, env: typeof flags.env === 'string' ? flags.env : '' };
@@ -156,26 +165,41 @@ function pageRequest(op, argv, usage) {
     if (error instanceof UsageError) throw usage(error.message);
     throw error;
   }
-  const args = command.verb === 'types' ? { ...command.args, detailLevel: DETAILS[command.args.detail] } : command.args;
-  return { op, input: { verb: command.verb, args }, env: command.env };
+  // `types` is handed its --detail word; the operation names the backend's level for it (page-commands.js DETAIL_LEVELS).
+  return { op, input: { verb: command.verb, args: command.args }, env: command.env };
+}
+
+// Carry the run's warnings into what it answers, as the scripts put them beside their result: the throttle and lease warnings, then the
+// result's own, then the folder the backend's removal left. A run that answered with no result of its own (a throw) has nowhere to carry them.
+function carried(envelope, early, late) {
+  if (!early.length && !late.length) return envelope;
+  const add = (payload) => ({ ...payload, warnings: [...early, ...(Array.isArray(payload.warnings) ? payload.warnings : []), ...late] });
+  const answer = { ...envelope, warnings: [...(envelope.warnings || []), ...early, ...late] };
+  if (envelope.ok && envelope.result && typeof envelope.result === 'object') answer.result = add(envelope.result);
+  const outcome = !envelope.ok && envelope.error && envelope.error.details && envelope.error.details.outcome;
+  if (outcome && typeof outcome === 'object') answer.error = { ...envelope.error, details: { ...envelope.error.details, outcome: add(outcome) } };
+  return answer;
 }
 
 /**
  * Run one page line (a request from `pageRequest`) on an engine of its own: the dispatcher's engine holds its ports for every line, and
  * these are one run's — the backend, made over the line's environment, is removed once the run has answered. The engine is made without
- * the dispatcher's defaults, so a page line loads none of the build's ports. The warnings `settle()` answers are told to `onWarning` and
- * added to the envelope's warnings.
+ * the dispatcher's defaults, so a page line loads none of the build's ports. The throttle and lease warnings, and the folder the removal
+ * left, are told to `onWarning` (the upload's first ones as they happen, as genpage-upload.js prints them) and carried in the answer:
+ * its warnings, and its result's — or its refusal's — in the order the scripts put them in theirs.
  */
-async function runPageLine({ op, input, env }, { onWarning }) {
+async function runPageLine({ op, input, env }, { onWarning }, hands = undefined) {
   const { createNodeEngine } = require('./engine-node-core.js');
-  const ports = pageOperationPorts(op, { env, input });
+  const ports = pageOperationPorts(op, { env, input, onWarning }, hands);
   let envelope;
   try {
     envelope = await createNodeEngine({ env: process.env, environment: ports.environment, files: ports.files }).run({ op, input }, { onWarning });
   } finally {
-    const warnings = await ports.settle();
-    for (const warning of warnings) onWarning(warning);
-    if (envelope && warnings.length) envelope.warnings = [...(envelope.warnings || []), ...warnings];
+    const early = ports.early();
+    const settled = await ports.settle();
+    const late = settled.slice(early.length);
+    for (const warning of op === 'page.upload' ? late : settled) onWarning(warning);
+    if (envelope) envelope = carried(envelope, early, late);
   }
   return envelope;
 }

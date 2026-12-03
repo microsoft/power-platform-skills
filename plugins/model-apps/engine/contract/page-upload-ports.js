@@ -15,7 +15,8 @@
 //                                          and enumeratePages stay members of the port all the same, so a backend without one is refused before
 //                                          anything is read;
 //     underLease(appId, run)               (the operation only) `run(info)` under the app's pages lease and its managed write fence, its
-//                                          answer; with no app, `run()` as it is. A refusal of the lease or the fence throws before `run`.
+//                                          answer; with no app, `run()` as it is. A refusal of the lease or the fence throws before `run`;
+//                                          a fence that could not be opened at all throws with `fenceUnopened: true`, its own `code` if it has one.
 //   files — the maker's disk, and the stores kept on it:
 //     resolve(p) / writeText(p, text)      as the page commands';
 //     linkProblem(p)                       null for a plain file with one name, or for nothing there; otherwise the sentence saying why the

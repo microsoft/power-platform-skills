@@ -51,6 +51,15 @@ const debt = (dir) => {
 const UPLOAD = ['--env', ENV, '--code-file', 'page.tsx', '--prompt-file', 'prompt.txt', '--agent-message-file', 'message.txt', '--name', 'Accounts', '--data-sources', 'account'];
 const PLACED = [...UPLOAD, '--app-id', APP_ID, '--add-to-sitemap', '--app-dir', 'app'];
 const APP = { pages: PAGES, app: true };
+const TURN = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+// An update of P1 from page.tsx, its base marker saying the deployed page was `deployed` when it was taken.
+const UPDATE = [...UPLOAD, '--app-id', APP_ID, '--page-id', P1, '--app-dir', 'app'];
+const marked = (deployed) => (dir) => {
+  files(dir);
+  const { writeMarker, pageHash } = require('../../lib/genpage-base.js');
+  const code = path.join(dir, 'page.tsx');
+  writeMarker(code, { pageId: P1, appId: APP_ID, deployedSha256: pageHash(deployed), localSha256: pageHash(fs.readFileSync(code, 'utf8')), source: 'download' });
+};
 const upload = (id, argv, more = {}) => ({ id: `upload/${id}`, entry: 'upload', argv, ...more });
 const command = (id, argv, more = {}) => ({ id: `command/${id}`, entry: 'command', argv, ...more });
 
@@ -62,6 +71,17 @@ const CASES = [
   upload('lease-held', PLACED, { world: APP, hold: APP_UNIQUE }),
   upload('publish-failed', PLACED, { world: { pages: PAGES, app: { publishFailures: 1 } } }),
   upload('sigint-placed', PLACED, { world: APP, sigintAtWrite: true }),
+  // Every spelling of a switch the command line reads, read as it reads them; a word that is not a flag is passed over.
+  upload('draft-placed', [...PLACED, '--draft'], { world: APP }),
+  upload('draft-true', [...UPLOAD, '--draft=true']),
+  upload('draft-false', [...UPLOAD, '--draft=false']),
+  upload('draft-word', [...UPLOAD, '--draft=yes']),
+  upload('switches-false', [...UPLOAD, '--app-id', APP_ID, '--app-dir', 'app', '--add-to-sitemap=false', '--clear-data-sources=false', '--overwrite-deployed=false'], { world: APP }),
+  upload('positional', [...UPLOAD, 'stray']),
+  upload('turn', [...PLACED, '--turn-id', TURN], { world: APP }),
+  upload('update', UPDATE, { world: { pages: PAGES, app: { published: [P1] } }, setup: marked(P1_SOURCE) }),
+  upload('update-overwrite-false', [...UPDATE, '--overwrite-deployed=false'], { world: { pages: PAGES, app: { published: [P1] } }, setup: marked('export const changed = 1;\n') }),
+  upload('update-overwrite', [...UPDATE, '--overwrite-deployed=true'], { world: { pages: PAGES, app: { published: [P1] } }, setup: marked('export const changed = 1;\n') }),
   command('list', ['list', '--env', ENV], { world: { pages: PAGES } }),
   command('list-in-app', ['list', '--env', ENV, '--app-id', APP_ID, '--include-unpublished'], { world: { pages: PAGES, app: { savedOnly: [P2] } } }),
   command('download', ['download', '--env', ENV, '--page-id', `${P1},${P2}`, '--output-directory', 'out'], { world: { pages: PAGES } }),

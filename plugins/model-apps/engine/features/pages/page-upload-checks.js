@@ -342,4 +342,23 @@ function finishUpload(flags, { files, turnId }, kind) {
 // The app whose pages lease and managed write fence the upload runs under, or null: an upload that names no app touches none.
 const uploadAppId = (flags) => (typeof flags['app-id'] === 'string' && flags['app-id'] ? flags['app-id'] : null);
 
-module.exports = { prepareUpload, beginUpload, finishUpload, uploadAppId, classifyRun, completionMarker, textInput, KNOWN, NEED_VALUE, USAGE, KIND_REFUSALS };
+// The words for an input file that is not a plain file written in place (the files port's `linkProblem`), from what the host read of it:
+// `facts` is null when nothing is there (the read reports that), `{ unreadable }` when it could not be inspected (the error's code), and
+// otherwise `{ file, link, names }` — a regular file, a symbolic link or junction, and its count of names (hard links). Null for a plain file.
+function linkProblemText(abs, facts) {
+  if (!facts) return null;
+  if (Object.prototype.hasOwnProperty.call(facts, 'unreadable')) return `${abs} could not be inspected (${facts.unreadable})`;
+  if (facts.file && facts.names <= 1) return null;
+  if (facts.link) return `${abs} is a symbolic link or junction, not a file written in place — writing it may have changed the file it points to; check that file, remove the link and re-run`;
+  if (facts.file) return `${abs} is a hard link (${facts.names} names for one file), not a file written in place — writing it changed its other names too; check them, remove this one and re-run`;
+  return `${abs} is not a plain file (a folder or a special file) — remove it and re-run`;
+}
+
+// The code of a refusal before the deploy is entered: the error's own; else, when the app's managed write fence could not be opened, the
+// store it reads (managed-binding-store-unreadable); else the app the lease is keyed by could not be named (GENPAGE_APP_LEASE_UNRESOLVED).
+function beforeDeployCode(e, { fenceUnopened = false } = {}) {
+  if (e && typeof e.code === 'string' && e.code) return e.code;
+  return fenceUnopened ? 'managed-binding-store-unreadable' : 'GENPAGE_APP_LEASE_UNRESOLVED';
+}
+
+module.exports = { prepareUpload, beginUpload, finishUpload, uploadAppId, classifyRun, completionMarker, textInput, linkProblemText, beforeDeployCode, KNOWN, NEED_VALUE, USAGE, KIND_REFUSALS };

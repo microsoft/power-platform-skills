@@ -109,7 +109,8 @@ async function types({ dataSources, outputFile, detail, detailLevel }, ports) {
   // The name is checked before the environment is asked for anything: a link or a directory at it, or a linked folder, is refused whatever the types would have been.
   files.plainFileTarget(target);
   if (files.isThere(parent)) files.outputFolder(parent);
-  const text = await genpage.runtimeTypes(dataSources, { detail: detailLevel });
+  // The command line names the backend's level itself (`detailLevel`); another caller gives the word, and the level is the word's.
+  const text = await genpage.runtimeTypes(dataSources, { detail: detailLevel === undefined ? DETAIL_LEVELS[detail] : detailLevel });
   files.outputFolder(parent, { create: true });
   const written = files.writeText(target, text);
   return { ok: true, outputFile: written, dataSources, detail, bytes: utf8ByteLength(text) };
@@ -226,6 +227,53 @@ function failureOf(error) {
   return { ok: false, error: String((error && error.message) || error), ...(code ? { code } : {}), ...known };
 }
 
+// The `--detail` words of `types` and the backend's names for them: the command hands the backend the name (`detailLevel`). The command
+// line keeps its own copy of these (scripts/genpage.js DETAILS), as it always had it.
+const DETAIL_LEVELS = Object.freeze({ none: 'None', colors: 'ColorsDefaultsConstraints', descriptions: 'ColorsDefaultsConstraintsDescriptions' });
+
+// What each command's arguments are, as scripts/genpage.js parseCommand hands them on: each member required or optional, and its kind
+// ('text', a non-empty string; 'texts', a non-empty list of them; 'switch', a boolean; or the list of the values it may be). A caller
+// other than the command line is held to the same shape before anything is read, sent or leased: add-to-app and remove-from-app name
+// the app whose lease and write fence they run under, and without one there is nothing to hold them to.
+const ARGS = Object.freeze({
+  list: { appId: ['text'], includeUnpublished: ['switch'] },
+  download: { pageIds: ['texts', 'required'], outputDirectory: ['text', 'required'], appId: ['text'] },
+  types: { dataSources: ['texts', 'required'], outputFile: ['text', 'required'], detail: [Object.keys(DETAIL_LEVELS), 'required'], detailLevel: [Object.values(DETAIL_LEVELS)] },
+  'add-to-app': { appId: ['text', 'required'], pageId: ['text', 'required'], title: ['text'], publish: ['switch'], appDir: ['text'] },
+  'remove-from-app': { appId: ['text', 'required'], pageId: ['text', 'required'], allowEmpty: ['switch'], publish: ['switch'], appDir: ['text'] },
+  delete: { pageId: ['text', 'required'], allowDestructive: ['switch'] },
+  'prepare-compiler-refresh': { pageId: ['text', 'required'], file: ['text', 'required'], expectedBaseSha256: ['text'], outputFile: ['text'] },
+});
+const isText = (value) => typeof value === 'string' && value !== '';
+const FITS = {
+  text: isText,
+  texts: (value) => Array.isArray(value) && value.length > 0 && value.every(isText),
+  switch: (value) => typeof value === 'boolean',
+};
+
+// Every way `args` is not the arguments of `verb` (a known command), each as { path, problem }; empty when they are.
+function commandArgsProblems(verb, args) {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return [{ path: ['args'], problem: 'args must be an object' }];
+  const shape = ARGS[verb];
+  const problems = [];
+  for (const [name, [kind, required]] of Object.entries(shape)) {
+    const value = args[name];
+    if (value === undefined) {
+      if (required) problems.push({ path: ['args', name], problem: `args.${name} is required for ${verb}` });
+      continue;
+    }
+    const fits = Array.isArray(kind) ? kind.includes(value) : FITS[kind](value);
+    if (!fits) {
+      const what = Array.isArray(kind) ? `one of ${kind.join(', ')}` : { text: 'a non-empty string', texts: 'a non-empty list of non-empty strings', switch: 'a boolean' }[kind];
+      problems.push({ path: ['args', name], problem: `args.${name} must be ${what}` });
+    }
+  }
+  for (const name of Object.keys(args)) {
+    if (!Object.prototype.hasOwnProperty.call(shape, name)) problems.push({ path: ['args', name], problem: `args.${name} is not an argument of ${verb} (known: ${Object.keys(shape).join(', ')})` });
+  }
+  return problems;
+}
+
 const RUN = { list, download, types, 'add-to-app': addToApp, 'remove-from-app': removeFromApp, delete: deletePage, 'prepare-compiler-refresh': prepareRefresh };
 
 // One command, by its verb, over the ports: what it answers, or what it throws.
@@ -233,4 +281,4 @@ function runPageCommand(verb, args, ports) {
   return RUN[verb](args, ports);
 }
 
-module.exports = { runPageCommand, failureOf, shownName };
+module.exports = { runPageCommand, commandArgsProblems, failureOf, shownName, DETAIL_LEVELS };

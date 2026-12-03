@@ -11,7 +11,7 @@ const path = require('node:path');
 const { PAGE_UPLOAD_PORTS } = require('../../engine/contract/page-upload-ports.js');
 const pageCommand = require('../../engine/operations/page-command.js');
 const memory = require('../../engine/tests/helpers/page-upload-memory.js');
-const { pageOperationPorts, nodeHands, HANDS } = require('../host/page-operations-node.js');
+const { pageOperationPorts, runPageLine, nodeHands, HANDS } = require('../host/page-operations-node.js');
 const { acquireAppPagesLease, applyWorkspaceOf } = require('../lib/app-operation-lease.js');
 const { createEngine } = require('../../engine/index.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -128,7 +128,7 @@ test('a lease another holder has refuses the deploy (pages-locked, nothing done)
   }
 });
 
-test('the managed fence opens before the backend is made; an upload names an unreadable store that has no code of its own', async () => {
+test('the managed fence opens before the backend is made; an upload marks a fence it could not open, and the operation names its code', async () => {
   const opened = [];
   const broken = () => { opened.push('fence'); throw new Error('the store is unreadable'); };
   for (const op of OPS) {
@@ -136,11 +136,49 @@ test('the managed fence opens before the backend is made; an upload names an unr
     const { hands: h, made } = hands(backend().genpage, { openStandaloneAppWriteFence: broken });
     const ports = pageOperationPorts(op, { env: ENV, input: appRun(op, 'app') }, h);
     await assert.rejects(ports.environment.underLease(APP, () => assert.fail('ran')), (e) => (op === 'page.upload'
-      ? e.code === 'managed-binding-store-unreadable' && e.outcome === 'nothing' && /unreadable/.test(e.message)
-      : e.message === 'the store is unreadable'));
+      ? e.fenceUnopened === true && e.code === undefined && e.message === 'the store is unreadable'
+      : e.message === 'the store is unreadable' && e.fenceUnopened === undefined));
     assert.deepEqual(opened, ['fence']);
     assert.deepEqual(made, [], `${op}: no backend is made`);
   }
+});
+
+// A page line run as the dispatcher runs it, over a backend that answers `answer(name)` and leaves its workspace behind: what the engine
+// answered, and what `onWarning` was told, in order.
+async function pageLine(op, input, answer, over = {}, told = []) {
+  const genpage = new Proxy({}, { get: (_, name) => (name === 'then' ? undefined : async () => (name === 'dispose' ? { left: ['W'] } : answer(name))) });
+  const envelope = await runPageLine({ op, input, env: ENV }, { onWarning: (w) => told.push(w) }, hands(genpage, over).hands);
+  return { envelope, told };
+}
+const LEFT = 'the page workspace could not be removed, so page source may be left on disk: W — delete the folder by hand';
+
+test('an upload\'s throttle warnings are told as they happen, and carried with the folder its removal left in its result and warnings, in order', async () => {
+  const dir = makeTempDir('page-operations-node-');
+  const codeFile = path.join(dir, 'Overview.tsx');
+  fs.writeFileSync(codeFile, memory.SOURCE);
+  const after = [];
+  const seen = [];
+  const { envelope } = await pageLine('page.upload', { env: ENV, codeFile }, (name) => (name === 'create' ? { pageId: memory.PAGE, publish: { kind: 'published' } } : null), {
+    makeThrottleBudget: ({ warn }) => { warn('throttled once'); seen.push([...after]); return {}; },
+  }, after);
+  assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
+  assert.deepEqual(seen, [['throttled once']], 'told as it happened, before the run answered');
+  assert.deepEqual(after, ['throttled once', LEFT]);
+  assert.equal(envelope.result.warnings[0], 'throttled once');
+  assert.equal(envelope.result.warnings.at(-1), LEFT);
+  assert.deepEqual(envelope.warnings, ['throttled once', LEFT]);
+});
+
+test('a command\'s lease warnings come before its own and the folder its removal left after, in its answer — a refusal\'s too — and are told once it answers', async () => {
+  const dir = makeTempDir('page-operations-node-');
+  const lease = ({ warn }, run) => { warn('a stale lock was cleared'); return run({ appUniqueName: UNIQUE }); };
+  const { envelope, told } = await pageLine('page.command', { verb: 'add-to-app', args: { appId: APP, pageId: memory.PAGE, appDir: dir } }, () => null, {
+    withStandalonePagesLease: lease, openStandaloneAppWriteFence: () => null,
+  });
+  assert.equal(envelope.ok, false);
+  assert.deepEqual(envelope.error.details.outcome.warnings, ['a stale lock was cleared', LEFT]);
+  assert.deepEqual(envelope.warnings, ['a stale lock was cleared', LEFT]);
+  assert.deepEqual(told, ['a stale lock was cleared', LEFT]);
 });
 
 test('a missing Node hand is PORT_MISSING, naming it, before anything is made', () => {
