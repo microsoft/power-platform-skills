@@ -13,7 +13,7 @@
 //
 // A reader is `async (client, group) => ({ savedSha256, publishedSha256 })`:
 //   client  a Dataverse client whose `get(path)` answers { status, body } (lib/sdk-http-client.js, sdk.dataverse);
-//   group   the committed group (lib/managed-bindings.js): `root.id` is the row, `publication.desiredSha256` the hash
+//   group   the committed group (engine/managed/managed-bindings.js): `root.id` is the row, `publication.desiredSha256` the hash
 //           the family recorded, which the reader's hashes must be comparable with;
 // and throws (`managed-publication-unverified`) for any read it cannot prove. Each entry is required lazily, so loading
 // this map loads no family's code.

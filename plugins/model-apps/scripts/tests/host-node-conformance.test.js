@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const https = require('node:https');
 const { createCancelController } = require('../../engine/ports/cancel.js');
-const { registerHttpConformance, BIG_BODY } = require('../../engine/tests/port-conformance/http.js');
+const { registerHttpConformance, BIG_BODY, TRICKLE, unlessPaused } = require('../../engine/tests/port-conformance/http.js');
 const { registerClockConformance } = require('../../engine/tests/port-conformance/clock.js');
 const { registerEntropyConformance } = require('../../engine/tests/port-conformance/entropy.js');
 const { registerLanguagesConformance } = require('../../engine/tests/port-conformance/languages.js');
@@ -61,6 +61,24 @@ async function listen(handler, tls) {
   };
 }
 
+// The 'trickle' and 'paused' answers: TRICKLE.bytes bytes, each one TRICKLE.gapMs after the one before it was written (a chain
+// of timeouts, so a pause of this process stretches the gap it falls in and never bunches the bytes after it), 'paused' with
+// one gap of TRICKLE.pauseMs. It stops when the client has gone.
+function drip(res, paused) {
+  res.writeHead(200);
+  let sent = 0;
+  let timer = null;
+  const next = () => {
+    if (res.destroyed) return;
+    sent += 1;
+    res.write('x');
+    if (sent === TRICKLE.bytes) { res.end(); return; }
+    timer = setTimeout(next, paused && sent === TRICKLE.pauseAfter ? TRICKLE.pauseMs : TRICKLE.gapMs);
+  };
+  res.on('close', () => clearTimeout(timer));
+  timer = setTimeout(next, TRICKLE.gapMs);
+}
+
 function scenarioServer() {
   const seen = [];
   const requests = [];
@@ -78,12 +96,7 @@ function scenarioServer() {
       if (name === 'auth') { res.writeHead(401, { 'www-authenticate': 'Bearer' }); res.end(); return; }
       if (name === 'torn') { res.writeHead(200, { 'content-length': 100 }); res.write('0123456789', () => res.socket.destroy()); return; }
       if (name === 'silent') return;
-      if (name === 'trickle') {
-        res.writeHead(200);
-        let sent = 0;
-        const tick = setInterval(() => { sent += 1; res.write('x'); if (sent === 8) { clearInterval(tick); res.end(); } }, 40);
-        return;
-      }
+      if (name === 'trickle' || name === 'paused') { drip(res, name === 'paused'); return; }
       res.writeHead(404);
       res.end();
     });
@@ -987,18 +1000,26 @@ test('node http: progress either way resets the idle timer: a slow steady upload
       req.on('end', () => res.end(String(read)));
       return;
     }
-    res.writeHead(200);
-    let sent = 0;
-    const tick = setInterval(() => { sent += 1; res.write('x'); if (sent === 8) { clearInterval(tick); res.end(); } }, 40);
+    drip(res, false);
   });
   const port = nodeHttp({ maxInFlightBytes: 2 * SIZE, allow: { dataverse: [server.origin] }, credentials: 'host', sign: () => 'Bearer x' });
   try {
-    const started = Date.now();
-    const up = await port.send(call(`${server.origin}/upload`, { method: 'POST', body: new Uint8Array(SIZE), idleMs: 250 }));
-    assert.deepEqual([up.kind, up.status, Buffer.from(up.body).toString()], ['reply', 200, String(SIZE)]);
-    assert.ok(Date.now() - started > 250, 'the upload outlasted idleMs, or it proves nothing');
-    const down = await port.send(call(`${server.origin}/download`, { idleMs: 150 }));
-    assert.deepEqual([down.kind, down.status, Buffer.from(down.body).toString()], ['reply', 200, 'x'.repeat(8)]);
+    // Each half on a real clock in this one process, so each is voided and run again only when a pause of this process could
+    // have caused its failure (unlessPaused, engine/tests/port-conformance/http.js).
+    await unlessPaused(250 - 40, async () => {
+      const started = Date.now();
+      const up = await port.send(call(`${server.origin}/upload`, { method: 'POST', body: new Uint8Array(SIZE), idleMs: 250 }));
+      assert.equal(up.kind, 'reply', `the upload ended as ${JSON.stringify(up)}`);
+      assert.deepEqual([up.status, Buffer.from(up.body).toString()], [200, String(SIZE)]);
+      assert.ok(Date.now() - started > 250, 'the upload outlasted idleMs, or it proves nothing');
+    });
+    await unlessPaused(TRICKLE.idleMs - TRICKLE.gapMs, async () => {
+      const started = Date.now();
+      const down = await port.send(call(`${server.origin}/download`, { idleMs: TRICKLE.idleMs }));
+      assert.equal(down.kind, 'reply', `the download ended as ${JSON.stringify(down)}`);
+      assert.deepEqual([down.status, Buffer.from(down.body).toString()], [200, 'x'.repeat(TRICKLE.bytes)]);
+      assert.ok(Date.now() - started > TRICKLE.idleMs, 'the download outlasted idleMs, or it proves nothing');
+    });
   } finally { await server.close(); }
 });
 

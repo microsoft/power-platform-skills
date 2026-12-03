@@ -47,7 +47,7 @@ const OPERATION_VARIANTS = Object.freeze(['app.plan.changedOnly', 'spec.lint.app
 const AUTHORING_ONLY = Object.freeze(['spec.validate', 'spec.lint', 'spec.render']);
 // Operations whose request carries no App Spec: the policy decides them on their operation and variant cells alone. Those that also
 // read no spec feature declare `features: 'none'` (create-with-profile.js admits that for this list and the authors only).
-const NO_SPEC = Object.freeze(['app.read', 'solution.provision', 'app.list', 'solution.addPage', 'dataverse.request', 'ai.preflight', 'page.sharedCheck', 'page.baseCheck', 'table.lookupMetadata', 'app.commandStates', 'connector.describe', 'connection.list', 'customApi.list', 'language.list', 'table.list', 'solution.inspect', 'spec.writeDoc', 'promotion.plan', 'solution.settings']);
+const NO_SPEC = Object.freeze(['app.read', 'solution.provision', 'app.list', 'solution.addPage', 'dataverse.request', 'ai.preflight', 'page.sharedCheck', 'page.baseCheck', 'table.lookupMetadata', 'app.commandStates', 'connector.describe', 'connection.list', 'customApi.list', 'language.list', 'table.list', 'solution.inspect', 'spec.writeDoc', 'promotion.plan', 'data.fix', 'solution.settings']);
 
 // Each finer rule a profile switches, and the code it refuses with. Generative pages are not a rule: a profile that cannot build
 // them has the `pages` feature not on, and that cell refuses them by name.

@@ -253,7 +253,7 @@ const HEADER_NAMED_KEYS = Object.freeze({
   'engine/features/forms/form-layout-reconcile.js': ['host', 'host', 'host', 'host'],
   'scripts/host/node/url.js': ['host'],
   'scripts/lib/contract-host.js': ['host'],
-  'scripts/lib/managed-bindings.js': ['expect'],
+  'engine/managed/managed-bindings.js': ['expect'],
   'scripts/lib/process-owner.js': ['host'],
 });
 

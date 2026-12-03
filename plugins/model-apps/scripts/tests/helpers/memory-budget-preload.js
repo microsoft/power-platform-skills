@@ -6,14 +6,38 @@
 //      the product's own TLS checks run unchanged. A plain (non-TLS) socket to anything but loopback is refused;
 //   2. the heap is sampled every 12 ms and at exit, and the highest `heapUsed` seen is written to MEMORY_BUDGET_PEAK — a
 //      fatal out-of-memory abort skips the exit sample, so the parent also reads `--trace-gc` lines;
-//   3. nothing else: no product module is loaded or changed here, so what is measured is the command line as a maker runs it.
-// Configuration, by environment variable: MEMORY_BUDGET_PORT (the fake's loopback port), MEMORY_BUDGET_PEAK (a file).
+//   3. every process the child starts is handed one more inherited descriptor: the write end of a pipe the parent opened as the
+//      child's fd 3 (MEMORY_BUDGET_HOLD). The parent's `close` comes once every holder of that pipe has exited, so it waits for the
+//      child AND the processes it started — the detached telemetry sender (lib/telemetry/lib/emit-spawn.js) writes its event under
+//      the run's home after the command has exited, and a folder removed before it ends is refused (ENOTEMPTY) or made again;
+//   4. nothing else: no product module is loaded or changed here, so what is measured is the command line as a maker runs it.
+// Configuration, by environment variable: MEMORY_BUDGET_PORT (the fake's loopback port), MEMORY_BUDGET_PEAK (a file),
+// MEMORY_BUDGET_HOLD (the descriptor every process the child starts inherits).
 const fs = require('node:fs');
 const net = require('node:net');
 const tls = require('node:tls');
+const { ChildProcess } = require('node:child_process');
 
 const port = Number(process.env.MEMORY_BUDGET_PORT);
 const peakFile = process.env.MEMORY_BUDGET_PEAK;
+const hold = Number(process.env.MEMORY_BUDGET_HOLD);
+
+if (Number.isInteger(hold) && hold > 2) {
+  // spawn, execFile and fork all start a process through ChildProcess.prototype.spawn(options), with `stdio` as the caller gave it:
+  // a string ('pipe', 'ignore', 'inherit') stands for all three, a shorter array's missing entries are 'pipe'. The held descriptor
+  // is appended after whatever the caller asked for (fork's 'ipc' included), so the descriptors the started process uses are unchanged.
+  const realSpawn = ChildProcess.prototype.spawn;
+  ChildProcess.prototype.spawn = function spawn(options) {
+    if (options && typeof options === 'object') {
+      const given = options.stdio === undefined || options.stdio === null ? 'pipe' : options.stdio;
+      const stdio = typeof given === 'string' ? [given, given, given] : [...given];
+      while (stdio.length < 3) stdio.push(undefined);
+      stdio.push(hold);
+      return realSpawn.call(this, { ...options, stdio });
+    }
+    return realSpawn.call(this, options);
+  };
+}
 
 const realTlsConnect = tls.connect;
 tls.connect = function connect(...args) {

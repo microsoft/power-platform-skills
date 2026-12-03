@@ -166,7 +166,7 @@ test('a profile that leaves an operation, a feature or a rule unclassified is re
   const noOp = clone(PROFILES.hosting);
   delete noOp.operations['app.plan'];
   const noPolicyOp = clone(PROFILES.local);
-  delete noPolicyOp.operations['data.add'];
+  delete noPolicyOp.operations['app.build'];
   const noFeature = clone(PROFILES.hosting);
   delete noFeature.features.customApis;
   const noRule = clone(PROFILES.hosting);
@@ -188,7 +188,7 @@ test('a profile that leaves an operation, a feature or a rule unclassified is re
   const extraLimit = clone(PROFILES.local);
   extraLimit.limits.inputBytes = 1;
   refusedAs(noOp, /app\.plan/, /operations/);
-  refusedAs(noPolicyOp, /data\.add/, /operations/);
+  refusedAs(noPolicyOp, /app\.build/, /operations/);
   refusedAs(noFeature, /customApis/, /features/);
   refusedAs(noRule, /inlineContent/, /rules/);
   refusedAs(badCell, /pages/, /on.*off.*later|'on', 'off' or 'later'/);
@@ -374,12 +374,12 @@ test('describe() shows a variant of an offered operation that the profile refuse
   for (const op of hosted.operations.filter((o) => !['app.plan', 'spec.lint', 'spec.render'].includes(o.id))) assert.ok(!('refusedVariants' in op), op.id);
 });
 
-// The request policy decides some names (app.build, data.add, …) that no engine registers: a host's own writer runs them. A caller
+// The request policy decides some names (app.build) that no engine registers: a host's own writer runs them. A caller
 // must be able to tell such a name from an operation it can call, in the catalogue, in the profile and in the answer to a call.
 test('a name the policy decides but the engine cannot run is listed apart, explained in the profile, and refused by a code of its own', async () => {
   const registered = OPERATIONS.map((o) => o.id);
   assert.deepStrictEqual([...POLICY_ONLY_OPERATIONS], REQUEST_OPERATIONS.filter((id) => !registered.includes(id)));
-  assert.deepStrictEqual([...POLICY_ONLY_OPERATIONS].sort(), ['app.build', 'data.add', 'data.plan']);
+  assert.deepStrictEqual([...POLICY_ONLY_OPERATIONS].sort(), ['app.build']);
   for (const [name, profile] of Object.entries(PROFILES)) {
     for (const id of POLICY_ONLY_OPERATIONS) assert.match(profile.reasons[id] || '', /\S/, `${name} says why ${id} is not callable here`);
     // 'full' is the local host's choice only (the command line); a hosted engine always answers safe projections.
@@ -453,9 +453,11 @@ test('the catalogue tells an operation that writes into the caller\'s folder fro
     // app.read changes no environment, but publishes the App Spec and its page tree into the folder the caller chose, replacing what is there.
     assert.equal(op.publishes, op.id === 'app.read', op.id);
     // solution.provision (it creates a solution), solution.addPage (it adds components to one), app.teardown (it deletes the app and
-    // what it owns), dataverse.request (it sends the caller's request, of any method) and solution.settings (its import imports a
-    // solution; its template writes one file the caller names, as spec.writeDoc does) change the environment; none writes into a folder.
-    assert.equal(op.mutates, ['app.teardown', 'solution.provision', 'solution.addPage', 'dataverse.request', 'solution.settings'].includes(op.id), op.id);
+    // what it owns), data.fix (it writes existing rows), data.add (it inserts sample rows), dataverse.request (it sends the caller's
+    // request, of any method) and solution.settings (its import imports a solution; its template writes one file the caller names, as
+    // spec.writeDoc does) change the environment; none writes into a folder (data.fix keeps its plan and results as private records of
+    // its own, not an output).
+    assert.equal(op.mutates, ['app.teardown', 'data.fix', 'data.add', 'solution.provision', 'solution.addPage', 'dataverse.request', 'solution.settings'].includes(op.id), op.id);
   }
   const row = renderCatalog('local').split('\n').find((l) => l.startsWith('| `app.read`'));
   assert.match(row, /\| files in the output folder \|/, 'its catalogue row says what it changes');

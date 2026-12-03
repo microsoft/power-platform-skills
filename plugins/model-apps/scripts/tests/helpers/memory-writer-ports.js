@@ -78,7 +78,7 @@ function createMemoryWriterPorts({ root = '/memory', seed, ts = null, makerSdk =
   const pageViews = createMemoryPageViews({ ts });
   const scratch = createMemoryScratch();
   const pageOwnership = createPageOwnershipRecords(statePorts);
-  const { viewContinuations: continuations, managedBindings: bindings, refusedViewCreates: refusals } = createMemoryWriterHostStores(state, pageOwnership);
+  const { viewContinuations: continuations, managedBindings: bindings, refusedViewCreates: refusals } = createMemoryWriterHostStores(state, pageOwnership, { clock });
   let makerSdkLoads = 0;
   const load = () => {
     makerSdkLoads += 1;
