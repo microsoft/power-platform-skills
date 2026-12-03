@@ -1,6 +1,11 @@
 {
   "moves": [],
   "splits": {
+    "scripts/genpage.js": [
+      "engine/features/pages/page-commands.js",
+      "scripts/genpage.js",
+      "scripts/host/page-command-node.js"
+    ],
     "scripts/genpage-plan-provenance.js": [
       "engine/features/pages/plan-provenance.js",
       "scripts/genpage-plan-provenance.js",

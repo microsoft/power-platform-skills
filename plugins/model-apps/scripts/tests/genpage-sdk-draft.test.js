@@ -122,13 +122,14 @@ function callsIn(code, name) {
   return calls;
 }
 
-test('the build never asks for a draft placement: only the page CLI (scripts/genpage.js, and the uploader\'s --draft) spells `publish: false` into placeInApp, and the build\'s one placement always hands over beforeAppWrite — which a draft is refused with', () => {
+test('the build never asks for a draft placement: only the page CLI (scripts/genpage.js through its engine page command, and the uploader\'s --draft) spells `publish: false` into placeInApp, and the build\'s one placement always hands over beforeAppWrite — which a draft is refused with', () => {
   const drafting = [];
   for (const file of productionScripts()) {
     const code = withoutComments(fs.readFileSync(file, 'utf8'));
     for (const call of callsIn(code, 'placeInApp')) if (/\bpublish\s*:\s*false\b|\bdraft\b/i.test(call)) drafting.push(scriptLabel(file));
   }
-  assert.deepStrictEqual(drafting.sort(), ['genpage-upload.js', 'genpage.js'].sort(), 'add-to-app --draft and upload --draft are the placements that ask for a draft');
+  // genpage.js's add-to-app is the engine's page command (engine/features/pages/page-commands.js), run by that script.
+  assert.deepStrictEqual(drafting.sort(), ['genpage-upload.js', 'engine/features/pages/page-commands.js'].sort(), 'add-to-app --draft and upload --draft are the placements that ask for a draft');
 
   // The build is the writer: the facade lib/sdk-build.js and the parts it was cut into (lib/build-writer/), read whole.
   const build = withoutComments(require('./helpers/fresh-writer.js').writerSource().text);
