@@ -1,0 +1,39 @@
+{
+  "moves": [],
+  "splits": {
+    "scripts/genpage.js": [
+      "engine/features/pages/page-commands.js",
+      "scripts/genpage.js",
+      "scripts/host/page-command-node.js"
+    ],
+    "scripts/genpage-plan-provenance.js": [
+      "engine/features/pages/plan-provenance.js",
+      "scripts/genpage-plan-provenance.js",
+      "scripts/host/plan-provenance-node.js"
+    ],
+    "scripts/generate-page-manifest.js": [
+      "engine/features/pages/page-manifest-write.js",
+      "scripts/generate-page-manifest.js",
+      "scripts/host/page-manifest-node.js"
+    ],
+    "scripts/promote-intent-pages.js": [
+      "engine/features/pages/intent-promotion.js",
+      "scripts/host/intent-promotion-node.js",
+      "scripts/promote-intent-pages.js"
+    ],
+    "scripts/genpage-worker-output.js": [
+      "engine/features/pages/worker-output.js",
+      "scripts/genpage-worker-output.js",
+      "scripts/host/worker-output-node.js"
+    ],
+    "scripts/write-page-plan.js": [
+      "engine/features/pages/page-plan-write.js",
+      "scripts/host/page-plan-write-node.js",
+      "scripts/write-page-plan.js"
+    ],
+    "scripts/lib/page-structure.js": [
+      "scripts/lib/host-page-views.js",
+      "scripts/lib/page-structure.js"
+    ]
+  }
+}
