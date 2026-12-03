@@ -4,8 +4,9 @@
 // backend's reads of the tables the pages read and their default public views, and the random parts of a create (the unique name's
 // hex digits, the site map's id).
 //
-// What the entry hands over is its own (`withThrowawaySdk`, `makeGenpageSdk`, `nodeTransport`: it requires them itself, so a module a
-// test stubs at the entry is the one used; and `writeStderr`, its process's stderr). The test seams are the script's export's, unchanged: `httpClient` (the SDK's HttpClient in
+// What the entry hands over is its own (`withThrowawaySdk`, `nodeTransport` and the crypto defaults `randomBytes` / `randomUUID`, which
+// it destructured when it was required, and `makeGenpageSdk`, all called bare — so an export replaced after the entry was required is not
+// the one used, and a module a test stubs at the entry is; and `writeStderr`, its process's stderr). The test seams are the script's export's, unchanged: `httpClient` (the SDK's HttpClient in
 // place of the az-token one) and `seams` ({ randomHex, newId, makeGenpageSdk }), each read where the script read it — `randomHex` when
 // a unique name is derived, `makeGenpageSdk` when the views are read, `newId` when the site map's id is chosen.
 const { leftOnDiskWarning } = require('../../engine/support/left-on-disk.js');
@@ -44,16 +45,16 @@ async function readViewPins(env, httpClient, pages, makeBackend, { nodeTransport
 /**
  * @param {object} [httpClient] - the SDK's HttpClient; the az-token one for the run's environment when omitted (a test seam)
  * @param {object} seams - { randomHex(), newId(), makeGenpageSdk(env, deps) }, each optional (a test seam)
- * @param {object} entry - { withThrowawaySdk, makeGenpageSdk, nodeTransport, writeStderr }: the entry's own requires, and its
+ * @param {object} entry - { withThrowawaySdk, makeGenpageSdk, nodeTransport, randomBytes, randomUUID, writeStderr }: the entry's own requires, and its
  *   stderr (the process the entry runs in, as a test that loads the entry sees it)
  * @returns {object} the environment port
  */
-function appCreatePorts(httpClient, seams, { withThrowawaySdk, makeGenpageSdk, nodeTransport, writeStderr }) {
+function appCreatePorts(httpClient, seams, { withThrowawaySdk, makeGenpageSdk, nodeTransport, randomBytes, randomUUID, writeStderr }) {
   return {
     withThrowawaySdk: (env, fn) => withThrowawaySdk({ env, httpClient, clientDeps: nodeTransport(env), prefix: 'apps-' }, fn),
     readViewPins: (env, pages) => readViewPins(env, httpClient, pages, seams.makeGenpageSdk || makeGenpageSdk, { nodeTransport, writeStderr }),
-    randomHex: () => (seams.randomHex || (() => require('node:crypto').randomBytes(4).toString('hex')))(),
-    newId: () => (seams.newId || require('node:crypto').randomUUID)(),
+    randomHex: () => (seams.randomHex || (() => randomBytes(4).toString('hex')))(),
+    newId: () => (seams.newId || randomUUID)(),
   };
 }
 

@@ -2,7 +2,8 @@
 // The Node side of the `entities.provision` operation (engine/operations/entities-provision.js): its environment port as
 // scripts/provision-entities.js composes it for one run (engine/contract/entities-provision-ports.js) — the shared provisioning
 // core (lib/entity-provision.js) over the two maker SDK clients the entry made, with the entry's narration, warnings and
-// provisioned-language read.
+// provisioned-language read. The core's functions are the ones the entry destructured when it was required, and every function — the
+// core's and the caller's own `emit` — is called bare, the callback with its event only, as the script called them.
 //
 // The test seam is the script's export's, unchanged: `deps` ({ log, emit, warn, sdk, provision, provisionedLanguages }). It is read
 // as the script read it: log, emit, warn, sdk and provision once each, in that order, when the run first reaches the environment (the
@@ -11,9 +12,11 @@
 
 /**
  * @param {object} deps - { log?, emit?, warn?, sdk, provision, provisionedLanguages? }
+ * @param {object} core - { provisionSolution, provisionDataModel, provisionSampleData, checkLocalizedLabelLanguages }: the entry's
+ *   captures of lib/entity-provision.js
  * @returns {object} the environment port
  */
-function entitiesProvisionPorts(deps) {
+function entitiesProvisionPorts(deps, { provisionSolution, provisionDataModel, provisionSampleData, checkLocalizedLabelLanguages }) {
   let taken = null;
   const take = () => {
     if (taken) return taken;
@@ -22,21 +25,25 @@ function entitiesProvisionPorts(deps) {
     const warn = deps.warn || (() => undefined);
     const sdk = deps.sdk;
     const provision = deps.provision;
-    // The shared core is loaded when the run first needs it: a dry run never does.
-    const core = require('../lib/entity-provision.js');
-    taken = { log, emit, warn, sdk, provision, core };
+    taken = { log, emit, warn, sdk, provision };
     return taken;
   };
   return {
-    emit: (event) => take().emit(event),
-    checkLocalizedLabelLanguages: (spec) => take().core.checkLocalizedLabelLanguages(spec, deps.provisionedLanguages),
+    emit: (event) => {
+      const { emit } = take();
+      return emit(event);
+    },
+    checkLocalizedLabelLanguages: (spec) => {
+      take();
+      return checkLocalizedLabelLanguages(spec, deps.provisionedLanguages);
+    },
     provisionSolution: ({ runner, solution }) => {
-      const { sdk, provision, core } = take();
-      return core.provisionSolution({ sdk, provision, runner, solution });
+      const { sdk, provision } = take();
+      return provisionSolution({ sdk, provision, runner, solution });
     },
     provisionDataModel: ({ runner, spec, apply, languageCode, localizedLabelsChecked }) => {
-      const { sdk, provision, warn, core } = take();
-      return core.provisionDataModel({
+      const { sdk, provision, warn } = take();
+      return provisionDataModel({
         sdk,
         provision,
         runner,
@@ -51,8 +58,8 @@ function entitiesProvisionPorts(deps) {
       });
     },
     provisionSampleData: ({ runner, spec, dataModel }) => {
-      const { sdk, provision, core } = take();
-      return core.provisionSampleData({ sdk, provision, runner, spec, dataModel });
+      const { sdk, provision } = take();
+      return provisionSampleData({ sdk, provision, runner, spec, dataModel });
     },
   };
 }

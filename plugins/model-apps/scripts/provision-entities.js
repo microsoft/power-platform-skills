@@ -8,9 +8,15 @@
 //
 // The rules and the run are the engine's entities.provision (engine/operations/entities-provision.js, its rules in
 // engine/features/tables/entities-provision.js) over this machine's environment port (host/entities-provision-node.js). This file
-// is the command line: the arguments, the two SDK workspaces, the printing and the exit code. What it needs past the arguments is
-// loaded where it is first used.
+// is the command line: the arguments, the two SDK workspaces, the printing and the exit code. The provisioning core, the client's
+// factories and the workspaces are destructured here, when the entry is required, as the script always did: an export replaced
+// afterwards is not the one a run uses, and each is called bare (scripts/tests/fixtures/write-scripts-captures.json). The engine and the
+// SDK bundle load where they are first used.
 const path = require('node:path');
+const { provisionSolution, provisionDataModel, provisionSampleData, checkLocalizedLabelLanguages } = require('./lib/entity-provision.js');
+const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+const { nodeTransport } = require('./host/node-transport.js');
+const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, readProvisionedLanguages, dataverseRequest } = require('./lib/dataverse-auth.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
@@ -21,9 +27,6 @@ const { makeWritesBlocking } = require('./lib/output-redaction.js');
 //                  fetchEntityMetadata/queryRecords).
 async function makeSdk(env, input) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js');
-  const { createAzHttpClient } = require('./lib/sdk-http-client.js');
-  const { nodeTransport } = require('./host/node-transport.js');
-  const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
   const httpClient = createAzHttpClient(env, nodeTransport(env));
   const sdkTempDir = makeTempWorkspace('provision-');
   const provisionTempDir = makeTempWorkspace('provision-');
@@ -74,7 +77,7 @@ async function provisionEntities(input, opts = {}, deps = {}) {
   const { apply, sampleData, languageCode } = opts;
   const { entitiesProvisionPorts } = require('./host/entities-provision-node.js');
   const { createNodeEngine } = require('./host/engine-node-core.js');
-  const engine = createNodeEngine({ env: process.env, capabilities: ['environment'], environment: entitiesProvisionPorts(deps) });
+  const engine = createNodeEngine({ env: process.env, capabilities: ['environment'], environment: entitiesProvisionPorts(deps, { provisionSolution, provisionDataModel, provisionSampleData, checkLocalizedLabelLanguages }) });
   const answer = await engine.run({
     op: 'entities.provision',
     input: {

@@ -42,6 +42,17 @@
 // checked before the command is run again.
 
 const { parseArgs, validateFlags, emitResult, ensureOk, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
+// What the run's Node side calls — the throwaway SDK workspace, the default client's factories and the configuration helper — is
+// destructured here, when the entry is required, as the script always did: an export replaced afterwards is not the one a run uses, and
+// each is called bare (scripts/tests/fixtures/write-scripts-captures.json). The engine loads at the point of use.
+const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
+const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+const { nodeTransport } = require('./host/node-transport.js');
+const { standaloneClient } = require('./host/standalone-read.js');
+const {
+  validateConfiguration, readDeploymentBindings, planConfiguration, applyConfiguration, configurationAuthorizationKeys, configurationContext,
+} = require('./lib/configuration-artifacts.js');
+const { configurationSendOnce } = require('./lib/configuration-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 const USAGE = 'Usage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]';
@@ -66,9 +77,19 @@ async function createConnectionReference({ env, logicalName, connectorId, connec
   // go over as a list: the configuration helper copies the Set it is given (configurationContext), and only a string can match a key.
   const absent = (value) => (value === null ? undefined : value);
   const keys = authorized instanceof Set ? [...authorized].filter((key) => typeof key === 'string') : undefined;
+  // No environment and no client of the caller's: the script read the bindings, then made its default client, whose own refusal of
+  // the origin ("Invalid Dataverse org URL") the call rejected with. It is made the same way here, before the engine would answer the
+  // blank environment as an input error.
+  if (!httpClient && (typeof env !== 'string' || env.trim() === '')) {
+    const entry = { logicalName, connectorId, ...(displayName ? { name: displayName } : {}) };
+    readDeploymentBindings(connectionId ? { ConnectionReferences: [{ LogicalName: logicalName, ConnectionId: connectionId }] } : undefined, { connectionReferences: [entry] });
+    commandClient(env);
+  }
   const { connectionReferencePorts } = require('./host/connection-reference-create-node.js');
   const { createNodeEngine } = require('./host/engine-node-core.js');
-  const engine = createNodeEngine({ env: process.env, capabilities: ['environment'], environment: connectionReferencePorts(httpClient, deps, { makeClient: commandClient, ensureOk }) });
+  const engine = createNodeEngine({ env: process.env, capabilities: ['environment'], environment: connectionReferencePorts(httpClient, deps, {
+    makeClient: commandClient, ensureOk, withThrowawaySdk, readDeploymentBindings, configurationContext, planConfiguration, applyConfiguration,
+  }) });
   const answer = await engine.run({
     op: 'connectionReference.create',
     input: { env, logicalName, connectorId, connectionId: absent(connectionId), displayName: absent(displayName), solution: absent(solution), authorized: keys },
@@ -79,13 +100,8 @@ async function createConnectionReference({ env, logicalName, connectorId, connec
 }
 
 // The az-token client with every configuration write sent once (the client's retry loop would re-send a create whose answer was
-// lost), made here through the read session (host/standalone-read.js) from the factories this entry requires, so a factory or
-// transport stubbed at the entry is the one used. Loaded when the run makes its client, not before.
+// lost), made here through the read session (host/standalone-read.js) from the factories this entry captured when it was required.
 function commandClient(env) {
-  const { standaloneClient } = require('./host/standalone-read.js');
-  const { createAzHttpClient } = require('./lib/sdk-http-client.js');
-  const { nodeTransport } = require('./host/node-transport.js');
-  const { configurationSendOnce } = require('./lib/configuration-transport.js');
   return standaloneClient({ createAzHttpClient, nodeTransport }, env, { sendOnce: configurationSendOnce });
 }
 
@@ -126,8 +142,6 @@ async function main() {
   }
   // The same rules the App Spec's `connectionReferences` are held to: a logical name Dataverse accepts and a connector
   // API id, checked before any workspace is made or request sent.
-  // The configuration helper is loaded here, after the arguments that need none of it.
-  const { validateConfiguration, configurationAuthorizationKeys } = require('./lib/configuration-artifacts.js');
   const entry = { logicalName, connectorId, ...(flags['display-name'] ? { name: flags['display-name'] } : {}) };
   const { errors } = validateConfiguration({ connectionReferences: [entry] });
   if (errors.length) usageError(errors.map((e) => e.replace(/^connectionReferences\[0\][.:]\s*/, '')).join('; '));

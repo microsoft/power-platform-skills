@@ -153,13 +153,16 @@
 //
 // Exit codes: 0 done; 1 usage error (stderr names the flag and the usage, stdout stays empty), a refusal or a failure.
 
+// The crypto defaults, the throwaway SDK workspace and the transport are destructured here, when the entry is required, as the script
+// always did: an export replaced afterwards is not the one a run uses, and each is called bare (scripts/tests/fixtures/write-scripts-captures.json).
+const { randomBytes, randomUUID } = require('node:crypto');
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
+const { nodeTransport } = require('./host/node-transport.js');
 const { lazyFunctions } = require('../engine/support/lazy-functions.js');
-// The heavy modules load at the point of use: `--help` and a usage error load none of them. The page backend and the throwaway SDK are
-// required here, by the entry, so that a module a test stubs at the entry is the one the run uses.
-const { withThrowawaySdk } = lazyFunctions(() => require('./lib/throwaway-sdk.js'));
-const { nodeTransport } = lazyFunctions(() => require('./host/node-transport.js'));
+// The engine and the page backend load at the point of use: `--help` and a usage error load neither. The page backend is required here,
+// by the entry, so that a module a test stubs at the entry is the one the run uses.
 const { makeGenpageSdk } = lazyFunctions(() => require('./lib/genpage-sdk.js'));
 const { createNodeEngine } = lazyFunctions(() => require('./host/engine-node-core.js'));
 const { failure, uniqueNameOf } = lazyFunctions(() => require('../engine/features/app/app-create.js'));
@@ -201,7 +204,7 @@ function pageIdArguments(argv) {
  * @param {string} name - the display name
  * @param {() => string} [randomHex] - 8 hex digits; a test seam
  */
-function deriveUniqueName(name, randomHex = () => require('node:crypto').randomBytes(4).toString('hex')) {
+function deriveUniqueName(name, randomHex = () => randomBytes(4).toString('hex')) {
   return uniqueNameOf(name, randomHex());
 }
 
@@ -255,13 +258,14 @@ async function createApp(args, httpClient, seams = {}) {
   const input = {};
   for (const key of ['env', 'name', 'solution', 'pageIds', 'uniqueName', 'description', 'publish']) {
     const value = args[key];
-    if (value !== undefined) input[key] = value;
+    // The script read the description and the publish by their truthiness, so a null one was absent; the engine's input takes no null.
+    if (value !== undefined && !(value === null && (key === 'description' || key === 'publish'))) input[key] = value;
   }
   const { appCreatePorts } = require('./host/app-create-node.js');
   const engine = createNodeEngine({
     env: process.env,
     capabilities: ['environment'],
-    environment: appCreatePorts(httpClient, seams, { withThrowawaySdk, makeGenpageSdk, nodeTransport, writeStderr: (text) => process.stderr.write(text) }),
+    environment: appCreatePorts(httpClient, seams, { withThrowawaySdk, makeGenpageSdk, nodeTransport, randomBytes, randomUUID, writeStderr: (text) => process.stderr.write(text) }),
   });
   const answer = await engine.run({ op: 'app.create', input });
   if (answer.ok) return answer.result;

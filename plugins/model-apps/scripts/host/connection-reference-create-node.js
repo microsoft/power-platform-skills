@@ -1,25 +1,27 @@
 'use strict';
 // The Node side of the `connectionReference.create` operation (engine/operations/connection-reference-create.js): its environment
 // port as scripts/create-connection-reference.js composes it for one run (engine/contract/connection-reference-create-ports.js) —
-// the client and the established refusal line the entry hands over (its own requires, so a stub at the entry is the one used), the
-// throwaway SDK workspace and the configuration helper (lib/configuration-artifacts.js) the App Spec build writes `connectionReferences` through.
+// the client, the established refusal line, the throwaway SDK workspace and the configuration helper (lib/configuration-artifacts.js) the
+// App Spec build writes `connectionReferences` through, all handed over by the entry, which destructured them when it was required (so an
+// export replaced afterwards is not the one used, and a stub at the entry is), and each called bare.
 //
 // The test seams are the script's export's, unchanged: `httpClient` (the SDK's HttpClient in place of the az-token one) and `deps`
 // ({ creates, fence }: a create port of the caller's own, or the stable-id functions the helper builds its own port from). Each is
 // read where the script read it — the client when the run makes it, `deps.creates` and `deps.fence` when the configuration context
 // is made — so a caller's object is read no earlier and no more often than before.
-const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
-const { readDeploymentBindings, planConfiguration, applyConfiguration, configurationContext } = require('../lib/configuration-artifacts.js');
 
 /**
  * @param {object} [httpClient] - the SDK's HttpClient; the az-token one for the run's environment when omitted (a test seam)
  * @param {object} [deps] - { creates, fence } (see configurationContext); omitted, the helper's default create port: the plain
  *   pass-through (lib/creates-passthrough.js)
- * @param {object} entry - { makeClient, ensureOk }: what the entry requires itself, so a module stubbed at the entry is the one used —
- *   makeClient (env) => the command's own client; ensureOk the established refusal line (lib/dataverse-auth.js)
+ * @param {object} entry - what the entry captured: makeClient (env) => the command's own client; ensureOk the established refusal line
+ *   (lib/dataverse-auth.js); withThrowawaySdk (lib/throwaway-sdk.js); readDeploymentBindings, configurationContext, planConfiguration
+ *   and applyConfiguration (lib/configuration-artifacts.js)
  * @returns {object} the environment port
  */
-function connectionReferencePorts(httpClient, deps, { makeClient, ensureOk }) {
+function connectionReferencePorts(httpClient, deps, {
+  makeClient, ensureOk, withThrowawaySdk, readDeploymentBindings, configurationContext, planConfiguration, applyConfiguration,
+}) {
   return {
     client: (env) => httpClient || makeClient(env),
     withThrowawaySdk: (options, fn) => withThrowawaySdk(options, fn),
