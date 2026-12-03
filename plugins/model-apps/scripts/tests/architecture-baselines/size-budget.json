@@ -28,7 +28,6 @@
       "engine/teardown/apply.js": 1607,
       "engine/transport/http-client.js": 1070,
       "engine/transport/run-transport.js": 631,
-      "scripts/apps.js": 679,
       "scripts/build-model-app.js": 2276,
       "scripts/configuration-recovery.js": 620,
       "scripts/genpage-upload.js": 1043,
