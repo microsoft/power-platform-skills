@@ -93,3 +93,83 @@ test('the Content-Length of a trimmed publish is its body\'s UTF-8 byte length, 
     if (!kept.endsWith('x')) assert.notEqual(sent[0].headers['Content-Length'], String(sent[0].body.length), kept);
   }
 });
+
+// The Node adapters the old path makes, when, and which of them each read goes through, in six load orders of the barrier and the
+// two screen bindings it read through before it moved into the engine: the table recorded from that barrier
+// (record-publication-barrier-adapters.js, helpers/publication-barrier-adapters.js), so the binding hands the engine the very
+// adapters, made at the very moments, the barrier read with.
+test('the old path makes and reads through the same Node adapters, at the same moments, as the barrier before its move', () => {
+  const fs = require('node:fs');
+  const { adapterTable } = require('./helpers/publication-barrier-adapters.js');
+  const golden = JSON.parse(fs.readFileSync(path.join(__dirname, 'golden', 'publication-barrier-adapters.json'), 'utf8'));
+  assert.deepEqual(adapterTable(PLUGIN), golden);
+});
+
+// A permitted publish of a held table on the old path while another table is held too, so the final screen past the permit's own
+// hold runs; the url adapter every address is read through (the pin screen's) throws at its n-th read. Reads 1 and 2 learn that the
+// request is a publish and whose permit it is: the permit never saw it. Read 3 reads its targets and read 4 is the final screen:
+// the permit saw it, so it is refused for good, told once, and the same publish read whole is answered 409 unsent.
+test('on the old path an address the parser cannot read, once the permit has seen the request, refuses the permit for good, told once', () => {
+  const probe = String.raw`
+const n = Number(process.argv[1]);
+const urls = require('./scripts/host/node/ports/url.js');
+const real = urls.urlPort;
+let made = 0;
+urls.urlPort = function urlPort() {
+  const inner = real();
+  if (++made !== 1) return inner;
+  let reads = 0;
+  return Object.freeze({ parse(...args) { if (++reads === n) throw new Error('parser failed'); return inner.parse(...args); } });
+};
+const { createPublicationBarrier } = require('./scripts/lib/publication-barrier.js');
+const { withRequestScope } = require('./engine/context/request-scope.js');
+const barrier = createPublicationBarrier();
+const sent = [];
+const told = [];
+const gated = barrier.gateRequest(() => { sent.push(1); return Promise.resolve({ statusCode: 204 }); });
+barrier.hold('T', [{ type: 'table', table: 'contoso_project' }], [], 'a declared form');
+barrier.hold('U', [{ type: 'table', table: 'contoso_task' }], [], 'another declared form');
+const { facets } = barrier.sendPermitFacets({ token: 'T', scope: { type: 'table', table: 'contoso_project' },
+  onDispatch: () => told.push('dispatch'), onWithheld: () => told.push('withheld'), onRefused: () => told.push('refused') });
+const publish = () => withRequestScope({ method: 'POST', url: 'https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml', headers: {},
+  body: '{"ParameterXml":"<importexportxml><entities><entity>contoso_project</entity></entities></importexportxml>"}' }, facets);
+const answer = async () => { const before = sent.length; try { const res = await gated(publish()); return sent.length > before ? 'sent' : 'answered ' + res.statusCode; } catch (err) { return 'halted ' + err.code + ': ' + (err.cause && err.cause.message); } };
+(async () => { const first = await answer(); const toldFirst = told.slice(); const again = await answer(); console.log(JSON.stringify([first, toldFirst, again, told, sent.length])); })();
+`;
+  const run = (n) => JSON.parse(execFileSync(process.execPath, ['-e', probe, String(n)], { cwd: PLUGIN, encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } }).trim());
+  const halted = 'halted gate-scope-refused: parser failed';
+  assert.deepEqual(run(1), [halted, [], 'sent', ['dispatch'], 1]);
+  assert.deepEqual(run(2), [halted, [], 'sent', ['dispatch'], 1]);
+  assert.deepEqual(run(3), [halted, ['refused'], 'answered 409', ['refused'], 0]);
+  assert.deepEqual(run(4), [halted, ['refused'], 'answered 409', ['refused'], 0]);
+});
+
+// A request whose own `body` property throws when it is read, handed to the old path's gate: a body that could not be read, as the
+// barrier read `JSON.parse(bodyText(req.body))` inside one try before its move. Under a table hold, the hold's local 409 and the
+// skipped publish recorded, as for a body that is no JSON; under the hold's own permit, a 409 and the permit refused, told once.
+test('on the old path a request whose own body property throws is a body that could not be read: the hold\'s 409 and record, a refused permit', async () => {
+  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { withRequestScope } = require('../../engine/context/request-scope.js');
+  const throwing = (scope) => Object.defineProperty(withRequestScope({ method: 'POST', url: `${ORIGIN}PublishXml`, headers: {} }, scope), 'body', { enumerable: true, get() { throw new RangeError('no body here'); } });
+  const held = () => {
+    const barrier = createPublicationBarrier();
+    barrier.hold('T', [{ type: 'table', table: 'contoso_project' }], [], 'a declared form');
+    const sent = [];
+    return { barrier, sent, gated: barrier.gateRequest((req) => { sent.push(req); return Promise.resolve({ statusCode: 204 }); }) };
+  };
+  const thrown = held();
+  const unparsed = held();
+  const answer = await thrown.gated(throwing(null));
+  assert.equal(answer.statusCode, 409);
+  assert.deepEqual(answer, await unparsed.gated({ method: 'POST', url: `${ORIGIN}PublishXml`, headers: {}, body: 'not json' }));
+  assert.deepEqual(thrown.barrier.withheld(), unparsed.barrier.withheld());
+  assert.ok(JSON.stringify(thrown.barrier.withheld()).includes('contoso_project'), 'the skipped publish is recorded');
+  const permit = held();
+  const told = [];
+  const { facets } = permit.barrier.sendPermitFacets({ token: 'T', scope: { type: 'table', table: 'contoso_project' },
+    onDispatch: () => told.push('dispatch'), onWithheld: () => told.push('withheld'), onRefused: () => told.push('refused') });
+  assert.equal((await permit.gated(throwing(facets))).statusCode, 409);
+  assert.deepEqual([permit.sent.length, told], [0, ['refused']]);
+  assert.equal((await thrown.gated(throwing(null))).statusCode, 409);
+  assert.equal(thrown.sent.length + unparsed.sent.length, 0);
+});
