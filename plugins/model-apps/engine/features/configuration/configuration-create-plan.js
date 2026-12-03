@@ -30,9 +30,9 @@
 // handed before), with the same effective defaults the SDK's encoder fills; tests/configuration-create-plan.test.js holds
 // every body to the bundled SDK's own payloads, with only the nesting split removed.
 //
-// This module may require configuration-artifacts.js and configuration-create-bindings.js at top level; neither of them
-// may ever require this one (configuration-create-bindings.js requires configuration-artifacts.js at top level, so a
-// require back into this module from there would see a half-built exports object).
+// These rules require neither configuration-artifacts.js nor configuration-create-bindings.js: both are handed in by the host
+// (on Node, scripts/lib/configuration-create-plan.js hands the two Node bindings, which are where the order they load in is
+// kept).
 
 //
 // The rules are made over a host (createConfigurationCreatePlan), whose members are taken when the instance is made — the
