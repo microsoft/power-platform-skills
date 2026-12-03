@@ -12,6 +12,10 @@
     "scripts/lib/configuration-create-guard.js": [
       "scripts/lib/configuration-create-guard-rules.js",
       "scripts/lib/configuration-create-guard.js"
+    ],
+    "scripts/lib/configuration-build.js": [
+      "scripts/lib/configuration-build-rules.js",
+      "scripts/lib/configuration-build.js"
     ]
   }
 }

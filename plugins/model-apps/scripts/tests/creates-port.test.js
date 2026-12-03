@@ -466,14 +466,20 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   assert.equal(bridgeRequires.length, 1, 'the bridge binding requires only the bridge\'s own logic');
   assert.match(bridgeRequires[0], /\/configuration-create-bridge\.js$/, 'the bridge binding requires only the bridge\'s own logic');
   assert.equal(fs.readFileSync(path.resolve(SCRIPTS, 'lib', bridgeRequires[0]), 'utf8').match(/require\(/g), null, 'the bridge requires nothing');
+  // The runtime's Node binding hands each create module as a supplier (required when called, once each); its rules call the writer,
+  // state and plan suppliers only in createUnitsFor, and the recovery supplier only behind the create capability.
   const runtime = fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-build.js'), 'utf8');
-  const unitsFactory = runtime.slice(runtime.indexOf('function createUnitsFor('), runtime.indexOf('function createDeclarationsOf('));
-  for (const m of ['configuration-create-writer', 'configuration-create-state', 'configuration-create-plan']) {
-    assert.equal(unitsFactory.match(new RegExp(`require\\('\\./${m}\\.js'\\)`, 'g')).length, 1, `${m}.js is required in createUnitsFor`);
+  const runtimeRules = fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-build-rules.js'), 'utf8');
+  const unitsFactory = runtimeRules.slice(runtimeRules.indexOf('function createUnitsFor('), runtimeRules.indexOf('function createDeclarationsOf('));
+  for (const [m, port] of [['configuration-create-writer', 'createWriter'], ['configuration-create-state', 'createState'], ['configuration-create-plan', 'createPlan']]) {
+    assert.match(runtime, new RegExp(`^ {2}${port}: \\(\\) => require\\('\\./${m}\\.js'\\),$`, 'm'), `${m}.js is handed as a supplier`);
     assert.equal(runtime.match(new RegExp(`require\\('\\./${m}\\.js'\\)`, 'g')).length, 1, `${m}.js is required nowhere else in the runtime`);
+    assert.equal(unitsFactory.match(new RegExp(`take\\('${port}'\\)\\.${port}\\(\\)`, 'g')).length, 1, `${m}.js is reached in createUnitsFor`);
+    assert.equal(runtimeRules.match(new RegExp(`take\\('${port}'\\)\\.${port}\\(\\)`, 'g')).length, 1, `${m}.js is reached nowhere else in the runtime`);
   }
-  assert.match(runtime, /if \(ctx\.createUnits && ctx\.createUnits\.available\) \{\r?\n\s+const units = ctx\.createUnits;\r?\n\s+try \{\r?\n\s+require\('\.\/configuration-create-recovery\.js'\)\.preflightConfigurationCreates\(\{/);
-  assert.equal(runtime.match(/require\('\.\/configuration-create-recovery\.js'\)/g).length, 1, 'the receipt guard is required only behind the create capability');
+  assert.match(runtimeRules, /if \(ctx\.createUnits && ctx\.createUnits\.available\) \{\r?\n\s+const units = ctx\.createUnits;\r?\n\s+try \{\r?\n\s+take\('createRecovery'\)\.createRecovery\(\)\.preflightConfigurationCreates\(\{/);
+  assert.equal(runtime.match(/require\('\.\/configuration-create-recovery\.js'\)/g).length, 1, 'the receipt guard is handed once');
+  assert.equal(runtimeRules.match(/take\('createRecovery'\)\.createRecovery\(\)/g).length, 1, 'the receipt guard is reached only behind the create capability');
   const artifacts = fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-artifacts.js'), 'utf8');
   for (const m of ['configuration-create-plan', 'configuration-create-state']) {
     for (const line of artifacts.split('\n').filter((l) => l.includes(`require('./${m}.js')`))) assert.match(line, /^ {2,}/, `${m}.js is required only inside a function`);
