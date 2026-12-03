@@ -88,8 +88,10 @@ function runOnDisk(start, calls) {
   return calls.map(([kind, args]) => {
     if (kind === 'write') { fs.writeFileSync(page, args); return 'written'; }
     const result = (kind === 'stamp' ? entry.stampPageTarget : entry.validatePageOutput)(args || { filePath: page });
-    // The folder's own name and separator, written as the memory folder writes them.
-    return JSON.parse(JSON.stringify(result), (key, value) => (typeof value === 'string' ? value.split(work).join(ROOT).replace(/\\/g, '/') : value));
+    // The folder's own name and separator, written as the memory folder writes them. The folder is named both as made and as resolved:
+    // macOS reaches temp through a link (/var -> /private/var) and a Windows runner through a short name (RUNNER~1).
+    const real = fs.existsSync(work) ? fs.realpathSync.native(work) : work;
+    return JSON.parse(JSON.stringify(result), (key, value) => (typeof value === 'string' ? value.split(real).join(ROOT).split(work).join(ROOT).replace(/\\/g, '/') : value));
   });
 }
 
