@@ -277,12 +277,6 @@
       "path",
       "util"
     ],
-    "scripts/lib/managed-create-context.js": [
-      "crypto"
-    ],
-    "scripts/lib/managed-create-transport.js": [
-      "crypto"
-    ],
     "scripts/lib/managed-epoch-hold.js": [
       "path"
     ],

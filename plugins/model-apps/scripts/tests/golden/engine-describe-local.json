@@ -1006,6 +1006,155 @@
           }
         }
       }
+    },
+    {
+      "id": "dataverseOperation.list",
+      "summary": "List the built-in Dataverse operations (WhoAmI, RetrieveVersion) a generative page may bind, from the reviewed catalogue.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      }
+    },
+    {
+      "id": "connectionReference.create",
+      "summary": "Create, or find and keep, a Dataverse connection reference (by logical name) for a connector, optionally bound to a connection and added to a solution.",
+      "mutates": true,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "env",
+          "logicalName",
+          "connectorId"
+        ],
+        "properties": {
+          "env": {
+            "type": "string",
+            "description": "the environment's origin (https://<org>.crm.dynamics.com)"
+          },
+          "logicalName": {
+            "type": "string",
+            "description": "the connection reference's logical name — its identity"
+          },
+          "connectorId": {
+            "type": "string",
+            "description": "the connector's API id, e.g. /providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+          },
+          "connectionId": {
+            "type": "string",
+            "description": "an existing connection to bind it to now; none leaves the binding as it is"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "the display name it is created with, or updated to"
+          },
+          "solution": {
+            "type": "string",
+            "description": "the unique name of the solution it is created in, or added to"
+          },
+          "authorized": {
+            "type": "array",
+            "description": "the consent keys for destructive changes (configurationAuthorizationKeys), e.g. rebinding it to another connection"
+          }
+        }
+      }
+    },
+    {
+      "id": "entities.provision",
+      "summary": "Provision Dataverse tables, columns, choices, keys, relationships and sample rows from a provisioning document, or plan them (a dry run).",
+      "mutates": true,
+      "publishes": false,
+      "capabilities": [],
+      "conditionalCapabilities": [
+        {
+          "capability": "environment",
+          "when": "apply is true"
+        }
+      ],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "document": {
+            "type": "any",
+            "description": "the provisioning document: { solution, entities, relationships?, globalChoices?, sampleData?, languageCode? }"
+          },
+          "apply": {
+            "type": "boolean",
+            "description": "write; without it the plan only (a dry run)"
+          },
+          "sampleData": {
+            "type": "boolean",
+            "description": "also create the document's sample rows"
+          },
+          "languageCode": {
+            "type": "any",
+            "description": "the label language (LCID) to write in, when given"
+          }
+        }
+      }
+    },
+    {
+      "id": "app.create",
+      "summary": "Create a model-driven app that opens on the given generative pages, add it, its site map and its pages to a solution, and publish it when asked.",
+      "mutates": true,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "env",
+          "name",
+          "solution",
+          "pageIds"
+        ],
+        "properties": {
+          "env": {
+            "type": "string",
+            "description": "the environment's origin (https://<org>.crm.dynamics.com)"
+          },
+          "name": {
+            "type": "string",
+            "description": "the app's display name (at most 100 characters)"
+          },
+          "solution": {
+            "type": "string",
+            "description": "the unique name of an existing unmanaged solution the app, its site map and its pages join"
+          },
+          "pageIds": {
+            "type": "array",
+            "description": "the generative pages' ids, at least one, in the navigation's order"
+          },
+          "uniqueName": {
+            "type": "string",
+            "description": "the app's unique name; derived from the name when not given"
+          },
+          "description": {
+            "type": "string",
+            "description": "the app's description (at most 2000 characters)"
+          },
+          "publish": {
+            "type": "boolean",
+            "description": "publish the app; without it the app is left unpublished"
+          }
+        }
+      }
     }
   ],
   "features": [

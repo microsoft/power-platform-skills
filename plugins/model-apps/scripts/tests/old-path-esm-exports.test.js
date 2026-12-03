@@ -48,6 +48,18 @@ const RELEASED = {
   'scripts/lib/managed-scope-publisher.js': ['createManagedTablePublisher'],
   'scripts/lib/view-publication-recovery.js': ['visit'],
   'scripts/lib/creates-stable-build.js': ['PROOF_SCHEMA', 'SHIPPED_KINDS', 'createStableCreates', 'stableIntents', 'stableViewIdentityFor'],
+  'engine/managed/managed-create-set-scope.js': ['CREATE_SET_FACET', 'MISMATCH', 'closeCreateSet', 'createSetFacets', 'createSetView', 'openCreateSet'],
+  'scripts/lib/managed-create-batch.js': ['MAX_BATCH_PARTS', 'ROLES', 'batchConfig', 'constituentFault', 'parseCustomApiChangeset', 'readChangesetAnswer'],
+  'scripts/lib/managed-create-transport.js': ['MISMATCH', 'answerOf', 'composeWriteGates', 'createDeferredManagedCreateGate', 'inManagedCreateSet', 'managedCreateSetFacets',
+    'runWithManagedCreateSet', 'sentProjection', 'withManagedCreateSetView'],
+  'scripts/lib/managed-create-context.js': ['CODES', 'acceptSaved', 'buildRowPlan', 'classifyRecovery', 'createManagedCreateContext', 'defaultApprovalToken', 'expectedOf',
+    'protectedConfigurationFor'],
+  'scripts/lib/creates-port.js': ['ALREADY_EXISTS', 'createCompositeCreatesPort', 'createCompositePortForSpec', 'createCreatesPort', 'createCreatesPortForSpec', 'createIntentCatalog',
+    'interpretCompositePush', 'interpretPushResult', 'markPreSend', 'primaryDispatchEvidence'],
+  'scripts/lib/stable-view-refusal.js': ['acceptRefusal', 'fileOf', 'heldPlan', 'heldRefusal', 'heldStop', 'keptDraft', 'keptRefusedDraft', 'pendingAdvice', 'placeOf', 'readAt',
+    'refusedStop', 'resumeReader', 'retireRefusal', 'underLease', 'unproved'],
+  'scripts/lib/managed-checked-run.js': ['answeredBy', 'checkedRunOf', 'sealCheckedRun'],
+  'scripts/lib/connection-inventory-refusals.js': ['inventoryRefusal', 'isInventoryRefusal'],
   'scripts/lib/publication-pin-screen.js': ['answerTo', 'bodyText', 'headerValue', 'isBatchPath', 'isReadMethod', 'pathnameOf', 'pinPathOf', 'screenPinnedBatch', 'screenPinnedWrite'],
   'scripts/lib/withhold-all-batch.js': ['MAX_BATCH_PARTS', 'MAX_BATCH_TEXT', 'MAX_XML_ELEMENTS', 'screenWithheldAll'],
   'scripts/lib/genpage-sdk.js': ['GUID_RE', 'PRE_WRITE_REFUSALS', 'configJson', 'contentFingerprint', 'dataSourcesOf', 'describeDivergence', 'draftOf', 'entityTablesOfSiteMap',
@@ -76,6 +88,8 @@ const RELEASED = {
   'scripts/lib/declared-dashboard-io.js': ['dashboardProofIssues', 'readLiveDashboard', 'restoreManagedDashboards', 'verifyDeclaredDashboard'],
   'scripts/lib/declared-rule-io.js': ['declaredRulesByKey', 'readLiveRule', 'restoreManagedRules', 'ruleProofIssues', 'verifyDeclaredRule'],
   'scripts/lib/declared-bpf-io.js': ['bpfProofIssues', 'declaredBpfsByKey', 'readLiveBpf', 'restoreManagedBpfs', 'verifyDeclaredBpf'],
+  'scripts/lib/managed-standalone-fence.js': ['APP_WRITE_WITHHELD', 'assertStandaloneAppWrite', 'createUnreadableStoreBarrier', 'openStandaloneAppWriteFence',
+    'openStandaloneManagedFence', 'rereadManagedFence'],
 };
 
 // The order of an old path's exports where it was pinned (`Object.keys` of the released module): a caller that walks them finds
@@ -87,6 +101,8 @@ const ORDER = {
     'readThemeSettingIdentity', 'READ_INCOMPLETE', 'IDENTITY_UNPROVEN', 'MAX_PAGES', 'THEME_SETTING', 'HEADER_SETTING', 'KEY_ATTRIBUTES'],
   'scripts/lib/publication-barrier.js': ['createPublicationBarrier', 'createWithholdAllBarrier', 'describeWithheld', 'describeWithheldApp'],
   'scripts/lib/publication-permits.js': ['permitRecord', 'permitFor', 'permitFacets'],
+  'scripts/lib/managed-standalone-fence.js': ['openStandaloneManagedFence', 'assertStandaloneAppWrite', 'openStandaloneAppWriteFence', 'rereadManagedFence',
+    'createUnreadableStoreBarrier', 'APP_WRITE_WITHHELD'],
 };
 for (const [file, names] of Object.entries(ORDER)) {
   test(`the exports of ${file} are in the order they were before the move`, () => {

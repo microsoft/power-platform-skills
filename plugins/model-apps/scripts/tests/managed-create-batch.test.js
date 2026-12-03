@@ -445,3 +445,34 @@ test('the request reader alone: the captured request reads as the API\'s edit an
     assert.throws(() => spaced(decl), { code: MISMATCH }, decl);
   }
 });
+
+// The change-set reader of this path reads an answer's identity with the transport's identity rule, and so with the URL classifier
+// the transport took when it loaded — never one this module could have taken; the batch option reads no classifier at all. Each run
+// is a fresh process, so the modules load in the order the case sets.
+const inFreshProcess = (source) => {
+  const r = require('node:child_process').spawnSync(process.execPath, ['-e', source], { cwd: __dirname, encoding: 'utf8', timeout: 60000 });
+  assert.equal(r.status, 0, r.stderr);
+  return JSON.parse(r.stdout);
+};
+test('the change-set reader uses the URL classifier the transport took; the batch option loads and answers without one', () => {
+  const read = inFreshProcess(`
+    const wec = require('../lib/workflow-effect-context.js');
+    const real = wec.apiPath;
+    wec.apiPath = () => null;
+    const MCB = require('../lib/managed-create-batch.js');
+    wec.apiPath = real;
+    require('../lib/managed-create-transport.js');
+    const B = require('./helpers/managed-batch.js');
+    const { API } = require('./helpers/managed-rows.js');
+    const admitted = { apiBase: B.API9, boundId: API, constituents: [{ contentId: 1, role: 'root', id: API }] };
+    process.stdout.write(JSON.stringify(MCB.readChangesetAnswer(B.answer(200, [B.rootPart(1)]), admitted).parts.map((p) => p.outcome)));
+  `);
+  assert.deepEqual(read, ['acknowledged']);
+  const config = inFreshProcess(`
+    const wec = require('../lib/workflow-effect-context.js');
+    Object.defineProperty(wec, 'apiPath', { get() { throw new Error('the classifier was read'); }, configurable: true });
+    const MCB = require('../lib/managed-create-batch.js');
+    process.stdout.write(JSON.stringify(MCB.batchConfig({ apiBase: 'https://contoso.crm.dynamics.com/api/data/v9.0', solution: null })));
+  `);
+  assert.deepEqual(config, { apiBase: 'https://contoso.crm.dynamics.com/api/data/v9.0', solution: null });
+});

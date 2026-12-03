@@ -11,18 +11,18 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-590 stamped files; 488 older files carry no stamp yet.
+599 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
-| architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 110 | 27 | 8 | 13 | 20 | 178 |
-| cli | 7 | 13 | 5 | 3 | 0 | 28 |
+| architecture | 3 | 0 | 29 | 3 | 0 | 35 |
+| build | 113 | 27 | 8 | 13 | 20 | 181 |
+| cli | 9 | 16 | 6 | 1 | 0 | 32 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
-| engine-core | 50 | 10 | 4 | 1 | 7 | 72 |
+| engine-core | 55 | 10 | 4 | 1 | 7 | 77 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
-| gates | 19 | 3 | 1 | 4 | 9 | 36 |
-| genpage | 17 | 3 | 0 | 5 | 0 | 25 |
+| gates | 20 | 3 | 1 | 5 | 9 | 38 |
+| genpage | 11 | 3 | 0 | 5 | 0 | 19 |
 | hosts | 53 | 2 | 6 | 3 | 12 | 76 |
 | support | 21 | 4 | 2 | 0 | 3 | 30 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
@@ -52,6 +52,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/fold-ship-gate.test.js`
     - `scripts/tests/operations-catalog.test.js`
     - `scripts/tests/test-stamps.test.js`
+  - pin
+    - `scripts/tests/managed-create-chain-pin.test.js`
 - root
   - behaviour
     - `scripts/tests/protected-operation-seam.test.js`
@@ -105,6 +107,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/form-page-embeds-bare.test.js`
     - `scripts/tests/managed-bindings-factory.test.js`
     - `scripts/tests/managed-bindings-store-when-used.test.js`
+    - `scripts/tests/managed-create-chain-bare-v8.test.js`
+    - `scripts/tests/managed-create-host-ports.test.js`
     - `scripts/tests/old-workspaces.test.js`
     - `scripts/tests/pages-create-bare.test.js`
     - `scripts/tests/pages-parserless-entry.test.js`
@@ -116,6 +120,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/stable-create-ack-facet.test.js`
     - `scripts/tests/stable-create-lane.test.js`
     - `scripts/tests/stable-create-runner.test.js`
+    - `scripts/tests/stable-creates-bare-v8.test.js`
     - `scripts/tests/typed-outcomes-home.test.js`
     - `scripts/tests/view-continuation-bare-v8.test.js`
     - `scripts/tests/writer-defaults-group.test.js`
@@ -271,6 +276,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/data-fix-memory.test.js`
     - `scripts/tests/engine-dispatcher.test.js`
     - `scripts/tests/page-write-pin-preload.test.js`
+    - `scripts/tests/write-outcomes.test.js`
+    - `scripts/tests/write-scripts-retained-calls.test.js`
   - golden
     - `scripts/tests/cli-crash-stderr.test.js`
     - `scripts/tests/cli-goldens-env-reads.test.js`
@@ -283,15 +290,17 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/read-scripts-pinned.test.js`
     - `scripts/tests/reads-exports-pinned.test.js`
     - `scripts/tests/reads-pinned.test.js`
+    - `scripts/tests/write-faults-apps.test.js`
+    - `scripts/tests/write-faults-create-connection-reference.test.js`
+    - `scripts/tests/write-faults-provision-entities.test.js`
     - `scripts/tests/write-scripts-pinned.test.js`
   - guard
     - `scripts/tests/entry-export-shapes.test.js`
     - `scripts/tests/entry-help-lazy.test.js`
     - `scripts/tests/solution-settings-footprint.test.js`
+    - `scripts/tests/write-scripts-footprint.test.js`
   - pin
     - `scripts/tests/entry-effect-order.test.js`
-    - `scripts/tests/page-write-faults-genpage.test.js`
-    - `scripts/tests/page-write-faults-upload.test.js`
 - recorded
   - golden
     - `scripts/tests/engine-facade-goldens.test.js`
@@ -346,11 +355,14 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - unit
   - behaviour
     - `engine/tests/admission.test.js`
+    - `engine/tests/app-create-bare-v8.test.js`
     - `engine/tests/app-list.test.js`
     - `engine/tests/app-read-op.test.js`
     - `engine/tests/capability-object.test.js`
+    - `engine/tests/connection-reference-create-bare-v8.test.js`
     - `engine/tests/dataverse-request-guards.test.js`
     - `engine/tests/engine-services.test.js`
+    - `engine/tests/entities-provision-bare-v8.test.js`
     - `engine/tests/environment-port-conformance.test.js`
     - `engine/tests/managed-contract-ports.test.js`
     - `engine/tests/page-write-ops-bare-v8.test.js`
@@ -366,7 +378,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/solution-settings-bare-v8.test.js`
     - `engine/tests/staging-publish.test.js`
     - `engine/tests/support-sdk-errors.test.js`
+    - `engine/tests/write-operations-admission.test.js`
     - `engine/tests/write-ops-bare-v8.test.js`
+    - `engine/tests/write-scripts-bare-v8.test.js`
     - `scripts/tests/app-command-states-bare-v8.test.js`
     - `scripts/tests/engine-admission-pins.test.js`
     - `scripts/tests/engine-pages-primitives.test.js`
@@ -483,6 +497,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/publication-pin-screen.test.js`
     - `engine/tests/scope-lineage.test.js`
     - `scripts/tests/gate-managed-create.test.js`
+    - `scripts/tests/managed-standalone-fence-engine.test.js`
     - `scripts/tests/run-scope-ambient-gates.test.js`
     - `scripts/tests/workflow-effect-batch-reading.test.js`
     - `scripts/tests/workflow-effect-late-412.test.js`
@@ -495,6 +510,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/hand-off-order.test.js`
     - `scripts/tests/ambient-scope-pins.test.js`
     - `scripts/tests/hand-off-order-managed-create.test.js`
+    - `scripts/tests/managed-standalone-fence-pin.test.js`
     - `scripts/tests/publication-barrier-capture.test.js`
 - root
   - behaviour
@@ -514,13 +530,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 
 - unit
   - behaviour
-    - `engine/tests/intent-promotion-bare-v8.test.js`
-    - `engine/tests/page-commands-bare-v8.test.js`
-    - `engine/tests/page-manifest-write-bare-v8.test.js`
-    - `engine/tests/page-plan-write-bare-v8.test.js`
     - `engine/tests/page-typed-push.test.js`
-    - `engine/tests/page-worker-output-bare-v8.test.js`
-    - `engine/tests/plan-provenance-bare-v8.test.js`
     - `scripts/tests/app-component-scope-bare-v8.test.js`
     - `scripts/tests/compiler-identity.test.js`
     - `scripts/tests/genpage-backend-bare-v8.test.js`

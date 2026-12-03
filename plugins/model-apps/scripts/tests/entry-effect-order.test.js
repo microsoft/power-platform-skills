@@ -33,12 +33,13 @@ const FULL = UPDATE || process.env.EFFECT_ORDER_FULL === '1';
 
 // The entry scripts that construct the engine (and data-fix.js, the bulk-write entry): the ones whose start-up loads modules lazily.
 const SCRIPTS = [
-  'add-page-to-solution.js', 'ai-preflight.js', 'apps.js', 'build-model-app.js', 'connector.js', 'data-fix.js', 'dataverse-request.js',
-  'download-model-app.js', 'generate-page-manifest.js', 'genpage.js', 'genpage-base.js', 'genpage-plan-provenance.js', 'genpage-shared-check.js', 'genpage-upload.js',
-  'genpage-worker-output.js', 'get-lookup-metadata.js', 'lint-app-spec.js', 'list-command-states.js',
-  'list-connections.js', 'list-custom-apis.js', 'list-languages.js', 'list-tables.js', 'modelapps.js', 'plan-app-promotion.js',
-  'preview-app.js', 'preview-form.js', 'promote-intent-pages.js', 'provision-solution.js', 'solution-settings.js', 'solutions.js', 'teardown-model-app.js', 'verify-model-app.js',
-  'write-app-spec-doc.js', 'write-page-plan.js',
+  'add-page-to-solution.js', 'ai-preflight.js', 'apps.js', 'build-model-app.js', 'connector.js', 'create-connection-reference.js',
+  'data-fix.js', 'dataverse-request.js', 'download-model-app.js', 'generate-page-manifest.js', 'genpage-base.js',
+  'genpage-plan-provenance.js', 'genpage-shared-check.js', 'genpage-upload.js', 'genpage-worker-output.js', 'genpage.js',
+  'get-lookup-metadata.js', 'lint-app-spec.js', 'list-command-states.js', 'list-connections.js', 'list-custom-apis.js',
+  'list-dataverse-operations.js', 'list-languages.js', 'list-tables.js', 'modelapps.js', 'plan-app-promotion.js', 'preview-app.js',
+  'preview-form.js', 'promote-intent-pages.js', 'provision-entities.js', 'provision-solution.js', 'solution-settings.js', 'solutions.js',
+  'teardown-model-app.js', 'verify-model-app.js', 'write-app-spec-doc.js', 'write-page-plan.js',
 ];
 
 function pinnedCases(logDir) {

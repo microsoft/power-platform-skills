@@ -28,7 +28,6 @@
       "engine/teardown/apply.js": 1607,
       "engine/transport/http-client.js": 1070,
       "engine/transport/run-transport.js": 631,
-      "scripts/apps.js": 679,
       "scripts/build-model-app.js": 2276,
       "scripts/configuration-recovery.js": 620,
       "scripts/genpage-upload.js": 1043,
@@ -39,10 +38,7 @@
       "scripts/lib/configuration-create-bindings.js": 1558,
       "scripts/lib/configuration-create-plan.js": 912,
       "scripts/lib/configuration-protected.js": 1869,
-      "scripts/lib/creates-stable-build.js": 612,
       "scripts/lib/dataverse-auth.js": 911,
-      "scripts/lib/managed-create-context.js": 676,
-      "scripts/lib/managed-create-transport.js": 621,
       "scripts/lib/temp-workspace.js": 968,
       "scripts/lib/verify-spec.js": 4247,
       "scripts/verify-model-app.js": 908

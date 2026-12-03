@@ -193,7 +193,11 @@ test('the form restore reads its own store file, never the export, and the store
 // The fragments file: every file call settleFragments makes, in order, as [call, path relative to the folder, …].
 function recordFsCalls(t, dir) {
   const calls = [];
-  const rel = (p) => (typeof p === 'string' ? path.relative(dir, p).replace(/\\/g, '/') : typeof p);
+  // The writer resolves the folder first, so its file calls name the real path: on a runner whose temp folder is reached through
+  // a link (macOS: /var -> /private/var) or a short name (Windows: RUNNER~1), that is not the path the test made. Either is the folder.
+  const bases = [dir, fs.realpathSync.native(dir)];
+  const within = (p) => bases.map((base) => path.relative(base, p)).find((r) => !r.startsWith('..') && !path.isAbsolute(r));
+  const rel = (p) => (typeof p === 'string' ? (within(p) ?? path.relative(dir, p)).replace(/\\/g, '/') : typeof p);
   for (const method of ['lstatSync', 'openSync', 'fstatSync', 'writeFileSync', 'fsyncSync', 'closeSync', 'mkdirSync', 'statSync', 'realpathSync']) {
     const real = fs[method];
     t.mock.method(fs, method, function recorded(...args) {
