@@ -19,9 +19,9 @@
 // names a member, a store, a context or the lease's liveness; build-create-drivers.js createConfigurationInput); the publication
 // and plain makers' hold the port the root built for the lease (its producer selector, its plain
 // facet), which the maker answers as it is; the theme maker's holds `openNamed(name)`, the root's theme run of one of its two
-// original bases by name (build-lease-ports.js createLeaseThemes); the workflow maker's holds `runEffect(record, work)`, the build
+// original bases by name (apply-lease-ports.js createLeaseThemes); the workflow maker's holds `runEffect(record, work)`, the build
 // run's workflow effect opened beneath the lease's view, and `bindLatchedWorkflow()`, the bind of the store the owner latched
-// (build-lease-ports.js createLeaseWorkflow). Each port is checked against its family's column before the next maker is asked,
+// (apply-lease-ports.js createLeaseWorkflow). Each port is checked against its family's column before the next maker is asked,
 // and the six are sealed once, as one fresh frozen bag, with the command's sealer. A port that is not exactly its family's frozen
 // shape — a member left out, given as undefined, added, keyed by a symbol, inherited or read through a getter (never run), or a
 // surface given by another family or an earlier lease — is refused before anything is sealed or sent: it would be a family of
@@ -169,7 +169,7 @@ function createRootLeases(parts) {
     fork: (ws) => ws.withTransport((t) => bind(t, 'dataverse')),
   } });
   const top = root.views(derive);
-  // One theme run per base for the life of this root, whichever lease opens it (build-lease-ports.js createLeaseThemes).
+  // One theme run per base for the life of this root, whichever lease opens it (apply-lease-ports.js createLeaseThemes).
   const themes = createLeaseThemes({ run: root.run, client });
 
   async function project(view, made) {

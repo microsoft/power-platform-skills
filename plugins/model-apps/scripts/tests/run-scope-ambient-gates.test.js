@@ -685,7 +685,7 @@ const GATE_FILES = [
   'engine/managed/managed-feature-contract.js', 'scripts/lib/managed-feature-contract.js',
   'scripts/lib/creates-stable-build.js', 'scripts/lib/managed-create-transport.js',
   'engine/gates/publication-barrier.js', 'scripts/lib/publication-barrier.js', 'scripts/lib/publication-pin-screen-ports.js', 'scripts/lib/withhold-all-batch-ports.js',
-  'engine/build/apply-lease-ports.js', 'scripts/host/build-root-leases.js', 'scripts/host/build-write-parts.js', 'scripts/host/engine-build-parts.js',
+  'engine/build/apply-lease-ports.js', 'engine/build/apply-root-leases.js', 'scripts/host/build-root-leases.js', 'scripts/host/build-write-parts.js', 'scripts/host/engine-build-parts.js',
 ];
 // The one module-level state allowed, and why it is not a run's scope: the theme binding's per-SDK theme run (a WeakMap keyed on
 // the SDK object) and the per-client key proof (a WeakSet of client objects). Each is keyed on the object a run was handed, so two

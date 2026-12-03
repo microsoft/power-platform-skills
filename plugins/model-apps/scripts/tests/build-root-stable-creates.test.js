@@ -441,7 +441,7 @@ const FORM_SPEC = Object.freeze({
   ...SPEC, views: [], charts: [],
   forms: [{ entity: 'contoso_item', name: 'Declared Item', formType: 'Main', reconcile: 'declared', tabs: [{ name: 'general', label: 'General', sections: [{ name: 'main', label: 'Main', fields: ['contoso_name', 'contoso_code'] }] }] }],
 });
-// A declared form's table publish on the assembled root leaves through the lease's own table permit (host/build-lease-ports.js
+// A declared form's table publish on the assembled root leaves through the lease's own table permit (engine/build/apply-lease-ports.js
 // tablePermit): its ONE {post} sends the codec's PublishXml through the managed-table scope's child, the only way the root's dispatch
 // lets it pass. One PublishXml names the form's table, and the form settles only once its published layer reads back as the saved one.
 test('a declared form built through the engine entry on the assembled root is published once, through the lease\'s table permit, and settles on its published layer', async () => {

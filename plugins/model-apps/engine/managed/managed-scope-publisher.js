@@ -142,7 +142,7 @@ function createManagedTablePublisher({ publishManagedScope }, { store, barrier, 
   // On the engine route (`wiring` given, sdk-build.js) a routed table's publish is the lease's: each table's publish opens one
   // short-lived provision workspace scope of purpose 'managed-table', registers a fresh selection in it, and hands
   // publishManagedScope that selection's producer, whose permit runs the publish with ONE {post} over the permit's own child
-  // (host/build-lease-ports.js tablePermit). The scope is closed as that publish settles, whatever its outcome, so the selection
+  // (engine/build/apply-lease-ports.js tablePermit). The scope is closed as that publish settles, whatever its outcome, so the selection
   // answers nothing after. Coverage and the read-back stay on `client`: they only read. Without wiring nothing here runs, and
   // the call is exactly the one the build always made (no extra turn: the publish's own promise is returned as it is).
   // `sent()` is told once the contract's dispatch mark has answered "recorded" (undefined, or a promise of it) at the send, the
@@ -192,7 +192,7 @@ function createManagedTablePublisher({ publishManagedScope }, { store, barrier, 
   return { routeStored, routed, flush, owedTables, visit, wanted: () => barrier.routedWanted() };
 }
 
-// The one workspace scope a managed table publish opens (host/build-lease-ports.js: its permit is specialized for it).
+// The one workspace scope a managed table publish opens (engine/build/apply-lease-ports.js: its permit is specialized for it).
 const MANAGED_TABLE_SCOPE = Object.freeze({ purpose: 'managed-table', operation: 'build', base: 'provision' });
 
 // The engine route's wiring (sdk-build.js): the lease's publication selector, its workspace scopes and the provision SDK a scope

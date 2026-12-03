@@ -33,7 +33,7 @@ const OBSERVED = Object.freeze([
   'host/keep-primary.js',
   'host/build-root.js',
   'host/build-root-leases.js',
-  'host/build-lease-ports.js',
+  '../engine/build/apply-lease-ports.js',
   'host/build-create-drivers.js',
   'host/build-protected-hookup.js',
 ]);

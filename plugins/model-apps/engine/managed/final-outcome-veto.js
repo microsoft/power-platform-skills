@@ -5,7 +5,7 @@
 // at any of them must stop the whole invocation: no other attempt sends the write again, and no publish ships its table while
 // the write is unreviewed. So the push members of the build's provisioning SDK are read at this ONE choke point, installed once
 // per attempt where that SDK is chosen (sdk-build.js createCallInputs), instead of at each call site. They are replaced ON the SDK
-// object, not behind a wrapper: the engine route's lease knows its base provision SDK by identity (host/build-lease-ports.js
+// object, not behind a wrapper: the engine route's lease knows its base provision SDK by identity (engine/build/apply-lease-ports.js
 // `register`: "a scope's first workspace is its base's own provision SDK"), so the build keeps pushing through that same object.
 //
 // What it does with a final answer, before the caller sees it (so before any `catch`, any by-value check, and before the limiter
