@@ -9,12 +9,12 @@
 //                       Paginates via @odata.nextLink.
 
 const {
-  request,
   parseCliArgs,
   fail,
   runCli,
 } = require('../../../scripts/lib/power-platform-api');
 const { resolveGovernanceContext } = require('./governance-context');
+const { nextSkipFrom, normalize, fetchPortalsPaged } = require('../../../scripts/lib/portal-inventory');
 
 const HELP = `list-portals.js — Lists Power Pages portals in an environment.
 
@@ -37,34 +37,8 @@ Stdout (JSON):
                    "type", "status", "createdOn" } ] }
 `;
 
-const FIELDS = ['Id', 'Name', 'WebsiteUrl', 'WebsiteRecordId', 'Type', 'Status', 'CreatedOn'].join(',');
-const MAX_PAGES = 500;
-
 // Default display cap for the portal picker: show at most this many rows.
 const DISPLAY_LIMIT = 10;
-
-function nextSkipFrom(nextLink) {
-  if (typeof nextLink !== 'string') return null;
-  const match = nextLink.match(/[?&]skip=(\d+)/i);
-  if (!match) return null;
-  const value = Number.parseInt(match[1], 10);
-  return Number.isInteger(value) && value > 0 ? value : null;
-}
-
-function normalize(site) {
-  // The gateway /websites response is camelCase on preprod (id, name,
-  // websiteUrl, ...) but PascalCase on some rings. Accept either casing so the
-  // portal list isn't silently filtered to empty.
-  return {
-    portalId: site.id || site.Id || null,
-    name: site.name || site.Name || null,
-    websiteUrl: site.websiteUrl || site.WebsiteUrl || null,
-    websiteRecordId: site.websiteRecordId || site.WebsiteRecordId || null,
-    type: site.type || site.Type || null,
-    status: site.status || site.Status || null,
-    createdOn: site.createdOn || site.CreatedOn || site.created || site.Created || null,
-  };
-}
 
 // Prioritized ordering for the portal picker. When the environment has more
 // than `limit` portals, the full list is too long to render — so we surface
@@ -107,35 +81,6 @@ async function listViaGateway(args) {
   const { portals, error } = await fetchPortalsPaged(ctx);
   if (error) fail(error, 1);
   return { transport: 'gateway', portals };
-}
-
-// Page through GET /websites for a PRE-RESOLVED context and return the
-// normalized portal records. Split out from listViaGateway so other scripts
-// (e.g. fetch-env-status.js) can fetch the site list as ONE promise inside a
-// parallel Promise.all batch — sharing the same governance context/token
-// instead of re-resolving it. Returns { portals, error }: a non-null `error`
-// string means a page read failed (the caller decides whether to fail() or
-// tolerate a partial list); `portals` always holds whatever was read so far.
-async function fetchPortalsPaged(ctx) {
-  const portals = [];
-  let skip;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const query = { select: FIELDS };
-    if (skip !== undefined) query.skip = String(skip);
-    const res = await request({ context: ctx, method: 'GET', path: '/websites', query });
-    if (!res.ok) {
-      return { portals, error: `List portals failed (${res.statusCode}): ${res.error?.message || ''}` };
-    }
-    const body = res.body && typeof res.body === 'object' ? res.body : {};
-    for (const site of body.value || []) {
-      const n = normalize(site);
-      if (n.portalId) portals.push(n);
-    }
-    const advance = nextSkipFrom(body['@odata.nextLink'] || body.nextLink);
-    if (advance == null || advance <= (skip ?? 0)) break;
-    skip = advance;
-  }
-  return { portals };
 }
 
 async function main() {
