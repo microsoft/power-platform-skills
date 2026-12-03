@@ -825,7 +825,17 @@ function barrierOver(everything, host) {
   // refunded: nothing is sent for it, and any later publish under it is answered "sent once".
   function permitted(permit, req, request) {
     if (permit.dispatched) return Promise.resolve(permitSentOnceAnswer(permit.own));
-    const targets = permit.refused ? null : permitTargets(req);
+    let targets;
+    try {
+      targets = permit.refused ? null : permitTargets(req);
+    } catch (halt) {
+      // A host port could not read the request (its address or its body: a typed gate-scope-refused halt). Its targets are
+      // unknown, so the permit is refused for good as for a request it cannot read, and the request halts with the port's
+      // error rather than the refusal's 409, so the caller sees why. (permitTargets runs only on a permit not yet refused.)
+      permit.refused = true;
+      if (typeof permit.onRefused === 'function') permit.onRefused();
+      throw halt;
+    }
     if (!targets || targets.length !== 1 || targets[0] !== permit.own) {
       const first = !permit.refused;
       permit.refused = true;

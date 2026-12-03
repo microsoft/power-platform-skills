@@ -36,3 +36,47 @@ test('the publication barrier decides every request of the matrix as the golden 
   assert.equal(Object.keys(matrix.rows).length, 3300);
   assert.equal(text(matrix), readGolden());
 });
+
+// The same matrix on the engine's own barrier in a bare-V8 realm (helpers/hosted-realm.js: no Node built-in, no Buffer, no URL), made
+// over a handed-in url parse and the engine's hostBytes port (helpers/publication-barrier-hosted.js): every decision, word and record
+// must be the golden's, and nothing may reach outside the realm. The rows that differ, by the host's say, are the bodies of a plain
+// and of another realm's Uint8Array: Node, whose bytes are a Buffer, cannot read them and screens them as unreadable; the realm's
+// bytes are its Uint8Arrays, so it reads them — and each such row must then be exactly the decision Node makes for the same bytes as
+// a Buffer (the host-bytes row). Reading them turns "unreadable" into "screened as read": a publish of a held table read so is
+// withheld as the Buffer's is, never sent.
+test('the engine barrier decides the matrix as the golden in a bare-V8 realm; only the bodies Node cannot read are read, as its Buffer\'s', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
+  const hosted = createHostedRealm({
+    entries: { barrier: 'gates/publication-barrier.js', hostBytes: 'ports/host-bytes.js', utf8: 'support/utf8.js', scope: 'context/request-scope.js' },
+    helpers: { matrix: 'publication-barrier-matrix.js', hosted: 'publication-barrier-hosted.js' },
+  });
+  const copy = createRealmCopy({ realm: hosted.realm });
+  const bare = JSON.parse(JSON.stringify(await copy.toHost(hosted.helpers.hosted.hostedBarrierMatrix)((t, base) => nodeUrlFacts(t, base))));
+  const golden = JSON.parse(readGolden());
+  const decode = ({ outcomes, records }, row) => [outcomes[row[0]], records[row[1]], row[2], row[3], outcomes[row[4]]];
+  assert.deepEqual(Object.keys(bare.rows), Object.keys(golden.rows));
+  const differ = [];
+  const turns = new Map();
+  for (const [key, row] of Object.entries(golden.rows)) {
+    const want = decode(golden, row);
+    const got = decode(bare, bare.rows[key]);
+    if (JSON.stringify(got) === JSON.stringify(want)) continue;
+    differ.push(key);
+    const [part, state, form, name] = key.split('|');
+    assert.equal(part, 'B', key);
+    assert.ok(form === 'plain-bytes' || form === 'foreign-bytes', key);
+    assert.deepEqual(got, decode(golden, golden.rows[`B|${state}|host-bytes|${name}`]), `${key}: read as the host's bytes`);
+    const turn = `${want[0][0]} -> ${got[0][0]}`;
+    turns.set(turn, (turns.get(turn) || 0) + 1);
+  }
+  // 40 bodies of each of the two forms Node cannot read. "answered -> sent": a request Node refused as unreadable that the realm
+  // reads, finds touches no pin and names no scope held from it, and sends (a pin's own create and a permit's own publish among
+  // them); "sent -> answered": a $batch whose publish of a held table Node could not read (an unreadable $batch is sent under an
+  // ordinary hold) and the realm reads and withholds. Nothing turns from withheld to a send of a held scope: each such row is the
+  // Buffer's own decision, checked above.
+  assert.equal(differ.length, 80);
+  assert.deepEqual(Object.fromEntries(turns), { 'answered -> answered': 20, 'answered -> sent': 52, 'sent -> answered': 8 });
+  assert.deepEqual(hosted.trespass(), []);
+});

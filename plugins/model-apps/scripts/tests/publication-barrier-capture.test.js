@@ -74,3 +74,22 @@ test('Node\'s Buffer and URL are read when a request is screened, not when the b
   assert.equal(sent.length, 1);
   assert.equal(sent[0].body, body, 'a publish naming no held table goes as it came');
 });
+
+// The Content-Length of a trimmed publish is the byte length of its new UTF-8 body: Node's Buffer.byteLength counted it before the
+// barrier moved into the engine, the engine's own utf8ByteLength counts it now. Names outside ASCII (two-, three- and four-byte
+// characters) make the two counts differ from the string's length; a lone surrogate JSON writes as an ASCII escape.
+test('the Content-Length of a trimmed publish is its body\'s UTF-8 byte length, as Buffer.byteLength counts it', async () => {
+  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  for (const kept of ['contoso_t\u00e2che', 'contoso_\u4efb\u52a1', 'contoso_\u{1F4CB}', 'contoso_\uD800x']) {
+    const barrier = createPublicationBarrier();
+    barrier.hold('T', [{ type: 'table', table: 'contoso_project' }], [], 'a declared form');
+    const sent = [];
+    const gated = barrier.gateRequest((req) => { sent.push(req); return Promise.resolve({ statusCode: 200 }); });
+    const body = JSON.stringify({ ParameterXml: `<importexportxml><entities><entity>contoso_project</entity><entity>${kept}</entity></entities></importexportxml>` });
+    await gated({ method: 'POST', url: `${ORIGIN}PublishXml`, headers: { 'Content-Length': '1' }, body });
+    assert.equal(sent.length, 1, kept);
+    assert.ok(!sent[0].body.includes('contoso_project'), kept);
+    assert.equal(sent[0].headers['Content-Length'], String(Buffer.byteLength(sent[0].body)), kept);
+    if (!kept.endsWith('x')) assert.notEqual(sent[0].headers['Content-Length'], String(sent[0].body.length), kept);
+  }
+});
