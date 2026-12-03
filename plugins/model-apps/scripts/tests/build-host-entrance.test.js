@@ -162,14 +162,15 @@ test('deployment bindings without their two lookups are refused typed as the eng
   assert.deepStrictEqual(got, []);
 });
 
-// A build over a root is one its deps hand an end (`complete`, engine-build-deps.js): the root owns the connections and the barrier.
+// A build over a root is one its deps hand an end (`complete`, engine-build-deps.js): the root owns the connections and the barrier. Only an
+// apply has a root (engine/build/apply-body.js); a plan roots nothing, so it makes both even when its deps hand it an end.
 test('over a root the build makes no connections reader and no publication barrier of its own; a build over no root still does', async () => {
-  for (const [what, rooted, expectBarrier] of [['no root', false, true], ['a root', true, false]]) {
+  for (const [what, rooted, apply, expectBarrier] of [['no root', false, false, true], ['a plan handed an end', true, false, true], ['a root', true, true, false]]) {
     const folder = folderFor(SPEC);
-    const run = command(folder, { apply: false });
+    const run = command(folder, { apply });
     let seen = null;
     const deps = { log: () => {}, warn: () => {}, runBuild: async (s, o) => { seen = o; return { ok: true, dryRun: true, created: {} }; }, ...(rooted ? { complete: async ({ r }) => r } : {}) };
-    await run.cli.exports.buildModelApp(JSON.parse(JSON.stringify(SPEC)), { apply: false, env: 'https://contoso.crm.dynamics.com', appDir: folder.appDir, workspaceDir: folder.workspaceDir }, deps);
+    await run.cli.exports.buildModelApp(JSON.parse(JSON.stringify(SPEC)), { apply, ...(apply ? { checkCollisions: false } : {}), env: 'https://contoso.crm.dynamics.com', appDir: folder.appDir, workspaceDir: folder.workspaceDir }, deps);
     assert.strictEqual(Boolean(seen && seen.publicationBarrier), expectBarrier, `${what}: barrier`);
     assert.strictEqual(typeof (seen && seen.connections), expectBarrier ? 'function' : 'undefined', `${what}: connections`);
   }

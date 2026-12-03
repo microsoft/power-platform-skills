@@ -188,6 +188,14 @@ async function captures() {
 
 const SECTIONS = { dispatcher, base64, exports: exportsSection, captures, sweep };
 
+// The declared differences from the unchanged code, each applied to the recorded reference before `--check` compares it (the
+// reference itself stays the unchanged code's answer). captures: an apply no longer computes the path of the baseline a dry run diffs
+// against (lib/deployed-baseline.js baselinePath) — the dry run is the engine's plan (engine/build/plan-run.js), which reads it itself.
+const DECLARED = Object.freeze({
+  captures: (want) => Object.fromEntries(Object.entries(want).map(([key, value]) => [key, value && Array.isArray(value.table)
+    ? { ...value, table: value.table.filter((row) => row[0] !== 'lib/deployed-baseline.js#baselinePath') } : value])),
+});
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const names = opts.only || Object.keys(SECTIONS);
@@ -198,14 +206,14 @@ async function main() {
     const text = `${JSON.stringify(value, null, 1)}\n`;
     if (opts.check) {
       const expected = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
-      const want = JSON.parse(expected);
+      const want = (DECLARED[name] || ((recorded) => recorded))(JSON.parse(expected));
       if (opts.scenarios && name === 'sweep') {
         const bad1 = opts.scenarios.filter((k) => JSON.stringify(want[k]) !== JSON.stringify(value[k]));
         for (const key of bad1) console.log(`${name}/${key}: differs\n  - ${JSON.stringify(want[key])}\n  + ${JSON.stringify(value[key])}`);
         if (bad1.length) bad += 1; else console.log(`${name}: ${opts.scenarios.length} identical`);
         continue;
       }
-      if (expected === text) { console.log(`${name}: identical`); continue; }
+      if (JSON.stringify(want) === JSON.stringify(value)) { console.log(`${name}: identical${DECLARED[name] ? ' (with its declared differences)' : ''}`); continue; }
       bad += 1;
       const keys = new Set([...Object.keys(want), ...Object.keys(value)]);
       for (const key of keys) if (JSON.stringify(want[key]) !== JSON.stringify(value[key])) console.log(`${name}/${key}: differs\n  - ${JSON.stringify(want[key])}\n  + ${JSON.stringify(value[key])}`);

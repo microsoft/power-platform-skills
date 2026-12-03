@@ -1,5 +1,5 @@
 {
- "recordedAt": "9b3f4abc35ac2dadee7fc53ee22c6ecd64732a7a",
+ "recordedAt": "517c42585a59e661673ee6673d531648fbd18e80",
  "orders": {
   "help": [
    "scripts/tests/helpers/loaded-modules-preload.js",
@@ -66,7 +66,6 @@
    "engine/support/base64.js",
    "engine/contract/token-bytes.js",
    "scripts/lib/safe-fs.js",
-   "engine/contract/phase-diff.js",
    "scripts/lib/apply-snapshot-store.js",
    "scripts/lib/apply-snapshot.js",
    "engine/state/apply-snapshot.js",
@@ -258,7 +257,6 @@
    "engine/support/base64.js",
    "engine/contract/token-bytes.js",
    "scripts/lib/safe-fs.js",
-   "engine/contract/phase-diff.js",
    "scripts/lib/apply-snapshot-store.js",
    "scripts/lib/apply-snapshot.js",
    "engine/state/apply-snapshot.js",
@@ -498,6 +496,7 @@
    "engine/features/app/app-publication-policy.js",
    "writer/pages.js",
    "engine/features/app/form-page-embeds.js",
+   "engine/contract/phase-diff.js",
    "engine/features/pages/typescript-provider.js",
    "engine/features/pages/pageref-resolver.js",
    "engine/features/pages/source-literals.js",

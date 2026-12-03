@@ -79,11 +79,10 @@ async function planBody(spec, opts, deps, v, node) {
   const maxRetries = opts.maxRetries != null ? opts.maxRetries : 0;
   const runBuild = typeof deps.runBuild === 'function' ? deps.runBuild : (() => { throw new TypeError('buildModelApp: deps.runBuild is the build runner the host hands in'); })();
   const creates = deps.creates || node.creates();
-  // A build over a run's root has the root's connections, barrier and end; one with no root makes its own.
-  const rooted = typeof deps.complete === 'function';
-  const connections = deps.connections || (!rooted && opts.env ? node.connections(opts.env) : undefined);
+  // A plan roots nothing (an apply's root is engine/build/apply-body.js's): what `deps` does not hand in, it makes.
+  const connections = deps.connections || (opts.env ? node.connections(opts.env) : undefined);
   const owedAcrossAttempts = new Map();
-  const publicationBarrier = deps.publicationBarrier || (!rooted ? node.publicationBarrier() : undefined);
+  const publicationBarrier = deps.publicationBarrier || node.publicationBarrier();
   let owedLengths = [];
   // Kept for the whole invocation and handed to every attempt, as the apply half does (build-model-app.js buildModelAppHeld).
   const createdTables = new Set(), seededSamples = new Map();
@@ -214,18 +213,14 @@ async function planBody(spec, opts, deps, v, node) {
       const writesStopped = !!(err && err.stopsServiceWrites === true) || !publicationBarrier;
       if (writesStopped) {
         halted = stoppedAfterEarlierAttempts(err, attempt, [...owedAcrossAttempts.values()], owedLengths, deps.warn);
-      } else if (rooted) {
-        const owed = [...owedAcrossAttempts.values()].filter((t) => publicationBarrier.allowTarget(t, 'settle after a halt'));
-        await deps.settleHalt(err, halted, { owed, tables: undefined, lengths: owedLengths, warn: deps.warn }, { publish: (provision) => settleOwedPublishes(provision, owed, deps.warn, commandStateObserver ? { checked: true } : undefined), withheld: () => { if (typeof deps.warn === 'function') for (const w of publicationBarrier.withheld()) deps.warn((causeChain(err).map((e) => e.withheldText).find(Boolean) || describeWithheld)(w)); }, lengths: (sdk, provision) => settleOwedLengths({ sdk, provision, spec, owed: owedLengths, warn: deps.warn, sleep }) });
       } else {
         await settleOwedPublishes(deps.provisionSdk || deps.sdk, [...owedAcrossAttempts.values()].filter((t) => publicationBarrier.allowTarget(t, 'settle after a halt')), deps.warn, commandStateObserver ? { checked: true } : undefined);
       }
-      if ((!rooted || writesStopped) && typeof deps.warn === 'function' && publicationBarrier) for (const w of publicationBarrier.withheld()) deps.warn((causeChain(err).map((e) => e.withheldText).find(Boolean) || describeWithheld)(w));
-      if (!rooted && !writesStopped) await settleOwedLengths({ sdk: deps.sdk, provision: deps.provisionSdk || deps.sdk, spec, owed: owedLengths, warn: deps.warn, sleep });
+      if (typeof deps.warn === 'function' && publicationBarrier) for (const w of publicationBarrier.withheld()) deps.warn((causeChain(err).map((e) => e.withheldText).find(Boolean) || describeWithheld)(w));
+      if (!writesStopped) await settleOwedLengths({ sdk: deps.sdk, provision: deps.provisionSdk || deps.sdk, spec, owed: owedLengths, warn: deps.warn, sleep });
       offerPublicationRisk(halted, { say: deps.warn || log });
       reportCommandStatesOfHalt(err, halted, deps.warn || log);
       if (journal) journal.close({ status: 'halt', phase: halted && halted.phase, code: halted && halted.code, recoverable: !!(halted && halted.recoverable), message: String((halted && halted.message) || halted), ...counts });
-      if (rooted) await deps.complete({ r: null, thrown: { error: halted } });
       throw halted;
     }
   }

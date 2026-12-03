@@ -3927,14 +3927,16 @@ test('#587 the snapshot guard refuses every outcome that is not a definite succe
 });
 
 // …and the WIRING, which a behavioural test of the function alone cannot cover: main() must
-// actually call it, and only when applying.
+// actually call it, and only when applying (a dry run has already returned, to the engine's plan, above it).
 test('#587 a plain --apply calls the snapshot guard before building', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
   const i = src.indexOf('r = await buildModelApp(spec, opts, deps);');
   assert.ok(i > -1, 'the build call must still be findable for this check to mean anything');
   const before = src.slice(Math.max(0, i - 1500), i);
-  assert.match(before, /if \(opts\.apply\) assertSnapshotInvalidated\(applySnapshotStore, workspaceDir\);/,
-    'the guard must run, gated on apply, immediately before the mutation engine');
+  assert.match(before, /\n\s*assertSnapshotInvalidated\(applySnapshotStore, workspaceDir\);/,
+    'the guard must run immediately before the mutation engine');
+  const command = src.slice(src.indexOf('async function runBuildCommand('), i);
+  assert.ok(command.indexOf('if (!opts.apply) {') > -1 && command.indexOf('if (!opts.apply) {') < command.indexOf('assertSnapshotInvalidated('), 'a dry run returns before the guard');
 });
 
 // --- --preview-push: what the dry run prints of the push preview (lib/push-preview.js), and what the engine is handed ---
