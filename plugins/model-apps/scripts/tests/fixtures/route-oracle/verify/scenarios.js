@@ -30,6 +30,15 @@ const DISPATCHED = ['app.verify', ...VERIFY];
 // attempt is answered with it, so a fault the client retries is still a fault when it gives up.
 const CATALOG = /^GET \/EntityDefinitions\?\$select=LogicalName/;
 const faultAll = (answer) => Array.from({ length: 8 }, (_, i) => ({ op: CATALOG, attempt: i + 1, answer }));
+const CATALOG_READ = `GET ${org.ENVIRONMENT}/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity`;
+const LANGUAGE_READ = `GET ${org.ENVIRONMENT}/api/data/v9.0/organizations?$select=languagecode&$top=1`;
+// What each fault is expected to do: the run fails; a fault the client retries (all but a 404) is read again first; and the
+// dispatcher answers it as a failed operation.
+const faultFacts = (status, entry) => [
+  { kind: 'end', status: 1 },
+  ...(status === '404' ? [] : [{ kind: 'retried', op: CATALOG_READ }]),
+  ...(entry ? [{ kind: 'stdout-json', match: { ok: false, error: { code: 'OPERATION_FAILED' } } }] : []),
+];
 const FAULTS = {
   401: org.odataError(401, '0x80040220', 'the token has expired'),
   404: org.odataError(404, '0x80060888', 'Resource not found for the segment \'EntityDefinitions\'.'),
@@ -49,10 +58,12 @@ const faultScenarios = (prefix, entry, argv) => Object.fromEntries([
   ...Object.entries(FAULTS).map(([status, answer]) => [`${prefix}read-${status}`, {
     summary: `verify${entry ? ' through the dispatcher' : ''} whose catalog read is answered ${status} on every attempt`,
     ...(entry ? { entry } : {}), argv, ...unbuilt({ answer: org.answerWith({ inject: faultAll(answer) }) }),
+    facts: faultFacts(status, entry),
   }]),
   [`${prefix}read-reset`, {
     summary: `verify${entry ? ' through the dispatcher' : ''} whose catalog read loses its answer (connection reset) on every attempt`,
     ...(entry ? { entry } : {}), argv, ...unbuilt({ answer: org.answerWith({ inject: faultAll(org.lost(false)) }) }),
+    facts: faultFacts('reset', entry),
   }],
 ]);
 
@@ -63,21 +74,25 @@ const scenarios = {
     summary: 'verify of an app that was never built: every declared artifact reported missing, and a failing exit',
     argv: VERIFY,
     ...unbuilt(),
+    facts: [{ kind: 'end', status: 1 }, { kind: 'stdout-json', match: { ok: false } }],
   },
   'no-solution': {
     summary: 'verify of a spec that names no solution, in an environment where nothing was built',
     argv: VERIFY,
     ...unbuilt({ setup: org.setupSpec(withoutSolution()) }),
+    facts: [{ kind: 'end', status: 1 }, { kind: 'stdout-json', match: { ok: false, errors: ['solution.uniqueName is required', 'solution.publisherPrefix is required'] } }],
   },
   'refused-spec': {
     summary: 'verify of a spec with no app: refused by the verification\'s validation before anything is read',
     argv: VERIFY,
     ...unbuilt({ setup: org.setupSpec(withoutApp()) }),
+    facts: [{ kind: 'end', status: 1 }, { kind: 'stdout-json', match: { ok: false, errors: ['app.name is required'] } }],
   },
   'malformed-spec': {
     summary: 'verify of an app folder whose app-spec.json is not JSON',
     argv: VERIFY,
     ...unbuilt({ setup: writeSpecText('{ "schemaVersion": 2, "app":') }),
+    facts: [{ kind: 'end', status: 1 }],
   },
   'inspect-components': {
     summary: 'verify --inspect-components of the representative app right after a published build of it',
@@ -85,13 +100,16 @@ const scenarios = {
     cwd: '<run>/app',
     setup: org.setupSpec(specs.appSpec(), { prior: { argv: specs.PUBLISH } }),
     answer: org.answerWith({}),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'stdout-json', match: { ok: true, missing: [] } }],
   },
   'unverified-language': {
     summary: 'verify of the representative app whose organisation language cannot be read: the form labels listed as unverified beside a pass',
     argv: VERIFY,
     cwd: '<run>/app',
     setup: org.setupSpec(specs.appSpec(), { prior: { argv: specs.PUBLISH } }),
-    answer: org.answerWith({ inject: Array.from({ length: 8 }, (_, i) => ({ op: /^GET \/organizations\?\$select=languagecode/, attempt: i + 1, answer: FAULTS[500] })) }),
+    // A refusal the client does not retry: one read, so its answer cannot land on either side of a concurrent read by timing alone.
+    answer: org.answerWith({ inject: [{ op: /^GET \/organizations\?\$select=languagecode/, attempt: 1, answer: org.odataError(403, '0x80040220', 'Principal user is missing prvReadOrganization privilege.') }] }),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: LANGUAGE_READ, count: 1 }, { kind: 'stdout-json', match: { ok: true, missing: [] } }],
   },
   'dispatch-built-app': {
     summary: 'the dispatcher\'s app.verify of the representative app right after a published build of it',
@@ -100,6 +118,7 @@ const scenarios = {
     cwd: '<run>/app',
     setup: org.setupSpec(specs.appSpec(), { prior: { argv: specs.PUBLISH } }),
     answer: org.answerWith({}),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'stdout-json', match: { ok: true, op: 'app.verify', result: { report: { ok: true } } } }],
   },
   'dispatch-missing-view': {
     summary: 'the dispatcher\'s app.verify of the representative app after a build of it without its view',
@@ -108,6 +127,7 @@ const scenarios = {
     cwd: '<run>/app',
     setup: org.setupSpec(specs.appSpec(), { prior: { spec: withoutView(), argv: specs.PUBLISH } }),
     answer: org.answerWith({}),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'stdout-json', match: { ok: true, op: 'app.verify', result: { report: { ok: false } } } }],
   },
   'dispatch-themed-app': {
     summary: 'the dispatcher\'s app.verify of a one-table app that declares an app theme, right after a published build of it',
@@ -116,24 +136,28 @@ const scenarios = {
     cwd: '<run>/app',
     setup: org.setupSpec(themedSpec(), { prior: { argv: specs.PUBLISH }, envOptions: { themeDefinitions: true } }),
     answer: org.answerWith({ themeDefinitions: true }),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'stdout-json', match: { ok: true, op: 'app.verify', result: { report: { ok: true } } } }],
   },
   'dispatch-inspect-components': {
     summary: 'the dispatcher\'s app.verify --inspect-components of an app that was never built',
     entry: DISPATCH,
     argv: [...DISPATCHED, '--inspect-components'],
     ...unbuilt(),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'stdout-json', match: { ok: true, op: 'app.verify', result: { report: { ok: false } } } }],
   },
   'dispatch-refused-spec': {
     summary: 'the dispatcher\'s app.verify of a spec with no app: the refusal envelope',
     entry: DISPATCH,
     argv: DISPATCHED,
     ...unbuilt({ setup: org.setupSpec(withoutApp()) }),
+    facts: [{ kind: 'end', status: 1 }, { kind: 'stdout-json', match: { ok: false, error: { code: 'SPEC_INVALID' } } }],
   },
   'dispatch-malformed-spec': {
     summary: 'the dispatcher\'s app.verify of an app folder whose app-spec.json is not JSON',
     entry: DISPATCH,
     argv: DISPATCHED,
     ...unbuilt({ setup: writeSpecText('{ "schemaVersion": 2, "app":') }),
+    facts: [{ kind: 'end', status: 1 }, { kind: 'stdout-json', match: { ok: false, error: { code: 'INVALID_INPUT' } } }],
   },
   'captions-exported': {
     summary: 'verify in Spanish of a form built in English with Spanish translations imported: the captions read from one translation export, and a pass',

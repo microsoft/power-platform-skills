@@ -469,12 +469,21 @@ test('a help, a dry run and an apply load every module they loaded before, in th
   // the charts and tiles, the app diff after them). Every other module, and the binding's own place, keep theirs.
   const SPLIT_WITH_THE_VERIFY_PASS = new Set(['scripts/lib/app-spec.js', 'engine/contract/app-spec-host.js', 'scripts/lib/plugin-version.js',
     'scripts/lib/pageref-resolver.js', 'engine/features/views/assignment.js', 'engine/features/app/op-diff.js']);
+  // Exempt too, by name, since the verify command's reader rules moved out of it (engine/verify/verify-reader.js, required by the command
+  // after its Node modules): the engine modules the command required at its top for those rules now load where the command requires the
+  // reader, after the command's Node modules rather than before them; the app's roles, which the command still requires itself, now
+  // come before them. The organisation's language read moved out of the navigation labels' module (engine/features/tables/org-language.js),
+  // so the reader no longer loads that module: it now comes where the build first loads it. Every other module keeps its place.
+  const MOVED_WITH_THE_VERIFY_READER = new Set(['engine/features/tables/relationship-metadata.js', 'engine/contract/odata.js',
+    'engine/support/map-limit.js', 'engine/support/push-facts.js', 'engine/features/security/role-privileges.js',
+    'engine/contract/compare-text.js', 'engine/features/app/app-roles.js', 'engine/verify/component-targets.js', 'engine/support/unique-keys.js',
+    'engine/read/navigation-language.js']);
   const orders = await loadOrders();
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {
     const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name) && !MOVED_WITH_THE_TAIL.has(name)
       && !LOADED_BY_THE_APP_LIMIT.has(name) && !LOADED_AFTER_THE_BACKEND_BINDINGS.has(name)
-      && !AMBIENT_CARRIER.has(name) && !CUT_WITH_THE_BINDING_STORE.has(name) && !SPLIT_WITH_THE_VERIFY_PASS.has(name));
+      && !AMBIENT_CARRIER.has(name) && !CUT_WITH_THE_BINDING_STORE.has(name) && !SPLIT_WITH_THE_VERIFY_PASS.has(name) && !MOVED_WITH_THE_VERIFY_READER.has(name));
     const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
     assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);
     const at = (name) => names.indexOf(name);

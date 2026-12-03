@@ -55,6 +55,11 @@ const SENDS_NOTHING = new Map([
   ['route-oracle/plan/plan-spec-crlf.jsonl', 'a --no-live-plan dry run plans from the spec alone and never reaches the environment'],
   ['route-oracle/plan/plan-spec-bom.jsonl', 'a spec file that starts with a byte order mark is refused as it is read: the plan never starts'],
   ['route-oracle/plan/plan-refused-spec.jsonl', 'a spec the build refuses is refused by its checks, before the plan reads anything'],
+  ['route-oracle/verify/malformed-spec.jsonl', 'an app-spec.json that is not JSON is refused as it is read: the verification never starts'],
+  ['route-oracle/verify/dispatch-malformed-spec.jsonl', 'an app-spec.json that is not JSON is refused as it is read: the verification never starts'],
+  ['route-oracle/verify/refused-spec.jsonl', 'a spec with no app is refused by the verification\'s validation before anything is read'],
+  ['route-oracle/verify/dispatch-refused-spec.jsonl', 'a spec with no app is refused by the verification\'s validation before anything is read'],
+  ['route-oracle/verify/no-solution.jsonl', 'a spec that names no solution is refused by the verification\'s validation before anything is read'],
   ['download-oracle/managed-flag-alone.json', '--include-managed without --managed-manifest is a usage error, refused before sign-in'],
 ]);
 const sendsNothing = (file) => SENDS_NOTHING.has(path.relative(path.dirname(recordingsDir('route-oracle')), path.resolve(file)).split(path.sep).join('/'));
