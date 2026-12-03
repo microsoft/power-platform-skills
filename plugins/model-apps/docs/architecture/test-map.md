@@ -11,15 +11,15 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-576 stamped files; 488 older files carry no stamp yet.
+578 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
 | build | 110 | 27 | 8 | 13 | 20 | 178 |
-| cli | 7 | 16 | 6 | 1 | 0 | 30 |
+| cli | 8 | 16 | 6 | 1 | 0 | 31 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
-| engine-core | 53 | 10 | 4 | 1 | 7 | 75 |
+| engine-core | 54 | 10 | 4 | 1 | 7 | 76 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 18 | 2 | 1 | 3 | 9 | 33 |
 | genpage | 9 | 3 | 0 | 1 | 0 | 13 |
@@ -271,6 +271,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/data-fix-memory.test.js`
     - `scripts/tests/engine-dispatcher.test.js`
     - `scripts/tests/page-write-pin-preload.test.js`
+    - `scripts/tests/write-outcomes.test.js`
   - golden
     - `scripts/tests/cli-crash-stderr.test.js`
     - `scripts/tests/cli-goldens-env-reads.test.js`
@@ -365,6 +366,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/solution-settings-bare-v8.test.js`
     - `engine/tests/staging-publish.test.js`
     - `engine/tests/support-sdk-errors.test.js`
+    - `engine/tests/write-operations-admission.test.js`
     - `engine/tests/write-ops-bare-v8.test.js`
     - `engine/tests/write-scripts-bare-v8.test.js`
     - `scripts/tests/app-command-states-bare-v8.test.js`

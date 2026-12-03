@@ -56,7 +56,7 @@ module.exports = {
   features: 'none',
   input: {
     type: 'object',
-    required: [],
+    required: ['env', 'name', 'solution', 'pageIds'],
     properties: {
       env: { type: 'string', description: 'the environment\'s origin (https://<org>.crm.dynamics.com)' },
       name: { type: 'string', description: 'the app\'s display name (at most 100 characters)' },

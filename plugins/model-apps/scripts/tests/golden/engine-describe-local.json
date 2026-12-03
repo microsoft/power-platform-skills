@@ -1075,10 +1075,13 @@
       "summary": "Provision Dataverse tables, columns, choices, keys, relationships and sample rows from a provisioning document, or plan them (a dry run).",
       "mutates": true,
       "publishes": false,
-      "capabilities": [
-        "environment"
+      "capabilities": [],
+      "conditionalCapabilities": [
+        {
+          "capability": "environment",
+          "when": "apply is true"
+        }
       ],
-      "conditionalCapabilities": [],
       "features": "none",
       "input": {
         "type": "object",
@@ -1115,7 +1118,12 @@
       "features": "none",
       "input": {
         "type": "object",
-        "required": [],
+        "required": [
+          "env",
+          "name",
+          "solution",
+          "pageIds"
+        ],
         "properties": {
           "env": {
             "type": "string",

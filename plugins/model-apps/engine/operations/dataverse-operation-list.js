@@ -32,7 +32,7 @@ module.exports = {
   input: { type: 'object', required: [], properties: {} },
   async run({ failure, CODES }) {
     const body = listing();
-    return body || failure(CODES.OPERATION_FAILED, CATALOGUE_UNAVAILABLE, { reason: 'catalogue_unavailable' });
+    return body || failure(CODES.OPERATION_FAILED, CATALOGUE_UNAVAILABLE, { details: { reason: 'catalogue_unavailable' } });
   },
   // The listing as the command line prints it: the reviewed catalogue's own words, each operation's response a map of property name
   // to its Edm type.

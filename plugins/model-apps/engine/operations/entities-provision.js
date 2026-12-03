@@ -24,8 +24,9 @@ module.exports = {
   id: 'entities.provision',
   summary: 'Provision Dataverse tables, columns, choices, keys, relationships and sample rows from a provisioning document, or plan them (a dry run).',
   mutates: true,
-  capabilities: ['environment'],
-  conditionalCapabilities: [],
+  capabilities: [],
+  // A dry run answers the plan and calls no port, so the environment is needed only to apply.
+  conditionalCapabilities: [{ capability: 'environment', when: 'apply is true', applies: (input) => input.apply === true }],
   calls: ENTITIES_PROVISION_PORTS,
   services: [],
   conditionalServices: [],
