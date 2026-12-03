@@ -1,6 +1,6 @@
 'use strict';
 // The send-once request boundary of a protected create set, at the path the released plugin loaded it from. The rules live
-// in managed-create-transport-rules.js and read through a host; this module is that host on Node, made once when the
+// in engine/managed/managed-create-transport.js and read through a host; this module is that host on Node, made once when the
 // module loads:
 //   parseUrl, bytesText   as managed-create-batch.js hands them (new URL; a Buffer's UTF-8 text, else undefined)
 //   apiPath               workflow-effect-context.js apiPath, as this module loaded it

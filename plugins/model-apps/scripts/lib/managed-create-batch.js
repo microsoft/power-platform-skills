@@ -1,6 +1,6 @@
 'use strict';
 // The one `$batch` a protected create set may send, at the path the released plugin loaded it from. The rules live in
-// managed-create-batch-rules.js and read the request URL and the answer's bytes through a host; this module is that
+// engine/managed/managed-create-batch.js and read the request URL and the answer's bytes through a host; this module is that
 // host on Node, made once when the module loads:
 //   parseUrl   new URL(text)
 //   bytesText  a Buffer's UTF-8 text, and undefined for anything else (a plain Uint8Array is read as the object it is,

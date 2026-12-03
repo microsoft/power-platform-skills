@@ -21,7 +21,7 @@
 //   - an unbound gate, or a scope over another store (a wiring fault: there is no ungated or random-id fallback);
 //   - any DELETE (a protected scope never removes a row; the set names the code, e.g.
 //     configuration-protected-removal-unsupported);
-//   - a `$batch`, but for the one change set lib/managed-create-batch.js admits when the set opts in with `batch`: a
+//   - a `$batch`, but for the one change set managed-create-batch.js admits when the set opts in with `batch`: a
 //     Custom API change set editing the API the set binds and adding new children, every constituent a prepared row of
 //     one attempt, sealed together in one store write and sent once (batchHandle). Every other `$batch` is refused;
 //   - a mutation the classifier does not recognise, a token outside the set, a row the protocol does not name under

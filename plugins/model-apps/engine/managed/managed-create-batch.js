@@ -1,7 +1,7 @@
 'use strict';
 // The one `$batch` a protected create set may send: a Custom API change set of an API the set already binds.
 //
-// The managed create gate (lib/managed-create-transport.js) refuses every `$batch` unsent unless the set opts in with
+// The managed create gate (managed-create-transport.js) refuses every `$batch` unsent unless the set opts in with
 // `batch: { apiBase, solution }` (runWithManagedCreateSet). With it, the gate asks this module to read the request, and
 // admits it only when it is EXACTLY the change set the SDK writes for a Custom API push that edits the bound API and adds
 // new children (cds-maker-sdk `renderChangeSet` over the Custom API operations, root PATCH -> new request parameters ->

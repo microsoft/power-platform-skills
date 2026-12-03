@@ -12,5 +12,15 @@
       "scripts/lib/managed-create-transport-rules.js",
       "engine/managed/managed-create-transport.js"
     ]
-  ]
+  ],
+  "splits": {
+    "scripts/lib/managed-create-batch.js": [
+      "scripts/lib/managed-create-batch-rules.js",
+      "scripts/lib/managed-create-batch.js"
+    ],
+    "scripts/lib/managed-create-transport.js": [
+      "scripts/lib/managed-create-transport-rules.js",
+      "scripts/lib/managed-create-transport.js"
+    ]
+  }
 }
