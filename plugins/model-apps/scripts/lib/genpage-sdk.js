@@ -43,10 +43,11 @@ function bytesOf(body) {
   return null;
 }
 
-// The base called each library function and page read it took at load bare (`makeTempWorkspace(…)`): with no receiver. The engine calls a
-// port group's member on its group (engine/support/required-ports.js, takePorts), so each is handed bound to `undefined` — a bound
-// function keeps its own receiver whatever it is later called on — and the function it was taken from is the one this file loaded with.
-const bare = (fn) => fn.bind(undefined);
+// The base called each library function and page read it took at load bare (`makeTempWorkspace(…)`): with no receiver, and it read
+// nothing of the function itself. The engine calls a port group's member on its group (engine/support/required-ports.js, takePorts), so
+// each is handed as an arrow over the function this file loaded with: whatever the arrow is called on, the function is called bare. Not
+// `fn.bind(undefined)`: that reads the function's `bind` (and a bound function its `name` and `length`), which the base never did.
+const bare = (fn) => (...args) => fn(...args);
 
 const backend = createGenpageBackend({
   library: {
@@ -61,25 +62,33 @@ const backend = createGenpageBackend({
     makerSdk: () => require('./maker-sdk.js'),
     // These two answer an object of accessors, each reading its member of the module when the engine reads it: the engine destructures
     // what an operation needs where the base destructured the module (`const { collectionRows } = …`), so the module is loaded, and its
-    // members read, at the same statement, the same ones in the same order — a member the operation does not use is never read. Each
-    // member is named at its require: the leaf-alias ratchet counts the uses of a moved module's old path member by member.
-    httpClient: () => ({
-      get retryAfterMs() { return require('./sdk-http-client.js').retryAfterMs; },
-      get batchRetryAfterMs() { return require('./sdk-http-client.js').batchRetryAfterMs; },
-      get isBatchThrottled() { return require('./sdk-http-client.js').isBatchThrottled; },
-      get completeBatchStatus() { return require('./sdk-http-client.js').completeBatchStatus; },
-      // Quoted, so the socket and one-route scans, which read `createAzHttpClient(` as a construction, see a getter's name and not a call:
-      // the backend constructs its client in engine/features/app/genpage-backend.js, with the request its caller hands it.
-      get 'createAzHttpClient'() { return require('./sdk-http-client.js').createAzHttpClient; },
-      get throttleBackoffMs() { return require('./sdk-http-client.js').throttleBackoffMs; },
-      get RETRY_AFTER_CAP_MS() { return require('./sdk-http-client.js').RETRY_AFTER_CAP_MS; },
-    }),
+    // members read, at the same statement, the same ones in the same order — a member the operation does not use is never read. The
+    // exports object is resolved ONCE per call, as the base's destructuring resolved it once: every member one operation reads comes from
+    // it, even if the module's exports are replaced meanwhile, and the next operation resolves the then-current one afresh. Each module is
+    // held under a name of its own in this file: the leaf-alias ratchet follows it and counts a moved module's uses member by member.
+    httpClient: () => {
+      const httpClientExports = require('./sdk-http-client.js');
+      return {
+        get retryAfterMs() { return httpClientExports.retryAfterMs; },
+        get batchRetryAfterMs() { return httpClientExports.batchRetryAfterMs; },
+        get isBatchThrottled() { return httpClientExports.isBatchThrottled; },
+        get completeBatchStatus() { return httpClientExports.completeBatchStatus; },
+        // Quoted, so the socket and one-route scans, which read `createAzHttpClient(` as a construction, see a getter's name and not a call:
+        // the backend constructs its client in engine/features/app/genpage-backend.js, with the request its caller hands it.
+        get 'createAzHttpClient'() { return httpClientExports.createAzHttpClient; },
+        get throttleBackoffMs() { return httpClientExports.throttleBackoffMs; },
+        get RETRY_AFTER_CAP_MS() { return httpClientExports.RETRY_AFTER_CAP_MS; },
+      };
+    },
     cliFailure: () => require('./cli-failure.js'),
-    appComponents: () => ({
-      get currentAppLayer() { return require('./app-components.js').currentAppLayer; },
-      get appComponentRows() { return require('./app-components.js').appComponentRows; },
-      get collectionRows() { return require('./app-components.js').collectionRows; },
-    }),
+    appComponents: () => {
+      const appComponentsExports = require('./app-components.js');
+      return {
+        get currentAppLayer() { return appComponentsExports.currentAppLayer; },
+        get appComponentRows() { return appComponentsExports.appComponentRows; },
+        get collectionRows() { return appComponentsExports.collectionRows; },
+      };
+    },
   },
   ambient: {
     randomUUID: () => crypto.randomUUID(),

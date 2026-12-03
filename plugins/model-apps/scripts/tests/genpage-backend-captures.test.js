@@ -73,6 +73,81 @@ test('receivers: every function the base took at load and called bare is called 
   assert.deepStrictEqual(Object.entries(receivers).filter(([, seen]) => seen.join() !== 'undefined'), [], 'no load-time function is called on a receiver');
 });
 
+test('receivers, guarded: a load-time function the base only called is only called — a host that reads its bind, call, apply, name or length fails', () => {
+  const env = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' };
+  const guarded = JSON.parse(execFileSync(process.execPath, [PROBE, PLUGIN, '--guarded'], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
+  const unguarded = probe();
+  assert.strictEqual(guarded.direct.length, 16, guarded.direct.join(', '));
+  assert.deepStrictEqual(guarded.direct, unguarded.direct);
+  for (const member of guarded.direct) {
+    const label = Object.keys(guarded.receivers).find((l) => l.endsWith(` ${member.split('.')[1]}`));
+    assert.deepStrictEqual(guarded.receivers[label], ['undefined'], `${member}: called bare`);
+  }
+  assert.deepStrictEqual(guarded.accesses, TABLE.accesses, 'each operation runs as on the base');
+});
+
+// A module exports object replaced in require.cache while an operation is reading its members: the base destructured the module ONCE
+// (`const { a, b } = require(x)`), so every member that operation reads comes from the exports object it resolved first, and the next
+// operation resolves the then-current one afresh.
+async function republished(file, members, fn) {
+  const id = require.resolve(`../lib/${file}`);
+  const original = require(id);
+  const reads = [];
+  const alternate = {};
+  for (const name of Object.keys(original)) {
+    Object.defineProperty(alternate, name, { enumerable: true, get() { reads.push(`alternate.${name}`); throw new Error(`wrong exports: ${name}`); } });
+  }
+  const saved = {};
+  for (const [name, answer] of Object.entries(members)) {
+    saved[name] = Object.getOwnPropertyDescriptor(original, name);
+    Object.defineProperty(original, name, {
+      configurable: true,
+      enumerable: true,
+      get() {
+        reads.push(`original.${name}`);
+        if (reads.length === 1) require.cache[id].exports = alternate;
+        return answer === undefined ? saved[name].value : answer;
+      },
+    });
+  }
+  try {
+    return { result: await fn(), reads };
+  } finally {
+    require.cache[id].exports = original;
+    for (const [name, descriptor] of Object.entries(saved)) Object.defineProperty(original, name, descriptor);
+  }
+}
+
+test('exports, once per operation: watchThrottles reads every retry helper from the HTTP client exports it resolved first', async () => {
+  const names = ['retryAfterMs', 'batchRetryAfterMs', 'isBatchThrottled', 'completeBatchStatus'];
+  const fake = { postRaw: async () => ({ status: 204 }) };
+  const { result, reads } = await republished('sdk-http-client.js', Object.fromEntries(names.map((n) => [n, undefined])), () => genpageSdk.watchThrottles(fake, () => {}));
+  assert.deepStrictEqual(reads, names.map((n) => `original.${n}`));
+  assert.strictEqual(typeof result.postRaw, 'function');
+  assert.notStrictEqual(result, fake);
+});
+
+test('exports, once per operation: placing in an app reads the app layer and its rows from the app components exports it resolved first', async () => {
+  const VIEW = '99999999-8888-4777-8666-555555555555';
+  const sdk = {
+    dataverse: {},
+    fetchArtifact: async () => ({ siteMap: { areas: [] }, components: { views: [] } }),
+    queryRecords: async () => [{ savedqueryid: VIEW }],
+  };
+  const lent = genpageSdk.makeGenpageSdk(INSTANCE, { sdk });
+  try {
+    const { result, reads } = await republished('app-components.js', {
+      currentAppLayer: async () => ({ ok: true, appModuleIdUnique: 'aaaaaaaa-0000-4000-8000-000000000000' }),
+      appComponentRows: async () => [{ objectid: VIEW }],
+    }, () => lent.placeInApp(APP, { dataSources: ['account'] }));
+    assert.deepStrictEqual(reads, ['original.currentAppLayer', 'original.appComponentRows']);
+    assert.strictEqual(result.appEdited, false);
+    assert.deepStrictEqual(result.pinnedViews, []);
+  } finally {
+    await lent.dispose();
+  }
+});
+
 test('accesses: each operation reads the members of a module it loads when needed that the base read, in the base\'s order', () => {
   assert.deepStrictEqual(probe().accesses, TABLE.accesses);
 });

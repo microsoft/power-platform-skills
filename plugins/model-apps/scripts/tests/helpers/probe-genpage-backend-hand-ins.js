@@ -16,6 +16,10 @@
 //               the base read them there, in a destructuring at the operation; the binding reads them there for the engine — in order,
 //               per operation. A function read is answered by a strict replacement that records its receiver too.
 //
+//   --guarded   Each of those load-time replacements also throws when any of its own properties a caller could read instead of calling it
+//               (`bind`, `call`, `apply`, `name`, `length`) is read: the base only called them, so a host that reads one fails where the
+//               base ran.
+//
 // Only reads made from scripts/lib/genpage-sdk.js (or, once the logic moved, engine/features/app/genpage-backend.js) are recorded: a member the maker SDK itself reads of the HTTP client is not the
 // backend's, and those modules may change for reasons of their own.
 const fs = require('node:fs');
@@ -31,6 +35,7 @@ const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE: accountTable } = require('./
 const APP = '11111111-2222-4333-8444-555555555555';
 const SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Hello</div>; }\n";
 const HANDED = ['maker-sdk.js', 'sdk-http-client.js', 'cli-failure.js', 'app-components.js'];
+const GUARDED = process.argv.includes('--guarded');
 const isClass = (fn) => /^class\b/.test(Function.prototype.toString.call(fn));
 const key = (row) => `${row.module} ${row.name}`;
 
@@ -56,7 +61,13 @@ for (const row of TABLE.rows) {
   const holder = require(resolveRow(row));
   const original = holder[row.name];
   if (typeof original !== 'function' || isClass(original)) continue;
-  holder[row.name] = strict(key(row), original);
+  const replacement = strict(key(row), original);
+  if (GUARDED) {
+    for (const property of ['bind', 'call', 'apply', 'name', 'length']) {
+      Object.defineProperty(replacement, property, { configurable: true, get() { throw new Error(`read ${property} of ${key(row)}`); } });
+    }
+  }
+  holder[row.name] = replacement;
 }
 
 // The modules an operation loads, each member an accessor that records a read made from the binding's file.
