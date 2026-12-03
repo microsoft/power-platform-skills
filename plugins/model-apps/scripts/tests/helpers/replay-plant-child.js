@@ -25,6 +25,7 @@ const MOVED = {
   'map-limit.js': path.join(ENGINE, 'support', 'map-limit.js'),
   'http-client.js': path.join(ENGINE, 'transport', 'http-client.js'),
   'pages-create.js': path.join(LIB, '..', '..', 'engine', 'build', 'writer', 'pages-create.js'),
+  'creates-stable-build.js': path.join(ENGINE, 'managed', 'creates-stable-build.js'),
 };
 
 // Each plant: { file: [[old, new], ...] }, paths relative to scripts/lib (or listed in MOVED).
