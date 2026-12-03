@@ -27,7 +27,7 @@ function memoryReaderHost(overrides = {}) {
     configurationCheck: () => () => [],
     parseUrlFacts: () => ({}),
     ambientThemeRunFor: () => undefined,
-    // No clock: a memory timer never fires, and clearing it is a no-op.
+    // No clock: a memory timer never fires (its delay is not asked for), and clearing it is a no-op.
     setTimer: () => ({}),
     clearTimer: () => {},
     ...overrides,
@@ -51,6 +51,7 @@ function memoryVerifyEnvironment(overrides = {}, machine = {}) {
   const environment = {
     checkWorkspace: memoryCheckWorkspace(machine),
     workspaceRefusal: (error) => (error instanceof Error ? error : new Error(String(error))),
+    clientAuth: (auth) => auth,
     openClient: (env, auth) => ({ env, auth }),
     openSession: async () => ({ sdk: {}, dispose() {} }),
     openPageBackend: () => ({}),

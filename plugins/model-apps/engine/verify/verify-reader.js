@@ -557,7 +557,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
       if (existenceRunning) existenceP = undefined;
       if (typeof genpage.discardWorkspaces !== 'function') return;
       let timer;
-      const bound = new Promise((resolve) => { timer = host.setTimer(resolve, Number.isInteger(opts.endWaitMs) ? opts.endWaitMs : PAGE_READS_END_WAIT_MS); });
+      const bound = new Promise((resolve) => { timer = host.setTimer(resolve, () => (Number.isInteger(opts.endWaitMs) ? opts.endWaitMs : PAGE_READS_END_WAIT_MS)); });
       try {
         await Promise.race([Promise.resolve().then(() => genpage.discardWorkspaces()).catch(() => {}), bound]);
       } finally {

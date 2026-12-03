@@ -6,56 +6,67 @@
 
 /**
  * The reader's host (engine/verify/verify-reader.js `host`).
- * @param {{ readTranslationLabels: Function, readLiveForm: Function, readLiveDashboard: Function, readLiveRule: Function, readLiveBpf: Function }} captured
+ * @param {{ readTranslationLabels: Function, readLiveForm: Function, readLiveDashboard: Function, readLiveRule: Function, readLiveBpf: Function,
+ *   loadConfigurationArtifacts: Function, loadConfigurationProtected: Function, loadContractHost: Function, loadAppThemeReads: Function }} captured
+ *   the command's bindings, and its own loaders of the modules it loads where they are first needed (each `() => require(...)` in the command)
  */
 function verifyReaderHost(captured) {
+  const {
+    readTranslationLabels, readLiveForm, readLiveDashboard, readLiveRule, readLiveBpf,
+    loadConfigurationArtifacts, loadConfigurationProtected, loadContractHost, loadAppThemeReads,
+  } = captured;
   return {
-    ...captured,
+    readTranslationLabels, readLiveForm, readLiveDashboard, readLiveRule, readLiveBpf,
     // The reader's `configuration` member over the reader's SDK: the configuration kinds (lib/configuration-artifacts.js verifyConfiguration), read
     // through that SDK — each declared item's definition, its binding when the build was given one (--deployment-settings), a required
     // variable's value, a Custom API's implementation, a rule's publication and the solution's version. Reads only. Under
     // `configurationIdentity: "stable-v1"` the workspace's binding store (`managedManifest`, readVerifyManifest) names the one row each item
     // is checked at (lib/configuration-protected.js protectedVerifyPort): never a name lookup, never a write. Both modules load at the first
     // check, the protected one only for that identity, so a verify of a spec without configuration loads neither — which is why the
-    // identity test stays here with the loads. Named `configuration`, the member it is.
+    // identity test stays here with the loads. Named `configuration`, the member it is. Each module is loaded through the command's own
+    // loader, at the check, as the command loaded it.
     configurationCheck: (sdk) => ({
       configuration: async (spec, bindings, managedManifest) => {
-        const C = require('../lib/configuration-artifacts.js');
+        const C = loadConfigurationArtifacts();
         const solutionUniqueName = spec && spec.solution && spec.solution.uniqueName;
         const creates = spec && spec.configurationIdentity === 'stable-v1'
-          ? require('../lib/configuration-protected.js').protectedVerifyPort({ spec, manifest: managedManifest, dataverse: sdk.dataverse, solution: solutionUniqueName, bindings })
+          ? loadConfigurationProtected().protectedVerifyPort({ spec, manifest: managedManifest, dataverse: sdk.dataverse, solution: solutionUniqueName, bindings })
           : undefined;
         return C.verifyConfiguration(spec, C.configurationContext({ sdk, bindings, solutionUniqueName, creates }));
       },
     }).configuration,
-    // Read at each command-state check, as the command read it: Node's URL parser, the parse the transport was written against.
-    parseUrlFacts: () => require('../lib/contract-host.js').parseUrlFacts,
-    ambientThemeRunFor: (sdk) => require('../lib/app-theme-reads.js').ambientThemeRunFor(sdk),
-    // The global timer, looked up when the bound is set.
-    setTimer: (fn, ms) => setTimeout(fn, ms),
+    // Read at each command-state check, as the command read it: Node's URL parser, the parse the transport was written against, through
+    // the command's own loader.
+    parseUrlFacts: () => loadContractHost().parseUrlFacts,
+    ambientThemeRunFor: (sdk) => loadAppThemeReads().ambientThemeRunFor(sdk),
+    // The global timer, looked up when the bound is set and before its delay is read: `delayOf` answers the delay, as the command's own
+    // expression was evaluated after it named setTimeout.
+    setTimer: (fn, delayOf) => setTimeout(fn, delayOf()),
     clearTimer: (timer) => clearTimeout(timer),
   };
 }
 
 // This file lives in scripts/host, so its folder minus 'host' is scripts/ with the platform's own separator kept.
 const VERIFY_ENTRY = __dirname.slice(0, -'host'.length) + 'verify-model-app.js';
-// The environment the command's own module made as Node loaded it (one per process: the module cache loads it once). The dispatcher
-// (host/engine-node-host.js) verifies through it, so a dispatched verify loads the command and takes what it takes, as it did when it
-// called the command's export. A copy of the command's source compiled some other way (a test harness) has no such file name and
-// is never this one.
-let commandEnvironment = null;
+// The environment each load of the command's own module made, by that module, and the loads themselves, oldest first. The dispatcher
+// (host/engine-node-host.js) verifies through the environment of the command its own require answers, so a dispatched verify loads the
+// command and takes what it takes, as it did when it called that command's export — and a command loaded again (its cache entry dropped)
+// is the one used. A copy of the command's source compiled some other way (a test harness) has no such file name and is never one of
+// these. Weak: a module the module cache let go is held by nothing here.
+const commandEnvironments = new WeakMap();
+const commandLoads = [];
 
 /**
  * The environment port of the engine's app.verify (engine/contract/app-verify-ports.js), over what the command took from its modules:
  * { environment, isWorkspaceRefusal, isolatedReaderFor }.
  * Each capture is destructured here, once, and called bare, as the command called it; a lazy group's forwarder is handed on unread.
  * @param {object} entry the module that hands its captures (the command's own, as it loads)
- * @param {object} captured fs, createAzHttpClient, nodeTransport, standaloneClient, isTranslationExport, dataverseOrigin, readBaseline,
+ * @param {object} captured fs, path, createAzHttpClient, nodeTransport, standaloneClient, isTranslationExport, dataverseOrigin, readBaseline,
  *   readVerifyManifest, makeGenpageSdk, verifySpec, makeTempWorkspace, sdkWorkspace, assertSafeOutputDir, loadMakerSdk, readerHost
  */
 function nodeVerifyEnvironment(entry, captured) {
   const {
-    fs, createAzHttpClient, nodeTransport, standaloneClient, isTranslationExport, dataverseOrigin, readBaseline, readVerifyManifest,
+    fs, path, createAzHttpClient, nodeTransport, standaloneClient, isTranslationExport, dataverseOrigin, readBaseline, readVerifyManifest,
     makeGenpageSdk, verifySpec, makeTempWorkspace, sdkWorkspace, assertSafeOutputDir, loadMakerSdk, readerHost,
   } = captured;
 
@@ -123,33 +134,41 @@ function nodeVerifyEnvironment(entry, captured) {
       workspaceRefusals.add(refusal);
       return refusal;
     },
-    // `auth` is the run's: { getToken } from a caller of the command's export, { tokens } from the dispatcher's engine (the run's tokens as
-    // the getter the HTTP client takes), or nothing — this process's own memo.
-    openClient: (env, auth) => standaloneClient({ createAzHttpClient, nodeTransport }, env, { sendOnce: isTranslationExport, getToken: tokenGetterOf(auth) }),
+    // The run's `auth` as the HTTP client takes it: { getToken } from a caller of the command's export, as it is; { tokens } from an engine
+    // with a token source, as the getter the client takes; else nothing — this process's own memo. The dispatcher (host/engine-node-host.js)
+    // makes its own getter in its own module, where its verify always made it.
+    clientAuth: (auth) => (auth && auth.getToken === undefined && auth.tokens ? { getToken: require('./node/engine-node-tokens.js').legacyTokenGetter(auth.tokens) } : auth),
+    // `auth` is what clientAuth answered.
+    openClient: (env, auth) => standaloneClient({ createAzHttpClient, nodeTransport }, env, { sendOnce: isTranslationExport, getToken: auth ? auth.getToken : undefined }),
     openSession: throwawaySdk,
     openPageBackend: (env, options) => makeGenpageSdk(env, options),
     environmentOrigin: (env) => dataverseOrigin(env),
     readBaseline: (workspaceDir, key) => readBaseline(workspaceDir, key),
     readVerifyManifest: (key) => readVerifyManifest(key),
-    specFolder: (specPath) => require('node:path').dirname(specPath),
+    // The command's own path module, its dirname read at the call.
+    specFolder: (specPath) => path.dirname(specPath),
     isolatedReader: isolatedReaderFor,
     readerHost: () => readerHost,
     verifySpec: (spec, reader, options) => verifySpec(spec, reader, options),
   };
-  if (commandEnvironment === null && entry && entry.filename === VERIFY_ENTRY) commandEnvironment = environment;
+  if (entry && entry.filename === VERIFY_ENTRY) {
+    commandEnvironments.set(entry, environment);
+    commandLoads.push(new WeakRef(entry));
+  }
   // Beside the port: how the command recognises a refusal of its own among the envelope's errors, and its exported dashboard reader.
   return { environment, isWorkspaceRefusal: (err) => workspaceRefusals.has(err), isolatedReaderFor };
 }
 
-function tokenGetterOf(auth) {
-  if (!auth) return undefined;
-  if (auth.getToken !== undefined) return auth.getToken;
-  return auth.tokens ? require('./node/engine-node-tokens.js').legacyTokenGetter(auth.tokens) : undefined;
-}
-
-// The command's environment, once the command has loaded (null before): the dispatcher (host/engine-node-host.js) loads the command first.
-function commandVerifyEnvironment() {
-  return commandEnvironment;
+// The environment of the command whose exports are `commandExports` — what a require of the command answers now (the dispatcher,
+// host/engine-node-host.js, requires it first) — or, without them, of the command loaded last; null when there is none.
+function commandVerifyEnvironment(commandExports) {
+  let found = null;
+  for (let i = commandLoads.length - 1; i >= 0; i -= 1) {
+    const entry = commandLoads[i].deref();
+    if (entry === undefined) commandLoads.splice(i, 1);
+    else if (found === null && (commandExports === undefined || entry.exports === commandExports)) found = entry;
+  }
+  return found === null ? null : commandEnvironments.get(found);
 }
 
 module.exports = { verifyReaderHost, nodeVerifyEnvironment, commandVerifyEnvironment };

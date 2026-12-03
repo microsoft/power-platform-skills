@@ -6,7 +6,9 @@
 //   checkWorkspace(workspaceDir)            refuses a workspace that is a link (throws); a folder that cannot be inspected throws an error
 //                                           whose `reason` is 'uninspectable', which the run reads as a folder with no baseline
 //   workspaceRefusal(error)                 the error the run throws for a refused workspace, as the host will recognise it
-//   openClient(env, auth)                   the run's HTTP client for the environment; `auth` is { getToken }, { tokens } or {}
+//   clientAuth(auth)                        the auth the run's HTTP client takes, made from the run's: { getToken }, { tokens } or {}; called
+//                                           once, before the workspace check, so a host makes its token getter where it always made it
+//   openClient(env, auth)                   the run's HTTP client for the environment; `auth` is what clientAuth answered
 //   openSession(env, httpClient, prefix)    a maker SDK on a throwaway workspace named with `prefix`: { sdk, dispose() }
 //   openPageBackend(env, { httpClient })    the page backend the reader reads pages through; it may answer dispose({ waitMs })
 //   environmentOrigin(env)                  the environment's origin, the key of the workspace's records
@@ -17,7 +19,7 @@
 //   readerHost()                            the reader's own hand-ins (READER_HOST_MEMBERS): raw functions the reader calls bare
 //   verifySpec(spec, reader, options)       the comparison pass (engine/verify/verify-spec.js over the host's bindings): the report
 const VERIFY_RUN_PORTS = Object.freeze([
-  'checkWorkspace', 'workspaceRefusal', 'openClient', 'openSession', 'openPageBackend', 'environmentOrigin', 'readBaseline',
+  'checkWorkspace', 'workspaceRefusal', 'clientAuth', 'openClient', 'openSession', 'openPageBackend', 'environmentOrigin', 'readBaseline',
   'readVerifyManifest', 'specFolder', 'isolatedReader', 'readerHost', 'verifySpec',
 ]);
 
@@ -27,7 +29,8 @@ const VERIFY_RUN_PORTS = Object.freeze([
 //   configurationCheck(sdk)                 the configuration kinds' check over that SDK: (spec, bindings, managedManifest) => findings
 //   parseUrlFacts()                         the URL parser a command-state read takes
 //   ambientThemeRunFor(sdk)                 the theme read's run when the caller gave none
-//   setTimer(fn, ms) / clearTimer(timer)    a one-shot timer, for the bound on the page reads' end
+//   setTimer(fn, delayOf) / clearTimer(timer)  a one-shot timer, for the bound on the page reads' end: the host takes its timer, then calls
+//                                           delayOf() for the delay in milliseconds
 const READER_HOST_MEMBERS = Object.freeze([
   'readTranslationLabels', 'readLiveForm', 'readLiveDashboard', 'readLiveRule', 'readLiveBpf', 'configurationCheck', 'parseUrlFacts',
   'ambientThemeRunFor', 'setTimer', 'clearTimer',

@@ -40,13 +40,16 @@ async function inspectComponents(sdk, spec) {
 
 /**
  * @param {{ env: string, spec: object, specPath: string, workspaceDir: string, languageCode?: number, inspectComponents?: boolean }} args
- * @param {{ warn: (message: string) => void, auth?: object }} context `auth` goes to openClient as it is
+ * @param {{ warn: (message: string) => void, auth?: object }} context `auth` goes to clientAuth as it is, and its answer to openClient
  * @param {object} environment the environment port (VERIFY_RUN_PORTS)
  */
 async function verifyDeployment({ env, spec, specPath, workspaceDir, languageCode, inspectComponents: inspect }, { warn, auth }, environment) {
   const host = takePorts('verify', { environment }, RUN_PORTS).environment;
   const readerHost = host.readerHost();
   requirePorts('verify: the reader host', readerHost, READER_PORTS);
+  // The auth the run's HTTP client takes, made by the host now — once the host is ready and before the workspace is looked at — where a
+  // host that turns the run's tokens into its client's token getter has always made that getter.
+  const clientAuth = host.clientAuth(auth || {});
   // Only the build's baseline is READ from the workspace, so nothing is created: a folder that does not exist (or cannot be
   // inspected) is simply one with no baseline. A LINK at the folder is still refused, as everywhere else the plugin
   // takes a workspace — the baseline would be read from wherever the link points.
@@ -57,7 +60,7 @@ async function verifyDeployment({ env, spec, specPath, workspaceDir, languageCod
   }
   // The one request this run sends once whatever answers it is the translation export: a long action, which a re-send would run a second
   // time (the host's client knows it).
-  const httpClient = host.openClient(env, auth || {});
+  const httpClient = host.openClient(env, clientAuth);
   // The SDK works in a throwaway workspace, never the app folder's `.maker-workspace`: verify must run against any environment the app
   // is deployed to, whichever one that folder was built against.
   const session = await host.openSession(env, httpClient, 'verify-');

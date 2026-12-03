@@ -45,6 +45,7 @@ function caseEnvironment(c, calls) {
       if (c.workspace === 'missing') throw Object.assign(new Error('the workspace could not be inspected'), { reason: 'uninspectable' });
     },
     workspaceRefusal: (err) => { note('workspaceRefusal', err.message); return err; },
+    clientAuth: (auth) => { note('clientAuth', Object.keys(auth)); return auth; },
     openClient: (env, auth) => { note('openClient', env, Object.keys(auth)); return { client: 'run' }; },
     openSession: (env, client, prefix) => {
       note('openSession', env, client, prefix);
@@ -119,7 +120,7 @@ async function sameInRealm(planted) {
 test('app.verify answers and calls its environment in a bare V8 realm as on Node', async () => {
   const seen = await sameInRealm();
   const names = (calls) => calls.map(([name]) => name);
-  const OPENED = ['readerHost', 'checkWorkspace', 'openClient', 'openSession', 'openPageBackend', 'environmentOrigin', 'readBaseline', 'environmentOrigin', 'readVerifyManifest', 'isolatedReader', 'reader.configurationCheck', 'specFolder', 'verifySpec'];
+  const OPENED = ['readerHost', 'clientAuth', 'checkWorkspace', 'openClient', 'openSession', 'openPageBackend', 'environmentOrigin', 'readBaseline', 'environmentOrigin', 'readVerifyManifest', 'isolatedReader', 'reader.configurationCheck', 'specFolder', 'verifySpec'];
   const CLOSED = ['genpage.dispose', 'session.dispose'];
   assert.equal(seen.matched.answer.ok, true, JSON.stringify(seen.matched.answer.error));
   assert.deepEqual(seen.matched.answer.result.report, MATCHED);
@@ -130,7 +131,7 @@ test('app.verify answers and calls its environment in a bare V8 realm as on Node
   assert.deepEqual(seen.drifted.answer.result.report.missing, DRIFTED.missing);
   // A link is refused before anything is opened; a workspace that is not there is one with no baseline.
   assert.equal(seen.link.answer.ok, false);
-  assert.deepEqual(names(seen.link.calls), ['readerHost', 'checkWorkspace', 'workspaceRefusal']);
+  assert.deepEqual(names(seen.link.calls), ['readerHost', 'clientAuth', 'checkWorkspace', 'workspaceRefusal']);
   assert.deepEqual(names(seen.missingWorkspace.calls), [...OPENED, ...CLOSED]);
   // A read that fails part-way still disposes what was opened, the page backend first; what it left on disk is warned.
   assert.equal(seen.readFault.answer.ok, false);

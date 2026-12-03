@@ -240,7 +240,7 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 // (dashboard-create-reopen.js) reads that copy with creates-local.js only inside the decision that reopens it, a gated edge too. The record of an ordinary view create stopped
 // with its outcome unknown (ordinary-view-continuation.js) reads the copy it kept with creates-local.js only when a rerun reopens it,
 // so that edge is gated as well. Verify (verify-model-app.js, which the
-// build requires for its inline --verify, through host/verify-node.js) requires configuration-protected.js only for an App Spec with configurationIdentity,
+// build requires for its inline --verify) requires configuration-protected.js only through its own loader, which host/verify-node.js calls only for an App Spec with configurationIdentity,
 // so that edge is gated as well. The build command requires managed-create-transport.js only to make (and compose) the managed create
 // gate of an apply where protected configuration is in play (sdk-build.js protectedConfigurationInPlay, the command's predicate); the engine requires the managed create context and the
 // configuration hookup's modules only where it asks the context's hookup factory (protectedConfigurationFor) for the hookup, which it
@@ -267,7 +267,7 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 const GATED_EDGES = [['verify-spec.js', 'creates-stable-build.js'],
   ['sdk-build.js', 'creates-stable-build.js'], ['sdk-build.js', 'rule-settlement.js'], ['sdk-build.js', 'bpf-settlement.js'], ['sdk-build.js', 'stable-view-refusal.js'],
   ['engine/build/writer/forms.js', 'creates-catalog.js'], ['engine/build/writer/dashboards.js', 'creates-catalog.js'], ['engine/build/writer/business-rules.js', 'creates-catalog.js'], ['engine/build/writer/business-process-flows.js', 'creates-catalog.js'],
-  ['engine/build/writer/business-rules.js', 'rule-settlement.js'], ['app-spec.js', 'rule-settlement.js'], ['declared-rule-io.js', 'rule-settlement.js'], ['engine/build/writer/business-process-flows.js', 'bpf-settlement.js'], ['app-spec.js', 'bpf-settlement.js'], ['declared-bpf-io.js', 'bpf-settlement.js'], ['dashboard-reconcile.js', 'creates-identity.js'], ['dashboard-recovery-workspace.js', 'creates-local.js'], ['dashboard-create-reopen.js', 'creates-local.js'], ['ordinary-view-continuation.js', 'creates-local.js'], ['verify-node.js', 'configuration-protected.js'],
+  ['engine/build/writer/business-rules.js', 'rule-settlement.js'], ['app-spec.js', 'rule-settlement.js'], ['declared-rule-io.js', 'rule-settlement.js'], ['engine/build/writer/business-process-flows.js', 'bpf-settlement.js'], ['app-spec.js', 'bpf-settlement.js'], ['declared-bpf-io.js', 'bpf-settlement.js'], ['dashboard-reconcile.js', 'creates-identity.js'], ['dashboard-recovery-workspace.js', 'creates-local.js'], ['dashboard-create-reopen.js', 'creates-local.js'], ['ordinary-view-continuation.js', 'creates-local.js'], ['verify-model-app.js', 'configuration-protected.js'],
   ['sdk-build.js', 'managed-create-context.js'], ['sdk-build.js', 'view-publication-recovery.js'], ['sdk-build.js', 'configuration-create-bindings.js'], ['sdk-build.js', 'configuration-protected.js'],
   ['engine/build/writer/call-inputs.js', 'final-outcome-veto.js'],
   ['configuration-build.js', 'configuration-create-writer.js'], ['configuration-build.js', 'configuration-create-state.js'], ['configuration-build.js', 'configuration-create-plan.js'], ['configuration-build.js', 'configuration-create-recovery.js'],
@@ -423,11 +423,15 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   for (const name of ['dashboard-reconcile.js', 'dashboard-recovery-workspace.js', 'dashboard-create-reopen.js']) {
     assert.doesNotMatch(fs.readFileSync(path.join(SCRIPTS, 'lib', name), 'utf8'), /creates-(?:identity|local)\.js/, name);
   }
-  // Verify loads the protected configuration only behind the opt-in, in the Node verify environment the command hands its reads to.
+  // Verify loads the protected configuration only behind the opt-in: the Node verify environment the command hands its reads to calls the
+  // command's own loader there, and that loader is the command's one require of the module.
   const verifier = fs.readFileSync(path.join(SCRIPTS, 'host', 'verify-node.js'), 'utf8');
-  assert.match(verifier, /spec\.configurationIdentity === 'stable-v1'\r?\n\s*\? require\('\.\.\/lib\/configuration-protected\.js'\)/);
-  assert.equal(verifier.match(/require\('\.\.\/lib\/configuration-protected\.js'\)/g).length, 1);
-  assert.doesNotMatch(fs.readFileSync(path.join(SCRIPTS, 'verify-model-app.js'), 'utf8'), /configuration-protected\.js/);
+  assert.match(verifier, /spec\.configurationIdentity === 'stable-v1'\r?\n\s*\? loadConfigurationProtected\(\)\.protectedVerifyPort\(/);
+  assert.equal(verifier.match(/loadConfigurationProtected\(\)/g).length, 1);
+  assert.doesNotMatch(verifier, /require\('[^']*configuration-protected\.js'\)/);
+  const verifyCommand = fs.readFileSync(path.join(SCRIPTS, 'verify-model-app.js'), 'utf8');
+  assert.match(verifyCommand, /^ {2}loadConfigurationProtected: \(\) => require\('\.\/lib\/configuration-protected\.js'\),\r?$/m);
+  assert.equal(verifyCommand.match(/require\('[^']*configuration-protected\.js'\)/g).length, 1);
   // The build command makes the managed create gate only for an apply with protected configuration in play, and makeSdk composes it
   // only when it was given one; the engine loads the managed create context and the configuration driver only to ask the context's
   // hookup factory for the hookup, behind that gate.

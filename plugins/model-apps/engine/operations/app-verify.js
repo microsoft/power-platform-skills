@@ -84,6 +84,7 @@ module.exports = {
     const environment = {
       checkWorkspace: (...args) => ports.environment.checkWorkspace(...args),
       workspaceRefusal: (...args) => ports.environment.workspaceRefusal(...args),
+      clientAuth: (...args) => ports.environment.clientAuth(...args),
       openClient: (...args) => ports.environment.openClient(...args),
       openSession: (...args) => ports.environment.openSession(...args),
       openPageBackend: (...args) => ports.environment.openPageBackend(...args),

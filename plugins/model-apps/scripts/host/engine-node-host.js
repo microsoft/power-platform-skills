@@ -25,21 +25,23 @@ function defaultFiles() {
 // the legacy function is called exactly as its CLI calls it.
 const legacyAuth = (options) => (options && options.tokens ? { getToken: require('./node/engine-node-tokens.js').legacyTokenGetter(options.tokens) } : {});
 
-// The command's environment (host/verify-node.js): the command is loaded (once per process) at the first call, as it was when the
-// dispatcher called its export; loading it makes the environment over what it took from its modules.
+// The command's environment (host/verify-node.js): the command is required at each call, as it was when the dispatcher called its export
+// (the module cache loads it once, and again only once its entry was dropped); loading it makes the environment over what it took from
+// its modules, and the environment used is the one the command this require answers made.
 function commandVerifyEnvironment() {
-  require('../verify-model-app.js');
-  return require('./verify-node.js').commandVerifyEnvironment();
+  const command = require('../verify-model-app.js');
+  return require('./verify-node.js').commandVerifyEnvironment(command);
 }
 
 function defaultEnvironment() {
   return {
     readAppAccess: (envUrl, spec, options) => require('../write-app-spec-doc.js').discoverAppAccess(envUrl, spec, legacyAuth(options)),
     // app.verify's members (engine/contract/app-verify-ports.js): the command's own environment (host/verify-node.js), which loads the command
-    // at the first call, as the dispatcher's verify always did. The run's tokens reach openClient as `auth`; they become the HTTP client's
-    // `getToken` here, in the dispatcher's own module, where its verify always made that getter (outside what the command itself reads).
+    // at the first call, as the dispatcher's verify always did. The run's tokens become the HTTP client's `getToken` here, in the
+    // dispatcher's own module, where its verify always made that getter (outside what the command itself reads): at clientAuth, which the
+    // run calls once the command is loaded and before the workspace check — where the dispatcher made it before it called the command.
     ...Object.fromEntries(VERIFY_RUN_PORTS.map((member) => [member, (...args) => commandVerifyEnvironment()[member](...args)])),
-    openClient: (env, auth) => commandVerifyEnvironment().openClient(env, auth && auth.tokens ? legacyAuth(auth) : auth),
+    clientAuth: (auth) => legacyAuth(auth),
   };
 }
 

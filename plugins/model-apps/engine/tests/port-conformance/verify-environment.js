@@ -67,6 +67,12 @@ function registerVerifyEnvironmentConformance(label, makeFixture) {
     assert.equal(port.environmentOrigin('https://contoso.example.com'), null);
   });
 
+  run('clientAuth answers a { getToken } and an empty auth as they are', ({ port }) => {
+    const getToken = async () => 'token';
+    assert.equal(port.clientAuth({ getToken }).getToken, getToken);
+    assert.equal(port.clientAuth({}).getToken, undefined);
+  });
+
   run('specFolder answers the folder of the spec file', ({ port, specPath, specFolder }) => {
     assert.equal(port.specFolder(specPath), specFolder);
   });
@@ -81,7 +87,7 @@ function registerVerifyEnvironmentConformance(label, makeFixture) {
   run('a timer the reader clears before it is due never fires', async ({ port }) => {
     const host = port.readerHost();
     let fired = false;
-    const timer = host.setTimer(() => { fired = true; }, 5);
+    const timer = host.setTimer(() => { fired = true; }, () => 5);
     host.clearTimer(timer);
     // Not unref'd: with the cleared timer gone, this wait is all that keeps the event loop alive until the assertion runs.
     await new Promise((resolve) => setTimeout(resolve, 20));
