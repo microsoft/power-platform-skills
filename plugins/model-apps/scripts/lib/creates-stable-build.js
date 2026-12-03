@@ -1,6 +1,6 @@
 'use strict';
 // The Node binding of the build's stable create identities (`createIdentity: "stable-v1"`): the rules are
-// creates-stable-build-rules.js, made here once over the Node host's own modules. Loaded only when a spec sets the field
+// engine/managed/creates-stable-build.js, made here once over the Node host's own modules. Loaded only when a spec sets the field
 // (sdk-build.js requires it lazily), so a spec without it loads nothing of this and sends the requests it always sent.
 //
 // What the host hands the rules, with the moment each is read, as the build read them before the cut:

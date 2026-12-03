@@ -51,6 +51,11 @@
     "scripts/lib/stable-view-refusal.js": [
       "scripts/lib/stable-view-refusal-rules.js",
       "scripts/lib/stable-view-refusal.js"
+    ],
+    "scripts/lib/creates-stable-build.js": [
+      "scripts/lib/creates-stable-build-rules.js",
+      "scripts/lib/creates-stable-build.js",
+      "engine/managed/stable-create-prove.js"
     ]
   }
 }
