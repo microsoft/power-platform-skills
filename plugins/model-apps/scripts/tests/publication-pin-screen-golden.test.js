@@ -55,7 +55,7 @@ test('both screens answer what their goldens hold in a bare-V8 realm, over a han
 // hold, under withhold-all, and on a hold with an active create pin, is refused unsent and typed — never handed to the transport as a
 // request that publishes nothing.
 function barriersOverParse(parse) {
-  const { makePublicationBarriers } = require('../lib/publication-barrier-core.js');
+  const { makePublicationBarriers } = require('../../engine/gates/publication-barrier.js');
   const { hostBytesPort } = require('../host/node/ports/hostBytes.js');
   const defaultTransport = () => { throw new Error('this test hands each barrier its transport'); };
   return makePublicationBarriers({ url: { parse }, hostBytes: hostBytesPort(), defaultTransport });

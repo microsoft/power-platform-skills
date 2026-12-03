@@ -3,8 +3,8 @@
 // sent under. Kept apart from the barrier so its file stays within its size budget; the ambient permit carrier itself
 // stays in the barrier, which reads it through the closure it hands here.
 
-const { refusedAnswer, permitOwn } = require('../../engine/gates/publication-answers.js');
-const { Lifetime, requestFacet, unusable } = require('../../engine/context/run-scope-gates.js');
+const { refusedAnswer, permitOwn } = require('./publication-answers.js');
+const { Lifetime, requestFacet, unusable } = require('../context/run-scope-gates.js');
 
 // The facet a run's view carries its permit in.
 const PERMIT_FACET = 'publicationSendPermit';

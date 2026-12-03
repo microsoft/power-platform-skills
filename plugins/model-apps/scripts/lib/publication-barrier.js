@@ -6,7 +6,7 @@
 // own create-pin and withhold-all screens. What the barrier does, and why, is said there.
 const { urlPort } = require('../host/node/ports/url.js');
 const { hostBytesPort } = require('../host/node/ports/hostBytes.js');
-const { makePublicationBarriers, describeWithheld, describeWithheldApp, READER_FAULTS } = require('./publication-barrier-core.js');
+const { makePublicationBarriers, describeWithheld, describeWithheldApp, READER_FAULTS } = require('../../engine/gates/publication-barrier.js');
 
 // The parser the barrier reads an address with: Node's, and, for an address read with no base (the publish screen's pathnameOf),
 // the address's own text where Node's URL cannot parse it — a relative or malformed address — as the barrier read it before its

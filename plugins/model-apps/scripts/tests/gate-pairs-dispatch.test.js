@@ -802,7 +802,7 @@ test('barrier differential: every trim the real barrier makes is read as a cut t
     }
   }
   assert.ok(trims >= 12, `the corpus exercised the trim (${trims})`);
-  const barrierSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'publication-barrier-core.js'), 'utf8');
+  const barrierSource = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'gates', 'publication-barrier.js'), 'utf8');
   const trimSource = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'gates', 'publish-trim.js'), 'utf8');
   for (const literal of [
     String.raw`/<entity>([^<]*)<\/entity>/gi`,
@@ -916,7 +916,7 @@ test('barrier differential: the gate reads a publish and its targets as the barr
     const at = t.indexOf('function parameterTargets(xml) {');
     return t.slice(at, t.indexOf('\n}\n', at) + 3);
   };
-  const barrierFn = fn(fs.readFileSync(path.join(__dirname, '..', 'lib', 'publication-barrier-core.js'), 'utf8'));
+  const barrierFn = fn(fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'gates', 'publication-barrier.js'), 'utf8'));
   const gateFn = fn(fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'gates', 'publish-request.js'), 'utf8'));
   assert.ok(barrierFn.length > 2000, 'the barrier still has parameterTargets');
   assert.equal(gateFn, barrierFn, 'the gate\'s parameterTargets is the barrier\'s, byte for byte');

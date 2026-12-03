@@ -103,17 +103,17 @@
 // it as a body that could not be read, as the Node route always did there — the hold's 409 "could not be read", and a refused
 // permit. Node's reader throws only for a value that is no plain body (a revoked Proxy, a Buffer whose own toString throws).
 
-const { readXmlElements } = require('../../engine/codec/strict-xml.js');
-const { transferRequestScope } = require('../../engine/context/request-scope.js');
-const { NO_AMBIENT_SLOT } = require('../../engine/context/run-scope-gates.js');
-const { permitRecord, permitFor, permitFacets } = require('./publication-permits-core.js');
-const { tableKey, dashboardKey, withheldAnswer, refusedAnswer, permitOwn, permitSentOnceAnswer, permitRefusedAnswer, permitWithheldAnswer, withoutEmptyElements } = require('../../engine/gates/publication-answers.js');
-const { createChangeTally, addLabelled, addScopes, createCutRecord } = require('../../engine/gates/barrier-changes.js');
-const { makePublicationPinScreen } = require('../../engine/gates/publication-pin-screen.js');
-const { makeWithholdAllBatch } = require('../../engine/gates/withhold-all-batch.js');
-const { describeWithheld, describeWithheldApp } = require('../../engine/support/publication-withheld-text.js');
-const { takePorts } = require('../../engine/support/required-ports.js');
-const { utf8ByteLength } = require('../../engine/support/utf8.js');
+const { readXmlElements } = require('../codec/strict-xml.js');
+const { transferRequestScope } = require('../context/request-scope.js');
+const { NO_AMBIENT_SLOT } = require('../context/run-scope-gates.js');
+const { permitRecord, permitFor, permitFacets } = require('./publication-permits.js');
+const { tableKey, dashboardKey, withheldAnswer, refusedAnswer, permitOwn, permitSentOnceAnswer, permitRefusedAnswer, permitWithheldAnswer, withoutEmptyElements } = require('./publication-answers.js');
+const { createChangeTally, addLabelled, addScopes, createCutRecord } = require('./barrier-changes.js');
+const { makePublicationPinScreen } = require('./publication-pin-screen.js');
+const { makeWithholdAllBatch } = require('./withhold-all-batch.js');
+const { describeWithheld, describeWithheldApp } = require('../support/publication-withheld-text.js');
+const { takePorts } = require('../support/required-ports.js');
+const { utf8ByteLength } = require('../support/utf8.js');
 // The code a request halted unsent carries (engine/gates/publication-pin-screen.js SCOPE_REFUSED, engine/errors.js).
 const SCOPE_REFUSED = 'gate-scope-refused';
 // The two readings of a byte reader's throw (see the header, "The host's part").
