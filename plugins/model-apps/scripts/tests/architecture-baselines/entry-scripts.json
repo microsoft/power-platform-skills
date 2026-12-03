@@ -15,7 +15,7 @@
       "scripts/configuration-recovery.js": 620,
       "scripts/connector.js": 223,
       "scripts/create-connection-reference.js": 231,
-      "scripts/data-fix.js": 134,
+      "scripts/data-fix.js": 126,
       "scripts/dataverse-request.js": 98,
       "scripts/download-model-app.js": 245,
       "scripts/feature-flags.js": 15,

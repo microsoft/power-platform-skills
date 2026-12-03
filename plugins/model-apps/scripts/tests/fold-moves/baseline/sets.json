@@ -756,6 +756,16 @@
       "vm",
       "zlib"
     ],
+    "scripts/host/data-fix-run.js": [
+      "async_hooks",
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
     "scripts/host/download-read.js": [
       "fs",
       "vm",
@@ -929,6 +939,9 @@
       "zlib"
     ],
     "scripts/host/read-operation.js": [
+      "fs"
+    ],
+    "scripts/host/sample-data-run.js": [
       "fs"
     ],
     "scripts/host/solution-settings-node.js": [
