@@ -1,0 +1,10 @@
+{
+  "moves": [],
+  "splits": {
+    "scripts/genpage-worker-output.js": [
+      "engine/features/pages/worker-output.js",
+      "scripts/genpage-worker-output.js",
+      "scripts/host/worker-output-node.js"
+    ]
+  }
+}
