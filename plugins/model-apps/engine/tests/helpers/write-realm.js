@@ -68,16 +68,17 @@ function composeWrite(engineApi, outer, buildPorts) {
 /**
  * One case: the operation, its input, the ports' methods (see buildPorts) and what each answers (a function of the port, the method and
  * its arguments). Runs it on Node and in the realm under both profiles; answers the Node envelope and calls under `local` for the
- * case's own assertions.
+ * case's own assertions. `planted` ({ engineDir, engine }, from registeredEngine({ plant })) runs a planted copy of the engine on both
+ * sides instead — the self-check that a mutant reaching a Node global is caught here (write-scripts-bare-v8.test.js).
  */
-async function sameInRealmAsOnNode({ op, input, methods = {}, async: asyncMethods = [], callbacks = {}, answer = () => undefined }) {
+async function sameInRealmAsOnNode({ op, input, methods = {}, async: asyncMethods = [], callbacks = {}, answer = () => undefined, planted = null }) {
   const spec = { methods, async: asyncMethods, callbacks };
   const call = (port, name, argsText) => JSON.stringify(answer(port, name, JSON.parse(argsText)));
-  const realms = engineRealm({ root: engineDir });
+  const realms = engineRealm({ root: planted ? planted.engineDir : engineDir });
   const innerBuild = realms.realm.evaluate(`(${buildPorts.toString()})`, { filename: 'write-scripts-ports.js', owner: 'driver' });
   const driver = realms.realm.evaluate(`(${composeWrite.toString()})`, { filename: 'write-scripts-compose.js', owner: 'driver' })(
     realms.engineApi, realms.bridge.toInner({ spec: () => JSON.stringify(spec), call }), innerBuild);
-  const { engine: E } = registeredEngine();
+  const E = planted ? planted.engine : registeredEngine().engine;
   const seen = {};
   for (const profile of ['local', 'hosting']) {
     const nodeCalls = [];
