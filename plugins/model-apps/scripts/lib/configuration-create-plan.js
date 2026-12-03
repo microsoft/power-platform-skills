@@ -13,7 +13,7 @@
 const { createIntentCatalog } = require('./creates-port.js');
 const A = require('./configuration-artifacts.js');
 const B = require('./configuration-create-bindings.js');
-const { createConfigurationCreatePlan } = require('./configuration-create-plan-rules.js');
+const { createConfigurationCreatePlan } = require('../../engine/features/configuration/configuration-create-plan.js');
 
 const {
   CODES, CONFIGURATION_CREATE_KIND_TABLE, CONFIGURATION_CREATE_RECEIPT_KIND_TABLE, validatePublicRow, publicIntentSha256, publicPlanSha256,

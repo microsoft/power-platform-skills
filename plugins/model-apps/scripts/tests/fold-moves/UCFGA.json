@@ -7,6 +7,10 @@
     [
       "scripts/lib/configuration-create-bindings-rules.js",
       "engine/features/configuration/configuration-create-bindings.js"
+    ],
+    [
+      "scripts/lib/configuration-create-plan-rules.js",
+      "engine/features/configuration/configuration-create-plan.js"
     ]
   ]
 }

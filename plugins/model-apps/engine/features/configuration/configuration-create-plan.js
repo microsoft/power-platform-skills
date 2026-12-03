@@ -42,10 +42,10 @@
 //   createIntentCatalog  the create port's intent catalog
 // A host that hands one wrongly is refused, typed PORT_MISSING, with nothing done. The compiled-unit registry is one per
 // instance.
-const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
-const { intentFor: defaultIntentFor } = require('../../engine/contract/creates-capabilities.js');
-const { sha256Hex } = require('../../engine/support/sha256.js');
-const { takePorts, HELD } = require('../../engine/support/required-ports.js');
+const { canonicalJson, normalizeGuid } = require('../../contract/declared-reconcile.js');
+const { intentFor: defaultIntentFor } = require('../../contract/creates-capabilities.js');
+const { sha256Hex } = require('../../support/sha256.js');
+const { takePorts, HELD } = require('../../support/required-ports.js');
 
 const HOST = Object.freeze({ artifacts: HELD, bindings: HELD, createIntentCatalog: null });
 
