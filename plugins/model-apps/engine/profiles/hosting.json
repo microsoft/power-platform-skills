@@ -38,7 +38,8 @@
     "dataverseOperation.list": "off",
     "connectionReference.create": "off",
     "entities.provision": "off",
-    "app.create": "off"
+    "app.create": "off",
+    "configuration.recover": "off"
   },
   "features": {
     "schemaVersion": "on",
@@ -122,6 +123,7 @@
     "connectionReference.create": "its environment port is an az token and a maker SDK workspace on the local disk, which no host binds; offering the create of a connection reference to a hosted author is its own reviewed change",
     "entities.provision": "its environment port is an az token and two maker SDK workspaces on the local disk, which no host binds; offering table provisioning to a hosted author is its own reviewed change",
     "app.create": "its environment port is an az token and maker SDK workspaces on the local disk (the app's and the page backend's), which no host binds; offering app creation to a hosted author is its own reviewed change",
+    "configuration.recover": "its environment port is the maker's app workspace, create receipt and build lease on the local disk and an az token, which no host binds; offering the recovery of a configuration create to a hosted author is its own reviewed change",
     "solutionRequired": "the solution is the boundary of what a hosted engine owns and may later delete, so every request names one",
     "existingTableUnchanged": "an existing table belongs to someone else: a hosted engine may add to it, never restyle it",
     "inlineContent": "a sandboxed engine has no disk to read a file from, so web resource content comes inline",

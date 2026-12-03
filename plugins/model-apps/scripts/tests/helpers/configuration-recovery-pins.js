@@ -72,6 +72,8 @@ function normaliser(roots) {
       .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, id)
       .replace(/\b[0-9a-f]{16,}\b/g, hash)
       .replace(/(foldb-[a-z]+-)[A-Za-z0-9]{6}/g, '$1*')
+      // Each route copies the app into a folder named after it; the dispatcher's is recorded under the script's name.
+      .replace(/\b(args|quarantine|lease-held|lease-gone)-dispatch\b/g, '$1-script')
       .replace(/\b(pid|process) \d+\b/g, '$1 <pid>');
   };
 }
@@ -132,13 +134,16 @@ function runOnce({ route, argv, caseDir, orgFile, cwd = PLUGIN }) {
 }
 
 // What one run is pinned by. The script route's stdout is the payload; the dispatcher's is the engine's envelope, whose result (or, for
-// a refusal, error.details.payload) is the payload, so `payload` is the parsed object either way.
-function recordOf(raw, norm, appDir, argv) {
+// a refusal, error.details.payload) is the payload, so `payload` is the parsed object either way. On the dispatcher's route
+// `payloadText` is that payload as the script prints it (one JSON line), normalised first so its ids are numbered as the script's are.
+function recordOf(raw, norm, appDir, argv, route = 'script') {
   let parsed = null;
   try {
     parsed = JSON.parse(raw.stdout);
   } catch { /* not JSON: kept as text */ }
+  const payloadText = route === 'dispatch' ? { payloadText: kept(norm(`${JSON.stringify(payloadOf(parsed, route))}\n`, { json: true })) } : {};
   return {
+    ...payloadText,
     argv: argv.map((a) => norm(a)),
     status: raw.status,
     stdout: kept(norm(raw.stdout, { json: true })),
@@ -154,7 +159,9 @@ function recordOf(raw, norm, appDir, argv) {
 function payloadOf(parsed, route) {
   if (!parsed || route !== 'dispatch') return parsed;
   if (parsed.ok) return parsed.result;
-  return parsed.error && parsed.error.details && parsed.error.details.payload !== undefined ? parsed.error.details.payload : { message: parsed.error && parsed.error.message };
+  if (parsed.error && parsed.error.details && parsed.error.details.payload !== undefined) return parsed.error.details.payload;
+  // A line the dispatcher refuses before the engine (an unknown flag, no command) carries the script's words as its message.
+  return parsed.error && parsed.error.code === 'INVALID_INPUT' ? { ok: false, error: parsed.error.message } : { message: parsed.error && parsed.error.message };
 }
 
 // A first default build with one fault, left in a case folder: the app folder, the deployment settings and the org.
@@ -186,7 +193,7 @@ async function scenarioRuns(state, route) {
   const runs = [];
   const run = async (argv, appDir) => {
     const raw = await runOnce({ route, argv, caseDir: state.caseDir, orgFile: state.orgFile });
-    const record = recordOf(raw, norm, appDir, argv);
+    const record = recordOf(raw, norm, appDir, argv, route);
     runs.push(record);
     return { record, payload: payloadOf(record.parsed, route), raw };
   };
@@ -273,7 +280,7 @@ async function argumentRuns(state, route, only) {
     const appDir = copyApp(state, `args-${route}-${n}`);
     const argv = template.map((a) => a.split('<APP>').join(appDir));
     const raw = await runOnce({ route, argv, caseDir: state.caseDir, orgFile: state.orgFile });
-    out[name] = recordOf(raw, normaliser([state.caseDir]), appDir, argv);
+    out[name] = recordOf(raw, normaliser([state.caseDir]), appDir, argv, route);
   }
   return out;
 }
@@ -289,7 +296,7 @@ async function quarantineRuns(state, route) {
     ['inspect', '--app-dir', appDir],
     ['resolve', '--app-dir', appDir, '--resolution', 'quarantine-unreadable', '--acknowledge-unknown-dispatch'],
     ['inspect', '--app-dir', appDir],
-  ]) runs.push(recordOf(await runOnce({ route, argv, caseDir: state.caseDir, orgFile: state.orgFile }), norm, appDir, argv));
+  ]) runs.push(recordOf(await runOnce({ route, argv, caseDir: state.caseDir, orgFile: state.orgFile }), norm, appDir, argv, route));
   return { receipt: receipt ? norm(receipt) : null, runs };
 }
 
@@ -316,7 +323,7 @@ async function leaseRuns(state, route) {
       await gone;
     }
     const argv = ['prepare', '--app-dir', appDir, '--env', state.origin, '--unit', state.unitId, '--resolution', 'defer'];
-    out[mode] = recordOf(await runOnce({ route, argv, caseDir: state.caseDir, orgFile: state.orgFile }), norm, appDir, argv);
+    out[mode] = recordOf(await runOnce({ route, argv, caseDir: state.caseDir, orgFile: state.orgFile }), norm, appDir, argv, route);
     if (mode === 'held') {
       holder.stdin.end('done\n');
       await gone;
@@ -342,10 +349,6 @@ async function pooled(items, fn) {
   return out;
 }
 
-const strip = (record) => {
-  const { parsed, ...rest } = record;
-  return rest;
-};
 
 /**
  * Record everything on a route. `scenarios` limits the fault scenarios (e.g. ['lost@2']); `forms` the argument forms.
@@ -367,6 +370,11 @@ async function recordAll({ route = 'script', scenarios = null, forms = null, ext
     const base = extras ? await faultedState(tmpRoot, 'lost', 2) : null;
     restore();
     const golden = { scenarios: {}, arguments: {}, quarantine: null, lease: null };
+    // The golden holds what a run printed, not its parse; the dispatcher's records keep the parsed envelope, for a check of its result.
+    const strip = (record) => {
+      const { parsed, ...rest } = record;
+      return route === 'dispatch' ? record : rest;
+    };
     const leakedIn = new Set();
     const scan = (records, dirs) => {
       const texts = [rawTexts(records)];

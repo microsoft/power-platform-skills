@@ -14,7 +14,7 @@
 //   kindTable, receiptKindTable
 //                     () => the plan's two kind tables, as the host read them once
 //   halt, readJsonArg, dataverseOrigin, migrateAppSpec, appUniqueName, withAppBuildLease, buildLockName,
-//   readOnlyHttpClient, isRestrictedSolution, createDeclarationsOf, legacyConfigurationArtifacts, checkLegacyConfigurationPair,
+//   readOnlyHttpClient, isRestrictedSolution, guardDeclarationsOf, legacyConfigurationArtifacts, checkLegacyConfigurationPair,
 //   isLegacyCopyRefusal, hasUnsyncedEdits, disposeSdk
 //                     the functions of those names, called with the arguments the script called them with
 //   resolvePath, joinPath, dirname, basename
@@ -27,20 +27,15 @@
 //                     the default HTTP client and warning sink, when the caller hands none
 const { portsOnUse } = require('../../support/required-ports.js');
 const { USAGE, UsageError, argumentsOf } = require('./configuration-recovery-arguments.js');
+const { CONFIGURATION_RECOVER_PORTS } = require('../../contract/configuration-recover-ports.js');
 
 // The SDK's Dataverse API root (see scripts/lib/app-component-scope.js: the SDK's client posts under /api/data/v9.0).
 const API_ROOT = '/api/data/v9.0';
 
 const lower = (s) => String(s).toLowerCase();
 
-const ON_USE = Object.freeze({
-  artifacts: null, bindings: null, plan: null, state: null, recovery: null, kindTable: null, receiptKindTable: null,
-  halt: null, readJsonArg: null, dataverseOrigin: null, migrateAppSpec: null, appUniqueName: null,
-  withAppBuildLease: null, buildLockName: null, readOnlyHttpClient: null, isRestrictedSolution: null, createDeclarationsOf: null,
-  legacyConfigurationArtifacts: null, checkLegacyConfigurationPair: null, isLegacyCopyRefusal: null, hasUnsyncedEdits: null, disposeSdk: null,
-  resolvePath: null, joinPath: null, dirname: null, basename: null, exists: null, readText: null, readdirRecursive: null,
-  workspaceStorage: null, readOnlySdk: null, httpClient: null, warn: null,
-});
+// Every host member is a function, taken where it is used (engine/contract/configuration-recover-ports.js says what each is).
+const ON_USE = Object.freeze(Object.fromEntries(CONFIGURATION_RECOVER_PORTS.environment.map((member) => [member, null])));
 // What each entry uses.
 const READ_PORTS = ['bindings', 'artifacts', 'plan', 'state', 'kindTable', 'isRestrictedSolution'];
 const INTENT = ['artifacts', 'plan', 'kindTable'];
@@ -226,7 +221,7 @@ function createConfigurationRecoveryRun(host) {
   async function run(ports, deps, parse) {
     const {
       artifacts, bindings, state, recovery, receiptKindTable, kindTable, halt, readJsonArg, migrateAppSpec, appUniqueName, withAppBuildLease,
-      buildLockName, readOnlyHttpClient, createDeclarationsOf, legacyConfigurationArtifacts, checkLegacyConfigurationPair, isLegacyCopyRefusal,
+      buildLockName, readOnlyHttpClient, guardDeclarationsOf, legacyConfigurationArtifacts, checkLegacyConfigurationPair, isLegacyCopyRefusal,
       hasUnsyncedEdits, disposeSdk, resolvePath, joinPath, dirname, basename, exists, readText, readdirRecursive, workspaceStorage, readOnlySdk,
     } = ports;
     const RECEIPT_KT = receiptKindTable();
@@ -472,7 +467,7 @@ function createConfigurationRecoveryRun(host) {
           mode: args.resolution,
           // Computed only when a unit is there to compare it with; an unknown unit is refused by the recovery module (approval-stale).
           currentPublicIntentSha256: acceptCurrent ? currentIntentOf(spec, unit, { bindings: bound, solution: saved.solutionUniqueName, parentId: parent.parentId }) : undefined,
-          declarations: createDeclarationsOf(spec),
+          declarations: guardDeclarationsOf(spec),
           checkLocalDrafts: localDraftCheck(args.workspaceDir, { origin: args.origin, unit }),
           ...(d.invalidate ? { invalidate: d.invalidate } : {}),
           ...(d.leaseDeps ? { leaseDeps: d.leaseDeps } : {}),

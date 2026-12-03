@@ -37,6 +37,7 @@ const OPERATIONS = Object.freeze([
   require('./connection-reference-create.js'),
   require('./entities-provision.js'),
   require('./app-create.js'),
+  require('./configuration-recover.js'),
 ]);
 // What each operation needs only to run (the requires its file makes inside a function), loaded by registry.js loadImplementation
 // before the operation's first run.
@@ -174,6 +175,10 @@ const IMPLEMENTATIONS = Object.freeze({
   },
   'app.create': () => {
     require('../features/app/app-create.js');
+  },
+  'configuration.recover': () => {
+    require('../features/configuration/configuration-recovery-run.js');
+    require('../features/configuration/configuration-recovery-arguments.js');
   },
 });
 module.exports = { OPERATIONS, IMPLEMENTATIONS };

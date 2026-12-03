@@ -28,7 +28,19 @@ function defaultEnvironment() {
   return {
     readAppAccess: (envUrl, spec, options) => require('../write-app-spec-doc.js').discoverAppAccess(envUrl, spec, legacyAuth(options)),
     verifyDeployment: (input, options = {}) => require('../verify-model-app.js').verifyDeployment(input, { warn: options.warn, ...legacyAuth(options) }),
+    ...recoveryEnvironment(),
   };
+}
+
+// configuration.recover's methods (engine/contract/configuration-recover-ports.js): the recovery command's own Node host
+// (host/configuration-recovery-node.js), made at the first call of any of them, so a dispatcher that runs no recovery loads none of it.
+function recoveryEnvironment() {
+  let host = null;
+  const { CONFIGURATION_RECOVER_PORTS } = require('../../engine/contract/configuration-recover-ports.js');
+  return Object.fromEntries(CONFIGURATION_RECOVER_PORTS.environment.map((member) => [member, (...args) => {
+    if (host === null) host = require('./configuration-recovery-node.js').recoveryHost();
+    return host[member](...args);
+  }]));
 }
 
 // The defaults, as factories host/engine-node-core.js calls at the point each is needed, and only when the caller asked for defaults:

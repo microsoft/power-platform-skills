@@ -39,6 +39,7 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `connectionReference.create` | Create, or find and keep, a Dataverse connection reference (by logical name) for a connector, optionally bound to a connection and added to a solution. | yes | `environment` |
 | `entities.provision` | Provision Dataverse tables, columns, choices, keys, relationships and sample rows from a provisioning document, or plan them (a dry run). | yes | `environment` when apply is true |
 | `app.create` | Create a model-driven app that opens on the given generative pages, add it, its site map and its pages to a solution, and publish it when asked. | yes | `environment` |
+| `configuration.recover` | Inspect, prepare or resolve the recovery of an interrupted default configuration create recorded in an app workspace; reads the environment with GETs only. | yes | `environment` |
 
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
 
@@ -407,6 +408,26 @@ Create a model-driven app that opens on the given generative pages, add it, its 
 | `uniqueName` | string | no | the app's unique name; derived from the name when not given |
 | `description` | string | no | the app's description (at most 2000 characters) |
 | `publish` | boolean | no | publish the app; without it the app is left unpublished |
+
+## `configuration.recover`
+
+Inspect, prepare or resolve the recovery of an interrupted default configuration create recorded in an app workspace; reads the environment with GETs only.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `command` | `inspect` \| `prepare` \| `resolve` | yes | the command |
+| `appDir` | any | no | the command line's --app-dir: a string, or true for the flag given bare |
+| `specFile` | any | no | the command line's --spec: a string, or true for the flag given bare |
+| `workspace` | any | no | the command line's --workspace: a string, or true for the flag given bare |
+| `env` | any | no | the command line's --env: a string, or true for the flag given bare |
+| `unit` | any | no | the command line's --unit: a string, or true for the flag given bare |
+| `resolution` | any | no | the command line's --resolution: a string, or true for the flag given bare |
+| `approvalToken` | any | no | the command line's --approval-token: a string, or true for the flag given bare |
+| `acceptCurrentPrivateState` | any | no | the command line's --accept-current-private-state: a string, or true for the flag given bare |
+| `acknowledgeUnknownDispatch` | any | no | the command line's --acknowledge-unknown-dispatch: a string, or true for the flag given bare |
+| `quarantineId` | any | no | the command line's --quarantine-id: a string, or true for the flag given bare |
+| `deploymentSettings` | any | no | the command line's --deployment-settings: a string, or true for the flag given bare |
+| `languageCode` | any | no | the command line's --language-code: a string, or true for the flag given bare |
 
 ## App Spec features allowed
 

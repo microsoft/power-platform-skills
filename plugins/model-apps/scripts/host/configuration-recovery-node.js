@@ -63,7 +63,7 @@ function recoveryHost() {
     buildLockName: (...args) => buildLockName(...args),
     readOnlyHttpClient: (...args) => readOnlyHttpClient(...args),
     isRestrictedSolution: (...args) => isRestrictedSolution(...args),
-    createDeclarationsOf: (...args) => createDeclarationsOf(...args),
+    guardDeclarationsOf: (...args) => createDeclarationsOf(...args),
     legacyConfigurationArtifacts: (...args) => legacyConfigurationArtifacts(...args),
     checkLegacyConfigurationPair: (...args) => checkLegacyConfigurationPair(...args),
     isLegacyCopyRefusal: (...args) => isLegacyCopyRefusal(...args),

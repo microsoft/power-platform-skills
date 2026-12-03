@@ -15,6 +15,7 @@
 //   app.plan:                   --env <url>, --workspace <dir>, --no-live-plan, --stage <s>, --only/--skip <phases>, --from/--to <phase>,
 //                               --language-code <lcid>, --authorize <key>... (as build-model-app.js takes them, for a dry run)
 //   app.verify:                 --env <url>, --workspace <dir>, --language-code <lcid>, --inspect-components
+//   configuration.recover:      inspect|prepare|resolve and the flags of configuration-recovery.js, as it takes them
 //
 // A batch file is a JSON array of command lines, each `[<operation-id>, ...flags]`, for example
 //   [["spec.lint", "--spec", "@app-spec.json"], ["app.plan", "--env", "https://contoso.crm.dynamics.com", "--spec", "@app-spec.json", "--no-live-plan"]]
@@ -57,6 +58,7 @@ const readFileArg = (value) => path.resolve(value.startsWith('@') ? value.slice(
 /** One command line (`[op, ...flags]`) → the engine request it stands for. Throws UsageError for a line it cannot read. */
 function requestFor(line) {
   const [op, ...argv] = line;
+  if (op === 'configuration.recover') return require('./host/configuration-recover-request.js').recoverRequest(argv, { parseArgs, validateFlags, UsageError });
   const contract = FLAGS[op];
   if (!contract) throw new UsageError(op === 'app.read' || op === 'app.teardown.plan' ? `operation '${op}' needs the host's ports for each call, which this dispatcher does not supply; ${NATIVE_COMMANDS[op]}` : `unknown operation '${op}' (run with --describe for the list)`);
   const flagError = validateFlags(argv, contract);

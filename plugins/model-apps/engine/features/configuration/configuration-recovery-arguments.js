@@ -2,6 +2,7 @@
 // The configuration recovery command's arguments (scripts/configuration-recovery.js; the engine operation configuration.recover takes
 // the same): the flags it knows, the order it checks them in and each refusal's words, with the usage line every refusal ends with.
 // Pure: argumentsOf takes the Dataverse origin check as an argument, so the operation checks its input here before any port is used.
+const { CONFIGURATION_RECOVER_FLAGS } = require('../../contract/configuration-recover-ports.js');
 
 const USAGE = 'Usage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] '
   + '[--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] '
@@ -11,8 +12,7 @@ const COMMANDS = Object.freeze(['inspect', 'prepare', 'resolve']);
 const UNIT_RESOLUTIONS = Object.freeze(['accept-current', 'defer', 'cancel-unsent']);
 // The command line's flags: every one it knows, and those that must carry a value (lib/dataverse-auth.js validateFlags).
 const FLAG_RULES = Object.freeze({
-  known: Object.freeze(['app-dir', 'spec', 'workspace', 'env', 'unit', 'resolution', 'approval-token', 'accept-current-private-state',
-    'acknowledge-unknown-dispatch', 'quarantine-id', 'deployment-settings', 'language-code']),
+  known: CONFIGURATION_RECOVER_FLAGS,
   needValue: Object.freeze(['app-dir', 'spec', 'workspace', 'env', 'unit', 'resolution', 'approval-token', 'quarantine-id', 'deployment-settings', 'language-code']),
 });
 

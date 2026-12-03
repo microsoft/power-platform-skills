@@ -39,6 +39,7 @@ const { teardownOpCase } = require('../../engine/tests/helpers/teardown-op-vecto
 const { dataFixVerbCase } = require('../../engine/tests/helpers/data-fix-op-vectors.js');
 const { sampleDataCase } = require('../../engine/tests/helpers/sample-data-op-vectors.js');
 const { settingsWorld } = require('../../engine/tests/helpers/solution-settings-vectors.js');
+const { recoveryHost } = require('../host/configuration-recovery-node.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const failingSdk = () => new Proxy({}, {
@@ -441,6 +442,37 @@ BRANCHES.push(
     input: { ...appInput(false), solution: 'Default' },
     ports: appWorld('Default'),
     shows: (r) => r.ok === true && r.published === false && r.systemSolution === true && r.inSolution.length === 0,
+  },
+);
+
+// configuration.recover answers inspect's report (engine/features/configuration/configuration-recovery-run.js inspect), here over the
+// Node host and an app folder in a temp directory: a workspace that records nothing, and one whose receipt cannot be read. What prepare
+// answers is held to the schema by configuration-recover-dispatch.test.js, over the recovery pins' faulted builds.
+const recoveryApp = (receipt) => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const dir = makeTempDir('result-answers-recover-');
+  fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify(membershipSpec()));
+  if (receipt !== undefined) {
+    fs.mkdirSync(path.join(dir, '.maker-workspace'));
+    fs.writeFileSync(path.join(dir, '.maker-workspace', 'configuration-create-state.v1.json'), receipt);
+  }
+  return { command: 'inspect', appDir: dir };
+};
+BRANCHES.push(
+  {
+    op: 'configuration.recover',
+    label: 'inspect, nothing recorded',
+    input: recoveryApp(),
+    ports: () => ({ environment: recoveryHost() }),
+    shows: (r) => r.ok === true && r.receipt === 'absent' && r.clear === true,
+  },
+  {
+    op: 'configuration.recover',
+    label: 'inspect, an unreadable receipt',
+    input: recoveryApp('{not json'),
+    ports: () => ({ environment: recoveryHost() }),
+    shows: (r) => r.ok === true && r.receipt === 'invalid' && typeof r.receiptReason === 'string' && r.clear === false,
   },
 );
 

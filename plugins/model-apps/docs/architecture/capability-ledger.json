@@ -96,8 +96,15 @@
     },
     "Configuration creates and recovery": {
       "status": "🧪 tested",
-      "servedBy": ["op:app.plan", "script:build-model-app.js", "script:configuration-recovery.js"],
-      "profile": ["operations.app.plan", "features.environmentVariables", "features.connectionReferences", "features.customApis", "features.duplicateDetectionRules"],
+      "servedBy": ["op:app.plan", "op:configuration.recover", "script:build-model-app.js", "script:configuration-recovery.js"],
+      "profile": [
+        "operations.app.plan",
+        "operations.configuration.recover",
+        "features.environmentVariables",
+        "features.connectionReferences",
+        "features.customApis",
+        "features.duplicateDetectionRules"
+      ],
       "tests": ["scripts/tests/configuration-create-build-integration.test.js", "scripts/tests/configuration-recovery-cli.test.js"]
     }
   },
@@ -913,7 +920,17 @@
       "untestedFlags": []
     },
     "modelapps.js": {
-      "servedBy": ["op:spec.validate", "op:spec.lint", "op:spec.render", "op:app.plan", "op:app.verify", "op:app.read", "op:app.teardown.plan", "script:modelapps.js"],
+      "servedBy": [
+        "op:spec.validate",
+        "op:spec.lint",
+        "op:spec.render",
+        "op:app.plan",
+        "op:app.verify",
+        "op:app.read",
+        "op:app.teardown.plan",
+        "op:configuration.recover",
+        "script:modelapps.js"
+      ],
       "profile": [
         "operations.spec.validate",
         "operations.spec.lint",
@@ -921,7 +938,8 @@
         "operations.app.plan",
         "operations.app.verify",
         "operations.app.read",
-        "operations.app.teardown.plan"
+        "operations.app.teardown.plan",
+        "operations.configuration.recover"
       ],
       "commands": {
         "app.plan": ["spec", "input", "env", "workspace", "no-live-plan", "stage", "only", "skip", "from", "to", "language-code", "languageCode", "authorize"],

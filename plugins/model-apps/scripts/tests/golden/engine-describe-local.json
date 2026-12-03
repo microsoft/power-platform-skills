@@ -1155,6 +1155,82 @@
           }
         }
       }
+    },
+    {
+      "id": "configuration.recover",
+      "summary": "Inspect, prepare or resolve the recovery of an interrupted default configuration create recorded in an app workspace; reads the environment with GETs only.",
+      "mutates": true,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "enum": [
+              "inspect",
+              "prepare",
+              "resolve"
+            ],
+            "description": "the command"
+          },
+          "appDir": {
+            "type": "any",
+            "description": "the command line's --app-dir: a string, or true for the flag given bare"
+          },
+          "specFile": {
+            "type": "any",
+            "description": "the command line's --spec: a string, or true for the flag given bare"
+          },
+          "workspace": {
+            "type": "any",
+            "description": "the command line's --workspace: a string, or true for the flag given bare"
+          },
+          "env": {
+            "type": "any",
+            "description": "the command line's --env: a string, or true for the flag given bare"
+          },
+          "unit": {
+            "type": "any",
+            "description": "the command line's --unit: a string, or true for the flag given bare"
+          },
+          "resolution": {
+            "type": "any",
+            "description": "the command line's --resolution: a string, or true for the flag given bare"
+          },
+          "approvalToken": {
+            "type": "any",
+            "description": "the command line's --approval-token: a string, or true for the flag given bare"
+          },
+          "acceptCurrentPrivateState": {
+            "type": "any",
+            "description": "the command line's --accept-current-private-state: a string, or true for the flag given bare"
+          },
+          "acknowledgeUnknownDispatch": {
+            "type": "any",
+            "description": "the command line's --acknowledge-unknown-dispatch: a string, or true for the flag given bare"
+          },
+          "quarantineId": {
+            "type": "any",
+            "description": "the command line's --quarantine-id: a string, or true for the flag given bare"
+          },
+          "deploymentSettings": {
+            "type": "any",
+            "description": "the command line's --deployment-settings: a string, or true for the flag given bare"
+          },
+          "languageCode": {
+            "type": "any",
+            "description": "the command line's --language-code: a string, or true for the flag given bare"
+          }
+        }
+      }
     }
   ],
   "features": [

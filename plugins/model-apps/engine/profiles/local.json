@@ -38,7 +38,8 @@
     "dataverseOperation.list": "on",
     "connectionReference.create": "on",
     "entities.provision": "on",
-    "app.create": "on"
+    "app.create": "on",
+    "configuration.recover": "on"
   },
   "features": {
     "schemaVersion": "on",
