@@ -89,6 +89,11 @@
       "fs",
       "path"
     ],
+    "scripts/host/build-plan-ports.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
     "scripts/host/build-root-bases.js": [
       "fs",
       "path"
@@ -679,6 +684,15 @@
       "zlib"
     ],
     "scripts/host/build-plan-host.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/build-plan-ports.js": [
       "child_process",
       "fs",
       "http",
