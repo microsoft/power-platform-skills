@@ -5,13 +5,15 @@
 // command-state transport's URL parser and the bound on ending the page reads — is the host's (`host` below; scripts/host/verify-node.js
 // is the command line's). The rules — which reads are shared, memoized, single-flighted or bounded, and what each answer means — are here.
 //
-// `host`, read where each member is first needed:
+// `host`, taken whole when the reader is made (engine/support/required-ports.js takePorts) — before the reader reads its arguments or
+// reads anything — so a host that leaves a member out is refused by name (PORT_MISSING) with nothing read, and each member is read once per
+// reader, not again at each use:
 //   readTranslationLabels(dataverse, solutionUniqueName)       the solution's translation export (lib/translation-labels.js)
 //   readLiveForm / readLiveDashboard / readLiveRule / readLiveBpf (sdk, id)   one declared artifact's live definition
 //   configurationCheck(sdk)                                      the reader's `configuration` member, over this reader's SDK
 //   parseUrlFacts()                                              the URL parser the command-state transport parses with
 //   ambientThemeRunFor(sdk)                                      the theme reads of a run that names none (opts.themeRunFor wins)
-//   setTimer(fn, ms) / clearTimer(timer)                         the clock that bounds endPageReads
+//   setTimer(fn, delayOf) / clearTimer(timer)                   the clock that bounds endPageReads (`delayOf()` answers the delay)
 
 const { readRelationshipsOf, findRelationshipHolder } = require('../features/tables/relationship-metadata.js');
 const { odataLit } = require('../contract/odata.js');
@@ -29,6 +31,10 @@ const { appIdFor, appRoleIdsFor } = require('../features/app/app-roles.js');
 const { createCommandStateTransport } = require('../features/commands/command-state-transport.js');
 const { verifyCommandStates } = require('../features/commands/command-state-read.js');
 const { singleFlightFirstReads } = require('./single-flight-reads.js');
+const { takePorts } = require('../support/required-ports.js');
+const { READER_HOST_MEMBERS } = require('../contract/app-verify-ports.js');
+
+const READER_PORTS = Object.freeze(Object.fromEntries(READER_HOST_MEMBERS.map((member) => [member, null])));
 
 // Resolve the app's sitemap XML: appmodule (by unique name) -> appmodulecomponents (type 62) ->
 // sitemaps. Returns '' when the app / sitemap can't be found.
@@ -52,10 +58,9 @@ const PAGE_READ_CONCURRENCY = 4;
 const PAGE_READS_END_WAIT_MS = 10000;
 
 function createVerifyReader(sdk, appUnique, opts, host) {
+  const taken = takePorts('verify: the reader host', host, READER_PORTS);
   opts = opts || {};
-  // The host's functions this reader calls by name are taken here, before any read, and called bare, as the command called its own
-  // bindings: the translation export and the declared artifacts' readers.
-  const { readTranslationLabels, readLiveForm, readLiveDashboard, readLiveRule, readLiveBpf } = host;
+  const { readTranslationLabels, readLiveForm, readLiveDashboard, readLiveRule, readLiveBpf } = taken;
   // The command rows are read with the run's raw client (opts.commandStateClient) at the SDK's own api root, as list-command-states.js reads them.
   const commandStateRoot = sdk && sdk.dataverse && typeof sdk.dataverse.apiUrl === 'function' ? (path) => sdk.dataverse.apiUrl(path) : null;
   sdk = singleFlightFirstReads(sdk);
@@ -117,7 +122,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     // implementation, a rule's publication and the solution's version. Reads only.
     // Under `configurationIdentity: "stable-v1"` the workspace's binding store (`managedManifest`, readVerifyManifest) names the one
     // row each item is checked at (lib/configuration-protected.js protectedVerifyPort): never a name lookup, never a write.
-    configuration: host.configurationCheck(sdk),
+    configuration: taken.configurationCheck(sdk),
     findTable: async (logical) => {
       const l = String(logical).toLowerCase();
       const tables = await catalog();
@@ -165,7 +170,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     // commandStates(spec): each declared commandStates[] entry checked against its row's stored flags (engine/features/commands/command-state-read.js, through the feature transport over Node's URL parser — contract-host.js parseUrlFacts, the parse it was written against). Only when
     // the run gave its raw client: without one the capability is absent and verify fails every declared entry rather than pass it.
     ...(opts.commandStateClient && commandStateRoot ? {
-      commandStates: async (spec) => verifyCommandStates(createCommandStateTransport({ client: opts.commandStateClient, apiUrl: commandStateRoot }, { url: { parse: host.parseUrlFacts() } }), spec),
+      commandStates: async (spec) => verifyCommandStates(createCommandStateTransport({ client: opts.commandStateClient, apiUrl: commandStateRoot }, { url: { parse: taken.parseUrlFacts() } }), spec),
     } : {}),
     webResource: async (name) => {
       const rows = await sdk.queryRecords('webresource', { select: ['webresourceid', 'content'], filter: `name eq '${odataLit(name)}'`, top: 1 });
@@ -333,7 +338,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
       const reader = await opts.isolatedReader({ themeReads: true });
       try {
         const { verifyAppTheme } = require('../features/app/app-theme.js');
-        return await verifyAppTheme(spec, { sdk: reader.sdk, themeRun: opts.themeRunFor ? opts.themeRunFor(reader.sdk) : host.ambientThemeRunFor(reader.sdk), appId, solution: spec.solution && spec.solution.uniqueName });
+        return await verifyAppTheme(spec, { sdk: reader.sdk, themeRun: opts.themeRunFor ? opts.themeRunFor(reader.sdk) : taken.ambientThemeRunFor(reader.sdk), appId, solution: spec.solution && spec.solution.uniqueName });
       } finally {
         reader.dispose();
       }
@@ -557,11 +562,11 @@ function createVerifyReader(sdk, appUnique, opts, host) {
       if (existenceRunning) existenceP = undefined;
       if (typeof genpage.discardWorkspaces !== 'function') return;
       let timer;
-      const bound = new Promise((resolve) => { timer = host.setTimer(resolve, () => (Number.isInteger(opts.endWaitMs) ? opts.endWaitMs : PAGE_READS_END_WAIT_MS)); });
+      const bound = new Promise((resolve) => { timer = taken.setTimer(resolve, () => (Number.isInteger(opts.endWaitMs) ? opts.endWaitMs : PAGE_READS_END_WAIT_MS)); });
       try {
         await Promise.race([Promise.resolve().then(() => genpage.discardWorkspaces()).catch(() => {}), bound]);
       } finally {
-        host.clearTimer(timer);
+        taken.clearTimer(timer);
       }
     };
   }

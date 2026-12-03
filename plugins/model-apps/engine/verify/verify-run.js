@@ -9,7 +9,7 @@
 // exactly those members first, before its first effect, so a host that leaves one out is refused by name (PORT_MISSING) with nothing sent.
 // No Node built-in, no ambient read, no module state.
 
-const { takePorts, requirePorts } = require('../support/required-ports.js');
+const { takePorts } = require('../support/required-ports.js');
 const { VERIFY_RUN_PORTS, READER_HOST_MEMBERS } = require('../contract/app-verify-ports.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
 const { leftOnDiskWarning } = require('../support/left-on-disk.js');
@@ -43,10 +43,13 @@ async function inspectComponents(sdk, spec) {
  * @param {{ warn: (message: string) => void, auth?: object }} context `auth` goes to clientAuth as it is, and its answer to openClient
  * @param {object} environment the environment port (VERIFY_RUN_PORTS)
  */
-async function verifyDeployment({ env, spec, specPath, workspaceDir, languageCode, inspectComponents: inspect }, { warn, auth }, environment) {
+async function verifyDeployment(args, context, environment) {
+  // The ports first — the environment's members, then the reader host it answers, each read once — before the arguments are read or
+  // anything is done; the reader is handed what was taken here.
   const host = takePorts('verify', { environment }, RUN_PORTS).environment;
-  const readerHost = host.readerHost();
-  requirePorts('verify: the reader host', readerHost, READER_PORTS);
+  const readerHost = takePorts('verify: the reader host', host.readerHost(), READER_PORTS);
+  const { env, spec, specPath, workspaceDir, languageCode, inspectComponents: inspect } = args;
+  const { warn, auth } = context;
   // The auth the run's HTTP client takes, made by the host now — once the host is ready and before the workspace is looked at — where a
   // host that turns the run's tokens into its client's token getter has always made that getter.
   const clientAuth = host.clientAuth(auth || {});

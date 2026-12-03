@@ -112,3 +112,15 @@ test('the configuration, URL-parser and ambient theme modules are loaded through
     ['ambientThemeRunFor', true, 1, 'sdk'],
   ]);
 });
+
+test('the reader\'s artifact reads and translation export are called bare, with the arguments they were given, through the ports the engine takes', () => {
+  const { takePorts } = require('../../engine/support/required-ports.js');
+  const { READER_HOST_MEMBERS } = require('../../engine/contract/app-verify-ports.js');
+  const names = ['readTranslationLabels', 'readLiveForm', 'readLiveDashboard', 'readLiveRule', 'readLiveBpf'];
+  const calls = [];
+  const captured = Object.fromEntries(names.map((name) => [name, function read(...args) { calls.push([name, this === undefined ? 'bare' : 'other', arguments.length, ...args]); return name; }]));
+  const taken = takePorts('test', verifyReaderHost(captured), Object.fromEntries(READER_HOST_MEMBERS.map((m) => [m, null])));
+  for (const name of names) assert.equal(taken[name]('sdk', 'id'), name);
+  assert.equal(taken.readLiveForm('sdk'), 'readLiveForm');
+  assert.deepEqual(calls, [...names.map((name) => [name, 'bare', 2, 'sdk', 'id']), ['readLiveForm', 'bare', 1, 'sdk']]);
+});

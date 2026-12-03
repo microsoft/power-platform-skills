@@ -15,8 +15,16 @@ function verifyReaderHost(captured) {
     readTranslationLabels, readLiveForm, readLiveDashboard, readLiveRule, readLiveBpf,
     loadConfigurationArtifacts, loadConfigurationProtected, loadContractHost, loadAppThemeReads,
   } = captured;
+  // The engine takes these as ports (engine/support/required-ports.js takePorts), which calls each with this object as its receiver; the
+  // command called its own bindings bare, with the arguments it was given, and so are they called here: through one arrow that hands on
+  // the call and reads nothing of the function (the route recordings leave its frame out, helpers/route-oracle-recorder.js FORWARDING).
+  const bare = (fn) => (...args) => fn(...args);
   return {
-    readTranslationLabels, readLiveForm, readLiveDashboard, readLiveRule, readLiveBpf,
+    readTranslationLabels: bare(readTranslationLabels),
+    readLiveForm: bare(readLiveForm),
+    readLiveDashboard: bare(readLiveDashboard),
+    readLiveRule: bare(readLiveRule),
+    readLiveBpf: bare(readLiveBpf),
     // The reader's `configuration` member over the reader's SDK: the configuration kinds (lib/configuration-artifacts.js verifyConfiguration), read
     // through that SDK — each declared item's definition, its binding when the build was given one (--deployment-settings), a required
     // variable's value, a Custom API's implementation, a rule's publication and the solution's version. Reads only. Under
