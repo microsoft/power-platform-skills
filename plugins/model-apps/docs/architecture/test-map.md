@@ -11,18 +11,18 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-603 stamped files; 488 older files carry no stamp yet.
+612 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 3 | 0 | 35 |
 | build | 113 | 27 | 8 | 15 | 20 | 183 |
-| cli | 9 | 16 | 6 | 1 | 0 | 32 |
+| cli | 9 | 16 | 6 | 3 | 0 | 34 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
 | engine-core | 57 | 10 | 4 | 1 | 7 | 79 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 20 | 3 | 1 | 5 | 9 | 38 |
-| genpage | 11 | 3 | 0 | 5 | 0 | 19 |
+| genpage | 18 | 3 | 0 | 5 | 0 | 26 |
 | hosts | 53 | 2 | 6 | 3 | 12 | 76 |
 | support | 21 | 4 | 2 | 0 | 3 | 30 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
@@ -303,6 +303,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/write-scripts-footprint.test.js`
   - pin
     - `scripts/tests/entry-effect-order.test.js`
+    - `scripts/tests/page-write-faults-genpage.test.js`
+    - `scripts/tests/page-write-faults-upload.test.js`
 - recorded
   - golden
     - `scripts/tests/engine-facade-goldens.test.js`
@@ -534,7 +536,13 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 
 - unit
   - behaviour
+    - `engine/tests/intent-promotion-bare-v8.test.js`
+    - `engine/tests/page-commands-bare-v8.test.js`
+    - `engine/tests/page-manifest-write-bare-v8.test.js`
+    - `engine/tests/page-plan-write-bare-v8.test.js`
     - `engine/tests/page-typed-push.test.js`
+    - `engine/tests/page-worker-output-bare-v8.test.js`
+    - `engine/tests/plan-provenance-bare-v8.test.js`
     - `scripts/tests/app-component-scope-bare-v8.test.js`
     - `scripts/tests/compiler-identity.test.js`
     - `scripts/tests/genpage-backend-bare-v8.test.js`
@@ -556,6 +564,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/genpage-backend-body-golden.test.js`
     - `scripts/tests/genpage-backend-captures.test.js`
     - `scripts/tests/genpage-backend-hand-ins.test.js`
+- entry
+  - behaviour
+    - `scripts/tests/page-scripts-host-captures.test.js`
 - recorded
   - golden
     - `scripts/tests/lookup-metadata-golden.test.js`

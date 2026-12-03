@@ -34,7 +34,6 @@
       "scripts/lib/pageref-resolver.js <- evals/model-apps/genpage/lib/navigation-contract.js :: navigationFrontier": 1,
       "scripts/lib/pageref-resolver.js <- evals/model-apps/genpage/lib/navigation-contract.js :: resolvePageRefs": 1,
       "scripts/lib/pageref-resolver.js <- evals/model-apps/genpage/lib/navigation-contract.js :: strayPageRefs": 1,
-      "scripts/lib/pageref-resolver.js <- scripts/lib/verify-spec.js :: describePageRefLocations": 1,
       "scripts/lib/pageref-resolver.js <- scripts/lib/verify-spec.js :: extractNavTargets": 1,
       "scripts/lib/pageref-resolver.js <- scripts/lib/verify-spec.js :: strayPageRefs": 1,
       "scripts/lib/sdk-http-client.js <- scripts/ai-preflight.js :: createAzHttpClient": 1,

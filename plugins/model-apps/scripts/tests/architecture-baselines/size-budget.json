@@ -39,7 +39,6 @@
       "scripts/lib/configuration-protected.js": 1869,
       "scripts/lib/dataverse-auth.js": 911,
       "scripts/lib/temp-workspace.js": 968,
-      "scripts/lib/verify-spec.js": 4247,
       "scripts/verify-model-app.js": 908
     }
   }
