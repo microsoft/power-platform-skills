@@ -61,7 +61,7 @@ function planOptions(argv, flags, spec, specPath, env, workspaceDir, UsageError)
 
 // What the engine says of a value that is not a plain object ("got array", "got null", "got string").
 const kindOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
-// The values both levels of a plan's input carry: the engine reads the top level's into planBuild's arguments and the options' into
+// The values both levels of a plan's input carry: the engine reads the top level's into the build's arguments and the options' into
 // `opts` (the command-state planner reads opts.env for the environment's origin), so the two must always be the one answer.
 const COMMON_KEYS = ['env', 'workspaceDir', 'languageCode'];
 

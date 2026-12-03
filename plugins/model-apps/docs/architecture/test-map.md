@@ -11,19 +11,19 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-619 stamped files; 488 older files carry no stamp yet.
+624 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 3 | 0 | 35 |
-| build | 116 | 30 | 8 | 15 | 21 | 190 |
+| build | 116 | 30 | 8 | 18 | 21 | 193 |
 | cli | 9 | 16 | 6 | 3 | 0 | 34 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
-| engine-core | 57 | 10 | 4 | 1 | 7 | 79 |
+| engine-core | 58 | 10 | 4 | 1 | 7 | 80 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 20 | 3 | 1 | 5 | 9 | 38 |
 | genpage | 18 | 3 | 0 | 5 | 0 | 26 |
-| hosts | 53 | 2 | 6 | 3 | 12 | 76 |
+| hosts | 54 | 2 | 6 | 3 | 12 | 77 |
 | support | 21 | 4 | 2 | 0 | 3 | 30 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
 
@@ -243,6 +243,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/route-oracle-build-faults.test.js`
   - pin
     - `scripts/tests/build-entry-switch.test.js`
+    - `scripts/tests/plan-entry-pins.test.js`
+    - `scripts/tests/plan-identity-refusal.test.js`
+    - `scripts/tests/plan-node-captures.test.js`
 - recorded
   - behaviour
     - `scripts/tests/route-oracle-reach-frames.test.js`
@@ -367,6 +370,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/admission.test.js`
     - `engine/tests/app-create-bare-v8.test.js`
     - `engine/tests/app-list.test.js`
+    - `engine/tests/app-plan-bare.test.js`
     - `engine/tests/app-read-op.test.js`
     - `engine/tests/capability-object.test.js`
     - `engine/tests/connection-reference-create-bare-v8.test.js`
@@ -605,6 +609,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/host-node-storage.test.js`
     - `scripts/tests/output-redaction-differential.test.js`
     - `scripts/tests/output-redaction-rule.test.js`
+    - `scripts/tests/plan-ports-conformance.test.js`
     - `scripts/tests/reach-store-probe.test.js`
     - `scripts/tests/receipts-port-contract.test.js`
     - `scripts/tests/sdk-http-client-request-scope.test.js`

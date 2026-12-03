@@ -49,6 +49,12 @@ const MAY_BE_EMPTY = new Set(['teardownPlan']);
 // recording that sends is a miss too, so the list cannot outlive the reason.
 const SENDS_NOTHING = new Map([
   ['route-oracle/plan/plan-offline.jsonl', 'a --no-live-plan dry run plans from the spec alone and never reaches the environment'],
+  ['route-oracle/plan/plan-large-offline.jsonl', 'a --no-live-plan dry run plans from the spec alone and never reaches the environment'],
+  ['route-oracle/plan/plan-pageless-offline.jsonl', 'a --no-live-plan dry run plans from the spec alone and never reaches the environment'],
+  ['route-oracle/plan/plan-changed-only-offline.jsonl', 'a --no-live-plan dry run plans from the spec alone and never reaches the environment'],
+  ['route-oracle/plan/plan-spec-crlf.jsonl', 'a --no-live-plan dry run plans from the spec alone and never reaches the environment'],
+  ['route-oracle/plan/plan-spec-bom.jsonl', 'a spec file that starts with a byte order mark is refused as it is read: the plan never starts'],
+  ['route-oracle/plan/plan-refused-spec.jsonl', 'a spec the build refuses is refused by its checks, before the plan reads anything'],
   ['download-oracle/managed-flag-alone.json', '--include-managed without --managed-manifest is a usage error, refused before sign-in'],
 ]);
 const sendsNothing = (file) => SENDS_NOTHING.has(path.relative(path.dirname(recordingsDir('route-oracle')), path.resolve(file)).split(path.sep).join('/'));

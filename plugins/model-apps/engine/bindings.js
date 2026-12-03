@@ -13,7 +13,7 @@ const USES = Object.freeze(['warn', 'failure', 'safe']);
 const CONTEXT_VIEWS = Object.freeze(['input', 'copy', 'ports', 'facts', 'tokens', 'warn', 'failure', 'CODES', 'safe']);
 
 // The legacy port as an operation sees it: the members it declares and nothing else, frozen. Each member is read where the
-// operation reaches it (`ports.legacy.planBuild(…)`), as when the operation read the host's port itself, so a run that fails
+// operation reaches it (`ports.legacy.<member>(…)`), as when the operation read the host's port itself, so a run that fails
 // early never reads a later member and which failure it answers is unchanged; a function is still called on the host's object (its
 // `this` unchanged). A port or member that is not callable is handed on as read, so it fails as it did.
 const pinLegacy = (legacy, members) => {
@@ -48,7 +48,7 @@ const pinLegacy = (legacy, members) => {
 //
 // The legacy port an operation delegates to is judged after the capabilities, from the one read already made of it: a host that
 // bound none (absent, null, not an object or a function) is refused as lacking the delegates — nothing of the operation has run —
-// rather than failing inside it on `undefined.planBuild`. `checkMembers` (every profile but the command line's) also reads each
+// rather than failing inside it on `undefined.<member>`. `checkMembers` (every profile but the command line's) also reads each
 // listed member once, here, refuses one that is not a function, and hands the run those very functions. The command line keeps the
 // lazy members of pinLegacy: its host always binds them, and when a run reads which member decides which failure it answers.
 function pinPorts(ports, op, input, checkMembers = false) {

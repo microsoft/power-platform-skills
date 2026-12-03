@@ -23,7 +23,6 @@
   "constants": [
     "scripts/host/engine-build-deps.js",
     "scripts/host/node/http-headers.js",
-    "scripts/lib/retry-policy.js",
-    "scripts/lib/sdk-http-client.js"
+    "scripts/lib/retry-policy.js"
   ]
 }

@@ -25,6 +25,7 @@ const { lintSpec } = require('../lint-app-spec.js');
 const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
 const { createNodeUrl } = require('../host/node/url.js');
 const { membershipSpec } = require('./helpers/app-membership-sdk.js');
+const { planFiles } = require('../../engine/tests/helpers/plan-files.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { securedApp, recordDownload, hostAnswering, runInNode } = require('./helpers/app-read-replay.js');
 const { recordPlan, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
@@ -142,11 +143,11 @@ function cases() {
       label: 'a live dry run whose reads fail, through the real build',
       sources: ['payload.planItems[].stateWhy'],
       request: { op: 'app.plan', input: { spec: membershipSpec(), env: ENV, workspaceDir: 'w', options: {} } },
+      // The plan runs in the engine; its build's phases answer the payload (engine/tests/helpers/plan-files.js), kept as the answer it makes.
       ports: () => ({
-        legacy: {
-          planBuild: async ({ spec }) => keep('app.plan', { ok: true, payload: await runSdkBuild(spec, { sdk: failingSdk(), apply: false, phases: ['data-model', 'app-shell'], emit: () => {}, warn: () => {} }) }),
-        },
-        files: {},
+        files: planFiles({
+          build: async ({ spec }) => keep('app.plan', { ok: true, payload: await runSdkBuild(spec, { sdk: failingSdk(), apply: false, phases: ['data-model', 'app-shell'], emit: () => {}, warn: () => {} }) }).payload,
+        }),
         environment: {},
       }),
       planted: () => captured['app.plan'].payload.planItems.some((p) => typeof p.stateWhy === 'string' && p.stateWhy.includes(MARK)),
@@ -161,8 +162,8 @@ function cases() {
       ],
       request: { op: 'app.plan', input: { spec: membershipSpec(), env: ENV, workspaceDir: 'w', options: {} } },
       ports: () => ({
-        legacy: {
-          planBuild: () => keep('app.plan', {
+        files: planFiles({
+          build: () => keep('app.plan', {
             ok: true,
             payload: {
               ok: true, dryRun: true, livePlan: true, plan: ['table contoso_task ("Task") [reuse]'],
@@ -177,9 +178,8 @@ function cases() {
               configurationCreate: { code: 'configuration-create-pending', unitId: mark('unit'), nextStep: mark('next step') },
               errors: [mark('error')], warnings: [mark('warning')],
             },
-          }),
-        },
-        files: {},
+          }).payload,
+        }),
         environment: {},
       }),
       planted: () => true,
@@ -578,7 +578,7 @@ test('the safe document says the read did not succeed, and keeps the app name th
 test('a plan item a live read could not settle says so by code, not by the read\'s words, and keeps its authored label', async () => {
   const { list } = cases();
   const live = list.find((c) => c.label && c.label.startsWith('a live dry run'));
-  const safe = await createEngine(live.ports(), { profile: 'local', capabilities: [...CAPABILITIES] }).run(live.request);
+  const safe = await createEngine(live.ports(), { profile: 'local', capabilities: [...CAPABILITIES], services }).run(live.request);
   const unknown = safe.result.payload.planItems.filter((p) => p.state === 'unknown');
   assert.ok(unknown.length, 'the failing reads left items unknown');
   for (const item of unknown) {

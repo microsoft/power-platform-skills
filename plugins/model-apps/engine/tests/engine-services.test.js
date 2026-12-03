@@ -14,6 +14,7 @@ const assert = require('node:assert/strict');
 const { createEngine, CAPABILITIES, CODES } = require('../index.js');
 const { OPERATIONS } = require('../operations/registry.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
+const { planFiles } = require('./helpers/plan-files.js');
 
 const url = Object.freeze({ parse: nodeUrlFacts });
 const SERVICES = Object.freeze({ url, facts: { pluginVersion: '2.25.0' } });
@@ -146,10 +147,9 @@ test('an operation is handed a frozen context that holds only what its descripto
     return () => { op.run = run; };
   });
   try {
-    const legacy = { planBuild: () => ({ ok: true, payload: {} }) };
     const environment = { verifyDeployment: async () => ({ ok: true, checks: [] }), readAppAccess: async () => ({ roles: [] }) };
     const tokens = { read: () => ({ token: null }), now: () => 0, identity: () => 'maker' };
-    const engine = createEngine({ legacy, files: {}, environment, tokens }, { profile: 'local', capabilities: [...CAPABILITIES], services: SERVICES, diagnostics: 'full' });
+    const engine = createEngine({ files: planFiles(), environment, tokens }, { profile: 'local', capabilities: [...CAPABILITIES], services: SERVICES, diagnostics: 'full' });
     await engine.run({ op: 'spec.validate', input: { spec: spec() } });
     await engine.run({ op: 'spec.lint', input: { spec: spec() } });
     await engine.run({ op: 'app.plan', input: { spec: spec(), env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: { livePlan: false } } });
@@ -161,7 +161,7 @@ test('an operation is handed a frozen context that holds only what its descripto
     assert.deepEqual(keys('spec.render'), ['CODES', 'copy', 'facts', 'failure', 'input', 'ports', 'safe', 'tokens'], 'the doc view that reads an environment');
     assert.deepEqual(keys('spec.validate'), ['copy', 'facts', 'input']);
     assert.deepEqual(keys('spec.lint'), ['copy', 'facts', 'input', 'ports']);
-    assert.deepEqual(keys('app.plan'), ['copy', 'input', 'ports']);
+    assert.deepEqual(keys('app.plan'), ['copy', 'facts', 'input', 'ports'], 'the plan validates the spec in the engine, so it is handed the facts');
     assert.deepEqual(keys('app.verify'), ['CODES', 'copy', 'facts', 'failure', 'input', 'ports', 'tokens', 'warn'], 'verification judges the spec itself, so it is handed the facts');
     for (const id of Object.keys(seen)) assert.ok(Object.isFrozen(seen[id]), `${id}: the context is frozen`);
   } finally {

@@ -159,15 +159,18 @@ test('(c) a change of signed-in account is seen by the next operation, never hal
 });
 
 test('(c) a batch\'s live plans sign with their own run\'s tokens: a sign-in change between two plans reaches the second one', async () => {
-  // The real wiring (defaultLegacy → build-model-app.js runBuildCommand); only the build behind it is replaced, by a stand-in that
-  // reads one token the way the plan host's client does. Before the plan carried the run's tokens it read the process memo instead,
-  // which is keyed by resource alone, so the second plan would have signed as the first plan's account.
-  const build = require('../build-model-app.js');
-  const real = build.runBuildCommand;
+  // The real wiring (the files port's openPlanHost, host/build-plan-ports.js); only the plan host behind it is replaced, by a stand-in
+  // that reads one token the way the plan host's client does and answers a build with no phases. Before the plan carried the run's
+  // tokens it read the process memo instead, which is keyed by resource alone, so the second plan would have signed as the first
+  // plan's account.
+  const build = require('../host/build-plan-host.js');
+  const real = build.planBuildHost;
   const seen = [];
-  build.runBuildCommand = async (input) => {
-    seen.push(typeof input.getToken === 'function' ? await input.getToken(CONTOSO) : 'no run token');
-    return { ok: true, payload: {} };
+  build.planBuildHost = {
+    make: async ({ getToken }) => {
+      seen.push(typeof getToken === 'function' ? await getToken(CONTOSO) : 'no run token');
+      return { made: { cleanup() {} }, runBuild: async () => ({ ok: true }), settleOuter: ({ r, thrown }) => (thrown ? thrown.error : r) };
+    },
   };
   try {
     const alice = jwt('alice', T0 + 3600e3);
@@ -189,7 +192,7 @@ test('(c) a batch\'s live plans sign with their own run\'s tokens: a sign-in cha
     assert.deepStrictEqual(seen.slice(2), ['no run token']);
     assert.strictEqual(az.spawns.length, 2);
   } finally {
-    build.runBuildCommand = real;
+    build.planBuildHost = real;
   }
 });
 
