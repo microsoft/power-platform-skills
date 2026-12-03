@@ -79,6 +79,7 @@ Changing an input to count the comparison would alter the evidence being compare
 | force-link-environment | ForceLinkEnvironment | Site/AI/Skills/ForceLinkEnvironment |
 | migrate-bootstrap | MigrateBootstrap | Site/AI/Skills/MigrateBootstrap |
 | migrate-webapi-selectall | MigrateWebapiSelectall | Site/AI/Skills/MigrateWebapiSelectall |
+| audit-accessibility | AuditAccessibility | Site/AI/Skills/AuditAccessibility |
 | author-webpage-content | AuthorWebpageContent | Site/AI/Skills/AuthorWebpageContent |
 | manage-governance (temporarily disabled) | ManageGovernance | Site/AI/Skills/ManageGovernance |
 
