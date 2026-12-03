@@ -57,6 +57,8 @@ const RELEASED = {
     'readOnlyCapture', 'resumableCreate', 'rootCreateAcknowledged', 'storeFileName'],
   'scripts/lib/record-lease.js': ['LEASE_ATTEMPTS', 'LEASE_WAIT_MS', 'withRecordLease'],
   'scripts/lib/persona-restore.js': ['JOB_NAME', 'createPersonaProver'],
+  'scripts/lib/managed-fragments.js': ['FRAGMENTS_FORMAT', 'FRAGMENTS_KIND', 'fragmentsText', 'settleFragments', 'stubPersona', 'stubWebResource'],
+  'scripts/lib/declared-form-io.js': ['committedUnits', 'readLiveForm', 'readManagedFormFile', 'readVerifyManifest', 'restoreManagedForms'],
 };
 
 for (const [file, names] of Object.entries(RELEASED)) {

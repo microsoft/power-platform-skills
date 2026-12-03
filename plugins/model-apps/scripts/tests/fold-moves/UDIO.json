@@ -13,6 +13,11 @@
     "scripts/lib/managed-fragments.js": [
       "engine/managed/managed-fragments.js",
       "scripts/lib/managed-fragments.js"
+    ],
+    "scripts/lib/declared-form-io.js": [
+      "engine/managed/declared-store-read.js",
+      "engine/features/forms/declared-form-io.js",
+      "scripts/lib/declared-form-io.js"
     ]
   }
 }
