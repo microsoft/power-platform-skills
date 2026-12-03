@@ -822,7 +822,7 @@ test('barrier differential: every trim the real barrier makes is read as a cut t
 // each must hand it the cut it is reading and act on what it answers: the stand-in passes the scan's answer through, then
 // answers "nothing left" for a cut that holds text, which the barrier must withhold and the gate must not rebuild.
 test('the barrier and the gate\'s trim each read a cut publish\'s emptiness by calling the shared scan, and act on its answer', () => {
-  const files = ['../../engine/gates/publication-answers.js', '../../engine/gates/publish-trim.js', '../lib/publication-barrier-core.js', '../lib/publication-barrier.js'].map((f) => require.resolve(f));
+  const files = ['../../engine/gates/publication-answers.js', '../../engine/gates/publish-trim.js', '../../engine/gates/publication-barrier.js', '../lib/publication-barrier.js'].map((f) => require.resolve(f));
   const saved = files.map((f) => require.cache[f]);
   const read = (scan) => {
     for (const f of files) delete require.cache[f];
