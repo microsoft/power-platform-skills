@@ -17,12 +17,13 @@ const read = (file) => fs.readFileSync(path.join(LIB, file), 'utf8');
 const literals = (text) => [...text.matchAll(/'([a-zA-Z][a-zA-Z-]*)'/g)].map((m) => m[1]);
 const sorted = (values) => [...new Set(values)].sort();
 
-// The files whose checks a verification reports: verify-spec.js and the checkers whose `checks` it adds as they are, by their path
-// from the plugin folder (some of them live in engine/).
+// The files whose checks a verification reports: the verify pass (engine/verify/: the coordinator and every module it requires there,
+// helpers/verify-pass-source.js) and the checkers whose `checks` it adds as they are, by their path from the plugin folder.
 const PLUGIN = path.join(__dirname, '..', '..');
-const VERIFY_PRODUCERS = ['scripts/lib/verify-spec.js', 'engine/features/charts/verify.js', 'engine/features/tables/schema-feature-contract.js', 'engine/features/tables/date-behavior.js', 'engine/features/tables/field-security.js', 'engine/features/tables/status-reasons-keys.js'];
+const VERIFY_PASS = require('./helpers/verify-pass-source.js').verifyPassFiles().map((file) => path.relative(PLUGIN, file));
+const VERIFY_PRODUCERS = [...VERIFY_PASS, 'engine/features/charts/verify.js', 'engine/features/tables/schema-feature-contract.js', 'engine/features/tables/date-behavior.js', 'engine/features/tables/field-security.js', 'engine/features/tables/status-reasons-keys.js'];
 // Literals the patterns below also see that are not check kinds: an apply operation's kind (`tableFlags` — the check is `tableFlag`)
-// and the Main-form membership read's own state (`{ kind: 'inconclusive', reason }`, verify-spec.js), neither ever a check's kind.
+// and the Main-form membership read's own state (`{ kind: 'inconclusive', reason }`, engine/verify/app-checks.js), neither ever a check's kind.
 const NOT_CHECK_KINDS = ['inconclusive', 'tableFlags'];
 
 // Every literal check kind in the producers, by these patterns:
@@ -57,14 +58,15 @@ test('the managed families are the managed bindings\' own, and the environment-n
   for (const kind of R.ENVIRONMENT_NAMED_CHECK_KINDS) assert.ok(R.VERIFY_CHECK_KINDS.includes(kind), kind);
 });
 
-// The calls in verify-spec.js that add a check by a variable kind, pinned with what each variable can hold. A new one fails here:
+// The calls in the verify pass that add a check by a variable kind, pinned with what each variable can hold. A new one fails here:
 // read where its kind comes from, register it, and add it to this list. (viewContentChecks: view-columns / view-content / view-filters /
 // view-sort; chart-verify.js: chart-*; schema-feature-contract.js, date-behavior.js, field-security.js: tableFlag, dateTimeBehavior,
 // isSecured, fieldSecurityProfile, fieldSecurityAssignment; `kind` in the forms checks: form-topology / form-field-state /
 // form-identities, and the view, chart, form, dashboard and rule checks' own kind; `managed-${g.family}`: MANAGED_FAMILIES.)
 const DYNAMIC_ADDS = ['add(c.kind', 'add(c.kind', 'add(c.kind', 'add(c.kind', 'add(kind', 'add(kind', 'add(kind', 'add(kind', 'add(kind', 'add(kind', 'add(kind', 'add(kind', 'add(`managed-${g.family}`', 'addCheck(kind'];
 test('the calls that add a check by a variable kind are the known ones', () => {
-  const calls = (read('verify-spec.js').match(/\b(?:add|addCheck)\(\s*(?!')[^,)]+(?=,)/g) || []).map((c) => c.replace(/\(\s*/, '('));
+  const pass = VERIFY_PASS.map((file) => fs.readFileSync(path.join(PLUGIN, file), 'utf8')).join('\n');
+  const calls = (pass.match(/\b(?:add|addCheck)\(\s*(?!')[^,)]+(?=,)/g) || []).map((c) => c.replace(/\(\s*/, '('));
   assert.deepEqual(calls.sort(), [...DYNAMIC_ADDS].sort());
 });
 
