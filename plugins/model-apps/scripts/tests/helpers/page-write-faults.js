@@ -25,8 +25,10 @@ const PAGES = [
 const FIXED = [P2, APP_ID, APP_EXISTING_PAGE_ID];
 const SEEDED_SOURCE = 'export default function Page() { return null; }\n';
 
+// The sample is written with LF line ends whatever the checkout gave it (a Windows checkout with autocrlf has CRLF, a Linux / macOS
+// runner LF): the pinned request bodies carry the page source, so its bytes must be the same on every runner.
 const uploadFiles = (dir) => {
-  fs.copyFileSync(path.join(SAMPLES, '1-account-grid.tsx'), path.join(dir, 'page.tsx'));
+  fs.writeFileSync(path.join(dir, 'page.tsx'), fs.readFileSync(path.join(SAMPLES, '1-account-grid.tsx'), 'utf8').replace(/\r\n/g, '\n'));
   fs.writeFileSync(path.join(dir, 'prompt.txt'), 'Show accounts in a grid\n');
   fs.writeFileSync(path.join(dir, 'message.txt'), 'Here is your page.\n');
 };
