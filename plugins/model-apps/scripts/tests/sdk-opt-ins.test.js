@@ -159,12 +159,13 @@ test('`published: false` leaves a never-published draft that the by-name lookup 
   assert.deepStrictEqual(listed.map((app) => app.id), [created.id], 'only the draft-aware listing finds it, which is what teardown uses');
 });
 
-test('the build creates every app published: its app definition leaves `published` unset, and the one script that sets it to false is apps.js', () => {
+test('the build creates every app published: its app definition leaves `published` unset, and the one source that sets it to false is apps.js create (engine app.create)', () => {
   assert.ok(!('published' in appDefinition()), 'appDef must not carry `published`');
   // `apps.js create` leaves an app unpublished unless it is given --publish, as `pac model create` did. It can: after a create that worked it never
   // looks the app up — the ids it needs are minted before the first write — and the read-back of one that failed is draft-aware
-  // (RetrieveUnpublishedMultiple), where the build's own probes could not see a draft.
-  assert.deepStrictEqual(scriptsMatching(/\bpublished\s*:\s*false\b/), ['apps.js'], 'no other script creates a draft app, which its own probes cannot see');
+  // (RetrieveUnpublishedMultiple), where the build's own probes could not see a draft. Its rules now live in the engine's app.create
+  // operation (engine/features/app/app-create.js); apps.js is the thin entry that runs it.
+  assert.deepStrictEqual(scriptsMatching(/\bpublished\s*:\s*false\b/), ['engine/features/app/app-create.js'], 'no other script creates a draft app, which its own probes cannot see');
 });
 
 // --- results whose meaning the bundled SDK changed -------------------------------------------------------------
