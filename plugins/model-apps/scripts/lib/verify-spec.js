@@ -22,7 +22,7 @@ const { webResourceContentState } = require('./web-resource-content.js');
 const { extractNavTargets, strayPageRefs } = require('./pageref-resolver.js');
 const { proveAppOverride } = require('./ai-app-settings.js');
 
-const pass = createVerifySpec({
+const { verifySpec } = createVerifySpec({
   pageRefs: {
     extractNavTargets: (...args) => extractNavTargets(...args),
     strayPageRefs: (...args) => strayPageRefs(...args),
@@ -30,13 +30,6 @@ const pass = createVerifySpec({
   webResources: { contentState: (...args) => webResourceContentState(...args) },
   aiSettings: { proveAppOverride: (...args) => proveAppOverride(...args) },
   loadStableViewIdentity: () => require('./creates-stable-build.js').stableViewIdentityFor,
-}).verifySpec;
-
-// A function declaration of this file, as the pass was before the cut, not the engine's function handed on: the operation-closure
-// measurement (scripts/tests/helpers/op-closure.js) wraps this file's `verifySpec` by assigning the declared name near the top of the
-// file, before any `const` above exists. Native async, of length 2, like the pass; it hands on the arguments it was given.
-async function verifySpec(spec, read, ...rest) {
-  return await pass(spec, read, ...rest);
-}
+});
 
 module.exports = { verifySpec, hasElement, subareaHasDashboard, subareaDashboardHasLauncher, liveNavEntries, subareaHasGenPage, appShellReferencesPage, layoutColumnNames, parseFetchXml, notesHostInspector };

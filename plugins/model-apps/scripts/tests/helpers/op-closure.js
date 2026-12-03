@@ -231,10 +231,24 @@ function createRecorder(profile) {
     const here = byFile.get(filename);
     if (here) {
       const lines = content.split('\n');
-      const at = lines.slice(0, 60).findIndex((l) => INJECT_AT.some((re) => re.test(l)));
-      if (at < 0) throw new Error(`op-closure: ${rel(filename)} has no 'use strict' or single-line require near its top to add the measurement to`);
-      const statements = here.map((e) => `${e.name} = globalThis[Symbol.for('${keyName}')].entry('${e.id}', ${e.name});`).join(' ');
-      lines[at] = lines[at].replace(/;(\r?)$/, `; ${statements}$1`);
+      const entry = (e, fn) => `globalThis[Symbol.for('${keyName}')].entry('${e.id}', ${fn})`;
+      const declared = here.filter((e) => !e.exported);
+      if (declared.length) {
+        const at = lines.slice(0, 60).findIndex((l) => INJECT_AT.some((re) => re.test(l)));
+        if (at < 0) throw new Error(`op-closure: ${rel(filename)} has no 'use strict' or single-line require near its top to add the measurement to`);
+        const statements = declared.map((e) => `${e.name} = ${entry(e, e.name)};`).join(' ');
+        lines[at] = lines[at].replace(/;(\r?)$/, `; ${statements}$1`);
+      }
+      // An `exported` entry is a `const` the file takes from another module and exports (a binding over the engine), so there is no
+      // declaration to rebind near the top: its export is wrapped instead, on the single-line `module.exports = { … };` itself, before
+      // any requirer reads it. The file must not call the entry itself, which a binding does not.
+      const exported = here.filter((e) => e.exported);
+      if (exported.length) {
+        const at = lines.findIndex((l) => /^module\.exports = \{[^]*\};\r?$/.test(l));
+        if (at < 0) throw new Error(`op-closure: ${rel(filename)} has no single-line module.exports to add the measurement to`);
+        const statements = exported.map((e) => `module.exports.${e.name} = ${entry(e, `module.exports.${e.name}`)};`).join(' ');
+        lines[at] = lines[at].replace(/;(\r?)$/, `; ${statements}$1`);
+      }
       content = lines.join('\n');
     }
     if (profile.keepSources && firstParty(filename)) sources.set(rel(filename), content);
@@ -464,8 +478,9 @@ const OPS_PROFILE = {
       file: path.join(SCRIPTS, 'verify-model-app.js'), name: 'readerFor', op: () => 'app.verify', madeHere: true,
       hand: ([sdk, appUnique, opts], h) => [h.object(sdk, 'sdk'), appUnique, opts && typeof opts === 'object' ? h.bag(opts, 'opts') : opts],
     },
-    // The comparison reads through the reader it is given: readerFor's (made here, so core), or one its caller made (handed).
-    { file: path.join(SCRIPTS, 'lib', 'verify-spec.js'), name: 'verifySpec', op: () => 'app.verify', hand: ([spec, read, opts], h) => [spec, h.object(read, 'reader'), opts] },
+    // The comparison reads through the reader it is given: readerFor's (made here, so core), or one its caller made (handed). The file
+    // is the pass's Node binding, which exports the engine's pass (engine/verify/verify-spec.js) as it made it: `exported`.
+    { file: path.join(SCRIPTS, 'lib', 'verify-spec.js'), name: 'verifySpec', exported: true, op: () => 'app.verify', hand: ([spec, read, opts], h) => [spec, h.object(read, 'reader'), opts] },
     {
       file: path.join(SCRIPTS, 'teardown-model-app.js'), name: 'teardownModelApp', op: ([, opts]) => (opts && opts.apply ? 'app.teardown' : 'app.teardown.plan'),
       hand: ([spec, opts, deps], h) => [spec, opts, h.bag(deps, 'deps')],
