@@ -162,8 +162,11 @@ const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { lazyFunctions } = require('../engine/support/lazy-functions.js');
 // The engine and the page backend load at the point of use: `--help` and a usage error load neither. The page backend is required here,
-// by the entry, so that a module a test stubs at the entry is the one the run uses.
-const { makeGenpageSdk } = lazyFunctions(() => require('./lib/genpage-sdk.js'));
+// by the entry, so that a module a test stubs at the entry is the one the run uses. Its factory is read off the module once in the
+// process, at the moment the script took it with the title decoder (one lazy group, read when the first page title was decoded): before
+// a derived name's random suffix is drawn — the create's port takes it there, a named page or not (scripts/host/app-create-node.js).
+let pageBackendFactory = null;
+const takePageBackend = () => pageBackendFactory || (pageBackendFactory = require('./lib/genpage-sdk.js').makeGenpageSdk);
 const { createNodeEngine } = lazyFunctions(() => require('./host/engine-node-core.js'));
 const { failure, uniqueNameOf } = lazyFunctions(() => require('../engine/features/app/app-create.js'));
 
@@ -265,7 +268,7 @@ async function createApp(args, httpClient, seams = {}) {
   const engine = createNodeEngine({
     env: process.env,
     capabilities: ['environment'],
-    environment: appCreatePorts(httpClient, seams, { withThrowawaySdk, makeGenpageSdk, nodeTransport, randomBytes, randomUUID, writeStderr: (text) => process.stderr.write(text) }),
+    environment: appCreatePorts(httpClient, seams, { withThrowawaySdk, takePageBackend, nodeTransport, randomBytes, randomUUID, writeStderr: (text) => process.stderr.write(text) }),
   });
   const answer = await engine.run({ op: 'app.create', input });
   if (answer.ok) return answer.result;

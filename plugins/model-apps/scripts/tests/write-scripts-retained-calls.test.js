@@ -165,6 +165,32 @@ test('provision-entities.js provisionEntities: the provisioning core is the one 
   assert.deepEqual(events.filter((e) => e.receiver !== undefined || e.count !== 1), [], 'emit(event): no receiver, no second argument');
 });
 
+// The base took the page backend's factory with the title decoder, from one lazy group of lib/genpage-sdk.js: read when the first page
+// title was decoded, so before a derived name's random suffix was drawn. A randomHex seam that replaces the factory as it draws therefore
+// reaches the factory the run was going to use too late: the create reads the pages' views through the original and makes a draft app.
+// The page with no name of its own (its title is its id) is taken the same way.
+test('createApp: the page backend factory is the one lib/genpage-sdk.js exported before the unique name\'s suffix was drawn, a named page or not', async () => {
+  const genpage = require('../lib/genpage-sdk.js');
+  const original = genpage.makeGenpageSdk;
+  const seen = {};
+  for (const [label, name] of [['named', 'Overview'], ['no name', '']]) {
+    fresh('apps.js', 'host/app-create-node.js');
+    const { createApp } = require('../apps.js');
+    const org = createFakeAppsOrg({ pages: [{ id: PAGE, name }] });
+    const client = createAzHttpClient(ORIGIN, { getToken: () => TOKEN, request: org.request, sleep: async () => {} });
+    const late = () => { throw new Error('late page backend selected'); };
+    let result;
+    try {
+      result = await createApp({ env: ORIGIN, name: 'Metrics', solution: 'ContosoCore', pageIds: [PAGE] }, client,
+        { randomHex: () => { genpage.makeGenpageSdk = late; return '1234abcd'; } });
+    } finally {
+      genpage.makeGenpageSdk = original;
+    }
+    seen[label] = { ok: result.ok, uniqueName: result.uniqueName, published: result.published, requests: org.requests.length };
+  }
+  const draft = { ok: true, uniqueName: 'metrics_1234abcd', published: false, requests: 27 };
+  assert.deepEqual(seen, { named: draft, 'no name': draft });
+});
 test('createApp takes description: null and publish: null as absent, as the script read them by their truthiness', async () => {
   fresh('apps.js', 'host/app-create-node.js');
   const { createApp } = require('../apps.js');

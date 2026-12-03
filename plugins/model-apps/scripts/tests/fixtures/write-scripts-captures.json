@@ -8,7 +8,7 @@
         { "module": "node:crypto", "name": "randomUUID", "moment": "import", "receiver": "bare", "use": "the site map's id, when no newId seam is given" },
         { "module": "./lib/throwaway-sdk.js", "name": "withThrowawaySdk", "moment": "import", "receiver": "bare", "use": "the throwaway SDK workspace the reads and writes are made in" },
         { "module": "./host/node-transport.js", "name": "nodeTransport", "moment": "import", "receiver": "bare", "use": "the client's transport for the run's environment" },
-        { "module": "./lib/genpage-sdk.js", "name": "makeGenpageSdk", "moment": "first use", "receiver": "bare", "use": "the page backend the default views are read through, when no makeGenpageSdk seam is given" }
+        { "module": "./lib/genpage-sdk.js", "name": "makeGenpageSdk", "moment": "first use", "receiver": "bare", "use": "the page backend the default views are read through, when no makeGenpageSdk seam is given; taken with the title decoder (one lazy group), so before a derived name's random suffix is drawn (probed by write-scripts-retained-calls.test.js)" }
       ]
     },
     "create-connection-reference.js": {
