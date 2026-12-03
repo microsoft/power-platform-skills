@@ -1,5 +1,5 @@
 'use strict';
-// The Node binding of the create ports with stable identities: their rules are creates-port-rules.js, which takes the plain
+// The Node binding of the create ports with stable identities: their rules are engine/managed/creates-port.js, which takes the plain
 // pass-through maker (createPassthroughCreates) from the host that makes the ports; this file hands it the Node one
 // (lib/creates-passthrough.js, over Node's entropy when the caller names no id source), taken here at load as before, and makes the
 // one set of ports every caller in this process shares. What the ports do, and why, is said there.

@@ -24,11 +24,21 @@
   "splits": {
     "scripts/lib/managed-create-batch.js": [
       "scripts/lib/managed-create-batch-rules.js",
-      "scripts/lib/managed-create-batch.js"
+      "scripts/lib/managed-create-batch.js",
+      "engine/managed/managed-create-batch-text.js"
     ],
     "scripts/lib/managed-create-transport.js": [
       "scripts/lib/managed-create-transport-rules.js",
       "scripts/lib/managed-create-transport.js"
+    ],
+    "scripts/lib/managed-create-context.js": [
+      "scripts/lib/managed-create-context-rules.js",
+      "scripts/lib/managed-create-context.js",
+      "engine/managed/managed-create-rows.js"
+    ],
+    "scripts/lib/creates-port.js": [
+      "scripts/lib/creates-port-rules.js",
+      "scripts/lib/creates-port.js"
     ]
   }
 }

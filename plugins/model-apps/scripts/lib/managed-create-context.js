@@ -1,6 +1,6 @@
 'use strict';
 // The shared lifecycle of a protected create set, at the path the released plugin loaded it from. Its rules live in
-// managed-create-context-rules.js, made here once, when this module loads, over what the build has always handed them on Node:
+// engine/managed/managed-create-context.js, made here once, when this module loads, over what the build has always handed them on Node:
 //   sealCheckedRun            the checked-run registry of this process (one per process, as it always was)
 //   withManagedCreateSetView  managed-create-transport.js's, as this module loaded it
 //   readOnlyCapture           managed-bindings.js's, as this module loaded it
