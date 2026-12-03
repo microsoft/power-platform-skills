@@ -13,7 +13,7 @@
 //
 // The store-file reader and the verify manifest serve every declared family; a family's own read and restore is beside its feature
 // (engine/features/forms/declared-form-io.js, engine/features/dashboards/declared-dashboard-io.js, …).
-const { takePorts } = require('../../../engine/support/required-ports.js');
+const { takePorts } = require('../support/required-ports.js');
 
 const FORM = 'form';
 // engine/features/dashboards/dashboard-reconcile.js KIND; kept as a literal so verify's manifest read does not load the dashboard helper.

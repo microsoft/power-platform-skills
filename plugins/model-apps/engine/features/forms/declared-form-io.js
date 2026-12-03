@@ -3,9 +3,9 @@
 // managed download hold a stored form to, and the download's restore of the forms a binding store file still certifies. Nothing here
 // writes, binds, clears a debt or publishes. The store file is read through the `store` port (readManagedFormFile, the read-only
 // store reader: declared-store-read.js); the form, and any handler library it names, through the caller's SDK.
-const { takePorts } = require('../../../engine/support/required-ports.js');
-const { hydrateDeclaredForm } = require('../../../engine/features/forms/form-layout-reconcile.js');
-const { hasMoreOf } = require('../../../engine/support/query-completeness.js');
+const { takePorts } = require('../../support/required-ports.js');
+const { hydrateDeclaredForm } = require('./form-layout-reconcile.js');
+const { hasMoreOf } = require('../../support/query-completeness.js');
 
 const FORM = 'form';
 const PORTS = { 'store.readManagedFormFile': null };
@@ -193,7 +193,7 @@ function noteFormFragment(fragments, { key, reason, spec, form, validate }) {
   if (!Array.isArray(fragments)) return;
   const missing = librariesNotIn(spec, form);
   if (!missing.length) return;
-  const { stubWebResource } = require('../../../engine/managed/managed-fragments.js');
+  const { stubWebResource } = require('../../managed/managed-fragments.js');
   const webResources = [...(Array.isArray(spec.webResources) ? spec.webResources : []), ...missing.map(stubWebResource)];
   const check = validate({ ...spec, webResources, forms: [...spec.forms, form] });
   if (!check || !check.ok) return;

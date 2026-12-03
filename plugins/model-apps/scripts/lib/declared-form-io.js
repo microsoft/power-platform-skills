@@ -6,8 +6,8 @@
 const path = require('node:path');
 const { discoverManagedStore, managedManifestView, readManagedManifest, isStoreEnvironment, storeFileName, CODES } = require('./managed-bindings.js');
 const { environmentFingerprint } = require('./page-ownership-records.js');
-const { createDeclaredStoreRead } = require('./managed/declared-store-read.js');
-const { readLiveForm, createDeclaredFormIo } = require('./managed/declared-form-io-core.js');
+const { createDeclaredStoreRead } = require('../../engine/managed/declared-store-read.js');
+const { readLiveForm, createDeclaredFormIo } = require('../../engine/features/forms/declared-form-io.js');
 
 // Taken when this module loads and found when called, as the module took and found them before it moved: the store's readers, its
 // codes object and the fingerprint are the ones read at load (a later replacement of managed-bindings.js's or

@@ -7,6 +7,14 @@
     [
       "scripts/lib/managed/managed-fragments.js",
       "engine/managed/managed-fragments.js"
+    ],
+    [
+      "scripts/lib/managed/declared-store-read.js",
+      "engine/managed/declared-store-read.js"
+    ],
+    [
+      "scripts/lib/managed/declared-form-io-core.js",
+      "engine/features/forms/declared-form-io.js"
     ]
   ],
   "splits": {
