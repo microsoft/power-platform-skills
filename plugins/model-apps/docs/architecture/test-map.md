@@ -11,17 +11,17 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-578 stamped files; 488 older files carry no stamp yet.
+579 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 2 | 0 | 34 |
 | build | 110 | 27 | 8 | 13 | 20 | 178 |
 | cli | 7 | 13 | 5 | 1 | 0 | 26 |
-| download | 18 | 8 | 0 | 0 | 3 | 29 |
+| download | 19 | 8 | 0 | 3 | 3 | 33 |
 | engine-core | 50 | 10 | 4 | 1 | 7 | 72 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
-| gates | 19 | 3 | 1 | 4 | 9 | 36 |
+| gates | 18 | 2 | 1 | 3 | 9 | 33 |
 | genpage | 11 | 3 | 0 | 5 | 0 | 19 |
 | hosts | 53 | 2 | 6 | 3 | 12 | 76 |
 | support | 21 | 4 | 2 | 0 | 3 | 30 |
@@ -298,6 +298,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 
 - unit
   - behaviour
+    - `scripts/tests/declared-io-bare-v8.test.js`
     - `scripts/tests/download-outcome-words.test.js`
     - `scripts/tests/download-plugin-version.test.js`
     - `scripts/tests/download-prior-snapshot.test.js`
@@ -306,6 +307,10 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/read-policy-download-wire.test.js`
   - golden
     - `scripts/tests/download-prior-spec.test.js`
+  - pin
+    - `scripts/tests/declared-io-pins.test.js`
+    - `scripts/tests/declared-store-read-shipped.test.js`
+    - `scripts/tests/managed-fragments-hand-ins.test.js`
 - root
   - behaviour
     - `scripts/tests/app-read-cancel.test.js`
@@ -472,7 +477,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/gate-create-run.test.js`
     - `engine/tests/gate-dispatch.test.js`
     - `engine/tests/gate-run.test.js`
-    - `engine/tests/publication-barrier.test.js`
     - `engine/tests/publication-pin-screen.test.js`
     - `engine/tests/scope-lineage.test.js`
     - `scripts/tests/gate-managed-create.test.js`
@@ -482,13 +486,11 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/workflow-keyed-facet.test.js`
     - `scripts/tests/workflow-refused-effect-compat.test.js`
   - golden
-    - `scripts/tests/publication-barrier-matrix.test.js`
     - `scripts/tests/withhold-all-batch-golden.test.js`
   - pin
     - `engine/tests/hand-off-order.test.js`
     - `scripts/tests/ambient-scope-pins.test.js`
     - `scripts/tests/hand-off-order-managed-create.test.js`
-    - `scripts/tests/publication-barrier-capture.test.js`
 - root
   - behaviour
     - `engine/tests/combined-seven.test.js`

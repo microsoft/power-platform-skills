@@ -135,6 +135,7 @@ function stateFilesContract(test, label, make) {
     assert.equal(files.dirname(file), files.join(root, 'sub'));
     assert.equal(files.resolve(file), file, 'a joined path under the root is already resolved');
     assert.equal(files.resolve(root, 'sub', '..', 'name.json'), files.join(root, 'name.json'), 'resolve takes a parent step away');
+    assert.equal(files.joinResolved(files.join(root, 'sub', '..'), 'a', 'name.json'), files.join(root, 'a', 'name.json'), 'joinResolved is resolve, then join');
   });
 
   test(`${label}: an interrupted atomic replace leaves the previous text whole: no part of the new one is ever read`, () => {
@@ -195,6 +196,22 @@ function stateFilesContract(test, label, make) {
     assert.equal(taken && taken.code, 'IO_ERROR');
     assert.equal(taken.reason, 'exists');
     assert.equal(codeOf(() => files.writeSafe(files.join(root, 'no-folder', 'f.json'), '3')), 'UNSAFE_OUTPUT');
+  });
+
+  // files.createNew (the managed download's fragments file, engine/managed/managed-fragments.js) never writes over a name holding
+  // anything: it answers 'taken' and leaves it as it was, and the caller tries another name.
+  test(`${label}: createNew makes a new name and answers null; a name a file or a folder holds is 'taken' and stays as it was`, () => {
+    const { files, root } = make();
+    const file = files.join(root, 'new.json');
+    assert.equal(files.createNew(file, 'first\n'), null);
+    assert.equal(files.readText(file), 'first\n');
+    assert.equal(files.createNew(file, 'second\n'), 'taken');
+    assert.equal(files.readText(file), 'first\n');
+    const folder = files.join(root, 'held');
+    files.mkdirp(folder);
+    assert.equal(files.createNew(folder, 'third\n'), 'taken');
+    assert.equal(files.lstat(folder).isDirectory(), true);
+    assert.equal(codeOf(() => files.createNew(files.join(root, 'no-folder', 'f.json'), '4')), 'ENOENT');
   });
 
   // A compare-and-set is a capability: a store offers both members or neither (the Node folder port offers neither), and a module asks
