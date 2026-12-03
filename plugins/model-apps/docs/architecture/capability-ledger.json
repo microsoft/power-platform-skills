@@ -3,27 +3,36 @@
   "documented": {
     "Authoring & build framework": {
       "status": "✅ verified live",
-      "servedBy": ["op:spec.validate", "op:spec.lint", "op:app.plan", "script:build-model-app.js", "script:lint-app-spec.js"],
-      "profile": ["operations.spec.validate", "operations.spec.lint", "operations.app.plan", "features.schemaVersion", "features.minimumPluginVersion", "features.solution"],
+      "servedBy": ["op:spec.validate", "op:spec.lint", "op:app.plan", "op:app.build", "script:build-model-app.js", "script:lint-app-spec.js"],
+      "profile": [
+        "operations.spec.validate",
+        "operations.spec.lint",
+        "operations.app.plan",
+        "operations.app.build",
+        "features.schemaVersion",
+        "features.minimumPluginVersion",
+        "features.solution"
+      ],
       "tests": ["scripts/tests/build-model-app.test.js", "scripts/tests/lint-app-spec.test.js", "scripts/tests/app-spec.test.js"]
     },
     "Data model (Tier 1)": {
       "status": "✅ verified live",
-      "servedBy": ["op:app.plan", "script:build-model-app.js", "script:provision-entities.js"],
-      "profile": ["operations.app.plan", "features.entities", "features.globalChoices", "features.relationships", "features.sampleData"],
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js", "script:provision-entities.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "features.entities", "features.globalChoices", "features.relationships", "features.sampleData"],
       "tests": ["scripts/tests/entity-provision.test.js", "scripts/tests/provision-entities.test.js", "scripts/tests/download-relationships.test.js"]
     },
     "Business rules": {
       "status": "⚠️ environment-gated",
-      "servedBy": ["op:app.plan", "script:build-model-app.js"],
-      "profile": ["operations.app.plan", "features.businessRules", "features.businessRules.declared"],
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "features.businessRules", "features.businessRules.declared"],
       "tests": ["scripts/tests/business-rules.test.js", "scripts/tests/sdk-build-declared-rules.test.js"]
     },
     "Forms, views & charts": {
       "status": "✅ verified live",
-      "servedBy": ["op:app.plan", "script:build-model-app.js", "op:spec.render", "script:preview-form.js"],
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js", "op:spec.render", "script:preview-form.js"],
       "profile": [
         "operations.app.plan",
+        "operations.app.build",
         "operations.spec.render",
         "features.forms",
         "features.forms.declared",
@@ -36,50 +45,50 @@
     },
     "Custom grid rendering (preview)": {
       "status": "✅ SDK live-verified, environment-gated",
-      "servedBy": ["op:app.plan", "script:build-model-app.js"],
-      "profile": ["operations.app.plan", "features.entities"],
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "features.entities"],
       "tests": ["scripts/tests/column-visualization.test.js"]
     },
     "App shell & navigation": {
       "status": "✅ verified live",
-      "servedBy": ["op:app.plan", "script:build-model-app.js"],
-      "profile": ["operations.app.plan", "features.app", "features.appShell"],
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "features.app", "features.appShell"],
       "tests": ["scripts/tests/sitemap-merge.test.js", "scripts/tests/app-navigation.test.js"]
     },
     "Existing command button state (`commandStates[]`)": {
       "status": "✅ verified live (grid and form bars)",
-      "servedBy": ["op:app.plan", "script:build-model-app.js", "script:list-command-states.js"],
-      "profile": ["operations.app.plan", "features.commandStates"],
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js", "script:list-command-states.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "features.commandStates"],
       "tests": ["scripts/tests/command-state-build.test.js", "scripts/tests/list-command-states.test.js"]
     },
     "App theme and header logo (Preview)": {
       "status": "🧪 tested",
-      "servedBy": ["op:app.plan", "script:build-model-app.js"],
-      "profile": ["operations.app.plan", "features.app"],
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "features.app"],
       "tests": ["scripts/tests/app-theme.test.js"]
     },
     "Generative-page management — three-authority, id-based": {
       "status": "🧪 tested",
-      "servedBy": ["op:app.plan", "script:build-model-app.js", "script:genpage.js", "script:genpage-upload.js"],
-      "profile": ["operations.app.plan", "features.pages"],
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js", "script:genpage.js", "script:genpage-upload.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "features.pages"],
       "tests": ["scripts/tests/page-ownership.test.js", "scripts/tests/genpage.test.js", "scripts/tests/genpage-upload.test.js"]
     },
     "AI-first features": {
       "status": "✅ verified live",
-      "servedBy": ["op:app.plan", "script:build-model-app.js", "script:ai-preflight.js"],
-      "profile": ["operations.app.plan", "features.ai"],
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js", "script:ai-preflight.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "features.ai"],
       "tests": ["scripts/tests/ai-preflight.test.js", "scripts/tests/ai-candidates.test.js"]
     },
     "Business process flows": {
       "status": "✅ verified live",
-      "servedBy": ["op:app.plan", "script:build-model-app.js"],
-      "profile": ["operations.app.plan", "features.businessProcessFlows", "features.businessProcessFlows.declared"],
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "features.businessProcessFlows", "features.businessProcessFlows.declared"],
       "tests": ["scripts/tests/business-process-flows.test.js", "scripts/tests/sdk-build-declared-bpf.test.js"]
     },
     "Edit flow (download → edit → rebuild)": {
       "status": "✅ verified live",
-      "servedBy": ["op:app.plan", "script:build-model-app.js", "op:app.verify", "script:download-model-app.js", "script:verify-model-app.js"],
-      "profile": ["operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js", "op:app.verify", "script:download-model-app.js", "script:verify-model-app.js"],
+      "profile": ["operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/download-model-app.test.js", "scripts/tests/verify-model-app.test.js"]
     },
     "Teardown": {
@@ -96,205 +105,212 @@
     },
     "Configuration creates and recovery": {
       "status": "🧪 tested",
-      "servedBy": ["op:app.plan", "script:build-model-app.js", "script:configuration-recovery.js"],
-      "profile": ["operations.app.plan", "features.environmentVariables", "features.connectionReferences", "features.customApis", "features.duplicateDetectionRules"],
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js", "script:configuration-recovery.js"],
+      "profile": [
+        "operations.app.plan",
+        "operations.app.build",
+        "features.environmentVariables",
+        "features.connectionReferences",
+        "features.customApis",
+        "features.duplicateDetectionRules"
+      ],
       "tests": ["scripts/tests/configuration-create-build-integration.test.js", "scripts/tests/configuration-recovery-cli.test.js"]
     }
   },
   "specFeatures": {
     "ai": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.ai", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.ai", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/app-ai-description-real-bundle.test.js", "scripts/tests/ai-candidates.test.js"]
     },
     "app": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.app", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.app", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/app-navigation-build.test.js", "scripts/tests/app-header-text-real-bundle.test.js"]
     },
     "appShell": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.appShell", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.appShell", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/verify-spec.test.js", "scripts/tests/sdk-build.test.js"]
     },
     "businessProcessFlows": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.businessProcessFlows", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.businessProcessFlows", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/business-process-flows.test.js", "scripts/tests/sdk-build-declared-bpf.test.js"]
     },
     "businessProcessFlows.declared": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.businessProcessFlows.declared", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.businessProcessFlows.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/business-process-flows.test.js", "scripts/tests/sdk-build-declared-bpf.test.js"]
     },
     "businessRules": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.businessRules", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.businessRules", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/business-rules.test.js", "scripts/tests/sdk-teardown.test.js"]
     },
     "businessRules.declared": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.businessRules.declared", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.businessRules.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/business-rules.test.js", "scripts/tests/sdk-teardown.test.js"]
     },
     "charts": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.charts", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.charts", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/download-managed-views-charts.test.js", "scripts/tests/sdk-build.test.js"]
     },
     "charts.declared": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.charts.declared", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.charts.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/chart-reconcile-real-bundle.test.js", "scripts/tests/download-managed-views-charts.test.js"]
     },
     "commandStates": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.commandStates", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.commandStates", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/command-state-publication-build.test.js", "scripts/tests/command-state-wiring.test.js"]
     },
     "commands": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.commands", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.commands", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/pac-fallback-commands.test.js", "scripts/tests/sdk-build.test.js"]
     },
     "commands.managed": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.commands.managed", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.commands.managed", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/command-reconcile-real-bundle.test.js", "engine/tests/request-policy.test.js"]
     },
     "configurationIdentity": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.configurationIdentity", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.configurationIdentity", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/configuration-build-real-bundle.test.js", "scripts/tests/configuration-protected.test.js"]
     },
     "connectionReferences": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.connectionReferences", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.connectionReferences", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/configuration-artifacts.test.js", "scripts/tests/solution-settings.test.js"]
     },
     "createIdentity": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.createIdentity", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.createIdentity", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/create-stable-identities.test.js", "scripts/tests/creates-identity.test.js"]
     },
     "customApis": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.customApis", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.customApis", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/configuration-protected.test.js", "scripts/tests/configuration-build-real-bundle.test.js"]
     },
     "dashboards": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.dashboards", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.dashboards", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/sdk-build-declared-dashboards.test.js", "scripts/tests/sdk-build.test.js"]
     },
     "dashboards.declared": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.dashboards.declared", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.dashboards.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/sdk-build-declared-dashboards.test.js", "scripts/tests/sdk-build.test.js"]
     },
     "design": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.design", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.design", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/app-spec-keys.test.js", "scripts/tests/page-manifest.test.js"]
     },
     "duplicateDetectionRules": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.duplicateDetectionRules", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.duplicateDetectionRules", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/configuration-artifacts.test.js", "scripts/tests/configuration-protected.test.js"]
     },
     "entities": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.entities", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.entities", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/create-stable-identities.test.js", "scripts/tests/provision-entities.test.js"]
     },
     "environmentVariables": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.environmentVariables", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.environmentVariables", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/configuration-artifacts.test.js", "scripts/tests/configuration-protected.test.js"]
     },
     "fieldSecurityProfiles": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.fieldSecurityProfiles", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.fieldSecurityProfiles", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/field-security.test.js", "scripts/tests/schema-feature-contract.test.js"]
     },
     "forms": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.forms", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.forms", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/sdk-build-declared-forms.test.js", "scripts/tests/app-main-forms.test.js"]
     },
     "forms.declared": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.forms.declared", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.forms.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/sdk-build-declared-forms.test.js", "scripts/tests/app-main-forms.test.js"]
     },
     "globalChoices": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.globalChoices", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.globalChoices", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/download-model-app.test.js", "scripts/tests/provision-input.test.js"]
     },
     "languageCode": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.languageCode", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.languageCode", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/verify-spec.test.js", "scripts/tests/build-model-app.test.js"]
     },
     "minimumPluginVersion": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.minimumPluginVersion", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.minimumPluginVersion", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/configuration-artifacts-real-bundle.test.js", "scripts/tests/app-membership-download.test.js"]
     },
     "pages": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.pages", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.pages", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/sdk-build-pages-deploy.test.js", "scripts/tests/promote-intent-pages.test.js"]
     },
     "personas": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.personas", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.personas", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/form-security-roles.test.js", "scripts/tests/sdk-build-declared-bpf.test.js"]
     },
     "relationships": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.relationships", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.relationships", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/entity-provision.test.js", "scripts/tests/provision-input.test.js"]
     },
     "roleGrants": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.roleGrants", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.roleGrants", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/role-grants.test.js", "scripts/tests/app-spec-doc-access.test.js"]
     },
     "sampleData": {
-      "servedBy": ["op:app.plan", "op:app.verify", "op:data.add", "op:data.plan", "script:build-model-app.js"],
-      "profile": ["features.sampleData", "operations.app.plan", "operations.app.verify", "operations.data.add", "operations.data.plan"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "op:data.add", "op:data.plan", "script:build-model-app.js"],
+      "profile": ["features.sampleData", "operations.app.plan", "operations.app.build", "operations.app.verify", "operations.data.add", "operations.data.plan"],
       "tests": ["scripts/tests/entity-provision.test.js", "scripts/tests/sdk-build.test.js", "scripts/tests/sample-data-memory.test.js"]
     },
     "schemaVersion": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.schemaVersion", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.schemaVersion", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/sdk-build-pages-deploy.test.js", "scripts/tests/page-manifest.test.js"]
     },
     "solution": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.solution", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.solution", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/solution-settings-real-bundle.test.js", "scripts/tests/solution-settings-tokens.test.js"]
     },
     "views": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.views", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.views", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/download-managed-views-charts.test.js", "scripts/tests/sdk-build-declared.test.js"]
     },
     "views.declared": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.views.declared", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.views.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/download-managed-views-charts.test.js", "scripts/tests/sdk-build-declared.test.js"]
     },
     "webResources": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.webResources", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.webResources", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/web-resource-declared.test.js", "scripts/tests/sdk-teardown.test.js"]
     },
     "webResources.declared": {
-      "servedBy": ["op:app.plan", "op:app.verify", "script:build-model-app.js"],
-      "profile": ["features.webResources.declared", "operations.app.plan", "operations.app.verify"],
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.webResources.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/web-resource-declared.test.js", "scripts/tests/sdk-teardown.test.js"]
     }
   },
@@ -1310,8 +1326,8 @@
     },
     "app-builder/SKILL.md › What the builder does (in order)": {
       "kind": "journey",
-      "servedBy": ["op:app.plan", "script:build-model-app.js"],
-      "profile": ["operations.app.plan"],
+      "servedBy": ["op:app.plan", "op:app.build", "script:build-model-app.js"],
+      "profile": ["operations.app.plan", "operations.app.build"],
       "tests": ["scripts/tests/build-model-app.test.js"]
     },
     "app-builder/SKILL.md › Notes & limits": {
