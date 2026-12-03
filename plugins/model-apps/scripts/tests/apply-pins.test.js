@@ -48,8 +48,16 @@ test('buildModelApp reads its caller\'s deps, clock and draw in the pinned order
 });
 
 test('the engine decodes a file\'s base64 text as Node\'s Buffer did, for every pinned input', () => {
-  const { decodeBase64 } = require('../../engine/support/base64.js');
-  for (const [name, { input, hex }] of Object.entries(read('base64.json').decode)) {
+  const { decodeBase64, encodeBase64 } = require('../../engine/support/base64.js');
+  const pinned = read('base64.json');
+  for (const [name, { input, hex }] of Object.entries(pinned.decode)) {
     assert.equal(Array.from(decodeBase64(input), (b) => b.toString(16).padStart(2, '0')).join(''), hex, name);
+  }
+  // The translation export's reader is handed the lease's own bytes, and encodes them as Buffer did. (A value that is not bytes — a
+  // string, an array, an ArrayBuffer, which Buffer.from coerced — is refused now; nothing hands one.)
+  assert.equal(encodeBase64(Buffer.from([0, 1, 2, 250, 255])), pinned.encode.buffer.base64);
+  assert.equal(encodeBase64(new Uint8Array([104, 105])), pinned.encode.uint8array.base64);
+  for (const name of ['arraybuffer', 'string-utf8', 'number', 'null']) {
+    assert.throws(() => encodeBase64({ arraybuffer: new Uint8Array([1]).buffer, 'string-utf8': 'h', number: 42, null: null }[name]), { name: 'SupportError' }, name);
   }
 });

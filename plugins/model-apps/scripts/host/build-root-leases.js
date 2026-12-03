@@ -37,6 +37,7 @@ const { joined } = require('../../engine/build/root-settle.js');
 const { createDryOpener } = require('../../engine/build/dry-opener.js');
 const { createViewChartPort } = require('../../engine/build/create-port.js');
 const { createManagedLifecycle } = require('../../engine/build/managed-lifecycle.js');
+const { decodeBase64 } = require('../../engine/support/base64.js');
 const { createConfigurationInput, selectedViewOf, managedSetOf } = require('./build-create-drivers.js');
 const { createTerminalOpener, createPlainFacet, createLeasePublication, createLeaseThemes, createLeaseWorkflow, readerClient, createPageAcquirer, createIsolatedReader } = require('./build-lease-ports.js');
 
@@ -310,7 +311,9 @@ function createRootLeases({ root, client, compat, input, roles, makers, makeBase
       const answer = await exportClient.post(exportUrl, { SolutionName: solutionName });
       const file = answer.body && answer.body.ExportTranslationFile;
       if (!(answer.status >= 200 && answer.status < 300) || typeof file !== 'string') throw new Error(`HTTP ${answer.status}: the translation export answered no ExportTranslationFile`);
-      return Buffer.from(file, 'base64');
+      // Node's lenient decode (both alphabets, characters outside them skipped, the first '=' ends it), as Node's own
+      // base64 decode gave it; the archive is bytes (a Uint8Array), which is all its one reader (engine-build-deps.js verifyReaders) asks of it.
+      return decodeBase64(file);
     });
     // The inline verify's theme state (verify-model-app.js readerFor `appTheme`): one fresh verification state for this post lease, made
     // at its first ask and answered to every later one, over the reads port of the root's own 'provision' run, so the verify's reads meet

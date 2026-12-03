@@ -21,6 +21,7 @@
 
 const { ROOT_OWNED_OPTS, BUILD_ENTRY_CODES } = require('../../engine/build/entry-pair.js');
 const { keepPrimary } = require('./keep-primary.js');
+const { encodeBase64 } = require('../../engine/support/base64.js');
 
 // What the command reads from an ambient construction that an engine Built does not have: the engine's SDKs live in its leases.
 const ENGINE_MADE = Object.freeze({ cleanup() {} });
@@ -41,7 +42,7 @@ const ENGINE_MADE = Object.freeze({ cleanup() {} });
 //                            unverified rather than read through the shared SDK (verify-model-app.js readerFor falls back to it for tests).
 function verifyReaders(lease = {}) {
   const translationExportClient = typeof lease.translationExport === 'function' ? Object.freeze({
-    post: async (_path, body) => ({ status: 200, headers: {}, body: { ExportTranslationFile: Buffer.from(await lease.translationExport(body.SolutionName)).toString('base64') } }),
+    post: async (_path, body) => ({ status: 200, headers: {}, body: { ExportTranslationFile: encodeBase64(await lease.translationExport(body.SolutionName)) } }),
   }) : undefined;
   const isolateOnly = (reader) => (lease.isolatedReader ? reader
     : Object.assign(reader, { dashboardComponents: async () => { throw new Error('the dashboard reader needs an isolated reader'); } }));
