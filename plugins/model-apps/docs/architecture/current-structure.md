@@ -53,7 +53,7 @@ classified.
 | `engine/features/app/` | 5 | 29 | ~9,100 |
 | `engine/features/charts/` | 5 | 3 | ~550 |
 | `engine/features/commands/` | 5 | 7 | ~2,300 |
-| `engine/features/configuration/` | 5 | 11 | ~8,000 |
+| `engine/features/configuration/` | 5 | 11 | ~8,100 |
 | `engine/features/dashboards/` | 5 | 9 | ~3,400 |
 | `engine/features/forms/` | 5 | 8 | ~3,700 |
 | `engine/features/pages/` | 5 | 36 | ~14,600 |
