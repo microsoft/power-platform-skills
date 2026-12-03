@@ -351,3 +351,30 @@ test('inside a set, a refusal anywhere in the composed boundary is kept as the l
   assert.equal(composeWriteGates(workflow).screen({ method: 'POST', url: `${ENV}/api/data/v9.2/workflows` }), owner, 'outside a set the handle is the gate\'s own');
   assert.throws(() => composeWriteGates(refusing).screen({ method: 'POST', url: URL_API }), { code: 'managed-workflow-effect-mismatch' });
 });
+// A rejection reads managed-feature-contract.js's two rejection readers together, at the point it is judged and before either is
+// called, as this path always did: a reader that cannot be read leaves the store's send window as the send left it, and a predicate
+// that replaces the other reader does not change the code read for this answer.
+test('a rejection reads the contract\'s two rejection readers together, before calling either', async () => {
+  const contract = require('../lib/managed-feature-contract.js');
+  const own = Object.getOwnPropertyDescriptors(contract);
+  const restore = () => { for (const k of ['notStartedAnswer', 'dataverseErrorCode']) Object.defineProperty(contract, k, own[k]); };
+  const rejected = () => ({ statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040237', message: 'Duplicate.' } }) });
+  const set = (k, v) => Object.defineProperty(contract, k, { value: v, configurable: true, writable: true, enumerable: true });
+  const unreadable = () => Object.defineProperty(contract, 'dataverseErrorCode', { get() { throw new Error('the code reader cannot be read'); }, configurable: true, enumerable: true });
+  async function rejectWith(install) {
+    const h = harness({ answer: rejected });
+    install();
+    try {
+      const out = await inSet(h, () => swallow(h.client.post(URL_API, JSON.stringify(apiBody()))));
+      const w = diskOf(h.dir).attempts[0].sendWindow;
+      return { error: out.value && out.value.message, window: [w.possible, w.notStarted], facts: out.facts.map((f) => [f.kind, f.notStarted, f.serviceCode]) };
+    } finally {
+      restore();
+    }
+  }
+  const unread = { error: 'the code reader cannot be read', window: [1, 0], facts: [] };
+  assert.deepEqual(await rejectWith(() => { set('notStartedAnswer', () => true); unreadable(); }), unread, 'the predicate is not called');
+  assert.deepEqual(await rejectWith(() => { set('notStartedAnswer', () => false); unreadable(); }), unread, 'read even when the predicate would say no');
+  const replaced = await rejectWith(() => set('notStartedAnswer', (req, res) => { set('dataverseErrorCode', () => 'replaced'); return own.notStartedAnswer.value(req, res); }));
+  assert.deepEqual(replaced.facts, [['customApi', true, '0x80040237'], ['customApiRequestParameter', true, '0x80040237']]);
+});

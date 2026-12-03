@@ -36,6 +36,10 @@
 // `HELD` in place of a method list takes a port that is held whole, as itself, whatever its methods (engine/index.js takes the
 // capability object's members so; a run pins their methods later): a callable function, or an object that is not a list. A revoked
 // Proxy, an array or a primitive is refused like a missing port.
+// `portsOnUse(where, ports, spec)` answers `take(...names)`: an operation takes exactly the ports it uses, by name, before its first
+// effect, each checked and read once (as takePorts) the first time any operation names it and the same thing answered ever after. A host
+// that leaves out a port no operation it runs uses is never refused for it; one that hands a used port wrongly is refused at the first
+// operation that names it, with only that operation's missing ports listed. Names are top-level ports of `spec` (no dotted group).
 
 const PORT_MISSING = 'PORT_MISSING';
 const HELD = Object.freeze({ held: true });
@@ -158,4 +162,23 @@ function requirePorts(where, ports, spec) {
   examine(where, ports, spec, false);
 }
 
-module.exports = { requirePorts, takePorts, PORT_MISSING, HELD };
+/**
+ * Ports taken per operation, each when first named (see the head of this file).
+ * @param {string} where
+ * @param {object} ports
+ * @param {Record<string, string[]|null>} spec
+ * @returns {(...names: string[]) => Readonly<Record<string, Function|object>>}
+ */
+function portsOnUse(where, ports, spec) {
+  const taken = new Map();
+  return (...names) => {
+    const need = {};
+    for (const name of names) if (!taken.has(name)) need[name] = spec[name];
+    if (Object.keys(need).length > 0) for (const [name, port] of Object.entries(takePorts(where, ports, need))) taken.set(name, port);
+    const out = {};
+    for (const name of names) out[name] = taken.get(name);
+    return Object.freeze(out);
+  };
+}
+
+module.exports = { requirePorts, takePorts, portsOnUse, PORT_MISSING, HELD };

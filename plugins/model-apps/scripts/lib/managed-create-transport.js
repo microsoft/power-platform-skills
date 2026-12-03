@@ -4,8 +4,10 @@
 // module loads:
 //   parseUrl, bytesText   as managed-create-batch.js hands them (new URL; a Buffer's UTF-8 text, else undefined)
 //   apiPath               workflow-effect-context.js apiPath, as this module loaded it
-//   notStartedAnswer,     managed-feature-contract.js's, looked up there each time a rejection is read, as this module
-//   dataverseErrorCode    always did (that module loads this one, so it is not loaded here)
+//   notStartedAnswer,     managed-feature-contract.js's, both looked up there each time a rejection is judged, together and
+//   dataverseErrorCode    before the predicate is called, as this module always did (that module loads this one, so it is not
+//                         loaded here): a reader that cannot be read fails the rejection before anything is noted, and the
+//                         code reader is the one read with the predicate, whatever the predicate does to the module's exports
 // One instance answers every caller of this path in a process, as the module's one set of functions did.
 // The exports are written out by name (an ES-module importer finds each one by name), so the shape a caller of this path reads is the one it always was.
 const { apiPath } = require('./workflow-effect-context.js');
@@ -14,17 +16,23 @@ const { MISMATCH, composeWriteGates, inManagedCreateSet, sentProjection, createM
 // (sdk-build-entry.test.js); nothing of it is read here.
 require('./managed-create-batch.js');
 
+// The code reader read beside the predicate of the rejection being judged (notStartedAnswer below), for that rejection's code. The
+// engine reads the code synchronously after the predicate, in the same turn, so no other rejection is judged in between.
+let codeReader = null;
+
 const { createDeferredManagedCreateGate, runWithManagedCreateSet, managedCreateSetFacets, withManagedCreateSetView, answerOf } = createManagedCreateTransport({
   parseUrl: (text) => new URL(text),
   bytesText: (raw) => (Buffer.isBuffer(raw) ? raw.toString('utf8') : undefined),
   apiPath: (url) => apiPath(url),
   notStartedAnswer: (req, res) => {
-    const { notStartedAnswer } = require('./managed-feature-contract.js');
+    const { notStartedAnswer, dataverseErrorCode } = require('./managed-feature-contract.js');
+    codeReader = dataverseErrorCode;
     return notStartedAnswer(req, res);
   },
   dataverseErrorCode: (body) => {
-    const { dataverseErrorCode } = require('./managed-feature-contract.js');
-    return dataverseErrorCode(body);
+    const read = codeReader || require('./managed-feature-contract.js').dataverseErrorCode;
+    codeReader = null;
+    return read(body);
   },
 });
 

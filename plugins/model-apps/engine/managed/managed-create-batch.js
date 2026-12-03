@@ -76,7 +76,7 @@
 // and fixed table names, and an answer is reduced to outcomes, statuses and a safe error code.
 
 const { canonicalJson, normalizeGuid } = require('../contract/declared-reconcile.js');
-const { takePorts } = require('../support/required-ports.js');
+const { portsOnUse } = require('../support/required-ports.js');
 const { UUID, Malformed, multipartBoundary, walk, flatJson, memberNameRepeats } = require('./managed-create-batch-text.js');
 
 // The gate's refusal code (managed-create-transport.js MISMATCH). It is spelled here, not imported, because the gate
@@ -382,9 +382,90 @@ const KEYED_URL = /^([A-Za-z_][A-Za-z0-9_]*)\(([^()]*)\)$/;
 //                    reads as the object it is, as it always did on the command line)
 //   apiPath(url)     the Web API path of a URL after its version segment (engine/context/workflow-effect-gate.js
 //                    createWorkflowEffectKit `apiPath`), or null for one that is not a URL
-// Each is a function, taken once, when the first function made here is first called (engine/support/required-ports.js
-// takePorts): a host that hands one wrongly is refused then, typed PORT_MISSING, before anything is read or answered.
+// Each is a function, taken by the function made here that reads it, when it first reads it (engine/support/required-ports.js
+// portsOnUse): the batch option takes parseUrl only, an answer's identity apiPath and bytesText, a change set's answer bytesText. A
+// host that hands one wrongly is refused then, typed PORT_MISSING, before that member is read.
 const HOST = Object.freeze({ parseUrl: null, bytesText: null, apiPath: null });
+// What a change-set reader made on its own (createChangesetReader) reads: bytesText as above, and answerOf(res, expect), the identity
+// rule of one answer (createManagedCreateBatch's, or the one a host's transport made over its own URL classifier).
+const READER_HOST = Object.freeze({ bytesText: null, answerOf: null });
+
+/**
+ * Read the answer to an admitted change set, per constituent. `admitted` = { apiBase, boundId, constituents:
+ * [{ contentId, role, id }] } (parseCustomApiChangeset's, with the configured base). Answers {
+ *   batchStatus,       the outer status, or null;
+ *   parts,             one { outcome, status, answeredId? } per constituent, in request order: `status` is its own part's
+ *                      status, or null when no part answered it;
+ *   failure?           { contentId, status, code? }: the service reported this one constituent failed and the change set
+ *                      rolled back (the shape captured above); `code` only when it is a platform code such as 0x80040333.
+ *                      A diagnostic, never evidence of what exists.
+ * }
+ * Every constituent is acknowledged only when the whole change set is: outer 200, complete framing, one part for every
+ * Content-ID and none else, and every part acknowledged. A part naming another row is a conflict and stays one; every
+ * other constituent is then unknown, as is every constituent of a failed, partial, malformed or lost answer.
+ * `bytesText` and `answerOf` are the reader's (createManagedCreateBatch, createChangesetReader): one identity rule for a request on
+ * its own and for a constituent.
+ */
+function readChangeset(res, admitted, bytesText, answerOf) {
+  const batchStatus = statusOf(res);
+  const n = admitted.constituents.length;
+  const every = (outcome) => ({ batchStatus, parts: admitted.constituents.map(() => ({ outcome, status: null })) });
+  if (!res || res.error || batchStatus === null) return every('unknown');
+  const text = bytesText(res.body);
+  const raw = text === undefined ? res.body : text;
+  let framed;
+  try {
+    framed = walk(raw, { outer: 'batchresponse', inner: 'changesetresponse', limit: n, ordered: false });
+  } catch (e) {
+    if (e instanceof Malformed) return every('unknown');
+    throw e;
+  }
+  const contentType = oneHeader(res.headers, 'content-type');
+  if (contentType !== undefined && multipartBoundary(contentType) !== framed.boundary) return every('unknown');
+  const byId = new Map(admitted.constituents.map((k, i) => [k.contentId, i]));
+  const seen = new Map();
+  for (const p of framed.parts) {
+    const line = /^HTTP\/1\.1 ([1-5][0-9]{2})(?: [^\r\n]*)?$/.exec(p.start);
+    if (!line || !byId.has(p.contentId) || seen.has(p.contentId)) return every('unknown');
+    p.status = Number(line[1]);
+    seen.set(p.contentId, p);
+  }
+  let failure;
+  if (batchStatus < 200 || batchStatus >= 300) {
+    // The atomic failure the service reports: the outer status repeated by ONE part of the set, with its error envelope.
+    const [p] = framed.parts;
+    if (framed.parts.length === 1 && p.status === batchStatus) {
+      let code;
+      try {
+        const env = JSON.parse(p.bodyLines.join('\n'));
+        if (isPlain(env) && isPlain(env.error) && typeof env.error.code === 'string' && /^0x[0-9A-Fa-f]{8}$/.test(env.error.code)) code = env.error.code.toLowerCase();
+      } catch {
+        code = undefined;
+      }
+      failure = { contentId: p.contentId, status: p.status, ...(code ? { code } : {}) };
+    }
+  }
+  const parts = admitted.constituents.map((k) => {
+    const p = seen.get(k.contentId);
+    return p ? judgePart(p, k, admitted, answerOf) : { outcome: 'unknown', status: null };
+  });
+  const complete = batchStatus === 200 && seen.size === n && parts.every((p) => p.outcome === 'acknowledged');
+  const out = parts.map((p) => (complete || p.outcome === 'conflict' ? p : { ...p, outcome: 'unknown' }));
+  return { batchStatus, parts: out, ...(failure ? { failure } : {}) };
+}
+
+/**
+ * A change-set reader over `host` (READER_HOST above): readChangesetAnswer, reading an answer's bytes and each part's identity
+ * through the host, each taken when first read. A host whose own transport holds the identity rule (on Node, the
+ * transport's URL classifier) hands that rule here, so the batch option never reads a classifier.
+ * @param {{ bytesText: Function, answerOf: Function }} host
+ * @returns {Readonly<{ readChangesetAnswer: Function }>}
+ */
+function createChangesetReader(host) {
+  const take = portsOnUse('createChangesetReader', host, READER_HOST);
+  const readChangesetAnswer = (res, admitted) => readChangeset(res, admitted, (raw) => take('bytesText').bytesText(raw), (r, e) => take('answerOf').answerOf(r, e));
+  return Object.freeze({ readChangesetAnswer });
+}
 
 /**
  * The functions of a protected create set's change set that read through a host: the batch option (batchConfig), the
@@ -394,8 +475,7 @@ const HOST = Object.freeze({ parseUrl: null, bytesText: null, apiPath: null });
  * @returns {Readonly<{ batchConfig: Function, answerOf: Function, readChangesetAnswer: Function }>}
  */
 function createManagedCreateBatch(host) {
-  let taken = null;
-  const ports = () => taken || (taken = takePorts('createManagedCreateBatch', host, HOST));
+  const take = portsOnUse('createManagedCreateBatch', host, HOST);
 
   /**
    * The batch option of a create set: { apiBase, solution }. `apiBase` is the SDK's configured API root — the origin and
@@ -405,13 +485,14 @@ function createManagedCreateBatch(host) {
    */
   function batchConfig(cfg) {
     if (!isPlain(cfg)) throw new TypeError('the batch option of a create set is { apiBase, solution }');
-    const { parseUrl } = ports();
+    const { parseUrl } = take('parseUrl');
     let u;
     try {
       u = parseUrl(String(cfg.apiBase));
     } catch {
       throw new TypeError('the batch option names no API base URL');
     }
+    if (u === null || typeof u !== 'object') throw new TypeError('the batch option names no API base URL');
     if (u.protocol !== 'https:' || u.username || u.password || u.search || u.hash || !/^\/api\/data\/v\d+\.\d+$/.test(u.pathname) || cfg.apiBase !== `${u.origin}${u.pathname}`) {
       throw new TypeError('the batch option\'s API base is https://<host>/api/data/v<major>.<minor>, with nothing else');
     }
@@ -434,7 +515,7 @@ function createManagedCreateBatch(host) {
       if (values.length > 1) ambiguous = true;
       for (const raw of values) {
         if (raw.includes(',')) { ambiguous = true; continue; }
-        const m = KEYED_URL.exec(ports().apiPath(raw) || '');
+        const m = KEYED_URL.exec(take('apiPath').apiPath(raw) || '');
         out.push(m ? { table: m[1].toLowerCase(), inner: m[2] } : { table: null, inner: null });
       }
     }
@@ -443,7 +524,7 @@ function createManagedCreateBatch(host) {
 
   function bodyOf(raw) {
     if (raw === undefined || raw === null) return { empty: true };
-    const bytes = ports().bytesText(raw);
+    const bytes = take('bytesText').bytesText(raw);
     if (typeof raw === 'object' && bytes === undefined) return { empty: false, json: raw, text: null };
     const text = bytes !== undefined ? bytes : String(raw);
     if (!text.trim()) return { empty: true };
@@ -525,69 +606,8 @@ function createManagedCreateBatch(host) {
     return { outcome: 'acknowledged', status, ...extra };
   }
 
-  /**
-   * Read the answer to an admitted change set, per constituent. `admitted` = { apiBase, boundId, constituents:
-   * [{ contentId, role, id }] } (parseCustomApiChangeset's, with the configured base). Answers {
-   *   batchStatus,       the outer status, or null;
-   *   parts,             one { outcome, status, answeredId? } per constituent, in request order: `status` is its own part's
-   *                      status, or null when no part answered it;
-   *   failure?           { contentId, status, code? }: the service reported this one constituent failed and the change set
-   *                      rolled back (the shape captured above); `code` only when it is a platform code such as 0x80040333.
-   *                      A diagnostic, never evidence of what exists.
-   * }
-   * Every constituent is acknowledged only when the whole change set is: outer 200, complete framing, one part for every
-   * Content-ID and none else, and every part acknowledged. A part naming another row is a conflict and stays one; every
-   * other constituent is then unknown, as is every constituent of a failed, partial, malformed or lost answer.
-   */
-  function readChangesetAnswer(res, admitted) {
-    // The answer's identity is read by answerOf, made here beside it: one identity rule for a request on its own and for a
-    // constituent.
-    const batchStatus = statusOf(res);
-    const n = admitted.constituents.length;
-    const every = (outcome) => ({ batchStatus, parts: admitted.constituents.map(() => ({ outcome, status: null })) });
-    if (!res || res.error || batchStatus === null) return every('unknown');
-    const text = ports().bytesText(res.body);
-    const raw = text === undefined ? res.body : text;
-    let framed;
-    try {
-      framed = walk(raw, { outer: 'batchresponse', inner: 'changesetresponse', limit: n, ordered: false });
-    } catch (e) {
-      if (e instanceof Malformed) return every('unknown');
-      throw e;
-    }
-    const contentType = oneHeader(res.headers, 'content-type');
-    if (contentType !== undefined && multipartBoundary(contentType) !== framed.boundary) return every('unknown');
-    const byId = new Map(admitted.constituents.map((k, i) => [k.contentId, i]));
-    const seen = new Map();
-    for (const p of framed.parts) {
-      const line = /^HTTP\/1\.1 ([1-5][0-9]{2})(?: [^\r\n]*)?$/.exec(p.start);
-      if (!line || !byId.has(p.contentId) || seen.has(p.contentId)) return every('unknown');
-      p.status = Number(line[1]);
-      seen.set(p.contentId, p);
-    }
-    let failure;
-    if (batchStatus < 200 || batchStatus >= 300) {
-      // The atomic failure the service reports: the outer status repeated by ONE part of the set, with its error envelope.
-      const [p] = framed.parts;
-      if (framed.parts.length === 1 && p.status === batchStatus) {
-        let code;
-        try {
-          const env = JSON.parse(p.bodyLines.join('\n'));
-          if (isPlain(env) && isPlain(env.error) && typeof env.error.code === 'string' && /^0x[0-9A-Fa-f]{8}$/.test(env.error.code)) code = env.error.code.toLowerCase();
-        } catch {
-          code = undefined;
-        }
-        failure = { contentId: p.contentId, status: p.status, ...(code ? { code } : {}) };
-      }
-    }
-    const parts = admitted.constituents.map((k) => {
-      const p = seen.get(k.contentId);
-      return p ? judgePart(p, k, admitted, answerOf) : { outcome: 'unknown', status: null };
-    });
-    const complete = batchStatus === 200 && seen.size === n && parts.every((p) => p.outcome === 'acknowledged');
-    const out = parts.map((p) => (complete || p.outcome === 'conflict' ? p : { ...p, outcome: 'unknown' }));
-    return { batchStatus, parts: out, ...(failure ? { failure } : {}) };
-  }
+  // The answer to an admitted change set (readChangeset above), read with this host's bytes and this kit's identity rule.
+  const readChangesetAnswer = (res, admitted) => readChangeset(res, admitted, (raw) => take('bytesText').bytesText(raw), answerOf);
   return Object.freeze({ batchConfig, answerOf, readChangesetAnswer });
 }
 
@@ -597,4 +617,5 @@ module.exports = {
   parseCustomApiChangeset,
   constituentFault,
   createManagedCreateBatch,
+  createChangesetReader,
 };

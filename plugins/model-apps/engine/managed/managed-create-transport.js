@@ -35,7 +35,7 @@
 // it as the typed local failure it is — never as a network error to retry, and never as a saved result.
 
 const { sha256Hex } = require('../support/sha256.js');
-const { takePorts } = require('../support/required-ports.js');
+const { portsOnUse } = require('../support/required-ports.js');
 const { Lifetime, gateFacet, missingScope, liveAfterMark, liveAtLeave, NO_AMBIENT_SLOT } = require('../context/run-scope-gates.js');
 const { MISMATCH, CREATE_SET_FACET, openCreateSet, closeCreateSet, createSetFacets, createSetView } = require('./managed-create-set-scope.js');
 const { canonicalJson, normalizeGuid } = require('../contract/declared-reconcile.js');
@@ -171,8 +171,11 @@ function composeWriteGates(...gates) {
 //                                  notStartedAnswer)
 //   dataverseErrorCode(body)       the service's error code in an answer's body, or null (managed-feature-contract.js
 //                                  dataverseErrorCode)
-// Each is a function, taken once, when the first function made here is first called (engine/support/required-ports.js
-// takePorts): a host that hands one wrongly is refused then, typed PORT_MISSING, before anything is read or sent.
+// Each is a function, taken by the operation that uses it, before that operation's first effect (engine/support/required-ports.js
+// portsOnUse), and refused then, typed PORT_MISSING, when the host hands it wrongly: a POST's screen takes apiPath before it is
+// judged; a row request's and a $batch's screen take apiPath and bytesText (what their answer is read with) before the handle is
+// made, so before its seal and its send; a rejection takes notStartedAnswer and dataverseErrorCode together, at the point it is
+// judged and before either is called; the batch option takes parseUrl when the set is opened. A completion effect takes nothing.
 const HOST = Object.freeze({ parseUrl: null, bytesText: null, apiPath: null, notStartedAnswer: null, dataverseErrorCode: null });
 
 /**
@@ -181,13 +184,12 @@ const HOST = Object.freeze({ parseUrl: null, bytesText: null, apiPath: null, not
  * @param {{ parseUrl: Function, bytesText: Function, apiPath: Function, notStartedAnswer: Function, dataverseErrorCode: Function }} host
  */
 function createManagedCreateTransport(host) {
-  let taken = null;
-  const ports = () => taken || (taken = takePorts('createManagedCreateTransport', host, HOST));
-  // The batch rules read the same three members, through this host, when they are first used.
+  const take = portsOnUse('createManagedCreateTransport', host, HOST);
+  // The batch rules read the same three members, through this host, each when it is first used.
   const { batchConfig, answerOf, readChangesetAnswer } = createManagedCreateBatch({
-    parseUrl: (text) => ports().parseUrl(text),
-    bytesText: (raw) => ports().bytesText(raw),
-    apiPath: (url) => ports().apiPath(url),
+    parseUrl: (text) => take('parseUrl').parseUrl(text),
+    bytesText: (raw) => take('bytesText').bytesText(raw),
+    apiPath: (url) => take('apiPath').apiPath(url),
   });
 
 
@@ -231,6 +233,7 @@ function createManagedCreateTransport(host) {
   }
 
   function rowHandle(scope, store, entry, c, rows, req) {
+    take('apiPath', 'bytesText');
     for (const r of rows) scope.sent.add(`row\u0000${c.token}\u0000${r.id}`);
     const expectId = c.expectId === undefined ? rows[0].id : c.expectId === null ? null : normalizeGuid(c.expectId);
     const expect = { id: expectId, table: c.expectTable, key: c.expectKey, children: rows.filter((r) => r.answer).map((r) => ({ id: r.id, ...r.answer })) };
@@ -270,7 +273,7 @@ function createManagedCreateTransport(host) {
   // loads the store.
   function refusedUnstarted(store, entry, token, rows, req, res) {
     if (!req || req.method !== 'POST' || !rows.every((r) => r.mode === 'create') || typeof store.noteRowsNotStarted !== 'function') return null;
-    const { notStartedAnswer, dataverseErrorCode } = ports();
+    const { notStartedAnswer, dataverseErrorCode } = take('notStartedAnswer', 'dataverseErrorCode');
     if (!notStartedAnswer(req, res)) return null;
     try {
       store.noteRowsNotStarted({ token, epoch: entry.epoch, rows: rows.map(({ kind, key, id, sentSha256 }) => ({ kind, key, id, sentSha256 })) });
@@ -323,6 +326,7 @@ function createManagedCreateTransport(host) {
    * its Content-ID (readChangesetAnswer); every constituent is acknowledged only when the whole change set is.
    */
   function batchHandle(scope, store, req) {
+    take('apiPath', 'bytesText');
     // The set's attempts bound how many parts can belong to it: a request is never read past what it could account for.
     const snap = store.snapshot();
     const prepared = (snap && snap.envelope ? snap.envelope.attempts : [])
@@ -395,7 +399,7 @@ function createManagedCreateTransport(host) {
           if (!store) throw mismatch(`a ${m} was not sent: the managed create gate is not bound to the invocation's binding store`);
           if (scope.store && scope.store !== store) throw mismatch(`a ${m} was not sent: the create set belongs to another binding store than the gate's`);
           if (m === 'DELETE') throw mismatch(`a DELETE was not sent: a protected ${scope.label} never removes a row`, scope.deleteCode);
-          if (m === 'POST' && ports().apiPath(url) === '$batch') {
+          if (m === 'POST' && take('apiPath').apiPath(url) === '$batch') {
             if (!scope.batch) throw mismatch(`a $batch was not sent: a protected ${scope.label} sends each change on its own`);
             return batchHandle(scope, store, { url, body, headers });
           }
