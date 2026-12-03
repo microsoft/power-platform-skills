@@ -54,18 +54,7 @@ function azTimeoutAdvice(command, ms = azTimeoutMs()) {
   return `${ranOut} Azure CLI can take that long to start on a busy machine — retry, or allow it longer with `
     + `${AZ_TIMEOUT_ENV}=${longer}.`;
 }
-const { commandArg, authorizeFlag } = require('../../engine/contract/cli-failure.js');
-
-// commandArg's spelling of `value`, or — when it has none — `placeholder` (`<file>`), with the sentence a message adds to name the value as data, never as part of
-// a command.
-function commandArgOrPlaceholder(value, placeholder) {
-  const arg = commandArg(value);
-  if (arg !== null) return { arg, note: '' };
-  return {
-    arg: placeholder,
-    note: `${placeholder} is ${JSON.stringify(String(value))}; it is not written into the command because no way of writing it reaches the command unchanged in both PowerShell and a POSIX shell.`,
-  };
-}
+const { commandArg, commandArgOrPlaceholder, authorizeFlag } = require('../../engine/contract/cli-failure.js');
 
 module.exports = { AZ_TIMEOUT_ENV, DEFAULT_AZ_TIMEOUT_MS, MIN_AZ_TIMEOUT_MS, MAX_AZ_TIMEOUT_MS, azTimeoutMs, cliFailureKind, azTimeoutAdvice, commandArg,
   commandArgOrPlaceholder, authorizeFlag };
