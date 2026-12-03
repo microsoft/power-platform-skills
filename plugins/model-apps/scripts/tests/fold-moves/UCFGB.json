@@ -20,6 +20,10 @@
     "scripts/lib/configuration-protected.js": [
       "scripts/lib/configuration-protected-rules.js",
       "scripts/lib/configuration-protected.js"
+    ],
+    "scripts/lib/declared-configuration-io.js": [
+      "scripts/lib/declared-configuration-io-rules.js",
+      "scripts/lib/declared-configuration-io.js"
     ]
   }
 }
