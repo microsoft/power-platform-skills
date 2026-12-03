@@ -10,7 +10,6 @@
     "scripts/lib/managed-bindings.js",
     "scripts/lib/page-ownership-records.js",
     "scripts/lib/process-owner.js",
-    "scripts/lib/publication-pin-screen.js",
     "scripts/lib/safe-fs.js",
     "scripts/lib/temp-workspace.js",
     "scripts/lib/verify-spec.js",

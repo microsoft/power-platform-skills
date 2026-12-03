@@ -20,6 +20,7 @@
       "engine/features/process-flows/bpf-settlement.js": 1159,
       "engine/features/process-flows/rule-settlement.js": 1086,
       "engine/features/tables/entity-provision.js": 3442,
+      "engine/gates/publication-barrier.js": 1002,
       "engine/managed/app-components.js": 865,
       "engine/managed/form-caption-sharing.js": 606,
       "engine/managed/managed-bindings.js": 2973,
@@ -42,7 +43,6 @@
       "scripts/lib/dataverse-auth.js": 911,
       "scripts/lib/managed-create-context.js": 676,
       "scripts/lib/managed-create-transport.js": 621,
-      "scripts/lib/publication-barrier.js": 886,
       "scripts/lib/temp-workspace.js": 968,
       "scripts/lib/verify-spec.js": 4247,
       "scripts/verify-model-app.js": 908
