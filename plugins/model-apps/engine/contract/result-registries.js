@@ -9,7 +9,7 @@
 
 // The kinds of check a verification reports (scripts/lib/verify-spec.js and the checkers it delegates to: chart-verify.js,
 // schema-feature-contract.js, date-behavior.js, field-security.js, status-reasons-keys.js), plus one `managed-<family>` per family of
-// managed binding (scripts/lib/managed-bindings.js FAMILIES): verify-spec.js reports a bound group by its family.
+// managed binding (engine/managed/managed-bindings.js FAMILIES): verify-spec.js reports a bound group by its family.
 const MANAGED_FAMILIES = Object.freeze(['form', 'dashboard', 'rule', 'bpf', 'view', 'chart', 'environmentVariable', 'connectionReference', 'customApi', 'duplicateRule']);
 const VERIFY_CHECK_KINDS = Object.freeze([
   'ai-feature', 'ai-summary', 'alternate-key', 'app-ai-description', 'app-main-forms', 'app-role', 'app-table-component', 'app-theme',

@@ -1,10 +1,13 @@
 'use strict';
 // The ownership binding groups a build opens, and whether protected configuration is in play.
-// Moved from lib/sdk-build.js unchanged, but for the store it opens: the managed binding store of record is the host's — the writer's
-// `stores.managedBindings` port (engine/ports/writer.js: open(args), discover(args), the store's one opener and its read-only discovery;
-// on Node lib/managed-bindings.js openManagedContext and discoverManagedStore) — and whether a target can keep one is read through the
-// host's `url` port. Both are taken once, by createBindingGroupOpeners: a host that hands an incomplete set is refused (PORT_MISSING)
-// before any opener runs. lib/build-writer/binding-groups.js is the Node binding.
+// Moved from lib/sdk-build.js unchanged, but for the store it opens: the managed binding store of record is the engine's rules
+// (engine/managed/managed-bindings.js createManagedBindings: its one opener, openManagedContext, and its read-only discovery,
+// discoverManagedStore) over the host's file store — the writer's `stores.managedBindings` port (engine/ports/managed-bindings-store.js;
+// on Node scripts/host/node/managed-bindings-store.js) — and whether a target can keep one is read through the host's `url` port.
+// Both are taken once: the parser and the store itself by createBindingGroupOpeners, which refuses a host that hands neither
+// (PORT_MISSING) before any opener runs; the store's members (each read once) and the rules over them at the first opener that reads the
+// store, which refuses a store that lacks a member (PORT_MISSING) before it reads anything, outside its own failure handling. Asking only
+// whether a store would be opened (opensStore) loads, reads and makes nothing, so a store a build never opens is never asked for its members. lib/build-writer/binding-groups.js is the Node binding.
 
 const { RETRY } = require('../../transport/retry-policy.js');
 const { ROW_FAMILIES } = require('../../managed/binding-facts.js');
@@ -13,6 +16,7 @@ const { ROW_FAMILIES } = require('../../managed/binding-facts.js');
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { BuildHalt } = require('./common.js');
 const { takePorts } = require('../../support/required-ports.js');
+const { MANAGED_BINDINGS_STORE_METHODS, takePortsWithStore, takeStoreMembers } = require('../../ports/managed-bindings-store.js');
 
 // The workspace the store is kept in: the one the caller names (the lease port answers a named workspace unchanged:
 // lib/app-operation-lease.js applyWorkspaceOf), else the lease port's answer (`ports`, engine/ports/writer.js) for the app folder. The
@@ -27,16 +31,18 @@ function storeWorkspaceOf({ workspaceDir, ports }, where) {
 }
 
 /**
- * The openers over the host's binding store and URL parser.
- * @param {{ stores: { managedBindings: { open(args: object): object, discover(args: object): object } }, url: { parse(text: string): object|null } }} host
+ * The openers over the host's binding file store and URL parser.
+ * @param {{ stores: { managedBindings: object }, url: { parse(text: string): object|null } }} host  managedBindings: the file store
+ *   (engine/ports/managed-bindings-store.js)
  * @returns {{ openBuildBindingGroups: Function, opensStore: Function, protectedConfigurationInPlay: Function }}
  */
 function createBindingGroupOpeners(host) {
-  const taken = takePorts('createBindingGroupOpeners', host, { 'stores.managedBindings': ['open', 'discover'], url: ['parse'] });
-  const { open: openManagedContext, discover: discoverManagedStore } = taken.stores.managedBindings;
+  const taken = takePortsWithStore('createBindingGroupOpeners', host, { 'stores.managedBindings': MANAGED_BINDINGS_STORE_METHODS, url: ['parse'] });
   const { parse } = taken.url;
+  let rules = null;
+  const rulesOf = () => (rules = rules || require('../../managed/managed-bindings.js').createManagedBindings(takeStoreMembers('createBindingGroupOpeners', taken.stores.managedBindings)));
 
-  // A target a store can be kept for: an https origin with no credentials in it (as lib/managed-bindings.js isStoreEnvironment reads it
+  // A target a store can be kept for: an https origin with no credentials in it (as engine/managed/managed-bindings.js isStoreEnvironment reads it
   // with the WHATWG URL; the url port is that parse, null where it fails).
   function isStoreEnvironment(environment) {
     try {
@@ -60,7 +66,7 @@ function createBindingGroupOpeners(host) {
     return storeSolution(spec, apply, env) !== null;
   }
 
-  // The managed binding store of one apply (lib/managed-bindings.js), through its one opener, openManagedContext. The CLI calls this once
+  // The managed binding store of one apply (engine/managed/managed-bindings.js), through its one opener, openManagedContext. The CLI calls this once
   // per invocation and hands the handle to every attempt as `opts.bindingGroups`; a direct runSdkBuild that was handed none calls it
   // itself. Opening is the read-only discovery: a workspace with no store file stays inert — nothing is created, nothing is installed
   // on the barrier and no request changes — while an existing one installs its debt on `barrier` (a pending attempt's hold; a block for
@@ -72,6 +78,7 @@ function createBindingGroupOpeners(host) {
     const sol = storeSolution(spec, apply, env);
     if (!sol) return null;
     const storeWorkspace = storeWorkspaceOf({ workspaceDir, ports }, 'openBuildBindingGroups');
+    const { openManagedContext } = rulesOf();
     try {
       return openManagedContext({ workspaceDir: storeWorkspace(appDir), environment: env, appUniqueName: appUniqueName(spec), solutionUniqueName: sol.uniqueName, barrier: barrier || null });
     } catch (err) {
@@ -94,6 +101,7 @@ function createBindingGroupOpeners(host) {
     const sol = spec.solution;
     if (!spec.app || !sol || !sol.uniqueName || !isStoreEnvironment(env)) return false;
     const storeWorkspace = storeWorkspaceOf({ workspaceDir, ports }, 'protectedConfigurationInPlay');
+    const { discoverManagedStore } = rulesOf();
     try {
       const found = discoverManagedStore({ workspaceDir: storeWorkspace(appDir), environment: env, appUniqueName: appUniqueName(spec), solutionUniqueName: sol.uniqueName });
       return !found.absent && found.loaded.units().some((u) => ROW_FAMILIES.includes(u.family));

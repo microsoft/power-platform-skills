@@ -1,5 +1,5 @@
 'use strict';
-// The build's table publishes over a managed binding store (lib/managed-bindings.js): every publish of a table a committed
+// The build's table publishes over a managed binding store (engine/managed/managed-bindings.js): every publish of a table a committed
 // managed group publishes in goes through the managed coverage protocol (managed-feature-contract.js publishManagedScope),
 // whoever in the build asked for it — a declared view's or chart's own debt, a reconciled form or view of the same table, the
 // default-view enrichment, the publish phase, or the tables published before the app.

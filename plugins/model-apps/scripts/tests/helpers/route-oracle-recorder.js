@@ -495,15 +495,50 @@ function installBoundary({ emit, pluginFile, fold, Module, acknowledged = () => 
 // The engine route's receipt notes, in a parity child only (runEntry `nodeBridge`). That route notes its dashboard create's
 // dispatch and answer on the build's latched binding store itself (engine/build/managed-lifecycle.js dashboardApply, through
 // engine/gates/dispatch-facets.js receiptMark and delivered), never through the attempt send observer today's route records
-// (installBoundary wrapObserver). So each store handle lib/managed-bindings.js opens is observed in place — the build compares
+// (installBoundary wrapObserver). So each store handle the store's rules open is observed in place (observeStoreOpeners) — the build compares
 // the handle by identity — with every call forwarded with its receiver and arguments (the key included), and its return or
 // throw kept as it was. A note is told (`store-note`) only once it returned; nothing is noted for the store or in its place.
 // An interrupt declared after a create's acknowledge (inputs.cancel.after) is armed by its send (`arm`, from the port) and is
 // delivered once, when the store has durably acknowledged the very receipt that send dispatched: the same root, attempt
 // token, send epoch, dispatch token and body. A 2xx, another receipt's note or a note that threw is not that acknowledge.
+// Each store handle the managed binding store's rules open (engine/managed/managed-bindings.js createManagedBindings: every set of
+// rules made over a file store — the library binding's, lib/managed-bindings.js, and the one each build's binding-group openers make,
+// engine/build/writer/binding-groups.js), handed to `observe` in place. The factory is wrapped when its module loads, before any
+// importer destructures it, and each set of rules it makes has its two openers wrapped before it is returned: openManagedBindings's
+// handle, and openManagedContext's `store`. The rules' own call of openManagedBindings from openManagedContext is not wrapped (it is
+// the same handle), and every call is forwarded with its receiver and arguments, its return or throw kept as it was.
+function observeStoreOpeners({ pluginFile, fold, Module, observe, name }) {
+  const file = fold(pluginFile('engine/managed/managed-bindings.js'));
+  const load = Module._load;
+  let done = false;
+  const wrapped = {
+    [name](request, parent, isMain) {
+      const exported = load.apply(this, arguments);
+      if (done || !exported || typeof exported.createManagedBindings !== 'function') return exported;
+      let resolved;
+      try { resolved = fold(Module._resolveFilename(request, parent, isMain)); } catch { return exported; }
+      if (resolved !== file) return exported;
+      done = true;
+      const make = exported.createManagedBindings;
+      exported.createManagedBindings = function createObserved(...args) {
+        const rules = Reflect.apply(make, this, args);
+        const opened = rules.openManagedBindings;
+        rules.openManagedBindings = function openObserved(...a) { return observe(Reflect.apply(opened, this, a)); };
+        const context = rules.openManagedContext;
+        rules.openManagedContext = function contextObserved(...a) {
+          const out = Reflect.apply(context, this, a);
+          if (out && typeof out === 'object') observe(out.store);
+          return out;
+        };
+        return rules;
+      };
+      return exported;
+    },
+  };
+  Module._load = wrapped[name];
+}
 const STORE_NOTES = ['noteAttemptDispatch', 'noteAttemptNotStarted', 'noteDashboardCreateDraft', 'noteDashboardCreateDispatch', 'noteDashboardCreateAnswer'];
 function installStoreNotes({ emit, pluginFile, fold, Module, acknowledged }) {
-  const file = fold(pluginFile('scripts/lib/managed-bindings.js'));
   const seen = new WeakSet();
   const receipts = new Map();
   let target = null;
@@ -544,27 +579,7 @@ function installStoreNotes({ emit, pluginFile, fold, Module, acknowledged }) {
     }
     return store;
   };
-  const load = Module._load;
-  let done = false;
-  Module._load = function loadObservingStore(request, parent, isMain) {
-    const exported = load.apply(this, arguments);
-    if (done || !exported || typeof exported.openManagedBindings !== 'function') return exported;
-    let resolved;
-    try { resolved = fold(Module._resolveFilename(request, parent, isMain)); } catch { return exported; }
-    if (resolved !== file) return exported;
-    done = true;
-    const opened = exported.openManagedBindings;
-    exported.openManagedBindings = function openObserved(...args) { return observe(Reflect.apply(opened, this, args)); };
-    const context = exported.openManagedContext;
-    if (typeof context === 'function') {
-      exported.openManagedContext = function contextObserved(...args) {
-        const out = Reflect.apply(context, this, args);
-        if (out && typeof out === 'object') observe(out.store);
-        return out;
-      };
-    }
-    return exported;
-  };
+  observeStoreOpeners({ pluginFile, fold, Module, observe, name: 'loadObservingStore' });
   return {
     // The armed send's body names the receipt it is: the one whose dispatch was noted for exactly this body (a receipt's
     // bodySha256 is the SHA-256 of the body as canonical JSON, engine/gates/receipt-evidence.js), at the root it names.
@@ -586,12 +601,11 @@ function installStoreNotes({ emit, pluginFile, fold, Module, acknowledged }) {
 // draft on the attempt's store directly (lib/dashboard-reconcile.js createReceipted: `store.noteDashboardCreateDraft(token, …)`), before
 // it pins the create and long before the observer's receipt opens; the engine records the same draft through its receipt's prepare
 // (engine/build/managed-lifecycle.js), which the parity child's store notes tell in the stream (installStoreNotes). So each store
-// handle lib/managed-bindings.js opens is observed in place, and a draft note that RETURNED is told to the sidecar with the number of
+// handle the store's rules open is observed in place (observeStoreOpeners), and a draft note that RETURNED is told to the sidecar with the number of
 // stream lines written by then, e.g.
 //   {"ev":"draft-note","at":264,"token":"dec0de00-…","epoch":1,"root":"f0574737-…","draftSha256":"c479…","bodySha256":"2dff…"}
 // so the comparison can place it where its durable install ended. Nothing reaches the stream, and a note that threw is not told.
 function installDraftEvidence({ evidence, written, pluginFile, fold, Module }) {
-  const file = fold(pluginFile('scripts/lib/managed-bindings.js'));
   const seen = new WeakSet();
   const observe = (store) => {
     if (!store || typeof store !== 'object' || seen.has(store) || typeof store.noteDashboardCreateDraft !== 'function') return store;
@@ -605,27 +619,7 @@ function installDraftEvidence({ evidence, written, pluginFile, fold, Module }) {
     };
     return store;
   };
-  const load = Module._load;
-  let done = false;
-  Module._load = function loadObservingDraft(request, parent, isMain) {
-    const exported = load.apply(this, arguments);
-    if (done || !exported || typeof exported.openManagedBindings !== 'function') return exported;
-    let resolved;
-    try { resolved = fold(Module._resolveFilename(request, parent, isMain)); } catch { return exported; }
-    if (resolved !== file) return exported;
-    done = true;
-    const opened = exported.openManagedBindings;
-    exported.openManagedBindings = function openObserved(...args) { return observe(Reflect.apply(opened, this, args)); };
-    const context = exported.openManagedContext;
-    if (typeof context === 'function') {
-      exported.openManagedContext = function contextObserved(...args) {
-        const out = Reflect.apply(context, this, args);
-        if (out && typeof out === 'object') observe(out.store);
-        return out;
-      };
-    }
-    return exported;
-  };
+  observeStoreOpeners({ pluginFile, fold, Module, observe, name: 'loadObservingDraft' });
 }
 
 // A witness names WHICH producer made a send, rather than which wire it made: a compiler, a classifier or a constant can shape a

@@ -131,6 +131,11 @@
       "http",
       "https"
     ],
+    "scripts/host/node/managed-bindings-store.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
     "scripts/host/node/page-tree-swap.js": [
       "crypto",
       "fs",
@@ -272,11 +277,6 @@
       "fs",
       "path",
       "util"
-    ],
-    "scripts/lib/managed-bindings.js": [
-      "crypto",
-      "fs",
-      "path"
     ],
     "scripts/lib/managed-create-context.js": [
       "crypto"
@@ -723,6 +723,15 @@
       "vm",
       "zlib"
     ],
+    "scripts/host/data-fix-run.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
     "scripts/host/download-read.js": [
       "fs",
       "vm",
@@ -785,6 +794,10 @@
       "http",
       "https"
     ],
+    "scripts/host/node/managed-bindings-store.js": [
+      "fs",
+      "os"
+    ],
     "scripts/host/node/page-tree-swap.js": [
       "fs"
     ],
@@ -797,6 +810,10 @@
       "os"
     ],
     "scripts/host/node/ports/locks.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/node/ports/managedBindings.js": [
       "fs",
       "os"
     ],
@@ -882,6 +899,9 @@
       "zlib"
     ],
     "scripts/host/read-operation.js": [
+      "fs"
+    ],
+    "scripts/host/sample-data-run.js": [
       "fs"
     ],
     "scripts/host/solution-settings-node.js": [
@@ -1753,9 +1773,6 @@
     ],
     "scripts/lib/maker-sdk.js": [
       "process.true"
-    ],
-    "scripts/lib/managed-bindings.js": [
-      "node:fs"
     ],
     "scripts/lib/managed-fragments.js": [
       "node:fs"

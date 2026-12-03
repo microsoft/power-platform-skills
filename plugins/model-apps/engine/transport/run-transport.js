@@ -119,7 +119,7 @@ function snapshotSend(req) {
 const GATE_HOOKS = Object.freeze(['admitScope', 'sendOnce', 'workflowEffectGate', 'noteIssued', 'judgeAnswer', 'judgeFailure', 'judgeUrls']);
 const THEME_HOOKS = Object.freeze(['judgeAnswer', 'judgeFailure', 'judgeUrls']);
 // A workflow effect store that holds none: a read session declares no workflow effect, so the gate's universal screen judges
-// every request against no effect (a store's `snapshot()` envelope, lib/managed-bindings.js).
+// every request against no effect (a store's `snapshot()` envelope, engine/managed/managed-bindings.js).
 const NO_EFFECTS = Object.freeze({ snapshot: () => ({ envelope: { workflowEffects: [], attempts: [] } }) });
 // A gated read session's write settings: own, frozen values, never defaults destructured from an empty object (whose missing
 // keys are looked up on Object.prototype, where a planted getter would stop a read session opening, as it never did).

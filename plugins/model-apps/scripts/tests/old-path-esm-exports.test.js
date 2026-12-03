@@ -54,6 +54,12 @@ const RELEASED = {
   'scripts/lib/app-theme-reads.js': ['HEADER_SETTING', 'IDENTITY_UNPROVEN', 'KEY_ATTRIBUTES', 'MAX_PAGES', 'READ_INCOMPLETE', 'THEME_BASES', 'THEME_SETTING', 'ambientThemeReads',
     'ambientThemeRunFor', 'assertThemeIdentityConstraint', 'assertThemeReadGuard', 'guardAppThemeReads', 'isReadIncomplete', 'isThemeReadGuarded', 'markThemeReadGuarded',
     'readThemeSettingIdentity', 'themeReadFacets', 'themeReadView', 'themeRunsOver', 'withThemeReadScope'],
+  'scripts/lib/managed-bindings.js': ['CODES', 'COMPLETION_BASE_BYTES', 'COMPLETION_MAX_BYTES', 'DECLARATION_MAX_BYTES', 'FAMILIES', 'INCARNATIONS_KEPT', 'MAX_BYTES', 'PREFIX',
+    'PREPARE_RESERVE_BYTES', 'REQUEST_SHAPES', 'RETIRED_GROUPS_KEPT', 'ROOT_KIND', 'ROW_FAMILIES', 'ROW_PROOF_SCHEMA', 'ROW_TABLE', 'SCHEMA_VERSION_ROWS', 'attemptProvenUnsent',
+    'blockedPublication', 'checkCompletionBytes', 'checkDeclaration', 'classifyPersisted', 'dashboardCreateAcknowledged', 'dashboardCreateResumable', 'discoverManagedStore',
+    'isStoreEnvironment', 'managedManifestView', 'openManagedBindings', 'openManagedContext', 'parseEnvelope', 'publicationRemedy', 'publicationRiskApproval', 'readManagedManifest',
+    'readOnlyCapture', 'resumableCreate', 'rootCreateAcknowledged', 'storeFileName'],
+  'scripts/lib/record-lease.js': ['LEASE_ATTEMPTS', 'LEASE_WAIT_MS', 'withRecordLease'],
 };
 
 // The order of an old path's exports where it was pinned (`Object.keys` of the released module): a caller that walks them finds
@@ -123,6 +129,18 @@ const SHAPES = {
     isThemeReadGuarded: '1/call/isThemeReadGuarded', markThemeReadGuarded: '2/new/markThemeReadGuarded', readThemeSettingIdentity: '3/call/readThemeSettingIdentity',
     themeReadFacets: '2/new/themeReadFacets', themeReadView: '2/new/themeReadView', themeRunsOver: '1/new/themeRunsOver', withThemeReadScope: '3/new/withThemeReadScope',
   },
+  'scripts/lib/managed-bindings.js': {
+    CODES: 'object', COMPLETION_BASE_BYTES: 'number', COMPLETION_MAX_BYTES: 'number', DECLARATION_MAX_BYTES: 'number', FAMILIES: 'object', INCARNATIONS_KEPT: 'number',
+    MAX_BYTES: 'number', PREFIX: 'string', PREPARE_RESERVE_BYTES: 'number', REQUEST_SHAPES: 'object', RETIRED_GROUPS_KEPT: 'number', ROOT_KIND: 'object', ROW_FAMILIES: 'object',
+    ROW_PROOF_SCHEMA: 'string', ROW_TABLE: 'object', SCHEMA_VERSION_ROWS: 'number', attemptProvenUnsent: '2/new/attemptProvenUnsent', blockedPublication: '2/call/blockedPublication',
+    checkCompletionBytes: '1/new/checkCompletionBytes', checkDeclaration: '3/new/checkDeclaration', classifyPersisted: '1/new/classifyPersisted',
+    dashboardCreateAcknowledged: '1/new/dashboardCreateAcknowledged', dashboardCreateResumable: '3/new/dashboardCreateResumable', discoverManagedStore: '1/new/discoverManagedStore',
+    isStoreEnvironment: '1/new/isStoreEnvironment', managedManifestView: '1/new/managedManifestView', openManagedBindings: '1/new/openManagedBindings',
+    openManagedContext: '0/new/openManagedContext', parseEnvelope: '2/new/parseEnvelope', publicationRemedy: '2/call/publicationRemedy',
+    publicationRiskApproval: '2/call/publicationRiskApproval', readManagedManifest: '1/new/readManagedManifest', readOnlyCapture: '2/new/readOnlyCapture',
+    resumableCreate: '3/new/resumableCreate', rootCreateAcknowledged: '1/new/rootCreateAcknowledged', storeFileName: '3/new/storeFileName',
+  },
+  'scripts/lib/record-lease.js': { LEASE_ATTEMPTS: 'number', LEASE_WAIT_MS: 'number', withRecordLease: '3/new/withRecordLease' },
 };
 
 // The functions of an old path that were native async functions before the move: a caller that tells one by its constructor (or that
@@ -134,6 +152,8 @@ const ASYNC = {
   'scripts/lib/build-writer/run-feature-state.js': [],
   'scripts/lib/configuration-transport.js': [],
   'scripts/lib/app-theme-reads.js': ['assertThemeIdentityConstraint', 'readThemeSettingIdentity'],
+  'scripts/lib/managed-bindings.js': [],
+  'scripts/lib/record-lease.js': [],
 };
 for (const [file, names] of Object.entries(ASYNC)) {
   test(`the async functions of ${file} are still native async functions`, () => {
