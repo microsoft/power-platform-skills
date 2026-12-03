@@ -1,0 +1,8 @@
+{
+  "moves": [
+    [
+      "scripts/lib/managed-standalone-fence-core.js",
+      "engine/managed/managed-standalone-fence.js"
+    ]
+  ]
+}
