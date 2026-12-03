@@ -10,8 +10,8 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 49 | ~13,800 |
-| Library | `scripts/lib/**` | 163 | ~35,500 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 572 | ~135,100 |
+| Library | `scripts/lib/**` | 163 | ~34,600 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 574 | ~136,100 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
 
@@ -25,7 +25,7 @@ orchestration still lives in entry scripts rather than in the library.
 | App Spec contract: validate, lint, shape, input checks | 3 | ~70 |
 | Intent compile and pure layout rules | 3 | ~60 |
 | Build orchestration and data model | 9 | ~2,000 |
-| Declared and managed reconcile, stable creates | 38 | ~13,600 |
+| Declared and managed reconcile, stable creates | 38 | ~12,700 |
 | Verify, download, teardown and read-only operations | 5 | ~4,400 |
 | Transport: HTTP, retry, throttling, auth, compiler | 12 | ~1,500 |
 | Local state: workspace records, leases, file safety | 24 | ~4,700 |
@@ -64,7 +64,7 @@ classified.
 | `engine/features/views/` | 5 | 8 | ~1,200 |
 | `engine/features/web-resources/` | 5 | 2 | ~620 |
 | `engine/managed/` | 4 | 36 | ~11,400 |
-| `engine/gates/` | 3 | 38 | ~8,700 |
+| `engine/gates/` | 3 | 40 | ~9,700 |
 | `engine/state/` | 3 | 14 | ~2,500 |
 | `engine/transport/` | 2 | 30 | ~6,700 |
 | `engine/context/` | 1 | 9 | ~1,600 |
@@ -91,12 +91,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/lib/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 56 of 868
+- Modules whose require closure reaches the SDK: 56 of 870
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 649 of 868.
+- Modules whose require closure reaches no hard I/O built-in: 651 of 870.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 
