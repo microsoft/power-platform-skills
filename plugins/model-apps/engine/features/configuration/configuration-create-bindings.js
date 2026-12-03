@@ -156,7 +156,7 @@ const STATE = 'state';
 // A create default is what the platform stores for an omitted column (null text, false flags, the first option); a
 // required column has none, so a body without it is not the planned create.
 // Column names: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/about-entity-reference
-const KINDS = Object.freeze({
+const KINDS = deepFreeze({
   environmentVariable: {
     set: 'environmentvariabledefinitions', pk: 'environmentvariabledefinitionid', name: 'schemaname', nameField: 'schemaName',
     columns: {

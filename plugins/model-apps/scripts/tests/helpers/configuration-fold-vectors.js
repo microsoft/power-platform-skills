@@ -324,4 +324,4 @@ function fastTimers() {
   return () => { globalThis.setTimeout = real; };
 }
 
-module.exports = { fastTimers, SCENARIOS, FAULTS, faultCase, caseNormaliser, leaks, spec, settings, allow, sha };
+module.exports = { fastTimers, SCENARIOS, FAULTS, faultCase, harness, step, caseNormaliser, leaks, spec, settings, allow, sha };
