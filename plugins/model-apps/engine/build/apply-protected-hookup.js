@@ -18,8 +18,8 @@
 //   selectLeasePort(hookup, args, b)      the create drivers' maker of a lease's port (engine/build/apply-create-drivers.js), of the
 //                                         same drivers instance the root's leases use
 
-const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { portsOnUse } = require('../../engine/support/required-ports.js');
+const { TERMINAL_CODES } = require('../gates/build-ports.js');
+const { portsOnUse } = require('../support/required-ports.js');
 
 const HOST = Object.freeze({ checkedRunOf: null, selectLeasePort: null });
 

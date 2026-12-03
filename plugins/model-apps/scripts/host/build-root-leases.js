@@ -14,7 +14,7 @@ require('../../engine/build/create-port.js');
 require('../../engine/build/managed-lifecycle.js');
 require('../../engine/support/base64.js');
 const { createConfigurationInput, selectedViewOf, managedSetOf } = require('./build-create-drivers.js');
-const { createApplyRootLeases, FAMILIES } = require('./build-root-leases-rules.js');
+const { createApplyRootLeases, FAMILIES } = require('../../engine/build/apply-root-leases.js');
 
 const { createRootLeases } = createApplyRootLeases({
   createConfigurationInput: (...args) => createConfigurationInput(...args),

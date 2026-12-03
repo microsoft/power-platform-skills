@@ -636,9 +636,9 @@ test('only the protected configuration step and the root\'s create drivers name 
   const rules = 'engine/features/configuration/configuration-protected-sets.js';
   // The create drivers' rules, the hookup cell's and the leases' are each made over a host by the Node binding at the path the plugin
   // always loaded (named here beside it): the rules name what they are handed, and require none of it.
-  const driversRules = 'scripts/host/build-create-drivers-rules.js';
-  const hookup = ['scripts/host/build-protected-hookup.js', 'scripts/host/build-protected-hookup-rules.js'];
-  const leases = ['scripts/host/build-root-leases.js', 'scripts/host/build-root-leases-rules.js'];
+  const driversRules = 'engine/build/apply-create-drivers.js';
+  const hookup = ['scripts/host/build-protected-hookup.js', 'engine/build/apply-protected-hookup.js'];
+  const leases = ['scripts/host/build-root-leases.js', 'engine/build/apply-root-leases.js'];
   const allowed = new Set([seam, rules, 'scripts/lib/configuration-protected.js', drivers, driversRules]);
   assert.deepEqual(found.protectedLeasePort.filter((f) => !allowed.has(f)), [], found.protectedLeasePort.join(','));
   assert.deepEqual(found.sealLeasePorts.sort(), [rules, seam, 'scripts/lib/configuration-protected.js'].sort());
@@ -679,7 +679,7 @@ test('only the protected configuration step requires the seam\'s and the checked
   const root = path.join(__dirname, '..', '..');
   // The create drivers' and the hookup cell's rules (made over a host by the Node binding at each path the plugin always loaded) name the
   // seam and the checked run in their prose and as host ports only: they require neither, and are handed the checked run's brand.
-  const ruleFiles = ['scripts/host/build-create-drivers-rules.js', 'scripts/host/build-protected-hookup-rules.js'];
+  const ruleFiles = ['engine/build/apply-create-drivers.js', 'engine/build/apply-protected-hookup.js'];
   const allowed = new Set(['scripts/lib/configuration-protected.js', 'scripts/host/build-create-drivers.js', 'scripts/host/build-protected-hookup.js', ...ruleFiles]);
   const found = [];
   const runModule = [];

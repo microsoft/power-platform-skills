@@ -24,9 +24,9 @@
 // refused typed PORT_MISSING with nothing wired: keepPrimary(primary, key, secondary), which keeps a run's first failure and records a
 // later one beside it (scripts/host/keep-primary.js on Node, reporting to stderr).
 
-const { ROOT_OWNED_OPTS, BUILD_ENTRY_CODES } = require('../../engine/build/entry-pair.js');
-const { encodeBase64 } = require('../../engine/support/base64.js');
-const { portsOnUse } = require('../../engine/support/required-ports.js');
+const { ROOT_OWNED_OPTS, BUILD_ENTRY_CODES } = require('./entry-pair.js');
+const { encodeBase64 } = require('../support/base64.js');
+const { portsOnUse } = require('../support/required-ports.js');
 
 const HOST = Object.freeze({ keepPrimary: null });
 

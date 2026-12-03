@@ -342,7 +342,7 @@ test('the whole writer builds a full spec on Node and in a bare V8 context with 
 // byte, is part of the answer). Where it stops is past the store, at what the service double does not model: a declared form's saved
 // form XML (the proof reads the saved systemform; on the command line the vendored maker SDK's push writes it), a declared rule's or
 // flow's prepared push (the maker SDK's, over its Node workspace storage; then the lease's managed lifecycle facet, composed by
-// scripts/host/build-lease-ports.js), the configuration create context (the Node configuration runtime). `stored` is what the record
+// engine/build/apply-lease-ports.js), the configuration create context (the Node configuration runtime). `stored` is what the record
 // must hold: the form's attempt, marked sending before its create; a rule or flow prepares none before that push.
 const DECLARED = {
   'a declared form': { reach: 'formSettlement.reconcileDeclaredForm', declare: (s) => { s.forms[2].reconcile = 'declared'; }, stop: /declared form "new_comment\/main\/comment": managed-publication-unverified — the saved systemform [0-9a-f-]{36} could not be read \(status 404\)/, stored: { family: 'form', key: 'new_comment/main/comment', phase: 'sending' } },

@@ -6,7 +6,7 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const leasePorts = require('../host/build-lease-ports.js');
+const leasePorts = require('../../engine/build/apply-lease-ports.js');
 const { createPlainFacet, createLeasePublication } = leasePorts;
 const { witness, failure, reachable } = require('./helpers/build-root-witness.js');
 const { DISPATCH_CODES: C } = require('../../engine/gates/build-dispatch.js');

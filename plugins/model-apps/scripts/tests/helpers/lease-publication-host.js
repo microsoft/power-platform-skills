@@ -1,11 +1,11 @@
 'use strict';
-// A lease publication (scripts/host/build-lease-ports.js createLeasePublication) as the build root makes one: over a write root
+// A lease publication (engine/build/apply-lease-ports.js createLeasePublication) as the build root makes one: over a write root
 // on the memory host, taken for a scope of that root's run (the lease's own view), on one publication barrier. `fn` is handed
 // `{ lp, barrier, store, root, view, host, client }`; the root's run scope ends when `fn` settles. Nothing here reaches a network.
 // `bases` may be a function of the run's Dataverse client (`client`), for SDK doubles that send through it; `derive` is the
 // root view's derive (as the build root's puts each scope's SDKs under its own key), `live` and `parts` (`forkOf`, `closed`,
 // `dryFor`) are handed to the publication as the root hands its own, and `onSend(call)` sees each request as it reaches the socket.
-const { createLeasePublication } = require('../../host/build-lease-ports.js');
+const { createLeasePublication } = require('../../../engine/build/apply-lease-ports.js');
 const { createWriteRoot } = require('../../../engine/gates/write-root.js');
 const { createMemoryHost } = require('../../../engine/tests/helpers/memory-host.js');
 const { offerBinding } = require('../../../engine/tests/helpers/offer-binding.js');

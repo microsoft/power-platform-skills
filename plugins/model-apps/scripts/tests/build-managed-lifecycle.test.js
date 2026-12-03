@@ -10,7 +10,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createManagedLifecycle } = require('../../engine/build/managed-lifecycle.js');
-const { createLeasePublication } = require('../host/build-lease-ports.js');
+const { createLeasePublication } = require('../../engine/build/apply-lease-ports.js');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createWriteRoot } = require('../../engine/gates/write-root.js');
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');

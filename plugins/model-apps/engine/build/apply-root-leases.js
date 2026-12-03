@@ -37,15 +37,15 @@
 // managedSetOf (engine/build/apply-create-drivers.js), all three of ONE drivers instance, the one whose registries know the inputs
 // it makes (on Node the process's one instance, scripts/host/build-create-drivers.js).
 
-const { createAttemptLeases, LEASE_CODES, TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { createAppThemeRun } = require('../../engine/features/app/app-theme.js');
-const { joined } = require('../../engine/build/root-settle.js');
-const { createDryOpener } = require('../../engine/build/dry-opener.js');
-const { createViewChartPort } = require('../../engine/build/create-port.js');
-const { createManagedLifecycle } = require('../../engine/build/managed-lifecycle.js');
-const { decodeBase64 } = require('../../engine/support/base64.js');
-const { portsOnUse } = require('../../engine/support/required-ports.js');
-const { createTerminalOpener, createPlainFacet, createLeasePublication, createLeaseThemes, createLeaseWorkflow, readerClient, createPageAcquirer, createIsolatedReader } = require('./build-lease-ports.js');
+const { createAttemptLeases, LEASE_CODES, TERMINAL_CODES } = require('../gates/build-ports.js');
+const { createAppThemeRun } = require('../features/app/app-theme.js');
+const { joined } = require('./root-settle.js');
+const { createDryOpener } = require('./dry-opener.js');
+const { createViewChartPort } = require('./create-port.js');
+const { createManagedLifecycle } = require('./managed-lifecycle.js');
+const { decodeBase64 } = require('../support/base64.js');
+const { portsOnUse } = require('../support/required-ports.js');
+const { createTerminalOpener, createPlainFacet, createLeasePublication, createLeaseThemes, createLeaseWorkflow, readerClient, createPageAcquirer, createIsolatedReader } = require('./apply-lease-ports.js');
 
 const FAMILIES = Object.freeze(['configuration', 'managed', 'workflow', 'publication', 'theme', 'plain']);
 // Each family's column: an object column names exactly its members, `FN` is a function. Every surface (the port and each object

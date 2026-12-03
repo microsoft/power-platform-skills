@@ -18,13 +18,13 @@
 //   inventoryRefusal(error)   marks a connection-inventory refusal, and isInventoryRefusal(error) tests the mark: the brand is the
 //   isInventoryRefusal(error) host's (lib/connection-inventory-refusals.js on Node, loaded only when a refusal is marked or tested)
 
-const { createBuildWriteRoot } = require('../../engine/gates/write-root.js');
-const { WORKFLOW_CODES } = require('../../engine/gates/build-workflow-gate.js');
-const { createTerminalAuthority } = require('../../engine/gates/build-ports.js');
-const { admit, settleBootstrap, BOOTSTRAP_CODES } = require('../../engine/build/root-bootstrap.js');
-const { FAMILIES } = require('./build-root-leases-rules.js');
-const { createRootEnd, SETTLE_CODES } = require('../../engine/build/root-settle.js');
-const { portsOnUse } = require('../../engine/support/required-ports.js');
+const { createBuildWriteRoot } = require('../gates/write-root.js');
+const { WORKFLOW_CODES } = require('../gates/build-workflow-gate.js');
+const { createTerminalAuthority } = require('../gates/build-ports.js');
+const { admit, settleBootstrap, BOOTSTRAP_CODES } = require('./root-bootstrap.js');
+const { FAMILIES } = require('./apply-root-leases.js');
+const { createRootEnd, SETTLE_CODES } = require('./root-settle.js');
+const { portsOnUse } = require('../support/required-ports.js');
 
 // The engine command's construction (engine-build-host.js hands it, and nothing else does): its root binds the command's
 // workspaces before the command journals anything, so a wrong or malformed workspace is refused before the run's journal,

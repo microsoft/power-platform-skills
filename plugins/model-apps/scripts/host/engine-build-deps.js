@@ -7,7 +7,7 @@
 // (sdk-build-entry.test.js): the engine modules required bare here are the rules' own, loaded first only for their place.
 require('../../engine/build/entry-pair.js');
 const { keepPrimary } = require('./keep-primary.js');
-const { createApplyDeps, ENGINE_MADE } = require('./engine-build-deps-rules.js');
+const { createApplyDeps, ENGINE_MADE } = require('../../engine/build/apply-deps.js');
 
 const { engineBuildDeps, withoutRootOwned, verifyReaders } = createApplyDeps({
   keepPrimary: (...args) => keepPrimary(...args),

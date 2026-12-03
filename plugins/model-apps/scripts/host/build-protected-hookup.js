@@ -9,7 +9,7 @@
 const { checkedRunOf } = require('../lib/managed-checked-run.js');
 require('../../engine/gates/build-ports.js');
 const { selectLeasePort } = require('./build-create-drivers.js');
-const { createApplyProtectedHookup } = require('./build-protected-hookup-rules.js');
+const { createApplyProtectedHookup } = require('../../engine/build/apply-protected-hookup.js');
 
 const { createProtectedHookup } = createApplyProtectedHookup({
   checkedRunOf: (...args) => checkedRunOf(...args),

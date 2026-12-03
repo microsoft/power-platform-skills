@@ -8,7 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { createApplyDrivers } = require('../host/build-create-drivers-rules.js');
+const { createApplyDrivers } = require('../../engine/build/apply-create-drivers.js');
 const NodeDrivers = require('../host/build-create-drivers.js');
 
 // The smallest parts createConfigurationInput admits, over a lease that is not ready: selecting through it is refused for the

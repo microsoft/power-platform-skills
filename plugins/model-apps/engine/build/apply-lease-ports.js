@@ -4,11 +4,11 @@
 // owns for that lease (its liveness, its SDKs), and handed out frozen at every level; none of them carries that state as a member,
 // so what a family is handed cannot be turned back into the root's own.
 
-const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { createBuildDispatch, createBuildPermit, createLeaseReader, DISPATCH_CODES } = require('../../engine/gates/build-dispatch.js');
-const { dashboardKey } = require('../../engine/gates/publication-answers.js');
-const { themeRunsOver, THEME_BASES } = require('../../engine/features/app/app-theme-reads.js');
-const { createDeclaredDashboard } = require('../../engine/build/dashboard-facet.js');
+const { TERMINAL_CODES } = require('../gates/build-ports.js');
+const { createBuildDispatch, createBuildPermit, createLeaseReader, DISPATCH_CODES } = require('../gates/build-dispatch.js');
+const { dashboardKey } = require('../gates/publication-answers.js');
+const { themeRunsOver, THEME_BASES } = require('../features/app/app-theme-reads.js');
+const { createDeclaredDashboard } = require('./dashboard-facet.js');
 
 const notComposed = (message) => Object.assign(new Error(`the lease port was not composed: ${message}`), { code: TERMINAL_CODES.NOT_COMPOSED });
 const finished = () => Object.assign(new Error('the lease that made this port has finished'), { code: TERMINAL_CODES.LEASE });

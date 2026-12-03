@@ -1,4 +1,30 @@
 {
+  "moves": [
+    [
+      "scripts/host/build-create-drivers-rules.js",
+      "engine/build/apply-create-drivers.js"
+    ],
+    [
+      "scripts/host/build-protected-hookup-rules.js",
+      "engine/build/apply-protected-hookup.js"
+    ],
+    [
+      "scripts/host/build-root-leases-rules.js",
+      "engine/build/apply-root-leases.js"
+    ],
+    [
+      "scripts/host/build-root-rules.js",
+      "engine/build/apply-root.js"
+    ],
+    [
+      "scripts/host/engine-build-deps-rules.js",
+      "engine/build/apply-deps.js"
+    ],
+    [
+      "scripts/host/build-lease-ports.js",
+      "engine/build/apply-lease-ports.js"
+    ]
+  ],
   "splits": {
     "scripts/host/build-create-drivers.js": [
       "scripts/host/build-create-drivers-rules.js",

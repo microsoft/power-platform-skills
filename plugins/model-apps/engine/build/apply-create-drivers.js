@@ -60,11 +60,11 @@
 //   protectedLeasePort(hookup, args, b)   a lease's protected port made from the hookup it holds (the same module)
 // taken by the function that uses it, before it reads its own arguments (engine/support/required-ports.js portsOnUse): a host that
 // hands one wrongly is refused then, typed PORT_MISSING, with nothing of that call done.
-const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { enterOperation, isLeaseParent, operationLive } = require('../../engine/gates/build-operations.js');
-const { normalizeGuid } = require('../../engine/contract/reconcile-common.js');
-const { createRowProof } = require('../../engine/build/row-proof.js');
-const { portsOnUse } = require('../../engine/support/required-ports.js');
+const { TERMINAL_CODES } = require('../gates/build-ports.js');
+const { enterOperation, isLeaseParent, operationLive } = require('../gates/build-operations.js');
+const { normalizeGuid } = require('../contract/reconcile-common.js');
+const { createRowProof } = require('./row-proof.js');
+const { portsOnUse } = require('../support/required-ports.js');
 
 const HOST = Object.freeze({ checkedRunOf: null, protectedOperationSeam: null, protectedLeasePort: null });
 

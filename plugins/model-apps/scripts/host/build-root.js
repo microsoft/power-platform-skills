@@ -13,7 +13,7 @@ require('../../engine/gates/build-ports.js');
 const { createProtectedHookup } = require('./build-protected-hookup.js');
 require('../../engine/build/root-bootstrap.js');
 const { createRootLeases } = require('./build-root-leases.js');
-const { createApplyRoot, COMMAND_CONSTRUCTION } = require('./build-root-rules.js');
+const { createApplyRoot, COMMAND_CONSTRUCTION } = require('../../engine/build/apply-root.js');
 
 const { createBuildHost, composeBuildHost } = createApplyRoot({
   createProtectedHookup: (...args) => createProtectedHookup(...args),
