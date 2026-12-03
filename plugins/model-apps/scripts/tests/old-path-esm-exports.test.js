@@ -56,6 +56,7 @@ const RELEASED = {
     'isStoreEnvironment', 'managedManifestView', 'openManagedBindings', 'openManagedContext', 'parseEnvelope', 'publicationRemedy', 'publicationRiskApproval', 'readManagedManifest',
     'readOnlyCapture', 'resumableCreate', 'rootCreateAcknowledged', 'storeFileName'],
   'scripts/lib/record-lease.js': ['LEASE_ATTEMPTS', 'LEASE_WAIT_MS', 'withRecordLease'],
+  'scripts/lib/persona-restore.js': ['JOB_NAME', 'createPersonaProver'],
 };
 
 for (const [file, names] of Object.entries(RELEASED)) {

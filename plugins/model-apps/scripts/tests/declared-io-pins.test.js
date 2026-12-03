@@ -109,7 +109,7 @@ const dashboardIo = require('../lib/declared-dashboard-io.js');
 const ruleIo = require('../lib/declared-rule-io.js');
 const bpfIo = require('../lib/declared-bpf-io.js');
 const fragments = require('../lib/managed-fragments.js');
-const personaRestore = require('../../engine/features/app/persona-restore.js');
+const personaRestore = require('../lib/persona-restore.js');
 formIo.readManagedFormFile = realReader;
 for (const name of OLD_PATHS) shapes[name] = shapes[name] || shapeOf(require(path.join(LIB, `${name}.js`)));
 
