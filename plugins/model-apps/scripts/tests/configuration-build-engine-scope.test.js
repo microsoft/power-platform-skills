@@ -10,6 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createConfigurationRuntime } = require('../lib/configuration-build.js');
 const { withConfigurationWrite } = require('../lib/configuration-transport.js');
+const { writeThroughChild } = require('./helpers/configuration-write-view.js');
 const { API, configSpec, configHarness, shapeOf } = require('./helpers/protected-config-harness.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
@@ -17,13 +18,13 @@ const { configurationIdentity: _optIn, ...PLAIN } = configSpec();
 const plainSpec = (over = {}) => ({ ...PLAIN, ...over });
 const DESCRIBED = { ...API, description: 'Adds two numbers' };
 
-// A scope whose every read and use is noted: `write` runs its function as the ambient scope does, handing it the
-// configuration-write child a lease's scope hands (its raw client: a new row posts through it); `edits.run` hands the
+// A scope whose every read and use is noted: `write` runs its function in a send-once view, handing it the
+// configuration-write child a lease's scope hands (its client: a new row posts through it); `edits.run` hands the
 // pusher a writer that pushes the artifact, answering `{ result }` as the edit terminal does.
 function scopeOver(h) {
   const log = [];
   const child = Object.freeze({ dataverse: h.sdk.dataverse.httpClient });
-  const write = (fn) => { log.push('write'); return withConfigurationWrite(() => fn(child)); };
+  const write = (fn) => { log.push('write'); return writeThroughChild(child, fn); };
   const edits = { run: (grant, through) => { log.push(`edit ${grant.kind} ${grant.key}`); return through({ push: () => h.sdk.pushArtifact(grant.kind, grant.id) }, grant).then((result) => ({ result })); } };
   const read = [];
   const scope = new Proxy({ write, edits }, { get(t, k) { read.push(k); return Reflect.get(t, k); } });
@@ -62,7 +63,7 @@ test('under a given scope without an edit terminal, an edit is refused with noth
   const h = await configHarness();
   await pass(h, plainSpec(), undefined, undefined);
   const mark = h.org.requests.length;
-  const runtime = createConfigurationRuntime({ spec: plainSpec({ customApis: [DESCRIBED] }), sdk: h.sdk, opts: {}, appUniqueName: 'contoso_configured' }, null, { write: (fn) => withConfigurationWrite(fn), edits: undefined });
+  const runtime = createConfigurationRuntime({ spec: plainSpec({ customApis: [DESCRIBED] }), sdk: h.sdk, opts: {}, appUniqueName: 'contoso_configured' }, null, { write: (fn) => writeThroughChild({ dataverse: h.sdk.dataverse.httpClient }, fn), edits: undefined });
   await runtime.preflight();
   const outcome = await runtime.apply('data-model');
   assert.deepEqual(outcome.outcome.refused.map((r) => `${r.kind} ${r.key} ${r.code}`), ['customApi contoso_Calc GATE_SCOPE_REFUSED']);

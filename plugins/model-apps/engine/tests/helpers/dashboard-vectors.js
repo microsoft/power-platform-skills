@@ -355,7 +355,8 @@ async function reconcileAnswers(D) {
     if (pending) store.prepareAttempt(pending);
     const reads = [];
     const client = { get: async (url) => { reads.push(`client.get ${url}`); return { statusCode: 599, headers: {}, body: '' }; } };
-    const sdk = { dataverse: client, async fetchArtifact(t, id) { reads.push(`fetch ${t} ${id}`); }, async publishArtifact(t, id) { reads.push(`publish ${t} ${id}`); return { publish: { kind: 'submitted' } }; } };
+    // A run's view of this fake is the fake itself (the stand-in barrier's permit carries no facets: memory-managed-store.js).
+    const sdk = { dataverse: client, withTransport() { return this; }, async fetchArtifact(t, id) { reads.push(`fetch ${t} ${id}`); }, async publishArtifact(t, id) { reads.push(`publish ${t} ${id}`); return { publish: { kind: 'submitted' } }; } };
     return { store, reads, sdk };
   };
   const group = (publication, declaration = { name: 'Status board' }) => ({ generation: 1, root: { kind: 'dashboard', key: 'status board', id: DASH }, records: [], ...(declaration ? { originalDeclaration: declaration } : {}), publication });
@@ -401,6 +402,7 @@ async function reconcileAnswers(D) {
     };
     const sdk = {
       dataverse: client,
+      withTransport() { return this; },
       async fetchArtifact(t, id) { reads.push(`fetch ${t} ${id}`); },
       async publishArtifact(t, id) {
         reads.push(`publish ${t} ${id}`);

@@ -27,7 +27,7 @@ const { createTerminalAuthority } = require('../../engine/gates/build-ports.js')
 const B = require('../lib/configuration-create-bindings.js');
 const E = require('../lib/configuration-value-entrance.js');
 const { configSpec, configHarness, withContext, configPass, shapeOf } = require('./helpers/protected-config-harness.js');
-const { runWithManagedCreateSet } = require('../lib/managed-create-transport.js');
+const { withManagedCreateSetView } = require('../lib/managed-create-transport.js');
 const { checkedRunOf } = require('../lib/managed-checked-run.js');
 const { protectedLeasePort } = require('../lib/configuration-protected-sets.js');
 
@@ -56,16 +56,19 @@ function configurationPort(next, events, { send, claim } = {}) {
   const authority = createTerminalAuthority({ postValue: (dataverse, planned) => B.postPlannedVariableValue(dataverse, planned), deleteCode: B.DELETE_CODE });
   authority.bindValueEntrance(REAL_ENTRANCE);
   const scope = Object.freeze({ scope: 'configuration' });
-  const fixed = send || { dataverse: { withoutSolution: () => ({ post: (...a) => next.sdk.dataverse.withoutSolution().post(...a) }) } };
+  // The value's send leaves through the set's view of the build's SDK (withManagedCreateSetView), so the set rides on the request.
+  const fixed = (view) => send || { dataverse: { withoutSolution: () => ({ post: (...a) => view(next.sdk).dataverse.withoutSolution().post(...a) }) } };
+  // The scope's own configuration view (withConfigurationWriteView): the set's view is made over it, so a value request carries both.
+  let writeView = null;
   const lease = {
     ready: () => true,
     store: () => next.store,
     managed: true,
     context: { claimValue: (token, asked) => { events.push('claim'); return claim ? claim(token, asked) : next.ctx.claimValue(token, asked); } },
-    open: (fn) => { events.push('scope'); return realWrite(() => fn(scope)); },
+    open: (fn) => { events.push('scope'); return T.withConfigurationWriteView((view) => { writeView = view; return fn(scope); }); },
     valueSet: (cv, args, sendFn) => {
       events.push(cv === scope ? 'set' : 'set outside the scope');
-      return checkedRunOf(next.ctx)(args, runWithManagedCreateSet, () => sendFn(fixed)).finally(() => events.push('set end'));
+      return checkedRunOf(next.ctx)(args, withManagedCreateSetView, (view) => sendFn(fixed((target) => view(writeView(target))))).finally(() => events.push('set end'));
     },
   };
   const port = authority.port(lease);

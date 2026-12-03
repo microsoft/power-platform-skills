@@ -1,7 +1,7 @@
 'use strict'; // @test area=features layer=root kind=behaviour
 // A build may hand configuration-artifacts.js its own write scope on the context (`ctx.write`). Every configuration
-// write then runs inside that scope, once per write, called bare; a context without one keeps the ambient
-// `withConfigurationWrite` (build-producer-calls.test.js pins that route's lookup, receiver and promise turns).
+// write then runs inside that scope, once per write, called bare; a context without one keeps today's
+// `withConfigurationWriteView` (build-producer-calls.test.js pins that route's lookup, receiver and promise turns).
 // The ambient route's one observable change is a single read of the internal context's `write` per apply, at the
 // turn where the transport was required before; requests, their order and promise turns are unchanged.
 const test = require('node:test');
@@ -11,6 +11,8 @@ const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const configuration = require('../lib/configuration-transport.js');
+const { scopeOf } = require('../../engine/context/request-scope.js');
+const { writeThroughChild } = require('./helpers/configuration-write-view.js');
 const membership = require('../../engine/managed/membership.js');
 const artifacts = require('../lib/configuration-artifacts.js');
 
@@ -30,17 +32,19 @@ test('every configuration write runs inside the context\'s own write scope, once
 
   const trace = [];
   let inside = false;
-  // The context's scope still opens the ambient one, so the configuration client accepts the write it carries, and hands its
-  // function the configuration-write child as a lease's scope does: its `dataverse` is the raw client, each mutation through it noted
-  // with whether it left inside the send-once scope (it may leave after the scope's call returned, so not the flag `inside`).
+  // The context's scope hands its function the configuration-write child as a lease's scope does, its `dataverse` the client viewed
+  // through the send-once scope (helpers/configuration-write-view.js); each mutation through it is noted with whether the request it
+  // makes is in that scope, read from the scope the view put on it (it may leave after the scope's call returned, so not the flag
+  // `inside`).
+  const scopeIn = (args) => args.reduce((found, a) => found || (a && typeof a === 'object' ? scopeOf(a) : undefined), undefined);
   const child = Object.freeze({ dataverse: Object.fromEntries(Object.keys(client).filter((k) => typeof client[k] === 'function').map((k) => [k, (...args) => {
-    if (k !== 'get') trace.push([`child.${k}`, configuration.inConfigurationWrite()]);
+    if (k !== 'get') trace.push([`child.${k}`, configuration.configurationSendOnce(k, args[0], scopeIn(args))]);
     return client[k](...args);
   }])) });
   function write(fn) {
     trace.push(['write', this]);
     inside = true;
-    try { return configuration.withConfigurationWrite(() => fn(child)); } finally { inside = false; }
+    try { return writeThroughChild(child, fn); } finally { inside = false; }
   }
   for (const [owner, name] of [[sdk, 'pushArtifact'], [sdk, 'setSolutionVersion'], [membership, 'ensureSolutionComponent']]) {
     const real = owner[name];

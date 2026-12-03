@@ -50,6 +50,7 @@ function routedBarrier(store) {
     blockScope: (...a) => store.blockScope(...a),
     allowScope: (...a) => store.allowScope(...a),
     withSendPermit: (...a) => store.withSendPermit(...a),
+    sendPermitFacets: (...a) => store.sendPermitFacets(...a),
   };
 }
 

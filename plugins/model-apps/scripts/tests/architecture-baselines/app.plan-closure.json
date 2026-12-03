@@ -36,7 +36,6 @@
     "scripts/lib/workspace-configuration-memory.js"
   ],
   "constants": [
-    "scripts/host/ambient-context.js",
     "scripts/host/engine-build-deps.js",
     "scripts/host/node-command-run.js",
     "scripts/host/node-transport.js",

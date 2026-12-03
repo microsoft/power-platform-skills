@@ -268,17 +268,17 @@ test('gate pairs: an explicit module that names process, globalThis.process, req
   }
 });
 
-// The net under the realm sees a real read: here the scenario itself (host code, outside the realm) asks the process's
-// configuration adapter while the explicit side runs, through the getter that adapter bound at its load.
+// The net under the realm sees a real read: here the scenario itself (host code, outside the realm) reads a real
+// AsyncLocalStorage while the explicit side runs. No gate keeps one any more, so the store is the test's own.
 test('gate pairs: the net under the realm sees a real store read made while the explicit side runs', async () => {
-  const adapter = require('../lib/configuration-transport.js');
+  const store = new (require('node:async_hooks').AsyncLocalStorage)();
   const p = await G.pair((m) => {
-    if (m.name === 'explicit') adapter.inConfigurationWrite();
+    if (m.name === 'explicit') store.getStore();
     return S.CONFIGURATION_SCENARIOS.interleaved(m);
   });
   provoked += p.lookups.length;
   assert.equal(p.lookups.length, 1);
-  assert.match(p.lookups[0], /^getStore .*configuration-transport\.js/);
+  assert.match(p.lookups[0], /^getStore .*gate-pairs\.test\.js/);
 });
 
 test('gate pairs: the comparator tells refusals apart by their reason', async () => {

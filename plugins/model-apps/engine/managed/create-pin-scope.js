@@ -1,7 +1,7 @@
 'use strict';
 // One create's pin scope, for creates-stable-build.js: the pins its `materialised` sets while that create runs, and their end.
-// Kept apart so the stable create adapter stays within its size budget; the scope's carrier (the ambient store, or the
-// create's own handle on the explicit route) stays in creates-stable-build.js, which reads it.
+// Kept apart so the stable create adapter stays within its size budget; the scope's carrier (the create's own handle,
+// handed by `runScoped` or the explicit route) stays in creates-stable-build.js, which reads it.
 //
 // A scope ends with its create's run, by value or by throw (port.run / port.runScoped's `finally`), on either carrier: once
 // ended it holds no pin, and a `materialised` that still reaches it is refused (a pin set then would never be released and

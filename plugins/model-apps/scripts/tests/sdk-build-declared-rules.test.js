@@ -475,13 +475,15 @@ test('a declared rule an earlier run sent is not counted as created by the run t
 // --- the deferred gate -------------------------------------------------------------------------------------------------------
 
 test('the deferred gate passes everything until bound, refuses a write inside an effect while unbound, and binds to one store only', async () => {
-  const { runWithWorkflowEffect, MISMATCH } = require('../lib/workflow-effect-context.js');
+  const { MISMATCH } = require('../lib/workflow-effect-context.js');
+  const { openWorkflowEffect } = require('../../engine/context/workflow-effect-gate.js');
   const gate = createDeferredWorkflowGate();
   const patch = { method: 'PATCH', url: `${ORIGIN}/api/data/v9.2/workflows(11111111-1111-4111-8111-111111111111)`, body: '{}' };
   assert.equal(gate.screen(patch), null, 'unbound and outside an effect: untouched');
   const effect = { token: 't', family: 'rule', key: 'new_ticket/x', effect: 'state', request: { shape: 'state' } };
-  assert.throws(() => runWithWorkflowEffect(effect, () => gate.screen(patch)), (e) => e.code === MISMATCH && /not bound to its managed binding store/.test(e.message));
-  assert.equal(runWithWorkflowEffect(effect, () => gate.screen({ method: 'GET', url: patch.url })), null, 'a read inside an effect passes');
+  const scope = { workflowEffect: openWorkflowEffect(effect) };
+  assert.throws(() => gate.screen({ ...patch, scope }), (e) => e.code === MISMATCH && /not bound to its managed binding store/.test(e.message));
+  assert.equal(gate.screen({ method: 'GET', url: patch.url, scope }), null, 'a read inside an effect passes');
   const store = storeOf(makeTempDir('declared-rule-'));
   assert.equal(gate.boundTo(store), false);
   gate.bind(store);

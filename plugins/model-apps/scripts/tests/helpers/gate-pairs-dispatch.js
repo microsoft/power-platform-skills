@@ -1,16 +1,14 @@
 'use strict';
 // Paired runs of the dispatch facets — the dashboard create receipt, the publish permit and the attempt windows — the
-// same scenario driven once through the ambient route every caller uses today and once through the explicit gate run
+// same scenario as the ambient route answered it (recorded, see pairDispatch) and as the explicit gate run answers it
 // (engine/gates/dispatch-facets.js, bundled and run in the strict realm of helpers/gate-pairs.js), each recorded as ONE
 // ordered trace (the lines of gate-pairs.js, plus the store's notes and the permit's callbacks below).
 //
-//   ambient:  createAzHttpClient(org, { request: barrier.gateRequest(observer.wrap(socket)) })   — as the CLI composes it:
+//   ambient:  createAzHttpClient(org, { request: barrier.gateRequest(observer.wrap(socket)) })   — as the CLI composed it:
 //             the publication barrier's gate above the attempt send observer, the permit and the receipt read from their
-//             AsyncLocalStorage instances (lib/publication-barrier.js withSendPermit, lib/managed-feature-contract.js
-//             withDashboardCreateReceipt);
+//             AsyncLocalStorage instances. Those instances are gone, so this side is the recording of what it answered.
 //   explicit: one gate run of the engine made with the dispatch kit (D_KIT) and bound to its own barrier; each client is a
 //             connection of that run (its role), under its fence, whose last step is the dispatch facets.
-// Each side has its own barrier and its own store, so nothing one side does is seen by the other.
 //
 // Trace lines added here, in the order they happened:
 //   note <what> <token> …     the store was asked to record: `dispatch` (noteAttemptDispatch), `not-started`
@@ -19,11 +17,11 @@
 //   noted <what> <token>      a note answered a promise, and it settled (only a store in `hold` mode answers one)
 //   permit <what>             a permit's onDispatch / onWithheld / onRefused ran
 
+const path = require('node:path');
 const G = require('./gate-pairs.js');
 const S = require('./request-scope-scenarios.js');
 const MFC = require('../../lib/managed-feature-contract.js');
 const { createPublicationBarrier } = require('../../lib/publication-barrier.js');
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 
 // The dispatch kit (engine/gates/dispatch-facets.js checkDispatchKit): the ambient observer's own rules for a reply, so both
 // sides judge an answer alike (which request is a receipt's create the gate reads itself, by the ambient rule). They stay
@@ -93,44 +91,12 @@ const originOf = (role) => (role === 'dataverse' ? S.ORG : `https://contoso-${ro
 const at = (role, url) => originOf(role) + url.slice(S.ORG.length);
 
 /**
- * The ambient side. `clients({ role: answer })` makes one client per role (each its own fake service) and answers their
- * raw clients by role; `openWindow`, `inReceipt(spec, fn)` and `inPermit(permit, fn)` run fn(scope) — `scope.raw` the
- * raw clients — in the observer's or the barrier's scope; `from` changes nothing on this side (the process's scope is
- * whatever is live). `cancel()` has nothing to revoke here. `clients(spec, { attempts: true })` records every request a
- * client hands its transport (`attempting`); `holdBackoff()` holds the next backoff sleep of any client (`backoffs`).
- */
-function ambientDispatch() {
-  const trace = [];
-  const barrier = createPublicationBarrier();
-  const observer = MFC.createAttemptSendObserver();
-  const backoff = backoffs(trace);
-  let raw = null;
-  return {
-    name: 'ambient',
-    trace,
-    barrier,
-    clients(spec, { attempts = false } = {}) {
-      raw = {};
-      for (const [role, answer] of Object.entries(spec)) {
-        const request = attempting(trace, attempts, barrier.gateRequest(observer.wrap(G.sockets(dataverse(answer), trace))));
-        raw[role] = G.offered(createAzHttpClient(originOf(role), { ...clientDeps(trace), sleep: backoff.sleep, request }), trace);
-      }
-      return raw;
-    },
-    openWindow: (store, token, epoch) => observer.open(store, token, epoch),
-    inReceipt: (spec, fn) => observer.withDashboardCreateReceipt(spec, () => fn({ raw })),
-    inPermit: (permit, fn) => barrier.withSendPermit(permit, () => fn({ raw })),
-    root: () => ({ raw }),
-    cancel: () => {},
-    newAttempt: () => {},
-    holdBackoff: backoff.hold,
-  };
-}
-
-/**
  * The explicit side: one run of the engine's code (gate-pairs.js explicitSide, with `changes` applied: a mutation), made
- * with D_KIT and bound to its own barrier; the same interface as ambientDispatch, where `from` is the scope a facet is
- * opened beneath (the root's when omitted) and `cancel()` / `newAttempt()` are the run's.
+ * with D_KIT and bound to its own barrier. `clients({ role: answer })` makes one client per role (each its own fake service)
+ * and answers their raw clients by role; `openWindow`, `inReceipt(spec, fn, from)` and `inPermit(permit, fn, from)` run
+ * fn(scope) — `scope.raw` the raw clients — in a facet opened beneath `from` (the root's when omitted); `cancel()` /
+ * `newAttempt()` are the run's. `clients(spec, { attempts: true })` records every request a client hands its transport
+ * (`attempting`); `holdBackoff()` holds the next backoff sleep of any client (`backoffs`).
  */
 function explicitDispatch({ changes = [] } = {}) {
   const X = G.explicitSide({ changes });
@@ -174,13 +140,18 @@ function explicitDispatch({ changes = [] } = {}) {
   };
 }
 
+// The ambient side of every pair, as the ambient observer and barrier answered it before they were removed (the receipt
+// and the permit now reach a request only through the scope it carries): recorded once, held in
+// fixtures/gate-pairs-dispatch-ambient.json and found as gate-pairs.js recordedAmbient finds a pair's.
+const AMBIENT_FIXTURE = path.join(__dirname, '..', 'fixtures', 'gate-pairs-dispatch-ambient.json');
+
 /**
- * Run `scenario(side)` on both sides. Answers { ambient, explicit, lookups }: each side's result with its trace, and the
- * count of what the explicit side must never do — a real AsyncLocalStorage call while it ran, or an event of its realm.
+ * Run `scenario(side)` on the explicit side, beside the ambient side recorded for it. Answers { ambient, explicit,
+ * lookups }: each side's result with its trace, and the count of what the explicit side must never do — a real
+ * AsyncLocalStorage call while it ran, or an event of its realm.
  */
 async function pairDispatch(scenario, { changes = [] } = {}) {
-  const a = ambientDispatch();
-  const ambient = { ...(await scenario(a)), trace: a.trace };
+  const ambient = G.recordedAmbient(scenario, { dispatch: true }, AMBIENT_FIXTURE);
   const e = explicitDispatch({ changes });
   const from = G.deniedCount();
   const events = e.realm.events.length;
@@ -238,6 +209,6 @@ async function publishAcrossSibling() {
 }
 
 module.exports = {
-  D_KIT, ROOT, FORM, FORMS, PUBLISH, DASHBOARD, publishOf, receiptOf, fakeStore, permitOf, ambientDispatch, explicitDispatch,
+  D_KIT, ROOT, FORM, FORMS, PUBLISH, DASHBOARD, publishOf, receiptOf, fakeStore, permitOf, explicitDispatch,
   pairDispatch, outcome, deferred, originOf, at, publishAcrossSibling,
 };

@@ -119,10 +119,13 @@ test('deferred build gate: unbound, a mutation inside an explicit effect is refu
   ]);
   assert.deepEqual(inScope, [unbound, 'ok']);
   assert.equal(await outcome(w.root.dataverse.patch(ROW_A, { x: 1 })), 'ok', 'outside an effect: passes, even for a row the latched store holds uncertain');
-  // The ambient context (AsyncLocalStorage) around an unscoped write: the build gate does not see it, so the write passes;
-  // today's stand-in, asked the same question, refuses — it reads that context.
-  assert.equal(await runWithWorkflowEffect(f.effect, () => outcome(w.root.dataverse.patch(ROW_A, f.body))), 'ok');
-  assert.throws(() => runWithWorkflowEffect(f.effect, () => createDeferredWorkflowGate().screen({ method: 'PATCH', url: ROW_A, body: f.body })), { code: MISMATCH });
+  // No ambient context is left to open around an unscoped write: opening one refuses before the call runs. The effect's own
+  // write sent without a scope is outside every effect, so the build gate passes it, and the library's stand-in, asked the
+  // same, passes it too; only the effect a request's scope carries is refused.
+  assert.equal(await Promise.resolve().then(() => runWithWorkflowEffect(f.effect, () => assert.fail('ran'))).then(() => 'ok', (e) => e.code), 'RUN_SCOPE_MISSING');
+  assert.equal(await outcome(w.root.dataverse.patch(ROW_A, f.body)), 'ok');
+  assert.equal(createDeferredWorkflowGate().screen({ method: 'PATCH', url: ROW_A, body: f.body }), null);
+  assert.throws(() => createDeferredWorkflowGate().screen({ method: 'PATCH', url: ROW_A, body: f.body, scope: { workflowEffect: { effect: f.effect } } }), { code: MISMATCH });
   assert.equal(gate.effectRecord(f.effect.token), null);
   assert.deepEqual(w.handoffs, [`GET /api/data/v9.2/workflows(${S.ROW_A})`, `PATCH /api/data/v9.2/workflows(${S.ROW_A})`, `PATCH /api/data/v9.2/workflows(${S.ROW_A})`]);
   assert.equal(f.reads.n, 0, 'unbound, the gate reads no store');
