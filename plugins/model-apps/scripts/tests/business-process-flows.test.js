@@ -288,10 +288,12 @@ test('every BPF query in build, verify, teardown and the BPF settlement goes thr
   assert.strictEqual([...central.matchAll(/category eq 4/g)].length, 1, 'bpf-def.js defines the filter exactly once');
   assert.match(central, /^function bpfFilter\(/m, 'the one definition is bpfFilter');
   // The teardown's queries are in its pure half (engine/teardown/apply.js), which lib/sdk-teardown.js binds to the Node ports; the
-  // BPF settlement's are in its pure half too, which lib/bpf-settlement.js binds.
+  // BPF settlement's are in its pure half too, which lib/bpf-settlement.js binds. The verify's are in the pass under engine/verify/
+  // (lib/verify-spec.js only binds it), read whole.
   for (const file of ['sdk-build.js', 'verify-spec.js', '../../engine/teardown/apply.js', '../../engine/features/process-flows/bpf-settlement.js']) {
     // sdk-build.js is the writer's facade; its code is in the parts it was cut into (lib/build-writer/), so it is read whole.
-    const src = file === 'sdk-build.js' ? require('./helpers/fresh-writer.js').writerSource().text : read(file);
+    const src = file === 'sdk-build.js' ? require('./helpers/fresh-writer.js').writerSource().text
+      : file === 'verify-spec.js' ? require('./helpers/verify-pass-source.js').verifyPassSource().text : read(file);
     assert.strictEqual([...src.matchAll(/category eq 4/g)].length, 0, `${file} must not hand-roll a category-4 filter`);
     assert.ok([...src.matchAll(/bpfFilter\(/g)].length > 0, `${file} must use bpfFilter`);
   }

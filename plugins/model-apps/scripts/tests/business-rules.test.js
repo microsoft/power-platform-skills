@@ -752,13 +752,16 @@ test('every business-rule query constrains workflow type intentionally', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   for (const file of ['sdk-build.js', 'verify-spec.js']) {
-    // sdk-build.js is the writer's facade; its code is in the parts it was cut into (lib/build-writer/), so it is read whole.
-    const src = file === 'sdk-build.js' ? require('./helpers/fresh-writer.js').writerSource().text : fs.readFileSync(path.resolve(__dirname, '..', 'lib', file), 'utf8');
+    // sdk-build.js is the writer's facade; its code is in the parts it was cut into (lib/build-writer/), so it is read whole. The
+    // verify's queries are in its pass under engine/verify/ (lib/verify-spec.js only binds it), read whole too.
+    const src = file === 'sdk-build.js' ? require('./helpers/fresh-writer.js').writerSource().text : require('./helpers/verify-pass-source.js').verifyPassSource().text;
     const raw = src.match(/category eq 2(?! and type eq 1)/g) || [];
     // The only permitted mention of `category eq 2` without `type eq 1` is inside businessRuleFilter
     // itself, which immediately follows it with the type clause — hence the negative lookahead above
     // matching nothing.
     assert.deepStrictEqual(raw, [], `${file} has a business-rule query that does not constrain type: ${raw.join(' | ')}`);
+    // ...and the source read is the one that queries rules: a scan of a file with no rule query would pass whatever the queries did.
+    assert.match(src, /\bbusinessRuleFilter\(/, `${file} queries business rules through businessRuleFilter`);
   }
   // The teardown's handlers are its pure half (engine/teardown/apply.js), which lib/sdk-teardown.js binds to the Node ports.
   const teardown = fs.readFileSync(path.resolve(__dirname, '..', '..', 'engine', 'teardown', 'apply.js'), 'utf8');

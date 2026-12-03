@@ -462,12 +462,19 @@ test('a help, a dry run and an apply load every module they loaded before, in th
   const AMBIENT_CARRIER = new Set(['scripts/host/ambient-context.js', 'engine/context/run-scope-gates.js']);
   const CUT_WITH_THE_BINDING_STORE = new Set(['engine/managed/binding-facts.js', 'engine/contract/declared-reconcile.js',
     'engine/support/unsynced-edits.js', 'scripts/lib/record-lease.js', 'scripts/lib/managed-bindings.js']);
+  // Exempt too, by name, since the verify pass moved into the engine (engine/verify/, its library module now its Node binding): the
+  // library bindings the pass loaded at its top and its engine modules do not (the App Spec binding, with the host and the version
+  // module it loads first), which now come where their next requirer loads them; the page-reference binding, which the binding takes
+  // after the engine modules; and the two feature modules the family modules now load in their own order (view assignment before
+  // the charts and tiles, the app diff after them). Every other module, and the binding's own place, keep theirs.
+  const SPLIT_WITH_THE_VERIFY_PASS = new Set(['scripts/lib/app-spec.js', 'engine/contract/app-spec-host.js', 'scripts/lib/plugin-version.js',
+    'scripts/lib/pageref-resolver.js', 'engine/features/views/assignment.js', 'engine/features/app/op-diff.js']);
   const orders = await loadOrders();
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {
     const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name) && !MOVED_WITH_THE_TAIL.has(name)
       && !LOADED_BY_THE_APP_LIMIT.has(name) && !LOADED_AFTER_THE_BACKEND_BINDINGS.has(name)
-      && !AMBIENT_CARRIER.has(name) && !CUT_WITH_THE_BINDING_STORE.has(name));
+      && !AMBIENT_CARRIER.has(name) && !CUT_WITH_THE_BINDING_STORE.has(name) && !SPLIT_WITH_THE_VERIFY_PASS.has(name));
     const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
     assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);
     const at = (name) => names.indexOf(name);
