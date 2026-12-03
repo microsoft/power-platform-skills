@@ -16,25 +16,29 @@ const { MISMATCH, composeWriteGates, inManagedCreateSet, sentProjection, createM
 // (sdk-build-entry.test.js); nothing of it is read here.
 require('./managed-create-batch.js');
 
-// The code reader read beside the predicate of the rejection being judged (notStartedAnswer below), for that rejection's code. The
-// engine reads the code synchronously after the predicate, in the same turn, so no other rejection is judged in between.
-let codeReader = null;
+// The Node host. The code reader read beside the predicate of the rejection being judged (notStartedAnswer below) is kept in this
+// host's closure for that rejection's code: the engine reads the code synchronously after the predicate, in the same turn, so no
+// other rejection is judged in between.
+function nodeHost() {
+  let codeReader = null;
+  return {
+    parseUrl: (text) => new URL(text),
+    bytesText: (raw) => (Buffer.isBuffer(raw) ? raw.toString('utf8') : undefined),
+    apiPath: (url) => apiPath(url),
+    notStartedAnswer: (req, res) => {
+      const { notStartedAnswer, dataverseErrorCode } = require('./managed-feature-contract.js');
+      codeReader = dataverseErrorCode;
+      return notStartedAnswer(req, res);
+    },
+    dataverseErrorCode: (body) => {
+      const read = codeReader || require('./managed-feature-contract.js').dataverseErrorCode;
+      codeReader = null;
+      return read(body);
+    },
+  };
+}
 
-const { createDeferredManagedCreateGate, runWithManagedCreateSet, managedCreateSetFacets, withManagedCreateSetView, answerOf } = createManagedCreateTransport({
-  parseUrl: (text) => new URL(text),
-  bytesText: (raw) => (Buffer.isBuffer(raw) ? raw.toString('utf8') : undefined),
-  apiPath: (url) => apiPath(url),
-  notStartedAnswer: (req, res) => {
-    const { notStartedAnswer, dataverseErrorCode } = require('./managed-feature-contract.js');
-    codeReader = dataverseErrorCode;
-    return notStartedAnswer(req, res);
-  },
-  dataverseErrorCode: (body) => {
-    const read = codeReader || require('./managed-feature-contract.js').dataverseErrorCode;
-    codeReader = null;
-    return read(body);
-  },
-});
+const { createDeferredManagedCreateGate, runWithManagedCreateSet, managedCreateSetFacets, withManagedCreateSetView, answerOf } = createManagedCreateTransport(nodeHost());
 
 module.exports = {
   MISMATCH,
