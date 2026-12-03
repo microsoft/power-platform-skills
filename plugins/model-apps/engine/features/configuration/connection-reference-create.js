@@ -43,13 +43,16 @@ function refusalLine(logicalName, answer, refusalText) {
   return typeof text === 'string' ? text : `Create connection reference ${logicalName} failed: HTTP ${answer.status}`;
 }
 
-// The HTTP client the SDK writes through, noting the last non-2xx answer to a write (a GET is a read, not a refusal).
+// The HTTP client the SDK writes through, noting the last non-2xx answer to a write (a GET is a read, not a refusal), and an acknowledged
+// AddSolutionComponent: the reference's solution membership is a durable write of its own, made before the reference is read and saved.
 function noting(client, seen) {
   const wrapped = {};
   for (const [name, value] of Object.entries(client)) {
     wrapped[name] = typeof value !== 'function' ? value : async (...args) => {
       const answer = await value(...args);
-      if (name !== 'get' && answer && typeof answer.status === 'number' && (answer.status < 200 || answer.status >= 300)) seen.refusal = answer;
+      const status = answer && typeof answer.status === 'number' ? answer.status : null;
+      if (name !== 'get' && status !== null && (status < 200 || status >= 300)) seen.refusal = answer;
+      if (name === 'post' && status !== null && status >= 200 && status < 300 && /\/AddSolutionComponent\b/.test(String(args[0]))) seen.memberAdded = true;
       return answer;
     };
   }
@@ -59,7 +62,7 @@ function noting(client, seen) {
 // One message for the maker from the helper's result for this one reference: { ok: true, connectionReferenceId, logicalName }, or
 // { ok: false, message, outcome } — the text the command line prints, and what the run left, as the engine's error outcome says it:
 // 'nothing' when no write was sent or the server refused the one sent, 'unknown' when a write's answer was lost or could not be read
-// back, 'partial' when a refusal came after a write the helper saved.
+// back, 'partial' when a refusal came after a write the helper saved or after the reference was added to its solution (the add stays).
 function settle(plan, result, logicalName, seen, refusalText) {
   const what = `Create connection reference ${logicalName}`;
   const failed = (message, outcome = 'nothing') => ({ ok: false, message, outcome });
@@ -75,7 +78,7 @@ function settle(plan, result, logicalName, seen, refusalText) {
   }
   const refused = result.refused[0];
   if (refused) {
-    const left = result.saved.length ? 'partial' : 'nothing';
+    const left = result.saved.length || seen.memberAdded ? 'partial' : 'nothing';
     if (refused.code === 'DESTRUCTIVE_CHANGE_UNAUTHORIZED' && refused.authorize) {
       return failed(`${what} failed: it is bound to another connection, and rebinding it replaces that binding. To rebind it, run this again with ${refused.authorize.map((t) => `--authorize ${t}`).join(' ')}. Nothing was written.`, left);
     }
