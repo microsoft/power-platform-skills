@@ -32,6 +32,7 @@ const { teardownOpCase } = require('../../engine/tests/helpers/teardown-op-vecto
 const { dataFixVerbCase } = require('../../engine/tests/helpers/data-fix-op-vectors.js');
 const { settingsWorld } = require('../../engine/tests/helpers/solution-settings-vectors.js');
 const { createSafeProjector, fallbackEnvelope } = require('../../engine/safe-envelope.js');
+const { withVerifyRun } = require('../../engine/tests/helpers/verify-environment.js');
 
 const MARK = 'zqdiag';
 const mark = (where) => `${MARK}-${where}`;
@@ -191,10 +192,9 @@ function cases() {
         'report.phaseSkipped', 'report.unverified', 'report.errors', 'components.problems', 'components.note',
       ],
       request: { op: 'app.verify', input: { spec: membershipSpec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' } },
-      ports: () => ({
-        files: {},
-        environment: {
-          verifyDeployment: () => keep('app.verify', {
+      // The run's answer is planted whole (engine/verify/verify-run.js stood in): an inspection's problems and note are its own fixed text,
+      // which no memory environment can mark, so the engine's projection of the answer is what this case tests.
+      run: (diagnostics) => withVerifyRun(() => keep('app.verify', {
             report: {
               ok: false,
               checks: [
@@ -209,9 +209,8 @@ function cases() {
               errors: [mark('error')],
             },
             components: { ok: false, summary: { pass: 1, fail: 1, unverified: 0 }, problems: [mark('problem')], note: mark('components note') },
-          }),
-        },
-      }),
+          }), () => createEngine({ files: {}, environment: {} }, { profile: 'local', capabilities: [...CAPABILITIES], ...(diagnostics ? { diagnostics } : {}), services })
+        .run({ op: 'app.verify', input: { spec: membershipSpec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' } })),
       planted: () => true,
     },
     {

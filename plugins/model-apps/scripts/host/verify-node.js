@@ -37,4 +37,121 @@ function verifyReaderHost(captured) {
   };
 }
 
-module.exports = { verifyReaderHost };
+// This file lives in scripts/host, so its folder minus 'host' is scripts/ with the platform's own separator kept.
+const VERIFY_ENTRY = __dirname.slice(0, -'host'.length) + 'verify-model-app.js';
+// The environment the command's own module made as Node loaded it (one per process: the module cache loads it once). The dispatcher
+// (host/engine-node-host.js) verifies through it, so a dispatched verify loads the command and takes what it takes, as it did when it
+// called the command's export. A copy of the command's source compiled some other way (a test harness) has no such file name and
+// is never this one.
+let commandEnvironment = null;
+
+/**
+ * The environment port of the engine's app.verify (engine/contract/app-verify-ports.js), over what the command took from its modules:
+ * { environment, isWorkspaceRefusal, isolatedReaderFor }.
+ * Each capture is destructured here, once, and called bare, as the command called it; a lazy group's forwarder is handed on unread.
+ * @param {object} entry the module that hands its captures (the command's own, as it loads)
+ * @param {object} captured fs, createAzHttpClient, nodeTransport, standaloneClient, isTranslationExport, dataverseOrigin, readBaseline,
+ *   readVerifyManifest, makeGenpageSdk, verifySpec, makeTempWorkspace, sdkWorkspace, assertSafeOutputDir, loadMakerSdk, readerHost
+ */
+function nodeVerifyEnvironment(entry, captured) {
+  const {
+    fs, createAzHttpClient, nodeTransport, standaloneClient, isTranslationExport, dataverseOrigin, readBaseline, readVerifyManifest,
+    makeGenpageSdk, verifySpec, makeTempWorkspace, sdkWorkspace, assertSafeOutputDir, loadMakerSdk, readerHost,
+  } = captured;
+
+  // An SDK on a THROWAWAY workspace — a temporary folder `dispose()` removes — and never on the app folder's own.
+  //
+  // For the run's own reads: every one of them goes to the server (queries, catalog and relationship reads,
+  // the privilege and setting reads), so nothing in the app folder's workspace could answer them, and opening it
+  // would only tie a read-only verify to the environment that workspace was first opened for (the SDK refuses a
+  // workspace for another one, WORKSPACE_ORG_MISMATCH) — a folder built in one environment and imported into another
+  // could not be verified there — and bind a folder that has no workspace yet to whichever environment verified first.
+  //
+  // For a dashboard read (the reader's dashboardComponents) the tiles verify checks must be the server's: read
+  // through the build's own workspace, a copy holding unpushed edits — or one another writer changed mid-read — was
+  // what got verified, and a forced refresh there could discard a concurrent writer's edit. A fresh workspace has no
+  // local copy to read, discard or race with, and a fresh SDK no cached read to hand back. One per read, not per run:
+  // a second read of the same dashboard must not come from the first one's cache.
+  async function throwawaySdk(env, httpClient, prefix, sdkOptions) {
+    const dir = makeTempWorkspace(prefix);
+    const { holdSdk, cleanup } = sdkWorkspace(dir);
+    try {
+      return { sdk: await makeProvision(env, dir, httpClient, sdkOptions, holdSdk), dispose: () => cleanup({ quietly: true }) };
+    } catch (e) {
+      cleanup({ quietly: true });
+      throw e;
+    }
+  }
+
+  // The reader for ONE dashboard read: a throwaway SDK (throwawaySdk), deleted after it. The HTTP client — and with it
+  // the Azure CLI token — is shared: `opts.httpClient` (the run's own), else one made on the first read. A client per
+  // read ran `az account get-access-token` once per dashboard. `opts.makeClient` is a test seam.
+  function isolatedReaderFor(env, opts = {}) {
+    let client = opts.httpClient || null;
+    const makeClient = opts.makeClient || createAzHttpClient;
+    // sdkOptions.themeReads: the theme's read (the reader's appTheme), strict theme policy (lib/app-theme-reads.js), `verify-theme-` folder, read where it always was. Without it, `throwawayPrefix` names the folder ALONE (the engine's lease judges its own theme reads): one of the two names, else refused before a folder is made.
+    const nameOnly = (options) => { const named = options ? options.throwawayPrefix : undefined; if (named === undefined) return 'verify-dashboard-'; if (['verify-theme-', 'verify-dashboard-'].includes(named)) return named; throw new TypeError('verify: a throwaway folder is named verify-theme- or verify-dashboard-'); };
+    return async (sdkOptions) => throwawaySdk(env, client || (client = makeClient(env, nodeTransport(env))), sdkOptions && sdkOptions.themeReads ? 'verify-theme-' : nameOnly(sdkOptions), sdkOptions);
+  }
+
+  async function makeProvision(env, workspaceDir, httpClient = createAzHttpClient(env, nodeTransport(env)), sdkOptions = {}, holdSdk = (sdk) => sdk) {
+    // A link at the workspace root would make the SDK storage follow it. Refuse before the
+    // factory runs. An explicit real directory is created if missing, then re-checked.
+    // The command's own fs, not a second copy: a caller that replaced fs must see the same create.
+    assertSafeOutputDir(workspaceDir, { create: true, fs });
+    // Through the command's own require (loadMakerSdk), at this call, as the command loaded it: a harness that hands the command a
+    // replacement maker SDK replaces this one.
+    const { createMakerSdk, createNodeWorkspaceStorage } = loadMakerSdk();
+    const sdk = holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspaceDir), instanceUrl: env, httpClient, ...(sdkOptions && sdkOptions.themeReads ? { themeReads: true } : {}) }));
+    await sdk.initWorkspace();
+    // Only the SDK is returned. The raw `httpClient` used to come back with it because the role
+    // privilege check had no SDK surface to read `EntityDefinitions(...)?$select=Privileges`; the
+    // vendored bundle now exposes `getEntityPrivileges`, so that escape hatch is gone. Handing the
+    // raw transport back with no caller is worse than useless — it advertises a bypass of the SDK
+    // that this file deliberately no longer takes.
+    return sdk;
+  }
+
+  // The workspace refusals the run throws, which the command reports itself (emitResult) and does not leave to its catch-all — as when the
+  // check was inline in main(). Identity only: a WeakSet holds nothing alive and carries nothing from one run to the next.
+  const workspaceRefusals = new WeakSet();
+
+  const environment = {
+    checkWorkspace: (workspaceDir) => assertSafeOutputDir(workspaceDir, { fs }),
+    workspaceRefusal: (err) => {
+      const refusal = err instanceof Error ? err : new Error(String(err));
+      workspaceRefusals.add(refusal);
+      return refusal;
+    },
+    // `auth` is the run's: { getToken } from a caller of the command's export, { tokens } from the dispatcher's engine (the run's tokens as
+    // the getter the HTTP client takes), or nothing — this process's own memo.
+    openClient: (env, auth) => standaloneClient({ createAzHttpClient, nodeTransport }, env, { sendOnce: isTranslationExport, getToken: tokenGetterOf(auth) }),
+    openSession: throwawaySdk,
+    openPageBackend: (env, options) => makeGenpageSdk(env, options),
+    environmentOrigin: (env) => dataverseOrigin(env),
+    readBaseline: (workspaceDir, key) => readBaseline(workspaceDir, key),
+    readVerifyManifest: (key) => readVerifyManifest(key),
+    specFolder: (specPath) => require('node:path').dirname(specPath),
+    isolatedReader: isolatedReaderFor,
+    readerHost: () => readerHost,
+    verifySpec: (spec, reader, options) => verifySpec(spec, reader, options),
+  };
+  if (commandEnvironment === null && entry && entry.filename === VERIFY_ENTRY) commandEnvironment = environment;
+  // Beside the port: how the command recognises a refusal of its own among the envelope's errors, and its exported dashboard reader.
+  return { environment, isWorkspaceRefusal: (err) => workspaceRefusals.has(err), isolatedReaderFor };
+}
+
+function tokenGetterOf(auth) {
+  if (!auth) return undefined;
+  if (auth.getToken !== undefined) return auth.getToken;
+  return auth.tokens ? require('./node/engine-node-tokens.js').legacyTokenGetter(auth.tokens) : undefined;
+}
+
+// The command's environment, for the dispatcher: the command is loaded (once per process) at the first call, as it was when the
+// dispatcher called its export.
+function commandVerifyEnvironment() {
+  require('../verify-model-app.js');
+  return commandEnvironment;
+}
+
+module.exports = { verifyReaderHost, nodeVerifyEnvironment, commandVerifyEnvironment };

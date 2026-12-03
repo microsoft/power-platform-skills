@@ -10,6 +10,7 @@
 //     use, so `--describe` loads none of the build engine.
 
 const core = require('./engine-node-core.js');
+const { VERIFY_RUN_PORTS } = require('../../engine/contract/app-verify-ports.js');
 
 // The dispatcher's legacy port, loaded on first use: the one member app.plan still delegates to (its op.legacy). Required from the
 // script itself (not its libraries) because the CLI holds the logic, so the dispatcher and the CLI run the same code. Every other
@@ -30,7 +31,11 @@ const legacyAuth = (options) => (options && options.tokens ? { getToken: require
 function defaultEnvironment() {
   return {
     readAppAccess: (envUrl, spec, options) => require('../write-app-spec-doc.js').discoverAppAccess(envUrl, spec, legacyAuth(options)),
-    verifyDeployment: (input, options = {}) => require('../verify-model-app.js').verifyDeployment(input, { warn: options.warn, ...legacyAuth(options) }),
+    // app.verify's members (engine/contract/app-verify-ports.js): the command's own environment (host/verify-node.js), which loads the command
+    // at the first call, as the dispatcher's verify always did. The run's tokens reach openClient as `auth`; they become the HTTP client's
+    // `getToken` here, in the dispatcher's own module, where its verify always made that getter (outside what the command itself reads).
+    ...Object.fromEntries(VERIFY_RUN_PORTS.map((member) => [member, (...args) => require('./verify-node.js').commandVerifyEnvironment()[member](...args)])),
+    openClient: (env, auth) => require('./verify-node.js').commandVerifyEnvironment().openClient(env, auth && auth.tokens ? legacyAuth(auth) : auth),
   };
 }
 

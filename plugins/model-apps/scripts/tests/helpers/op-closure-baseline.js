@@ -49,7 +49,7 @@ const OPERATIONS = Object.freeze({
     recorded: ['app.verify'], entries: [VERIFY, 'scripts/lib/verify-spec.js'], minRuns: 10,
     steps: [
       { label: 'lifecycle verify', expect: [at('app.verify', `${VERIFY}#readerFor`), at('app.verify', 'scripts/lib/verify-spec.js#verifySpec')] },
-      { label: 'engine app.verify (verifyDeployment)', expect: [at('app.verify', 'scope'), at('app.verify', `${VERIFY}#verifyDeployment`)] },
+      { label: 'engine app.verify (native)', expect: [at('app.verify', 'scope'), at('app.verify', 'scripts/lib/verify-spec.js#verifySpec')] },
     ],
   },
   // Dispatched natively (op-closure-driver.js nativeTeardownPlan): the engine's run inside a scope is the operation's only run; it has

@@ -8,7 +8,7 @@
 //                      identity check, the language reads, its own SDK, socket and journal);
 //   data.plan/data.add the sample-data phase alone (`--only sample-data`) as a dry run, and `--stage data` as an apply (an apply refuses the phase alone),
 //                      on the built app;
-//   app.verify         the harness's verification (readerFor + verifySpec) and the engine's app.verify (verifyDeployment);
+//   app.verify         the harness's verification (readerFor + verifySpec) and the engine's app.verify (native);
 //   app.teardown.plan  the engine's registered app.teardown.plan, dispatched natively (nativeTeardownPlan below);
 //   app.teardown       the teardown as an apply;
 //   app.teardown.engine the same apply on the engine route (engineTeardown below), last.
@@ -80,7 +80,8 @@ const { verifySpec } = require('../../lib/verify-spec.js');
 // loaded them before its pass moved into the engine (which takes the pure contract directly): which operation first loads a module is
 // load order, not work, and charging app.plan with it would make its list depend on what else the driver required.
 require('../../lib/app-spec.js');
-const { readerFor, verifyDeployment } = require('../../verify-model-app.js');
+const { readerFor } = require('../../verify-model-app.js');
+const { commandVerifyEnvironment } = require('../../host/verify-node.js');
 const { appUniqueName } = require('../../lib/sdk-build.js');
 const { PHASES } = require('../../../engine/support/stages.js');
 const { createNodeEngine } = require('../../host/engine-node-core.js');
@@ -258,10 +259,11 @@ const commandOptions = (org, harness, apply) => ({
     return onEngineSocket(org, () => runBuildCommand({ env: org.origin, spec: edited, workspaceDir: harness.workspaceDir, opts: commandOptions(org, harness, true) }));
   }, answered);
   await step('app.verify', 'lifecycle verify', () => harness.verify(edited), (r) => (r && r.ok ? null : JSON.stringify(r && r.checks && r.checks.filter((c) => !c.present)).slice(0, 2000)));
-  await step('app.verify', 'engine app.verify (verifyDeployment)', async () => {
+  await step('app.verify', 'engine app.verify (native)', async () => {
     const specPath = path.join(harness.appDir, 'app-spec.json');
     fs.writeFileSync(specPath, JSON.stringify(edited));
-    const engine = createNodeEngine({ env: process.env, environment: { verifyDeployment } });
+    // The engine's own run (engine/verify/verify-run.js) over the command line's environment port, as the dispatcher's engine binds it.
+    const engine = createNodeEngine({ env: process.env, environment: commandVerifyEnvironment() });
     const envelope = await hook.scope('app.verify', () => engine.run({ op: 'app.verify', input: { spec: edited, env: org.origin, specPath, workspaceDir: harness.workspaceDir } }));
     return envelope.ok ? { ok: envelope.result.report.ok, payload: envelope.result.report } : envelope;
   }, answered);

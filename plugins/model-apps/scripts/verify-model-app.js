@@ -60,92 +60,40 @@ const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { enginePluginVersion, ownVersionWords } = lazyFunctions(() => require('./lib/app-spec.js'));
 const { createNodeVerifyEngine, ownVerifyCheck, rethrow } = require('./host/engine-node-core.js'); const { heldRequest } = require('./host/engine-node-core.js'); /* this command's check, handed to the host once as this entry is first evaluated; the host calls that binding, never the export (ownVerifyCheck) */ const ownCheck = ownVerifyCheck(module, verifyDeployment);
 const { makeGenpageSdk } = lazyFunctions(() => require('./lib/genpage-sdk.js'));
-const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { assertSafeOutputDir } = require('./lib/safe-fs.js');
 // The app's id and the ids of the roles associated with it live in engine/features/app/app-roles.js: the design document reads the same relationship. Still exported from here.
 const { appIdFor, appRoleIdsFor } = require('../engine/features/app/app-roles.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { componentTargetsFor } = require('../engine/verify/component-targets.js');
-const { sitemapXmlFor, createVerifyReader, PAGE_READS_END_WAIT_MS } = require('../engine/verify/verify-reader.js');
-const { verifyReaderHost } = require('./host/verify-node.js');
+const { sitemapXmlFor: readSitemapXml, createVerifyReader } = require('../engine/verify/verify-reader.js');
+const { verifyReaderHost, nodeVerifyEnvironment } = require('./host/verify-node.js');
+const { verifyDeployment: runVerification, inspectComponents: inspectWith } = require('../engine/verify/verify-run.js');
 // What the reader takes from this command's own bindings, as they are: the translation export (taken as this entry loads) and the declared
 // artifacts' readers (each lazy group loaded at its first call). The reader calls each bare, as this file called them.
 const readerHost = verifyReaderHost({ readTranslationLabels, readLiveForm, readLiveDashboard, readLiveRule, readLiveBpf });
 
-// An SDK on a THROWAWAY workspace — a temporary folder `dispose()` removes — and never on the app folder's own.
-//
-// For the run's own reads: every one of them goes to the server (queries, catalog and relationship reads,
-// the privilege and setting reads), so nothing in the app folder's workspace could answer them, and opening it
-// would only tie a read-only verify to the environment that workspace was first opened for (the SDK refuses a
-// workspace for another one, WORKSPACE_ORG_MISMATCH) — a folder built in one environment and imported into another
-// could not be verified there — and bind a folder that has no workspace yet to whichever environment verified first.
-//
-// For a dashboard read (readerFor's dashboardComponents) the tiles verify checks must be the server's: read
-// through the build's own workspace, a copy holding unpushed edits — or one another writer changed mid-read — was
-// what got verified, and a forced refresh there could discard a concurrent writer's edit. A fresh workspace has no
-// local copy to read, discard or race with, and a fresh SDK no cached read to hand back. One per read, not per run:
-// a second read of the same dashboard must not come from the first one's cache.
-async function throwawaySdk(env, httpClient, prefix, sdkOptions) {
-  const dir = makeTempWorkspace(prefix);
-  const { holdSdk, cleanup } = sdkWorkspace(dir);
-  try {
-    return { sdk: await makeProvision(env, dir, httpClient, sdkOptions, holdSdk), dispose: () => cleanup({ quietly: true }) };
-  } catch (e) {
-    cleanup({ quietly: true });
-    throw e;
-  }
-}
-
-// The reader for ONE dashboard read: a throwaway SDK (throwawaySdk), deleted after it. The HTTP client — and with it
-// the Azure CLI token — is shared: `opts.httpClient` (the run's own), else one made on the first read. A client per
-// read ran `az account get-access-token` once per dashboard. `opts.makeClient` is a test seam.
-function isolatedReaderFor(env, opts = {}) {
-  let client = opts.httpClient || null;
-  const makeClient = opts.makeClient || createAzHttpClient;
-  // sdkOptions.themeReads: the theme's read (readerFor's appTheme), strict theme policy (lib/app-theme-reads.js), `verify-theme-` folder, read where it always was. Without it, `throwawayPrefix` names the folder ALONE (the engine's lease judges its own theme reads): one of the two names, else refused before a folder is made.
-  const nameOnly = (options) => { const named = options ? options.throwawayPrefix : undefined; if (named === undefined) return 'verify-dashboard-'; if (['verify-theme-', 'verify-dashboard-'].includes(named)) return named; throw new TypeError('verify: a throwaway folder is named verify-theme- or verify-dashboard-'); };
-  return async (sdkOptions) => throwawaySdk(env, client || (client = makeClient(env, nodeTransport(env))), sdkOptions && sdkOptions.themeReads ? 'verify-theme-' : nameOnly(sdkOptions), sdkOptions);
-}
-
-async function makeProvision(env, workspaceDir, httpClient = createAzHttpClient(env, nodeTransport(env)), sdkOptions = {}, holdSdk = (sdk) => sdk) {
-  // A link at the workspace root would make the SDK storage follow it. Refuse before the
-  // factory runs. An explicit real directory is created if missing, then re-checked.
-  // The module's own fs, not a second copy: a caller that replaced fs must see the same create.
-  assertSafeOutputDir(workspaceDir, { create: true, fs });
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js');
-  const sdk = holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspaceDir), instanceUrl: env, httpClient, ...(sdkOptions && sdkOptions.themeReads ? { themeReads: true } : {}) }));
-  await sdk.initWorkspace();
-  // Only the SDK is returned. The raw `httpClient` used to come back with it because the role
-  // privilege check had no SDK surface to read `EntityDefinitions(...)?$select=Privileges`; the
-  // vendored bundle now exposes `getEntityPrivileges`, so that escape hatch is gone. Handing the
-  // raw transport back with no caller is worse than useless — it advertises a bypass of the SDK
-  // that this file deliberately no longer takes.
-  return sdk;
-}
+// The environment port of the engine's app.verify (engine/contract/app-verify-ports.js) over what this command took from its modules, as it took
+// them: the HTTP client and transport, the throwaway SDK workspaces (an SDK never on the app folder's own `.maker-workspace`: host/verify-node.js
+// says why), the page backend, the workspace's records and the comparison pass. The maker SDK is loaded through this command's own require, at the
+// first SDK it opens, as it always was.
+const { environment: verifyEnvironment, isWorkspaceRefusal, isolatedReaderFor } = nodeVerifyEnvironment(module, {
+  fs, createAzHttpClient, nodeTransport, standaloneClient, isTranslationExport, dataverseOrigin, readBaseline, readVerifyManifest, makeGenpageSdk, verifySpec,
+  makeTempWorkspace, sdkWorkspace, assertSafeOutputDir, loadMakerSdk: () => require('./lib/maker-sdk.js'), readerHost,
+});
 
 // The reader verifySpec reads the deployed app through, and the app's sitemap XML, are engine/verify/verify-reader.js's; this command
 // hands the reader the Node work it cannot do itself (readerHost, below). Both are still exported from here.
 function readerFor(sdk, appUnique, opts) {
   return createVerifyReader(sdk, appUnique, opts, readerHost);
 }
+async function sitemapXmlFor(sdk, appUnique) {
+  return readSitemapXml(sdk, appUnique);
+}
 
-// Runs the inspection with the run's SDK (GETs of the tables' `appaction` rows only) and answers what verify prints: `ok`,
-// the counts and one line per control that did not pass. It never throws: an inspection that cannot run is a failed
-// requested check, reported by its code and HTTP status (findingOf — never the service's words). The helper is loaded only
-// here, so a verify without the flag reads nothing it did not read before.
+// The component inspection --inspect-components runs is the engine's too (engine/verify/verify-run.js). Still exported from here.
 async function inspectComponents(sdk, spec) {
-  const commands = componentTargetsFor(spec);
-  if (!commands.length) return { ok: true, summary: { pass: 0, fail: 0, unverified: 0 }, problems: [], note: 'the spec declares no command controls, so there was nothing to inspect' };
-  const { verifyFeatures, describeFeatureCheck } = require('../engine/verify/feature-verify.js');
-  try {
-    const fv = await verifyFeatures(sdk, { commands, dashboards: [] });
-    return { ok: fv.ok, summary: fv.summary, problems: fv.checks.filter((c) => c.status !== 'pass').map(describeFeatureCheck) };
-  } catch (err) {
-    const { findingOf } = require('../engine/support/readonly-operations.js');
-    const f = findingOf(err, 'INSPECTION_FAILED');
-    return { ok: false, summary: null, problems: [`UNVERIFIED component inspection could not run: ${f.code}${f.statusCode !== undefined ? ` (HTTP ${f.statusCode})` : ''}: ${f.message}`] };
-  }
+  return inspectWith(sdk, spec);
 }
 
 // An agent reads the result off a console, and Windows PowerShell 5.1 decodes a child's stdout with the OEM code page: the UTF-8 bytes of an em dash in a warning reach it as three other
@@ -153,71 +101,12 @@ async function inspectComponents(sdk, spec) {
 // parser, and nothing a code page can garble (asciiJson in lib/dataverse-auth.js). It is for the result only: stderr is for people and is written as it is.
 const RESULT_AS_ASCII = { ascii: true };
 
-// The workspace refusals verifyDeployment throws, which main() reports itself (emitResult) and does not leave to main().catch — as when the check
-// was inline in main(). Identity only: a WeakSet holds nothing alive and carries nothing from one run to the next.
-const workspaceRefusals = new WeakSet();
-
-// The verification itself, for a spec the engine's app.verify accepted: the workspace check, the reads and the comparison, and the disposal of what
-// the run opened. It prints nothing but its warnings (through `warn`) and returns what main() prints: `report` is verifySpec's, `components`
-// the --inspect-components answer (undefined without it). It is the environment port of the engine's `app.verify`
-// (host/engine-node-host.js); a refused workspace link is thrown, which main() reports exactly as it did when it was inline. `getToken` is the one-process
-// dispatcher's: the engine's token for this run, in place of this process's own memo; the CLI gives none.
+// The verification itself — the workspace check, the reads and the comparison, and the disposal of what the run opened — is the engine's
+// (engine/verify/verify-run.js), over this command's environment port; the engine's `app.verify` calls it there. Still exported from here: it
+// prints nothing but its warnings (through `warn`), returns { report, components }, and throws a refused workspace link. `getToken` is a
+// caller's token source in place of this process's own memo.
 async function verifyDeployment({ env, spec, specPath, workspaceDir, languageCode, inspectComponents: inspect }, { warn, getToken }) {
-  // Only the build's baseline is READ from here, so nothing is created: a folder that does not exist (or cannot be
-  // inspected) is simply one with no baseline. A LINK at the folder is still refused, as everywhere else the plugin
-  // takes a workspace — the baseline would be read from wherever the link points.
-  try {
-    assertSafeOutputDir(workspaceDir, { fs });
-  } catch (err) {
-    if (!(err && err.reason === 'uninspectable')) {
-      const refusal = err instanceof Error ? err : new Error(String(err));
-      workspaceRefusals.add(refusal);
-      throw refusal;
-    }
-  }
-  // The one request this run sends once whatever answers it is the translation export (isTranslationExport): a long action, which a re-send would run a second time.
-  const httpClient = standaloneClient({ createAzHttpClient, nodeTransport }, env, { sendOnce: isTranslationExport, getToken });
-  // The SDK works in a throwaway workspace (see throwawaySdk), never the app folder's `.maker-workspace`: verify
-  // must run against any environment the app is deployed to, whichever one that folder was built against.
-  const session = await throwawaySdk(env, httpClient, 'verify-');
-  let r;
-  let components;
-  let genpage;
-  try {
-    // The page backend works in a throwaway workspace of its own, made when the first page is read (an app with no pages makes none) — not
-    // in this run's. A page read the pass gave up on can still be running when the pass ends, and only a workspace the backend made itself is
-    // one it can close: through lib/genpage-sdk.js dispose() that read can neither write into the folder once it is removed nor put it back.
-    // The run's HTTP client is shared, so the Azure CLI token is too.
-    genpage = makeGenpageSdk(env, { httpClient });
-    // The spec's baseline for this environment and app, when the workspace has one: an icon the build
-    // kept because it was changed in the designer since then is not a failure (AB#6726727). It is keyed by
-    // environment, so a folder built against another one yields none.
-    const baselineSpec = readBaseline(workspaceDir, { environment: dataverseOrigin(env), appUniqueName: appUniqueName(spec) }) || undefined;
-    // The managed bindings recorded in the same workspace for this environment, app and solution (lib/managed-bindings.js), read only:
-    // a bound view or chart is held to its bound id by a fresh read, a bound declared form to its declaration and last proof (with the
-    // group's consumer state, readVerifyManifest), a bound declared dashboard, business rule or business process flow likewise, and a pending or unusable group is listed as unverified.
-    const managedManifest = spec.solution && spec.solution.uniqueName
-      ? readVerifyManifest({ workspaceDir, environment: dataverseOrigin(env), appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution.uniqueName })
-      : undefined;
-    // `appDir`: a web resource's `contentPath` is read relative to the spec's folder, as the build reads it, to compare its content.
-    r = await verifySpec(spec, readerFor(session.sdk, appUniqueName(spec), { genpage, workspaceDir, commandStateClient: httpClient, isolatedReader: isolatedReaderFor(env, { httpClient }) }), { baselineSpec, languageCode, appDir: path.dirname(specPath), managedManifest });
-    // Only when asked, and before the SDK's workspace is disposed below.
-    if (inspect === true) components = await inspectComponents(session.sdk, spec);
-  } finally {
-    // Before the result is printed: emitResult ends the process, so a cleanup placed after it never ran.
-    // The backend first, and awaited: a page read the pass gave up on can still be running, and its workspace is closed and removed once the storage
-    // calls it had under way have settled — so nothing it does later can put the page's source back in the temp directory. dispose() joins the cleanup
-    // endPageReads started and gave up waiting for, so this answers only once every workspace is gone — or, at the bound, says which is not (a backend that
-    // cannot answer must not hold the process for ever, and must not be reported as done while a page's source is on disk).
-    try {
-      if (genpage && typeof genpage.dispose === 'function') {
-        const leftOnDisk = leftOnDiskWarning(await genpage.dispose({ waitMs: PAGE_READS_END_WAIT_MS }));
-        if (leftOnDisk) warn(leftOnDisk);
-      }
-    } catch { /* best-effort */ }
-    session.dispose();
-  }
-  return { report: r, components };
+  return runVerification({ env, spec, specPath, workspaceDir, languageCode, inspectComponents: inspect }, { warn, auth: { getToken } }, verifyEnvironment);
 }
 
 async function main() {
@@ -275,7 +164,7 @@ async function main() {
   // the manifest cannot be read (lib/app-spec.js enginePluginVersion), and a refusal made with that stand-in is put back in this plugin's own
   // words (ownVersionWords) — so the command answers a spec as it did when it judged the spec itself.
   // The request is held in a holder the host opens at the call (host/engine-node-core.js heldRequest): no frame here holds the spec beside the engine's copy.
-  const envelope = await createNodeVerifyEngine({ env: process.env, pluginVersion: enginePluginVersion() }, ownCheck)
+  const envelope = await createNodeVerifyEngine({ env: process.env, pluginVersion: enginePluginVersion(), environment: verifyEnvironment }, ownCheck)
     .run(request, { onWarning });
   const warnings = envelope.warnings;
   if (!envelope.ok && envelope.error.code === 'SPEC_INVALID') {
@@ -283,7 +172,7 @@ async function main() {
     return;
   }
   if (!envelope.ok) {
-    if (workspaceRefusals.has(envelope.error.cause)) { emitResult(false, envelope.error.cause); return; }
+    if (isWorkspaceRefusal(envelope.error.cause)) { emitResult(false, envelope.error.cause); return; }
     // An implementation's own error is thrown again, to reach main().catch as it did before; a refusal by the engine as an Error naming its code.
     rethrow(envelope);
   }

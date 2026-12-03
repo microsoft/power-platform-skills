@@ -10,6 +10,9 @@ const { R } = require('../contract/result-schema.js');
 const { VERIFY_CHECK_KINDS, ENVIRONMENT_NAMED_CHECK_KINDS } = require('../contract/result-registries.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { migrateAppSpec, validateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
 const { portReadsOnly } = require('../support/local-inputs.js');
+const { VERIFY_RUN_PORTS } = require('../contract/app-verify-ports.js');
+// The verification and its reader load at the first verify, not with the catalog.
+const { verifyDeployment } = lazyFunctions(() => require('../verify/verify-run.js'));
 
 // The deploy profile, so a malformed spec is a structured refusal rather than a later throw when the reads dereference
 // spec.entities / schemaName; with every rule below made a warning, because verification creates and updates nothing and the spec
@@ -39,8 +42,9 @@ module.exports = {
   // Reads the environment, plus the workspace baseline and web resource content from the app folder.
   capabilities: ['environment', 'files'],
   conditionalCapabilities: [],
-  // The methods run() calls on a capability's port; 'files' is presence only (the delegates read the app folder themselves).
-  calls: { environment: ['verifyDeployment'] },
+  // The methods run() calls on a capability's port (contract/app-verify-ports.js); 'files' is presence only (the environment's members read the
+  // workspace and the app folder).
+  calls: { environment: VERIFY_RUN_PORTS },
   // The App Spec contract's URL rules and the running plugin's version (a spec's `minimumPluginVersion`), for the validation above.
   services: ['url', 'facts'],
   conditionalServices: [],
@@ -61,11 +65,11 @@ module.exports = {
       inspectComponents: { type: 'boolean', description: 'also inspect command-bar controls' },
     },
   },
-  // `input` is the engine's frozen snapshot. A port the host names as its own read-only one (support/local-inputs.js: the command line's
-  // stock deployment check) is handed the spec as it is, with the migration and the validator, which only read it — a second copy
-  // of a large spec would only double what the run holds — and its answer is made the caller's own (snapshot.js `copy.owned`), so
-  // nothing in it is a frozen piece of the snapshot. Any other implementation is handed, as it always was, copies it may change:
-  // the spec copied once before the migration, and the rest of the input.
+  // `input` is the engine's frozen snapshot. The command line's own environment (named read-only by its host, support/local-inputs.js:
+  // its stock deployment check stands beside the members) is handed the spec as it is, with the migration and the validator, which only
+  // read it — a second copy of a large spec would only double what the run holds — and its answer is made the caller's own (snapshot.js
+  // `copy.owned`), so nothing in it is a frozen piece of the snapshot. Any other environment is handed, as it always was, copies it may
+  // change: the spec copied once before the migration, and the rest of the input.
   async run({ input, ports, warn, failure, CODES, tokens, copy, facts }) {
     const shared = portReadsOnly(facts, 'environment.verifyDeployment');
     const spec = migrateAppSpec(shared ? input.spec : copy(input.spec));
@@ -74,13 +78,11 @@ module.exports = {
     if (!validation.ok) {
       return failure(CODES.SPEC_INVALID, 'the App Spec is not valid for verification', { details: { errors: validation.errors } });
     }
-    // The rest of the input is copied without the spec, which is handled above: the delegate owns every part of what it is handed
-    // that it may change.
     const { spec: admitted, ...rest } = input;
-    // The run's tokens go along only when the host gave the engine a token source (the dispatcher); a CLI shim's call is unchanged.
-    // Not awaited here: the delegate's answer is returned as it always was, so this frame is not on the stack of what it sends.
-    const answer = ports.environment.verifyDeployment({ ...copy(rest), spec }, { warn, ...(tokens ? { tokens } : {}) });
-    return shared ? Promise.resolve(answer).then((value) => copy.owned(value)) : answer;
+    // The run's tokens go along only when the host gave the engine a token source (the dispatcher); a command line's own run signs as it
+    // always did. Not awaited here: this frame is not on the stack of what the verification sends.
+    const answer = verifyDeployment({ ...(shared ? rest : copy(rest)), spec }, { warn, auth: tokens ? { tokens } : {} }, ports.environment);
+    return shared ? answer.then((value) => copy.owned(value)) : answer;
   },  // The answer (result-schema.js): the report of scripts/lib/verify-spec.js and the component inspection of verify-model-app.js. A
   // check's kind is an engine value (VERIFY_CHECK_KINDS, every kind the checkers emit); its name is what the spec declared, except for
   // the kinds whose name the environment supplied (a page the spec does not list, a managed record's key), which are withheld. A

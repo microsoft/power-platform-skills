@@ -14,6 +14,7 @@ const { createAzTokenSource, legacyTokenGetter } = require('../host/node/engine-
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const auth = require('../lib/dataverse-auth.js');
 const { DEFAULT_REFRESH_BEFORE_MS } = require('../../engine/tokens.js');
+const { memoryVerifyEnvironment } = require('../../engine/tests/helpers/verify-environment.js');
 
 const SAMPLE = require('../../samples/app-spec.project-tracker.json');
 const CONTOSO = 'https://contoso.crm.dynamics.com';
@@ -81,12 +82,15 @@ function engineFor(az, dv, { echo, reads = 1, secondEnv = null } = {}) {
       if (echo) return echo(token);
       return null;
     },
-    verifyDeployment: async (input, { warn, tokens }) => {
-      const token = tokens.get(input.env);
-      warn(`verify saw ${token}`);
-      return { env: input.env, echoed: token };
-    },
   };
+  // A verification over memory members that hand the run's token on: openClient reads it as the real client does, the page backend's
+  // close leaves a file named by it (the run's one warning), and the report carries it back.
+  let token;
+  Object.assign(environment, memoryVerifyEnvironment({
+    openClient: (env, auth) => { token = auth.tokens.get(env); return { env }; },
+    openPageBackend: () => ({ dispose: async () => ({ left: [`verify saw ${token}`] }) }),
+    verifySpec: async (spec, reader, { appDir }) => ({ ok: true, checks: [], missing: [], env: CONTOSO, echoed: token, appDir }),
+  }));
   return createNodeEngine({ env: {}, defaults: true, tokens: az.source, environment });
 }
 
@@ -339,7 +343,8 @@ test('(d) a token one run obtained is scrubbed from that run\'s envelope — res
   assert.strictEqual(verify.ok, true, JSON.stringify(verify.error));
   const seen = JSON.stringify([verify.result, verify.warnings, heard]);
   for (const part of ownParts(tokA)) assert.ok(!seen.includes(part));
-  assert.strictEqual(verify.result.env, CONTOSO);
+  assert.strictEqual(verify.result.report.env, CONTOSO);
+  assert.strictEqual(heard.length, 1, 'the run\'s warning reached onWarning');
   assert.strictEqual(azA.spawns.length, 1, 'the verify reused the token the doc run read');
 });
 
