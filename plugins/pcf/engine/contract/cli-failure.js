@@ -68,7 +68,19 @@ function authorizeFlag(approval) {
   return `--authorize <approval> — <approval> is exactly the JSON string ${JSON.stringify(text)} (decode its escapes); its characters are quoted differently by each shell, so pass that exact key as ONE --authorize argument, for example by asking the agent to run the build with it`;
 }
 
+// commandArg's spelling of `value`, or — when it has none — `placeholder` (`<file>`), with the sentence a message adds to name the value as data, never as part of
+// a command.
+function commandArgOrPlaceholder(value, placeholder) {
+  const arg = commandArg(value);
+  if (arg !== null) return { arg, note: '' };
+  return {
+    arg: placeholder,
+    note: `${placeholder} is ${JSON.stringify(String(value))}; it is not written into the command because no way of writing it reaches the command unchanged in both PowerShell and a POSIX shell.`,
+  };
+}
+
 module.exports = {
   commandArg,
+  commandArgOrPlaceholder,
   authorizeFlag,
 };
