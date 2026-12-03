@@ -1,0 +1,7404 @@
+{
+ "routes": {
+  "shape": {
+   "keys": [
+    "openStandaloneManagedFence",
+    "assertStandaloneAppWrite",
+    "openStandaloneAppWriteFence",
+    "rereadManagedFence",
+    "createUnreadableStoreBarrier",
+    "APP_WRITE_WITHHELD"
+   ],
+   "frozen": false,
+   "exports": {
+    "openStandaloneManagedFence": {
+     "type": "function",
+     "name": "openStandaloneManagedFence",
+     "length": 0,
+     "constructible": true,
+     "async": false,
+     "arrow": false
+    },
+    "assertStandaloneAppWrite": {
+     "type": "function",
+     "name": "assertStandaloneAppWrite",
+     "length": 2,
+     "constructible": true,
+     "async": false,
+     "arrow": false
+    },
+    "openStandaloneAppWriteFence": {
+     "type": "function",
+     "name": "openStandaloneAppWriteFence",
+     "length": 0,
+     "constructible": true,
+     "async": false,
+     "arrow": false
+    },
+    "rereadManagedFence": {
+     "type": "function",
+     "name": "rereadManagedFence",
+     "length": 2,
+     "constructible": true,
+     "async": false,
+     "arrow": false
+    },
+    "createUnreadableStoreBarrier": {
+     "type": "function",
+     "name": "createUnreadableStoreBarrier",
+     "length": 0,
+     "constructible": false,
+     "async": false,
+     "arrow": true
+    },
+    "APP_WRITE_WITHHELD": {
+     "type": "string",
+     "json": "\"publication-withheld\""
+    }
+   }
+  },
+  "no-environment / open": {
+   "result": {
+    "value": {
+     "absent": true,
+     "debt": [],
+     "barrier": {
+      "id": "B0",
+      "withheld": [],
+      "appWrite": {
+       "ok": true
+      }
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      null
+     ],
+     "result": false
+    }
+   ]
+  },
+  "no-environment / page-write": {
+   "result": {
+    "opened": {
+     "barrier": "null",
+     "keys": [
+      "barrier",
+      "underLease"
+     ]
+    },
+    "underLease": {
+     "value": "undefined"
+    },
+    "after": "null",
+    "answers": null
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      null
+     ],
+     "result": false
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      null
+     ],
+     "result": false
+    }
+   ]
+  },
+  "no-environment / teardown-apply": {
+   "result": {
+    "entry": {
+     "barrier": "B0"
+    },
+    "gate": {
+     "id": "B0",
+     "withheld": [],
+     "appWrite": {
+      "ok": true
+     }
+    },
+    "reread": {
+     "same": true,
+     "managedFenceError": null
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      null
+     ],
+     "result": false
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      null
+     ],
+     "result": false
+    }
+   ]
+  },
+  "not-https / open": {
+   "result": {
+    "value": {
+     "absent": true,
+     "debt": [],
+     "barrier": {
+      "id": "B0",
+      "withheld": [],
+      "appWrite": {
+       "ok": true
+      }
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "http://contoso.crm.dynamics.com"
+     ],
+     "result": false
+    }
+   ]
+  },
+  "not-https / page-write": {
+   "result": {
+    "opened": {
+     "barrier": "null",
+     "keys": [
+      "barrier",
+      "underLease"
+     ]
+    },
+    "underLease": {
+     "value": "undefined"
+    },
+    "after": "null",
+    "answers": null
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "http://contoso.crm.dynamics.com"
+     ],
+     "result": false
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "http://contoso.crm.dynamics.com"
+     ],
+     "result": false
+    }
+   ]
+  },
+  "not-https / teardown-apply": {
+   "result": {
+    "entry": {
+     "barrier": "B0"
+    },
+    "gate": {
+     "id": "B0",
+     "withheld": [],
+     "appWrite": {
+      "ok": true
+     }
+    },
+    "reread": {
+     "same": true,
+     "managedFenceError": null
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "http://contoso.crm.dynamics.com"
+     ],
+     "result": false
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "http://contoso.crm.dynamics.com"
+     ],
+     "result": false
+    }
+   ]
+  },
+  "no-workspace / open": {
+   "result": {
+    "value": {
+     "absent": true,
+     "debt": [],
+     "barrier": {
+      "id": "B0",
+      "withheld": [],
+      "appWrite": {
+       "ok": true
+      }
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case6/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case6/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case6/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "no-workspace / page-write": {
+   "result": {
+    "opened": {
+     "barrier": {
+      "id": "B1",
+      "withheld": [],
+      "appWrite": {
+       "ok": true
+      }
+     },
+     "keys": [
+      "barrier",
+      "underLease"
+     ]
+    },
+    "underLease": {
+     "value": "undefined"
+    },
+    "after": {
+     "id": "B1",
+     "withheld": [],
+     "appWrite": {
+      "ok": true
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case7/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case7/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case7/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B1"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case7/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case7/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case7/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "no-workspace / teardown-apply": {
+   "result": {
+    "entry": {
+     "barrier": "B0"
+    },
+    "gate": {
+     "id": "B0",
+     "withheld": [],
+     "appWrite": {
+      "ok": true
+     }
+    },
+    "reread": {
+     "same": true,
+     "managedFenceError": null
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case8/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case8/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case8/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case8/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case8/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case8/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "workspace-is-a-file / open": {
+   "result": {
+    "value": {
+     "absent": true,
+     "debt": [],
+     "barrier": {
+      "id": "B0",
+      "withheld": [],
+      "appWrite": {
+       "ok": true
+      }
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case9/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case9/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case9/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "workspace-is-a-file / page-write": {
+   "result": {
+    "opened": {
+     "barrier": {
+      "id": "B1",
+      "withheld": [],
+      "appWrite": {
+       "ok": true
+      }
+     },
+     "keys": [
+      "barrier",
+      "underLease"
+     ]
+    },
+    "underLease": {
+     "value": "undefined"
+    },
+    "after": {
+     "id": "B1",
+     "withheld": [],
+     "appWrite": {
+      "ok": true
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case10/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case10/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case10/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B1"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case10/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case10/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case10/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "workspace-is-a-file / teardown-apply": {
+   "result": {
+    "entry": {
+     "barrier": "B0"
+    },
+    "gate": {
+     "id": "B0",
+     "withheld": [],
+     "appWrite": {
+      "ok": true
+     }
+    },
+    "reread": {
+     "same": true,
+     "managedFenceError": null
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case11/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case11/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case11/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case11/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case11/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case11/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "workspace-under-a-file / open": {
+   "result": {
+    "value": {
+     "absent": true,
+     "debt": [],
+     "barrier": {
+      "id": "B0",
+      "withheld": [],
+      "appWrite": {
+       "ok": true
+      }
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case12/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case12/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case12/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "workspace-under-a-file / page-write": {
+   "result": {
+    "opened": {
+     "barrier": {
+      "id": "B1",
+      "withheld": [],
+      "appWrite": {
+       "ok": true
+      }
+     },
+     "keys": [
+      "barrier",
+      "underLease"
+     ]
+    },
+    "underLease": {
+     "value": "undefined"
+    },
+    "after": {
+     "id": "B1",
+     "withheld": [],
+     "appWrite": {
+      "ok": true
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case13/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case13/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case13/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B1"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case13/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case13/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case13/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "workspace-under-a-file / teardown-apply": {
+   "result": {
+    "entry": {
+     "barrier": "B0"
+    },
+    "gate": {
+     "id": "B0",
+     "withheld": [],
+     "appWrite": {
+      "ok": true
+     }
+    },
+    "reread": {
+     "same": true,
+     "managedFenceError": null
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case14/app/plain/ws"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case14/app/plain/ws"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case14/app/plain/ws"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case14/app/plain/ws"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case14/app/plain/ws"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case14/app/plain/ws"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "no-store-file / open": {
+   "result": {
+    "value": {
+     "absent": true,
+     "debt": [],
+     "barrier": {
+      "id": "B0",
+      "withheld": [],
+      "appWrite": {
+       "ok": true
+      }
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case15/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case15/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case15/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "no-store-file / page-write": {
+   "result": {
+    "opened": {
+     "barrier": {
+      "id": "B1",
+      "withheld": [],
+      "appWrite": {
+       "ok": true
+      }
+     },
+     "keys": [
+      "barrier",
+      "underLease"
+     ]
+    },
+    "underLease": {
+     "value": "undefined"
+    },
+    "after": {
+     "id": "B1",
+     "withheld": [],
+     "appWrite": {
+      "ok": true
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case16/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case16/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case16/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B1"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case16/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case16/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case16/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "no-store-file / teardown-apply": {
+   "result": {
+    "entry": {
+     "barrier": "B0"
+    },
+    "gate": {
+     "id": "B0",
+     "withheld": [],
+     "appWrite": {
+      "ok": true
+     }
+    },
+    "reread": {
+     "same": true,
+     "managedFenceError": null
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case17/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case17/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case17/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case17/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case17/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case17/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "listing-fails / open": {
+   "result": {
+    "threw": {
+     "name": "Error",
+     "code": "managed-binding-store-unreadable",
+     "message": "the workspace <root>/case18/app/.maker-workspace could not be listed for a managed binding store (EACCES)"
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case18/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case18/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case18/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "listing-fails / page-write": {
+   "result": {
+    "opened": {
+     "threw": {
+      "name": "Error",
+      "code": "managed-binding-store-unreadable",
+      "message": "the workspace <root>/case19/app/.maker-workspace could not be listed for a managed binding store (EACCES)"
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case19/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case19/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case19/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "listing-fails / teardown-apply": {
+   "result": {
+    "entry": {
+     "threw": {
+      "code": "managed-binding-store-unreadable",
+      "message": "the workspace <root>/case20/app/.maker-workspace could not be listed for a managed binding store (EACCES)"
+     }
+    },
+    "gate": {
+     "id": "B1",
+     "withheld": [],
+     "appWrite": {
+      "ok": true
+     }
+    },
+    "reread": {
+     "same": true,
+     "managedFenceError": {
+      "code": "managed-binding-store-unreadable",
+      "message": "the workspace <root>/case20/app/.maker-workspace could not be listed for a managed binding store (EACCES)"
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish request that could not be read was not sent: the publish of  is withheld in this run\"}}"
+      }
+     },
+     "all": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish of every table was not sent: the publish of  is withheld in this run\"}}"
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case20/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case20/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case20/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "publication-barrier.createWithholdAllBarrier",
+     "receiver": "undefined",
+     "args": [
+      "the app's managed binding store could not be read"
+     ],
+     "result": "B1"
+    }
+   ]
+  },
+  "pending / open": {
+   "result": {
+    "value": {
+     "absent": false,
+     "debt": [
+      {
+       "family": "view",
+       "key": "account/held",
+       "kind": "hold",
+       "targets": {
+        "scopes": [
+         {
+          "type": "table",
+          "table": "account"
+         }
+        ],
+        "ids": [
+         "<guid>"
+        ]
+       },
+       "token": "<guid>"
+      }
+     ],
+     "barrier": {
+      "id": "B0",
+      "withheld": [
+       {
+        "table": "account",
+        "blockedBy": [
+         "managed view \"account/held\" (an earlier change is not yet proved)"
+        ],
+        "skipped": []
+       }
+      ],
+      "appWrite": {
+       "ok": false,
+       "tables": [
+        "account"
+       ],
+       "unknownHoldings": true,
+       "blockedBy": [
+        "managed view \"account/held\" (an earlier change is not yet proved)"
+       ]
+      }
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish of every table was not sent: the publish of account is withheld in this run\"}}"
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case21/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case21/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case21/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case21/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case21/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case21/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case21/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "pending / page-write": {
+   "result": {
+    "opened": {
+     "threw": {
+      "name": "Error",
+      "code": "publication-withheld",
+      "message": "the app was not written or published: the forms the app holds could not be read, so it may hold a form of account, whose publish is withheld because managed view \"account/held\" (an earlier change is not yet proved) ended refused or unknown after saving. An app publish puts the saved changes of the forms it holds live ahead of their table's publish, which would leave them unpublished for good. Everything saved stays saved and unpublished; repair and rerun",
+      "outcome": "nothing",
+      "appId": "0f0e0d0c-0000-4000-8000-00000000a99e"
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case22/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case22/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case22/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case22/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case22/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case22/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case22/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "pending / teardown-apply": {
+   "result": {
+    "entry": {
+     "barrier": "B0"
+    },
+    "gate": {
+     "id": "B0",
+     "withheld": [
+      {
+       "table": "account",
+       "blockedBy": [
+        "managed view \"account/held\" (an earlier change is not yet proved)"
+       ],
+       "skipped": []
+      }
+     ],
+     "appWrite": {
+      "ok": false,
+      "tables": [
+       "account"
+      ],
+      "unknownHoldings": true,
+      "blockedBy": [
+       "managed view \"account/held\" (an earlier change is not yet proved)"
+      ]
+     }
+    },
+    "reread": {
+     "same": true,
+     "managedFenceError": null
+    },
+    "answers": {
+     "table": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish of every table was not sent: the publish of account is withheld in this run\"}}"
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case23/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case23/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case23/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case23/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case23/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case23/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case23/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case23/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "acknowledged / open": {
+   "result": {
+    "value": {
+     "absent": false,
+     "debt": [
+      {
+       "family": "view",
+       "key": "account/held",
+       "kind": "hold",
+       "targets": {
+        "scopes": [
+         {
+          "type": "table",
+          "table": "account"
+         }
+        ],
+        "ids": [
+         "<guid>"
+        ]
+       },
+       "token": "<guid>"
+      }
+     ],
+     "barrier": {
+      "id": "B0",
+      "withheld": [
+       {
+        "table": "account",
+        "blockedBy": [
+         "managed view \"account/held\" (an earlier change is not yet proved)"
+        ],
+        "skipped": []
+       }
+      ],
+      "appWrite": {
+       "ok": false,
+       "tables": [
+        "account"
+       ],
+       "unknownHoldings": true,
+       "blockedBy": [
+        "managed view \"account/held\" (an earlier change is not yet proved)"
+       ]
+      }
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish of every table was not sent: the publish of account is withheld in this run\"}}"
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case24/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case24/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case24/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case24/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case24/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case24/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case24/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "acknowledged / page-write": {
+   "result": {
+    "opened": {
+     "threw": {
+      "name": "Error",
+      "code": "publication-withheld",
+      "message": "the app was not written or published: the forms the app holds could not be read, so it may hold a form of account, whose publish is withheld because managed view \"account/held\" (an earlier change is not yet proved) ended refused or unknown after saving. An app publish puts the saved changes of the forms it holds live ahead of their table's publish, which would leave them unpublished for good. Everything saved stays saved and unpublished; repair and rerun",
+      "outcome": "nothing",
+      "appId": "0f0e0d0c-0000-4000-8000-00000000a99e"
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case25/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case25/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case25/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case25/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case25/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case25/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case25/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "acknowledged / teardown-apply": {
+   "result": {
+    "entry": {
+     "barrier": "B0"
+    },
+    "gate": {
+     "id": "B0",
+     "withheld": [
+      {
+       "table": "account",
+       "blockedBy": [
+        "managed view \"account/held\" (an earlier change is not yet proved)"
+       ],
+       "skipped": []
+      }
+     ],
+     "appWrite": {
+      "ok": false,
+      "tables": [
+       "account"
+      ],
+      "unknownHoldings": true,
+      "blockedBy": [
+       "managed view \"account/held\" (an earlier change is not yet proved)"
+      ]
+     }
+    },
+    "reread": {
+     "same": true,
+     "managedFenceError": null
+    },
+    "answers": {
+     "table": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish of every table was not sent: the publish of account is withheld in this run\"}}"
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case26/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case26/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case26/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case26/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case26/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case26/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case26/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case26/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "uncertain / open": {
+   "result": {
+    "value": {
+     "absent": false,
+     "debt": [
+      {
+       "family": "view",
+       "key": "account/held",
+       "kind": "uncertain",
+       "targets": {
+        "scopes": [
+         {
+          "type": "table",
+          "table": "account"
+         }
+        ],
+        "ids": [
+         "<guid>"
+        ]
+       },
+       "token": "<guid>"
+      }
+     ],
+     "barrier": {
+      "id": "B0",
+      "withheld": [
+       {
+        "table": "account",
+        "blockedBy": [
+         "managed view \"account/held\" (its publish may have been sent and is not yet confirmed; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch <guid> with the approval \"publication-risk:table:account/<guid>\" (acceptUncertainPublication))"
+        ],
+        "skipped": []
+       }
+      ],
+      "appWrite": {
+       "ok": false,
+       "tables": [
+        "account"
+       ],
+       "unknownHoldings": true,
+       "blockedBy": [
+        "managed view \"account/held\" (its publish may have been sent and is not yet confirmed; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch <guid> with the approval \"publication-risk:table:account/<guid>\" (acceptUncertainPublication))"
+       ]
+      }
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish of every table was not sent: the publish of account is withheld in this run\"}}"
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case27/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case27/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case27/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case27/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case27/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case27/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case27/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "uncertain",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "uncertain / page-write": {
+   "result": {
+    "opened": {
+     "threw": {
+      "name": "Error",
+      "code": "publication-withheld",
+      "message": "the app was not written or published: the forms the app holds could not be read, so it may hold a form of account, whose publish is withheld because managed view \"account/held\" (its publish may have been sent and is not yet confirmed; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch <guid> with the approval \"publication-risk:table:account/<guid>\" (acceptUncertainPublication)) ended refused or unknown after saving. An app publish puts the saved changes of the forms it holds live ahead of their table's publish, which would leave them unpublished for good. Everything saved stays saved and unpublished; repair and rerun",
+      "outcome": "nothing",
+      "appId": "0f0e0d0c-0000-4000-8000-00000000a99e"
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case28/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case28/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case28/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case28/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case28/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case28/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case28/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "uncertain",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "uncertain / teardown-apply": {
+   "result": {
+    "entry": {
+     "barrier": "B0"
+    },
+    "gate": {
+     "id": "B0",
+     "withheld": [
+      {
+       "table": "account",
+       "blockedBy": [
+        "managed view \"account/held\" (its publish may have been sent and is not yet confirmed; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch <guid> with the approval \"publication-risk:table:account/<guid>\" (acceptUncertainPublication))"
+       ],
+       "skipped": []
+      }
+     ],
+     "appWrite": {
+      "ok": false,
+      "tables": [
+       "account"
+      ],
+      "unknownHoldings": true,
+      "blockedBy": [
+       "managed view \"account/held\" (its publish may have been sent and is not yet confirmed; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch <guid> with the approval \"publication-risk:table:account/<guid>\" (acceptUncertainPublication))"
+      ]
+     }
+    },
+    "reread": {
+     "same": true,
+     "managedFenceError": null
+    },
+    "answers": {
+     "table": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish of every table was not sent: the publish of account is withheld in this run\"}}"
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case29/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case29/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case29/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case29/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "uncertain",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case29/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case29/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case29/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case29/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "uncertain",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "other-app-store / open": {
+   "result": {
+    "value": {
+     "absent": true,
+     "debt": [],
+     "barrier": {
+      "id": "B0",
+      "withheld": [],
+      "appWrite": {
+       "ok": true
+      }
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case30/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case30/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case30/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case30/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case30/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case30/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case30/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": true,
+      "debt": []
+     }
+    }
+   ]
+  },
+  "other-app-store / page-write": {
+   "result": {
+    "opened": {
+     "barrier": {
+      "id": "B1",
+      "withheld": [],
+      "appWrite": {
+       "ok": true
+      }
+     },
+     "keys": [
+      "barrier",
+      "underLease"
+     ]
+    },
+    "underLease": {
+     "value": "undefined"
+    },
+    "after": {
+     "id": "B1",
+     "withheld": [],
+     "appWrite": {
+      "ok": true
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case31/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case31/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case31/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case31/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case31/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case31/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case31/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": true,
+      "debt": []
+     }
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B1"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case31/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case31/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case31/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case31/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case31/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case31/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case31/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B1"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": true,
+      "debt": []
+     }
+    }
+   ]
+  },
+  "other-app-store / teardown-apply": {
+   "result": {
+    "entry": {
+     "barrier": "B0"
+    },
+    "gate": {
+     "id": "B0",
+     "withheld": [],
+     "appWrite": {
+      "ok": true
+     }
+    },
+    "reread": {
+     "same": true,
+     "managedFenceError": null
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case32/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case32/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case32/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case32/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": true,
+      "debt": []
+     }
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case32/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case32/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case32/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case32/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": true,
+      "debt": []
+     }
+    }
+   ]
+  },
+  "leased-name-differs / open": {
+   "result": {
+    "value": {
+     "absent": false,
+     "debt": [
+      {
+       "family": "view",
+       "key": "account/held",
+       "kind": "hold",
+       "targets": {
+        "scopes": [
+         {
+          "type": "table",
+          "table": "account"
+         }
+        ],
+        "ids": [
+         "<guid>"
+        ]
+       },
+       "token": "<guid>"
+      }
+     ],
+     "barrier": {
+      "id": "B0",
+      "withheld": [
+       {
+        "table": "account",
+        "blockedBy": [
+         "managed view \"account/held\" (an earlier change is not yet proved)"
+        ],
+        "skipped": []
+       }
+      ],
+      "appWrite": {
+       "ok": false,
+       "tables": [
+        "account"
+       ],
+       "unknownHoldings": true,
+       "blockedBy": [
+        "managed view \"account/held\" (an earlier change is not yet proved)"
+       ]
+      }
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish of every table was not sent: the publish of account is withheld in this run\"}}"
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case33/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case33/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case33/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case33/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case33/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case33/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case33/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": true,
+      "debt": []
+     }
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case33/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_leased",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "leased-name-differs / page-write": {
+   "result": {
+    "opened": {
+     "barrier": {
+      "id": "B1",
+      "withheld": [
+       {
+        "table": "account",
+        "blockedBy": [
+         "managed view \"account/held\" (an earlier change is not yet proved)"
+        ],
+        "skipped": [
+         "app write or publish (the app holds or adds a form of the table)"
+        ]
+       }
+      ],
+      "appWrite": {
+       "ok": false,
+       "tables": [
+        "account"
+       ],
+       "unknownHoldings": true,
+       "blockedBy": [
+        "managed view \"account/held\" (an earlier change is not yet proved)"
+       ]
+      }
+     },
+     "keys": [
+      "barrier",
+      "underLease"
+     ]
+    },
+    "underLease": {
+     "threw": {
+      "name": "Error",
+      "code": "publication-withheld",
+      "message": "the app was not written or published: the forms the app holds could not be read, so it may hold a form of account, whose publish is withheld because managed view \"account/held\" (an earlier change is not yet proved) ended refused or unknown after saving. An app publish puts the saved changes of the forms it holds live ahead of their table's publish, which would leave them unpublished for good. Everything saved stays saved and unpublished; repair and rerun",
+      "outcome": "nothing",
+      "appId": "0f0e0d0c-0000-4000-8000-00000000a99e"
+     }
+    },
+    "after": {
+     "id": "B1",
+     "withheld": [
+      {
+       "table": "account",
+       "blockedBy": [
+        "managed view \"account/held\" (an earlier change is not yet proved)"
+       ],
+       "skipped": [
+        "app write or publish (the app holds or adds a form of the table)"
+       ]
+      }
+     ],
+     "appWrite": {
+      "ok": false,
+      "tables": [
+       "account"
+      ],
+      "unknownHoldings": true,
+      "blockedBy": [
+       "managed view \"account/held\" (an earlier change is not yet proved)"
+      ]
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish of every table was not sent: the publish of account is withheld in this run\"}}"
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case34/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case34/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case34/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case34/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case34/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case34/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case34/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": true,
+      "debt": []
+     }
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B1"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case34/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case34/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case34/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case34/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case34/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case34/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case34/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B1"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": true,
+      "debt": []
+     }
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case34/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_leased",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B1"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "leased-name-differs / teardown-apply": {
+   "result": {
+    "entry": {
+     "barrier": "B0"
+    },
+    "gate": {
+     "id": "B0",
+     "withheld": [],
+     "appWrite": {
+      "ok": true
+     }
+    },
+    "reread": {
+     "same": true,
+     "managedFenceError": null
+    },
+    "answers": {
+     "table": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>account</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishAllXml",
+        "body": "{}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case35/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case35/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case35/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case35/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": true,
+      "debt": []
+     }
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case35/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case35/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case35/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case35/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": true,
+      "debt": []
+     }
+    }
+   ]
+  },
+  "unreadable-store / open": {
+   "result": {
+    "threw": {
+     "name": "Error",
+     "code": "managed-binding-store-unreadable",
+     "message": "the managed binding store is not valid JSON (Unexpected token 'o', \"not a store\" is not valid JSON)"
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case36/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case36/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case36/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case36/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case36/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case36/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case36/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "threw": {
+      "code": "managed-binding-store-unreadable",
+      "message": "the managed binding store is not valid JSON (Unexpected token 'o', \"not a store\" is not valid JSON)"
+     }
+    }
+   ]
+  },
+  "unreadable-store / page-write": {
+   "result": {
+    "opened": {
+     "threw": {
+      "name": "Error",
+      "code": "managed-binding-store-unreadable",
+      "message": "the managed binding store is not valid JSON (Unexpected token 'o', \"not a store\" is not valid JSON)"
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case37/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case37/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case37/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case37/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case37/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case37/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case37/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "threw": {
+      "code": "managed-binding-store-unreadable",
+      "message": "the managed binding store is not valid JSON (Unexpected token 'o', \"not a store\" is not valid JSON)"
+     }
+    }
+   ]
+  },
+  "unreadable-store / teardown-apply": {
+   "result": {
+    "entry": {
+     "threw": {
+      "code": "managed-binding-store-unreadable",
+      "message": "the managed binding store is not valid JSON (Unexpected token 'o', \"not a store\" is not valid JSON)"
+     }
+    },
+    "gate": {
+     "id": "B1",
+     "withheld": [],
+     "appWrite": {
+      "ok": true
+     }
+    },
+    "reread": {
+     "same": true,
+     "managedFenceError": {
+      "code": "managed-binding-store-unreadable",
+      "message": "the managed binding store is not valid JSON (Unexpected token 'o', \"not a store\" is not valid JSON)"
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish request that could not be read was not sent: the publish of  is withheld in this run\"}}"
+      }
+     },
+     "all": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish of every table was not sent: the publish of  is withheld in this run\"}}"
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case38/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case38/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case38/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case38/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "threw": {
+      "code": "managed-binding-store-unreadable",
+      "message": "the managed binding store is not valid JSON (Unexpected token 'o', \"not a store\" is not valid JSON)"
+     }
+    },
+    {
+     "call": "publication-barrier.createWithholdAllBarrier",
+     "receiver": "undefined",
+     "args": [
+      "the app's managed binding store could not be read"
+     ],
+     "result": "B1"
+    }
+   ]
+  },
+  "no-spec-file / open": {
+   "result": {
+    "threw": {
+     "name": "Error",
+     "code": "managed-binding-store-unreadable",
+     "message": "the workspace <root>/case39/app/.maker-workspace holds a managed binding store, and the app and solution it belongs to could not be read from the app's app-spec.json — nothing was changed; run from the app folder (or name it with --app-dir) so the build's withheld publications are seen"
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case39/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case39/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case39/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case39/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case39/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case39/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "no-spec-file / page-write": {
+   "result": {
+    "opened": {
+     "threw": {
+      "name": "Error",
+      "code": "managed-binding-store-unreadable",
+      "message": "the workspace <root>/case40/app/.maker-workspace holds a managed binding store, and the app and solution it belongs to could not be read from the app's app-spec.json — nothing was changed; run from the app folder (or name it with --app-dir) so the build's withheld publications are seen"
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case40/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case40/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case40/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case40/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case40/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case40/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "no-spec-file / teardown-apply": {
+   "result": {
+    "entry": {
+     "barrier": "B0"
+    },
+    "gate": {
+     "id": "B0",
+     "withheld": [
+      {
+       "table": "account",
+       "blockedBy": [
+        "managed view \"account/held\" (an earlier change is not yet proved)"
+       ],
+       "skipped": []
+      }
+     ],
+     "appWrite": {
+      "ok": false,
+      "tables": [
+       "account"
+      ],
+      "unknownHoldings": true,
+      "blockedBy": [
+       "managed view \"account/held\" (an earlier change is not yet proved)"
+      ]
+     }
+    },
+    "reread": {
+     "same": true,
+     "managedFenceError": null
+    },
+    "answers": {
+     "table": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish of every table was not sent: the publish of account is withheld in this run\"}}"
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case41/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case41/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case41/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case41/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case41/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case41/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case41/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case41/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "spec-without-solution / open": {
+   "result": {
+    "threw": {
+     "name": "Error",
+     "code": "managed-binding-store-unreadable",
+     "message": "the workspace <root>/case42/app/.maker-workspace holds a managed binding store, and the app and solution it belongs to could not be read from the app's app-spec.json — nothing was changed; run from the app folder (or name it with --app-dir) so the build's withheld publications are seen"
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case42/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case42/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case42/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case42/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case42/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case42/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "spec-without-solution / page-write": {
+   "result": {
+    "opened": {
+     "threw": {
+      "name": "Error",
+      "code": "managed-binding-store-unreadable",
+      "message": "the workspace <root>/case43/app/.maker-workspace holds a managed binding store, and the app and solution it belongs to could not be read from the app's app-spec.json — nothing was changed; run from the app folder (or name it with --app-dir) so the build's withheld publications are seen"
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case43/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case43/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case43/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case43/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case43/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case43/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "spec-without-solution / teardown-apply": {
+   "result": {
+    "entry": {
+     "barrier": "B0"
+    },
+    "gate": {
+     "id": "B0",
+     "withheld": [
+      {
+       "table": "account",
+       "blockedBy": [
+        "managed view \"account/held\" (an earlier change is not yet proved)"
+       ],
+       "skipped": []
+      }
+     ],
+     "appWrite": {
+      "ok": false,
+      "tables": [
+       "account"
+      ],
+      "unknownHoldings": true,
+      "blockedBy": [
+       "managed view \"account/held\" (an earlier change is not yet proved)"
+      ]
+     }
+    },
+    "reread": {
+     "same": true,
+     "managedFenceError": null
+    },
+    "answers": {
+     "table": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish of every table was not sent: the publish of account is withheld in this run\"}}"
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case44/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case44/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case44/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case44/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case44/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case44/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case44/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case44/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "spec-unparseable / open": {
+   "result": {
+    "threw": {
+     "name": "Error",
+     "code": "managed-binding-store-unreadable",
+     "message": "the workspace <root>/case45/app/.maker-workspace holds a managed binding store, and the app and solution it belongs to could not be read from the app's app-spec.json — nothing was changed; run from the app folder (or name it with --app-dir) so the build's withheld publications are seen"
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case45/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case45/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case45/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case45/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case45/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case45/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "spec-unparseable / page-write": {
+   "result": {
+    "opened": {
+     "threw": {
+      "name": "Error",
+      "code": "managed-binding-store-unreadable",
+      "message": "the workspace <root>/case46/app/.maker-workspace holds a managed binding store, and the app and solution it belongs to could not be read from the app's app-spec.json — nothing was changed; run from the app folder (or name it with --app-dir) so the build's withheld publications are seen"
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case46/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case46/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case46/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case46/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case46/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case46/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    }
+   ]
+  },
+  "spec-unparseable / teardown-apply": {
+   "result": {
+    "entry": {
+     "barrier": "B0"
+    },
+    "gate": {
+     "id": "B0",
+     "withheld": [
+      {
+       "table": "account",
+       "blockedBy": [
+        "managed view \"account/held\" (an earlier change is not yet proved)"
+       ],
+       "skipped": []
+      }
+     ],
+     "appWrite": {
+      "ok": false,
+      "tables": [
+       "account"
+      ],
+      "unknownHoldings": true,
+      "blockedBy": [
+       "managed view \"account/held\" (an earlier change is not yet proved)"
+      ]
+     }
+    },
+    "reread": {
+     "same": true,
+     "managedFenceError": null
+    },
+    "answers": {
+     "table": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish of every table was not sent: the publish of account is withheld in this run\"}}"
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case47/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case47/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case47/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case47/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case47/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case47/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case47/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case47/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "spec-names-app-by-prefix / open": {
+   "result": {
+    "value": {
+     "absent": false,
+     "debt": [
+      {
+       "family": "view",
+       "key": "account/held",
+       "kind": "hold",
+       "targets": {
+        "scopes": [
+         {
+          "type": "table",
+          "table": "account"
+         }
+        ],
+        "ids": [
+         "<guid>"
+        ]
+       },
+       "token": "<guid>"
+      }
+     ],
+     "barrier": {
+      "id": "B0",
+      "withheld": [
+       {
+        "table": "account",
+        "blockedBy": [
+         "managed view \"account/held\" (an earlier change is not yet proved)"
+        ],
+        "skipped": []
+       }
+      ],
+      "appWrite": {
+       "ok": false,
+       "tables": [
+        "account"
+       ],
+       "unknownHoldings": true,
+       "blockedBy": [
+        "managed view \"account/held\" (an earlier change is not yet proved)"
+       ]
+      }
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish of every table was not sent: the publish of account is withheld in this run\"}}"
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case48/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case48/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case48/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case48/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case48/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case48/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case48/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "spec-names-app-by-prefix / page-write": {
+   "result": {
+    "opened": {
+     "threw": {
+      "name": "Error",
+      "code": "publication-withheld",
+      "message": "the app was not written or published: the forms the app holds could not be read, so it may hold a form of account, whose publish is withheld because managed view \"account/held\" (an earlier change is not yet proved) ended refused or unknown after saving. An app publish puts the saved changes of the forms it holds live ahead of their table's publish, which would leave them unpublished for good. Everything saved stays saved and unpublished; repair and rerun",
+      "outcome": "nothing",
+      "appId": "0f0e0d0c-0000-4000-8000-00000000a99e"
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "appDir": "<root>/case49/app"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case49/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case49/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "path.resolve",
+     "args": [
+      "<root>/case49/app"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "path.join",
+     "args": [
+      "<root>/case49/app",
+      "app-spec.json"
+     ],
+     "receiver": "path"
+    },
+    {
+     "call": "fs.readFileSync",
+     "args": [
+      "<root>/case49/app/app-spec.json",
+      "utf8"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case49/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "spec-names-app-by-prefix / teardown-apply": {
+   "result": {
+    "entry": {
+     "barrier": "B0"
+    },
+    "gate": {
+     "id": "B0",
+     "withheld": [
+      {
+       "table": "account",
+       "blockedBy": [
+        "managed view \"account/held\" (an earlier change is not yet proved)"
+       ],
+       "skipped": []
+      }
+     ],
+     "appWrite": {
+      "ok": false,
+      "tables": [
+       "account"
+      ],
+      "unknownHoldings": true,
+      "blockedBy": [
+       "managed view \"account/held\" (an earlier change is not yet proved)"
+      ]
+     }
+    },
+    "reread": {
+     "same": true,
+     "managedFenceError": null
+    },
+    "answers": {
+     "table": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><entities><entity>contact</entity></entities></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [
+       {
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule>0f0e0d0c-0000-4000-8000-00000000a99e</appmodule></appmodules></importexportxml>\"}"
+       }
+      ],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "all": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish of every table was not sent: the publish of account is withheld in this run\"}}"
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "publication-barrier.createPublicationBarrier",
+     "receiver": "undefined",
+     "args": [],
+     "result": "B0"
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case50/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case50/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case50/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case50/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    },
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case50/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case50/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case50/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case50/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B0"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "result": {
+      "absent": false,
+      "debt": [
+       {
+        "family": "view",
+        "key": "account/held",
+        "kind": "hold",
+        "targets": {
+         "scopes": [
+          {
+           "type": "table",
+           "table": "account"
+          }
+         ],
+         "ids": [
+          "<guid>"
+         ]
+        },
+        "token": "<guid>"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "turns unreadable / reread (default open)": {
+   "result": {
+    "reread": {
+     "same": false,
+     "managedFenceError": {
+      "code": "managed-binding-store-unreadable",
+      "message": "the managed binding store is not valid JSON (Unexpected token 'o', \"not a store\" is not valid JSON)"
+     },
+     "keys": [
+      "env",
+      "workspaceDir",
+      "publicationBarrier",
+      "managedFenceError"
+     ]
+    },
+    "barrier": {
+     "id": "B1",
+     "withheld": [],
+     "appWrite": {
+      "ok": false,
+      "tables": [
+       "account"
+      ],
+      "unknownHoldings": true,
+      "blockedBy": [
+       "the app's managed binding store could not be read"
+      ]
+     }
+    },
+    "answers": {
+     "table": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "otherTable": {
+      "sent": [],
+      "answer": {
+       "statusCode": 204,
+       "body": ""
+      }
+     },
+     "app": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish request that could not be read was not sent: the publish of account is withheld in this run\"}}"
+      }
+     },
+     "all": {
+      "sent": [],
+      "answer": {
+       "statusCode": 409,
+       "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish of every table was not sent: the publish of account is withheld in this run\"}}"
+      }
+     }
+    }
+   },
+   "calls": [
+    {
+     "call": "managed-bindings.isStoreEnvironment",
+     "receiver": "undefined",
+     "args": [
+      "https://contoso.crm.dynamics.com"
+     ],
+     "result": true
+    },
+    {
+     "call": "app-operation-lease.applyWorkspaceOf",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case51/app/.maker-workspace"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "appDir"
+     ],
+     "result": "<root>/case51/app/.maker-workspace"
+    },
+    {
+     "call": "fs.readdirSync",
+     "args": [
+      "<root>/case51/app/.maker-workspace"
+     ],
+     "receiver": "fs"
+    },
+    {
+     "call": "managed-bindings.openManagedContext",
+     "receiver": "undefined",
+     "args": [
+      {
+       "workspaceDir": "<root>/case51/app/.maker-workspace",
+       "environment": "https://contoso.crm.dynamics.com",
+       "appUniqueName": "contoso_fenceapp",
+       "solutionUniqueName": "contosofence",
+       "barrier": "B1"
+      }
+     ],
+     "keys": [
+      "workspaceDir",
+      "environment",
+      "appUniqueName",
+      "solutionUniqueName",
+      "barrier"
+     ],
+     "threw": {
+      "code": "managed-binding-store-unreadable",
+      "message": "the managed binding store is not valid JSON (Unexpected token 'o', \"not a store\" is not valid JSON)"
+     }
+    }
+   ]
+  },
+  "rereadEarly": [
+   {
+    "same": true,
+    "called": 0
+   },
+   {
+    "same": true,
+    "called": 0
+   },
+   {
+    "same": true,
+    "called": 0
+   }
+  ],
+  "assertStandaloneAppWrite": [
+   {
+    "value": "undefined"
+   },
+   {
+    "value": "undefined"
+   },
+   {
+    "value": "undefined"
+   },
+   {
+    "value": "undefined"
+   },
+   {
+    "value": "undefined"
+   },
+   {
+    "value": "undefined"
+   },
+   {
+    "value": "undefined"
+   },
+   {
+    "value": "undefined"
+   },
+   {
+    "value": "undefined"
+   },
+   {
+    "value": "undefined"
+   },
+   {
+    "value": "undefined"
+   },
+   {
+    "value": "undefined"
+   },
+   {
+    "threw": {
+     "name": "Error",
+     "code": "publication-withheld",
+     "message": "the app was not written or published: the forms the app holds could not be read, so it may hold a form of account, whose publish is withheld because a pending attempt ended refused or unknown after saving. An app publish puts the saved changes of the forms it holds live ahead of their table's publish, which would leave them unpublished for good. Everything saved stays saved and unpublished; repair and rerun",
+     "outcome": "nothing"
+    }
+   },
+   {
+    "threw": {
+     "name": "Error",
+     "code": "publication-withheld",
+     "message": "the app was not written or published: the forms the app holds could not be read, so it may hold a form of account, whose publish is withheld because a pending attempt ended refused or unknown after saving. An app publish puts the saved changes of the forms it holds live ahead of their table's publish, which would leave them unpublished for good. Everything saved stays saved and unpublished; repair and rerun",
+     "outcome": "replaced",
+     "appId": "0f0e0d0c-0000-4000-8000-00000000a99e"
+    }
+   }
+  ],
+  "createUnreadableStoreBarrier": {
+   "calls": [
+    {
+     "call": "publication-barrier.createWithholdAllBarrier",
+     "receiver": "undefined",
+     "args": [
+      "the app's managed binding store could not be read"
+     ],
+     "result": "B2"
+    }
+   ],
+   "barrier": {
+    "id": "B2",
+    "withheld": [],
+    "appWrite": {
+     "ok": true
+    }
+   },
+   "answers": {
+    "table": {
+     "sent": [],
+     "answer": {
+      "statusCode": 204,
+      "body": ""
+     }
+    },
+    "otherTable": {
+     "sent": [],
+     "answer": {
+      "statusCode": 204,
+      "body": ""
+     }
+    },
+    "app": {
+     "sent": [],
+     "answer": {
+      "statusCode": 409,
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish request that could not be read was not sent: the publish of  is withheld in this run\"}}"
+     }
+    },
+    "all": {
+     "sent": [],
+     "answer": {
+      "statusCode": 409,
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish of every table was not sent: the publish of  is withheld in this run\"}}"
+     }
+    }
+   },
+   "fresh": true
+  },
+  "handedPropertyReads": []
+ },
+ "before": {
+  "storeWithOriginalPrefix": {
+   "value": {
+    "absent": true,
+    "debt": [],
+    "barrier": {
+     "id": "B0",
+     "withheld": [],
+     "appWrite": {
+      "ok": true
+     }
+    }
+   }
+  },
+  "storeWithReplacedPrefix": {
+   "threw": {
+    "name": "Error",
+    "code": "replaced-unreadable",
+    "message": "the workspace <root>/case1/app/.maker-workspace holds a managed binding store, and the app and solution it belongs to could not be read from the app's app-spec.json — nothing was changed; run from the app folder (or name it with --app-dir) so the build's withheld publications are seen"
+   }
+  }
+ },
+ "after": {
+  "planLoadsFence": false,
+  "read": {
+   "threw": {
+    "name": "Error",
+    "code": "managed-binding-store-unreadable",
+    "message": "the workspace <root>/case0/app/.maker-workspace holds a managed binding store, and the app and solution it belongs to could not be read from the app's app-spec.json — nothing was changed; run from the app folder (or name it with --app-dir) so the build's withheld publications are seen"
+   }
+  },
+  "write": "opened",
+  "replacedSeen": [],
+  "calls": [
+   {
+    "call": "late path.resolve",
+    "args": [
+     "<root>/case0/app"
+    ],
+    "receiver": "path"
+   },
+   {
+    "call": "late path.join",
+    "args": [
+     "<root>/case0/app",
+     ".maker-workspace"
+    ],
+    "receiver": "path"
+   },
+   {
+    "call": "late fs.readdirSync",
+    "args": [
+     "<root>/case0/app/.maker-workspace"
+    ],
+    "receiver": "fs"
+   },
+   {
+    "call": "late path.resolve",
+    "args": [
+     "<root>/case0/app"
+    ],
+    "receiver": "path"
+   },
+   {
+    "call": "late path.join",
+    "args": [
+     "<root>/case0/app",
+     "app-spec.json"
+    ],
+    "receiver": "path"
+   },
+   {
+    "call": "late fs.readFileSync",
+    "args": [
+     "<root>/case0/app/app-spec.json",
+     "utf8"
+    ],
+    "receiver": "fs"
+   },
+   {
+    "call": "late path.resolve",
+    "args": [
+     "<root>/case1/app"
+    ],
+    "receiver": "path"
+   },
+   {
+    "call": "late path.join",
+    "args": [
+     "<root>/case1/app",
+     ".maker-workspace"
+    ],
+    "receiver": "path"
+   },
+   {
+    "call": "late fs.readdirSync",
+    "args": [
+     "<root>/case1/app/.maker-workspace"
+    ],
+    "receiver": "fs"
+   }
+  ]
+ }
+}

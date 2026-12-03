@@ -118,6 +118,8 @@ const RELEASED = {
     'bindBodyCreates', 'bodyCreatesOf', 'familyAnswer'],
   'scripts/lib/configuration-create-bridge.js': [
     'attachConfigurationCreateBridge', 'configurationCreateBridgeOf'],
+  'scripts/lib/managed-standalone-fence.js': ['APP_WRITE_WITHHELD', 'assertStandaloneAppWrite', 'createUnreadableStoreBarrier', 'openStandaloneAppWriteFence',
+    'openStandaloneManagedFence', 'rereadManagedFence'],
 };
 
 // The order of an old path's exports where it was pinned (`Object.keys` of the released module): a caller that walks them finds
@@ -161,6 +163,8 @@ const ORDER = {
   'scripts/lib/configuration-create-bridge.js': [
     'attachConfigurationCreateBridge', 'configurationCreateBridgeOf',
   ],
+  'scripts/lib/managed-standalone-fence.js': ['openStandaloneManagedFence', 'assertStandaloneAppWrite', 'openStandaloneAppWriteFence', 'rereadManagedFence',
+    'createUnreadableStoreBarrier', 'APP_WRITE_WITHHELD'],
 };
 for (const [file, names] of Object.entries(ORDER)) {
   test(`the exports of ${file} are in the order they were before the move`, () => {

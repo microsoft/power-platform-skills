@@ -400,6 +400,7 @@
       "engine/managed/managed-restore-report.js": 0,
       "engine/managed/managed-scope-publisher.js": 0,
       "engine/managed/managed-send-ports.js": 0,
+      "engine/managed/managed-standalone-fence.js": 0,
       "engine/managed/membership.js": 0,
       "engine/managed/publish-answer.js": 0,
       "engine/managed/push-outcome.js": 0,
