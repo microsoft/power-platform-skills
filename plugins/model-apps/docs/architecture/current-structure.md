@@ -63,7 +63,7 @@ classified.
 | `engine/features/tables/` | 5 | 17 | ~7,000 |
 | `engine/features/views/` | 5 | 8 | ~1,200 |
 | `engine/features/web-resources/` | 5 | 2 | ~620 |
-| `engine/managed/` | 4 | 51 | ~15,800 |
+| `engine/managed/` | 4 | 51 | ~15,900 |
 | `engine/gates/` | 3 | 40 | ~9,700 |
 | `engine/state/` | 3 | 14 | ~2,500 |
 | `engine/transport/` | 2 | 30 | ~6,700 |
