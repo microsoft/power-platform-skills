@@ -2,8 +2,10 @@
 // app.plan — the dry-run build plan: what a build of this spec would create, update or leave alone. Live (the default) it resolves
 // create-versus-reuse against the environment, read-only; with `options.livePlan: false` it is the offline, spec-only listing.
 //
-// In this first cut the plan is computed by the legacy build command (build-model-app.js runBuildCommand) with `apply` off, and
-// its `{ ok, payload }` answer is returned unchanged as the result. The apply path is NOT an engine operation yet.
+// The plan runs in the engine (engine/build/plan-run.js, plan-body.js): the configuration receipt and the legacy copies read as
+// warnings, the plan host made, the diff since the last apply, the spec validated with the engine's own contract, the build's phases
+// run with `apply` off. What it reads of the machine is its `files` port (engine/contract/app-plan-ports.js), each method read once.
+// Its `{ ok, payload }` answer is the result, as the build command answered a dry run. The apply path is NOT an engine operation yet.
 //
 // A plan can never apply. `options` has a closed shape, PLAN_OPTIONS: every option the command line's dry run passes, each with its
 // type, and nothing else (an apply-only option such as `buildLease` is not in it). `apply` is admitted only when absent or the
@@ -11,9 +13,12 @@
 //
 // The options arrive as plain data (the engine snapshots its input): the command line's Sets arrive as lists of strings and its Maps
 // as lists of [key, value] entries (scripts/host/engine-node-host.js encodes them). run() rebuilds them, in a copy the delegate owns,
-// into the Set and Map objects build-model-app.js made, so runBuildCommand reads exactly the options it read before.
+// into the Set and Map objects build-model-app.js made, so the plan reads exactly the options the command line's dry run reads.
 
 const { VALIDATION_PROFILES } = require('./spec-validate.js');
+const { PLAN_PORTS } = require('../contract/app-plan-ports.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { validateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
+const { runPlanCommand } = lazyFunctions(() => require('../build/plan-run.js'));
 const { R } = require('../contract/result-schema.js');
 const { PLAN_PHASES, PLAN_ITEM_STATES, PLAN_ITEM_OPS, PLAN_PUBLICATION_KINDS, COMMAND_STATE_PLAN_STATUSES, CONFIGURATION_CREATE_CODES, PUSH_PREVIEW_DISCLAIMERS } = require('../contract/result-registries.js');
 
@@ -75,11 +80,13 @@ module.exports = {
   conditionalCapabilities: [{ capability: 'environment', when: 'the plan is live (options.livePlan is not false)', applies: (input) => !(input.options && input.options.livePlan === false) }],
   // Every App Spec feature the spec uses is planned, so each must be allowed.
   features: 'spec',
-  // The build still lives in scripts/ (build-model-app.js): the one legacy member this operation delegates to.
-  legacy: ['planBuild'],
+  // Every method the plan calls, all on `files` (engine/contract/app-plan-ports.js).
+  calls: PLAN_PORTS,
   // A live plan reads the environment, so its run's tokens go with it (bindings.js usesTokens); an offline plan does no credential work.
   tokens: 'environment',
-  services: [],
+  // The App Spec contract's facts (this plugin's version, the URL rules) and the URL parser a publish the customization lock refused is
+  // read with.
+  services: ['url', 'facts'],
   conditionalServices: [],
   // A path that is decided by the profile beside the operation itself (contract/request-policy.js OPERATION_VARIANTS).
   // `when` is what describe() shows beside the variant when a profile does not have it on.
@@ -114,7 +121,7 @@ module.exports = {
     }
     return findings;
   },
-  // A legacy plan that refused the spec answers { ok: false, payload: { errors } | { error } }: under safe diagnostics that is a
+  // A plan that refused the spec answers { ok: false, payload: { errors } | { error } }: under safe diagnostics that is a
   // PLAN_REFUSED failure rather than a successful answer carrying the build's own text (create-with-profile.js).
   refusal(answer, { engineError, CODES }) {
     if (!answer || answer.ok !== false) return null;
@@ -175,16 +182,35 @@ module.exports = {
       warnings: R.findings('SPEC', 'WARNING'),
     }),
   }),
-  async run({ input, ports, copy, tokens }) {
+  async run({ input, ports, copy, tokens, facts }) {
     const { env, workspaceDir, languageCode, changedOnly, acknowledgeQuarantined } = input;
     const given = copy(input.options);
     const opts = {};
     for (const [name, value] of Object.entries(given)) opts[name] = PLAN_OPTIONS[name].rebuild ? PLAN_OPTIONS[name].rebuild(value) : value;
     opts.apply = false;
     // A live plan's reads are signed with the run's tokens when the host gave the engine a token source (the dispatcher), so a batch
-    // reads each plan's token under the identity signed in when that plan started, as app.verify does. A CLI
-    // shim's call is unchanged.
-    return ports.legacy.planBuild({ env, spec: copy(input.spec), languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts }, ...(tokens ? [{ tokens }] : []));
+    // reads each plan's token under the identity signed in when that plan started, as app.verify does. The command line's own engine
+    // has no token source: its plan signs with the process's, as before.
+    // Each method of the files port is reached by its own call (the engine pinned each once, at admission).
+    const files = {
+      report: (text) => ports.files.report(text),
+      appSourceFileErrors: (spec, appDir) => ports.files.appSourceFileErrors(spec, appDir),
+      acknowledgeQuarantines: (dir, raw) => ports.files.acknowledgeQuarantines(dir, raw),
+      assertConfigurationCreatesClear: (dir, receipt) => ports.files.assertConfigurationCreatesClear(dir, receipt),
+      assertLegacyConfigurationCopiesClean: (dir) => ports.files.assertLegacyConfigurationCopiesClean(dir),
+      contentReaderFor: (appDir) => ports.files.contentReaderFor(appDir),
+      readLastApplied: (dir) => ports.files.readLastApplied(dir),
+      annotateContentHashes: (spec, reader) => ports.files.annotateContentHashes(spec, reader),
+      publicationBarrier: () => ports.files.publicationBarrier(),
+      makePlanHost: (request, options) => ports.files.makePlanHost(request, options),
+    };
+    return runPlanCommand({ env, spec: copy(input.spec), languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts }, {
+      files,
+      validate: (spec, options) => validateAppSpec(spec, options, facts),
+      // The transport takes the parser as a port answering null for no URL; the url service's parser throws there instead.
+      url: { parse: (text) => { try { return facts.parseUrl(text); } catch { return null; } } },
+      ...(tokens ? { tokens } : {}),
+    });
   },
   PLAN_OPTIONS,
 };

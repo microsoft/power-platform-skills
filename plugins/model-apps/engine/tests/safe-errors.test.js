@@ -9,6 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { createEngine, CODES } = require('../index.js');
+const { planFiles, planSpec } = require('./helpers/plan-files.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
 const { projectFailure } = require('../create-with-profile.js');
 
@@ -57,13 +58,13 @@ function assertNothingLeaks(envelope, label) {
   assert.ok(!('stack' in envelope.error), `${label}: no stack`);
 }
 
-// An offline app.plan hands its spec to ports.legacy.planBuild, which throws whatever the case gives it. (A plan is a read: it changes
-// nothing, so its failure says so. The authoring operations run in the engine and have no delegate to throw.)
+// An offline app.plan makes its plan host through ports.files.makePlanHost, which throws whatever the case gives it. (A plan is a read:
+// it changes nothing, so its failure says so. The authoring operations run in the engine and have no port to throw.)
 function engineThrowing(thrown, options = {}) {
-  const ports = { legacy: { planBuild: () => { throw thrown; } }, files: {} };
+  const ports = { files: planFiles({ fail: thrown }) };
   return createEngine(ports, { services: SERVICES, profile: 'local', capabilities: ['files'], ...options });
 }
-const offlinePlan = { op: 'app.plan', input: { spec: {}, env: 'https://fabrikam.crm.dynamics.com', workspaceDir: 'w', options: { livePlan: false } } };
+const offlinePlan = { op: 'app.plan', input: { spec: planSpec(), env: 'https://fabrikam.crm.dynamics.com', workspaceDir: 'w', options: { livePlan: false } } };
 
 const getters = () => Object.create(null, {
   message: { get() { throw new Error(`getter ${URL_TEXT}`); }, enumerable: true },
@@ -184,12 +185,12 @@ const assertNoPrivate = (envelope, label) => {
 };
 
 test("under 'safe', an invalid spec's findings are bounded structured findings — never the validator's text or its Error objects", async () => {
-  // The one delegate left that can hand the engine a crafted list — Error objects and objects among its text — is app.plan's
-  // planBuild, whose refused plan carries its validator's list; under 'safe' it is the same bounded findings.
+  // The one port that can hand the engine a crafted list — Error objects and objects among its text — is app.plan's plan host, whose
+  // build phases answer a refused plan with its list; under 'safe' it is the same bounded findings.
   const nested = Object.assign(new Error(PRIVATE), { response: { body: PRIVATE } });
   const errors = ['entities[0].columns[2]: ' + PRIVATE, nested, { message: PRIVATE }, ...Array.from({ length: 30 }, (_, i) => `forms[${i}] ${PRIVATE}`)];
-  const planPorts = { legacy: { planBuild: () => ({ ok: false, payload: { ok: false, errors } }) }, files: {}, environment: {} };
-  const plan = { op: 'app.plan', input: { spec: {}, env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: {} } };
+  const planPorts = { files: planFiles({ build: () => ({ ok: false, errors }) }), environment: {} };
+  const plan = { op: 'app.plan', input: { spec: planSpec(), env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: {} } };
   const refused = await createEngine(planPorts, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES] }).run(plan);
   assert.equal(refused.error.code, CODES.PLAN_REFUSED);
   assertNoPrivate(refused, 'app.plan');
@@ -198,7 +199,7 @@ test("under 'safe', an invalid spec's findings are bounded structured findings �
   assert.ok(refused.error.details.findings.length <= 20);
   assert.deepEqual(refused.error.details.findings[0], { code: 'SPEC_ERROR', path: ['entities', 0] });
   assert.deepEqual(refused.error.details.findings[1], { code: 'SPEC_ERROR', path: [] });
-  // Under 'full' (the command line) the delegate's own list is handed back as it always was.
+  // Under 'full' (the command line) the build's own list is handed back as it always was.
   const fullPlan = await createEngine(planPorts, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES], diagnostics: 'full' }).run(plan);
   assert.equal(fullPlan.result.payload.errors, errors);
   // spec.render and app.verify judge the spec in the engine: the real validator's messages name the caller's tables, and under
@@ -222,8 +223,8 @@ test("under 'safe', an invalid spec's findings are bounded structured findings �
 
 test("under 'safe', an answer that is not plain data is refused with a fixed message that names none of its keys", async () => {
   const key = `${PRIVATE} key`;
-  // app.plan hands back what its delegate planned, as its payload: a Map there is not plain data.
-  const ports = { legacy: { planBuild: () => ({ ok: true, payload: new Map([[key, key]]) }) }, files: {} };
+  // app.plan hands back what its build phases planned, as its payload: a Map there is not plain data.
+  const ports = { files: planFiles({ build: () => Object.assign(new Map([[key, key]]), { ok: true }) }) };
   const envelope = await createEngine(ports, { services: SERVICES, profile: 'local', capabilities: ['files'] }).run(offlinePlan);
   assert.equal(envelope.error.code, CODES.NOT_PLAIN_DATA);
   assertNoPrivate(envelope, 'not plain data');
@@ -400,9 +401,9 @@ test("a redactor that answers anything but a string breaks its contract: the fix
   assert.ok(Array.isArray(kept.result.gaps));
 });
 
-test("under 'safe', a legacy plan that answers { ok: false } is a refused plan, not a successful answer carrying its payload", async () => {
-  const ports = { legacy: { planBuild: () => ({ ok: false, payload: { ok: false, error: PRIVATE } }) }, files: {}, environment: {} };
-  const request = { op: 'app.plan', input: { spec: {}, env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: {} } };
+test("under 'safe', a plan whose build answers { ok: false } is a refused plan, not a successful answer carrying its payload", async () => {
+  const ports = { files: planFiles({ build: () => ({ ok: false, error: PRIVATE }) }), environment: {} };
+  const request = { op: 'app.plan', input: { spec: planSpec(), env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: {} } };
   const envelope = await createEngine(ports, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES] }).run(request);
   assert.equal(envelope.ok, false);
   assert.equal(envelope.error.code, CODES.PLAN_REFUSED);
@@ -469,10 +470,10 @@ const markedSpec = (over = {}) => ({
 });
 const existing = (over = {}) => ({ schemaName: 'zqmark_existing', existing: true, primaryAttribute: { schemaName: 'zqmark_name' }, ...over });
 const markedPlan = (s, extra = {}) => ({ op: 'app.plan', input: { spec: s, env: MARKED_ENV, workspaceDir: 'zqmark', options: {}, ...extra } });
-const planning = (answer = { ok: true, payload: { planned: true } }) => ({
-  legacy: { planBuild: () => answer }, files: {}, environment: {},
+const planning = (payload = { ok: true, planned: true }) => ({
+  files: planFiles({ build: () => payload }), environment: {},
 });
-const hostingEngine = (ports = planning()) => createEngine(ports, { services: SERVICES, profile: 'hosting', capabilities: [...CAPABILITIES, 'legacy'] });
+const hostingEngine = (ports = planning()) => createEngine(ports, { services: SERVICES, profile: 'hosting', capabilities: [...CAPABILITIES] });
 const localEngine = (ports, options = {}) => createEngine(ports, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES], ...options });
 
 const MARKED_CASES = {
@@ -486,12 +487,12 @@ const MARKED_CASES = {
   }).run({ op: 'app.verify', input: { spec: markedSpec({ entities: [{ ...markedSpec().entities[0], columns: [
     { schemaName: 'zqmark_bad', displayName: 'zqmark', type: 'zqmark' }, { schemaName: 'zqmark_ref', displayName: 'zqmark', type: 'AutoNumber' },
   ] }] }), env: MARKED_ENV, specPath: 'zqmark', workspaceDir: 'zqmark' } }),
-  'error:PLAN_REFUSED': () => localEngine(planning({ ok: false, payload: { ok: false, errors: ['zqmark', { message: 'zqmark' }, 'entities[0] zqmark', new Error('zqmark')] } })).run(markedPlan(markedSpec())),
+  'error:PLAN_REFUSED': () => localEngine(planning({ ok: false, errors: ['zqmark', { message: 'zqmark' }, 'entities[0] zqmark', new Error('zqmark')] })).run(markedPlan(markedSpec())),
   'error:NOT_ENABLED_IN_PROFILE:operation': () => {
     const profile = JSON.parse(JSON.stringify(PROFILES.hosting));
     profile.operations['app.plan'] = 'off';
     profile.reasons['app.plan'] = 'not offered here';
-    return createEngineWithProfile(planning(), profile, { capabilities: [...CAPABILITIES, 'legacy'] }).run(markedPlan(markedSpec()));
+    return createEngineWithProfile(planning(), profile, { capabilities: [...CAPABILITIES] }).run(markedPlan(markedSpec()));
   },
   'error:NOT_ENABLED_IN_PROFILE:variant': () => hostingEngine().run(markedPlan(markedSpec(), { changedOnly: true })),
   'error:NOT_ENABLED_IN_PROFILE:feature': () => hostingEngine().run(markedPlan(markedSpec({ pages: [{ key: 'zqmark', name: 'zqmark' }] }))),
@@ -503,8 +504,8 @@ const MARKED_CASES = {
     environment: { verifyDeployment: async (input, { tokens }) => { tokens.get(input.env); return { zqmark: 'zqmark' }; } },
     tokens: { identity: () => 'zqmark-maker', read: () => ({ token: 'zqmark-token-0123456789abcdef', expiresOn: null, identity: 'zqmark-other' }), now: () => 0 },
   }).run({ op: 'app.verify', input: { spec: markedSpec(), env: MARKED_ENV, specPath: 'zqmark', workspaceDir: 'zqmark' } }),
-  'error:NOT_PLAIN_DATA': () => localEngine(planning({ ok: true, payload: new Map([['zqmark', 'zqmark']]) })).run(markedPlan(markedSpec())),
-  'error:OPERATION_FAILED': () => localEngine({ legacy: { planBuild: () => { throw new Error(`zqmark ${MARKED_ENV}`); } }, files: {}, environment: {} })
+  'error:NOT_PLAIN_DATA': () => localEngine(planning(Object.assign(new Map([['zqmark', 'zqmark']]), { ok: true }))).run(markedPlan(markedSpec())),
+  'error:OPERATION_FAILED': () => localEngine({ files: planFiles({ fail: new Error(`zqmark ${MARKED_ENV}`) }), environment: {} })
     .run(markedPlan(markedSpec()), { onWarning: () => {} }),
   [`refusal:${RULE_CODES.solutionRequired}`]: () => hostingEngine().run(markedPlan(markedSpec({ solution: { publisherPrefix: 'zqmark', friendlyName: 'zqmark' } }))),
   [`refusal:${RULE_CODES.existingTableUnchanged}:ai-summary`]: () => hostingEngine().run(
@@ -583,9 +584,9 @@ test('a finding count is the real number of findings, however many there are, an
     assert.equal(verified.error.details.count, fullVerified.error.details.errors.length);
     assert.equal(verified.error.details.findings.length, MAX_FINDINGS);
     assert.match(verified.error.message, new RegExp(`\\(${fullVerified.error.details.errors.length} findings\\)`));
-    // A list handed in by a delegate — app.plan's planBuild, the one left — is counted from its own length, to the exact number.
-    const planned = await createEngine({ legacy: { planBuild: () => ({ ok: false, payload: { ok: false, errors } }) }, files: {} }, { services: SERVICES, profile: 'local', capabilities: ['files'] })
-      .run({ op: 'app.plan', input: { spec: {}, env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: { livePlan: false } } });
+    // A list handed in through a port — app.plan's build phases, the one left — is counted from its own length, to the exact number.
+    const planned = await createEngine({ files: planFiles({ build: () => ({ ok: false, errors }) }) }, { services: SERVICES, profile: 'local', capabilities: ['files'] })
+      .run({ op: 'app.plan', input: { spec: planSpec(), env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: { livePlan: false } } });
     assert.equal(planned.error.code, CODES.PLAN_REFUSED);
     assert.equal(planned.error.details.count, total);
     assert.equal(planned.error.details.findings.length, MAX_FINDINGS);

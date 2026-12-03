@@ -24,7 +24,15 @@
 // anything handed with the run (an option or input getter beyond the request's own snapshot) is read. What is taken is
 // held by the engine, so no run reads the host's object again. A port's methods are pinned inside each run (bindings.js), only those
 // the running operation calls: composing reads, and loads, nothing that an operation which never runs would need.
-// The delegates are a member like any other here, under `local` too: without `legacy`, app.plan is neither offered nor run.
+// The delegates are a member like any other here, under `local` too: an operation that declares legacy members is neither offered
+// nor run without `legacy`. No registered operation declares one now; app.plan runs in the engine over the build's `files` port
+// (contract/app-plan-ports.js), so without `files` it is neither offered nor run.
+// Two consequences of that order, both intended:
+//   - an ACCESSOR inside a request's input is INVALID_INPUT at admission, before the capability gate: the input's shape is checked
+//     first, from its own descriptors, so the getter never runs (a request is plain data);
+//   - a capability member whose GETTER throws while the object is taken propagates the host's own error, as it is — the provider's
+//     fault, not a typed refusal listing every bad member — and a capability's METHOD is bound lazily, at the first run that calls
+//     it (bindings.js), so a method that is missing or throws is that run's answer, not createEngine's.
 // A raw Dataverse request (`dataverse.request`) is on when the host hands `environment` — its `origin()` and its
 // `request(request, { tokens })` — and the `url` service; there is no separate `http` or `dataverse` member. Under `hosting` it
 // keeps that profile's limits: a path under the bound environment's API root, no caller headers, a DELETE only when confirmed.

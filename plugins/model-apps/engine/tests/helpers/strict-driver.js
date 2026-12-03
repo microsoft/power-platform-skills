@@ -42,8 +42,14 @@ const DRIVER = `(function (engineApi, services) {
       const files = { appSourceFileErrors: (spec, appDir) => [appDir + '/pages/missing.html is not in the app folder'] };
       return engineApi.createEngine({ files }, { profile, services, capabilities: ['files'] });
     }
-    const legacy = { planBuild: () => { throw new Error('the planted build failed'); } };
-    return engineApi.createEngine({ legacy, files: {} }, { profile, services, capabilities: ['files'] });
+    // app.plan's files port (engine/contract/app-plan-ports.js) over a clean workspace whose plan host cannot be made.
+    const files = {
+      report: () => {}, appSourceFileErrors: () => [], acknowledgeQuarantines: (w, raw) => raw, assertConfigurationCreatesClear: () => {},
+      assertLegacyConfigurationCopiesClean: () => {}, contentReaderFor: () => () => null, readLastApplied: () => undefined,
+      annotateContentHashes: (spec) => spec, publicationBarrier: () => null,
+      makePlanHost: () => { throw new Error('the planted build failed'); },
+    };
+    return engineApi.createEngine({ files }, { profile, services, capabilities: ['files'] });
   }
   const engines = new Map();
   function engine(profile, kind) {
@@ -81,7 +87,7 @@ function steps() {
     out.push({ profile, ports: 'services', op: 'spec.lint', input: { spec: first, appDir: 'app' } });
     out.push({ profile, ports: 'files', op: 'spec.lint', input: { spec: first, appDir: 'app' } });
   }
-  out.push({ profile: 'local', ports: 'throws', op: 'app.plan', input: { spec: { solution: { uniqueName: 'ContosoTasks' } }, env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: { livePlan: false } } });
+  out.push({ profile: 'local', ports: 'throws', op: 'app.plan', input: { spec: { solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' }, app: { name: 'Tasks' }, entities: [{ schemaName: 'contoso_Task', displayName: 'Task', pluralName: 'Tasks', primaryAttribute: { schemaName: 'contoso_Name', displayName: 'Name' } }] }, env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: { livePlan: false } } });
   for (const spec of specs) {
     for (const profile of Object.keys(PROFILES)) {
       for (const strictness of VALIDATION_PROFILES) out.push({ profile, ports: 'services', op: 'spec.validate', input: { spec, profile: strictness } });

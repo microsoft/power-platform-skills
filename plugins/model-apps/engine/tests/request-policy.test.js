@@ -16,6 +16,7 @@ const featureKeys = (s) => featuresUsedBy(s).map((f) => f.key);
 const { loadBare } = require('./helpers/bare-vm.js');
 const { createEngine, CAPABILITIES, CODES } = require('../index.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
+const { planFiles } = require('./helpers/plan-files.js');
 const { findOperation } = require('../operations/registry.js');
 
 function spec(over = {}) {
@@ -593,26 +594,26 @@ test('the pure decision derives the features from the spec itself, as run() does
     const pure = decide('hosting', 'app.plan', s, extra);
     assert.deepEqual(pure.refusals.map((r) => [r.code, r.details.feature]), [['NOT_ENABLED_IN_PROFILE', 'views.declared']], JSON.stringify(extra));
   }
-  const ports = { legacy: { planBuild: async () => assert.fail('a refused plan was dispatched') } };
-  const envelope = await createEngine(ports, { services: SERVICES, profile: 'hosting', capabilities: [...CAPABILITIES, 'legacy'] }).run(plan(s));
+  const ports = { files: planFiles({ build: async () => assert.fail('a refused plan was dispatched') }) };
+  const envelope = await createEngine(ports, { services: SERVICES, profile: 'hosting', capabilities: [...CAPABILITIES] }).run(plan(s));
   assert.equal(envelope.error.code, 'NOT_ENABLED_IN_PROFILE');
   assert.equal(envelope.error.details.feature, 'views.declared');
 });
 
 test('the warnings and notices run() returns are the ones the pure decision gives, rebuilt from their codes', async () => {
-  // A recording legacy port that answers the plan, so an admitted run settles ok and carries the policy's notices.
+  // A files port whose build phases answer the plan, so an admitted run settles ok and carries the policy's notices.
   const cases = [
     ['plain', spec(), {}],
     ['existing-table rows', spec({ entities: [{ schemaName: 'account', existing: true, primaryAttribute: { schemaName: 'name' } }], sampleData: { account: [{ name: 'Fabrikam' }] } }), {}],
     ['declared view under local', spec({ views: [{ entity: 'contoso_task', name: 'Open', reconcile: 'declared' }] }), {}],
-    ['createIdentity under local', spec({ createIdentity: { seed: 'x' } }), {}],
+    ['createIdentity under local', spec({ createIdentity: 'stable-v1' }), {}],
   ];
   for (const profile of ['hosting', 'local']) {
     for (const [label, s, perCall] of cases) {
       const pure = decide(profile, 'app.plan', s, perCall);
       // Every declared capability bound to an inert port: the engine checks a declared one is bound before it dispatches.
-      const ports = { legacy: { planBuild: async () => ({ ok: true, payload: { phases: [] } }) }, ...Object.fromEntries(CAPABILITIES.map((c) => [c, {}])) };
-      const engine = createEngine(ports, { services: SERVICES, profile, capabilities: [...CAPABILITIES, 'legacy'] });
+      const ports = { ...Object.fromEntries(CAPABILITIES.map((c) => [c, {}])), files: planFiles({ build: async () => ({ ok: true, phases: [] }) }) };
+      const engine = createEngine(ports, { services: SERVICES, profile, capabilities: [...CAPABILITIES] });
       const envelope = await engine.run(plan(s), perCall);
       if (!pure.allowed) {
         assert.equal(envelope.ok, false, `${profile} ${label}`);

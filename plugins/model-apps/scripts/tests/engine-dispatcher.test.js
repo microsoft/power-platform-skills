@@ -143,7 +143,8 @@ test('an --input file whose options is not an object is refused before the plan 
   const { createNodeEngine } = require('../host/engine-node-host.js');
   const dir = workdir(t);
   let delegated = 0;
-  const engine = createNodeEngine({ env: {}, legacy: { planBuild: async () => { delegated += 1; return { ok: true, payload: {} }; } } });
+  const { planFiles } = require('../../engine/tests/helpers/plan-files.js');
+  const engine = createNodeEngine({ env: {}, files: planFiles({ build: () => { delegated += 1; return { ok: true }; } }) });
   const spec = JSON.parse(fs.readFileSync(SAMPLE, 'utf8'));
   for (const [name, options] of [['array', []], ['null', null], ['string', 'live']]) {
     const file = path.join(dir, `bad-${name}.json`);
@@ -165,8 +166,13 @@ test('with --spec, a value the --input file gives only at the top reaches the bu
   const { runLines } = require('../modelapps.js');
   const { createNodeEngine } = require('../host/engine-node-host.js');
   const dir = workdir(t);
+  const { planFiles } = require('../../engine/tests/helpers/plan-files.js');
+  // `seen` is what the build's phases were handed (the plan host's env and workspace, and the options they ran with); `input` is the
+  // request's own, for the top-level values the plan reads itself.
   let seen;
-  const engine = createNodeEngine({ env: {}, legacy: { planBuild: async (args) => { seen = args; return { ok: true, payload: {} }; } } });
+  let input;
+  const nodeEngine = createNodeEngine({ env: {}, files: planFiles({ build: (command) => { seen = command; return { ok: true }; } }) });
+  const engine = { run: (request, options) => { input = request.input; return nodeEngine.run(request, options); } };
   const fileWs = path.join(dir, 'file-ws');
   const file = path.join(dir, 'top.json');
   fs.writeFileSync(file, JSON.stringify({ env: ENV_URL, workspaceDir: fileWs, languageCode: 1036, options: { livePlan: false } }));
@@ -176,10 +182,9 @@ test('with --spec, a value the --input file gives only at the top reaches the bu
   assert.strictEqual(seen.opts.env, ENV_URL);
   assert.strictEqual(seen.workspaceDir, fileWs);
   assert.strictEqual(seen.opts.workspaceDir, fileWs);
-  assert.strictEqual(seen.languageCode, 1036);
+  assert.strictEqual(input.languageCode, 1036);
   assert.strictEqual(seen.opts.languageCode, 1036);
   assert.strictEqual(seen.opts.livePlan, false);
-  assert.strictEqual(seen.opts.profile, 'plan', 'the spec still fills what neither the file nor a flag gives');
 
   // A value the file gives only inside options fills the top level too; a flag still outvotes the file.
   fs.writeFileSync(file, JSON.stringify({ options: { env: 'https://old.crm.dynamics.com', workspaceDir: fileWs, livePlan: false } }));

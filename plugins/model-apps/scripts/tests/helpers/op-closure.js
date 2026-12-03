@@ -452,7 +452,7 @@ const OPS_PROFILE = {
     'scripts/host/node-transport.js': ['nodeTransport'],
   },
   entries: [
-    // The command's body: the apply and the dry run (the engine's app.plan hands it in as `planBuild`). It makes its own SDK and socket.
+    // The command's body: the apply and the command line's dry run (the engine's app.plan plans over host/build-plan-ports.js). It makes its own SDK and socket.
     { file: path.join(SCRIPTS, 'build-model-app.js'), name: 'runBuildCommand', op: ([command]) => buildOp(command && command.opts) },
     { file: path.join(SCRIPTS, 'build-model-app.js'), name: 'buildModelApp', op: ([, opts]) => buildOp(opts), hand: ([spec, opts, deps], h) => [spec, opts, h.bag(deps, 'deps')] },
     // The sample-data phase itself, wherever a build runs it: part of data.add, reported apart so a full build's share is visible.

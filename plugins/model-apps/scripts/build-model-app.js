@@ -92,7 +92,10 @@ const { makeWritesBlocking } = require('./lib/output-redaction.js');
 // The lease one apply of an app holds for the whole of its work in the workspace (lib/app-operation-lease.js). The binding-group openers are handed the one writer port they read (engine/ports/writer.js leases.workspaceOf), the lease binding's own function, rather than the whole Node writer ports (lib/sdk-build.js nodeWriterPorts): a sample-data run (data.plan, data.add) opens the binding store and never ran the build facade (op-closure.test.js). On these two lines so that no line after them moves.
 const { withAppBuildLease, applyWorkspaceOf } = require('./lib/app-operation-lease.js'); const OPENER_PORTS = Object.freeze({ leases: Object.freeze({ workspaceOf: applyWorkspaceOf }) });
 const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('./lib/configuration-create-guard.js');
-const { legacyConfigurationArtifacts, checkLegacyConfigurationPair } = require('./lib/workspace-configuration-memory.js');
+// The dry run's half of this command (engine/build/plan-run.js and plan-body.js) and the Node ports it reads this machine through.
+const { planPortsOver, legacyCopiesCheck, planModuleLoader } = require('./host/build-plan-ports.js');
+const { runPlanCommand } = lazyFunctions(() => require('../engine/build/plan-run.js'));
+const { planBody } = lazyFunctions(() => require('../engine/build/plan-body.js'));
 const { publicationRiskApproval } = lazyFunctions(() => require('./lib/managed-bindings.js'));
 const { readVerifyManifest } = lazyFunctions(() => require('./lib/declared-form-io.js'));
 const { emitSkillCompleted, createStepTally } = lazyFunctions(() => require('./lib/telemetry/skill-completed.js'));
@@ -102,16 +105,27 @@ const { isTranslationExport } = lazyFunctions(() => require('./lib/translation-l
 const { configurationSendOnce } = require('./lib/configuration-transport.js');
 const buildSendOnce = (method, url, scope) => isTranslationExport(method, url) || configurationSendOnce(method, url, scope); // sent once, never retried
 
-// #807: every environment-variable and connection-reference pair (copy + last-synced snapshot) an earlier plugin version left in
-// `workspaceDir`, orphans included, must be absent or proven clean (lib/workspace-configuration-memory.js
-// checkLegacyConfigurationPair); the first that is not is refused as the SDK refuses it (SdkError WORKSPACE_LEGACY_CONFIGURATION_COPY).
-// Reads only: a folder that is absent holds nothing, one that cannot be listed throws.
-async function assertLegacyConfigurationCopiesClean(workspaceDir) {
-  const { createNodeWorkspaceStorage, SdkError } = require('./lib/maker-sdk.js');
-  const storage = createNodeWorkspaceStorage(workspaceDir);
-  const refuse = (code, message) => new SdkError(code, message);
-  for (const { folder, id } of legacyConfigurationArtifacts(storage)) await checkLegacyConfigurationPair(storage, folder, id, { refuse });
-}
+// The modules the plan's Node ports load (host/build-plan-ports.js), each loaded through this entry's own require by the request
+// string the entry names it by, at the first call that needs it: one instance per process, and a test that runs this entry with a
+// module replaced by its request string (tests/helpers/reach-cli.js) replaces it for the plan too. A table of literal requires, not
+// `require` handed on: the build route's lock keeps `require` from being a value, and the graph follows only a literal path.
+const PLAN_MODULES = Object.freeze({
+  './host/build-plan-host.js': () => require('./host/build-plan-host.js'),
+  './host/node-transport.js': () => require('./host/node-transport.js'),
+  './host/node/engine-node-tokens.js': () => require('./host/node/engine-node-tokens.js'),
+  './lib/configuration-create-guard.js': () => require('./lib/configuration-create-guard.js'),
+  './lib/content-hash.js': () => require('./lib/content-hash.js'),
+  './lib/dataverse-auth.js': () => require('./lib/dataverse-auth.js'),
+  './lib/deployed-baseline.js': () => require('./lib/deployed-baseline.js'),
+  './lib/maker-sdk.js': () => require('./lib/maker-sdk.js'),
+  './lib/publication-barrier.js': () => require('./lib/publication-barrier.js'),
+  './lib/sdk-build.js': () => require('./lib/sdk-build.js'),
+  './lib/workspace-configuration-memory.js': () => require('./lib/workspace-configuration-memory.js'),
+});
+const entryRequire = planModuleLoader(PLAN_MODULES);
+// #807: the check of the configuration copies an earlier plugin version left in the workspace (host/build-plan-ports.js
+// legacyCopiesCheck), which an apply runs here and a dry run through its ports.
+const assertLegacyConfigurationCopiesClean = legacyCopiesCheck(entryRequire);
 
 // Whether this invocation's build needs the workflow effect gate (a rule or a business process flow is declared) and the managed-create
 // gate (protected configuration is in play on an apply). The engine host is told them (engineInput).
@@ -361,6 +375,11 @@ async function buildModelApp(spec, opts, deps) {
   }
   const fileErrors = appSourceFileErrors(spec, opts.appDir);
   if (fileErrors.length) return { ok: false, errors: fileErrors };
+  if (!opts.apply && typeof deps.complete !== 'function') {
+    // The run id buildModelAppHeld draws first (approvalRun): unused by a plan, drawn so the ids after it are the ones it always drew.
+    randomUUID();
+    return planBody(spec, opts, planDepsOnNode(deps, opts), v);
+  }
   if (!opts.apply) return buildModelAppHeld(spec, opts, deps, v, undefined);
   // An APPLY runs under the app's build lease (lib/app-operation-lease.js), from the approval record it reads at its start, through every attempt
   // of the retry loop below and its waits, the settlement of what a halted run owes, the inline verify and the journal's close: a second apply of
@@ -368,6 +387,24 @@ async function buildModelApp(spec, opts, deps) {
   // caller that holds none gets one taken here, and let go when this returns or throws.
   return withAppBuildLease({ workspaceDir: applyWorkspaceOf(opts), appUniqueName: appUniqueName(spec), buildLease: opts.buildLease, warn: deps.warn },
     (buildLease) => buildModelAppHeld(spec, opts, deps, v, buildLease));
+}
+
+// The cut between the command's two halves. A dry run (no --apply) is the engine's plan body (engine/build/plan-body.js), handed what
+// it may not reach for itself as this process holds it: the wait, the clock and the draw of a retry's backoff, and — for a caller with
+// no root, as buildModelAppHeld made them — the create port, the connection inventory and a publication barrier. An apply, and a plan
+// over a root, is buildModelAppHeld below.
+const NODE_URL = Object.freeze({ parse: (text) => require('./lib/contract-host.js').parseUrlFacts(text) });
+function planDepsOnNode(deps, opts) {
+  return {
+    ...deps,
+    sleep: deps.sleep || ((ms) => new Promise((res) => setTimeout(res, ms))),
+    now: deps.now || Date.now,
+    random: Math.random,
+    creates: deps.creates || createPassthroughCreates(),
+    connections: deps.connections || (opts.env ? async () => (await readConnections(opts.env)).value : undefined),
+    publicationBarrier: deps.publicationBarrier || createPublicationBarrier(),
+    url: NODE_URL,
+  };
 }
 
 // The body of buildModelApp, run once the spec has been validated — under the build lease `buildLease` for an apply, which every attempt below borrows.
@@ -1632,7 +1669,7 @@ async function main() {
       tally: createStepTally(),
     };
   }
-  // A dry run is admitted by the engine's `app.plan`, whose implementation is still runBuildCommand (its port). Either way runBuildCommand picks the build host (engine/build/host-select.js): an apply runs on the engine's; a dry run or a --preview-push on the plan host. A dry run hands back its plan's promise rather than awaiting it here, so this frame, and the spec it holds, is let go once the engine has its own copy (host/engine-node-core.js).
+  // A dry run is the engine's `app.plan` (engine/build/plan-run.js), over this machine's ports (host/build-plan-ports.js) and the plan host; an apply is runBuildCommand, on the engine's build host (engine/build/host-select.js). A dry run hands back its plan's promise rather than awaiting it here, so this frame, and the spec it holds, is let go once the engine has its own copy (host/engine-node-core.js).
   if (!opts.apply) return planThroughEngine(command, opts).then(finishBuild);
   return finishBuild(await withAppBuildLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: (m) => process.stderr.write(`⚠ ${m}\n`) }, (buildLease) => runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally })));
 }
@@ -1646,10 +1683,10 @@ async function finishBuild(outcome) {
 let completionRun = null;
 
 // A dry run through the engine (`app.plan`). The engine checks the request — its shape, the capabilities, the local profile and the
-// rollout flags of every App Spec feature the spec uses — and then calls runBuildCommand exactly as main() did before, so the
-// answer, and everything printed on the way, is unchanged. A thrown error is thrown again, to reach main().catch as before. Not async: that would keep `spec` alive across its await (see main()).
+// rollout flags of every App Spec feature the spec uses — and then runs the plan (engine/build/plan-run.js) over the files ports handed
+// here (host/build-plan-ports.js): the answer, and everything printed on the way, is what the command line's dry run printed before. A thrown error is thrown again, to reach main().catch as before. Not async: that would keep `spec` alive across its await (see main()).
 function planThroughEngine({ env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined }, opts) {
-  return createNodeEngine({ env: process.env, legacy: { planBuild: runBuildCommand } })
+  return createNodeEngine({ env: process.env, files: planPortsOver(entryRequire, (text) => process.stderr.write(text)) })
     .run({ op: 'app.plan', input: { spec, env, workspaceDir, languageCode, changedOnly, acknowledgeQuarantined, options: opts } })
     .then((envelope) => (envelope.ok ? envelope.result : rethrow(envelope)));
 }
@@ -1718,6 +1755,16 @@ async function runBuildCommand(input) {
   const { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally } = input;
   // Chosen here, once for the whole invocation (engine/build/host-select.js); only the chosen host's module is read.
   const host = buildHostOf(input, { engine: () => require('./host/engine-build-host.js').engineBuildHost, plan: () => require('./host/build-plan-host.js').planBuildHost });
+  // The cut: a dry run is the engine's (engine/build/plan-run.js), over this machine's ports and the plan host chosen above. Everything
+  // below is the apply's.
+  if (!opts.apply) {
+    return runPlanCommand(input, {
+      // The plan host chosen above, used as chosen: only its make (the build route's lock).
+      files: { ...planPortsOver(entryRequire, (text) => process.stderr.write(text), () => ({ make: (made) => host.make(made) })), appSourceFileErrors: (s, appDir) => appSourceFileErrors(s, appDir) },
+      validate: (s, o) => validateAppSpec(s, o),
+      url: NODE_URL,
+    });
+  }
   // The engine entry pair, made once for this invocation (engine/build/entry-pair.js): its sealer goes to the host, its runner stays here — or, for a plan or a preview, goes to the plan
   // host (host/build-plan-host.js), which reads through one session of the engine's transport with no root, gates or bootstrap reads and hands the runner back as its `runBuild`.
   const engineEntry = createEngineEntry();

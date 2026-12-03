@@ -163,7 +163,10 @@ const DYNAMIC = [
   { file: 'lib/configuration-build.js', expr: 'preflightCode', kind: 'never', what: 'the protected configuration preflight, before any write (configuration-edit-unsupported, create-identity-unverified, create-identity-opt-in-required, managed-settlement-pending for an attempt the binding store holds for an item the App Spec no longer declares, and the other codes of the first item it stops): the same plan stops again' },
 ];
 // Object literals that carry `phase`, `code` and `recoverable` and are not halts.
-const NOT_HALTS = [{ file: 'build-model-app.js', what: 'the journal record of a halt, written after the retry decision' }];
+const NOT_HALTS = [
+  { file: 'build-model-app.js', what: 'the journal record of a halt, written after the retry decision' },
+  { file: '../engine/build/plan-body.js', what: 'the same journal record, in the plan body the build entry hands a plan to' },
+];
 // The files whose errors are all made by lib/retry-policy.js (see the scan): the engine and the table provisioning, and every module
 // whose body was moved out of either unchanged (the readers, projections, scheduler and leaves the build and verify share). The engine is
 // the facade lib/sdk-build.js and EVERY part it was cut into, listed from both of the writer's folders — lib/build-writer/ and the parts

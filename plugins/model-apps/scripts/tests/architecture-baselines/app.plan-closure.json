@@ -4,6 +4,7 @@
   "executed": [
     "scripts/build-model-app.js",
     "scripts/host/build-plan-host.js",
+    "scripts/host/build-plan-ports.js",
     "scripts/host/build-root-bases.js",
     "scripts/host/engine-build-deps.js",
     "scripts/host/injected-socket.js",

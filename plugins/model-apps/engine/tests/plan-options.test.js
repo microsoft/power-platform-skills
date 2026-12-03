@@ -1,33 +1,34 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // app.plan never applies. Its `options` has a closed shape — every option the command line's dry run passes, each with its type —
-// and `apply` is accepted only when absent or the Boolean false. Whatever the caller sent, the delegate is handed an engine-owned
-// `apply: false`; an unknown option or a wrong type is INVALID_INPUT before anything is delegated.
+// and `apply` is accepted only when absent or the Boolean false. Whatever the caller sent, the build's phases run with an engine-owned
+// `apply: false`; an unknown option or a wrong type is INVALID_INPUT before any phase runs.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEngine, CAPABILITIES, CODES } = require('../index.js');
-const { PLAN_OPTIONS } = require('../operations/app-plan.js');
+const { planFiles, planSpec } = require('./helpers/plan-files.js');
+const { SERVICES } = require('./helpers/node-url-facts.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
-const spec = () => ({ solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' }, app: { name: 'Tasks' }, entities: [] });
+const spec = planSpec;
 
-// A plan-only delegate: it fails the test if it is ever asked to apply, and records the options it was handed.
+// Plan-only phases: they fail the test if they are ever asked to apply, and record the options they ran with.
 function planOnly() {
   const handed = [];
-  const planBuild = (command) => {
-    if (command.opts.apply !== false) assert.fail(`the delegate was asked to apply (apply: ${JSON.stringify(command.opts.apply)})`);
+  const build = (command) => {
+    if (command.opts.apply !== false) assert.fail(`the phases were asked to apply (apply: ${JSON.stringify(command.opts.apply)})`);
     handed.push(command.opts);
-    return { ok: true, payload: { planned: true } };
+    return { ok: true, planned: true };
   };
-  return { ports: { legacy: { planBuild }, files: {}, environment: {} }, handed };
+  return { ports: { files: planFiles({ build }), environment: {} }, handed };
 }
 const run = (profile, options) => {
   const { ports, handed } = planOnly();
-  const engine = createEngine(ports, { profile, capabilities: [...CAPABILITIES, 'legacy'] });
+  const engine = createEngine(ports, { profile, capabilities: [...CAPABILITIES], services: SERVICES });
   return engine.run({ op: 'app.plan', input: { spec: spec(), env: ENV, workspaceDir: 'w', options } }).then((envelope) => ({ envelope, handed }));
 };
 
-test('a plan refuses every apply value but absent and false, and hands the delegate an engine-owned apply: false', async () => {
+test('a plan refuses every apply value but absent and false, and runs the phases with an engine-owned apply: false', async () => {
   for (const profile of ['local', 'hosting']) {
     for (const apply of [true, 'yes', 'true', 1, 0, '', null, [], {}, 'false']) {
       const { envelope, handed } = await run(profile, { apply });
@@ -46,7 +47,7 @@ test('the plan takes every validation profile the build validates with, structur
   for (const name of ['design', 'plan', 'deploy', 'structural']) {
     const { envelope, handed } = await run('local', { livePlan: false, profile: name });
     assert.equal(envelope.ok, true, `${name}: ${JSON.stringify(envelope.error)}`);
-    assert.equal(handed[0].profile, name);
+    assert.equal(handed.length, 1, name);
   }
 });
 
@@ -72,7 +73,7 @@ test('plan options are a closed allow-list with types: an unknown key or a wrong
   }
 });
 
-test("the command line's dry-run options pass, and reach the delegate with their Sets and Maps rebuilt", async () => {
+test("the command line's dry-run options pass, and reach the phases with their Sets and Maps rebuilt", async () => {
   // What createNodeEngine sends for the options build-model-app.js makes (its Sets and Maps as lists, undefined left out).
   const options = {
     apply: false, sampleData: false, publish: false, livePlan: true, verify: false, phases: ['forms', 'views'], profile: 'plan',
@@ -91,6 +92,8 @@ test("the command line's dry-run options pass, and reach the delegate with their
   assert.deepEqual(opts.configurationBindings.environmentVariables.get('contoso_y'), { value: null });
   assert.equal(opts.configurationBindings.connectionReferences.get('contoso_c').connectionId, 'id');
   assert.deepEqual(opts.phases, ['forms', 'views']);
-  assert.equal(Object.isFrozen(opts), false, 'the delegate gets options of its own, which it may change');
-  for (const key of Object.keys(opts)) assert.ok(Object.prototype.hasOwnProperty.call(PLAN_OPTIONS, key), key);
+  assert.equal(Object.isFrozen(opts), false, 'the phases get options of their own, which they may change');
+  assert.equal(opts.env, ENV);
+  assert.equal(opts.languageCode, 1033);
+  assert.equal(opts.previewPush, true);
 });
