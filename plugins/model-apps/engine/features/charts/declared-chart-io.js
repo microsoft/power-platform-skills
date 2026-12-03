@@ -37,7 +37,7 @@ const isNotFound = (err) => !!err && (err.statusCode === 404 || err.status === 4
 const nonBlank = (s) => typeof s === 'string' && s.trim() !== '';
 
 /**
- * The declaration that rebuilds `chart` (a typed chart the SDK read, types/chart.ts), or { unsupported: why }. Pure: it reads only
+ * The declaration that rebuilds `chart` (a typed chart the SDK read, its ChartArtifact, scripts/vendor/cds-maker-sdk.v2.d.ts), or { unsupported: why }. Pure: it reads only
  * `chart`. It covers the typed parts only; restoreManagedCharts proves the rest of the query with the verifier and the planner.
  */
 function chartDeclarationFromLive(chart) {
