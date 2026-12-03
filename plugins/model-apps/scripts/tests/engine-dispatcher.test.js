@@ -185,6 +185,8 @@ test('with --spec, a value the --input file gives only at the top reaches the bu
   assert.strictEqual(input.languageCode, 1036);
   assert.strictEqual(seen.opts.languageCode, 1036);
   assert.strictEqual(seen.opts.livePlan, false);
+  // The validation profile is the plan's own (engine/build/plan-run.js validates with it) rather than a phase option.
+  assert.strictEqual(input.options.profile, 'plan', 'the spec still fills what neither the file nor a flag gives');
 
   // A value the file gives only inside options fills the top level too; a flag still outvotes the file.
   fs.writeFileSync(file, JSON.stringify({ options: { env: 'https://old.crm.dynamics.com', workspaceDir: fileWs, livePlan: false } }));

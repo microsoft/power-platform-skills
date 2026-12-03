@@ -2,7 +2,7 @@
 // How a build reads the halt it stopped on: whether it may run again (isTransientHalt), how long it waits first (backoffMs, lockWaitMs),
 // what it says of a managed publish no read could confirm (offerPublicationRisk), the maker's acceptance of that risk as a run starts
 // (acceptPublicationRiskAtStart), and what a halt after an earlier attempt says of what that attempt left (stoppedAfterEarlierAttempts).
-// Rules only: the build command's entry (scripts/build-model-app.js) and the engine's plan (engine/features/app/plan-run.js) read the same
+// Rules only: the build command's entry (scripts/build-model-app.js) and the engine's plan (engine/build/plan-run.js) read the same
 // ones. Nothing here reads a clock or draws a random number: the jitter of a wait is the caller's `random` (Node's Math.random on the
 // command line).
 const { BuildHalt } = require('../transport/halt.js');

@@ -49,6 +49,20 @@ test('the plan takes every validation profile the build validates with, structur
     assert.equal(envelope.ok, true, `${name}: ${JSON.stringify(envelope.error)}`);
     assert.equal(handed.length, 1, name);
   }
+  // The profile named is the one the spec is checked with: a web resource whose source path leaves the app folder is an error for
+  // every profile but structural, so each answer is the validator's own for that profile, and the answers differ.
+  const { validateAppSpec } = require('../contract/app-spec.js');
+  const leaving = { ...spec(), webResources: [{ name: 'contoso_/scripts/x.js', displayName: 'X', type: 'js', contentPath: '../outside.js' }] };
+  const verdicts = new Set();
+  for (const name of ['design', 'plan', 'deploy', 'structural']) {
+    const engine = createEngine(planOnly().ports, { profile: 'local', capabilities: [...CAPABILITIES], services: SERVICES });
+    const envelope = await engine.run({ op: 'app.plan', input: { spec: leaving, env: ENV, workspaceDir: 'w', options: { livePlan: false, profile: name } } });
+    const expected = validateAppSpec(leaving, { profile: name });
+    verdicts.add(expected.ok);
+    assert.equal(envelope.ok, expected.ok, name);
+    if (!expected.ok) assert.deepEqual([envelope.error.code, envelope.error.details.count], [CODES.PLAN_REFUSED, expected.errors.length], name);
+  }
+  assert.deepEqual([...verdicts].sort(), [false, true], 'the spec tells the profiles apart');
 });
 
 test('plan options are a closed allow-list with types: an unknown key or a wrong type is invalid input', async () => {

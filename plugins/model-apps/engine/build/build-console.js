@@ -2,7 +2,7 @@
 // What the build command says on its stderr as a build runs and ends: the phase-grouped step lines (cliEmit), the dry run's closing
 // summary (printDryRunSummary), a --preview-push's findings (printPushPreview) and what a run plans or leaves of its command states.
 // Words only: each takes the `log` (or `say`) it writes through, so the command line (scripts/build-model-app.js) and the engine's
-// plan (engine/features/app/plan-run.js) print the same lines.
+// plan (engine/build/plan-run.js) print the same lines.
 const { appUniqueName } = require('../contract/app-unique-name.js');
 
 // Turn engine progress events into a phase-grouped, status-marked build log:
