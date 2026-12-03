@@ -46,7 +46,7 @@ test('the batch option takes only the URL parser, and a parser that answers noth
 });
 
 test('a row request answered successfully takes no rejection reader; a PATCH whose answer reader is missing is refused at its screen, unsealed', () => {
-  const host = untouchable(['notStartedAnswer', 'dataverseErrorCode'], { parseUrl: (t) => new URL(t), bytesText: () => undefined, apiPath: (url) => require('../lib/workflow-effect-context.js').apiPath(url) });
+  const host = untouchable(['rejectionReaders'], { parseUrl: (t) => new URL(t), bytesText: () => undefined, apiPath: (url) => require('../lib/workflow-effect-context.js').apiPath(url) });
   const kit = createManagedCreateTransport(host);
   const { store, set } = sendingSet();
   const gate = kit.createDeferredManagedCreateGate();
@@ -101,7 +101,30 @@ test('a held-refusal lookup with no record takes no body maker; a retirement wit
 
   const bare = createStableViewRefusal({});
   const heldByKey = new Map([['view\u0000v1', { token: 't1' }]]);
-  assert.deepEqual(missing(() => bare.retireRefusal(heldByKey, {}, 'view', 'v1')), ['refusedViewCreates.placeOf', 'refusedViewCreates.readAt', 'refusedViewCreates.underLease', 'refusedViewCreates.fileOf']);
+  assert.deepEqual(missing(() => bare.retireRefusal(heldByKey, {}, 'view', 'v1')), ['refusedViewCreates.placeOf', 'refusedViewCreates.underLease']);
+  assert.equal(heldByKey.size, 1, 'the held map is as it was');
+});
+
+// The companion store is held once, and each operation takes only the store methods it calls: a held lookup reads where the record
+// is, and reads it only when there is a place, as the library's lookup did (one lstat for an absent record, no file I/O for no place);
+// the change and file-name methods are taken only where a record is changed or named, and a change takes them before it mutates.
+test('a held lookup takes only the companion\'s place and, when there is one, its read; a change takes its own methods before it mutates', () => {
+  const pending = { token: 't', baseGeneration: null, sendWindow: { epoch: 1 }, root: { id: API } };
+  const lookup = { kind: 'view', key: 'k', committed: null, pending, effects: [], provenUnsent: () => true };
+  const reads = [];
+  let held = 0;
+  const absent = untouchable(['underLease', 'fileOf'], { placeOf: () => ({ file: 'companion' }), readAt: (at) => { reads.push(at); return null; } });
+  const host = Object.defineProperty({}, 'refusedViewCreates', { get() { held += 1; return absent; }, enumerable: true });
+  const kit = createStableViewRefusal(host);
+  assert.equal(kit.heldRefusal({}, lookup), null, 'an absent record');
+  assert.equal(kit.heldRefusal({}, lookup), null);
+  assert.deepEqual([reads, held], [[{ file: 'companion' }, { file: 'companion' }], 1], 'read at its place each time; the store held once');
+  const nowhere = untouchable(['readAt', 'underLease', 'fileOf'], { placeOf: () => null });
+  assert.equal(createStableViewRefusal({ refusedViewCreates: nowhere }).heldRefusal({}, lookup), null, 'no place');
+
+  const heldByKey = new Map([['view\u0000v1', { token: 't1' }]]);
+  const unchangeable = untouchable(['underLease'], { placeOf: () => ({ file: 'companion' }), readAt: () => null, fileOf: () => 'companion' });
+  assert.deepEqual(missing(() => createStableViewRefusal({ refusedViewCreates: unchangeable }).retireRefusal(heldByKey, {}, 'view', 'v1')), ['refusedViewCreates.underLease']);
   assert.equal(heldByKey.size, 1, 'the held map is as it was');
 });
 

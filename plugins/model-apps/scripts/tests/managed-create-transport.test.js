@@ -377,4 +377,52 @@ test('a rejection reads the contract\'s two rejection readers together, before c
   assert.deepEqual(await rejectWith(() => { set('notStartedAnswer', () => false); unreadable(); }), unread, 'read even when the predicate would say no');
   const replaced = await rejectWith(() => set('notStartedAnswer', (req, res) => { set('dataverseErrorCode', () => 'replaced'); return own.notStartedAnswer.value(req, res); }));
   assert.deepEqual(replaced.facts, [['customApi', true, '0x80040237'], ['customApiRequestParameter', true, '0x80040237']]);
+
+  // Read as a pair, the code reader is the one the export held at the decision point, even when it is no function yet: a getter
+  // that answers null until the predicate installs a callable fails the code read after the window counted the row not started.
+  let code = null;
+  const late = await rejectWith(() => {
+    Object.defineProperty(contract, 'dataverseErrorCode', { get: () => code, configurable: true, enumerable: true });
+    set('notStartedAnswer', () => { code = () => 'late'; return true; });
+  });
+  assert.match(late.error || '', /is not a function/);
+  assert.deepEqual([late.window, late.facts], [[0, 1], []]);
+});
+
+// Each rejection holds its own pair: a predicate that installs another code reader and answers a second handle (another store, another
+// gate, through the same module) before it returns does not change the code the first handle's facts carry, as on the base.
+test('a rejection answered inside another rejection\'s predicate keeps each its own code reader', async () => {
+  const contract = require('../lib/managed-feature-contract.js');
+  const own = Object.getOwnPropertyDescriptors(contract);
+  const set = (k, v) => Object.defineProperty(contract, k, { value: v, configurable: true, writable: true, enumerable: true });
+  const rejected = () => ({ statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040237', message: 'Duplicate.' } }) });
+  for (const innerSays of [true, false]) {
+    const outer = harness();
+    const inner = harness();
+    try {
+      let innerOut;
+      const outerOut = await withFacets(outer.set, async (so) => {
+        const ho = outer.gate.screen({ method: 'POST', url: URL_API, body: JSON.stringify(apiBody()), headers: {}, scope: so });
+        ho.dispatching();
+        innerOut = await withFacets(inner.set, async (si) => {
+          const hi = inner.gate.screen({ method: 'POST', url: URL_API, body: JSON.stringify(apiBody()), headers: {}, scope: si });
+          hi.dispatching();
+          let calls = 0;
+          set('dataverseErrorCode', () => 'outer-code');
+          set('notStartedAnswer', () => {
+            calls += 1;
+            if (calls > 1) return innerSays;
+            set('dataverseErrorCode', () => 'inner-code');
+            hi.answered(rejected());
+            return true;
+          });
+          ho.answered(rejected());
+        });
+      });
+      assert.deepEqual(outerOut.facts.map((f) => f.serviceCode), ['outer-code', 'outer-code'], `outer, inner predicate ${innerSays}`);
+      assert.deepEqual(innerOut.facts.map((f) => f.serviceCode), innerSays ? ['inner-code', 'inner-code'] : [undefined, undefined], `inner, its predicate ${innerSays}`);
+    } finally {
+      for (const k of ['notStartedAnswer', 'dataverseErrorCode']) Object.defineProperty(contract, k, own[k]);
+    }
+  }
 });

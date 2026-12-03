@@ -167,21 +167,22 @@ function composeWriteGates(...gates) {
 // What the gate and the scope read through the host that makes them (createManagedCreateTransport):
 //   parseUrl, bytesText, apiPath   as managed-create-batch.js createManagedCreateBatch reads them (the batch option, an
 //                                  answer's identity and a change set's answer); apiPath also tells a `$batch` POST
-//   notStartedAnswer(req, res)     does a rejection say a create request was never carried out (managed-feature-contract.js
-//                                  notStartedAnswer)
-//   dataverseErrorCode(body)       the service's error code in an answer's body, or null (managed-feature-contract.js
-//                                  dataverseErrorCode)
+//   rejectionReaders()             the two readers a rejection is judged with, as one pair read together at that point:
+//                                  { notStartedAnswer(req, res), does a rejection say a create request was never carried out;
+//                                    dataverseErrorCode(body), the service's error code in an answer's body, or null }
+//                                  (managed-feature-contract.js's two). The rejection holds the pair it was handed for its own
+//                                  code read, so a predicate that judges another rejection meanwhile changes nothing of this one
 // Each is a function, taken by the operation that uses it, before that operation's first effect (engine/support/required-ports.js
 // portsOnUse), and refused then, typed PORT_MISSING, when the host hands it wrongly: a POST's screen takes apiPath before it is
 // judged; a row request's and a $batch's screen take apiPath and bytesText (what their answer is read with) before the handle is
-// made, so before its seal and its send; a rejection takes notStartedAnswer and dataverseErrorCode together, at the point it is
-// judged and before either is called; the batch option takes parseUrl when the set is opened. A completion effect takes nothing.
-const HOST = Object.freeze({ parseUrl: null, bytesText: null, apiPath: null, notStartedAnswer: null, dataverseErrorCode: null });
+// made, so before its seal and its send; a rejection takes rejectionReaders and calls it once, at the point it is judged and before
+// either reader is called; the batch option takes parseUrl when the set is opened. A completion effect takes nothing.
+const HOST = Object.freeze({ parseUrl: null, bytesText: null, apiPath: null, rejectionReaders: null });
 
 /**
  * The send-once boundary over a host: the deferred gate, the create-set scope and its view, and the identity an answer
  * carries (answerOf). composeWriteGates, inManagedCreateSet and sentProjection read nothing of a host and are plain exports.
- * @param {{ parseUrl: Function, bytesText: Function, apiPath: Function, notStartedAnswer: Function, dataverseErrorCode: Function }} host
+ * @param {{ parseUrl: Function, bytesText: Function, apiPath: Function, rejectionReaders: () => { notStartedAnswer: Function, dataverseErrorCode: Function } }} host
  */
 function createManagedCreateTransport(host) {
   const take = portsOnUse('createManagedCreateTransport', host, HOST);
@@ -273,7 +274,10 @@ function createManagedCreateTransport(host) {
   // loads the store.
   function refusedUnstarted(store, entry, token, rows, req, res) {
     if (!req || req.method !== 'POST' || !rows.every((r) => r.mode === 'create') || typeof store.noteRowsNotStarted !== 'function') return null;
-    const { notStartedAnswer, dataverseErrorCode } = take('notStartedAnswer', 'dataverseErrorCode');
+    const { rejectionReaders } = take('rejectionReaders');
+    // One pair per rejection, held here: the code reader is the one read with the predicate, called after it (and after the note)
+    // as it is — one that is no function fails after the note, with no fact, as this path always did.
+    const { notStartedAnswer, dataverseErrorCode } = rejectionReaders();
     if (!notStartedAnswer(req, res)) return null;
     try {
       store.noteRowsNotStarted({ token, epoch: entry.epoch, rows: rows.map(({ kind, key, id, sentSha256 }) => ({ kind, key, id, sentSha256 })) });

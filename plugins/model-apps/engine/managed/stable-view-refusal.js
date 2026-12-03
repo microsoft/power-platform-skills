@@ -17,7 +17,7 @@
 // decides what is written, read and said.
 const { sha256 } = require('../support/hash.js');
 const { normalizeGuid } = require('../contract/canonical.js');
-const { portsOnUse } = require('../support/required-ports.js');
+const { portsOnUse, takePorts } = require('../support/required-ports.js');
 const { authorizeFlag } = require('../contract/cli-failure.js');
 const { attemptProvenUnsent } = require('./binding-facts.js');
 
@@ -166,10 +166,12 @@ const COMPANION = Object.freeze({ PREFIX, SCHEMA_VERSION, MAX_BYTES, HEX64, FIEL
 //                      the create request a local draft makes (engine/managed/create-request-body.js expectedCreateBody, as the
 //                      host's binding of it answers at the call)
 // Each is taken by the function made here that uses it, before that function's first effect (engine/support/required-ports.js
-// portsOnUse): refusedStop and retireRefusal take refusedViewCreates before they write or forget anything, heldRefusal only once it has
-// an attempt to look up, acceptRefusal before it looks one up, and expectedCreateBody only when a held draft is to be checked. A host that
-// hands one wrongly is refused then, typed PORT_MISSING, with nothing of that function done.
-const HOST = Object.freeze({ refusedViewCreates: Object.freeze(['placeOf', 'readAt', 'underLease', 'fileOf']), expectedCreateBody: null });
+// portsOnUse), and expectedCreateBody only when a held draft is to be checked. The companion store is read from the host once, the
+// first time any function needs it, and each function then takes only the store methods it calls (takePorts), before it calls them:
+// a lookup takes placeOf, and readAt only once there is a place to read; refusedStop and retireRefusal take placeOf and underLease
+// before they write or forget anything; fileOf is taken only where a message names the file. A host that hands one wrongly is
+// refused then, typed PORT_MISSING (`refusedViewCreates.<method>`), with nothing of that function done.
+const HOST = Object.freeze({ expectedCreateBody: null });
 
 /**
  * The refusal rules that read or write the companion through a host: refusedStop, heldRefusal, acceptRefusal and retireRefusal.
@@ -178,6 +180,15 @@ const HOST = Object.freeze({ refusedViewCreates: Object.freeze(['placeOf', 'read
  */
 function createStableViewRefusal(host) {
   const take = portsOnUse('createStableViewRefusal', host, HOST);
+  // The companion store, held once (a read that throws holds it as absent), and the named methods of it, checked and bound.
+  const hold = { read: false, companion: undefined };
+  const companion = (...methods) => {
+    if (!hold.read) {
+      hold.read = true;
+      try { hold.companion = host === null || host === undefined ? undefined : host.refusedViewCreates; } catch { hold.companion = undefined; }
+    }
+    return takePorts('createStableViewRefusal', { refusedViewCreates: hold.companion }, { refusedViewCreates: methods }).refusedViewCreates;
+  };
 
   /**
    * At the end of an apply whose own create of view `id` met a service protection refusal on every send (`limited`: the reconciler's
@@ -196,15 +207,15 @@ function createStableViewRefusal(host) {
     if (!provenUnsent(a, store.snapshot().envelope.workflowEffects)) return null;
     const said = `Dataverse rate-limited the create of view '${key}' (HTTP 429); no attempt created the row at ${normalizeGuid(id)}.`;
     // Taken before the try below, so a host that hands the store wrongly is refused loudly, never read as a companion not written.
-    const companion = take('refusedViewCreates').refusedViewCreates;
+    const refused = companion('placeOf', 'underLease');
     let why = null;
     try {
       if (!witness || !HEX64.test(String(witness.draftSha256)) || !HEX64.test(String(witness.bodySha256))) throw new Error('the draft this run made was not pinned');
-      const at = companion.placeOf(store, token);
+      const at = refused.placeOf(store, token);
       if (!at) throw new Error('the binding store is kept in no folder');
       const record = { schemaVersion: SCHEMA_VERSION, storeSha256: at.storeSha256, keySha256: sha256(key), viewId: normalizeGuid(id), token, epoch, declarationSha256: a.declarationSha256, draftSha256: witness.draftSha256, bodySha256: witness.bodySha256 };
       // A second refusal of the same attempt replaces its own earlier epoch's proof; a later epoch's is another run's, never replaced.
-      companion.underLease(at, (now) => { if (now && now.epoch > epoch) throw new Error('a later run of this attempt recorded its own'); return record; });
+      refused.underLease(at, (now) => { if (now && now.epoch > epoch) throw new Error('a later run of this attempt recorded its own'); return record; });
     } catch (error) {
       why = (error && error.message) || String(error);
     }
@@ -224,13 +235,8 @@ function createStableViewRefusal(host) {
   const heldCandidate = ({ kind, committed, pending, effects, provenUnsent }) => kind === 'view' && !committed && Boolean(pending) && pending.baseGeneration === null
     && Boolean(pending.sendWindow) && Boolean(provenUnsent(pending, effects));
   // The companion of a candidate, read through the store; null unless it names exactly that attempt, epoch, key, id and declaration.
-  function recordOf(refusedViewCreates, store, key, pending) {
-    const at = refusedViewCreates.placeOf(store, pending.token);
-    const record = at ? refusedViewCreates.readAt(at) : null;
-    if (!record || record.token !== pending.token || record.epoch !== pending.sendWindow.epoch || record.viewId !== normalizeGuid(pending.root.id)
-      || record.keySha256 !== sha256(key) || record.declarationSha256 !== pending.declarationSha256) return null;
-    return record;
-  }
+  const matching = (record, key, pending) => (!record || record.token !== pending.token || record.epoch !== pending.sendWindow.epoch
+    || record.viewId !== normalizeGuid(pending.root.id) || record.keySha256 !== sha256(key) || record.declarationSha256 !== pending.declarationSha256 ? null : record);
 
   /**
    * The companion that lets the next build send attempt `pending` again, or null: a pending view create, at its reserved id, with no
@@ -239,7 +245,8 @@ function createStableViewRefusal(host) {
    */
   function heldRefusal(store, { kind, key, committed, pending, effects, provenUnsent }) {
     if (!heldCandidate({ kind, committed, pending, effects, provenUnsent })) return null;
-    return recordOf(take('refusedViewCreates').refusedViewCreates, store, key, pending);
+    const at = companion('placeOf').placeOf(store, pending.token);
+    return matching(at ? companion('readAt').readAt(at) : null, key, pending);
   }
 
   /**
@@ -252,9 +259,8 @@ function createStableViewRefusal(host) {
     // A record that cannot be read is no proof, and no reason to forget the attempt it may name: the kept-draft steps apply without it
     // (null: today's path), and they name the file (pendingAdvice), which no build reads as a proof, so the maker may remove it.
     const unreadable = (error) => {
-      const { refusedViewCreates } = take('refusedViewCreates');
-      const at = refusedViewCreates.placeOf(store, pending.token);
-      if (at) into.set(`${kind}\0${key}\0unreadable`, { file: refusedViewCreates.fileOf(at), why: (error && error.message) || String(error) });
+      const at = companion('placeOf').placeOf(store, pending.token);
+      if (at) into.set(`${kind}\0${key}\0unreadable`, { file: companion('fileOf').fileOf(at), why: (error && error.message) || String(error) });
       return null;
     };
     let candidate;
@@ -264,11 +270,19 @@ function createStableViewRefusal(host) {
       return unreadable(error);
     }
     if (!candidate) return null;
-    // Taken outside the try below, so a host that hands the store wrongly is refused loudly, never read as a record that cannot be read.
-    const { refusedViewCreates } = take('refusedViewCreates');
+    // Taken outside the trys below, so a host that hands the store wrongly is refused loudly, never read as a record that cannot be
+    // read: the place first, and the read only once there is a place to read.
+    const { placeOf } = companion('placeOf');
+    let place;
+    try {
+      place = placeOf(store, pending.token);
+    } catch (error) {
+      return unreadable(error);
+    }
+    const readAt = place ? companion('readAt').readAt : null;
     let held;
     try {
-      held = recordOf(refusedViewCreates, store, key, pending);
+      held = matching(place ? readAt(place) : null, key, pending);
     } catch (error) {
       return unreadable(error);
     }
@@ -280,9 +294,10 @@ function createStableViewRefusal(host) {
     if (!body || intentSha256(body) !== held.bodySha256) {
       // The record matched the draft as it was, so the steps set it aside with the copy: with neither, the next build makes the draft
       // again from the unchanged declaration and sends the create once (the kept-draft path, creates-stable-build.js assertCleanContinuation).
-      const at = refusedViewCreates.placeOf(store, pending.token);
+      const { fileOf } = companion('fileOf');
+      const at = placeOf(store, pending.token);
       const steps = [`To go on: 1. keep a copy of any edit of this draft or of its declaration somewhere apart; 2. discard only the local copy of this view — the maker SDK's local discard (deleteArtifact) or a refresh of the local copy — which removes nothing on the service;`,
-        `3. remove the file ${refusedViewCreates.fileOf(at)}, the record of that create, which held only for the draft as it was;`,
+        `3. remove the file ${fileOf(at)}, the record of that create, which held only for the draft as it was;`,
         `4. run the build again, with the declaration as it was when its create was rate-limited, which makes the draft again and sends that create once at ${held.viewId}; 5. only then make your edit again and run the build again`];
       throw Object.assign(stop(`${label}: the local draft at ${held.viewId} is not the one whose create Dataverse rate-limited (${draft ? 'the create request it makes differs' : 'it was changed or removed'}); nothing was sent. ${steps.join(' ')}`), { orderedSteps: true });
     }
@@ -304,11 +319,11 @@ function createStableViewRefusal(host) {
   function retireRefusal(heldByKey, store, kind, key) {
     const held = heldByKey.get(`${kind}\0${key}`);
     if (!held) return;
-    const { refusedViewCreates } = take('refusedViewCreates');
+    const { placeOf, underLease } = companion('placeOf', 'underLease');
     if (!heldByKey.delete(`${kind}\0${key}`)) return;
-    const at = refusedViewCreates.placeOf(store, held.token);
+    const at = placeOf(store, held.token);
     if (!at) return;
-    try { refusedViewCreates.underLease(at, (now) => (now ? false : null)); } catch { /* inert: it names an attempt the store no longer holds */ }
+    try { underLease(at, (now) => (now ? false : null)); } catch { /* inert: it names an attempt the store no longer holds */ }
   }
 
   return Object.freeze({ refusedStop, heldRefusal, acceptRefusal, retireRefusal });
