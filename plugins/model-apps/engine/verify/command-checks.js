@@ -27,7 +27,7 @@ function registerCommands(ctx) {
     });
   }
 
-  // Command states: each declared commandStates[] entry's row holds the flags it declares (verifyCommandStates, lib/command-state-read.js). Unlike
+  // Command states: each declared commandStates[] entry's row holds the flags it declares (verifyCommandStates, engine/features/commands/command-state-read.js). Unlike
   // the existence check above this is not best-effort: a spec that declares states asked for them to be checked, so a reader that cannot read
   // command rows, or a read that fails, fails every entry — never a pass and never left out. Only stored flags are checked, not how the button renders.
   // A verify of a run that did not run the commands phase (exactly --stage data, which leaves command states alone) reports each entry as
@@ -47,7 +47,7 @@ function registerCommands(ctx) {
         try {
           checks = await read.commandStates(spec);
         } catch (error) {
-          // Said as the feature says a failed read (lib/command-state-read.js readFailureText): a status and a code, never the service's text.
+          // Said as the feature says a failed read (engine/features/commands/command-state-read.js readFailureText): a status and a code, never the service's text.
           const { readFailureText } = require('../features/commands/command-state-read.js');
           checks = normalizeCommandStates(spec).map((s) => ({ name: label(s), present: false, detail: `could not be read: ${readFailureText(error)}` }));
         }

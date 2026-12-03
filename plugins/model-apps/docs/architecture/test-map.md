@@ -11,15 +11,15 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-597 stamped files; 488 older files carry no stamp yet.
+601 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 3 | 0 | 35 |
-| build | 113 | 27 | 8 | 13 | 20 | 181 |
+| build | 113 | 27 | 8 | 15 | 20 | 183 |
 | cli | 9 | 16 | 6 | 1 | 0 | 32 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
-| engine-core | 55 | 10 | 4 | 1 | 7 | 77 |
+| engine-core | 57 | 10 | 4 | 1 | 7 | 79 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 19 | 3 | 1 | 4 | 9 | 36 |
 | genpage | 11 | 3 | 0 | 5 | 0 | 19 |
@@ -161,6 +161,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/managed-bindings-captures.test.js`
     - `scripts/tests/managed-bindings-inspect-guards.test.js`
     - `scripts/tests/pages-backend-lifetime.test.js`
+    - `scripts/tests/verify-spec-captures.test.js`
+    - `scripts/tests/verify-spec-goldens.test.js`
 - root
   - behaviour
     - `engine/tests/build-host-scenarios.test.js`
@@ -378,6 +380,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/solution-settings-bare-v8.test.js`
     - `engine/tests/staging-publish.test.js`
     - `engine/tests/support-sdk-errors.test.js`
+    - `engine/tests/verify-spec-bare-v8.test.js`
+    - `engine/tests/verify-spec-ports.test.js`
     - `engine/tests/write-operations-admission.test.js`
     - `engine/tests/write-ops-bare-v8.test.js`
     - `engine/tests/write-scripts-bare-v8.test.js`

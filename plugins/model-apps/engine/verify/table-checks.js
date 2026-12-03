@@ -76,7 +76,7 @@ function registerEntities(ctx) {
             deployed === c.visualization ? '' : `expected '${c.visualization}', deployed '${deployed}'`);
         }
       }
-      // Status reasons and alternate keys, each declared one by its name (lib/status-reasons-keys.js): what the build gives a reason (its
+      // Status reasons and alternate keys, each declared one by its name (engine/features/tables/status-reasons-keys.js): what the build gives a reason (its
       // state, and the value the spec pins) and a key (its columns) is what is held to. Reader-gated like the rest, and read once for the
       // table, only for a table that declares any — a spec that declares neither sends no request for them. A read that fails is reported on
       // each check it was for, with the reason, and the pass goes on.
