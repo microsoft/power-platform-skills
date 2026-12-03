@@ -17,6 +17,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const client = require(path.resolve(__dirname, '..', '..', 'lib', 'sdk-http-client.js'));
 const { FakeGenPageServer, ACCOUNT_TABLE, appTransport } = require('./fake-genpage-server.js');
+const { runFolderNormaliser } = require('./run-folder.js');
 
 const spec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const root = process.cwd();
@@ -107,7 +108,9 @@ async function runOnce(main, dir, armed, rename) {
     process.stderr.write = write;
     process.chdir(root);
   }
-  const norm = (text) => rename(text.split(dir).join('<RUN>').split(dir.replace(/\\/g, '\\\\')).join('<RUN>'));
+  // The run's folder as the test made it and as the script resolved it (its real path), each raw and JSON-escaped (helpers/run-folder.js).
+  const toRun = runFolderNormaliser(dir);
+  const norm = (text) => rename(toRun(text));
   const requests = armed.calls.slice(from).map(([method, url, via, body]) => {
     const text = norm(bodyText(body));
     return [method, norm(url.replace(/^https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0/, '')), via, text ? `${crypto.createHash('sha256').update(text).digest('hex').slice(0, 16)}:${Buffer.byteLength(text)}` : ''];
