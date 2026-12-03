@@ -150,9 +150,15 @@ function child(part) {
           if (threw) throw threw;
           return result;
         };
+        // Nothing of a handed function but the function is read: Function.prototype.bind would read its name and length.
+        for (const prop of ['name', 'length']) {
+          const v = libModules[m][key][prop];
+          Object.defineProperty(libModules[m][key], prop, { configurable: true, get() { propertyReads.push(`${m}.${key}.${prop}`); return v; } });
+        }
       }
     }
   }
+  const propertyReads = [];
 
   // ---- scenario workspaces -------------------------------------------------------------------------------------------------------
   const { seedManagedDebt } = require('./managed-debt.js');
@@ -331,7 +337,8 @@ function child(part) {
       wrapFiles('');
       const fence = require(fencePath);
       const { teardownBarrier } = require(path.join(PLUGIN, 'scripts', 'host', 'teardown-apply.js'));
-      return routes(fence, teardownBarrier);
+      const out = await routes(fence, teardownBarrier);
+      return { ...out, handedPropertyReads: propertyReads };
     }
     if (part === 'before') {
       // The two values the fence takes when it loads: a PREFIX or CODES replaced before is what it uses.
