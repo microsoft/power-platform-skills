@@ -90,7 +90,11 @@ module.exports = {
       newId: () => ports.environment.newId(),
     };
     const outcome = await appCreateRun({ environment }).create(input);
-    return outcome.ok ? outcome : failure(CODES.OPERATION_FAILED, String(outcome.error), { details: { outcome } });
+    if (outcome.ok) return outcome;
+    // What the failure left, as the printed outcome's `written` says it (read back from the platform): a row this run made is there
+    // ('partial'), none is ('nothing'), or it could not be told ('unknown'). A failure before any write prints `written: false`.
+    const left = outcome.written === true ? 'partial' : outcome.written === false ? 'nothing' : 'unknown';
+    return failure(CODES.OPERATION_FAILED, String(outcome.error), { outcome: left, details: { outcome } });
   },
   // The answer (result-schema.js): the app as made — its name as asked; its ids, unique name, solution spelling, language and page
   // titles as the environment answered (or the run chose) them, as present or not; the two facts and the solution's as engine values.

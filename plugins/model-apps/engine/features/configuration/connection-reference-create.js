@@ -57,10 +57,12 @@ function noting(client, seen) {
 }
 
 // One message for the maker from the helper's result for this one reference: { ok: true, connectionReferenceId, logicalName }, or
-// { ok: false, message } — the text the command line prints.
+// { ok: false, message, outcome } — the text the command line prints, and what the run left, as the engine's error outcome says it:
+// 'nothing' when no write was sent or the server refused the one sent, 'unknown' when a write's answer was lost or could not be read
+// back, 'partial' when a refusal came after a write the helper saved.
 function settle(plan, result, logicalName, seen, refusalText) {
   const what = `Create connection reference ${logicalName}`;
-  const failed = (message) => ({ ok: false, message });
+  const failed = (message, outcome = 'nothing') => ({ ok: false, message, outcome });
   // A failed lookup comes back in the plan, before any write: this run sent nothing, which says nothing about an
   // earlier run whose answer was lost. A create port's resolver that stopped at the identity's own id names it.
   const unread = plan.unknown[0];
@@ -69,19 +71,21 @@ function settle(plan, result, logicalName, seen, refusalText) {
   if (unknown) {
     const id = (unknown.handle && unknown.handle.ids && unknown.handle.ids.id) || unknown.id;
     const cause = unknown.cause ? `, ${unknown.cause}` : '';
-    return failed(`${what} failed: the outcome is unknown (${unknown.code}${cause}). The write may have been saved${id ? ` as connectionreferences(${id})` : ''}. Check the environment for connection reference ${logicalName} before running this again.`);
+    return failed(`${what} failed: the outcome is unknown (${unknown.code}${cause}). The write may have been saved${id ? ` as connectionreferences(${id})` : ''}. Check the environment for connection reference ${logicalName} before running this again.`, 'unknown');
   }
   const refused = result.refused[0];
   if (refused) {
+    const left = result.saved.length ? 'partial' : 'nothing';
     if (refused.code === 'DESTRUCTIVE_CHANGE_UNAUTHORIZED' && refused.authorize) {
-      return failed(`${what} failed: it is bound to another connection, and rebinding it replaces that binding. To rebind it, run this again with ${refused.authorize.map((t) => `--authorize ${t}`).join(' ')}. Nothing was written.`);
+      return failed(`${what} failed: it is bound to another connection, and rebinding it replaces that binding. To rebind it, run this again with ${refused.authorize.map((t) => `--authorize ${t}`).join(' ')}. Nothing was written.`, left);
     }
-    if (MESSAGES[refused.code]) return failed(`${what} failed: ${MESSAGES[refused.code]}. Nothing was written.`);
-    if (seen.refusal) return failed(refusalLine(logicalName, seen.refusal, refusalText));
-    return failed(`${what} failed (${refused.code}). Nothing was written.`);
+    if (MESSAGES[refused.code]) return failed(`${what} failed: ${MESSAGES[refused.code]}. Nothing was written.`, left);
+    if (seen.refusal) return failed(refusalLine(logicalName, seen.refusal, refusalText), left);
+    return failed(`${what} failed (${refused.code}). Nothing was written.`, left);
   }
   const done = [...result.saved, ...result.unchanged].find((line) => line.kind === 'connectionReference' && line.id);
-  if (!done) return failed(`${what} failed: the reference could not be confirmed (UNEXPECTED_ERROR).`);
+  // A write that answered without the reference it made: whether it was saved is not known.
+  if (!done) return failed(`${what} failed: the reference could not be confirmed (UNEXPECTED_ERROR).`, 'unknown');
   return { ok: true, connectionReferenceId: done.id, logicalName };
 }
 

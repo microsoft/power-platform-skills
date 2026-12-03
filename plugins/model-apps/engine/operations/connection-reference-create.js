@@ -71,7 +71,7 @@ module.exports = {
     const answer = await createConnectionReferenceRun({ environment }).create({
       env, logicalName, connectorId, connectionId, displayName, solution, authorized: Array.isArray(authorized) ? new Set(authorized) : undefined,
     });
-    return answer.ok ? answer : failure(CODES.OPERATION_FAILED, answer.message, { details: { reason: 'connection_reference_not_created' } });
+    return answer.ok ? answer : failure(CODES.OPERATION_FAILED, answer.message, { outcome: answer.outcome, details: { reason: 'connection_reference_not_created' } });
   },
   // The answer (result-schema.js): the reference's id, which the environment answered, as present or not; its logical name, as asked.
   result: R.object({
