@@ -135,7 +135,7 @@
     },
     "scripts/genpage.js": {
       "mode": "W",
-      "site": "await genpage.delete(pageId, { allowDestructive })",
+      "site": "pageCommands().runPageCommand(command.verb, args, ports)",
       "reachesWriteRoot": false
     },
     "scripts/get-lookup-metadata.js": {
