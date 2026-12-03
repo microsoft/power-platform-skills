@@ -53,6 +53,10 @@
     "scripts/lib/changed-only-flow.js": [
       "scripts/lib/changed-only-flow-rules.js",
       "scripts/lib/changed-only-flow.js"
+    ],
+    "scripts/build-model-app.js": [
+      "engine/build/apply-approvals.js",
+      "scripts/build-model-app.js"
     ]
   }
 }
