@@ -10,7 +10,7 @@
 const { readOnlyCapture } = require('./managed-bindings.js');
 const { withManagedCreateSetView } = require('./managed-create-transport.js');
 const { sealCheckedRun } = require('./managed-checked-run.js');
-const { CODES, classifyRecovery, acceptSaved, buildRowPlan, expectedOf, defaultApprovalToken, createManagedCreateContextKit } = require('./managed-create-context-rules.js');
+const { CODES, classifyRecovery, acceptSaved, buildRowPlan, expectedOf, defaultApprovalToken, createManagedCreateContextKit } = require('../../engine/managed/managed-create-context.js');
 
 const { createManagedCreateContext } = createManagedCreateContextKit({ sealCheckedRun, withManagedCreateSetView, readOnlyCapture });
 

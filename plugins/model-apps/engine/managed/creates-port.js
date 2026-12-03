@@ -34,14 +34,14 @@
 // For a kind that is NOT protected (every kind, when the spec does not set createIdentity and declares no new feature), the port is
 // the plain pass-through, unchanged: random ids, one call, every failure rethrown as is.
 
-const { takePorts } = require('../../engine/support/required-ports.js');
-const { judgeFailure } = require('../../engine/transport/retry-policy.js');
-const pushFacts = require('../../engine/support/push-facts.js');
-const { stableCreateIdV1, stableChildIdV1, createStop, GUID_RE, readCreateIdentityMode } = require('../../engine/contract/creates-identity.js');
-const { capabilityFor, allocates, isKnownCreateKind } = require('../../engine/contract/creates-capabilities.js');
+const { takePorts } = require('../support/required-ports.js');
+const { judgeFailure } = require('../transport/retry-policy.js');
+const pushFacts = require('../support/push-facts.js');
+const { stableCreateIdV1, stableChildIdV1, createStop, GUID_RE, readCreateIdentityMode } = require('../contract/creates-identity.js');
+const { capabilityFor, allocates, isKnownCreateKind } = require('../contract/creates-capabilities.js');
 const {
   createIntentCatalog: createIntentCatalogV2, reserveChildren, routeIntent, compositeCapability, isIntentCatalog,
-} = require('../../engine/contract/creates-catalog.js');
+} = require('../contract/creates-catalog.js');
 
 const lowerGuid = (v) => (typeof v === 'string' ? v.replace(/^\{|\}$/g, '').toLowerCase() : '');
 

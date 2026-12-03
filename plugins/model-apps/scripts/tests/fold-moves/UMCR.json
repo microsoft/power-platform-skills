@@ -11,6 +11,14 @@
     [
       "scripts/lib/managed-create-transport-rules.js",
       "engine/managed/managed-create-transport.js"
+    ],
+    [
+      "scripts/lib/managed-create-context-rules.js",
+      "engine/managed/managed-create-context.js"
+    ],
+    [
+      "scripts/lib/creates-port-rules.js",
+      "engine/managed/creates-port.js"
     ]
   ],
   "splits": {

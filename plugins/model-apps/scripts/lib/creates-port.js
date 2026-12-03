@@ -4,7 +4,7 @@
 // (lib/creates-passthrough.js, over Node's entropy when the caller names no id source), taken here at load as before, and makes the
 // one set of ports every caller in this process shares. What the ports do, and why, is said there.
 const { createPassthroughCreates } = require('./creates-passthrough.js');
-const rules = require('./creates-port-rules.js');
+const rules = require('../../engine/managed/creates-port.js');
 
 const {
   markPreSend,

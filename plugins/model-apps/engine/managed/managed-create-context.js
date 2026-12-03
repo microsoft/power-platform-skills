@@ -26,10 +26,10 @@
 // the readable private value matches what the declaration asks for today (the value itself never reaches this module).
 // A row of the protocol the observation does not list is an unknown read.
 
-const { sha256Hex } = require('../../engine/support/sha256.js');
-const { takePorts } = require('../../engine/support/required-ports.js');
-const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
-const { ROW_PROOF_SCHEMA, ROOT_KIND, CODES: STORE_CODES, attemptProvenUnsent } = require('../../engine/managed/binding-facts.js');
+const { sha256Hex } = require('../support/sha256.js');
+const { takePorts } = require('../support/required-ports.js');
+const { canonicalJson, normalizeGuid } = require('../contract/declared-reconcile.js');
+const { ROW_PROOF_SCHEMA, ROOT_KIND, CODES: STORE_CODES, attemptProvenUnsent } = require('./binding-facts.js');
 
 const CODES = Object.freeze({
   intentChanged: 'managed-pending-intent-changed',
