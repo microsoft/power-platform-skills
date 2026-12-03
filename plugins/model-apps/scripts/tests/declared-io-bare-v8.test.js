@@ -51,6 +51,7 @@ async function sections(engine) {
       ...engine.bpf.createDeclaredBpfIo(reader),
     }, run),
     personaProver: await vectors.personaProverAnswers(engine.persona),
+    layers: await vectors.layerAnswers({ ...engine.view.createDeclaredViewIo(reader), ...engine.chart.createDeclaredChartIo(reader) }, run),
   };
 }
 

@@ -134,10 +134,15 @@ function proofAnswers(ruleIo, bpfIo, dashboardIo) {
 }
 
 // An SDK that answers what a scenario scripts and records every call, in order. Anything it is not scripted for rejects.
-function scriptedSdk({ arts = {}, fail = {}, languageCode = 1033 } = {}) {
+// `records` answers queryRecords by table and `answerGet(path)` answers dataverse.get as { status, body } (undefined: not scripted).
+function scriptedSdk({ arts = {}, fail = {}, languageCode = 1033, records = null, answerGet = null } = {}) {
   const calls = [];
   const refuse = (what) => Promise.reject(Object.assign(new Error(`not scripted: ${what}`), { statusCode: 500 }));
-  const dataverse = new Proxy({}, { get: (_t, prop) => (typeof prop === 'symbol' ? undefined : (...args) => { calls.push(['dataverse', prop, ...args]); return refuse(`dataverse.${prop}`); }) });
+  const dataverse = new Proxy({}, { get: (_t, prop) => (typeof prop === 'symbol' ? undefined : (...args) => {
+    calls.push(['dataverse', prop, ...args]);
+    const answered = prop === 'get' && answerGet ? answerGet(args[0]) : undefined;
+    return answered === undefined ? refuse(`dataverse.${prop}`) : Promise.resolve(answered);
+  }) });
   return {
     calls,
     languageCode,
@@ -152,6 +157,7 @@ function scriptedSdk({ arts = {}, fail = {}, languageCode = 1033 } = {}) {
     },
     async queryRecords(table, query) {
       calls.push(['queryRecords', table, query]);
+      if (records && Object.prototype.hasOwnProperty.call(records, table)) return records[table];
       return refuse(`queryRecords ${table}`);
     },
   };
@@ -309,6 +315,86 @@ async function personaProverAnswers(personaRestore) {
   return out;
 }
 
+// The layer reads (engine/managed/savedquery-published.js): a view and a chart the build created, still in the solution and still as it
+// proved them, read through both of their layers — the saved one (RetrieveUnpublished) and the published one. Each scenario scripts the
+// two answers: equal, a published layer missing (404 0x80040217, never published), a saved layer not yet published (another text), a read
+// that fails or answers another row; and the published chart XML written with entities, CDATA, comments, another attribute order,
+// non-ASCII text and CRLF line ends, which the hash compares as text and verify's content checks then read as XML.
+const LAYER_ID = '22222222-2222-4222-8222-222222222222';
+const LAYER_SOL = '33333333-3333-4333-8333-333333333333';
+const chartXml = ({ head = '', groupAttrs = 'alias="grp_0" name="industrycode" groupby="true"', entity = 'account', nl = '' } = {}) => `${head}<datadefinition>${nl}<fetchcollection>`
+  + `<fetch mapping="logical" aggregate="true"><entity name="${entity}"><attribute alias="agg_0" name="accountid" aggregate="count" />${nl}`
+  + `<attribute ${groupAttrs} /></entity></fetch></fetchcollection>`
+  + '<categorycollection><category alias="grp_0"><measurecollection><measure alias="agg_0" /></measurecollection></category></categorycollection></datadefinition>';
+const chartPresXml = ({ title = '', nl = '' } = {}) => `<Chart Palette="BrightPastel">${title ? `<Titles><Title>${title}</Title></Titles>` : ''}${nl}`
+  + '<Series><Series ChartType="Column" ChartArea="Default" IsValueShownAsLabel="True" /></Series><ChartAreas><ChartArea Name="Default" /></ChartAreas></Chart>';
+const XML_VARIANTS = {
+  plain: {},
+  entities: { data: { entity: '&#97;ccount' }, pres: { title: 'R&amp;D &lt;all&gt;' }, title: 'R&D <all>' },
+  cdata: { pres: { title: '<![CDATA[Ventes & été]]>' }, title: 'Ventes & été' },
+  comments: { data: { head: '<!-- made by hand -->', nl: '<!-- a note -->' }, pres: { nl: '<!-- -->' } },
+  attributeOrder: { data: { groupAttrs: 'groupby="true" name="industrycode" alias="grp_0"' } },
+  nonAscii: { pres: { title: 'Résumé — 日本' }, title: 'Résumé — 日本' },
+  crlf: { data: { nl: '\r\n' }, pres: { nl: '\r\n' } },
+};
+async function layerAnswers({ restoreManagedViews, restoreManagedCharts }, run) {
+  const { projectionBaseline } = require('../../../engine/contract/declared-reconcile.js');
+  const chartReconcile = require('../../../engine/managed/chart-reconcile.js');
+  const viewReconcile = require('../../../engine/managed/view-reconcile.js');
+  const records = { solution: [{ solutionid: LAYER_SOL }], solutioncomponent: [{ objectid: LAYER_ID, componenttype: 59, rootcomponentbehavior: 0 }, { objectid: LAYER_ID, componenttype: 26, rootcomponentbehavior: 0 }] };
+  const notFoundBody = { error: { code: '0x80040217', message: 'savedqueryvisualization With Id = 22222222 Does Not Exist' } };
+  // `saved` and `published` are a row, a status answer ({ status, body }) or a thrown error, each read answered as Dataverse would.
+  const responder = (collection, idField, { saved, published }) => (p) => {
+    const pick = p.includes('RetrieveUnpublished') ? saved : published;
+    if (!p.startsWith(`/${collection}(`)) return undefined;
+    if (pick instanceof Error) throw pick;
+    return pick && Number.isInteger(pick.status) ? pick : { status: 200, body: { [idField]: LAYER_ID, ...pick } };
+  };
+  const out = {};
+
+  const chartArt = (title = '') => ({ id: LAYER_ID, entityLogicalName: 'account', name: 'By industry', chartType: 'Column', series: [{ attribute: 'accountid', aggregate: 'count' }], categories: [{ attribute: 'industrycode' }], description: '', presentation: { title } });
+  const chartGroup = (art, publication = { state: 'not-needed', scope: { table: 'account' } }) => ({ family: 'chart', root: { id: LAYER_ID }, records: [{ kind: 'chart', id: LAYER_ID, origin: 'created', intentSha256: projectionBaseline(chartReconcile.liveFull(art)).intentSha256 }], publication });
+  const chartRow = (variant = {}) => ({ name: 'By industry', description: null, datadescription: chartXml(variant.data), presentationdescription: chartPresXml(variant.pres) });
+  const chartRun = async (label, layers, { variant = {}, publication } = {}) => {
+    const art = chartArt(variant.title);
+    const key = chartReconcile.declaredChartKey({ entity: 'account', name: art.name });
+    const sdk = scriptedSdk({ arts: { [LAYER_ID]: art }, records, answerGet: responder('savedqueryvisualizations', 'savedqueryvisualizationid', layers) });
+    out[`chart.${label}`] = await run(restoreManagedCharts, { family: 'chart', groups: groupsOf([[key, chartGroup(art, publication)]]), sdk });
+  };
+  for (const [label, variant] of Object.entries(XML_VARIANTS)) {
+    await chartRun(`xml.${label}`, { saved: chartRow(variant), published: chartRow(variant) }, { variant });
+  }
+  await chartRun('missingPublished', { saved: chartRow(), published: { status: 404, body: notFoundBody } });
+  await chartRun('missingPublishedText', { saved: chartRow(), published: { status: 404, body: JSON.stringify(notFoundBody) } });
+  await chartRun('publishedOtherFault', { saved: chartRow(), published: { status: 404, body: { error: { code: '0x80040216' } } } });
+  await chartRun('unpublishedCrlf', { saved: chartRow(XML_VARIANTS.crlf), published: chartRow() });
+  await chartRun('unpublishedComment', { saved: chartRow(XML_VARIANTS.comments), published: chartRow() });
+  await chartRun('savedMissing', { saved: { status: 404, body: notFoundBody }, published: chartRow() });
+  await chartRun('savedThrows', { saved: Object.assign(new Error('socket hang up — été'), { code: 'ECONNRESET' }), published: chartRow() });
+  await chartRun('savedOtherRow', { saved: { status: 200, body: { savedqueryvisualizationid: ID(9), ...chartRow() } }, published: chartRow() });
+  await chartRun('savedNoXml', { saved: { name: 'By industry', description: null, datadescription: null, presentationdescription: chartPresXml() }, published: chartRow() });
+  await chartRun('savedExtraKeys', { saved: { ...chartRow(), extra: 'x', '@odata.etag': 'W/"1"' }, published: chartRow() });
+  await chartRun('desiredChanged', { saved: chartRow(), published: chartRow() }, { publication: { state: 'confirmed', desiredSha256: 'f'.repeat(64), scope: { table: 'account' } } });
+
+  const view = { ...baseView(), id: LAYER_ID };
+  const viewKey = viewReconcile.declaredViewKey({ entity: 'account', name: view.name });
+  const viewGroup = { family: 'view', root: { id: LAYER_ID }, records: [{ kind: 'view', id: LAYER_ID, origin: 'created', intentSha256: projectionBaseline(viewReconcile.liveFull(view)).intentSha256 }], publication: { state: 'not-needed', scope: { table: 'account' } } };
+  const fetchxml = '<fetch version="1.0" mapping="logical"><entity name="account"><attribute name="name" /><attribute name="accountnumber" /></entity></fetch>';
+  const layoutxml = '<grid name="resultset" object="1" jump="name" select="1" icon="1" preview="1"><row name="result" id="accountid"><cell name="name" width="300" /><cell name="accountnumber" width="100" /></row></grid>';
+  const viewRow = (over = {}) => ({ name: view.name, description: null, fetchxml, layoutxml, ...over });
+  const viewRun = async (label, layers) => {
+    const sdk = scriptedSdk({ arts: { [LAYER_ID]: view }, records, answerGet: responder('savedqueries', 'savedqueryid', layers) });
+    out[`view.${label}`] = await run(restoreManagedViews, { family: 'view', groups: groupsOf([[viewKey, viewGroup]]), sdk });
+  };
+  await viewRun('equal', { saved: viewRow(), published: viewRow() });
+  await viewRun('missingPublished', { saved: viewRow(), published: { status: 404, body: notFoundBody } });
+  await viewRun('unpublishedAttributeOrder', { saved: viewRow({ fetchxml: fetchxml.replace('version="1.0" mapping="logical"', 'mapping="logical" version="1.0"') }), published: viewRow() });
+  await viewRun('unpublishedEntity', { saved: viewRow({ name: 'Active &amp; open' }), published: viewRow() });
+  await viewRun('publishedFails', { saved: viewRow(), published: { status: 503, body: 'Service Unavailable' } });
+  await viewRun('missingLayoutxml', { saved: viewRow({ layoutxml: undefined }), published: viewRow() });
+  return out;
+}
+
 module.exports = {
   plain,
   outcome,
@@ -327,4 +413,5 @@ module.exports = {
   restoreViewsChartsAnswers,
   restoreDashboardRuleBpfAnswers,
   personaProverAnswers,
+  layerAnswers,
 };

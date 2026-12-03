@@ -1980,6 +1980,2126 @@
       }
     }
   },
+  "layers": {
+    "chart.xml.plain": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [
+            {
+              "key": "account/By industry",
+              "id": "22222222-2222-4222-8222-222222222222"
+            }
+          ],
+          "omitted": []
+        }
+      },
+      "spec": {
+        "charts": [
+          {
+            "entity": "account",
+            "name": "By industry",
+            "reconcile": "declared",
+            "chartType": "Column",
+            "groupBy": "industrycode",
+            "measure": "count"
+          }
+        ],
+        "createIdentity": "stable-v1",
+        "minimumPluginVersion": "2.21.0"
+      },
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          null
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.xml.entities": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [
+            {
+              "key": "account/By industry",
+              "id": "22222222-2222-4222-8222-222222222222"
+            }
+          ],
+          "omitted": []
+        }
+      },
+      "spec": {
+        "charts": [
+          {
+            "entity": "account",
+            "name": "By industry",
+            "reconcile": "declared",
+            "chartType": "Column",
+            "groupBy": "industrycode",
+            "measure": "count",
+            "title": "R&D <all>"
+          }
+        ],
+        "createIdentity": "stable-v1",
+        "minimumPluginVersion": "2.21.0"
+      },
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          null
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.xml.cdata": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unsupported",
+              "reason": "it uses a shape the App Spec cannot declare exactly"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.xml.comments": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unsupported",
+              "reason": "it uses a shape the App Spec cannot declare exactly"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.xml.attributeOrder": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [
+            {
+              "key": "account/By industry",
+              "id": "22222222-2222-4222-8222-222222222222"
+            }
+          ],
+          "omitted": []
+        }
+      },
+      "spec": {
+        "charts": [
+          {
+            "entity": "account",
+            "name": "By industry",
+            "reconcile": "declared",
+            "chartType": "Column",
+            "groupBy": "industrycode",
+            "measure": "count"
+          }
+        ],
+        "createIdentity": "stable-v1",
+        "minimumPluginVersion": "2.21.0"
+      },
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          null
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.xml.nonAscii": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [
+            {
+              "key": "account/By industry",
+              "id": "22222222-2222-4222-8222-222222222222"
+            }
+          ],
+          "omitted": []
+        }
+      },
+      "spec": {
+        "charts": [
+          {
+            "entity": "account",
+            "name": "By industry",
+            "reconcile": "declared",
+            "chartType": "Column",
+            "groupBy": "industrycode",
+            "measure": "count",
+            "title": "Résumé — 日本"
+          }
+        ],
+        "createIdentity": "stable-v1",
+        "minimumPluginVersion": "2.21.0"
+      },
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          null
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.xml.crlf": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [
+            {
+              "key": "account/By industry",
+              "id": "22222222-2222-4222-8222-222222222222"
+            }
+          ],
+          "omitted": []
+        }
+      },
+      "spec": {
+        "charts": [
+          {
+            "entity": "account",
+            "name": "By industry",
+            "reconcile": "declared",
+            "chartType": "Column",
+            "groupBy": "industrycode",
+            "measure": "count"
+          }
+        ],
+        "createIdentity": "stable-v1",
+        "minimumPluginVersion": "2.21.0"
+      },
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          null
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.missingPublished": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unpublished-changes",
+              "reason": "its saved layer differs from its published layer (a change was saved and not published)"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.missingPublishedText": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unpublished-changes",
+              "reason": "its saved layer differs from its published layer (a change was saved and not published)"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.publishedOtherFault": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unread",
+              "reason": "it could not be read from the service"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.unpublishedCrlf": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unpublished-changes",
+              "reason": "its saved layer differs from its published layer (a change was saved and not published)"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.unpublishedComment": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unpublished-changes",
+              "reason": "its saved layer differs from its published layer (a change was saved and not published)"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.savedMissing": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unread",
+              "reason": "it could not be read from the service"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.savedThrows": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unread",
+              "reason": "it could not be read from the service"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.savedOtherRow": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unread",
+              "reason": "it could not be read from the service"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.savedNoXml": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unread",
+              "reason": "it could not be read from the service"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.savedExtraKeys": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [
+            {
+              "key": "account/By industry",
+              "id": "22222222-2222-4222-8222-222222222222"
+            }
+          ],
+          "omitted": []
+        }
+      },
+      "spec": {
+        "charts": [
+          {
+            "entity": "account",
+            "name": "By industry",
+            "reconcile": "declared",
+            "chartType": "Column",
+            "groupBy": "industrycode",
+            "measure": "count"
+          }
+        ],
+        "createIdentity": "stable-v1",
+        "minimumPluginVersion": "2.21.0"
+      },
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          null
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.desiredChanged": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "changed",
+              "reason": "it was changed since its last build proved it"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "view.equal": {
+      "family": "view",
+      "answer": {
+        "value": {
+          "restored": [
+            {
+              "key": "account/Active accounts",
+              "id": "22222222-2222-4222-8222-222222222222"
+            }
+          ],
+          "omitted": []
+        }
+      },
+      "spec": {
+        "views": [
+          {
+            "entity": "account",
+            "name": "Active accounts",
+            "reconcile": "declared",
+            "columns": [
+              {
+                "name": "name",
+                "width": 300
+              },
+              {
+                "name": "accountnumber",
+                "width": 100
+              }
+            ],
+            "activeOnly": false,
+            "viewId": "22222222-2222-4222-8222-222222222222"
+          }
+        ],
+        "createIdentity": "stable-v1",
+        "minimumPluginVersion": "2.21.0"
+      },
+      "sdk": [
+        [
+          "fetchArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 26 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ],
+        [
+          "fetchArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222",
+          null
+        ],
+        [
+          "getArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "view"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "view.missingPublished": {
+      "family": "view",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "view",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/Active accounts",
+              "name": "Active accounts",
+              "code": "unpublished-changes",
+              "reason": "its saved layer differs from its published layer (a change was saved and not published)"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 26 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "view"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "view.unpublishedAttributeOrder": {
+      "family": "view",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "view",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/Active accounts",
+              "name": "Active accounts",
+              "code": "unpublished-changes",
+              "reason": "its saved layer differs from its published layer (a change was saved and not published)"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 26 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "view"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "view.unpublishedEntity": {
+      "family": "view",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "view",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/Active accounts",
+              "name": "Active accounts",
+              "code": "unpublished-changes",
+              "reason": "its saved layer differs from its published layer (a change was saved and not published)"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 26 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "view"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "view.publishedFails": {
+      "family": "view",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "view",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/Active accounts",
+              "name": "Active accounts",
+              "code": "unread",
+              "reason": "it could not be read from the service"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 26 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "view"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "view.missingLayoutxml": {
+      "family": "view",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "view",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/Active accounts",
+              "name": "Active accounts",
+              "code": "unread",
+              "reason": "it could not be read from the service"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 26 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "view"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    }
+  },
   "personaProver": {
     "proved": {
       "proof": {
