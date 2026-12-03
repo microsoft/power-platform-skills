@@ -23,7 +23,7 @@ const {
   setThroughPort, portSetRefusal, sealOperationSeam, leaseBindingsOf, sealLeasePorts, portValuePair, portCheckedAnswer,
 } = require('./configuration-protected-sets.js');
 const { waitPort } = require('../host/node/ports/wait.js');
-const { createConfigurationProtected } = require('./configuration-protected-rules.js');
+const { createConfigurationProtected } = require('../../engine/features/configuration/configuration-protected.js');
 
 const {
   EDIT_CODE, OPT_IN_CODE, RULE_EDIT_MESSAGE, API_EDIT_MESSAGE, configurationIdentityOf, editVerdict, optInObligations, pendingSweep,

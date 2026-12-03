@@ -36,10 +36,10 @@
 //   copyMemory()   the workspace configuration memory module, reached only where a preflight finds an unsent local edit
 //                  (preflightProtectedConfiguration, createProtectedConfiguration)
 // The contract rules (declared-reconcile.js), the unsent edit read (unsynced-edits.js) and the hash (sha256.js) are the engine's own.
-const { normalizeGuid, isAuthorized, approvalKey, canonicalJson } = require('../../engine/contract/declared-reconcile.js');
-const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
-const { sha256Hex } = require('../../engine/support/sha256.js');
-const { takePorts, portsOnUse, HELD } = require('../../engine/support/required-ports.js');
+const { normalizeGuid, isAuthorized, approvalKey, canonicalJson } = require('../../contract/declared-reconcile.js');
+const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
+const { sha256Hex } = require('../../support/sha256.js');
+const { takePorts, portsOnUse, HELD } = require('../../support/required-ports.js');
 
 const HOST = Object.freeze({
   bindings: HELD, entrance: HELD, artifacts: HELD,

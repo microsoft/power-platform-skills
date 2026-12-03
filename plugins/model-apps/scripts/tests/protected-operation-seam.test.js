@@ -635,7 +635,7 @@ test('only the protected configuration step and the root\'s create drivers name 
   const seam = 'scripts/lib/configuration-protected-sets.js';
   const rules = 'engine/features/configuration/configuration-protected-sets.js';
   // The protected configuration step's rules, and its Node binding, which hands them the seam's functions.
-  const step = ['scripts/lib/configuration-protected.js', 'scripts/lib/configuration-protected-rules.js'];
+  const step = ['scripts/lib/configuration-protected.js', 'engine/features/configuration/configuration-protected.js'];
   const allowed = new Set([seam, rules, ...step, 'scripts/host/build-create-drivers.js']);
   assert.deepEqual(found.protectedLeasePort.filter((f) => !allowed.has(f)), [], found.protectedLeasePort.join(','));
   assert.deepEqual(found.sealLeasePorts.sort(), [rules, seam, ...step].sort());
@@ -673,7 +673,7 @@ test('only the configuration runtime\'s own module and the root\'s create driver
 
 test('only the protected configuration step requires the seam\'s and the checked run\'s modules (and the root\'s create drivers, once they exist); the context\'s own module only seals its checked run', () => {
   const root = path.join(__dirname, '..', '..');
-  const allowed = new Set(['scripts/lib/configuration-protected.js', 'scripts/lib/configuration-protected-rules.js', 'scripts/host/build-create-drivers.js', 'scripts/host/build-protected-hookup.js']);
+  const allowed = new Set(['scripts/lib/configuration-protected.js', 'engine/features/configuration/configuration-protected.js', 'scripts/host/build-create-drivers.js', 'scripts/host/build-protected-hookup.js']);
   const found = [];
   const runModule = [];
   const checked = [];

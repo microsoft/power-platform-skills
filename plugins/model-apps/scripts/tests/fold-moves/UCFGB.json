@@ -15,6 +15,10 @@
     [
       "scripts/lib/configuration-build-rules.js",
       "engine/features/configuration/configuration-build.js"
+    ],
+    [
+      "scripts/lib/configuration-protected-rules.js",
+      "engine/features/configuration/configuration-protected.js"
     ]
   ],
   "splits": {
