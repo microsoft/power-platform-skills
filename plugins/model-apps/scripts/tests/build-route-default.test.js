@@ -75,8 +75,20 @@ test('the selection reads nothing from the environment, and a build-route variab
 test('standalone verify, teardown and download cannot reach the build route selector', () => {
   const graph = buildGraph();
   assert.ok(closureOf(graph, 'scripts/build-model-app.js').has('engine/build/host-select.js'), 'the build command reaches the selector (control)');
+  // app.build runs in the engine, so the apply (engine/build/apply-run.js, which takes the engine host's input from the selector
+  // module) is required by the operation registry and by app.build's descriptor, both only on the operation's FIRST run (inside a
+  // function: engine/operations/index.js, loaded by registry.js loadImplementation, and app-build.js's lazyFunctions). These command
+  // lines never run app.build, so those two lazy edges are not what they load; every other edge still counts.
+  const apply = 'engine/build/apply-run.js';
+  const lazy = ['engine/operations/index.js', 'engine/operations/app-build.js'];
+  const loaded = new Map(graph);
+  for (const from of lazy) {
+    assert.ok([...graph.get(from).edges].includes(apply), `${from} names the apply among its lazy requires (control)`);
+    loaded.set(from, { ...graph.get(from), edges: [...graph.get(from).edges].filter((e) => e !== apply) });
+  }
   for (const entry of ['scripts/verify-model-app.js', 'scripts/teardown-model-app.js', 'scripts/download-model-app.js']) {
-    const reach = closureOf(graph, entry);
+    const reach = closureOf(loaded, entry);
+    assert.ok(!reach.has(apply), `${entry} reaches the apply only through app.build's lazy requires`);
     assert.ok(reach.size > 1, `${entry} has a module graph (control)`);
     assert.ok(!reach.has('engine/build/host-select.js'), `${entry} does not load the build route selector`);
   }
