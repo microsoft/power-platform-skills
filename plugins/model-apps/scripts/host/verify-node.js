@@ -147,10 +147,8 @@ function tokenGetterOf(auth) {
   return auth.tokens ? require('./node/engine-node-tokens.js').legacyTokenGetter(auth.tokens) : undefined;
 }
 
-// The command's environment, for the dispatcher: the command is loaded (once per process) at the first call, as it was when the
-// dispatcher called its export.
+// The command's environment, once the command has loaded (null before): the dispatcher (host/engine-node-host.js) loads the command first.
 function commandVerifyEnvironment() {
-  require('../verify-model-app.js');
   return commandEnvironment;
 }
 

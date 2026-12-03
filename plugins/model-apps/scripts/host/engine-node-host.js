@@ -28,14 +28,21 @@ function defaultLegacy() {
 // the legacy function is called exactly as its CLI calls it.
 const legacyAuth = (options) => (options && options.tokens ? { getToken: require('./node/engine-node-tokens.js').legacyTokenGetter(options.tokens) } : {});
 
+// The command's environment (host/verify-node.js): the command is loaded (once per process) at the first call, as it was when the
+// dispatcher called its export; loading it makes the environment over what it took from its modules.
+function commandVerifyEnvironment() {
+  require('../verify-model-app.js');
+  return require('./verify-node.js').commandVerifyEnvironment();
+}
+
 function defaultEnvironment() {
   return {
     readAppAccess: (envUrl, spec, options) => require('../write-app-spec-doc.js').discoverAppAccess(envUrl, spec, legacyAuth(options)),
     // app.verify's members (engine/contract/app-verify-ports.js): the command's own environment (host/verify-node.js), which loads the command
     // at the first call, as the dispatcher's verify always did. The run's tokens reach openClient as `auth`; they become the HTTP client's
     // `getToken` here, in the dispatcher's own module, where its verify always made that getter (outside what the command itself reads).
-    ...Object.fromEntries(VERIFY_RUN_PORTS.map((member) => [member, (...args) => require('./verify-node.js').commandVerifyEnvironment()[member](...args)])),
-    openClient: (env, auth) => require('./verify-node.js').commandVerifyEnvironment().openClient(env, auth && auth.tokens ? legacyAuth(auth) : auth),
+    ...Object.fromEntries(VERIFY_RUN_PORTS.map((member) => [member, (...args) => commandVerifyEnvironment()[member](...args)])),
+    openClient: (env, auth) => commandVerifyEnvironment().openClient(env, auth && auth.tokens ? legacyAuth(auth) : auth),
   };
 }
 

@@ -79,11 +79,27 @@ module.exports = {
       return failure(CODES.SPEC_INVALID, 'the App Spec is not valid for verification', { details: { errors: validation.errors } });
     }
     const { spec: admitted, ...rest } = input;
+    // Each member is called through the port at the run's call, with the port as its receiver and the run's own arguments
+    // (admission has refused a host that lacks one, before this run).
+    const environment = {
+      checkWorkspace: (...args) => ports.environment.checkWorkspace(...args),
+      workspaceRefusal: (...args) => ports.environment.workspaceRefusal(...args),
+      openClient: (...args) => ports.environment.openClient(...args),
+      openSession: (...args) => ports.environment.openSession(...args),
+      openPageBackend: (...args) => ports.environment.openPageBackend(...args),
+      environmentOrigin: (...args) => ports.environment.environmentOrigin(...args),
+      readBaseline: (...args) => ports.environment.readBaseline(...args),
+      readVerifyManifest: (...args) => ports.environment.readVerifyManifest(...args),
+      specFolder: (...args) => ports.environment.specFolder(...args),
+      isolatedReader: (...args) => ports.environment.isolatedReader(...args),
+      readerHost: (...args) => ports.environment.readerHost(...args),
+      verifySpec: (...args) => ports.environment.verifySpec(...args),
+    };
     // The run's tokens go along only when the host gave the engine a token source (the dispatcher); a command line's own run signs as it
     // always did. Not awaited here: this frame is not on the stack of what the verification sends.
-    const answer = verifyDeployment({ ...(shared ? rest : copy(rest)), spec }, { warn, auth: tokens ? { tokens } : {} }, ports.environment);
+    const answer = verifyDeployment({ ...(shared ? rest : copy(rest)), spec }, { warn, auth: tokens ? { tokens } : {} }, environment);
     return shared ? answer.then((value) => copy.owned(value)) : answer;
-  },  // The answer (result-schema.js): the report of scripts/lib/verify-spec.js and the component inspection of verify-model-app.js. A
+  },  // The answer (result-schema.js): the report of the verify pass and the component inspection (engine/verify/verify-run.js). A
   // check's kind is an engine value (VERIFY_CHECK_KINDS, every kind the checkers emit); its name is what the spec declared, except for
   // the kinds whose name the environment supplied (a page the spec does not list, a managed record's key), which are withheld. A
   // check's detail and note, a reason, an error and a component problem are diagnostics — a reader's exception text among them.

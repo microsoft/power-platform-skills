@@ -3,7 +3,7 @@
 // authoring language as a construction-time option, so the reads that find that language cannot go through the SDK
 // (lib/entity-provision.js resolveAuthoringLanguage):
 //   orgLanguageCode(envUrl, failed?) → Promise<LCID | null>: the organization's base language
-//     (`GET organizations?$select=languagecode&$top=1`, engine/read/navigation-language.js orgLanguageCode);
+//     (`GET organizations?$select=languagecode&$top=1`, engine/features/tables/org-language.js orgLanguageCode);
 //   provisionedLanguages(envUrl) → Promise<LCID[] | null>: every language the organization has provisioned
 //     (`GET RetrieveProvisionedLanguages`, https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveprovisionedlanguages).
 // An LCID is a whole number 1–65535, the range engine/contract/app-spec.js normalizeLanguageCode accepts.

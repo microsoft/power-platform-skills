@@ -2,14 +2,18 @@
 // A memory environment for app.verify (engine/contract/app-verify-ports.js): every member the verify run takes, none of which touches a
 // folder, a socket or a clock. Pure, so a bare realm can load it too.
 //
-//   memoryVerifyEnvironment(overrides?)   the members, each replaced by the override of the same name when one is given
+//   memoryVerifyEnvironment(overrides?, machine?)   the members, each replaced by the override of the same name when one is given;
+//                                                   `machine` ({ folders, links }) the folders checkWorkspace knows
 //   memoryReaderHost(overrides?)          what its readerHost() answers: the reader's hand-ins, likewise
+//
+// Held to the same conformance cases as the Node environment (port-conformance/verify-environment.js).
 //
 // The defaults answer an app with nothing to compare: verifySpec reports `{ ok: true, checks: [], missing: [] }`, the workspace holds no
 // baseline and no bindings, the session's SDK and the page backend are empty objects. A test hands in the members its case is about —
 // most often verifySpec (the report) and openClient (it sees the run's `auth`, so the tokens the engine handed over).
 
 const { VERIFY_RUN_PORTS } = require('../../contract/app-verify-ports.js');
+const { dataverseOrigin } = require('../../contract/dataverse-origin.js');
 
 const unread = (name) => () => { throw new Error(`memory verify environment: ${name} was not expected to be read`); };
 
@@ -31,18 +35,30 @@ function memoryReaderHost(overrides = {}) {
   return host;
 }
 
-function memoryVerifyEnvironment(overrides = {}) {
+// A folder the memory machine has: `folders` exist, `links` are links; any other path does not exist, which checkWorkspace answers as
+// the Node host does (an error whose `reason` is 'uninspectable', which the run reads as a folder with no baseline).
+function memoryCheckWorkspace({ folders = [], links = [] } = {}) {
+  return (workspaceDir) => {
+    if (links.includes(workspaceDir)) throw Object.assign(new Error(`refusing to use ${workspaceDir} as an output directory: its final component is a symbolic link or junction`), { reason: 'link', code: 'UNSAFE_OUTPUT' });
+    if (!folders.includes(workspaceDir)) throw Object.assign(new Error(`refusing to use ${workspaceDir} as an output directory: it could not be inspected (ENOENT)`), { reason: 'uninspectable', code: 'UNSAFE_OUTPUT' });
+  };
+}
+
+// `machine` ({ folders, links }) is the memory machine's folders (memoryCheckWorkspace). Its workspaces hold no records: no baseline, and the
+// empty view of managed bindings (engine/managed/declared-store-read.js readVerifyManifest for a workspace with no store).
+function memoryVerifyEnvironment(overrides = {}, machine = {}) {
   const readerHost = memoryReaderHost();
   const environment = {
-    checkWorkspace: () => {},
-    workspaceRefusal: (error) => error,
+    checkWorkspace: memoryCheckWorkspace(machine),
+    workspaceRefusal: (error) => (error instanceof Error ? error : new Error(String(error))),
     openClient: (env, auth) => ({ env, auth }),
     openSession: async () => ({ sdk: {}, dispose() {} }),
     openPageBackend: () => ({}),
-    environmentOrigin: (env) => String(env),
-    readBaseline: () => undefined,
-    readVerifyManifest: () => undefined,
-    specFolder: () => '.',
+    environmentOrigin: (env) => dataverseOrigin(env),
+    readBaseline: () => null,
+    readVerifyManifest: () => ({ revision: 0, groups: [], pending: [], invalid: [] }),
+    // The folder part of the path, on either separator, as Node's path.dirname answers for a spec file's path.
+    specFolder: (specPath) => specPath.replace(/[\\/][^\\/]*$/, ''),
     isolatedReader: () => unread('isolatedReader'),
     readerHost: () => readerHost,
     verifySpec: async () => ({ ok: true, checks: [], missing: [] }),

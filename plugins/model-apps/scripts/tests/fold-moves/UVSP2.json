@@ -1,7 +1,12 @@
 {
   "moves": [],
   "splits": {
+    "engine/read/navigation-language.js": [
+      "engine/features/tables/org-language.js",
+      "engine/read/navigation-language.js"
+    ],
     "scripts/verify-model-app.js": [
+      "engine/verify/single-flight-reads.js",
       "engine/verify/verify-console.js",
       "engine/verify/verify-reader.js",
       "engine/verify/verify-run.js",
