@@ -258,6 +258,7 @@ const SHAPES = {
     appShellReferencesPage: '2/new/appShellReferencesPage', hasElement: '3/new/hasElement', layoutColumnNames: '1/new/layoutColumnNames', liveNavEntries: '1/new/liveNavEntries',
     notesHostInspector: '3/new/notesHostInspector', parseFetchXml: '1/new/parseFetchXml', subareaDashboardHasLauncher: '2/new/subareaDashboardHasLauncher',
     subareaHasDashboard: '2/new/subareaHasDashboard', subareaHasGenPage: '2/new/subareaHasGenPage', verifySpec: '2/call/verifySpec',
+  },
   'scripts/lib/configuration-artifacts.js': {
     CHILD_MEMBERSHIP_TABLES: 'object', CLASSIC_MEMBERSHIP_TYPES: 'object', CONFIGURATION_CREATE_KINDS: 'object', CONFIGURATION_MIN_VERSION: 'string',
     MAX_PUBLISHED_RULES_PER_TABLE: 'number', MEMBERSHIP_TABLES: 'object', applyConfiguration: '2/call/applyConfiguration',

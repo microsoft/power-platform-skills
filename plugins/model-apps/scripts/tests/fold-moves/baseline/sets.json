@@ -229,15 +229,9 @@
       "fs",
       "path"
     ],
-    "scripts/lib/configuration-create-bindings.js": [
-      "crypto"
-    ],
     "scripts/lib/configuration-create-guard.js": [
       "fs",
       "path"
-    ],
-    "scripts/lib/configuration-create-plan.js": [
-      "crypto"
     ],
     "scripts/lib/configuration-protected.js": [
       "crypto"

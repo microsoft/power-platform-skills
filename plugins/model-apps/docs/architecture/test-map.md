@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-612 stamped files; 488 older files carry no stamp yet.
+619 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 3 | 0 | 35 |
-| build | 113 | 27 | 8 | 15 | 20 | 183 |
+| build | 116 | 30 | 8 | 15 | 21 | 190 |
 | cli | 9 | 16 | 6 | 3 | 0 | 34 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
 | engine-core | 57 | 10 | 4 | 1 | 7 | 79 |
@@ -97,6 +97,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-page-publication-barrier.test.js`
     - `scripts/tests/build-producer-calls.test.js`
     - `scripts/tests/compat-push-result.test.js`
+    - `scripts/tests/configuration-fold-bare-v8.test.js`
+    - `scripts/tests/configuration-host-ports.test.js`
+    - `scripts/tests/configuration-node-primitives.test.js`
     - `scripts/tests/create-draft-pins.test.js`
     - `scripts/tests/create-rate-limit-answer.test.js`
     - `scripts/tests/create-request-body.test.js`
@@ -141,6 +144,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - golden
     - `scripts/tests/configuration-create-recovery-goldens.test.js`
     - `scripts/tests/configuration-create-state-goldens.test.js`
+    - `scripts/tests/configuration-fold-faults.test.js`
+    - `scripts/tests/configuration-fold-pins.test.js`
+    - `scripts/tests/configuration-fold-runtime-faults.test.js`
     - `scripts/tests/configuration-registry-goldens.test.js`
     - `scripts/tests/entity-provision-golden.test.js`
     - `scripts/tests/insert-outcome-golden.test.js`
@@ -748,6 +754,7 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
   - `scripts/tests/typed-create-answer.test.js`
 - root
   - `scripts/tests/compat-push-result-differential.test.js`
+  - `scripts/tests/configuration-fold-captures.test.js`
   - `scripts/tests/exact-edit-route-lock.test.js`
   - `scripts/tests/hold-route-locks.test.js`
   - `scripts/tests/push-consumers-differential.test.js`

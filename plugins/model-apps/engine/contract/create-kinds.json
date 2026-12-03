@@ -51,7 +51,7 @@
         { "kind": "customApi", "uniqueKey": "customapi uniquename", "recoveryClass": "environment" },
         { "kind": "duplicateRule", "uniqueKey": null, "recoveryClass": "journal" }
       ],
-      "sites": [{ "file": "scripts/lib/configuration-artifacts.js", "call": "createArtifact", "count": 1 }] },
+      "sites": [{ "file": "engine/features/configuration/configuration-artifacts.js", "call": "createArtifact", "count": 1 }] },
 
     { "kind": "fieldSecurityProfile", "path": "creation port, deep insert with its permissions", "idSource": "client-deterministic under stable-v1, else client-random", "uniqueKey": null, "unknownOutcomeToday": "pass-through: rethrown, halt; the next run finds by name", "recoveryClass": "journal",
       "sites": [{ "file": "engine/features/tables/field-security.js", "call": "createArtifact", "count": 1 }] },
