@@ -31,12 +31,14 @@ test('the Node host has every member the upload\'s two phases take, and the memo
 test('each backend member is the backend\'s method of the same name, called on the backend with the arguments as given', async () => {
   const seen = [];
   const genpage = {};
-  for (const member of PAGE_UPLOAD_PORTS.run.environment) {
+  const methods = PAGE_UPLOAD_PORTS.run.environment.filter((member) => member !== 'backend');
+  for (const member of methods) {
     genpage[member] = function backend(...args) { seen.push([member, this === genpage, args.length]); return Promise.resolve(member); };
   }
   const port = backendPort(genpage);
-  for (const member of PAGE_UPLOAD_PORTS.run.environment) assert.equal(await port[member]('a', 'b'), member);
-  assert.deepEqual(seen, PAGE_UPLOAD_PORTS.run.environment.map((member) => [member, true, 2]));
+  for (const member of methods) assert.equal(await port[member]('a', 'b'), member);
+  assert.deepEqual(seen, methods.map((member) => [member, true, 2]));
+  assert.equal(port.backend(), genpage, 'backend() is the backend itself');
 });
 
 test('linkProblem: no sentence for a plain file or for nothing there, a sentence for a folder; the memory world\'s source is plain', () => {
@@ -67,6 +69,7 @@ test('openMarker asks for the base-marker store once, and each marker member is 
   port.openMarker();
   assert.equal(port.readMarker('Page.tsx'), 'readMarker');
   assert.equal(port.writeMarker('Page.tsx', { pageId: memory.PAGE }), 'writeMarker');
+  assert.equal(port.markerStore(), store, 'markerStore() is the store openMarker chose');
   assert.equal(chosen, 1);
   assert.deepEqual(calls, [['readMarker', true, ['Page.tsx']], ['writeMarker', true, ['Page.tsx', { pageId: memory.PAGE }]]]);
 });

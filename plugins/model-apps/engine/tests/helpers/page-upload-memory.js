@@ -9,6 +9,9 @@ const PAGE = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const SOURCE = 'export default function Overview() {\n  return null;\n}\n';
 const SOURCE_FILE = '/work/pages/Overview.tsx';
 
+// The answer of `backend()` / `markerStore()`: the port itself, at once and unrecorded — the object the rules call its members on.
+const SELF = Symbol('the port itself');
+
 // What a member answers, by name; a function answers from its arguments. A missing name answers undefined.
 const UPLOAD_ANSWERS = {
   environment: {
@@ -20,6 +23,7 @@ const UPLOAD_ANSWERS = {
     update: (pageId) => ({ pageId, publish: { kind: 'published' } }),
     placeInApp: (appId, plan) => ({ added: [plan.pageId || PAGE] }),
     addToSolution: () => ({ added: true }),
+    backend: SELF,
     underLease: (appId, run) => (appId ? run({ appId }) : run()),
   },
   files: {
@@ -38,6 +42,7 @@ const UPLOAD_ANSWERS = {
     deployedCopyPath: (codeFile) => `${codeFile}.deployed`,
     writeMarker: () => undefined,
     deleteMarker: () => undefined,
+    markerStore: SELF,
   },
 };
 
@@ -79,6 +84,10 @@ function world(answers, over = {}) {
     const own = { ...answers[capability], ...(over[capability] || {}) };
     ports[capability] = {};
     for (const [member, answer] of Object.entries(own)) {
+      if (answer === SELF) {
+        ports[capability][member] = () => ports[capability];
+        continue;
+      }
       ports[capability][member] = capability === 'environment'
         ? async (...args) => { calls.push([capability, member, args]); return answer(...args); }
         : (...args) => { calls.push([capability, member, args]); return answer(...args); };

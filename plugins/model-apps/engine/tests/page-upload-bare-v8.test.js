@@ -61,11 +61,11 @@ test('page.upload creates, places and adds the page in the realm as on Node, in 
   // The checks read the disk before the environment is asked anything; then, under the lease, the solution, the language, the
   // navigation, the create, the base marker, the placement and the solution's add.
   assert.deepEqual(names(calls), [
-    'files.openMarker', 'files.resolve', 'files.readBytes', 'environment.underLease', 'environment.solutionTarget', 'environment.baseLanguage',
+    'files.openMarker', 'files.readBytes', 'environment.underLease', 'environment.solutionTarget', 'environment.baseLanguage',
     'environment.enumeratePages', 'environment.create', 'files.resolve', 'files.readPlainText', 'files.pageHash', 'environment.read',
     'files.pageHash', 'files.writeMarker', 'environment.placeInApp', 'environment.addToSolution',
   ]);
-  assert.equal(calls[3][2], memory.APP, 'the lease is the named app\'s');
+  assert.equal(calls[2][2], memory.APP, 'the lease is the named app\'s');
 });
 
 test('page.upload refuses a bindings file that is not a plain file in the realm as on Node, with nothing asked of the environment', async () => {

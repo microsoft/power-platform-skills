@@ -81,7 +81,7 @@ module.exports = {
       resolve: (p) => ports.files.resolve(p),
       linkProblem: (p) => ports.files.linkProblem(p),
       readText: (p) => ports.files.readText(p),
-      readBytes: (p) => ports.files.readBytes(p),
+      readBytes: (name) => ports.files.readBytes(name),
       writeText: (p, text) => ports.files.writeText(p, text),
       readTurnRecord: (appDir, turnId) => ports.files.readTurnRecord(appDir, turnId),
       openMarker: () => ports.files.openMarker(),
@@ -93,6 +93,8 @@ module.exports = {
       deployedCopyPath: (codeFile) => ports.files.deployedCopyPath(codeFile),
       writeMarker: (codeFile, marker) => ports.files.writeMarker(codeFile, marker),
       deleteMarker: (codeFile) => ports.files.deleteMarker(codeFile),
+      // The store and the backend the rules call members on are these objects themselves: each member here looks the port's up at its call.
+      markerStore: () => files,
     };
     const environment = {
       solutionTarget: (name) => ports.environment.solutionTarget(name),
@@ -103,6 +105,7 @@ module.exports = {
       update: (pageId, request) => ports.environment.update(pageId, request),
       placeInApp: (appId, plan) => ports.environment.placeInApp(appId, plan),
       addToSolution: (pageId, target) => ports.environment.addToSolution(pageId, target),
+      backend: () => environment,
     };
     const flags = flagsOf(input);
     const checked = await prepareUpload(flags, { files });

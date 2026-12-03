@@ -90,7 +90,7 @@ const { writeFileSafe } = require('./lib/safe-fs.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { emitSkillCompleted } = require('./lib/telemetry/skill-completed.js');
 const pageUpload = require('../engine/features/pages/page-upload.js');
-const { prepareUpload, runUpload, textInput, KNOWN, NEED_VALUE, USAGE } = pageUpload;
+const { beginUpload, classifyRun, finishUpload, takeRunPorts, deployUpload, textInput, KNOWN, NEED_VALUE, USAGE } = pageUpload;
 const uploadHost = require('./host/page-upload-node.js');
 const { backendPort, filesPort } = uploadHost;
 
@@ -118,8 +118,12 @@ async function main(argv = process.argv.slice(2), deps = {}) {
 
   // Every check before the environment is asked anything: a refusal is printed with nothing sent. The base-marker store is a test's
   // own (`deps.base`) or lib/genpage-base.js, chosen when the rule opens it, after the turn id is read.
+  // The checks run in their three steps here (engine/features/pages/page-upload-checks.js prepareUpload): a refusal before what the run is
+  // has been read is printed before main() returns, and the only wait before the rest is reading what the run is.
   const files = filesPort({ path, readFile, chooseBase: () => deps.base || genpageBase, captured: CAPTURED });
-  const checked = await prepareUpload(flags, { files });
+  const begun = beginUpload(flags, { files });
+  if (begun.refused) return emit(false, begun.refused);
+  const checked = finishUpload(flags, begun, await classifyRun({ flags, base: begun.files, turnId: begun.turnId }));
   if (checked.refused) return emit(false, checked.refused);
   const { prepared } = checked;
   const { turnId } = prepared;
@@ -141,6 +145,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
     }
   }
   const genpage = makeBackend(flags.env, { ...nodeTransport(flags.env), warn, throttle: makeThrottleBudget({ warn }), ...(turnId ? { turnBindings: appTurnStore(flags['app-dir']) } : {}), ...(fence && fence.barrier ? { publicationBarrier: fence.barrier } : {}) });
+  const runPorts = takeRunPorts({ environment: backendPort(genpage), files });
   // The backend's workspace is removed BEFORE anything is reported: emitResult calls process.exit, so a cleanup placed after an emit never
   // runs, and that workspace holds the page's source. dispose() answers when the storage calls the backend had under way have settled and the
   // folder is gone — or says, in `{ left }`, which folder is not (a handle a scanner holds), and that is reported with the result: a success that left
@@ -158,7 +163,9 @@ async function main(argv = process.argv.slice(2), deps = {}) {
     // `entered`, so it is reported like the lease's own, with nothing done.
     if (fence) fence.underLease({ appUniqueName });
     entered = true;
-    return runUpload(prepared, { environment: backendPort(genpage), files });
+    // The run's steps (engine/features/pages/page-upload.js runUpload), here: under a turn, what the run is is read again under the leases.
+    const now = turnId ? await classifyRun({ flags, base: runPorts.files, turnId }) : null;
+    return deployUpload(prepared, runPorts, now);
   };
   try {
     outcome = appId ? await withStandalonePagesLease({ genpage, appId, appDir: flags['app-dir'] || deps.appDir, warn }, run) : await run();

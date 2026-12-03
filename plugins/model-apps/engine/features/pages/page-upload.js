@@ -19,7 +19,7 @@ const { dataSourcesOf } = require('./content.js');
 const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelWarning } = require('./griffel-styles.js');
 const { checkPageName } = require('./page-name-taken.js');
 // The first phase, and what the second reads again under a turn, are the checks' own module.
-const { prepareUpload, uploadAppId, classifyRun, completionMarker, textInput, KNOWN, NEED_VALUE, USAGE, KIND_REFUSALS } = require('./page-upload-checks.js');
+const { prepareUpload, beginUpload, finishUpload, uploadAppId, classifyRun, completionMarker, textInput, KNOWN, NEED_VALUE, USAGE, KIND_REFUSALS } = require('./page-upload-checks.js');
 
 // Reads the deployed page once, for the update's guards: the base-marker comparison needs its source, and the Griffel check
 // compares a file with it. It never rejects — a page that cannot be read is `deployedError`, and one that is not there says
@@ -62,7 +62,8 @@ async function writeObservedBase({ genpage, flags, pageId, base, warnings, check
   // that is gone, as it always did. What the marker records is the hash of the bytes that were checked and sent (`checkedText`) — never a new
   // read of the file, which may have been saved again since; a later check then sees that save as a local change, which it is.
   try {
-    base.readPlainText(base.resolve(codeFile));
+    // On the store itself, as `base.readPlainText(path.resolve(codeFile))` always was: its method is looked up before the path is resolved.
+    base.markerStore().readPlainText(base.resolve(codeFile));
   } catch (e) {
     warnings.push(`could not read ${codeFile} to record a base marker (${e.message}) — a later update will refuse no-base until the page is recorded`);
     try { base.deleteMarker(codeFile); } catch (del) {
@@ -112,10 +113,22 @@ async function writeObservedBase({ genpage, flags, pageId, base, warnings, check
 }
 
 // The upload itself, once `prepareUpload` answered `{ prepared }`: under the app's pages lease when there is an app (the caller holds it).
-// Answers { ok, payload }, what to print.
+// Answers { ok, payload }, what to print. The command line runs its steps itself, as it always ran them inside its lease: the ports taken
+// (takeRunPorts) before the lease, then under it `await classifyRun` when there is a turn, then deployUpload — so the deploy starts, and
+// its answer settles, at the turn of the microtask queue it always did.
 async function runUpload(prepared, ports) {
-  const { environment: genpage, files: base } = takePorts('page upload', ports, PAGE_UPLOAD_PORTS.run);
-  const { flags, turnId, resumesCreate, updating, completing, addToSitemap, draft, styleProblems, stylesRefusal } = prepared;
+  const taken = takeRunPorts(ports);
+  const now = prepared.turnId ? await classifyRun({ flags: prepared.flags, base: taken.files, turnId: prepared.turnId }) : null;
+  return deployUpload(prepared, taken, now);
+}
+
+const takeRunPorts = (ports) => takePorts('page upload', ports, PAGE_UPLOAD_PORTS.run);
+
+// `taken` is takeRunPorts' answer; `now` what the run is, read again under a turn (classifyRun), or null without one. Answers { ok, payload }
+// for a refusal, or the deploy's promise.
+function deployUpload(prepared, taken, now) {
+  const { environment: genpage, files: base } = taken;
+  const { flags, turnId, addToSitemap, draft, styleProblems, stylesRefusal } = prepared;
   // Under the lease, a run under a turn reads what it IS again (classifyRun), and takes its obligations — finishing a placement an earlier run saved, proving the
   // page live in the app that runs — from what is held NOW. What was read above was read before the lease, and another run of the same turn may have bound it in
   // between: created the page, saved its placement, failed to publish the app and let the lease go. The backend reads the turn's record again when it writes and
@@ -123,18 +136,17 @@ async function runUpload(prepared, ports) {
   // it, so nothing is written or published — and report the page finished while the app that runs does not show it. Every refusal that follows from what the run
   // is is checked again too: nothing has been read for the deploy or written yet, so one is a refusal with nothing done. Without a turn nothing is read again — no
   // other run binds anything for it — and its requests are as they were.
-  let now = { resumesCreate, updating, completing };
   if (turnId) {
-    now = await classifyRun({ flags, base, turnId });
     if (now.refusal) return { ok: false, payload: { ok: false, ...now.refusal } };
     const kindNow = { flags, ...now, addToSitemap, draft };
     const again = Object.values(KIND_REFUSALS).map((refusal) => refusal(kindNow)).find(Boolean);
     if (again) return { ok: false, payload: { ok: false, outcome: 'nothing', turnId, error: again } };
     if (styleProblems.length && !now.updating) return { ok: false, payload: { ok: false, outcome: 'nothing', turnId, ...stylesRefusal(styleProblems) } };
   }
+  const kind = turnId ? now : prepared;
   return deploy({
     ...prepared, genpage, base,
-    completing: now.completing, updating: now.updating, resumesCreate: now.resumesCreate,
+    completing: kind.completing, updating: kind.updating, resumesCreate: kind.resumesCreate,
   });
 }
 
@@ -316,7 +328,8 @@ async function deploy(context) {
     }
   }
   // A create that places its page stops on a title the app's navigation already has (lib/page-name-taken.js): run a second time without --page-id, it made a second page and a second entry under that title. It reads the titles in the environment's base language, and the placement below titles its entry in that same answer (`named.languageCode`) instead of asking again.
-  const named = !updating && !resumesCreate && addToSitemap && flags['app-id'] ? await checkPageName({ genpage, base, appId: flags['app-id'], title: pageName.value || 'Generative page', codeFile: flags['code-file'], turnId }) : {};
+  // checkPageName checks the backend and the store it is handed have their members (requirePorts), so it is handed those two themselves.
+  const named = !updating && !resumesCreate && addToSitemap && flags['app-id'] ? await checkPageName({ genpage: genpage.backend(), base: base.markerStore(), appId: flags['app-id'], title: pageName.value || 'Generative page', codeFile: flags['code-file'], turnId }) : {};
   if (named.refusal) return done(false, named.refusal);
 
   // Under a turn, everything this upload will do beyond the page — the app, the solution, overwriting a changed deployed page, and the placement with the title, tables
@@ -467,7 +480,8 @@ async function deploy(context) {
         }
       }
       try {
-        placement = await genpage.placeInApp(flags['app-id'], {
+        // On the backend itself: its method is looked up before the plan below is built (reading the written page's name).
+        placement = await genpage.backend().placeInApp(flags['app-id'], {
           pages: addToSitemap ? [{ pageId, title: turnContext ? envelopeTitle : (written && written.name) || pageName.value || (deployed && deployed.name) }] : [],
           dataSources: turnContext ? tableList : tables,
           ...(languageCode === undefined ? {} : { languageCode }),
@@ -516,7 +530,7 @@ async function deploy(context) {
     }
     // Published, and placed where it was asked to be: the page is finished, and the marker stops saying it is not.
     if (recorded && recorded.unfinished) {
-      try { base.writeMarker(flags['code-file'], { ...recorded, unfinished: false }); } catch (e) {
+      try { base.markerStore().writeMarker(flags['code-file'], { ...recorded, unfinished: false }); } catch (e) {
         warnings.push(`could not clear the base marker's unfinished state (${(e && e.message) || e}) — running the same command with --page-id ${pageId} completes the page again, which changes nothing`);
       }
     }
@@ -576,4 +590,4 @@ async function deploy(context) {
   }
 }
 
-module.exports = { prepareUpload, runUpload, uploadAppId, uploadCompletion, textInput, KNOWN, NEED_VALUE, USAGE, KIND_REFUSALS };
+module.exports = { prepareUpload, beginUpload, finishUpload, classifyRun, runUpload, takeRunPorts, deployUpload, uploadAppId, uploadCompletion, textInput, KNOWN, NEED_VALUE, USAGE, KIND_REFUSALS };

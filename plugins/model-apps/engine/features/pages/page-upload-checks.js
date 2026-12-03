@@ -162,11 +162,23 @@ const KIND_REFUSALS = {
       + 'entry, and the page it names is already placed. Drop one of the two.' : null),
 };
 
+const refuse = (payload) => ({ refused: payload });
+
 // Every check before the environment is asked anything (see the header). `flags` are the command line's, as lib/dataverse-auth.js parseArgs
 // reads them (a switch is `true`, `--switch=<value>` its string). Answers { refused: payload } or { prepared }.
+// It is three steps, and the command line runs them itself (beginUpload, then `await classifyRun`, then finishUpload): a refusal of the
+// first step is printed before its main() returns, and a later one one turn of the microtask queue after it, as they always were — a
+// caller that swaps the process's output streams once main() has returned sees each refusal on the streams it always went to.
 async function prepareUpload(flags, ports) {
+  const begun = beginUpload(flags, ports);
+  if (begun.refused) return begun;
+  return finishUpload(flags, begun, await classifyRun({ flags, base: begun.files, turnId: begun.turnId }));
+}
+
+// The checks before what the run is can be read: the ports, the two required flags and the turn id; the base-marker store is then opened.
+// Answers { refused } or { files, turnId } (the files port as taken).
+function beginUpload(flags, ports) {
   const { files } = takePorts('page upload', ports, PAGE_UPLOAD_PORTS.prepare);
-  const refuse = (payload) => ({ refused: payload });
   for (const required of ['env', 'code-file']) {
     if (typeof flags[required] !== 'string' || !flags[required]) {
       return refuse({ error: `--${required} is required\n${USAGE}` });
@@ -188,10 +200,13 @@ async function prepareUpload(flags, ports) {
     }
   }
   // The base-marker store is fixed here, where the command line has always chosen it (a test's own store, or lib/genpage-base.js); its
-  // members are the `files` port's (engine/contract/page-upload-ports.js), so `base` is that port.
+  // members are the `files` port's (engine/contract/page-upload-ports.js), so classifyRun's `base` is that port.
   files.openMarker();
-  const base = files;
-  const kind = await classifyRun({ flags, base, turnId });
+  return { files, turnId };
+}
+
+// The checks once what the run is has been read (`kind`, classifyRun's answer). Answers { refused } or { prepared }.
+function finishUpload(flags, { files, turnId }, kind) {
   if (kind.refusal) return refuse(kind.refusal);
   const { resumesCreate, updating, completing } = kind;
   let refused = KIND_REFUSALS.updateWithoutApp({ flags, updating, completing });
@@ -289,7 +304,7 @@ async function prepareUpload(flags, ports) {
   // (the maker stores none) — and bytes that are not UTF-8 are refused, since the page is stored as UTF-8 text and a decode that replaced a byte would send a page nobody checked.
   let checkedText;
   try {
-    checkedText = sourceText(files.readBytes(files.resolve(flags['code-file'])));
+    checkedText = sourceText(files.readBytes(flags['code-file']));
   } catch (e) {
     return refuse({ error: `--code-file ${e && e.code === 'GENPAGE_SOURCE_NOT_UTF8' ? 'is not usable: ' : 'could not be read: '}${(e && e.message) || e}` });
   }
@@ -327,4 +342,4 @@ async function prepareUpload(flags, ports) {
 // The app whose pages lease and managed write fence the upload runs under, or null: an upload that names no app touches none.
 const uploadAppId = (flags) => (typeof flags['app-id'] === 'string' && flags['app-id'] ? flags['app-id'] : null);
 
-module.exports = { prepareUpload, uploadAppId, classifyRun, completionMarker, textInput, KNOWN, NEED_VALUE, USAGE, KIND_REFUSALS };
+module.exports = { prepareUpload, beginUpload, finishUpload, uploadAppId, classifyRun, completionMarker, textInput, KNOWN, NEED_VALUE, USAGE, KIND_REFUSALS };

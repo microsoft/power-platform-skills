@@ -39,6 +39,8 @@ function backendPort(genpage) {
     update: (...args) => genpage.update(...args),
     placeInApp: (...args) => genpage.placeInApp(...args),
     addToSolution: (...args) => genpage.addToSolution(...args),
+    // The backend itself, for the calls the command line made on it with arguments built after the method was looked up.
+    backend: () => genpage,
   };
 }
 
@@ -46,19 +48,21 @@ const MARKER = ['readMarker', 'readPlainText', 'pageHash', 'lineDelta', 'compare
 
 // `readFile` is the text reader the command line chose when its run began, called bare as `(path, 'utf8')`; `chooseBase()` answers the
 // base-marker store, asked once, when the rule opens it (`openMarker`), and each marker member is then that store's method of the same
-// name, called on it.
+// name, called on it; `markerStore()` answers the store itself.
 function filesPort({ path, readFile, chooseBase, captured }) {
   let base;
   const port = {
     resolve: (p) => path.resolve(p),
     linkProblem: (abs) => notPlainFile(abs),
     readText: (abs) => readFile(abs, 'utf8'),
-    readBytes: (abs) => fs.readFileSync(abs),
+    // As the command line read it: `fs.readFileSync` looked up, then the name resolved.
+    readBytes: (name) => fs.readFileSync(path.resolve(name)),
     writeText: (target, text) => captured.writeFileSafe(target, text, { encoding: 'utf8' }),
     readTurnRecord: (appDir, turnId) => captured.readTurnRecord(captured.appTurnStore(appDir), turnId),
     openMarker: () => {
       base = chooseBase();
     },
+    markerStore: () => base,
   };
   for (const name of MARKER) port[name] = (...args) => base[name](...args);
   return port;
