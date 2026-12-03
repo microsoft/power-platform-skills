@@ -50,6 +50,12 @@ const RELEASED = {
   'scripts/lib/creates-stable-build.js': ['PROOF_SCHEMA', 'SHIPPED_KINDS', 'createStableCreates', 'stableIntents', 'stableViewIdentityFor'],
   'scripts/lib/publication-pin-screen.js': ['answerTo', 'bodyText', 'headerValue', 'isBatchPath', 'isReadMethod', 'pathnameOf', 'pinPathOf', 'screenPinnedBatch', 'screenPinnedWrite'],
   'scripts/lib/withhold-all-batch.js': ['MAX_BATCH_PARTS', 'MAX_BATCH_TEXT', 'MAX_XML_ELEMENTS', 'screenWithheldAll'],
+  'scripts/lib/managed-bindings.js': ['CODES', 'COMPLETION_BASE_BYTES', 'COMPLETION_MAX_BYTES', 'DECLARATION_MAX_BYTES', 'FAMILIES', 'INCARNATIONS_KEPT', 'MAX_BYTES', 'PREFIX',
+    'PREPARE_RESERVE_BYTES', 'REQUEST_SHAPES', 'RETIRED_GROUPS_KEPT', 'ROOT_KIND', 'ROW_FAMILIES', 'ROW_PROOF_SCHEMA', 'ROW_TABLE', 'SCHEMA_VERSION_ROWS', 'attemptProvenUnsent',
+    'blockedPublication', 'checkCompletionBytes', 'checkDeclaration', 'classifyPersisted', 'dashboardCreateAcknowledged', 'dashboardCreateResumable', 'discoverManagedStore',
+    'isStoreEnvironment', 'managedManifestView', 'openManagedBindings', 'openManagedContext', 'parseEnvelope', 'publicationRemedy', 'publicationRiskApproval', 'readManagedManifest',
+    'readOnlyCapture', 'resumableCreate', 'rootCreateAcknowledged', 'storeFileName'],
+  'scripts/lib/record-lease.js': ['LEASE_ATTEMPTS', 'LEASE_WAIT_MS', 'withRecordLease'],
 };
 
 for (const [file, names] of Object.entries(RELEASED)) {
@@ -94,6 +100,18 @@ const SHAPES = {
   'scripts/lib/build-writer/run.js': { runSdkBuildPhases: '8/call/runSdkBuildPhases' },
   'scripts/lib/build-writer/steps.js': { BUILD_STEPS: 'object', driveBuildSteps: '3/call/driveBuildSteps' },
   'scripts/lib/build-writer/run-feature-state.js': { setupFeatureState: '1/new/setupFeatureState' },
+  'scripts/lib/managed-bindings.js': {
+    CODES: 'object', COMPLETION_BASE_BYTES: 'number', COMPLETION_MAX_BYTES: 'number', DECLARATION_MAX_BYTES: 'number', FAMILIES: 'object', INCARNATIONS_KEPT: 'number',
+    MAX_BYTES: 'number', PREFIX: 'string', PREPARE_RESERVE_BYTES: 'number', REQUEST_SHAPES: 'object', RETIRED_GROUPS_KEPT: 'number', ROOT_KIND: 'object', ROW_FAMILIES: 'object',
+    ROW_PROOF_SCHEMA: 'string', ROW_TABLE: 'object', SCHEMA_VERSION_ROWS: 'number', attemptProvenUnsent: '2/new/attemptProvenUnsent', blockedPublication: '2/call/blockedPublication',
+    checkCompletionBytes: '1/new/checkCompletionBytes', checkDeclaration: '3/new/checkDeclaration', classifyPersisted: '1/new/classifyPersisted',
+    dashboardCreateAcknowledged: '1/new/dashboardCreateAcknowledged', dashboardCreateResumable: '3/new/dashboardCreateResumable', discoverManagedStore: '1/new/discoverManagedStore',
+    isStoreEnvironment: '1/new/isStoreEnvironment', managedManifestView: '1/new/managedManifestView', openManagedBindings: '1/new/openManagedBindings',
+    openManagedContext: '0/new/openManagedContext', parseEnvelope: '2/new/parseEnvelope', publicationRemedy: '2/call/publicationRemedy',
+    publicationRiskApproval: '2/call/publicationRiskApproval', readManagedManifest: '1/new/readManagedManifest', readOnlyCapture: '2/new/readOnlyCapture',
+    resumableCreate: '3/new/resumableCreate', rootCreateAcknowledged: '1/new/rootCreateAcknowledged', storeFileName: '3/new/storeFileName',
+  },
+  'scripts/lib/record-lease.js': { LEASE_ATTEMPTS: 'number', LEASE_WAIT_MS: 'number', withRecordLease: '3/new/withRecordLease' },
 };
 
 // The functions of an old path that were native async functions before the move: a caller that tells one by its constructor (or that
@@ -103,6 +121,8 @@ const ASYNC = {
   'scripts/lib/build-writer/run.js': ['runSdkBuildPhases'],
   'scripts/lib/build-writer/steps.js': ['driveBuildSteps'],
   'scripts/lib/build-writer/run-feature-state.js': [],
+  'scripts/lib/managed-bindings.js': [],
+  'scripts/lib/record-lease.js': [],
 };
 for (const [file, names] of Object.entries(ASYNC)) {
   test(`the async functions of ${file} are still native async functions`, () => {

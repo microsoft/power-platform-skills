@@ -10,9 +10,9 @@
 // warnings and what the host halves were asked are compared as JSON text, since values cross realms.
 //
 // The declared settlements run in their own cases: a declared form, a declared rule, a declared process flow and the configuration
-// kinds. Each one's settlement is reached and does the same in both realms up to the host half it stops at (the managed lifecycle's
-// store, the create completion only that lifecycle's creation port gives, or the configuration create context: what a host composes,
-// listed in the unit's report under "Not on bare V8 yet"). An apply that runs only the solution step builds without the view recovery
+// kinds. Each one opens its binding groups over the memory binding store, as the command line opens them, and its settlement is
+// reached and does the same in both realms — the record it leaves in that store byte for byte — up to the host half it stops at (what
+// a host composes; each case says which). An apply that runs only the solution step builds without the view recovery
 // and the configuration runtime, which it never calls (engine/build/writer/when-used.js), in both realms alike.
 //
 // What crosses in from the host is host-made on purpose: the memory ports, the fake service, the command rows' client, the plain
@@ -55,6 +55,7 @@ const ENTRIES = {
   observer: 'features/commands/command-state-run.js',
   creates: 'managed/creates-passthrough.js',
   theme: 'features/app/app-theme.js',
+  groups: 'build/writer/binding-groups.js',
 };
 const id = (tail) => `dd000000-0000-4000-8000-${tail.padStart(12, '0')}`;
 const THEME_DEFINITION = id('d1');
@@ -113,6 +114,7 @@ function fakeService(calls) {
   const service = {
     ...base,
     associateRecords: async () => undefined,
+    diffArtifact: async () => ({ changes: [] }),
     resolveArtifact: async (kind, identity) => (kind === 'dashboard' ? [{ id: DASHBOARD_ID, name: DASHBOARD }] : base.resolveArtifact(kind, identity)),
     getSolution: async (name) => ({ solutionId: SOLUTION_ID, uniqueName: name }),
     addSolutionComponent: async (o) => { if (o.componentType === 61 || o.componentType === 10900) members.push({ objectid: o.componentId, componenttype: o.componentType }); },
@@ -126,7 +128,13 @@ function fakeService(calls) {
       return { appId, outcome: 'created', webResource: { id: THEME_RESOURCE, name: 'new_theme' }, published: false, resolved: null, rowState: 'draft', pendingPublish: true, pendingReasons: [], superseded: [], solutionComponentsAdded: [], warnings: [] };
     },
     createPersonaRole: async (role) => ({ roleId: id('a1'), name: role.name, reused: false, appliedPrivileges: [], assignedTeams: [], assignedUsers: [] }),
-    createArtifact: async (type, def) => { const made = await base.createArtifact(type, def); if (type === 'app') apps.push(made.id); return made; },
+    // A form made at a stable identity keeps the id it was created with, as the service does (the shared mock mints its own).
+    createArtifact: async (type, def) => {
+      if (type === 'form' && def && def.id) {
+        const art = Object.assign(await base.fetchArtifact('form', def.id), { name: def.name, entityLogicalName: def.entityLogicalName, formType: def.formType, status: def.status });
+        return JSON.parse(JSON.stringify(art));
+      }
+      const made = await base.createArtifact(type, def); if (type === 'app') apps.push(made.id); return made; },
     queryRecords: async (entity, o = {}) => {
       if (['organization', 'solution', 'publisher'].includes(entity)) return base.queryRecords(entity, o);
       if (entity === 'appmodule') return apps.map((appId) => ({ appmoduleid: appId, appmoduleidunique: appId }));
@@ -171,7 +179,8 @@ function counted(defaults, events) {
 // One run of the sealed engine entry. `engine` is the entries' exports in the realm under test; `Bytes` is that realm's Uint8Array.
 // `declared` adds what a declared rule or flow and a declared form ask of the lease: its workflow port, bound (engine/managed/
 // workflow-port-bind.js), and a managed runner — a double of the host's managed lifecycle (engine/build/managed-lifecycle.js, composed
-// by scripts/host/build-root-leases.js) that runs the attempt on the realm's own contract, with none of that lifecycle's store. `omit`
+// by scripts/host/build-root-leases.js) that runs the attempt on the realm's own contract over the binding groups the case opened, as
+// the lifecycle hands the attempt the store the build latched (none of its dispatch owner or keyed facet). `omit`
 // names defaults the host leaves out (`group` or `group.member`); `phases` limits an apply to those.
 async function run(engine, spec, Bytes, { declared = false, omit = [], phases, approvals } = {}) {
   const memory = createMemoryWriterPorts();
@@ -182,12 +191,14 @@ async function run(engine, spec, Bytes, { declared = false, omit = [], phases, a
   const calls = [];
   const sdk = fakeService(calls);
   const events = [];
+  // A declared case's barrier is made here, once: the attempt's (the maker below answers it) and the one its binding groups open over.
+  const barrier = declared ? host.publicationBarrier() : null;
   const settlements = engine.settle.createRunSettlements({
     clock: memory.ports.clock, entropy: memory.ports.entropy, url: memory.ports.url, hash: memory.ports.hash, redact: redactOutput,
   });
   const { managedContract, formSettlement, workflowSettlement } = settlements;
   const all = counted({
-    publicationBarrier: host.publicationBarrier,
+    publicationBarrier: declared ? () => barrier : host.publicationBarrier,
     commandStateObserver: engine.observer.createCommandStatePublicationObserver,
     managedContract,
     formSettlement,
@@ -220,9 +231,16 @@ async function run(engine, spec, Bytes, { declared = false, omit = [], phases, a
     theme: Object.freeze({ open: (base) => { events.push(['theme.open', base]); return themeRun; } }),
     ...(declared ? { workflow: Object.freeze({ bindStore: () => { events.push(['workflow.bindStore']); return true; } }) } : {}),
   });
+  // A declared case opens its binding groups as the command line does (scripts/build-model-app.js: once, before the attempt, over the
+  // run's publication barrier) through the realm's own opener over the memory binding store, and hands them in; the runner hands the
+  // attempt that store, as the lifecycle hands the one the build latched.
+  const workspaceDir = makeTempDir('writer-whole-');
+  const bindingGroups = declared
+    ? engine.groups.createBindingGroupOpeners(ports).openBuildBindingGroups(spec, { apply: true, env: ENV, workspaceDir, appDir: '/memory/app', barrier, ports })
+    : null;
   const runners = (base) => (args) => {
     events.push(['runner', base]);
-    return settlements.made().contract.runManagedFeature(args);
+    return settlements.made().contract.runManagedFeature({ ...args, store: bindingGroups.store });
   };
   const bound = { configurationView: lease.configurationView, ...(declared ? { runners } : {}) };
   // The command rows, read and written through the plugin's own HTTP client over an in-memory org (helpers/command-state-org.js), handed
@@ -233,23 +251,28 @@ async function run(engine, spec, Bytes, { declared = false, omit = [], phases, a
   const sealed = pair.seal(ops, { state: () => 'ready', sdk, provisionSdk: sdk, creates, bound });
   memory.state.ports.files.mkdirp('/memory/app');
   memory.state.ports.files.writeAtomic('/memory/app/overview.tsx', 'export default function Overview() { return null; }\n');
-  const workspaceDir = makeTempDir('writer-whole-');
   const warn = [];
   let result;
   let approvalDisplay;
   try {
-    result = await pair.run(spec, { apply: true, publish: true, env: ENV, workspaceDir, appDir: '/memory/app', genpage: fakeGenpage(), commandStateClient, warn: (m) => warn.push(String(m)), ...(phases ? { phases } : {}), ...(approvals ? { commandStateApprovals: approvals } : {}) }, sealed);
+    result = await pair.run(spec, { apply: true, publish: true, env: ENV, workspaceDir, appDir: '/memory/app', genpage: fakeGenpage(), commandStateClient, warn: (m) => warn.push(String(m)), ...(phases ? { phases } : {}), ...(declared ? { bindingGroups } : {}), ...(approvals ? { commandStateApprovals: approvals } : {}) }, sealed);
   } catch (error) {
     // Stacks differ between realms; the name and message are the answer.
     result = { thrown: `${error && error.name}: ${error && error.message}` };
     approvalDisplay = error && error.approvalDisplay;
   }
+  // The binding record a declared case leaves in the memory store, as its text: the same bytes in both realms.
+  let record = null;
+  if (declared) {
+    const file = memory.bindings.fileOf({ workspaceDir, environment: ENV, appUniqueName: spec.app.uniqueName, solutionUniqueName: spec.solution.uniqueName });
+    try { record = memory.state.ports.files.readText(file); } catch { record = null; }
+  }
   const reached = [...new Set(events.filter(([what]) => what === 'reach').map(([, member]) => member))];
   // The workspace folder is a fresh temp folder per run: its name is not part of the answer. Nor is a configuration create unit's id: the
   // Node configuration runtime (a host half handed across) mints it from the process's own entropy.
-  const text = JSON.stringify([result, calls, warn, events]).split(JSON.stringify(workspaceDir).slice(1, -1)).join('<ws>')
+  const text = JSON.stringify([result, calls, warn, events, record]).split(JSON.stringify(workspaceDir).slice(1, -1)).join('<ws>')
     .replace(/\(unit [0-9a-f-]{36},/g, '(unit <unit>,');
-  return { result, calls, events, warn, reached, text, approvalDisplay };
+  return { result, calls, events, warn, reached, text, approvalDisplay, record };
 }
 
 // The command state's approvals, as a maker passes back what the build printed: the first build halts command-state-approval-required
@@ -310,28 +333,35 @@ test('the whole writer builds a full spec on Node and in a bare V8 context with 
   assert.equal(inBare.text, onNode.text);
 });
 
-// Each declared settlement is reached and answers alike in both realms. Where it stops is a host half: the managed lifecycle's store (a
-// declared rule or flow), the create completion only that lifecycle's creation port gives (a declared form), the configuration create
-// context (the configuration kinds).
+// Each declared settlement is reached and answers alike in both realms, over the memory binding store (the record it leaves, byte for
+// byte, is part of the answer). Where it stops is past the store, at what the service double does not model: a declared form's saved
+// form XML (the proof reads the saved systemform; on the command line the vendored maker SDK's push writes it), a declared rule's or
+// flow's prepared push (the maker SDK's, over its Node workspace storage; then the lease's managed lifecycle facet, composed by
+// scripts/host/build-lease-ports.js), the configuration create context (the Node configuration runtime). `stored` is what the record
+// must hold: the form's attempt, marked sending before its create; a rule or flow prepares none before that push.
 const DECLARED = {
-  'a declared form': { reach: 'formSettlement.reconcileDeclaredForm', declare: (s) => { s.forms[2].reconcile = 'declared'; }, stop: /declared form "new_comment\/main\/comment": create-completion-required/ },
-  'a declared business rule': { reach: 'workflowSettlement.settleDeclaredRule', declare: (s) => { s.businessRules[0].reconcile = 'declared'; }, stop: /declared business rule "Hide notes" on new_ticket: managed-not-settled — runManagedFeature needs the managed binding store/ },
-  'a declared process flow': { reach: 'workflowSettlement.settleDeclaredBpf', declare: (s) => { s.businessProcessFlows[0].reconcile = 'declared'; }, stop: /declared business process flow "Ticket flow" on new_ticket: managed-not-settled — runManagedFeature needs the managed binding store/ },
+  'a declared form': { reach: 'formSettlement.reconcileDeclaredForm', declare: (s) => { s.forms[2].reconcile = 'declared'; }, stop: /declared form "new_comment\/main\/comment": managed-publication-unverified — the saved systemform [0-9a-f-]{36} could not be read \(status 404\)/, stored: { family: 'form', key: 'new_comment/main/comment', phase: 'sending' } },
+  'a declared business rule': { reach: 'workflowSettlement.settleDeclaredRule', declare: (s) => { Object.assign(s.businessRules[0], { reconcile: 'declared', conditions: [{ ...s.businessRules[0].conditions[0], key: 'has-status' }], actions: [{ ...s.businessRules[0].actions[0], key: 'hide-description' }] }); }, stop: /declared business rule "Hide notes" on new_ticket: managed-not-settled — sdk\.preparePush is not a function/ },
+  'a declared process flow': { reach: 'workflowSettlement.settleDeclaredBpf', declare: (s) => { Object.assign(s.businessProcessFlows[0], { reconcile: 'declared', stages: [{ ...s.businessProcessFlows[0].stages[0], key: 'triage', steps: [{ ...s.businessProcessFlows[0].stages[0].steps[0], key: 'due' }] }] }); }, stop: /declared business process flow "Ticket flow" on new_ticket: managed-not-settled — sdk\.preparePush is not a function/ },
   'the configuration kinds': { reach: 'configuration.createConfigurationRuntime', declare: (s) => { s.environmentVariables = [{ schemaName: 'new_ApiBase', type: 'string', name: 'API base', defaultValue: 'https://api.contoso.com' }]; }, stop: /environmentVariable new_ApiBase \(configuration-create-pending\)/ },
 };
-for (const [name, { reach, declare, stop }] of Object.entries(DECLARED)) {
-  test(`${name}: its settlement runs inside the realm as on Node, up to the host half it needs`, async () => {
+for (const [name, { reach, declare, stop, stored }] of Object.entries(DECLARED)) {
+  test(`${name}: its settlement runs inside the realm as on Node over the memory binding store, up to the host half it needs`, async () => {
     const spec = fullSpec();
     declare(spec);
     const extra = { declared: true, approvals: await approvalsFor(spec, { declared: true }) };
     const onNode = await run(nodeEngine(), spec, Uint8Array, extra);
     assert.ok(onNode.reached.includes(reach), `the run reached ${reach}: ${onNode.reached}`);
     assert.match(String(onNode.result.thrown), stop);
+    if (stored) {
+      const attempt = JSON.parse(onNode.record).attempts.find((a) => a.family === stored.family && a.key === stored.key);
+      assert.equal(attempt && attempt.phase, stored.phase, onNode.record);
+    }
     const inBare = await bareRun(spec, undefined, extra);
+    assert.equal(inBare.record, onNode.record);
     assert.equal(inBare.text, onNode.text);
   });
 }
-
 test('an apply of the solution step alone builds without the view recovery and the configuration runtime, in both realms alike', async () => {
   const spec = fullSpec();
   // Command states are applied only by a full build.

@@ -32,7 +32,7 @@ const { DISPATCH_CODES } = require('../gates/build-dispatch.js');
 const { keyedWorkflowEffect } = require('../context/workflow-effect-gate.js');
 const { normalizeGuid } = require('../contract/canonical.js');
 const { viewCreateWitnesses } = require('../gates/view-create-refusal.js');
-// The store's `CODES.pending` (lib/managed-bindings.js), named by its value as engine/gates/managed-create-set.js does: the
+// The store's `CODES.pending` (engine/managed/managed-bindings.js), named by its value as engine/gates/managed-create-set.js does: the
 // lifecycle reaches the store only through the latched handle it is given, so it imports none of the store's file I/O.
 const PENDING = 'managed-settlement-pending';
 

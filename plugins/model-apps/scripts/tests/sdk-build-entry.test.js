@@ -422,6 +422,13 @@ test('the connection inventory\'s refusal brand tells an error it marked from a 
 // before the barrier, which is still loaded before the command states. Since the engine's operations load at their first run, the
 // input contract (engine/contract/operation-inputs.js) is first loaded by the pages part's solution module, which the page backend's
 // module loaded first while the steps lived in the library: it now comes with the part too.
+// Exempt too, by name, since the managed binding store was cut into its rules (engine) and its file store (host): the rules' engine
+// dependencies, which the store module required after its file helpers and now come where the rules are first made (before the file
+// helpers on one route, after them on another), and the record lease's library
+// binding, which the store module required at load and the file store does not (it takes the engine lease over the Node ports), so
+// the binding now comes where its next requirer loads it; and the store's library binding itself, which the build's binding-group
+// openers required and no longer do (they make the rules over the writer's `stores.managedBindings` file store), so on a dry run it
+// too comes where its next requirer loads it.
 test('a help, a dry run and an apply load every module they loaded before, in the same order', async () => {
   const { loadOrders, sharedOrder } = require('./helpers/entry-load-order.js');
   const reference = require('./fixtures/entry-load-order.json');
@@ -436,10 +443,13 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     'scripts/lib/genpage-compiler-identity.js', 'engine/features/pages/compiler-identity.js', 'engine/ports/writer.js',
     'engine/ports/leases.js', 'engine/features/commands/command-state-transport.js', 'scripts/lib/creates-passthrough.js',
     'engine/contract/operation-inputs.js']);
+  const CUT_WITH_THE_BINDING_STORE = new Set(['engine/managed/binding-facts.js', 'engine/contract/declared-reconcile.js',
+    'engine/support/unsynced-edits.js', 'scripts/lib/record-lease.js', 'scripts/lib/managed-bindings.js']);
   const orders = await loadOrders();
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {
-    const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name) && !MOVED_WITH_THE_TAIL.has(name));
+    const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name) && !MOVED_WITH_THE_TAIL.has(name)
+      && !CUT_WITH_THE_BINDING_STORE.has(name));
     const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
     assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);
     const at = (name) => names.indexOf(name);

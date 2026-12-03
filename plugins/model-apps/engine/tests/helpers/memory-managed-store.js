@@ -1,5 +1,5 @@
 'use strict';
-// An in-memory stand-in for a managed build's binding store and publication barrier (lib/managed-bindings.js
+// An in-memory stand-in for a managed build's binding store and publication barrier (engine/managed/managed-bindings.js
 // openManagedContext), for the managed feature contract's scenarios (managed-contract-vectors.js): runManagedFeature and the
 // send observer reach the store only through the members below, so a scenario can run on the engine alone, in the bare-V8
 // realm, and be compared with the same scenario run on the library route. It keeps only what the contract reads back — a
