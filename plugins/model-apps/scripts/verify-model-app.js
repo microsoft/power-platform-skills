@@ -69,6 +69,7 @@ const { componentTargetsFor } = require('../engine/verify/component-targets.js')
 const { sitemapXmlFor: readSitemapXml, createVerifyReader } = require('../engine/verify/verify-reader.js');
 const { verifyReaderHost, nodeVerifyEnvironment } = require('./host/verify-node.js');
 const { verifyDeployment: runVerification, inspectComponents: inspectWith } = require('../engine/verify/verify-run.js');
+const { VERIFY_USAGE, VERIFY_FLAGS, renderVerification } = require('../engine/verify/verify-console.js');
 // What the reader takes from this command's own bindings, as they are: the translation export (taken as this entry loads) and the declared
 // artifacts' readers (each lazy group loaded at its first call). The reader calls each bare, as this file called them.
 const readerHost = verifyReaderHost({ readTranslationLabels, readLiveForm, readLiveDashboard, readLiveRule, readLiveBpf });
@@ -112,14 +113,9 @@ async function verifyDeployment({ env, spec, specPath, workspaceDir, languageCod
 async function main() {
   const argv = process.argv.slice(2);
   const { positional, flags } = parseArgs(argv);
-  const USAGE = 'Usage: node verify-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--language-code|--languageCode <lcid>] [--workspace <dir>] [--inspect-components]';
-  // Reject an unknown or value-less flag before any network work: an unrecognised flag is dropped
-  // by parseArgs AND swallows the token after it, so `--workspce x` would silently verify against
-  // the default workspace and report drift the caller cannot explain.
-  const flagError = validateFlags(argv, {
-    known: ['env', 'spec', 'workspace', 'language-code', 'languageCode', 'inspect-components'],
-    needValue: ['env', 'spec', 'workspace', 'language-code', 'languageCode'],
-  });
+  const USAGE = VERIFY_USAGE;
+  // Reject an unknown or value-less flag before any network work (engine/verify/verify-console.js VERIFY_FLAGS says why).
+  const flagError = validateFlags(argv, VERIFY_FLAGS);
   if (flagError) {
     makeWritesBlocking(process.stdout, process.stderr);
     process.stderr.write(`✗ ${flagError}\n${USAGE}\n`);
@@ -176,38 +172,12 @@ async function main() {
     // An implementation's own error is thrown again, to reach main().catch as it did before; a refusal by the engine as an Error naming its code.
     rethrow(envelope);
   }
-  const { report: r, components } = envelope.result;
-  // Show `detail` on a failing check. Without it a READ that failed (throttling, auth expiry, a 5xx)
-  // is indistinguishable from an artifact that is genuinely absent — verifySpec records the cause
-  // but the operator saw only "✗ view: Active Orders" and would chase a phantom deployment drift.
-  // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them — made blocking (lib/output-redaction.js).
+  // The lines and the result JSON are engine/verify/verify-console.js's (renderVerification). The run's last writes: these lines, then the
+  // result and the exit, with no turn of the event loop between them — made blocking (lib/output-redaction.js).
+  const { ok, lines, result } = renderVerification({ ...envelope.result, warnings });
   makeWritesBlocking(process.stdout, process.stderr);
-  // A passing check's `note` qualifies what it proves (a same-named declared view present only as a distinct row: #845); every
-  // other passing line prints as it always did.
-  for (const c of r.checks) process.stderr.write(`  ${c.present ? '✓' : '✗'} ${c.kind}: ${c.name}${!c.present && c.detail ? ` — ${c.detail}` : ''}${c.present && c.note ? ` — ${c.note}` : ''}\n`);
-  // `--inspect-components` adds its own requested checks: one that did not pass fails the run like a missing artifact. Without the flag
-  // `components` is undefined and every line and field below is what it was.
-  const ok = r.ok && (!components || components.ok);
-  if (components) {
-    process.stderr.write(`\n${components.ok ? '✓' : '✗'} component inspection (--inspect-components)${components.summary ? `: ${components.summary.pass} passed, ${components.summary.fail} failed, ${components.summary.unverified} unverified` : ''}${components.note ? ` — ${components.note}` : ''}\n`);
-    for (const p of components.problems) process.stderr.write(`  ✗ ${p}\n`);
-  }
-  const componentFailure = components && !components.ok ? `, ${components.problems.length} component check${components.problems.length === 1 ? '' : 's'} not passed` : '';
-  process.stderr.write(`\n${ok ? '✓ verify PASS' : `✗ verify FAIL — ${r.missing.length} missing${componentFailure}`} (${r.checks.length - r.missing.length}/${r.checks.length} present)\n`);
-  // What verify could not DECIDE is neither a pass nor a failure: listed beside the verdict, with its reason, so a green run never reads as
-  // "everything the spec declares is deployed" while a label was not compared. It changes neither `ok` nor the exit status.
-  const unverified = r.unverified || [];
-  if (unverified.length) {
-    process.stderr.write(`⊘ ${unverified.length} check${unverified.length === 1 ? '' : 's'} could not be verified — ${unverified.length === 1 ? 'it is' : 'they are'} neither passed nor failed:\n`);
-    for (const u of unverified) process.stderr.write(`  ⊘ ${u}\n`);
-  }
-  // Include `errors` (alias of missing) so emitResult's failure note reports an accurate count.
-  const missing = r.missing.map((m) => `${m.kind}:${m.name}${m.detail ? ` (${m.detail})` : ''}`);
-  // `warnings` repeats the `WARNING:` lines printed above for a caller that reads only this JSON. Like `unverified` it is left out when there is none, and it changes
-  // neither `ok` nor the exit status.
-  // `components` (only with --inspect-components) carries the inspection's counts and lines, and its lines join `errors` so the failure note counts them.
-  const componentProblems = components ? components.problems : [];
-  emitResult(ok, { ok, present: r.checks.length - r.missing.length, total: r.checks.length, missing, errors: components ? [...missing, ...componentProblems] : missing, ...(unverified.length ? { unverified } : {}), ...(components ? { components: { ok: components.ok, summary: components.summary, problems: componentProblems, ...(components.note ? { note: components.note } : {}) } } : {}), ...(warnings.length ? { warnings } : {}) }, RESULT_AS_ASCII);
+  for (const line of lines) process.stderr.write(line);
+  emitResult(ok, result, RESULT_AS_ASCII);
 }
 
 module.exports = { sitemapXmlFor, readerFor, verifyDeployment, appIdFor, appRoleIdsFor, isolatedReaderFor, componentTargetsFor, inspectComponents };

@@ -2,6 +2,7 @@
   "moves": [],
   "splits": {
     "scripts/verify-model-app.js": [
+      "engine/verify/verify-console.js",
       "engine/verify/verify-reader.js",
       "engine/verify/verify-run.js",
       "scripts/host/verify-node.js",
