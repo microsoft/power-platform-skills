@@ -99,6 +99,38 @@ const ORDER = {
     'readThemeSettingIdentity', 'READ_INCOMPLETE', 'IDENTITY_UNPROVEN', 'MAX_PAGES', 'THEME_SETTING', 'HEADER_SETTING', 'KEY_ATTRIBUTES'],
   'scripts/lib/publication-barrier.js': ['createPublicationBarrier', 'createWithholdAllBarrier', 'describeWithheld', 'describeWithheldApp'],
   'scripts/lib/publication-permits.js': ['permitRecord', 'permitFor', 'permitFacets'],
+  'scripts/lib/configuration-artifacts.js': [
+    'CONFIGURATION_CREATE_KINDS', 'configurationAcceptsPort', 'configurationStableCreates', 'configurationCreateIntents', 'configurationCreates',
+    'configurationTeardownNotes', 'CONFIGURATION_MIN_VERSION', 'MAX_PUBLISHED_RULES_PER_TABLE', 'usesConfiguration', 'validateConfiguration', 'readDeploymentBindings',
+    'planConfiguration', 'planEnvironmentVariables', 'planConnectionReferences', 'planCustomApis', 'planDuplicateRules', 'planSolutionVersion', 'applyConfiguration',
+    'applyEnvironmentVariables', 'applyConnectionReferences', 'applyCustomApis', 'applyDuplicateRules', 'applySolutionVersion', 'verifyConfiguration',
+    'verifySolutionVersion', 'classifyFailure', 'hasConfigurationFields', 'hasConfigurationDefinitions', 'configurationReadiness', 'observeConfiguration',
+    'connectionInventory', 'referenceBinding', 'configurationPageBlockers', 'configurationContext', 'configurationDestructive', 'configurationHaltMessage',
+    'valueRefusedHint', 'configurationAuthorizationKeys', 'authorizeFlags', 'runConfigurationStep', 'configurationCreateHaltOf', 'configurationBlocking',
+    'configurationPlanItems', 'configurationIntentOf', 'canonicalConfigurationJson', 'configurationManagedRecords', 'readConfigurationForDownload', 'MEMBERSHIP_TABLES',
+    'CHILD_MEMBERSHIP_TABLES', 'CLASSIC_MEMBERSHIP_TYPES', 'buildArtifact', 'describes', 'normalCondition', 'portableIntent', 'portKeyOf', 'ruleStatus',
+  ],
+  'scripts/lib/configuration-create-plan.js': [
+    'CODES', 'CONFIGURATION_CREATE_KIND_TABLE', 'CONFIGURATION_CREATE_RECEIPT_KIND_TABLE', 'validatePublicRow', 'publicIntentSha256', 'publicPlanSha256',
+    'classifyConfigurationMutation', 'deriveConfigurationCreateIds', 'captureConfigurationBaseline', 'compileConfigurationCreateUnit', 'compiledRowRequest',
+    'compiledPublicationRequest', 'compiledUnitOf', 'publicProjectionFromPost', 'publicProjectionFromObserved', 'validateRecordedCreateUnit',
+  ],
+  'scripts/lib/configuration-create-bindings.js': [
+    'NOT_FOUND_CODE', 'DELETE_CODE', 'PRIVATE_MISMATCH', 'KINDS', 'planOf', 'declarationSha256Of', 'artifactFor', 'acceptResultFor', 'postPlannedVariableValue',
+    'createClassifier', 'classifyConstituent', 'createSetClassifier', 'readConfigurationRow', 'readDefaultConfigurationRow', 'DEFAULT_READ_COLUMNS', 'decodeSelectedRow',
+    'decodeConfigurationRow', 'pinApiLabels', 'EV_TYPES', 'API_BINDINGS', 'API_STEPS', 'PARAM_TYPES', 'MATCH_CODES', 'readConfigurationConflicts', 'readAllPages',
+    'readComponentTypes', 'observe', 'editShapeOf', 'projectionOf', 'semanticOf', 'readMembers', 'ruleStateOf',
+  ],
+  'scripts/lib/configuration-protected-sets.js': [
+    'setThroughPort', 'portSetRefusal', 'sealOperationSeam', 'protectedOperationSeam', 'leaseBindingsOf', 'sealLeasePorts', 'protectedLeasePort', 'portValuePair',
+    'portCheckedAnswer',
+  ],
+  'scripts/lib/configuration-body-creates.js': [
+    'familyAnswer', 'bindBodyCreates', 'bodyCreatesOf',
+  ],
+  'scripts/lib/configuration-create-bridge.js': [
+    'attachConfigurationCreateBridge', 'configurationCreateBridgeOf',
+  ],
 };
 for (const [file, names] of Object.entries(ORDER)) {
   test(`the exports of ${file} are in the order they were before the move`, () => {
@@ -185,6 +217,60 @@ const SHAPES = {
     describeWithheld: '1/new/describeWithheld', describeWithheldApp: '1/new/describeWithheldApp',
   },
   'scripts/lib/publication-permits.js': { permitFacets: '2/new/permitFacets', permitFor: '4/new/permitFor', permitRecord: '1/new/permitRecord' },
+  'scripts/lib/configuration-artifacts.js': {
+    CHILD_MEMBERSHIP_TABLES: 'object', CLASSIC_MEMBERSHIP_TYPES: 'object', CONFIGURATION_CREATE_KINDS: 'object', CONFIGURATION_MIN_VERSION: 'string',
+    MAX_PUBLISHED_RULES_PER_TABLE: 'number', MEMBERSHIP_TABLES: 'object', applyConfiguration: '2/call/applyConfiguration',
+    applyConnectionReferences: '2/call/applyConfiguration', applyCustomApis: '2/call/applyConfiguration', applyDuplicateRules: '2/call/applyConfiguration',
+    applyEnvironmentVariables: '2/call/applyConfiguration', applySolutionVersion: '2/call/applyConfiguration', authorizeFlags: '1/new/authorizeFlags',
+    buildArtifact: '5/new/buildArtifact', canonicalConfigurationJson: '1/new/canonicalConfigurationJson', classifyFailure: '1/call/classifyFailure',
+    configurationAcceptsPort: '1/new/configurationAcceptsPort', configurationAuthorizationKeys: '2/new/configurationAuthorizationKeys',
+    configurationBlocking: '2/call/configurationBlocking', configurationContext: '0/new/configurationContext', configurationCreateHaltOf: '1/call/createHaltOf',
+    configurationCreateIntents: '1/new/configurationCreateIntents', configurationCreates: '1/new/configurationCreates',
+    configurationDestructive: '1/call/configurationDestructive', configurationHaltMessage: '2/new/configurationHaltMessage',
+    configurationIntentOf: '3/new/configurationIntentOf', configurationManagedRecords: '2/new/configurationManagedRecords',
+    configurationPageBlockers: '2/new/configurationPageBlockers', configurationPlanItems: '1/new/configurationPlanItems',
+    configurationReadiness: '1/new/configurationReadiness', configurationStableCreates: '1/new/configurationStableCreates',
+    configurationTeardownNotes: '1/new/configurationTeardownNotes', connectionInventory: '1/new/connectionInventory', describes: '2/new/describes',
+    hasConfigurationDefinitions: '1/new/hasConfigurationDefinitions', hasConfigurationFields: '1/new/hasConfigurationFields', normalCondition: '1/new/normalCondition',
+    observeConfiguration: '2/call/observeConfiguration', planConfiguration: '2/call/planConfiguration', planConnectionReferences: '3/call/planConnectionReferences',
+    planCustomApis: '3/call/planCustomApis', planDuplicateRules: '3/call/planDuplicateRules', planEnvironmentVariables: '3/call/planEnvironmentVariables',
+    planSolutionVersion: '3/call/planSolutionVersion', portKeyOf: '2/call/portKeyOf', portableIntent: '2/new/portableIntent',
+    readConfigurationForDownload: '2/call/readConfigurationForDownload', readDeploymentBindings: '1/new/readDeploymentBindings',
+    referenceBinding: '3/new/referenceBinding', ruleStatus: '2/call/ruleStatus', runConfigurationStep: '3/call/runConfigurationStep',
+    usesConfiguration: '1/new/usesConfiguration', validateConfiguration: '1/new/validateConfiguration', valueRefusedHint: '1/new/valueRefusedHint',
+    verifyConfiguration: '2/call/verifyConfiguration', verifySolutionVersion: '2/call/verifySolutionVersion',
+  },
+  'scripts/lib/configuration-create-plan.js': {
+    CODES: 'object', CONFIGURATION_CREATE_KIND_TABLE: 'object', CONFIGURATION_CREATE_RECEIPT_KIND_TABLE: 'object',
+    captureConfigurationBaseline: '1/call/captureConfigurationBaseline', classifyConfigurationMutation: '1/new/classifyConfigurationMutation',
+    compileConfigurationCreateUnit: '1/new/compileConfigurationCreateUnit', compiledPublicationRequest: '1/new/compiledPublicationRequest',
+    compiledRowRequest: '2/new/compiledRowRequest', compiledUnitOf: '1/new/compiledUnitOf', deriveConfigurationCreateIds: '1/new/deriveConfigurationCreateIds',
+    publicIntentSha256: '1/new/publicIntentSha256', publicPlanSha256: '1/new/publicPlanSha256', publicProjectionFromObserved: '2/new/publicProjectionFromObserved',
+    publicProjectionFromPost: '2/new/publicProjectionFromPost', validatePublicRow: '2/new/validatePublicRow',
+    validateRecordedCreateUnit: '1/new/validateRecordedCreateUnit',
+  },
+  'scripts/lib/configuration-create-bindings.js': {
+    API_BINDINGS: 'object', API_STEPS: 'object', DEFAULT_READ_COLUMNS: 'object', DELETE_CODE: 'string', EV_TYPES: 'object', KINDS: 'object', MATCH_CODES: 'object',
+    NOT_FOUND_CODE: 'string', PARAM_TYPES: 'object', PRIVATE_MISMATCH: 'string', acceptResultFor: '1/new/acceptResultFor', artifactFor: '1/new/artifactFor',
+    classifyConstituent: '2/new/classifyConstituent', createClassifier: '1/new/createClassifier', createSetClassifier: '1/new/createSetClassifier',
+    declarationSha256Of: '2/new/declarationSha256Of', decodeConfigurationRow: '3/new/decode', decodeSelectedRow: '3/new/decodeSelectedRow',
+    editShapeOf: '2/call/editShapeOf', observe: '2/call/observe', pinApiLabels: '4/new/pinApiLabels', planOf: '1/new/planOf',
+    postPlannedVariableValue: '2/call/postPlannedVariableValue', projectionOf: '3/new/projectionOf', readAllPages: '2/call/readAllPages',
+    readComponentTypes: '1/call/readComponentTypes', readConfigurationConflicts: '2/call/readConfigurationConflicts',
+    readConfigurationRow: '3/call/readConfigurationRow', readDefaultConfigurationRow: '3/call/readDefaultConfigurationRow', readMembers: '2/call/readMembers',
+    ruleStateOf: '2/new/ruleStateOf', semanticOf: '2/new/semanticOf',
+  },
+  'scripts/lib/configuration-protected-sets.js': {
+    leaseBindingsOf: '1/new/leaseBindingsOf', portCheckedAnswer: '3/new/portCheckedAnswer', portSetRefusal: '3/call/portSetRefusal',
+    portValuePair: '2/new/portValuePair', protectedLeasePort: '3/new/protectedLeasePort', protectedOperationSeam: '1/new/protectedOperationSeam',
+    sealLeasePorts: '2/new/sealLeasePorts', sealOperationSeam: '5/new/sealOperationSeam', setThroughPort: '3/new/setThroughPort',
+  },
+  'scripts/lib/configuration-body-creates.js': {
+    bindBodyCreates: '2/new/bindBodyCreates', bodyCreatesOf: '1/call/bodyCreatesOf', familyAnswer: '1/new/familyAnswer',
+  },
+  'scripts/lib/configuration-create-bridge.js': {
+    attachConfigurationCreateBridge: '1/new/attachConfigurationCreateBridge', configurationCreateBridgeOf: '1/new/configurationCreateBridgeOf',
+  },
 };
 
 // The functions of an old path that were native async functions before the move: a caller that tells one by its constructor (or that
@@ -202,6 +288,19 @@ const ASYNC = {
   'scripts/lib/record-lease.js': [],
   'scripts/lib/publication-barrier.js': [],
   'scripts/lib/publication-permits.js': [],
+  'scripts/lib/configuration-artifacts.js': [
+    'applyConfiguration', 'applyConnectionReferences', 'applyCustomApis', 'applyDuplicateRules', 'applyEnvironmentVariables', 'applySolutionVersion',
+    'configurationBlocking', 'observeConfiguration', 'planConfiguration', 'planConnectionReferences', 'planCustomApis', 'planDuplicateRules', 'planEnvironmentVariables',
+    'planSolutionVersion', 'readConfigurationForDownload', 'runConfigurationStep', 'verifyConfiguration', 'verifySolutionVersion'
+  ],
+  'scripts/lib/configuration-create-plan.js': ['captureConfigurationBaseline'],
+  'scripts/lib/configuration-create-bindings.js': [
+    'editShapeOf', 'observe', 'postPlannedVariableValue', 'readAllPages', 'readComponentTypes', 'readConfigurationConflicts', 'readConfigurationRow',
+    'readDefaultConfigurationRow', 'readMembers'
+  ],
+  'scripts/lib/configuration-protected-sets.js': [],
+  'scripts/lib/configuration-body-creates.js': [],
+  'scripts/lib/configuration-create-bridge.js': [],
 };
 for (const [file, names] of Object.entries(ASYNC)) {
   test(`the async functions of ${file} are still native async functions`, () => {
