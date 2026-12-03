@@ -27,7 +27,8 @@ const MAX_EXTRA_MODULES = 100;
 const MAX_EXTRA_HEAP = 4 * MiB;
 
 // Writes, once, the plugin modules in the require cache and the heap in use after a full collection: for a run, at its first request
-// (node:https request, which every Dataverse call goes through) or its first write to stdout, whichever comes first; for the reference,
+// (node:https request, which every Dataverse call goes through, or the first call on the plugin's client over a fake) or its first write
+// to stdout, whichever comes first; for the reference,
 // right after loading.
 const SNAPSHOT = `
 const fs = require('node:fs');
@@ -50,6 +51,17 @@ if (process.env.FOOTPRINT_REFERENCE) {
   https.request = function (...args) { snap(); return request.apply(this, args); };
   const write = process.stdout.write;
   process.stdout.write = function (...args) { snap(); return write.apply(this, args); };
+  // A run over an in-process fake (a preload that swaps the az-token client's transport) sends no https request: its first request is
+  // the first call on the client the plugin made.
+  if (process.env.FOOTPRINT_AT_CLIENT) {
+    const http = require(path.join(PLUGIN, 'scripts', 'lib', 'sdk-http-client.js'));
+    const create = http.createAzHttpClient;
+    http.createAzHttpClient = (...args) => {
+      const client = create(...args);
+      for (const [name, value] of Object.entries(client)) if (typeof value === 'function') client[name] = function (...a) { snap(); return value.apply(this, a); };
+      return client;
+    };
+  }
 }
 `;
 
@@ -102,6 +114,30 @@ test('the engine route of list-dataverse-operations.js loads little more than th
       'scripts/list-dataverse-operations.js',
       'engine/features/pages/dataverse-operation-offer.js',
       'engine/contract/dataverse-operations.js',
+    ],
+  }, t);
+});
+
+test('the engine route of create-connection-reference.js loads little more than the create itself needs', (t) => {
+  withinBudget('create-connection-reference.js', {
+    script: 'scripts/create-connection-reference.js',
+    args: ['https://contoso.crm.dynamics.com', 'contoso_ref', '/providers/Microsoft.PowerApps/apis/shared_sharepointonline'],
+    env: { FOOTPRINT_AT_CLIENT: '1' },
+    preloads: [path.join(__dirname, 'helpers', 'fake-connection-reference-preload.js')],
+    reference: [
+      'scripts/tests/helpers/fake-connection-reference-preload.js',
+      'scripts/create-connection-reference.js',
+      'scripts/host/connection-reference-create-node.js',
+      'scripts/host/standalone-read.js',
+      'scripts/host/node-transport.js',
+      'scripts/lib/configuration-transport.js',
+      'scripts/lib/maker-sdk.js',
+      'engine/features/configuration/connection-reference-create.js',
+      // What the run loads before its first request whatever route it takes: the spec rules the reference's validation reads, the
+      // throwaway workspace and the configuration helper's default create port.
+      'engine/contract/app-spec.js',
+      'scripts/lib/temp-workspace.js',
+      'scripts/lib/creates-passthrough.js',
     ],
   }, t);
 });

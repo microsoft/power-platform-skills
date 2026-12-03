@@ -469,6 +469,9 @@ function cases() {
       ok: true, catalogueVersion: 1, verification: { mode: 'catalog', environment: 'not-checked', runtime: 'not-checked', privileges: 'not-checked' },
       operations: [], undeclared: mark('undeclared'),
     }),
+    // connectionReference.create answers the id the environment holds the reference at (a presence field) beside the logical name
+    // the maker gave it.
+    projectedCase('connectionReference.create', ['connectionReferenceId'], { ok: true, connectionReferenceId: mark('id'), logicalName: 'contoso_ref' }),
   ];
   return { list, captured };
 }

@@ -34,6 +34,7 @@ const OPERATIONS = Object.freeze([
   require('./dataverse-request.js'),
   require('./solution-settings.js'),
   require('./dataverse-operation-list.js'),
+  require('./connection-reference-create.js'),
 ]);
 // What each operation needs only to run (the requires its file makes inside a function), loaded by registry.js loadImplementation
 // before the operation's first run.
@@ -161,6 +162,9 @@ const IMPLEMENTATIONS = Object.freeze({
   },
   'dataverseOperation.list': () => {
     require('../features/pages/dataverse-operation-offer.js');
+  },
+  'connectionReference.create': () => {
+    require('../features/configuration/connection-reference-create.js');
   },
 });
 module.exports = { OPERATIONS, IMPLEMENTATIONS };

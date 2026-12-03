@@ -345,6 +345,26 @@ BRANCHES.push(
   { op: 'dataverseOperation.list', label: 'the reviewed pair', input: {}, ports: () => ({}), shows: (r) => r.ok === true && r.operations.length === 2 },
 );
 
+// connectionReference.create answers only when the configuration helper saved or kept the reference; every other outcome is a failure
+// with the maker's message (engine/features/configuration/connection-reference-create.js settle). An in-memory environment whose plan
+// finds nothing unreadable and whose apply saves the line, or keeps it as it is.
+const connectionReferenceWorld = (outcome) => ({ environment: {
+  client: () => ({}),
+  withThrowawaySdk: async (options, fn) => fn(() => ({ initWorkspace: async () => {} })),
+  refusalText: () => null,
+  readDeploymentBindings: () => ({ errors: [] }),
+  configurationContext: () => ({}),
+  planConfiguration: async () => ({ unknown: [] }),
+  applyConfiguration: async () => ({ saved: [], unchanged: [], refused: [], unknown: [], [outcome]: [{ kind: 'connectionReference', id: '00000000-0000-4000-8000-000000000001' }] }),
+} });
+BRANCHES.push(...['saved', 'unchanged'].map((outcome) => ({
+  op: 'connectionReference.create',
+  label: outcome,
+  input: { env: 'https://contoso.crm.dynamics.com', logicalName: 'contoso_ref', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sharepointonline' },
+  ports: () => connectionReferenceWorld(outcome),
+  shows: (r) => r.ok === true && r.logicalName === 'contoso_ref' && r.connectionReferenceId === '00000000-0000-4000-8000-000000000001',
+})));
+
 async function rawAnswers(branch) {
   const op = OPERATIONS.find((o) => o.id === branch.op);
   if (branch.native) {

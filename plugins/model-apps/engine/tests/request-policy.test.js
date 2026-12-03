@@ -42,7 +42,7 @@ const withRule = (rule, value) => { const p = clone(PROFILES.hosting); p.rules[r
 // writes a file in the maker's working tree, nor the data fix and the sample-data operations (their tests below), nor the solution
 // settings template and import, whose ports are pac, an az token and the local file system. Those are the only refusals, and they are
 // the profile's.
-const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'dataverse.request', 'spec.writeDoc', 'data.fix', 'data.plan', 'data.add', 'solution.settings', 'dataverseOperation.list']) });
+const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'dataverse.request', 'spec.writeDoc', 'data.fix', 'data.plan', 'data.add', 'solution.settings', 'dataverseOperation.list', 'connectionReference.create']) });
 
 // The teardown apply is a registered engine operation that changes the environment (it deletes), and hosting does not offer it: its
 // cell is off, so a hosted request is refused by name before any port. The apply has not been verified against a live environment
@@ -573,4 +573,14 @@ test('hosting does not offer the built-in Dataverse operation listing: its hosti
   assert.deepEqual(codes(decide('hosting', 'dataverseOperation.list', spec())), ['NOT_ENABLED_IN_PROFILE']);
   assert.equal(PROFILES.local.operations['dataverseOperation.list'], 'on');
   assert.equal(findOperation('dataverseOperation.list').mutates, false);
+});
+
+// The create of a connection reference runs over an az token and a maker SDK workspace on the local disk, which no host binds, so its
+// hosting cell is off and a hosted request is refused by name. It changes the environment.
+test('hosting does not offer the create of a connection reference: its hosting cell is off, and it changes the environment', () => {
+  assert.equal(PROFILES.hosting.operations['connectionReference.create'], 'off');
+  assert.equal(typeof PROFILES.hosting.reasons['connectionReference.create'], 'string');
+  assert.deepEqual(codes(decide('hosting', 'connectionReference.create', spec())), ['NOT_ENABLED_IN_PROFILE']);
+  assert.equal(PROFILES.local.operations['connectionReference.create'], 'on');
+  assert.equal(findOperation('connectionReference.create').mutates, true);
 });

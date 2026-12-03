@@ -1020,6 +1020,55 @@
         "required": [],
         "properties": {}
       }
+    },
+    {
+      "id": "connectionReference.create",
+      "summary": "Create, or find and keep, a Dataverse connection reference (by logical name) for a connector, optionally bound to a connection and added to a solution.",
+      "mutates": true,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "env",
+          "logicalName",
+          "connectorId"
+        ],
+        "properties": {
+          "env": {
+            "type": "string",
+            "description": "the environment's origin (https://<org>.crm.dynamics.com)"
+          },
+          "logicalName": {
+            "type": "string",
+            "description": "the connection reference's logical name — its identity"
+          },
+          "connectorId": {
+            "type": "string",
+            "description": "the connector's API id, e.g. /providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+          },
+          "connectionId": {
+            "type": "string",
+            "description": "an existing connection to bind it to now; none leaves the binding as it is"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "the display name it is created with, or updated to"
+          },
+          "solution": {
+            "type": "string",
+            "description": "the unique name of the solution it is created in, or added to"
+          },
+          "authorized": {
+            "type": "array",
+            "description": "the consent keys for destructive changes (configurationAuthorizationKeys), e.g. rebinding it to another connection"
+          }
+        }
+      }
     }
   ],
   "features": [

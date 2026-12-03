@@ -36,6 +36,7 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `dataverse.request` | Send one Dataverse Web API request to a path under the Web API root, and answer its status and data. | yes | `environment` |
 | `solution.settings` | Write a solution package's deployment-settings template, or import a package with a settings file applied. | yes | `environment`; `files` |
 | `dataverseOperation.list` | List the built-in Dataverse operations (WhoAmI, RetrieveVersion) a generative page may bind, from the reviewed catalogue. | no | — |
+| `connectionReference.create` | Create, or find and keep, a Dataverse connection reference (by logical name) for a connector, optionally bound to a connection and added to a solution. | yes | `environment` |
 
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
 
@@ -365,6 +366,20 @@ List the built-in Dataverse operations (WhoAmI, RetrieveVersion) a generative pa
 
 | Input | Type | Required | Description |
 |---|---|---|---|
+
+## `connectionReference.create`
+
+Create, or find and keep, a Dataverse connection reference (by logical name) for a connector, optionally bound to a connection and added to a solution.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `env` | string | yes | the environment's origin (https://<org>.crm.dynamics.com) |
+| `logicalName` | string | yes | the connection reference's logical name — its identity |
+| `connectorId` | string | yes | the connector's API id, e.g. /providers/Microsoft.PowerApps/apis/shared_sharepointonline |
+| `connectionId` | string | no | an existing connection to bind it to now; none leaves the binding as it is |
+| `displayName` | string | no | the display name it is created with, or updated to |
+| `solution` | string | no | the unique name of the solution it is created in, or added to |
+| `authorized` | array | no | the consent keys for destructive changes (configurationAuthorizationKeys), e.g. rebinding it to another connection |
 
 ## App Spec features allowed
 

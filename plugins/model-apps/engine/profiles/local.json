@@ -35,7 +35,8 @@
     "solution.addPage": "on",
     "dataverse.request": "on",
     "solution.settings": "on",
-    "dataverseOperation.list": "on"
+    "dataverseOperation.list": "on",
+    "connectionReference.create": "on"
   },
   "features": {
     "schemaVersion": "on",
