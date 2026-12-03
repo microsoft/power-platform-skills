@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-575 stamped files; 488 older files carry no stamp yet.
+572 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -21,8 +21,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 50 | 10 | 4 | 1 | 7 | 72 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
-| gates | 18 | 2 | 1 | 3 | 9 | 33 |
-| genpage | 11 | 3 | 0 | 5 | 0 | 19 |
+| gates | 19 | 3 | 1 | 4 | 9 | 36 |
+| genpage | 9 | 3 | 0 | 1 | 0 | 13 |
 | hosts | 53 | 2 | 6 | 3 | 12 | 76 |
 | support | 21 | 4 | 2 | 0 | 3 | 30 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
@@ -472,6 +472,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/gate-create-run.test.js`
     - `engine/tests/gate-dispatch.test.js`
     - `engine/tests/gate-run.test.js`
+    - `engine/tests/publication-barrier.test.js`
     - `engine/tests/publication-pin-screen.test.js`
     - `engine/tests/scope-lineage.test.js`
     - `scripts/tests/gate-managed-create.test.js`
@@ -481,11 +482,13 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/workflow-keyed-facet.test.js`
     - `scripts/tests/workflow-refused-effect-compat.test.js`
   - golden
+    - `scripts/tests/publication-barrier-matrix.test.js`
     - `scripts/tests/withhold-all-batch-golden.test.js`
   - pin
     - `engine/tests/hand-off-order.test.js`
     - `scripts/tests/ambient-scope-pins.test.js`
     - `scripts/tests/hand-off-order-managed-create.test.js`
+    - `scripts/tests/publication-barrier-capture.test.js`
 - root
   - behaviour
     - `engine/tests/combined-seven.test.js`
@@ -505,9 +508,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - unit
   - behaviour
     - `engine/tests/page-typed-push.test.js`
-    - `scripts/tests/app-component-scope-bare-v8.test.js`
     - `scripts/tests/compiler-identity.test.js`
-    - `scripts/tests/genpage-backend-bare-v8.test.js`
     - `scripts/tests/page-name-taken.test.js`
     - `scripts/tests/page-views-port.test.js`
     - `scripts/tests/pages-hosted-bundle.test.js`
@@ -521,11 +522,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/command-state-run-refusals.test.js`
     - `scripts/tests/genpage-compiler-refresh-upload.test.js`
     - `scripts/tests/genpage-upload-name-taken.test.js`
-  - pin
-    - `scripts/tests/app-component-scope-body-golden.test.js`
-    - `scripts/tests/genpage-backend-body-golden.test.js`
-    - `scripts/tests/genpage-backend-captures.test.js`
-    - `scripts/tests/genpage-backend-hand-ins.test.js`
 - recorded
   - golden
     - `scripts/tests/lookup-metadata-golden.test.js`

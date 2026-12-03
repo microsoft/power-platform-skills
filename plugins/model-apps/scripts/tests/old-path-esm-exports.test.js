@@ -66,6 +66,8 @@ const RELEASED = {
     'isStoreEnvironment', 'managedManifestView', 'openManagedBindings', 'openManagedContext', 'parseEnvelope', 'publicationRemedy', 'publicationRiskApproval', 'readManagedManifest',
     'readOnlyCapture', 'resumableCreate', 'rootCreateAcknowledged', 'storeFileName'],
   'scripts/lib/record-lease.js': ['LEASE_ATTEMPTS', 'LEASE_WAIT_MS', 'withRecordLease'],
+  'scripts/lib/publication-barrier.js': ['createPublicationBarrier', 'createWithholdAllBarrier', 'describeWithheld', 'describeWithheldApp'],
+  'scripts/lib/publication-permits.js': ['permitFacets', 'permitFor', 'permitRecord'],
 };
 
 // The order of an old path's exports where it was pinned (`Object.keys` of the released module): a caller that walks them finds
@@ -75,6 +77,8 @@ const ORDER = {
   'scripts/lib/app-theme-reads.js': ['guardAppThemeReads', 'markThemeReadGuarded', 'isThemeReadGuarded', 'assertThemeReadGuard', 'withThemeReadScope', 'themeReadFacets',
     'themeReadView', 'ambientThemeReads', 'ambientThemeRunFor', 'themeRunsOver', 'THEME_BASES', 'isReadIncomplete', 'assertThemeIdentityConstraint',
     'readThemeSettingIdentity', 'READ_INCOMPLETE', 'IDENTITY_UNPROVEN', 'MAX_PAGES', 'THEME_SETTING', 'HEADER_SETTING', 'KEY_ATTRIBUTES'],
+  'scripts/lib/publication-barrier.js': ['createPublicationBarrier', 'createWithholdAllBarrier', 'describeWithheld', 'describeWithheldApp'],
+  'scripts/lib/publication-permits.js': ['permitRecord', 'permitFor', 'permitFacets'],
 };
 for (const [file, names] of Object.entries(ORDER)) {
   test(`the exports of ${file} are in the order they were before the move`, () => {
@@ -156,6 +160,11 @@ const SHAPES = {
     resumableCreate: '3/new/resumableCreate', rootCreateAcknowledged: '1/new/rootCreateAcknowledged', storeFileName: '3/new/storeFileName',
   },
   'scripts/lib/record-lease.js': { LEASE_ATTEMPTS: 'number', LEASE_WAIT_MS: 'number', withRecordLease: '3/new/withRecordLease' },
+  'scripts/lib/publication-barrier.js': {
+    createPublicationBarrier: '0/call/createPublicationBarrier', createWithholdAllBarrier: '1/call/createWithholdAllBarrier',
+    describeWithheld: '1/new/describeWithheld', describeWithheldApp: '1/new/describeWithheldApp',
+  },
+  'scripts/lib/publication-permits.js': { permitFacets: '2/new/permitFacets', permitFor: '4/new/permitFor', permitRecord: '1/new/permitRecord' },
 };
 
 // The functions of an old path that were native async functions before the move: a caller that tells one by its constructor (or that
@@ -171,6 +180,8 @@ const ASYNC = {
   'scripts/lib/app-theme-reads.js': ['assertThemeIdentityConstraint', 'readThemeSettingIdentity'],
   'scripts/lib/managed-bindings.js': [],
   'scripts/lib/record-lease.js': [],
+  'scripts/lib/publication-barrier.js': [],
+  'scripts/lib/publication-permits.js': [],
 };
 for (const [file, names] of Object.entries(ASYNC)) {
   test(`the async functions of ${file} are still native async functions`, () => {
