@@ -462,6 +462,13 @@ function cases() {
       app: { uniqueName: mark('app'), appId: mark('app id') }, optimisticConcurrency: true,
       tables: [{ entity: 'contoso_note', metadataId: mark('table id'), inApp: true }], count: 0, candidates: 0, commands: [],
     }),
+    // dataverseOperation.list reads nothing from the environment or the maker's files — every value it answers is the reviewed
+    // catalogue's own — so it declares no diagnostic field. A fixture of its answer's shape with a field it does not declare, planted,
+    // shows the safe projector keeps to the schema.
+    projectedCase('dataverseOperation.list', [], {
+      ok: true, catalogueVersion: 1, verification: { mode: 'catalog', environment: 'not-checked', runtime: 'not-checked', privileges: 'not-checked' },
+      operations: [], undeclared: mark('undeclared'),
+    }),
   ];
   return { list, captured };
 }

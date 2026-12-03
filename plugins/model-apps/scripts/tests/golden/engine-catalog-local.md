@@ -35,6 +35,7 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `solution.addPage` | Add an app, its generative pages and their connection references to an unmanaged solution. | yes | `environment` |
 | `dataverse.request` | Send one Dataverse Web API request to a path under the Web API root, and answer its status and data. | yes | `environment` |
 | `solution.settings` | Write a solution package's deployment-settings template, or import a package with a settings file applied. | yes | `environment`; `files` |
+| `dataverseOperation.list` | List the built-in Dataverse operations (WhoAmI, RetrieveVersion) a generative page may bind, from the reviewed catalogue. | no | — |
 
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
 
@@ -357,6 +358,13 @@ Write a solution package's deployment-settings template, or import a package wit
 | `outPath` | string | no | template: the file the settings template is written to |
 | `force` | boolean | no | template: replace a file already at outPath |
 | `settingsPath` | string | no | import: the deployment-settings file to apply |
+
+## `dataverseOperation.list`
+
+List the built-in Dataverse operations (WhoAmI, RetrieveVersion) a generative page may bind, from the reviewed catalogue.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
 
 ## App Spec features allowed
 

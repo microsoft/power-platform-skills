@@ -339,6 +339,11 @@ BRANCHES.push(
   settingsBranch('import-resent', (r) => r.importAttempts === 2 && r.importRefusals.length === 1),
   settingsBranch('import-pac', (r) => r.source === 'pac' && r.fallback.code === 'SOLUTION_STAGING_UNREADABLE'),
 );
+// dataverseOperation.list answers the reviewed catalogue's listing (engine/features/pages/dataverse-operation-offer.js): it takes no port
+// and no input. A catalogue that is not the reviewed pair fails the run, so only the answering branch is here.
+BRANCHES.push(
+  { op: 'dataverseOperation.list', label: 'the reviewed pair', input: {}, ports: () => ({}), shows: (r) => r.ok === true && r.operations.length === 2 },
+);
 
 async function rawAnswers(branch) {
   const op = OPERATIONS.find((o) => o.id === branch.op);

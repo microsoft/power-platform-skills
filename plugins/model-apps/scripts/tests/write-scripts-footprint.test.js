@@ -1,0 +1,107 @@
+'use strict'; // @test area=cli layer=entry kind=guard
+// What the engine route costs the folded write scripts in memory, each measured against a reference taken in the same test on the same
+// Node: a process that loads only what the run itself needs — the entry, its Node ports, the operation's rules (and, for a script that
+// talks to Dataverse, the maker SDK) — without the engine. The entry is run for real and measured at its first effect (its first
+// request, or its first write to stdout for a script that sends none), after a full collection. The difference is what constructing
+// the engine and its registry added.
+//
+// Why: a budget relative to the reference holds on every Node version without pinning one version's absolute numbers; it fails when a
+// change makes the engine load what a run that reads no app spec does not need (another operation's implementation, the spec modules,
+// a host port the operation never takes). The engine's fixed core (about 2 MiB at the smallest heap limits) is inside the budget;
+// nothing that grows with the input is.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
+
+const PLUGIN = path.resolve(__dirname, '..', '..');
+const MiB = 1024 * 1024;
+
+// What the engine may add over the reference: its core (errors, policy, profiles, snapshot, envelope, services, bindings), the request
+// rules, the registry with every operation's descriptor (data only), and the operation's own file — the same budget as
+// solution-settings-footprint.test.js.
+const MAX_EXTRA_MODULES = 100;
+const MAX_EXTRA_HEAP = 4 * MiB;
+
+// Writes, once, the plugin modules in the require cache and the heap in use after a full collection: for a run, at its first request
+// (node:https request, which every Dataverse call goes through) or its first write to stdout, whichever comes first; for the reference,
+// right after loading.
+const SNAPSHOT = `
+const fs = require('node:fs');
+const path = require('node:path');
+const PLUGIN = process.env.FOOTPRINT_PLUGIN;
+let done = false;
+const snap = () => {
+  if (done) return;
+  done = true;
+  global.gc(); global.gc();
+  const mods = Object.keys(require.cache).filter((f) => f.startsWith(PLUGIN + path.sep));
+  fs.writeFileSync(process.env.FOOTPRINT_OUT, JSON.stringify({ heap: process.memoryUsage().heapUsed, mods: mods.length }));
+};
+if (process.env.FOOTPRINT_REFERENCE) {
+  for (const m of JSON.parse(process.env.FOOTPRINT_REFERENCE)) require(path.join(PLUGIN, m));
+  snap();
+} else {
+  const https = require('node:https');
+  const request = https.request;
+  https.request = function (...args) { snap(); return request.apply(this, args); };
+  const write = process.stdout.write;
+  process.stdout.write = function (...args) { snap(); return write.apply(this, args); };
+}
+`;
+
+function measure(dir, { reference, script, args = [], env = {}, preloads = [] }, which) {
+  const out = path.join(dir, `footprint-${which}.json`);
+  const snapshot = path.join(dir, 'snapshot.js');
+  fs.writeFileSync(snapshot, SNAPSHOT);
+  const argv = ['--expose-gc', ...preloads.flatMap((p) => ['--require', p]), '--require', snapshot];
+  if (which === 'reference') argv.push('-e', '');
+  else argv.push(path.join(PLUGIN, script), ...args);
+  const r = spawnSync(process.execPath, argv, {
+    cwd: dir,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      NODE_OPTIONS: '',
+      POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1',
+      ...env,
+      FOOTPRINT_PLUGIN: PLUGIN,
+      FOOTPRINT_OUT: out,
+      FOOTPRINT_REFERENCE: which === 'reference' ? JSON.stringify(reference) : '',
+    },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  return JSON.parse(fs.readFileSync(out, 'utf8'));
+}
+
+function withinBudget(name, run, t) {
+  const dir = makeTempDir('write-footprint-');
+  try {
+    const reference = measure(dir, run, 'reference');
+    const ran = measure(dir, run, 'run');
+    const extraModules = ran.mods - reference.mods;
+    const extraHeap = ran.heap - reference.heap;
+    const said = `reference ${reference.mods} modules / ${(reference.heap / MiB).toFixed(2)} MiB, run ${ran.mods} / ${(ran.heap / MiB).toFixed(2)} MiB`;
+    assert.ok(extraModules <= MAX_EXTRA_MODULES, `${name}: the engine route loads ${extraModules} modules more than the run needs (${said}); `
+      + 'an operation that reads no app spec must not load the spec modules, other operations\' implementations or host ports it never takes');
+    assert.ok(extraHeap <= MAX_EXTRA_HEAP, `${name}: the engine route keeps ${(extraHeap / MiB).toFixed(2)} MiB more than the run needs (${said})`);
+    t.diagnostic(said);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('the engine route of list-dataverse-operations.js loads little more than the listing itself needs', (t) => {
+  withinBudget('list-dataverse-operations.js', {
+    script: 'scripts/list-dataverse-operations.js',
+    env: { GENPAGE_ENABLE_DATAVERSE_OPERATIONS: '1' },
+    reference: [
+      'scripts/list-dataverse-operations.js',
+      'engine/features/pages/dataverse-operation-offer.js',
+      'engine/contract/dataverse-operations.js',
+    ],
+  }, t);
+});

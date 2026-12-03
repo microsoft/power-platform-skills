@@ -34,7 +34,8 @@
     "promotion.plan": "on",
     "solution.addPage": "on",
     "dataverse.request": "on",
-    "solution.settings": "on"
+    "solution.settings": "on",
+    "dataverseOperation.list": "on"
   },
   "features": {
     "schemaVersion": "on",

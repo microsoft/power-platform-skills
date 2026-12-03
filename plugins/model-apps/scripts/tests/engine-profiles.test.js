@@ -412,7 +412,7 @@ test('describe() lists only what the capabilities supplied allow', () => {
   assert.deepStrictEqual(description.capabilities, []);
   // app.read and app.teardown.plan are native: the capabilities they need come with each call (engine/native-views.js), so
   // construction cannot narrow them.
-  assert.deepStrictEqual(description.operations.map((o) => o.id), ['spec.validate', 'spec.lint', 'spec.render', 'app.read', 'app.teardown.plan']);
+  assert.deepStrictEqual(description.operations.map((o) => o.id), ['spec.validate', 'spec.lint', 'spec.render', 'app.read', 'app.teardown.plan', 'dataverseOperation.list']);
   // spec.lint can read page sources only with files; spec.render reads app roles only with environment. Without them, not offered.
   for (const op of description.operations) assert.deepStrictEqual(op.conditionalCapabilities, []);
 });
@@ -427,7 +427,7 @@ test('the Node host reads its options object as given: inherited policy is honou
     const description = createNodeEngine(options).describe();
     assert.strictEqual(description.profile.name, 'local');
     assert.deepStrictEqual(description.capabilities, []);
-    assert.deepStrictEqual(description.operations.map((o) => o.id), ['spec.validate', 'spec.lint', 'spec.render', 'app.read', 'app.teardown.plan']);
+    assert.deepStrictEqual(description.operations.map((o) => o.id), ['spec.validate', 'spec.lint', 'spec.render', 'app.read', 'app.teardown.plan', 'dataverseOperation.list']);
   }
   for (const options of [restricted({}, 'hosting'), restricted({ defaults: true, tokens: {} }, 'maker')]) {
     assert.throws(() => createNodeEngine(options), (err) => err instanceof TypeError && /'local' profile only/.test(err.message));

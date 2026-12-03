@@ -1006,6 +1006,20 @@
           }
         }
       }
+    },
+    {
+      "id": "dataverseOperation.list",
+      "summary": "List the built-in Dataverse operations (WhoAmI, RetrieveVersion) a generative page may bind, from the reviewed catalogue.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      }
     }
   ],
   "features": [
