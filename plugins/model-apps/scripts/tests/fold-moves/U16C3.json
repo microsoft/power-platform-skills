@@ -5,6 +5,11 @@
       "engine/features/pages/worker-output.js",
       "scripts/genpage-worker-output.js",
       "scripts/host/worker-output-node.js"
+    ],
+    "scripts/write-page-plan.js": [
+      "engine/features/pages/page-plan-write.js",
+      "scripts/host/page-plan-write-node.js",
+      "scripts/write-page-plan.js"
     ]
   }
 }
