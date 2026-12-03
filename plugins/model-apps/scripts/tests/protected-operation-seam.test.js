@@ -631,11 +631,13 @@ test('only the protected configuration step and the root\'s create drivers name 
     }
   };
   for (const dir of ['scripts', 'engine', 'hooks']) if (fs.existsSync(path.join(root, dir))) walk(path.join(root, dir));
+  // The seam's rules (where the accessor and the sealer are defined) and its Node binding at the path the plugin always loaded.
   const seam = 'scripts/lib/configuration-protected-sets.js';
-  const allowed = new Set([seam, 'scripts/lib/configuration-protected.js', 'scripts/host/build-create-drivers.js']);
+  const rules = 'engine/features/configuration/configuration-protected-sets.js';
+  const allowed = new Set([seam, rules, 'scripts/lib/configuration-protected.js', 'scripts/host/build-create-drivers.js']);
   assert.deepEqual(found.protectedLeasePort.filter((f) => !allowed.has(f)), [], found.protectedLeasePort.join(','));
-  assert.deepEqual(found.sealLeasePorts.sort(), ['scripts/lib/configuration-protected-sets.js', 'scripts/lib/configuration-protected.js']);
-  assert.deepEqual(found.leaseBindingsOf.sort(), ['scripts/lib/configuration-protected-sets.js', 'scripts/lib/configuration-protected.js']);
+  assert.deepEqual(found.sealLeasePorts.sort(), [rules, seam, 'scripts/lib/configuration-protected.js'].sort());
+  assert.deepEqual(found.leaseBindingsOf.sort(), [rules, seam, 'scripts/lib/configuration-protected.js'].sort());
   assert.deepEqual(found.selectLeasePort.sort(), [drivers, 'scripts/host/build-protected-hookup.js'], 'the lending function: its definer and the hookup cell only');
   assert.deepEqual(found.managedSetOf.sort(), [drivers, 'scripts/host/build-root-leases.js'], 'the managed set reader: its definer and the root\'s leases only');
   assert.deepEqual(whole, [], 'a requirer that keeps the whole create drivers module could reach the lending function unnamed');
@@ -688,7 +690,11 @@ test('only the protected configuration step requires the seam\'s and the checked
   for (const dir of ['scripts', 'engine', 'hooks']) if (fs.existsSync(path.join(root, dir))) walk(path.join(root, dir));
   const sealer = 'scripts/lib/managed-create-context.js';
   const seam = 'scripts/lib/configuration-protected-sets.js';
+  // The seam's rules name the checked run in their prose only: they require nothing of it, and are handed the answer check.
+  const rules = 'engine/features/configuration/configuration-protected-sets.js';
   const home = 'scripts/lib/managed-checked-run.js';
+  assert.doesNotMatch(fs.readFileSync(path.join(root, rules), 'utf8'), /require\([^)]*managed-checked-run/);
+  allowed.add(rules);
   assert.deepEqual(found.filter((f) => f !== seam && !allowed.has(f)), [], found.join(','));
   assert.ok(found.includes('scripts/lib/configuration-protected.js'));
   assert.deepEqual(runModule.filter((f) => f !== home && f !== sealer && f !== seam && !allowed.has(f)), [], runModule.join(','));
