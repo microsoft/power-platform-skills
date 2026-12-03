@@ -330,9 +330,10 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // lib/creates-*.js but the plain pass-through, which today's route wires.
 // Listed by their library paths and followed through the fold's recorded moves (helpers/fold-switch.js), so a module that moves into
 // engine/ stays in the list under its new path and the relaxed check below never runs on an empty list.
-const STABLE_IDENTITY_AT_FOLD = ['creates-capabilities.js', 'creates-catalog.js', 'creates-identity.js', 'creates-local.js', 'creates-port.js', 'creates-stable-build.js'].map((n) => `scripts/lib/${n}`);
+const STABLE_IDENTITY_AT_FOLD = ['creates-capabilities.js', 'creates-catalog.js', 'creates-identity.js', 'creates-local.js', 'creates-port.js', 'creates-port-rules.js', 'creates-stable-build.js'].map((n) => `scripts/lib/${n}`);
 // A moved module whose library path stays as a binding (it re-exports the engine module) is listed under both paths: loading
-// either loads the stable-identity module.
+// either loads the stable-identity module. creates-port.js was cut into its rules (creates-port-rules.js, then engine/managed/) and
+// the binding that makes their ports: both are stable-identity modules.
 const stableIdentity = (moves = fold.readMoves()) => STABLE_IDENTITY_AT_FOLD.flatMap((f) => (moves.has(f) && fs.existsSync(path.join(PLUGIN, f)) ? [moves.get(f), f] : [moves.get(f) || f]));
 // A creates module added after the fold began — to the library or to the engine, where the fold moves them — joins the list by hand:
 // this fails until it does. Every creates-*.js but the plain pass-through (its engine half and its Node binding) is a stable-identity one.
