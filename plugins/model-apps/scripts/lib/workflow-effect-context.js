@@ -6,8 +6,8 @@
 //   POST /api/data/v9.2/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.UpdateProcessWithWfomJson
 // whatever the rule, and the row it changes is `body.Entity.workflowid`. So the write is identified by the effect it
 // carries out, not by a URL: lib/managed-feature-contract.js `withWorkflowEffect` persists one effect record
-// (lib/managed-bindings.js `workflowEffects`) as definitely-unsent and runs the write inside an ambient (scripts/host/ambient-context.js)
-// context that holds that record. The client (lib/sdk-http-client.js, `deps.workflowEffectGate`) asks the gate this
+// (lib/managed-bindings.js `workflowEffects`) as definitely-unsent and runs the write through a view whose requests carry a
+// context that holds that record (`workflowEffectFacets`). The client (lib/sdk-http-client.js, `deps.workflowEffectGate`) asks the gate this
 // module builds before every request:
 //   - a read (GET, HEAD) always passes with its ordinary retry and spends nothing, even for a row whose earlier
 //     write is uncertain: the fresh proof that settles an uncertain write needs those reads;
@@ -23,16 +23,14 @@
 // The rules live in engine/context/workflow-effect-gate.js, where the context is passed explicitly (a request's scope
 // carries it as its `workflowEffect` facet), and which context a request is judged in lives in
 // engine/managed/workflow-effect-context.js, over what it is handed. This module is the Node host's binding: it supplies
-// Node's hashing, tokens, byte decoding and URL parsing, and constructs and calls the ambient context itself — so the store
-// is still made and read by this file, at the moment of each request — for callers that still open one with
-// `runWithWorkflowEffect` (scripts/host/ambient-context.js, the compatibility path, until they send through a view built with
-// `workflowEffectFacets(effect)`). Precedence is strict (engine/context/run-scope-gates.js): a request that carries a scope is judged
-// by that scope's context alone (none, when the scope names none: then as a write outside every context), and the ambient
-// context is read only for a request that carries no scope, exactly as before.
+// Node's hashing, tokens, byte decoding and URL parsing. It hands NO ambient context (run-scope-gates.js NO_AMBIENT_SLOT): a
+// request is judged by the context its own scope carries, and one that carries none as a write outside every context — what
+// the local route, which never opened one, always got. `runWithWorkflowEffect` keeps its export and refuses RUN_SCOPE_MISSING
+// before `fn` runs, as on a host without async context; a run sends through a view built with `workflowEffectFacets(effect)`.
 
 const crypto = require('node:crypto');
 const engine = require('../../engine/context/workflow-effect-gate.js');
-const { ambient } = require('../host/ambient-context.js');
+const { NO_AMBIENT_SLOT } = require('../../engine/context/run-scope-gates.js');
 const { createWorkflowEffectContext, workflowEffectFacets, withWorkflowEffectView } = require('../../engine/managed/workflow-effect-context.js');
 
 const { MISMATCH, WORKFLOW_STATES, headerValue } = engine;
@@ -48,12 +46,7 @@ const kit = engine.createWorkflowEffectKit({
   },
 });
 
-const als = new ambient.Store();
-
-const context = createWorkflowEffectContext({
-  kit,
-  ambient: { read: () => als.getStore(), run: (value, fn) => als.run(value, fn) },
-});
+const context = createWorkflowEffectContext({ kit, ambient: NO_AMBIENT_SLOT });
 
 // Every export is a local name written out below, so an ES-module importer finds all fifteen (old-path-esm-exports.test.js): Node
 // reads the names from this source, and a member expression in the list would hide it and every name after it.

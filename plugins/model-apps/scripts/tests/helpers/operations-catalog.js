@@ -43,7 +43,7 @@ const HEADER = (what) => [
 // operation that arrives on) fails to load until this list says so. request-policy.test.js pins the 'off' half.
 const HOSTING_NOT_OFF = Object.freeze({
   'spec.validate': 'on', 'spec.lint': 'on', 'spec.render': 'on', 'app.plan': 'on', 'app.plan.changedOnly': 'later',
-  'app.build': 'on', 'app.verify': 'on', 'data.plan': 'on', 'data.add': 'on',
+  'app.build': 'on', 'app.verify': 'on',
   // On for a host that binds the environment port (absent, each is a CAPABILITY_UNAVAILABLE refusal naming it before any I/O); the
   // bare-V8 proof is engine/tests/write-ops-bare-v8.test.js.
   'solution.provision': 'on', 'app.list': 'on',
@@ -63,8 +63,11 @@ const HOSTING_NOT_OFF = Object.freeze({
   'table.list': 'on',
   'solution.inspect': 'on',
   'promotion.plan': 'on',
-  // dataverse.request is off until an independent probe of its guards passes (engine/tests/dataverse-request-guards.test.js holds
-  // them, on Node and in a bare V8 realm, under a hosting profile with it on).
+  // The general Web API request: on for a host that supplies the environment port (its bound origin and its one-attempt Web API
+  // transport) and the url service; absent, a CAPABILITY_UNAVAILABLE or SERVICE_UNAVAILABLE refusal naming it before any I/O. Its
+  // guards (target, method, body, redaction) are held on Node and in a bare V8 realm under a hosting profile with it on
+  // (engine/tests/dataverse-request-guards.test.js); engine/tests/request-policy.test.js pins the cell and the refusals.
+  'dataverse.request': 'on',
 });
 // An id and a module name are written into generated JavaScript (a quoted string and a require path), so both are held to a plain
 // shape: an id of dotted lower-case words, a module a file name directly in engine/operations (no folder, no '..', no quote).

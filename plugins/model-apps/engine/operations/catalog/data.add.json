@@ -1,21 +1,19 @@
 {
   "id": "data.add",
   "order": 110,
-  "module": null,
-  "policyOnly": true,
+  "module": "data-add.js",
+  "policyOnly": false,
   "variants": [],
   "local": {
     "data.add": "on"
   },
   "hosting": {
-    "data.add": "on"
+    "data.add": "off"
   },
   "reasons": {
-    "local": {
-      "data.add": "policy only: the command line's build runs it (--stage data), not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
-    },
+    "local": {},
     "hosting": {
-      "data.add": "policy only: the engine registers no data-stage operation, so this cell decides a sample-data apply for a host's own writer, and a call to the engine is refused OPERATION_NOT_CALLABLE. A host enables it only once it supplies what docs/architecture/hosted-operations.md lists"
+      "data.add": "the sample-data insert writes rows in the environment through the host's own connection, data model and rows (environment.withSampleRun, environment.sampleRows), which no hosted host supplies yet, and the inserts have not been verified against a live environment through a hosted transport. A host enables it only once it supplies what docs/architecture/hosted-operations.md lists"
     }
   }
 }

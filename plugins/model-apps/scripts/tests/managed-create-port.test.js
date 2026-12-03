@@ -71,8 +71,17 @@ function world() {
     },
   };
   const stable = createStableCreates({ spec: {}, sdk, store: STORE, barrier, basePort });
-  const creates = { run: stable.port.run, materialised: (args) => (calls.push(`creates.materialised ${args.kind}`), stable.port.materialised(args)) };
-  return { trace, calls, drafts, sdk, stable, creates, pushed };
+  // Each create runs scoped (port.runScoped), as the build hands the reconcilers its port: its own `materialised` is handed to that
+  // create's work, never found in an ambient store, so the managed port below pins through the one its row's create was handed
+  // (`scopes`, by the row id).
+  const scopes = new Map();
+  const creates = {
+    run: (request, execute) => stable.port.runScoped(request, (ids, create) => {
+      scopes.set(String(ids.id).toLowerCase(), create);
+      return execute(ids, Object.freeze({ ...create, materialised: (args) => (calls.push(`creates.materialised ${args.kind}`), create.materialised(args)) }));
+    }),
+  };
+  return { trace, calls, drafts, sdk, stable, creates, scopes, pushed };
 }
 
 // A managed create port: its `run(key, work)` hands the work a child with exactly `materialised` and `pushArtifact` (reading any
@@ -81,7 +90,7 @@ function world() {
 function portOver(w, { pushName, ended = false } = {}) {
   const port = { runs: [], childCalls: [] };
   const own = {
-    materialised: (args) => (port.childCalls.push(`materialised ${args.kind} ${args.id} ${args.artifact.name}`), w.stable.port.materialised(args)),
+    materialised: (args) => (port.childCalls.push(`materialised ${args.kind} ${args.id} ${args.artifact.name}`), (w.scopes.get(String(args.id).toLowerCase()) || w.stable.port).materialised(args)),
     pushArtifact: (kind, id) => (port.childCalls.push(`pushArtifact ${kind} ${id}`), w.pushed(kind, id, pushName || w.drafts.get(id).artifact.name)),
   };
   const child = new Proxy(own, {

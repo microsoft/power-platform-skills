@@ -9,7 +9,7 @@ const {
   validateAppTheme, canonicalTheme, planAppTheme, applyAppTheme, captureAppTheme, appThemeDownloadOutcome, appThemeIncomplete, isComplete, KEY,
   createAppThemeRun, downloadAppTheme,
 } = require('../../engine/features/app/app-theme.js');
-const { guardAppThemeReads, markThemeReadGuarded, ambientThemeReads, withThemeReadScope } = require('../lib/app-theme-reads.js');
+const { guardAppThemeReads, markThemeReadGuarded, ambientThemeReads, themeReadView } = require('../lib/app-theme-reads.js');
 const { RETRY } = require('../lib/retry-policy.js');
 const { openDownloadThemeReads } = require('./helpers/download-theme-reads.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
@@ -222,7 +222,7 @@ test('download: a read left in flight when the SDK answered is waited for, and i
     return downloadAppTheme({ sdk, appId: APP, themeRun: createAppThemeRun(reads) });
   };
   assert.deepEqual(await capture(ambientThemeReads), { status: 'refused', code: 'APP_THEME_READ_INCOMPLETE' });
-  const noJoin = { guarded: ambientThemeReads.guarded, open: (sdk, descriptor, work) => withThemeReadScope(sdk, descriptor, (scope) => work(Object.assign(Object.create(scope), { join: async () => {}, seal: async () => ({ incomplete: scope.incomplete }) }), sdk)) };
+  const noJoin = { guarded: ambientThemeReads.guarded, open: (sdk, descriptor, work) => { const { sdk: view, scope } = themeReadView(sdk, descriptor); return work(Object.assign(Object.create(scope), { join: async () => {}, seal: async () => ({ incomplete: scope.incomplete }) }), view); } };
   assert.deepEqual(await capture(noJoin), { status: 'captured', theme: null, pendingPublish: true });
 });
 

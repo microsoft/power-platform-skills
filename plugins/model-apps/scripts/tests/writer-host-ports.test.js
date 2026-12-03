@@ -12,6 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { takeWriterPorts } = require('../../engine/ports/writer.js');
+const { takeStoreMembers } = require('../../engine/ports/managed-bindings-store.js');
 const { PAGE_VIEWS_CASES } = require('./helpers/page-views-contract.js');
 const { SCRATCH_CASES } = require('./helpers/transport-ports-contract.js');
 const { registerMakerSdkConformance } = require('../../engine/tests/port-conformance/maker-sdk.js');
@@ -21,6 +22,8 @@ const { registerRefusedViewCreatesConformance, recordOf: refusalOf } = require('
 const { registerWriterFilesConformance } = require('../../engine/tests/port-conformance/writer-files.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { nodeWriterPorts } = require('../lib/sdk-build.js');
+// A write masks only the tokens this process obtained (lib/output-redaction.js redactFileData), so the conformance names one.
+const { noteToken } = require('../lib/output-redaction.js');
 
 const fakeSdk = () => Object.freeze({ createMakerSdk: () => ({}), createNodeWorkspaceStorage: () => ({}), SdkError: class SdkError extends Error {} });
 let missingAt = 0;
@@ -97,19 +100,46 @@ registerManagedBindingsConformance('node writer ports', async () => {
   const root = makeTempDir('writer-bindings');
   const { storeFileName } = require('../lib/managed-bindings.js');
   const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+  const fileOf = (s) => path.join(s.workspaceDir, storeFileName(environmentFingerprint(s.environment), s.appUniqueName, s.solutionUniqueName));
   let n = 0;
   return {
     port: nodeWriterPorts().stores.managedBindings,
     workspace: () => { const ws = path.join(root, `ws${++n}`); fs.mkdirSync(ws); return ws; },
     missing: () => neverMade(root),
-    plantUnreadable: (s) => fs.writeFileSync(path.join(s.workspaceDir, storeFileName(environmentFingerprint(s.environment), s.appUniqueName, s.solutionUniqueName)), 'not a store'),
-    plant: (s, envelope) => fs.writeFileSync(path.join(s.workspaceDir, storeFileName(environmentFingerprint(s.environment), s.appUniqueName, s.solutionUniqueName)), `${JSON.stringify(envelope, null, 2)}\n`),
+    obtain: noteToken,
+    plantUnreadable: (s) => fs.writeFileSync(fileOf(s), 'not a store'),
+    plant: (s, envelope) => fs.writeFileSync(fileOf(s), `${JSON.stringify(envelope, null, 2)}\n`),
+    fileOf,
+    plantFile: (full, text) => fs.writeFileSync(full, text),
+    plantDir: (full) => fs.mkdirSync(full, { recursive: true }),
+    list: (dir) => fs.readdirSync(dir).sort(),
+    // The atomic write's rename (lib/rename-retry.js, fs looked up at the call) fails once, as a full disk or a held file makes it.
+    failNextWrite: () => {
+      const rename = fs.renameSync;
+      fs.renameSync = () => {
+        fs.renameSync = rename;
+        throw Object.assign(new Error('EIO: i/o error, rename'), { code: 'EIO', syscall: 'rename' });
+      };
+    },
   };
 });
 registerManagedBindingsConformance('memory writer ports', async () => {
-  const { ports, bindings } = createMemoryWriterPorts();
+  const { ports, state, bindings } = createMemoryWriterPorts();
+  const files = state.ports.files;
   let n = 0;
-  return { port: ports.stores.managedBindings, workspace: () => `/memory/ws${++n}`, missing: () => `/memory/never-made-${++n}`, plantUnreadable: bindings.plantUnreadable, plant: bindings.plant };
+  return {
+    port: ports.stores.managedBindings,
+    workspace: () => { const ws = `/memory/ws${++n}`; files.mkdirp(ws); return ws; },
+    missing: () => `/memory/never-made-${++n}`,
+    obtain: noteToken,
+    plantUnreadable: bindings.plantUnreadable,
+    plant: bindings.plant,
+    fileOf: bindings.fileOf,
+    plantFile: (full, text) => { files.mkdirp(path.posix.dirname(full)); files.writeAtomic(full, text); },
+    plantDir: (full) => files.mkdirp(full),
+    list: (dir) => files.readdir(dir).sort(),
+    failNextWrite: state.interruptNextWrite,
+  };
 });
 
 registerRefusedViewCreatesConformance('node writer ports', async () => {
@@ -131,13 +161,12 @@ registerRefusedViewCreatesConformance('memory writer ports', async () => {
   };
 });
 
-test('the Node pageViews and binding store of record are the library bindings\' own functions, in every composition', () => {
+test('the Node pageViews are the library binding\'s own functions, and the binding store of record\'s file store is the Node one, in every composition', () => {
   const views = require('../lib/typescript-views.js');
-  const bindings = require('../lib/managed-bindings.js');
+  const { managedBindingsStore } = require('../host/node/managed-bindings-store.js');
   for (const ports of [nodeWriterPorts(), nodeWriterPorts()]) {
     assert.equal(ports.pageViews.guessedPageViews, views.guessedPageViews);
-    assert.equal(ports.stores.managedBindings.open, bindings.openManagedContext);
-    assert.equal(ports.stores.managedBindings.discover, bindings.discoverManagedStore);
+    assert.equal(ports.stores.managedBindings, managedBindingsStore);
   }
 });
 
@@ -223,8 +252,10 @@ test('the memory host stores are the library bindings over memory: a held lease 
   const scope = { workspaceDir: '/memory/ws', environment: 'https://contoso.crm.dynamics.com', appUniqueName: 'contoso_app', solutionUniqueName: 'contososolution' };
   const [one, other] = [createMemoryWriterPorts(), createMemoryWriterPorts()];
   one.bindings.plantUnreadable(scope);
-  assert.throws(() => one.ports.stores.managedBindings.discover(scope), (e) => e.code === 'managed-binding-store-unreadable');
-  assert.deepEqual(other.ports.stores.managedBindings.discover(scope), { absent: true });
+  assert.throws(() => one.bindings.rules().discoverManagedStore(scope), (e) => e.code === 'managed-binding-store-unreadable');
+  assert.deepEqual(other.bindings.rules().discoverManagedStore(scope), { absent: true });
+  assert.notEqual(one.bindings.rules(), other.bindings.rules(), 'each composition makes its own rules');
+  assert.equal(one.bindings.rules(), one.bindings.rules(), 'once');
   assert.equal(one.bindings.fileOf(scope), other.bindings.fileOf(scope));
 });
 
@@ -233,7 +264,8 @@ test('both compositions hand every new member taken, and the Node set\'s members
     const taken = takeWriterPorts(name, ports);
     for (const member of [ports.pageViews, ports.makerSdk, ports.scratch, ports.stores.viewContinuations, ports.stores.managedBindings, ports.stores.refusedViewCreates]) assert.ok(Object.isFrozen(member), name);
     assert.equal(typeof taken.makerSdk.load, 'function');
-    assert.equal(typeof taken.stores.managedBindings.open, 'function');
+    // The binding store is taken whole where the build uses it (engine/ports/managed-bindings-store.js takeStoreMembers).
+    assert.equal(typeof takeStoreMembers(name, taken.stores.managedBindings).withLease, 'function');
     assert.equal(typeof taken.stores.refusedViewCreates.underLease, 'function');
   }
 });

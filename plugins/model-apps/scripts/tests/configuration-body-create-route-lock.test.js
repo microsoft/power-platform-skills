@@ -12,7 +12,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { withConfigurationWrite } = require('../lib/configuration-transport.js');
+const { writeThroughChild } = require('./helpers/configuration-write-view.js');
 const { watchViews } = require('./helpers/sdk-views.js');
 const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
 const { createConfigurationRuntime } = require('../lib/configuration-build.js');
@@ -104,7 +104,7 @@ async function optionReads(port, scoped) {
   let reads = 0;
   Object.defineProperty(opts, 'creates', { enumerable: true, get: () => { reads += 1; return port; } });
   const child = Object.freeze({ dataverse: h.sdk.dataverse.httpClient });
-  const scope = scoped ? { write: (fn) => withConfigurationWrite(() => fn(child)) } : undefined;
+  const scope = scoped ? { write: (fn) => writeThroughChild(child, fn) } : undefined;
   const runtime = createConfigurationRuntime({ spec, sdk: h.sdk, opts, appUniqueName: 'contoso_configured' }, scoped ? null : undefined, scope);
   await runtime.preflight();
   const result = await runtime.apply('data-model');

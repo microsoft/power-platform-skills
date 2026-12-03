@@ -12,7 +12,7 @@ const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { createStableCreatePort, readFromOrg } = require('./helpers/stable-create-port.js');
-const { configurationSendOnce, withConfigurationWrite, inConfigurationWrite } = require('../lib/configuration-transport.js');
+const { configurationSendOnce, withConfigurationWrite, withConfigurationWriteView, configurationWriteFacets, inConfigurationWrite } = require('../lib/configuration-transport.js');
 const { createConfigurationRuntime } = require('../lib/configuration-build.js');
 const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
 const C = require('../lib/configuration-artifacts.js');
@@ -942,41 +942,37 @@ test('build wiring: an unknown outcome is never retried by a whole-build retry',
   assert.deepEqual(step.halt.items, [{ kind: 'connectionReference', key: 'contoso_sp', code: 'create-outcome-unknown' }]);
 });
 
-test('send-once scope: inside a configuration write every mutating request, a $batch included, is sent once; a read and everything outside keep their retry', async () => {
+test('send-once scope: a request a configuration-write view carries, a $batch included, is sent once if it mutates; a read and everything outside keep their retry; the ambient enter refuses', async () => {
   assert.equal(configurationSendOnce('POST', '/$batch'), false);
-  await withConfigurationWrite(async () => {
-    for (const method of ['POST', 'patch', 'PUT', 'DELETE']) assert.equal(configurationSendOnce(method, '/anything'), true, method);
-    assert.equal(configurationSendOnce('GET', '/customapis'), false);
-    await withConfigurationWrite(async () => assert.equal(inConfigurationWrite(), true));
-    assert.equal(inConfigurationWrite(), true, 'a nested scope does not close the outer one');
-  });
-  await assert.rejects(withConfigurationWrite(async () => { throw new Error('boom'); }), /boom/);
-  assert.equal(inConfigurationWrite(), false, 'the scope closes when the work throws');
-  // Two writes side by side do not share a scope.
-  let release;
-  const gate = new Promise((resolve) => { release = resolve; });
-  const beside = (async () => { await gate; return inConfigurationWrite(); })();
-  await withConfigurationWrite(async () => { release(); await Promise.resolve(); });
-  assert.equal(await beside, false);
+  const { facets, end } = configurationWriteFacets();
+  for (const method of ['POST', 'patch', 'PUT', 'DELETE']) assert.equal(configurationSendOnce(method, '/anything', facets), true, method);
+  assert.equal(configurationSendOnce('GET', '/customapis', facets), false);
+  end();
+  // No scope follows an awaited call: the ambient enter refuses before its work runs, and nothing is ever inside one.
+  let ran = false;
+  assert.throws(() => withConfigurationWrite(async () => { ran = true; }), { code: 'RUN_SCOPE_MISSING' });
+  assert.equal(ran, false);
+  assert.equal(inConfigurationWrite(), false);
 
-  // Through the real client: a 503 to a PATCH is sent once inside the scope and retried outside it; a raw $batch
-  // inside the scope is sent once too.
+  // Through the real client: a 503 to a PATCH is sent once through the view and retried outside it; a raw $batch
+  // through the view is sent once too.
   let sends = 0;
   const request = async () => { sends += 1; return { statusCode: 503, headers: { 'content-type': 'application/json' }, body: '{"error":{"code":"0x80040216","message":"x"}}' }; };
   const client = createAzHttpClient('https://contoso.crm.dynamics.com', { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, sendOnce: configurationSendOnce });
-  const batch = () => client.postRaw('https://contoso.crm.dynamics.com/api/data/v9.2/$batch', '--b\r\n--b--', { headers: { 'Content-Type': 'multipart/mixed; boundary=b' } }).catch((e) => e);
-  await withConfigurationWrite(batch);
+  const batch = (c) => c.postRaw('https://contoso.crm.dynamics.com/api/data/v9.2/$batch', '--b\r\n--b--', { headers: { 'Content-Type': 'multipart/mixed; boundary=b' } }).catch((e) => e);
+  await withConfigurationWriteView((view) => batch(view(client)));
   assert.equal(sends, 1);
   sends = 0;
-  await withConfigurationWrite(() => client.get('https://contoso.crm.dynamics.com/api/data/v9.2/customapis').catch((e) => e));
-  assert.ok(sends > 1, 'a read inside the scope keeps its retry');
-  const patch = () => client.patch('https://contoso.crm.dynamics.com/api/data/v9.2/connectionreferences(00000000-0000-0000-0000-000000000001)', { description: 'x' }).catch((e) => e);
+  await withConfigurationWriteView((view) => view(client).get('https://contoso.crm.dynamics.com/api/data/v9.2/customapis').catch((e) => e));
+  assert.ok(sends > 1, 'a read through the view keeps its retry');
+  const patch = (c) => c.patch('https://contoso.crm.dynamics.com/api/data/v9.2/connectionreferences(00000000-0000-0000-0000-000000000001)', { description: 'x' }).catch((e) => e);
   sends = 0;
-  await withConfigurationWrite(patch);
+  await withConfigurationWriteView((view) => patch(view(client)));
   assert.equal(sends, 1);
   sends = 0;
-  await patch();
-  assert.ok(sends > 1, 'outside the scope nothing changes');
+  // The same client, sent bare while another write's view is live, is outside every scope.
+  await withConfigurationWriteView(() => patch(client));
+  assert.ok(sends > 1, 'outside the view nothing changes');
 });
 
 const pageUsing = (key, { references = [], apis = [] }) => ({ key, connectorBindings: references.map((logicalName) => ({ logicalName })), actionBindings: apis.map((name) => ({ name })) });

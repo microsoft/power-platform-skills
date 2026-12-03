@@ -13,7 +13,6 @@
     "scripts/lib/content-hash.js",
     "scripts/lib/contract-host.js",
     "scripts/lib/creates-passthrough.js",
-    "scripts/lib/managed-bindings.js",
     "scripts/lib/output-redaction.js",
     "scripts/lib/page-ownership-records.js",
     "scripts/lib/process-owner.js",
@@ -23,7 +22,6 @@
     "scripts/vendor/cds-maker-sdk.v2.core.cjs"
   ],
   "constants": [
-    "scripts/host/ambient-context.js",
     "scripts/host/engine-build-deps.js",
     "scripts/host/node/http-headers.js",
     "scripts/lib/retry-policy.js",

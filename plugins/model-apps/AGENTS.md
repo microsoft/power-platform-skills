@@ -3919,8 +3919,9 @@ The only place the engine reads the field is one gated `require` of `lib/creates
 `lib/sdk-build.js` (pinned by `creates-port.test.js`: a spec without it loads none of the stable modules
 and sends the same requests as before). For a declared view or chart, `contract/creates-catalog.js` derives
 the id (`contract/creates-identity.js`), `lib/creates-port.js` creates or finds the row at that id, and
-`lib/managed-bindings.js` records the binding in the workspace (`managed-bindings.<hash>.json`, opened
-by `openBuildBindingGroups` for an apply with an app, a solution and an https environment). Every other
+the managed binding store records the binding in the workspace (`managed-bindings.<hash>.json`: its rules
+`engine/managed/managed-bindings.js`, its file work the writer's `stores.managedBindings` port, on Node
+`host/node/managed-bindings-store.js`; opened by `openBuildBindingGroups` for an apply with an app, a solution and an https environment). Every other
 kind keeps its current ids (a declared dashboard already has its catalog id; its create receipt adds no
 `createIdentity` value and does not make an id into consent). A local copy at the id with an unsent edit, or a local create never
 acknowledged, is refused before any read-back, reapply or send (`create-completion-required`, via

@@ -20,10 +20,13 @@ test('a managed create, a lost answer and its rerun, a halt mid-way, two feature
   assert.deepStrictEqual(Object.keys(answers), Object.keys(GOLDEN.contract));
 });
 
-test('a dashboard create receipt opened around its push (the ambient route) records exactly as one over a view', async () => {
+// The receipt opened around a push with no view (the ambient route, recorded as receiptView when it answered as the view does)
+// is refused before the push runs: nothing is sent and the store is never asked, on Node as in the bare-V8 realm below.
+test('a dashboard create receipt opened around its push with no view is refused unsent, the store untouched', async () => {
   const M = require('../lib/managed-feature-contract.js');
   const ambient = await V.receiptRuns(M, (w, receipt, body) => w.observer.withDashboardCreateReceipt(receipt, () => w.transport({ method: 'POST', url: V.FORMS, headers: { 'content-type': 'application/json' }, body })));
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(ambient)), GOLDEN.contract.receiptView);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ambient)), { runs: [{ threw: 'RUN_SCOPE_MISSING' }, { threw: 'RUN_SCOPE_MISSING' }], sent: [], steps: [], store: [] });
+  assert.ok(GOLDEN.contract.receiptView, 'the view route keeps its record (checked with the contract above)');
 });
 
 // One change from the record, ruled: which bodies the dashboard receipt rules read as bytes is decided in the engine, the same on

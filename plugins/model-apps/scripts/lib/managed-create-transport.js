@@ -10,9 +10,10 @@
 // This module is that gate for the managed-binding row protocol (lib/managed-bindings.js `rowProtocol`):
 //   - createDeferredManagedCreateGate() is made with the client, before the store is open, and bound ONCE to the
 //     invocation's store later (as lib/deferred-workflow-gate.js is for workflow effects);
-//   - runWithManagedCreateSet(set, fn) runs `fn` (the SDK operation) inside the scope of the attempts the set prepared
-//     and marked sending; only inside such a scope does the gate do anything. Outside one it is inert (null), so every
-//     build without a protected set sends exactly what it always sent;
+//   - withManagedCreateSetView(set, fn) runs `fn(view)` (the SDK operation) inside the scope of the attempts the set prepared
+//     and marked sending, every request sent through `view(...)` carrying it; only on such a request does the gate do anything.
+//     Outside one it is inert (null), so every build without a protected set sends exactly what it always sent.
+//     runWithManagedCreateSet(set, fn), its ambient form, keeps its export and answers RUN_SCOPE_MISSING as `error`, `fn` not run;
 //   - composeWriteGates(...gates) lets this gate and the workflow effect gate share the client's one gate slot.
 // Inside a scope, every mutation must be one the driver's classifier names as a prepared row request or completion
 // effect of the set; the row protocol is sealed and marked dispatched under the store's lease BEFORE the request leaves
@@ -34,8 +35,7 @@
 // it as the typed local failure it is — never as a network error to retry, and never as a saved result.
 
 const crypto = require('node:crypto');
-const { ambient } = require('../host/ambient-context.js');
-const { Lifetime, gateFacet, missingScope, liveAfterMark, liveAtLeave } = require('../../engine/context/run-scope-gates.js');
+const { Lifetime, gateFacet, missingScope, liveAfterMark, liveAtLeave, NO_AMBIENT_SLOT } = require('../../engine/context/run-scope-gates.js');
 const { MISMATCH, CREATE_SET_FACET, openCreateSet, closeCreateSet, createSetFacets, createSetView } = require('./managed-create-set-scope.js');
 const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
 const { apiPath } = require('./workflow-effect-context.js');
@@ -43,15 +43,13 @@ const { MAX_BATCH_PARTS, ROLES: BATCH_ROLES, batchConfig, parseCustomApiChangese
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_@.]{0,127}$/;
-// The create set in force. runWithManagedCreateSet opens it around an SDK operation of the shared SDK, so it follows that
-// call's awaits (scripts/host/ambient-context.js, the compatibility path); a run's own view carries it as its facet
-// (managedCreateSetFacets). Strict precedence (engine/context/run-scope-gates.js): a scoped request is judged by its own set only
-// (none: inert, as outside every set); the ambient set decides only a request that carries no scope.
-const als = new ambient.Store();
-// The set a request is judged in. A scoped mutation that names no set while it runs inside an ambient one is refused unsent
-// (engine/context/run-scope-gates.js `missing`): judged as outside every set it would leave unscreened by the set its operation runs.
+// The create set in force is the one a request carries: a run's own view carries it as its facet (managedCreateSetFacets,
+// withManagedCreateSetView). Nothing holds a set beside the requests (run-scope-gates.js NO_AMBIENT_SLOT): a request that carries
+// no scope is judged outside every set, as it always was on the command line, and a scoped one by its own set only (none: inert).
+// `missing` (a scoped mutation that names no set inside an operation's set) cannot arise without a set held beside it; the
+// check stays so the gate reads the facet exactly as engine/context/run-scope-gates.js gateFacet answers it.
 const setOf = (carried, method) => {
-  const { value, missing } = gateFacet(carried, CREATE_SET_FACET, als.getStore());
+  const { value, missing } = gateFacet(carried, CREATE_SET_FACET, NO_AMBIENT_SLOT.read());
   const m = String(method || 'GET').toUpperCase();
   if (missing && !isRead(m)) throw missingScope(`a ${m}`, 'managed create set');
   return value;
@@ -544,7 +542,9 @@ async function runWithManagedCreateSet(set, fn) {
   let value;
   let error = null;
   try {
-    value = await als.run(scope, fn);
+    // Nothing to carry the set to `fn` but a view (withManagedCreateSetView): refused RUN_SCOPE_MISSING before `fn` runs, answered
+    // as `error` with the set opened and closed, as a host without async context answered.
+    value = await NO_AMBIENT_SLOT.run(scope, fn);
   } catch (e) {
     error = e;
   }
@@ -559,7 +559,7 @@ const withManagedCreateSetView = (set, fn) => createSetView(set, fn, batchConfig
 
 /** Is the caller inside a protected create-set scope? */
 function inManagedCreateSet() {
-  return Boolean(als.getStore());
+  return Boolean(NO_AMBIENT_SLOT.read());
 }
 
 /**
@@ -602,7 +602,7 @@ function composeWriteGates(...gates) {
       if (!handle) return handle;
       const latched = Object.create(handle);
       // A run's own set (managedCreateSetFacets) is checked again once the mark has been waited for: the set may be closed
-      // while the request waits there, and nothing is sent for a set that has ended. An ambient set is screened as before.
+      // while the request waits there, and nothing is sent for a set that has ended.
       const live = Lifetime.marked(scope) ? (mark) => liveAfterMark(mark, scope, `a ${String(req.method || 'GET').toUpperCase()} of a managed create set`) : null;
       latched.dispatching = (...args) => {
         try {
@@ -615,7 +615,7 @@ function composeWriteGates(...gates) {
         }
       };
       // And once more in the turn the client hands it over (engine/transport/send-hooks.js `leaving`): the set may be closed
-      // after the mark's check and before the client resumes. An ambient set's handle keeps the claimed handle's own, if any.
+      // after the mark's check and before the client resumes.
       if (live) {
         const atLeave = liveAtLeave(scope, `a ${String(req.method || 'GET').toUpperCase()} of a managed create set`);
         latched.leaving = () => {

@@ -320,9 +320,6 @@ function composeNodeEngine(options, fill, stockEnvironment) {
   if (ports.environment) ports.environment = { ...ports.environment, ...stockEnvironment, ...(filled ? filled.environment() : {}), ...environment };
   if (ports.files) ports.files = { ...ports.files, ...files };
   if (ports.journal) ports.journal = { ...ports.journal, ...journal };
-  // The capability names are read off the bindings just made, so the metadata and the ports cannot disagree (one source). The
-  // engine still checks, once a request is admitted, that each capability it needs is bound.
-  const capabilities = Object.keys(NODE_CAPABILITIES).filter((name) => Object.prototype.hasOwnProperty.call(ports, name));
   // The dispatcher's engine reads each token once per identity and environment for the whole batch, and scrubs each run's own tokens
   // from that run's envelope (engine/tokens.js, engine/redaction.js). A CLI shim is given neither: it is a process per step, and keeps
   // dataverse-auth.js's per-process memo and output-redaction.js's process-wide guard exactly as they are.
@@ -333,14 +330,13 @@ function composeNodeEngine(options, fill, stockEnvironment) {
   }
   // 'full': this host runs on the maker's own machine and prints a failure's own text, as the command line did before the engine;
   // an engine in a service keeps the default ('safe') and answers a throw with the engine's projection instead.
-  // `capabilities` tells the engine, as inert metadata, which of the ports above it has, so it never looks one up on the ports.
   // The engine services: Node's WHATWG URL parser, for the App Spec contract's URL rules, and this plugin's own version, read from
   // its manifest once, here. Null when it cannot be read: the engine then has no 'facts' service and refuses the operations that
   // need it by name (SERVICE_UNAVAILABLE) — an unreadable running version is not a finding about the spec. `options.pluginVersion`
   // is a caller's version in its place: app-teardown-plan.js, which has shown the version is never compared, and verify-model-app.js,
   // which hands the version as the engine compares it ('0' when the manifest's is unusable) and puts a refusal back in its own words.
   const version = options.pluginVersion !== undefined ? options.pluginVersion : hostPluginVersion();
-  const services = { url: require('./node/url.js').createNodeUrl(), facts: { pluginVersion: version } };
+  const url = require('./node/url.js').createNodeUrl();
   // The input of each request this host encodes entirely of its own fresh objects (encode: `owned`) is handed over to the engine
   // to freeze in place rather than copy again: no one else holds it, so the copy would only double the memory a large spec takes
   // (a 220,000-row sample table is ~13 MiB per copy). A request with anything passed on as it is is copied by the engine as before.
@@ -350,7 +346,12 @@ function composeNodeEngine(options, fill, stockEnvironment) {
   // caller's (readOnlyPorts) — so a run hands those the admitted spec itself and any other a copy of its own.
   const { LocalInputs } = require('../../engine/support/local-inputs.js');
   const ownedInputs = new LocalInputs({ decodeReplace: require('./node/ports/utf8.js').utf8Port().decodeReplace, readOnlyPorts: readOnlyPorts(ports) });
-  const engine = require('../../engine/index.js').createEngine(ports, { profile, capabilities, rollout: rolloutFlags(env), diagnostics: 'full', services, ownedInputs });
+  // The engine is handed ONE capability object (engine/index.js): the ports bound above are its members, so which capabilities this
+  // host has is read off the bindings themselves (one source: the names and the ports cannot disagree), and the engine takes each
+  // member once, here. A run still checks, once a request is admitted, that each method it needs is bound.
+  const engine = require('../../engine/index.js').createEngine({
+    profile, diagnostics: 'full', rollout: rolloutFlags(env), url, pluginVersion: version, ...ports, inputs: ownedInputs,
+  });
   const run = (request, hooks) => {
     const { value, owned } = encode(request);
     const input = owned && value !== null && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, 'input') ? value.input : null;

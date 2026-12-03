@@ -91,7 +91,7 @@ function fakeEffectStore(sha256Of, { others = [], rows = [] } = {}) {
   const effects = () => [effect, ...others, ...extra.map((x) => x.effect)];
   const attempts = () => [attempt, ...extra.map((x) => x.attempt)];
   const marks = [];
-  // The transitions of lib/managed-bindings.js: a dispatch only from definitely-unsent, recording its dispatch token; an
+  // The transitions of engine/managed/managed-bindings.js: a dispatch only from definitely-unsent, recording its dispatch token; an
   // outcome only of a dispatched effect (dispatching or unconfirmed), and a definite no-start makes it sendable again. An
   // outcome noted for one dispatch (`expect`) is noted only while the effect is still that dispatch of a pending attempt —
   // decided first, so a record that moved on (confirmed, say) answers the stale code, not the precondition's.

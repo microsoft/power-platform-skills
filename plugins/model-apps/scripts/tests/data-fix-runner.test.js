@@ -436,6 +436,11 @@ function dataFixCli(org) {
     },
     run(verb, args) {
       const r = spawnSync(process.execPath, ['--require', path.join(__dirname, 'helpers', 'data-fix-org-preload.js'), path.join(__dirname, '..', 'data-fix.js'), verb, '--env', ORIGIN, '--app-dir', appDir, ...args], { env, encoding: 'utf8' });
+      // data-fix.js exits 0 or 1 and nothing else: a process that could not start, was killed, or crashed is the run's own failure,
+      // named here, never a reading of the command's result (a CI run once read `out` as null, with nothing to say why).
+      if (r.error || r.signal || (r.status !== 0 && r.status !== 1)) {
+        throw new Error(`data-fix.js ${verb} did not run to its end: status ${r.status}, signal ${r.signal}, ${r.error ? r.error.message : 'no spawn error'}; stderr: ${String(r.stderr).slice(-1000)}`);
+      }
       let out = null;
       try { out = JSON.parse(r.stdout); } catch { /* a usage error prints no JSON */ }
       return { status: r.status, out, text: r.stdout + r.stderr };

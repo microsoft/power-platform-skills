@@ -26,10 +26,10 @@ const path = require('node:path');
 const https = require('node:https');
 const { spawn } = require('node:child_process');
 const { installFakePac, envWithOnlyOnPath } = require('./fake-pac.js');
-const { removeTreeSync } = require('./remove-tree.js');
 // test-certificate.js (through temp-dirs.js) registers a node:test hook, and the fake org loads much of the plugin: both are
 // required by a measured run only, so `gen` stays a plain script.
 const makeTestCertificate = (options) => require('./test-certificate.js').makeTestCertificate(options);
+const makeTempDir = (prefix) => require('./temp-dirs.js').makeTempDir(prefix);
 const createLifecycleOrg = (options) => require('./fake-lifecycle-org.js').createLifecycleOrg(options);
 
 const PLUGIN_DIR = path.resolve(__dirname, '..', '..', '..');
@@ -38,6 +38,8 @@ const ENVIRONMENT = 'https://contoso.crm.dynamics.com';
 const APP_NAME = 'contoso_memoryreview';
 const TOKEN = `memory-budget-fake-token-${'0123456789abcdef'.repeat(4)}`;
 const MIB = 1024 * 1024;
+const HOLD_FD = 3;
+const OUTLIVED_MS = 30000;
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // Inputs. Compact UTF-8 JSON, no BOM and no trailing newline; appShell is always the last member, after any bulk member.
@@ -194,7 +196,7 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
     TEMP: tmp, TMP: tmp, TMPDIR: tmp, HOME: home, USERPROFILE: home,
     APPDATA: path.join(home, 'AppData', 'Roaming'), LOCALAPPDATA: path.join(home, 'AppData', 'Local'), XDG_CONFIG_HOME: path.join(home, '.config'),
     NODE_EXTRA_CA_CERTS: ca, FAKE_PAC_CONFIG: azConfig, MEMORY_BUDGET_PORT: String(port), MEMORY_BUDGET_PEAK: peakFile,
-    POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1',
+    MEMORY_BUDGET_HOLD: String(HOLD_FD), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1',
   });
   // MEMORY_BUDGET_NODE_FLAGS: extra Node flags for the measured child, space-separated, to look into a run (e.g. `--expose-gc
   // --require <a probe>` or `--heapsnapshot-near-heap-limit=1`). The setup runs never get them.
@@ -202,14 +204,29 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
   const flags = [...(traceGc ? ['--trace-gc'] : []), ...(budget === 'D' ? [] : [`--max-old-space-size=${budget}`]), ...extra, '--require', PRELOAD];
   const started = Date.now();
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [...flags, path.join(plugin, 'scripts', script), ...args], { cwd: run, env, windowsHide: true });
+    // fd 3 is a pipe the child, and every process it starts, holds open until it exits (memory-budget-preload.js): `close` waits
+    // for all of them, not for the child alone, so the run's folder is read and removed only once nothing still writes in it.
+    const child = spawn(process.execPath, [...flags, path.join(plugin, 'scripts', script), ...args], { cwd: run, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
     const out = [];
     const err = [];
     child.stdout.on('data', (c) => out.push(c));
     child.stderr.on('data', (c) => err.push(c));
+    // Nothing is written to it: read so its end is seen, which is what lets `close` come.
+    child.stdio[HOLD_FD].resume();
     const timer = setTimeout(() => child.kill(), 600000);
+    // A process the run started that is still running OUTLIVED_MS after the run exited is a finding, not a wait: its holds are
+    // let go so `close` comes, and measure() fails naming it. The telemetry sender ends well under a second after the run.
+    let outlived = false;
+    let lingering = null;
+    child.on('exit', () => {
+      lingering = setTimeout(() => {
+        outlived = true;
+        for (const stream of child.stdio) if (stream) stream.destroy();
+      }, OUTLIVED_MS);
+    });
     child.on('close', (code, signal) => {
       clearTimeout(timer);
+      clearTimeout(lingering);
       const text = Buffer.concat(out).toString('utf8');
       const lines = text.split(/\r?\n/);
       let tracePeak = 0;
@@ -239,6 +256,7 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
         retainedMiB: retained,
         youngCollections: young,
         seconds: Math.round((Date.now() - started) / 100) / 10,
+        outlived,
       });
     });
   });
@@ -248,15 +266,19 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
  * One measured run. Returns { status, requests, writes (requests other than GET / HEAD), foreign, stdout, stderr, peakMiB, retainedMiB, youngCollections, seconds,
  * leftovers: { temp, locks }, run }. `retainedMiB` and `youngCollections` need `traceGc` (the default). `nodeFlags` are more Node
  * flags for the measured run only (e.g. ['--max-semi-space-size=1', '--min-semi-space-size=1'] to make the young count a measure
- * of the bytes allocated). `keep` leaves the run folder (its path is in `run`); otherwise it is removed.
+ * of the bytes allocated). `keep` leaves the run folder (its path is in `run`); otherwise it is removed — once the run and every process it
+ * started have exited (spawnRun), and registered with the suite's temporary folders in case this does not get that far.
  */
 async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root, keep = false, traceGc = true, nodeFlags = [] }) {
   const spec = COMMANDS[command];
   if (!spec) throw new Error(`memory-budget: unknown command ${command} (known: ${Object.keys(COMMANDS).join(', ')})`);
-  const run = fs.mkdtempSync(path.join(root || os.tmpdir(), `mem-${command}-${input}-`));
+  // A run's folder is registered with the suite's temporary folders (helpers/temp-dirs.js) unless it is kept or given a root: a case that
+  // aborts before its own removal still leaves nothing in the suite's temporary folder.
+  const run = keep || root ? fs.mkdtempSync(path.join(root || os.tmpdir(), `mem-${command}-${input}-`)) : makeTempDir(`mem-${command}-${input}-`);
   const certificate = makeTestCertificate({ dnsNames: ['contoso.crm.dynamics.com'] });
   const org = createLifecycleOrg();
   const service = await startService(org, certificate);
+  let failed = true;
   try {
     const azDir = path.join(run, 'az');
     fs.mkdirSync(azDir);
@@ -269,6 +291,7 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
       // `noop` therefore deploys the fresh app with a changed-only apply, which certifies the baseline the measured run checks.
       const first = spec.setup === 'apply-certified' ? COMMANDS.changed : COMMANDS.cold;
       const setup = await spawnRun({ ...common, script: 'build-model-app.js', args: first.args(setupDir), budget: 'D', setup: true });
+      if (setup.outlived) throw new Error(`memory-budget: a process the set-up apply started was still running ${OUTLIVED_MS / 1000} s after it exited`);
       if (setup.status !== 0) throw new Error(`memory-budget: the set-up apply failed (${setup.status}): ${setup.stderr.slice(-2000)}`);
     }
     if (spec.setup === 'apply-small') {
@@ -283,6 +306,7 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
     const sentBefore = service.received.count;
     const writesBefore = service.received.writes;
     const result = await spawnRun({ ...common, script: spec.script, args: spec.args(run), budget, traceGc, nodeFlags });
+    if (result.outlived) throw new Error(`memory-budget: a process the ${command} run started was still running ${OUTLIVED_MS / 1000} s after it exited (exit ${result.status})`);
     const writes = service.received.writes - writesBefore;
     if (command === 'noop') {
       // The row is a genuine no-op or it is nothing: a run that finished must report `"changedOnly":{"decision":"noop",...}`, and
@@ -297,6 +321,7 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
     const named = (text) => text.split(JSON.stringify(run).slice(1, -1)).join('<run>').split(run).join('<run>');
     const shown = { ...result };
     delete shown.text;
+    failed = false;
     return {
       ...shown,
       stdout: named(result.stdout),
@@ -310,8 +335,31 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
   } finally {
     await service.close();
     fs.rmSync(certificate.dir, { recursive: true, force: true });
-    // An apply starts a detached telemetry sender that can hold the folder for a moment after the build exits (remove-tree.js).
-    if (!keep) removeTreeSync(run);
+    // spawnRun answers once every process of the run has exited, so nothing should still write here; a removal refused all the same
+    // is asked again, then fails naming what was left (the suite's own removal of the registered folder still runs at the file's end).
+    if (!keep) await removeRun(run, failed);
+  }
+}
+
+const REMOVE_WAITS_MS = [100, 200, 400, 800, 1600, 3200];
+const REMOVE_CODES = new Set(['EBUSY', 'EPERM', 'ENOTEMPTY']);
+// fs.rm of the whole folder, asked again on a refusal of the moment on every platform (helpers/remove-tree.js waits on Windows only):
+// a file made in the folder while rm walks it is ENOTEMPTY on Linux and macOS too. The waits are timers, so the other runs' fake
+// services in this process keep answering. `quiet`: the run already failed, and that failure, not this one, is what is reported.
+async function removeRun(run, quiet) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      fs.rmSync(run, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if (!REMOVE_CODES.has(error.code)) { if (quiet) return; throw error; }
+      if (attempt >= REMOVE_WAITS_MS.length) {
+        if (quiet) return;
+        const left = listTree(run).map((p) => path.relative(run, p));
+        throw new Error(`memory-budget: the run's folder could not be removed (${error.code}); left in it: ${left.slice(0, 20).join(', ') || 'nothing'}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, REMOVE_WAITS_MS[attempt]));
+    }
   }
 }
 

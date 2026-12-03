@@ -7,6 +7,8 @@
 // selection's permit runs the publish's work under that barrier's send permit, with ONE {post} over that SDK's Dataverse client.
 // `scopes` keeps each managed-table scope asked, so a test can tell the publication's scope from any other it refuses.
 
+const { scopedView } = require('../../../engine/context/run-scope-gates.js');
+
 function standInTablePublication(barrier) {
   const live = new Map();
   const scopes = [];
@@ -24,15 +26,20 @@ function standInTablePublication(barrier) {
     if (!provision) throw refused('the selection is not registered');
     // As tablePermit's {post}: the codec's one POST /PublishXml with a string ParameterXml, nothing once the work has settled or
     // the selection's scope has closed, so a test cannot pass on a request the lease's own permit would refuse.
-    const permit = (args, work) => barrier.withSendPermit(args, async () => {
+    // The permit rides on the provision's view (the barrier's sendPermitFacets), as the lease's own permit sends it, and ends
+    // when the work settles.
+    const permit = async (args, work) => {
+      const { facets, end } = barrier.sendPermitFacets(args);
+      // A test's provision that is no SDK (a bare `{ dataverse: { post } }` that reaches no barrier) is sent through as it is.
+      const sender = provision && typeof provision.withTransport === 'function' ? scopedView(provision, facets) : provision;
       let open = true;
       const post = Object.freeze((path, body) => {
         if (!open || !live.has(selection)) return Promise.reject(refused('its work or its workspace scope has ended'));
         if (path !== '/PublishXml' || !body || typeof body.ParameterXml !== 'string') return Promise.reject(refused('a managed table publish sends one PublishXml request with its ParameterXml'));
-        return provision.dataverse.post('/PublishXml', { ParameterXml: body.ParameterXml });
+        return sender.dataverse.post('/PublishXml', { ParameterXml: body.ParameterXml });
       });
-      try { return await work(Object.freeze({ post })); } finally { open = false; }
-    });
+      try { return await work(Object.freeze({ post })); } finally { open = false; end(); }
+    };
     return Object.freeze({ permit });
   };
   return { publication, workspaces, scopes };

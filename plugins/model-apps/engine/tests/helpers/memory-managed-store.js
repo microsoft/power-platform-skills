@@ -1,5 +1,5 @@
 'use strict';
-// An in-memory stand-in for a managed build's binding store and publication barrier (lib/managed-bindings.js
+// An in-memory stand-in for a managed build's binding store and publication barrier (engine/managed/managed-bindings.js
 // openManagedContext), for the managed feature contract's scenarios (managed-contract-vectors.js): runManagedFeature and the
 // send observer reach the store only through the members below, so a scenario can run on the engine alone, in the bare-V8
 // realm, and be compared with the same scenario run on the library route. It keeps only what the contract reads back — a
@@ -148,11 +148,17 @@ function createMemoryManagedStore({ name = 'store' } = {}) {
     quarantine(scopes, ids, why) { note('quarantine', { ids, why }); },
     blockScope(scope, why) { note('blockScope', { scope, why }); },
     allowScope(scope, path) { note('allowScope', { scope, path }); return true; },
-    // The barrier's permit for one publish: its dispatch is journaled (onDispatch) before the publish runs, as at the send.
-    async withSendPermit(permit, publish) {
+    // The barrier's request permit for one publish: its dispatch is journaled (onDispatch) when it is issued, before the publish
+    // runs, as at the send. The fakes this store stands beside send nothing a facet could ride on, so the facets are empty and the
+    // view the publish is handed answers a fake SDK as itself (`withTransport`). Traced under the name the recorded goldens carry.
+    sendPermitFacets(permit) {
       note('withSendPermit', { token: permit.token });
       permit.onDispatch();
-      return publish();
+      return { facets: Object.freeze({}), end() {} };
+    },
+    // As the publication barrier's: with nothing to carry a permit on, it refuses (no publish is run under it).
+    async withSendPermit() {
+      throw Object.assign(new Error('withSendPermit carries no permit: a publish rides on sendPermitFacets'), { code: 'PUBLICATION_PERMIT_UNCARRIED' });
     },
   };
   return store;

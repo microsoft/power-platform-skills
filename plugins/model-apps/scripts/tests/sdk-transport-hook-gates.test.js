@@ -1,12 +1,12 @@
 'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The SDK's per-operation transport hook (v2 `withTransport` / `withSessionTransport`, reached through the compatibility
 // entry as `sdk.withTransport(wrap)`) carries the plugin's write gates EXPLICITLY, and allows and refuses exactly the
-// sends the ambient (AsyncLocalStorage) gates do today.
+// sends the library's own views do (withConfigurationWriteView, withWorkflowEffectView), which replaced the ambient gates.
 //
-// request-scope-characterization.test.js pins the ambient gates against a stand-in SDK; engine/tests/request-scope-
+// request-scope-characterization.test.js pins the library's views against a stand-in SDK; engine/tests/request-scope-
 // explicit.test.js shows the explicit scope gives the same trails when the stand-in is built over the scoped client.
 // This file closes the gap between them: the REAL vendored v2 SDK, which owns its own transport, metadata coordination and
-// re-sends, run once with an ambient gate around one compat SDK and once with a per-operation view of that SDK whose
+// re-sends, run once with the library's view of one compat SDK and once with a per-operation view of that SDK whose
 // transport is the scoped client — the same scenarios, asserted equal to one pinned trail.
 //
 // A trail is every request the fake Dataverse received, in order, as `<METHOD> <path> #<n>` (n counts sends of that
@@ -24,8 +24,8 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const S = require('./helpers/request-scope-scenarios.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { withConfigurationWrite, configurationSendOnce } = require('../lib/configuration-transport.js');
-const { runWithWorkflowEffect, createWorkflowEffectGate } = require('../lib/workflow-effect-context.js');
+const { withConfigurationWriteView, configurationSendOnce } = require('../lib/configuration-transport.js');
+const { withWorkflowEffectView, createWorkflowEffectGate } = require('../lib/workflow-effect-context.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { createCompatMakerSdkFactory } = require('../../engine/compat/sdk-v1-over-v2.js');
 const { scopedClient, scopeOf } = require('../../engine/context/request-scope.js');
@@ -116,11 +116,12 @@ async function settle(promise) {
 }
 
 // The two ways of giving one operation its authority. Both modes use the SAME client, built with the plugin's own gate
-// adapters (which prefer a request's explicit scope and otherwise ask the ambient one), and ONE compat SDK over it.
+// adapters, and ONE compat SDK over it: the library's views (each ended when its operation settles), and a scoped client
+// built by hand (never ended). The ambient gates these scenarios first pinned answered every trail the two answer.
 const MODES = {
-  ambient: {
-    configuration: (sdk, fn) => withConfigurationWrite(() => fn(sdk)),
-    workflow: (sdk, effect, fn) => runWithWorkflowEffect(effect, () => fn(sdk)),
+  view: {
+    configuration: (sdk, fn) => withConfigurationWriteView((view) => fn(view(sdk))),
+    workflow: (sdk, effect, fn) => withWorkflowEffectView(effect, (view) => fn(view(sdk))),
   },
   explicit: {
     configuration: (sdk, fn) => fn(sdk.withTransport((transport) => scopedClient(transport, CONFIGURATION_WRITE))),
@@ -357,10 +358,23 @@ const WORKFLOW_EXPECTED = {
   },
 };
 
+// The one scenario where the library's view answers otherwise: it ends when its operation settles, so a write scheduled to
+// run after that is not sent (the ambient gate followed the timer and sent it; a scoped client built by hand is never
+// ended, so `explicit` still does). The workflow view refuses only the effect's write: its metadata read still goes.
+const ENDED = (what) => `error Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/${what} was not sent: the operation its run scope was made for has ended`;
+const VIEW_ENDED = {
+  configuration: {
+    deferred: { trail: [], outcomes: ['scheduled', ENDED("EntityDefinitions(LogicalName='connectionreference')?$select=EntitySetName: a request")] },
+  },
+  workflow: {
+    deferred: { trail: [META('workflow', 1), META('workflow', 2)], outcomes: ['scheduled', ENDED(`workflows(${ROW_A}): a PATCH of a workflow`)], marks: [] },
+  },
+};
+
 for (const [name, run] of Object.entries(CONFIGURATION_SCENARIOS)) {
   for (const [where, mode] of Object.entries(MODES)) {
     test(`configuration send-once gate, ${where}: ${name}`, async () => {
-      assert.deepEqual(await run(mode), CONFIGURATION_EXPECTED[name]);
+      assert.deepEqual(await run(mode), (where === 'view' && VIEW_ENDED.configuration[name]) || CONFIGURATION_EXPECTED[name]);
     });
   }
 }
@@ -368,7 +382,7 @@ for (const [name, run] of Object.entries(CONFIGURATION_SCENARIOS)) {
 for (const [name, run] of Object.entries(WORKFLOW_SCENARIOS)) {
   for (const [where, mode] of Object.entries(MODES)) {
     test(`workflow effect gate, ${where}: ${name}`, async () => {
-      assert.deepEqual(await run(mode), WORKFLOW_EXPECTED[name]);
+      assert.deepEqual(await run(mode), (where === 'view' && VIEW_ENDED.workflow[name]) || WORKFLOW_EXPECTED[name]);
     });
   }
 }

@@ -17,11 +17,18 @@ const assert = require('node:assert/strict');
 // with `gate` it gates the fake org's transport, standing in for the gated barrier the root hands; without, it gates no
 // transport, and a stable create stops at its draft's tie to the request (creates-stable-build.js materialised): pinned below.
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-// A test that reads the store's writes sets `storeTap`: the store the build opens is then handed out through it.
-const bindings = require('../lib/managed-bindings.js');
-const { openManagedContext } = bindings;
+// A test that reads the store's writes sets `storeTap`: the store the build opens is then handed out through it. The build opens it
+// through the rules its binding-group openers make over the writer's file store (engine/build/writer/binding-groups.js), so each set
+// of rules made from here on has its opener wrapped.
+const rulesModule = require('../../engine/managed/managed-bindings.js');
+const { createManagedBindings } = rulesModule;
 let storeTap = null;
-bindings.openManagedContext = (...a) => { const ctx = openManagedContext(...a); return storeTap && ctx && ctx.store ? { ...ctx, store: storeTap(ctx.store) } : ctx; };
+rulesModule.createManagedBindings = (...args) => {
+  const rules = createManagedBindings(...args);
+  const { openManagedContext } = rules;
+  rules.openManagedContext = (...a) => { const ctx = openManagedContext(...a); return storeTap && ctx && ctx.store ? { ...ctx, store: storeTap(ctx.store) } : ctx; };
+  return rules;
+};
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { runSdkBuild, createEngineEntry } = require('../lib/sdk-build.js');
@@ -498,7 +505,7 @@ test('on a lease an engine view create the paired run saw answered created is ac
     assert.deepEqual(acks, [], 'never called on success');
   });
   await onGrant(async ({ stable, push, settle, notes, acks, state }) => {
-    const err = await settle(async () => { await push(stable.port); return { refused: [], unknown: [] }; });
+    const err = await settle(async () => { await push({ run: stable.port.runScoped }); return { refused: [], unknown: [] }; });
     assert.equal(err && err.code, 'managed-adoption-required', err && err.stack);
     assert.deepEqual(notes, ['noteSaved'], 'no acknowledgement from an answer the paired run did not see, so no membership without approval');
     assert.deepEqual(state(), { phase: 'saved', acknowledgedRoot: false });
@@ -528,9 +535,10 @@ test('on a lease an engine view create answered created whose reconcile fails is
     assert.equal(err && err.code, 'readback-failed', err && err.stack);
     assert.deepEqual([notes, acks, state()], [[], [], { phase: 'sending', acknowledgedRoot: false }], 'a create no answer acknowledged notes nothing');
   });
-  // The build-wide answers of the adapter's own port are no evidence for this apply: it does not call its acknowledgement on them.
+  // The build-wide answers of the adapter's own port (its scoped run, as the build hands it) are no evidence for this apply: it does
+  // not call its acknowledgement on them.
   await onGrant(async ({ stable, push, settle, notes, acks, state }) => {
-    const err = await settle(async () => { await push(stable.port); return readbackFailed; });
+    const err = await settle(async () => { await push({ run: stable.port.runScoped }); return readbackFailed; });
     assert.equal(err && err.code, 'readback-failed', err && err.stack);
     assert.deepEqual([notes, acks, state()], [[], [], { phase: 'sending', acknowledgedRoot: false }], 'never called on cached evidence');
   });
