@@ -21,7 +21,9 @@
 const { R } = require('../contract/result-schema.js');
 const { APP_CREATE_PORTS } = require('../contract/app-create-ports.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
-const { inputRefusal, failure: outcomeOf, appCreateRun } = lazyFunctions(() => require('../features/app/app-create.js'));
+const { inputRefusal, appCreateRun } = lazyFunctions(() => require('../features/app/app-create.js'));
+// The printed outcome of a refusal (the feature's `failure`), under another name: the run's own `failure` is the engine's.
+const outcomeOf = lazyFunctions(() => require('../features/app/app-create.js')).failure;
 
 const text = (value) => typeof value === 'string';
 // The field each check that needs no environment is about, for the safe answer's finding.
