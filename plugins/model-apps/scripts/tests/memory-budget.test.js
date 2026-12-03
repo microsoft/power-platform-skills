@@ -93,24 +93,21 @@ const lintHoldsOneCopy = async () => {
 // same spec): the previous deployed spec the build reads must not stay live beside the one it applies. Measured as the most heap
 // left after a full collection, against the same apply over an app deployed from the small spec (the same update, with a previous
 // spec that holds nothing), on a spec with a 16 MiB inline web resource that the previous spec holds too. Both run at a limit they
-// clear with room (their peaks are 90-144 MiB on Node 20 to 26), so each collects at the same pace. The branch before the build
-// held only what it reads of the previous spec kept a copy of the resource: +14.9, +15.9 and +17.0 MiB on Node 26, 20 and 22
-// (86.8 against 71.9 on 26). Now the difference is -1.1, -0.1 and +1.0 MiB. The limit, half the resource, leaves about 7 MiB
-// over the one and 7 under the other.
+// clear with room (160 MiB; their peaks are 73-110 MiB on Node 20 to 26).
+// Every collection is a full one (--gc-global, FULL_ONLY): at V8's own pace a full collection lands inside the apply's short
+// windows that also hold the resource's ~21 MiB request body only now and then, so the most left read 93 or 72 for the same run
+// (Node 20: the reference read 72.3-93.8 over ten runs of this file, on this branch and the one before it alike, where the warm
+// apply read 93.6-93.7; a branch that held the previous spec read 67.2 once, below the reference). With every collection full, each
+// run reads the same to 0.1 MiB, run after run. A build that holds the whole previous spec again (deployed-baseline.js
+// baselineForBuild returning the snapshot as read) keeps +15.4, +15.6 and +14.9 MiB on Node 26, 20 and 22 (87.8 against 72.2 on 20);
+// this branch -0.6, -0.4 and -1.1 MiB. The limit, half the resource, leaves about 8 MiB over the one and 7 under the other.
+const FULL_ONLY = ['--gc-global'];
 const warmApplyHoldsOneSpec = async () => {
-  const [again, ...overs] = await Promise.all(['again', 'over', 'over'].map((command) => measure({ command, input: 'w16', budget: 160 })));
+  const [again, ...overs] = await Promise.all(['again', 'over', 'over'].map((command) => measure({ command, input: 'w16', budget: 160, nodeFlags: FULL_ONLY })));
   for (const run of [again, ...overs]) assert.equal(run.status, 0, `exit ${run.status} after ${run.requests} requests: ${run.stderr.slice(-2000)}`);
   assert.deepEqual(again.leftovers, { temp: [], locks: [] });
-  // The most left after a collection is only seen when a full one falls near the peak: beside other runs, the reference has read
-  // 73.9 where it reads 93 alone (Node 22), about one run in three. A reference read low only overstates the difference, so it is
-  // read twice at once and the higher reading kept; on a failure it is read once more, alone. The branch before still failed by as
-  // much.
-  let reference = Math.max(...overs.map((run) => run.retainedMiB));
-  if (again.retainedMiB - reference >= 8) {
-    const alone = await measure({ command: 'over', input: 'w16', budget: 160 });
-    assert.equal(alone.status, 0, `exit ${alone.status} after ${alone.requests} requests: ${alone.stderr.slice(-2000)}`);
-    reference = Math.max(reference, alone.retainedMiB);
-  }
+  // Two readings of the reference, the higher kept: a reference read low could only overstate the difference.
+  const reference = Math.max(...overs.map((run) => run.retainedMiB));
   const extra = again.retainedMiB - reference;
   assert.ok(extra < 8, `the apply over its own deployed spec kept ${extra.toFixed(1)} MiB more live (${again.retainedMiB} against ${reference})`);
 };

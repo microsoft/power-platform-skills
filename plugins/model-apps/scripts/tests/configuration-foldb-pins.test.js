@@ -6,8 +6,8 @@
 // the opt-in removed, no hookup) against the real maker-SDK bundle and the strict in-memory org (helpers/configuration-foldb-vectors.js),
 // and the restore of a download from the binding store a protected build wrote: what each run decides, each request it sends in
 // order with a hash of its body, the files it leaves, and that no bound value or connection reaches any of it. The faults at each
-// protected write are pinned in configuration-foldb-faults.test.js, the recovery command after each default write in
-// configuration-foldb-recovery.test.js.
+// protected write are pinned in configuration-foldb-faults*.test.js, the recovery command after each default write in
+// configuration-foldb-recovery*.test.js (helpers/configuration-foldb-fault-groups.js).
 //
 // CONFIGURATION_FOLDB_PINS_RECORD=1 rewrites the fixture; only ever from the code the pins are meant to hold.
 const test = require('node:test');
