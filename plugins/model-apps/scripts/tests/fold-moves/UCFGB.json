@@ -1,0 +1,13 @@
+{
+  "moves": [],
+  "splits": {
+    "scripts/lib/configuration-value-entrance.js": [
+      "scripts/lib/configuration-value-entrance-rules.js",
+      "scripts/lib/configuration-value-entrance.js"
+    ],
+    "scripts/lib/configuration-create-writer.js": [
+      "scripts/lib/configuration-create-writer-rules.js",
+      "scripts/lib/configuration-create-writer.js"
+    ]
+  }
+}
