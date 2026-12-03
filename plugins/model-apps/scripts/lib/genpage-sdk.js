@@ -43,26 +43,41 @@ function bytesOf(body) {
   return null;
 }
 
+// The base called each library function and page read it took at load bare (`makeTempWorkspace(…)`): with no receiver. The engine calls a
+// port group's member on its group (engine/support/required-ports.js, takePorts), so each is handed bound to `undefined` — a bound
+// function keeps its own receiver whatever it is later called on — and the function it was taken from is the one this file loaded with.
+const bare = (fn) => fn.bind(undefined);
+
 const backend = createGenpageBackend({
   library: {
-    makeAppComponentScope, makeTempWorkspace, withCause, mergeBindings, normalizeTurnId, normalizeTurnRequest, hashEffectiveInputs, makeTurnRecord, validateTurnRecord,
-    turnDifference, retiredCompilerRecord, isDeepStrictEqual,
+    makeAppComponentScope: bare(makeAppComponentScope), makeTempWorkspace: bare(makeTempWorkspace), withCause: bare(withCause), mergeBindings: bare(mergeBindings),
+    normalizeTurnId: bare(normalizeTurnId), normalizeTurnRequest: bare(normalizeTurnRequest), hashEffectiveInputs: bare(hashEffectiveInputs),
+    makeTurnRecord: bare(makeTurnRecord), validateTurnRecord: bare(validateTurnRecord), turnDifference: bare(turnDifference),
+    retiredCompilerRecord: bare(retiredCompilerRecord), isDeepStrictEqual: bare(isDeepStrictEqual),
   },
-  pageView: { enumerateGenPages, readServerPage, presentServerPage, readGenPage },
+  pageView: { enumerateGenPages: bare(enumerateGenPages), readServerPage: bare(readServerPage), presentServerPage: bare(presentServerPage), readGenPage: bare(readGenPage) },
   compiler: { vendoredCompiler: () => require('./genpage-compiler-identity.js').vendoredCompiler(readVendorJson) },
   modules: {
     makerSdk: () => require('./maker-sdk.js'),
-    // These two paths are bindings of moved modules: each member is named where it is required (the leaf-alias ratchet counts the uses
-    // of such a path member by member), and still read from the module when the backend asks for it, as before.
-    httpClient: () => {
-      const { retryAfterMs, batchRetryAfterMs, isBatchThrottled, completeBatchStatus, createAzHttpClient, throttleBackoffMs, RETRY_AFTER_CAP_MS } = require('./sdk-http-client.js');
-      return { retryAfterMs, batchRetryAfterMs, isBatchThrottled, completeBatchStatus, createAzHttpClient, throttleBackoffMs, RETRY_AFTER_CAP_MS };
-    },
+    // These two answer an object of accessors, each reading its member of the module when the engine reads it: the engine destructures
+    // what an operation needs where the base destructured the module (`const { collectionRows } = …`), so the module is loaded, and its
+    // members read, at the same statement, the same ones in the same order — a member the operation does not use is never read. Each
+    // member is named at its require: the leaf-alias ratchet counts the uses of a moved module's old path member by member.
+    httpClient: () => ({
+      get retryAfterMs() { return require('./sdk-http-client.js').retryAfterMs; },
+      get batchRetryAfterMs() { return require('./sdk-http-client.js').batchRetryAfterMs; },
+      get isBatchThrottled() { return require('./sdk-http-client.js').isBatchThrottled; },
+      get completeBatchStatus() { return require('./sdk-http-client.js').completeBatchStatus; },
+      get createAzHttpClient() { return require('./sdk-http-client.js').createAzHttpClient; },
+      get throttleBackoffMs() { return require('./sdk-http-client.js').throttleBackoffMs; },
+      get RETRY_AFTER_CAP_MS() { return require('./sdk-http-client.js').RETRY_AFTER_CAP_MS; },
+    }),
     cliFailure: () => require('./cli-failure.js'),
-    appComponents: () => {
-      const { currentAppLayer, appComponentRows, collectionRows } = require('./app-components.js');
-      return { currentAppLayer, appComponentRows, collectionRows };
-    },
+    appComponents: () => ({
+      get currentAppLayer() { return require('./app-components.js').currentAppLayer; },
+      get appComponentRows() { return require('./app-components.js').appComponentRows; },
+      get collectionRows() { return require('./app-components.js').collectionRows; },
+    }),
   },
   ambient: {
     randomUUID: () => crypto.randomUUID(),

@@ -673,5 +673,91 @@
       "moment": "call",
       "receiver": "bare"
     }
-  ]
+  ],
+  "receivers": {
+    "./app-component-scope.js makeAppComponentScope": [
+      "undefined"
+    ],
+    "../../engine/read/genpage-view.js enumerateGenPages": [
+      "undefined"
+    ],
+    "./temp-workspace.js makeTempWorkspace": [
+      "undefined"
+    ],
+    "./maker-sdk.js createNodeWorkspaceStorage": [
+      "undefined"
+    ],
+    "../../engine/transport/workspace-storage-guard.js guardWorkspaceStorage": [
+      "undefined"
+    ],
+    "./maker-sdk.js createMakerSdk": [
+      "undefined"
+    ],
+    "../../engine/features/pages/content.js sourceText": [
+      "undefined"
+    ],
+    "../../engine/features/pages/content.js dataSourcesOf": [
+      "undefined"
+    ],
+    "../../engine/features/pages/content.js bindingOf": [
+      "undefined"
+    ],
+    "../../engine/support/hash.js sha256": [
+      "undefined"
+    ],
+    "../../engine/features/pages/content.js contentFingerprint": [
+      "undefined"
+    ],
+    "../../engine/transport/throttle-budget.js makeThrottleBudget": [
+      "undefined"
+    ],
+    "../../engine/support/page-nesting.js guardPageNesting": [
+      "undefined"
+    ],
+    "./sdk-http-client.js isBatchThrottled": [
+      "undefined"
+    ],
+    "./sdk-http-client.js completeBatchStatus": [
+      "undefined"
+    ],
+    "./retry-policy.js withCause": [
+      "undefined"
+    ],
+    "../../engine/features/pages/content.js contentFieldsOf": [
+      "undefined"
+    ],
+    "node:util isDeepStrictEqual": [
+      "undefined"
+    ],
+    "../../engine/read/genpage-view.js readServerPage": [
+      "undefined"
+    ],
+    "../../engine/transport/sdk-lifetime.js disposeSdk": [
+      "undefined"
+    ],
+    "./app-components.js collectionRows": [
+      "undefined"
+    ]
+  },
+  "accesses": {
+    "watchThrottles": [
+      "sdk-http-client.js retryAfterMs",
+      "sdk-http-client.js batchRetryAfterMs",
+      "sdk-http-client.js isBatchThrottled",
+      "sdk-http-client.js completeBatchStatus"
+    ],
+    "enumerateEnv": [
+      "maker-sdk.js createMakerSdk",
+      "maker-sdk.js createNodeWorkspaceStorage",
+      "maker-sdk.js SdkError",
+      "sdk-http-client.js createAzHttpClient",
+      "sdk-http-client.js retryAfterMs",
+      "sdk-http-client.js batchRetryAfterMs",
+      "sdk-http-client.js isBatchThrottled",
+      "sdk-http-client.js completeBatchStatus"
+    ],
+    "appUniqueName": [
+      "app-components.js collectionRows"
+    ]
+  }
 }

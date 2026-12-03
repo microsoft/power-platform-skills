@@ -12,20 +12,28 @@
 //            value  taken and handed on, not called where it is named (`deps.random || Math.random`)
 //            instanceof  a class only tested against (`address instanceof URL`)
 //
+// It also runs helpers/probe-genpage-backend-hand-ins.js on BASE and keeps its answer: the receiver each load-time bare function was
+// called with (`receivers`) and, per operation, which members of the modules the backend loads when it needs them it read, in order
+// (`accesses`). The test reads the committed fixture only: it never needs BASE, which a shallow or squash-merged clone does not have.
+//
 //   node scripts/tests/helpers/record-genpage-backend-captures.js --write   # record the fixture again from BASE
 //   node scripts/tests/helpers/record-genpage-backend-captures.js --check   # the fixture equals what BASE answers
+//   … --base <checkout>   use a checkout of BASE already on disk instead of adding (and removing) a worktree next to this repository
+//
+// Without BASE in the clone, --check says so and exits 0: there is nothing to compare against, and the fixture is what the test reads.
 //
 // Lines are matched, not parsed (the two files keep one require per statement); a comment line is skipped. Engine modules are listed too:
 // the backend's engine requires are taken by the engine file at ITS load after the move, which is the binding's load, as before.
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 
 const BASE = '1988ceab6';
 const FILES = ['scripts/lib/genpage-sdk.js', 'scripts/lib/app-component-scope.js'];
 const FIXTURE = path.join(__dirname, '..', 'fixtures', 'genpage-backend-captures.json');
 const REPO = path.resolve(__dirname, '..', '..', '..', '..', '..');
+const PROBE = path.join(__dirname, 'probe-genpage-backend-hand-ins.js');
 
 // The ambient globals and Node members the two files name, by the form each is named in:
 //   `crypto.randomUUID()`  `fs.readFileSync(…)`  `Buffer.from(…)`  `new TextDecoder(…)`  `setTimeout(…)`  `deps.now || Date.now`
@@ -61,11 +69,33 @@ function momentOf(line, name) {
   return 'call';
 }
 
-function record() {
+function hasBase() {
+  return spawnSync('git', ['cat-file', '-e', `${BASE}^{commit}`], { cwd: REPO, stdio: 'ignore' }).status === 0;
+}
+
+// Runs fn with a checkout of BASE: the one named by --base, or a detached worktree added next to this repository and removed after.
+function withBase(given, fn) {
+  if (given) return fn(path.resolve(given));
+  const dir = `${REPO}-genpage-captures-base`;
+  execFileSync('git', ['worktree', 'add', '--detach', '--quiet', dir, BASE], { cwd: REPO, stdio: 'ignore' });
+  try {
+    return fn(dir);
+  } finally {
+    execFileSync('git', ['worktree', 'remove', '--force', dir], { cwd: REPO, stdio: 'ignore' });
+  }
+}
+
+function probe(checkout) {
+  const env = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' };
+  const out = execFileSync(process.execPath, [PROBE, path.join(checkout, 'plugins', 'model-apps')], { cwd: __dirname, env, encoding: 'utf8' });
+  return JSON.parse(out);
+}
+
+function record(checkout) {
   const rows = [];
   const add = (row) => { if (!rows.some((r) => JSON.stringify(r) === JSON.stringify(row))) rows.push(row); };
   for (const from of FILES) {
-    const text = execFileSync('git', ['show', `${BASE}:plugins/model-apps/${from}`], { cwd: REPO, encoding: 'utf8' });
+    const text = fs.readFileSync(path.join(checkout, 'plugins', 'model-apps', from), 'utf8');
     for (const line of text.split(/\r?\n/)) {
       if (/^\s*(\/\/|\*)/.test(line)) continue;
       const top = /^const \{([^}]+)\} = require\('([^']+)'\)(\.\w+)?/.exec(line);
@@ -90,11 +120,18 @@ function record() {
       }
     }
   }
-  return { recordedFrom: BASE, rows };
+  const { receivers, accesses } = probe(checkout);
+  return { recordedFrom: BASE, rows, receivers, accesses };
 }
 
 if (require.main === module) {
-  const table = `${JSON.stringify(record(), null, 2)}\n`;
+  const at = process.argv.indexOf('--base');
+  const given = at === -1 ? null : process.argv[at + 1];
+  if (!given && !hasBase()) {
+    process.stdout.write(`genpage-backend-captures: ${BASE} is not in this clone, nothing to compare; the committed fixture stands\n`);
+    process.exit(0);
+  }
+  const table = `${JSON.stringify(withBase(given, record), null, 2)}\n`;
   if (process.argv.includes('--write')) {
     fs.writeFileSync(FIXTURE, table);
     process.stdout.write(`wrote ${path.relative(process.cwd(), FIXTURE)}\n`);
@@ -107,4 +144,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { record, FIXTURE, BASE };
+module.exports = { record, FIXTURE, BASE, PROBE };

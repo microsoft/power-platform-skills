@@ -3,13 +3,17 @@
 // outside themselves, and the receiver each is called with — recorded from the code before it moved into the engine
 // (helpers/record-genpage-backend-captures.js, fixtures/genpage-backend-captures.json) — and probed here at the old paths: a replacement
 // made AFTER the file loaded is seen where the base looked the member up when it ran, and not seen where the base took it at load.
+// The receiver each load-time function is called with, and which members of a module loaded on demand each operation reads, are probed
+// in a process of their own (helpers/probe-genpage-backend-hand-ins.js) and compared with the base's own answer kept in the fixture.
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const nodeBuffer = require('node:buffer');
-const { record, FIXTURE } = require('./helpers/record-genpage-backend-captures.js');
+const { FIXTURE, PROBE } = require('./helpers/record-genpage-backend-captures.js');
 const pageTurnIntent = require('../lib/page-turn-intent.js');
 const makerSdk = require('../lib/maker-sdk.js');
 const genpageSdk = require('../lib/genpage-sdk.js');
@@ -31,8 +35,46 @@ function server() {
   return s;
 }
 
-test('the capture table is the one recorded from the code before the move', () => {
-  assert.deepStrictEqual(record(), JSON.parse(fs.readFileSync(FIXTURE, 'utf8')));
+const TABLE = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
+const PLUGIN = path.join(__dirname, '..', '..');
+let probed;
+function probe() {
+  if (!probed) {
+    const env = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' };
+    probed = JSON.parse(execFileSync(process.execPath, [PROBE, PLUGIN], { env, encoding: 'utf8' }));
+  }
+  return probed;
+}
+
+test('receivers: every function the base took at load and called bare is called with no receiver, as the base called it', () => {
+  const { receivers, direct } = probe();
+  const binding = require('../lib/genpage-sdk.js');
+  const engineFile = fs.readFileSync(path.join(PLUGIN, 'engine', 'features', 'app', 'genpage-backend.js'), 'utf8');
+  const engineTakes = (row) => {
+    const at = path.relative(path.join(PLUGIN, 'engine', 'features', 'app'), path.resolve(PLUGIN, 'scripts', 'lib', row.module)).split(path.sep).join('/');
+    const line = engineFile.split(/\r?\n/).find((l) => l.startsWith('const {') && l.includes(`require('${at.startsWith('.') ? at : `./${at}`}')`));
+    return Boolean(line && new RegExp(`[{,]\\s*${row.name}\\s*[,}]`).test(line));
+  };
+  const rows = TABLE.rows.filter((row) => row.from === 'scripts/lib/genpage-sdk.js' && row.moment === 'load' && row.receiver === 'bare');
+  assert.ok(rows.length > 40, 'the table lists the binding\'s load-time functions');
+  const unaccounted = [];
+  for (const row of rows) {
+    const label = `${row.module} ${row.name}`;
+    const handed = direct.some((member) => member.endsWith(`.${row.name}`));
+    const reached = label in TABLE.receivers;
+    const owned = !row.module.startsWith('node:') && engineTakes(row);
+    const holder = row.module.startsWith('node:') ? require(row.module) : require(path.resolve(PLUGIN, 'scripts', 'lib', row.module));
+    const exported = binding[row.name] !== undefined && binding[row.name] === holder[row.name];
+    if (handed) assert.deepStrictEqual(receivers[label], ['undefined'], `${label}: handed to the engine, called bare`);
+    if (reached) assert.deepStrictEqual(receivers[label], TABLE.receivers[label], `${label}: called with the receiver the base called it with`);
+    if (!handed && !reached && !owned && !exported) unaccounted.push(label);
+  }
+  assert.deepStrictEqual(unaccounted, [], 'each row is handed (probed bare), reached by an operation, taken by the engine file itself, or re-exported as loaded');
+  assert.deepStrictEqual(Object.entries(receivers).filter(([, seen]) => seen.join() !== 'undefined'), [], 'no load-time function is called on a receiver');
+});
+
+test('accesses: each operation reads the members of a module it loads when needed that the base read, in the base\'s order', () => {
+  assert.deepStrictEqual(probe().accesses, TABLE.accesses);
 });
 
 test('load: a library function the backend took when it loaded is the one it still holds after the library export is replaced', async () => {
