@@ -14,7 +14,7 @@
 const C = require('./configuration-artifacts.js');
 const { BuildHalt } = require('./entity-provision.js');
 const { RETRY } = require('./retry-policy.js');
-const { createConfigurationBuild } = require('./configuration-build-rules.js');
+const { createConfigurationBuild } = require('../../engine/features/configuration/configuration-build.js');
 
 const {
   createConfigurationRuntime, createEngineConfigurationRuntime, carriedConfiguration, sweepPendingConfiguration, namedByPages,

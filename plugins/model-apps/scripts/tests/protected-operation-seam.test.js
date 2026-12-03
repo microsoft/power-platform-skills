@@ -651,7 +651,7 @@ test('only the protected configuration step and the root\'s create drivers name 
 test('only the configuration runtime\'s own module and the root\'s create drivers name the engine\'s configuration entry; every other requirer takes listed members', () => {
   const root = path.join(__dirname, '..', '..');
   const own = 'scripts/lib/configuration-build.js';
-  const allowed = new Set([own, 'scripts/lib/configuration-build-rules.js', 'scripts/host/build-create-drivers.js']);
+  const allowed = new Set([own, 'engine/features/configuration/configuration-build.js', 'scripts/host/build-create-drivers.js']);
   const naming = [];
   const whole = [];
   const walk = (dir) => {

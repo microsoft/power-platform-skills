@@ -469,7 +469,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // The runtime's Node binding hands each create module as a supplier (required when called, once each); its rules call the writer,
   // state and plan suppliers only in createUnitsFor, and the recovery supplier only behind the create capability.
   const runtime = fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-build.js'), 'utf8');
-  const runtimeRules = fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-build-rules.js'), 'utf8');
+  const runtimeRules = fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'features', 'configuration', 'configuration-build.js'), 'utf8');
   const unitsFactory = runtimeRules.slice(runtimeRules.indexOf('function createUnitsFor('), runtimeRules.indexOf('function createDeclarationsOf('));
   for (const [m, port] of [['configuration-create-writer', 'createWriter'], ['configuration-create-state', 'createState'], ['configuration-create-plan', 'createPlan']]) {
     assert.match(runtime, new RegExp(`^ {2}${port}: \\(\\) => require\\('\\./${m}\\.js'\\),$`, 'm'), `${m}.js is handed as a supplier`);

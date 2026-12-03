@@ -11,6 +11,10 @@
     [
       "scripts/lib/configuration-create-guard-rules.js",
       "engine/features/configuration/configuration-create-guard.js"
+    ],
+    [
+      "scripts/lib/configuration-build-rules.js",
+      "engine/features/configuration/configuration-build.js"
     ]
   ],
   "splits": {

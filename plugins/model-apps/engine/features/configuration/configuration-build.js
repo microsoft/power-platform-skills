@@ -23,7 +23,7 @@
 //                suppliers of the modules the module required lazily, each called where it required it, so a build without
 //                configuration creates loads none of them
 //   parseUrl(produce)   the URL produce() names, made as `new URL` makes it (the global read before its argument)
-const { takePorts, portsOnUse, HELD } = require('../../engine/support/required-ports.js');
+const { takePorts, portsOnUse, HELD } = require('../../support/required-ports.js');
 
 const HOST = Object.freeze({ artifacts: HELD, BuildHalt: HELD, RETRY: HELD });
 const ON_USE = Object.freeze({ createWriter: null, createState: null, createPlan: null, bodyCreates: null, createRecovery: null, parseUrl: null });
