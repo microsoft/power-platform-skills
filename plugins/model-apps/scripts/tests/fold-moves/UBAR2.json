@@ -1,0 +1,13 @@
+{
+  "moves": [],
+  "splits": {
+    "scripts/lib/publication-barrier.js": [
+      "scripts/lib/publication-barrier.js",
+      "scripts/lib/publication-barrier-core.js"
+    ],
+    "scripts/lib/publication-permits.js": [
+      "scripts/lib/publication-permits.js",
+      "scripts/lib/publication-permits-core.js"
+    ]
+  }
+}

@@ -49,28 +49,16 @@ test('both screens answer what their goldens hold in a bare-V8 realm, over a han
   assert.deepEqual(hosted.trespass(), []);
 });
 
-// The real barrier (lib/publication-barrier.js) over a create pin's screen made on a url parse that cannot classify an address: its
-// classifier of a publish (isPublish, screenPublish) and its pin reader are this screen's, so the binding is swapped for one made
-// over that parse while the barrier loads. Every publish action, at every address form, on a table hold, under withhold-all, and on a
-// hold with an active create pin, is refused unsent and typed — never handed to the transport as a request that publishes nothing.
+// The real barrier over a url parse that cannot classify an address: each barrier makes its create pin's screen and its withhold-all
+// screen over the parse its factory is handed (engine/gates/publication-barrier.js makePublicationBarriers), so its classifier of a
+// publish (isPublish, screenPublish) and its pin reader read with this parse. Every publish action, at every address form, on a table
+// hold, under withhold-all, and on a hold with an active create pin, is refused unsent and typed — never handed to the transport as a
+// request that publishes nothing.
 function barriersOverParse(parse) {
-  const Module = require('node:module');
-  const { makePublicationPinScreen } = require('../../engine/gates/publication-pin-screen.js');
+  const { makePublicationBarriers } = require('../lib/publication-barrier-core.js');
   const { hostBytesPort } = require('../host/node/ports/hostBytes.js');
-  const screenPath = require.resolve('../lib/publication-pin-screen.js');
-  const barrierPath = require.resolve('../lib/publication-barrier.js');
-  const saved = [screenPath, barrierPath].map((p) => [p, require.cache[p]]);
-  const stub = new Module(screenPath);
-  stub.filename = screenPath;
-  stub.loaded = true;
-  stub.exports = { ...makePublicationPinScreen({ url: { parse }, hostBytes: hostBytesPort() }) };
-  require.cache[screenPath] = stub;
-  delete require.cache[barrierPath];
-  try {
-    return require(barrierPath);
-  } finally {
-    for (const [p, m] of saved) if (m) require.cache[p] = m; else delete require.cache[p];
-  }
+  const defaultTransport = () => { throw new Error('this test hands each barrier its transport'); };
+  return makePublicationBarriers({ url: { parse }, hostBytes: hostBytesPort(), defaultTransport });
 }
 
 const HELD = 'contoso_project';

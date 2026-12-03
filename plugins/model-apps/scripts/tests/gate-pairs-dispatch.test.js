@@ -802,7 +802,7 @@ test('barrier differential: every trim the real barrier makes is read as a cut t
     }
   }
   assert.ok(trims >= 12, `the corpus exercised the trim (${trims})`);
-  const barrierSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'publication-barrier.js'), 'utf8');
+  const barrierSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'publication-barrier-core.js'), 'utf8');
   const trimSource = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'gates', 'publish-trim.js'), 'utf8');
   for (const literal of [
     String.raw`/<entity>([^<]*)<\/entity>/gi`,
@@ -822,7 +822,7 @@ test('barrier differential: every trim the real barrier makes is read as a cut t
 // each must hand it the cut it is reading and act on what it answers: the stand-in passes the scan's answer through, then
 // answers "nothing left" for a cut that holds text, which the barrier must withhold and the gate must not rebuild.
 test('the barrier and the gate\'s trim each read a cut publish\'s emptiness by calling the shared scan, and act on its answer', () => {
-  const files = ['../../engine/gates/publication-answers.js', '../../engine/gates/publish-trim.js', '../lib/publication-barrier.js'].map((f) => require.resolve(f));
+  const files = ['../../engine/gates/publication-answers.js', '../../engine/gates/publish-trim.js', '../lib/publication-barrier-core.js', '../lib/publication-barrier.js'].map((f) => require.resolve(f));
   const saved = files.map((f) => require.cache[f]);
   const read = (scan) => {
     for (const f of files) delete require.cache[f];
@@ -831,7 +831,7 @@ test('the barrier and the gate\'s trim each read a cut publish\'s emptiness by c
     const seen = [];
     answers.withoutEmptyElements = (xml) => { seen.push(xml); return scan(real, xml); };
     const { applyTrim } = require(files[1]);
-    const { createPublicationBarrier } = require(files[2]);
+    const { createPublicationBarrier } = require(files[3]);
     const ParameterXml = '<importexportxml><entities><entity>account</entity></entities><y>z</y></importexportxml>';
     const publish = { method: 'POST', url: D.PUBLISH, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ParameterXml }) };
     const barrier = createPublicationBarrier();
@@ -916,7 +916,7 @@ test('barrier differential: the gate reads a publish and its targets as the barr
     const at = t.indexOf('function parameterTargets(xml) {');
     return t.slice(at, t.indexOf('\n}\n', at) + 3);
   };
-  const barrierFn = fn(fs.readFileSync(path.join(__dirname, '..', 'lib', 'publication-barrier.js'), 'utf8'));
+  const barrierFn = fn(fs.readFileSync(path.join(__dirname, '..', 'lib', 'publication-barrier-core.js'), 'utf8'));
   const gateFn = fn(fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'gates', 'publish-request.js'), 'utf8'));
   assert.ok(barrierFn.length > 2000, 'the barrier still has parameterTargets');
   assert.equal(gateFn, barrierFn, 'the gate\'s parameterTargets is the barrier\'s, byte for byte');
