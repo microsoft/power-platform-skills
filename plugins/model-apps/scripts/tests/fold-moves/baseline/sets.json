@@ -1130,17 +1130,11 @@
       "https"
     ],
     "scripts/lib/declared-bpf-io.js": [
-      "child_process",
       "fs",
-      "http",
-      "https",
       "os"
     ],
     "scripts/lib/declared-chart-io.js": [
-      "child_process",
       "fs",
-      "http",
-      "https",
       "os"
     ],
     "scripts/lib/declared-configuration-io.js": [
@@ -1151,33 +1145,19 @@
       "os"
     ],
     "scripts/lib/declared-dashboard-io.js": [
-      "child_process",
       "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
+      "os"
     ],
     "scripts/lib/declared-form-io.js": [
-      "child_process",
       "fs",
-      "http",
-      "https",
       "os"
     ],
     "scripts/lib/declared-rule-io.js": [
-      "child_process",
       "fs",
-      "http",
-      "https",
       "os"
     ],
     "scripts/lib/declared-view-io.js": [
-      "child_process",
       "fs",
-      "http",
-      "https",
       "os"
     ],
     "scripts/lib/deployed-baseline.js": [
