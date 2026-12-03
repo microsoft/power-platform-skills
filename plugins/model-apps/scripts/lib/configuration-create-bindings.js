@@ -10,6 +10,7 @@
 //   createIntentCatalog  creates-port.js's
 //   parseUrl             new URL(text, base), the URL of this realm read at each call, as the module read it
 //   bytesText            a Buffer's UTF-8 text, undefined for anything else (a string is read as text by the rules)
+//   cloneStructured      structuredClone(value), the global read at each call, as the module read it
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
 const { apiPath, headerValue } = require('./workflow-effect-context.js');
 const { sentProjection } = require('./managed-create-transport.js');
@@ -33,6 +34,7 @@ const {
   createIntentCatalog: (...args) => createIntentCatalog(...args),
   parseUrl: (text, base) => new URL(text, base),
   bytesText: (raw) => (Buffer.isBuffer(raw) ? raw.toString('utf8') : undefined),
+  cloneStructured: (value) => structuredClone(value),
 });
 
 module.exports = {

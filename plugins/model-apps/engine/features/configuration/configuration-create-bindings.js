@@ -40,6 +40,8 @@
 //                        query options are read off it. Taken by a page read and by a classifier when made, before they read or
 //                        classify anything
 //   bytesText(raw)       the UTF-8 text of a host byte body (on Node: a Buffer), else undefined. Taken as parseUrl is
+//   cloneStructured(value)  a structured clone of plain data (the HTML structured clone: a value reached twice stays one,
+//                        an undefined member is kept). Taken by planOf before it checks its input and by artifactFor before it reads one
 // A host that hands one wrongly is refused, typed PORT_MISSING, with nothing done.
 const { canonicalJson, normalizeGuid } = require('../../contract/declared-reconcile.js');
 const { odataLit } = require('../../contract/odata.js');
@@ -49,13 +51,14 @@ const { sha256Hex } = require('../../support/sha256.js');
 const { takePorts, portsOnUse, HELD } = require('../../support/required-ports.js');
 
 const HOST = Object.freeze({ artifacts: HELD, apiPath: null, headerValue: null, sentProjection: null, CODES: [], acceptSaved: null, createIntentCatalog: null });
-const ON_USE = Object.freeze({ parseUrl: null, bytesText: null });
+const ON_USE = Object.freeze({ parseUrl: null, bytesText: null, cloneStructured: null });
 
 function createConfigurationCreateBindings(host) {
 const { artifacts: A, apiPath, headerValue, sentProjection, CODES, acceptSaved, createIntentCatalog } = takePorts('createConfigurationCreateBindings', host, HOST);
 const take = portsOnUse('createConfigurationCreateBindings', host, ON_USE);
 const parseUrl = (text, base) => take('parseUrl').parseUrl(text, base);
 const bytesText = (raw) => take('bytesText').bytesText(raw);
+const cloneStructured = (value) => take('cloneStructured').cloneStructured(value);
 
 // The binding store's not-found code for a bound row that is gone, and the delete refusal of this driver's scope.
 const NOT_FOUND_CODE = 'configuration-row-not-found';
@@ -594,6 +597,7 @@ function pinApiLabels(artifact, rootMode, slotModes, bases) {
  * either.
  */
 function planOf(spec, { kind, key, bindings, solution, intentFor = defaultIntentFor, boundIdOf, componentTypes, boundSlots = [], keptChildren, bases, baseGeneration, childIdOf, asIs = false } = {}) {
+  take('cloneStructured');
   if (!ROOT_KINDS.has(kind)) throw new TypeError(`planOf: ${kind} is not a configuration root kind`);
   if (asIs && typeof boundIdOf !== 'function') throw new TypeError('planOf: an as-is plan is a plan of a bound row');
   if (asIs && kind === 'duplicateRule') throw new TypeError('planOf: a duplicate rule is never adopted, so never planned as-is');
@@ -648,7 +652,7 @@ function planOf(spec, { kind, key, bindings, solution, intentFor = defaultIntent
       sensitiveInput: childKind === 'environmentVariableValue',
     };
     // A condition's namesake is any condition of the rule its declaration describes (configuration-artifacts.js describes).
-    if (childKind === 'duplicateRuleCondition') row.declared = structuredClone((entry.conditions || []).find((c) => c.key === slot));
+    if (childKind === 'duplicateRuleCondition') row.declared = cloneStructured((entry.conditions || []).find((c) => c.key === slot));
     if (childKind === 'environmentVariableValue') secrets.set(rowKey(childKind, row.key), artifact.currentValue.value);
     rows.push(row);
   }
@@ -752,7 +756,8 @@ function privateOf(planned) {
 
 /** The SDK artifact of a planned object (sdk.createArtifact input): a fresh copy, private inputs included. */
 function artifactFor(planned) {
-  return structuredClone(privateOf(planned).artifact);
+  take('cloneStructured');
+  return cloneStructured(privateOf(planned).artifact);
 }
 
 /** The run's `acceptResult` for the SDK's pushArtifact of `planned` (managed-create-context.js acceptSaved). */

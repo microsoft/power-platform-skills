@@ -118,22 +118,26 @@ function bindingsHost() {
     createIntentCatalog: (...args) => createIntentCatalog(...args),
     parseUrl: (text, base) => new URL(text, base),
     bytesText: (raw) => (Buffer.isBuffer(raw) ? raw.toString('utf8') : undefined),
+    cloneStructured: (value) => structuredClone(value),
   };
 }
 
-test('the create bindings take their held members when made, and the URL parser at the first page read, before it is sent', async () => {
+test('the create bindings take their held members when made, the URL parser at the first page read, before it is sent, and the clone before a plan is checked or an artifact read', async () => {
   for (const name of ['artifacts', 'apiPath', 'headerValue', 'sentProjection', 'CODES', 'acceptSaved', 'createIntentCatalog']) {
     const host = bindingsHost();
     delete host[name];
     assert.deepEqual(missing(() => createConfigurationCreateBindings(host)), [name], name);
   }
-  const B = createConfigurationCreateBindings(untouchable(['parseUrl', 'bytesText'], bindingsHost()));
+  const B = createConfigurationCreateBindings(untouchable(['parseUrl', 'bytesText', 'cloneStructured'], bindingsHost()));
   const asked = [];
   const dataverse = { get: async (p) => { asked.push(p); return { value: [] }; }, getAbsolute: async (u) => { asked.push(u); return { value: [] }; } };
   await assert.rejects(B.readAllPages(dataverse, 'customapis?$select=customapiid'), (e) => (assert.deepEqual(refused(e), ['parseUrl']), true));
   assert.deepEqual(asked, [], 'nothing read');
   const classifier = missing(() => B.createClassifier([]));
   assert.deepEqual(classifier, ['parseUrl', 'bytesText']);
+  const input = untouchable(['kind', 'key']);
+  assert.deepEqual(missing(() => B.planOf(V.spec(), { kind: 'notAKind' })), ['cloneStructured']);
+  assert.deepEqual(missing(() => B.artifactFor(input)), ['cloneStructured']);
 });
 
 test('the create plan takes its members when made', () => {
