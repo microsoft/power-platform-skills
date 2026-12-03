@@ -4,7 +4,6 @@
   "../engine/support/left-on-disk.js:leftOnDiskWarning | import | bare | 1",
   "../engine/transport/throttle-budget.js:makeThrottleBudget | import | bare | 1",
   "fs:lstatSync | run | module | 1",
-  "fs:lstatSync | run | module | 2",
   "fs:readFileSync | run | bare | 2",
   "fs:readFileSync | run | module | 1",
   "fs:readFileSync | run | module | 2",
@@ -1547,14 +1546,6 @@
      "fs:lstatSync",
      "run",
      "module",
-     2,
-     ".maker-workspace/apply-snapshot.lock"
-    ],
-    [
-     "file",
-     "fs:lstatSync",
-     "run",
-     "module",
      1,
      ".maker-workspace"
     ],
@@ -1803,7 +1794,7 @@
     [
      "call",
      "lib/genpage-base.js:readPlainText",
-     "run+61",
+     "run+60",
      "module",
      1
     ],
@@ -1826,7 +1817,7 @@
     [
      "call",
      "lib/genpage-base.js:pageHash",
-     "run+64",
+     "run+63",
      "module",
      1
     ],
@@ -1875,21 +1866,21 @@
     [
      "call",
      "lib/genpage-base.js:pageHash",
-     "run+72",
+     "run+71",
      "module",
      1
     ],
     [
      "call",
      "lib/genpage-base.js:writeMarker",
-     "run+73",
+     "run+72",
      "module",
      2
     ],
     [
      "call",
      "lib/safe-fs.js:writeFileSafe",
-     "run+74",
+     "run+73",
      "module",
      3
     ],
@@ -2069,14 +2060,6 @@
     ],
     [
      "file",
-     "fs:lstatSync",
-     "run",
-     "module",
-     2,
-     ".maker-workspace/pages-contoso_review.lock"
-    ],
-    [
-     "file",
      "fs:readFileSync",
      "run",
      "module",
@@ -2093,14 +2076,6 @@
     ],
     [
      "file",
-     "fs:lstatSync",
-     "run",
-     "module",
-     2,
-     ".maker-workspace/app-pages.<hash>.lock"
-    ],
-    [
-     "file",
      "fs:readFileSync",
      "run",
      "module",
@@ -2110,14 +2085,6 @@
     [
      "file",
      "fs:readFileSync",
-     "run",
-     "module",
-     2,
-     ".maker-workspace/app-build.<hash>.lock"
-    ],
-    [
-     "file",
-     "fs:lstatSync",
      "run",
      "module",
      2,
@@ -2173,7 +2140,7 @@
     [
      "call",
      "lib/output-redaction.js:makeWritesBlocking",
-     "run+114",
+     "run+110",
      "module",
      2
     ]
@@ -3500,14 +3467,6 @@
      "fs:lstatSync",
      "run",
      "module",
-     2,
-     "app/.maker-workspace/apply-snapshot.lock"
-    ],
-    [
-     "file",
-     "fs:lstatSync",
-     "run",
-     "module",
      1,
      "app/.maker-workspace"
     ],
@@ -3732,7 +3691,7 @@
     [
      "call",
      "lib/genpage-base.js:readPlainText",
-     "run+57",
+     "run+56",
      "module",
      1
     ],
@@ -3755,7 +3714,7 @@
     [
      "call",
      "lib/genpage-base.js:pageHash",
-     "run+60",
+     "run+59",
      "module",
      1
     ],
@@ -3804,21 +3763,21 @@
     [
      "call",
      "lib/genpage-base.js:pageHash",
-     "run+68",
+     "run+67",
      "module",
      1
     ],
     [
      "call",
      "lib/genpage-base.js:writeMarker",
-     "run+69",
+     "run+68",
      "module",
      2
     ],
     [
      "call",
      "lib/safe-fs.js:writeFileSafe",
-     "run+70",
+     "run+69",
      "module",
      3
     ],
@@ -3992,14 +3951,6 @@
     ],
     [
      "file",
-     "fs:lstatSync",
-     "run",
-     "module",
-     2,
-     "app/.maker-workspace/pages-contoso_review.lock"
-    ],
-    [
-     "file",
      "fs:readFileSync",
      "run",
      "module",
@@ -4016,14 +3967,6 @@
     ],
     [
      "file",
-     "fs:lstatSync",
-     "run",
-     "module",
-     2,
-     "app/.maker-workspace/app-pages.<hash>.lock"
-    ],
-    [
-     "file",
      "fs:readFileSync",
      "run",
      "module",
@@ -4033,14 +3976,6 @@
     [
      "file",
      "fs:readFileSync",
-     "run",
-     "module",
-     2,
-     "app/.maker-workspace/app-build.<hash>.lock"
-    ],
-    [
-     "file",
-     "fs:lstatSync",
      "run",
      "module",
      2,
@@ -4110,7 +4045,7 @@
     [
      "call",
      "lib/output-redaction.js:makeWritesBlocking",
-     "run+109",
+     "run+105",
      "module",
      2
     ]
@@ -4371,14 +4306,6 @@
      "fs:lstatSync",
      "run",
      "module",
-     2,
-     "app/.maker-workspace/apply-snapshot.lock"
-    ],
-    [
-     "file",
-     "fs:lstatSync",
-     "run",
-     "module",
      1,
      "app/.maker-workspace"
     ],
@@ -4513,7 +4440,7 @@
     [
      "call",
      "lib/safe-fs.js:writeFileSafe",
-     "run+45",
+     "run+44",
      "module",
      3
     ],
@@ -4754,7 +4681,7 @@
     [
      "call",
      "lib/genpage-base.js:readPlainText",
-     "run+84",
+     "run+83",
      "module",
      1
     ],
@@ -4777,7 +4704,7 @@
     [
      "call",
      "lib/genpage-base.js:pageHash",
-     "run+87",
+     "run+86",
      "module",
      1
     ],
@@ -4826,21 +4753,21 @@
     [
      "call",
      "lib/genpage-base.js:pageHash",
-     "run+95",
+     "run+94",
      "module",
      1
     ],
     [
      "call",
      "lib/genpage-base.js:writeMarker",
-     "run+96",
+     "run+95",
      "module",
      2
     ],
     [
      "call",
      "lib/safe-fs.js:writeFileSafe",
-     "run+97",
+     "run+96",
      "module",
      3
     ],
@@ -5013,14 +4940,14 @@
     [
      "call",
      "lib/genpage-base.js:writeMarker",
-     "run+125",
+     "run+124",
      "module",
      2
     ],
     [
      "call",
      "lib/safe-fs.js:writeFileSafe",
-     "run+126",
+     "run+125",
      "module",
      3
     ],
@@ -5050,14 +4977,6 @@
     ],
     [
      "file",
-     "fs:lstatSync",
-     "run",
-     "module",
-     2,
-     "app/.maker-workspace/pages-contoso_review.lock"
-    ],
-    [
-     "file",
      "fs:readFileSync",
      "run",
      "module",
@@ -5074,14 +4993,6 @@
     ],
     [
      "file",
-     "fs:lstatSync",
-     "run",
-     "module",
-     2,
-     "app/.maker-workspace/app-pages.<hash>.lock"
-    ],
-    [
-     "file",
      "fs:readFileSync",
      "run",
      "module",
@@ -5091,14 +5002,6 @@
     [
      "file",
      "fs:readFileSync",
-     "run",
-     "module",
-     2,
-     "app/.maker-workspace/app-build.<hash>.lock"
-    ],
-    [
-     "file",
-     "fs:lstatSync",
      "run",
      "module",
      2,
@@ -5160,7 +5063,7 @@
     [
      "call",
      "lib/output-redaction.js:makeWritesBlocking",
-     "run+141",
+     "run+137",
      "module",
      2
     ]
@@ -5410,14 +5313,6 @@
      "fs:lstatSync",
      "run",
      "module",
-     2,
-     ".maker-workspace/apply-snapshot.lock"
-    ],
-    [
-     "file",
-     "fs:lstatSync",
-     "run",
-     "module",
      1,
      ".maker-workspace"
     ],
@@ -5546,7 +5441,7 @@
     [
      "call",
      "lib/genpage-base.js:readMarker",
-     "run+44",
+     "run+43",
      "module",
      1
     ],
@@ -5569,7 +5464,7 @@
     [
      "call",
      "lib/genpage-base.js:compareWithMarker",
-     "run+47",
+     "run+46",
      "module",
      2
     ],
@@ -5834,7 +5729,7 @@
     [
      "call",
      "lib/genpage-base.js:readPlainText",
-     "run+91",
+     "run+90",
      "module",
      1
     ],
@@ -5857,7 +5752,7 @@
     [
      "call",
      "lib/genpage-base.js:pageHash",
-     "run+94",
+     "run+93",
      "module",
      1
     ],
@@ -5906,21 +5801,21 @@
     [
      "call",
      "lib/genpage-base.js:pageHash",
-     "run+102",
+     "run+101",
      "module",
      1
     ],
     [
      "call",
      "lib/genpage-base.js:writeMarker",
-     "run+103",
+     "run+102",
      "module",
      2
     ],
     [
      "call",
      "lib/safe-fs.js:writeFileSafe",
-     "run+104",
+     "run+103",
      "module",
      3
     ],
@@ -6100,14 +5995,6 @@
     ],
     [
      "file",
-     "fs:lstatSync",
-     "run",
-     "module",
-     2,
-     ".maker-workspace/pages-contoso_review.lock"
-    ],
-    [
-     "file",
      "fs:readFileSync",
      "run",
      "module",
@@ -6124,14 +6011,6 @@
     ],
     [
      "file",
-     "fs:lstatSync",
-     "run",
-     "module",
-     2,
-     ".maker-workspace/app-pages.<hash>.lock"
-    ],
-    [
-     "file",
      "fs:readFileSync",
      "run",
      "module",
@@ -6141,14 +6020,6 @@
     [
      "file",
      "fs:readFileSync",
-     "run",
-     "module",
-     2,
-     ".maker-workspace/app-build.<hash>.lock"
-    ],
-    [
-     "file",
-     "fs:lstatSync",
      "run",
      "module",
      2,
@@ -6204,7 +6075,7 @@
     [
      "call",
      "lib/output-redaction.js:makeWritesBlocking",
-     "run+144",
+     "run+140",
      "module",
      2
     ]
@@ -6456,14 +6327,6 @@
      "fs:lstatSync",
      "run",
      "module",
-     2,
-     ".maker-workspace/apply-snapshot.lock"
-    ],
-    [
-     "file",
-     "fs:lstatSync",
-     "run",
-     "module",
      1,
      ".maker-workspace"
     ],
@@ -6592,7 +6455,7 @@
     [
      "call",
      "lib/genpage-base.js:readMarker",
-     "run+44",
+     "run+43",
      "module",
      1
     ],
@@ -6615,21 +6478,21 @@
     [
      "call",
      "lib/genpage-base.js:compareWithMarker",
-     "run+47",
+     "run+46",
      "module",
      2
     ],
     [
      "call",
      "lib/genpage-base.js:lineDelta",
-     "run+48",
+     "run+47",
      "module",
      2
     ],
     [
      "call",
      "lib/genpage-base.js:deployedCopyPath",
-     "run+49",
+     "run+48",
      "module",
      1
     ],
@@ -6666,14 +6529,6 @@
     ],
     [
      "file",
-     "fs:lstatSync",
-     "run",
-     "module",
-     2,
-     ".maker-workspace/pages-contoso_review.lock"
-    ],
-    [
-     "file",
      "fs:readFileSync",
      "run",
      "module",
@@ -6690,14 +6545,6 @@
     ],
     [
      "file",
-     "fs:lstatSync",
-     "run",
-     "module",
-     2,
-     ".maker-workspace/app-pages.<hash>.lock"
-    ],
-    [
-     "file",
      "fs:readFileSync",
      "run",
      "module",
@@ -6707,14 +6554,6 @@
     [
      "file",
      "fs:readFileSync",
-     "run",
-     "module",
-     2,
-     ".maker-workspace/app-build.<hash>.lock"
-    ],
-    [
-     "file",
-     "fs:lstatSync",
      "run",
      "module",
      2,
@@ -6775,7 +6614,7 @@
     [
      "call",
      "lib/output-redaction.js:makeWritesBlocking",
-     "run+65",
+     "run+61",
      "module",
      2
     ]
@@ -7010,14 +6849,6 @@
     [
      "file",
      "fs:readFileSync",
-     "run",
-     "module",
-     2,
-     ".maker-workspace/apply-snapshot.lock"
-    ],
-    [
-     "file",
-     "fs:lstatSync",
      "run",
      "module",
      2,
@@ -7414,7 +7245,7 @@
     [
      "call",
      "lib/genpage-base.js:readPlainText",
-     "run+87",
+     "run+86",
      "module",
      1
     ],
@@ -7437,7 +7268,7 @@
     [
      "call",
      "lib/genpage-base.js:pageHash",
-     "run+90",
+     "run+89",
      "module",
      1
     ],
@@ -7486,21 +7317,21 @@
     [
      "call",
      "lib/genpage-base.js:pageHash",
-     "run+98",
+     "run+97",
      "module",
      1
     ],
     [
      "call",
      "lib/genpage-base.js:writeMarker",
-     "run+99",
+     "run+98",
      "module",
      2
     ],
     [
      "call",
      "lib/safe-fs.js:writeFileSafe",
-     "run+100",
+     "run+99",
      "module",
      3
     ],
@@ -7680,14 +7511,6 @@
     ],
     [
      "file",
-     "fs:lstatSync",
-     "run",
-     "module",
-     2,
-     ".maker-workspace/pages-contoso_review.lock"
-    ],
-    [
-     "file",
      "fs:readFileSync",
      "run",
      "module",
@@ -7704,14 +7527,6 @@
     ],
     [
      "file",
-     "fs:lstatSync",
-     "run",
-     "module",
-     2,
-     ".maker-workspace/app-pages.<hash>.lock"
-    ],
-    [
-     "file",
      "fs:readFileSync",
      "run",
      "module",
@@ -7721,14 +7536,6 @@
     [
      "file",
      "fs:readFileSync",
-     "run",
-     "module",
-     2,
-     ".maker-workspace/app-build.<hash>.lock"
-    ],
-    [
-     "file",
-     "fs:lstatSync",
      "run",
      "module",
      2,
@@ -7785,7 +7592,7 @@
     [
      "call",
      "lib/output-redaction.js:makeWritesBlocking",
-     "run+140",
+     "run+136",
      "module",
      2
     ]
@@ -8002,14 +7809,6 @@
      "fs:lstatSync",
      "run",
      "module",
-     2,
-     "app/.maker-workspace/apply-snapshot.lock"
-    ],
-    [
-     "file",
-     "fs:lstatSync",
-     "run",
-     "module",
      1,
      "app/.maker-workspace"
     ],
@@ -8040,14 +7839,6 @@
     [
      "file",
      "fs:readFileSync",
-     "run",
-     "module",
-     2,
-     "app/.maker-workspace/app-build.<hash>.lock"
-    ],
-    [
-     "file",
-     "fs:lstatSync",
      "run",
      "module",
      2,
@@ -8103,7 +7894,7 @@
     [
      "call",
      "lib/output-redaction.js:makeWritesBlocking",
-     "run+30",
+     "run+28",
      "module",
      2
     ]
@@ -8712,14 +8503,6 @@
     [
      "file",
      "fs:readFileSync",
-     "run",
-     "module",
-     2,
-     "app/.maker-workspace/apply-snapshot.lock"
-    ],
-    [
-     "file",
-     "fs:lstatSync",
      "run",
      "module",
      2,
