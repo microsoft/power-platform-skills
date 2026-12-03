@@ -17,10 +17,10 @@ const read = (file) => fs.readFileSync(path.join(LIB, file), 'utf8');
 const literals = (text) => [...text.matchAll(/'([a-zA-Z][a-zA-Z-]*)'/g)].map((m) => m[1]);
 const sorted = (values) => [...new Set(values)].sort();
 
-// The files whose checks a verification reports: the verify pass (engine/verify/: the coordinator and the family modules it was cut
-// into) and the checkers whose `checks` it adds as they are, by their path from the plugin folder.
+// The files whose checks a verification reports: the verify pass (engine/verify/: the coordinator and every module it requires there,
+// helpers/verify-pass-source.js) and the checkers whose `checks` it adds as they are, by their path from the plugin folder.
 const PLUGIN = path.join(__dirname, '..', '..');
-const VERIFY_PASS = ['verify-spec', 'check-plan', 'table-checks', 'binding-identity', 'view-xml', 'view-checks', 'chart-checks', 'dashboard-checks', 'form-checks', 'form-topology', 'subgrid-checks', 'form-label-checks', 'command-checks', 'process-flow-checks', 'app-shell', 'app-checks', 'page-checks', 'security-checks', 'ai-checks', 'managed-checks'].map((m) => `engine/verify/${m}.js`);
+const VERIFY_PASS = require('./helpers/verify-pass-source.js').verifyPassFiles().map((file) => path.relative(PLUGIN, file));
 const VERIFY_PRODUCERS = [...VERIFY_PASS, 'engine/features/charts/verify.js', 'engine/features/tables/schema-feature-contract.js', 'engine/features/tables/date-behavior.js', 'engine/features/tables/field-security.js', 'engine/features/tables/status-reasons-keys.js'];
 // Literals the patterns below also see that are not check kinds: an apply operation's kind (`tableFlags` — the check is `tableFlag`)
 // and the Main-form membership read's own state (`{ kind: 'inconclusive', reason }`, engine/verify/app-checks.js), neither ever a check's kind.

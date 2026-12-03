@@ -48,9 +48,10 @@ test('the native class is the bare upper-case GUID the comparison makes of every
 test('the download and verify use this classification, and neither defines one of its own', () => {
   const plugin = path.resolve(__dirname, '..', '..');
   // The download's dashboard read lives in engine/read/dashboards.js (the read the download script hands its run to), so the
-  // classification is asked there; the verify still asks it from scripts/lib.
-  for (const file of [path.join('engine', 'read', 'dashboards.js'), path.join('scripts', 'lib', 'verify-spec.js')]) {
-    const source = fs.readFileSync(path.join(plugin, file), 'utf8');
+  // classification is asked there; the verify asks it in its pass under engine/verify/ (lib/verify-spec.js only binds it), read whole.
+  for (const file of [path.join('engine', 'read', 'dashboards.js'), path.join('engine', 'verify')]) {
+    const source = file === path.join('engine', 'verify') ? require('./helpers/verify-pass-source.js').verifyPassSource().text
+      : fs.readFileSync(path.join(plugin, file), 'utf8');
     assert.match(source, /const \{ hostsCustomControl \} = require\('(?:\.\.\/)+(?:engine\/)?features\/dashboards\/tiles\.js'\);/, `${file} requires engine/features/dashboards/tiles.js`);
     assert.match(source, /\bhostsCustomControl\(/, `${file} asks it`);
     assert.doesNotMatch(source, /\b(?:const|let|function)\s+(?:hostsCustomControl|NATIVE_GRID_CLASS_ID|bareClassId)\b/, `${file} keeps no copy of it`);
