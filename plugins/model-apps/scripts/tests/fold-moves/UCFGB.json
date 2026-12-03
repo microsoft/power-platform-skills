@@ -8,6 +8,10 @@
     "scripts/lib/configuration-create-writer.js": [
       "scripts/lib/configuration-create-writer-rules.js",
       "scripts/lib/configuration-create-writer.js"
+    ],
+    "scripts/lib/configuration-create-guard.js": [
+      "scripts/lib/configuration-create-guard-rules.js",
+      "scripts/lib/configuration-create-guard.js"
     ]
   }
 }

@@ -478,16 +478,21 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   for (const m of ['configuration-create-plan', 'configuration-create-state']) {
     for (const line of artifacts.split('\n').filter((l) => l.includes(`require('./${m}.js')`))) assert.match(line, /^ {2,}/, `${m}.js is required only inside a function`);
   }
-  // The receipt guard: one lazy accessor per receipt module, reached only past the no-evidence fast path of each guard.
+  // The receipt guard: one lazy supplier per receipt module in its Node binding, and one accessor per supplier in its rules, reached
+  // only past the no-evidence fast path of each guard (the ports an entry takes first are only checked, never called).
   const guard = fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-create-guard.js'), 'utf8');
-  assert.match(guard, /^const recovery = \(\) => require\('\.\/configuration-create-recovery\.js'\);$/m);
-  assert.match(guard, /^const createState = \(\) => require\('\.\/configuration-create-state\.js'\);$/m);
-  assert.match(guard, /^const kindTable = \(\) => require\('\.\/configuration-create-plan\.js'\)\.CONFIGURATION_CREATE_RECEIPT_KIND_TABLE;$/m);
+  const guardRules = fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-create-guard-rules.js'), 'utf8');
+  assert.match(guard, /^ {2}createRecovery: \(\) => require\('\.\/configuration-create-recovery\.js'\),$/m);
+  assert.match(guard, /^ {2}createState: \(\) => require\('\.\/configuration-create-state\.js'\),$/m);
+  assert.match(guard, /^ {2}createPlan: \(\) => require\('\.\/configuration-create-plan\.js'\),$/m);
   for (const m of ['configuration-create-recovery', 'configuration-create-state', 'configuration-create-plan']) {
-    assert.equal(guard.match(new RegExp(`require\\('\\./${m}\\.js'\\)`, 'g')).length, 1, `${m}.js is required only in its accessor`);
+    assert.equal(guard.match(new RegExp(`require\\('\\./${m}\\.js'\\)`, 'g')).length, 1, `${m}.js is required only in its supplier`);
   }
-  assert.match(guard, /function assertConfigurationCreatesClear\([^\r\n]*\r?\n {2}const ws = path\.resolve\(workspaceDir\);\r?\n {2}if \(holdsNoEvidence\(ws\)\) return CLEAR;/);
-  assert.match(guard, /function assertTeardownClear\(dir\) \{\r?\n {2}if \(holdsNoEvidence\(path\.resolve\(dir\)\)\) return;/);
+  assert.match(guardRules, /^const recovery = \(\) => take\('createRecovery'\)\.createRecovery\(\);$/m);
+  assert.match(guardRules, /^const createState = \(\) => take\('createState'\)\.createState\(\);$/m);
+  assert.match(guardRules, /^const kindTable = \(\) => take\('createPlan'\)\.createPlan\(\)\.CONFIGURATION_CREATE_RECEIPT_KIND_TABLE;$/m);
+  assert.match(guardRules, /function assertConfigurationCreatesClear\([^\r\n]*\r?\n {2}take\([^\r\n]*\);\r?\n {2}const \{[^\r\n]*\} = options;\r?\n {2}const ws = files\(\)\.resolve\(workspaceDir\);\r?\n {2}if \(holdsNoEvidence\(ws\)\) return CLEAR;/);
+  assert.match(guardRules, /function assertTeardownClear\(dir\) \{\r?\n {2}take\([^\r\n]*\);\r?\n {2}if \(holdsNoEvidence\(files\(\)\.resolve\(dir\)\)\) return;/);
   assert.ok(graph.has(path.join(SCRIPTS, 'lib', 'creates-passthrough.js')));
   // Every stable-identity module, where the fold's moves put it (STABLE_IDENTITY_AT_FOLD): a listed path that names no file fails here.
   for (const m of stableIdentity().map((f) => path.join(PLUGIN, f))) {
