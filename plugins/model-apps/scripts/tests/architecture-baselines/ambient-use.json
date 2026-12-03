@@ -45,7 +45,6 @@
       "scripts/lib/detect-browser.js": 1,
       "scripts/lib/feature-flags.js": 1,
       "scripts/lib/genpage-sdk.js": 1,
-      "scripts/lib/managed-bindings.js": 1,
       "scripts/lib/managed-fragments.js": 1,
       "scripts/lib/managed-restore-report.js": 1,
       "scripts/lib/managed-standalone-fence.js": 1,

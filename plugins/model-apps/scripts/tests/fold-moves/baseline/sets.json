@@ -134,6 +134,11 @@
       "http",
       "https"
     ],
+    "scripts/host/node/managed-bindings-store.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
     "scripts/host/node/page-tree-swap.js": [
       "crypto",
       "fs",
@@ -275,11 +280,6 @@
       "fs",
       "path",
       "util"
-    ],
-    "scripts/lib/managed-bindings.js": [
-      "crypto",
-      "fs",
-      "path"
     ],
     "scripts/lib/managed-create-context.js": [
       "crypto"
@@ -822,6 +822,10 @@
       "http",
       "https"
     ],
+    "scripts/host/node/managed-bindings-store.js": [
+      "fs",
+      "os"
+    ],
     "scripts/host/node/page-tree-swap.js": [
       "fs"
     ],
@@ -834,6 +838,10 @@
       "os"
     ],
     "scripts/host/node/ports/locks.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/node/ports/managedBindings.js": [
       "fs",
       "os"
     ],
@@ -1865,9 +1873,6 @@
     ],
     "scripts/lib/maker-sdk.js": [
       "process.true"
-    ],
-    "scripts/lib/managed-bindings.js": [
-      "node:fs"
     ],
     "scripts/lib/managed-fragments.js": [
       "node:fs"
