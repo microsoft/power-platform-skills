@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { readProjectRequirements } = require('./lib/mobile-release');
+const { readJsxOpeningTag } = require('./lib/jsx-opening-tag');
 const { inspectTamaguiSupport } = require('./inspect-tamagui-support');
 
 const REQUIRED_FILES = [
@@ -375,113 +376,10 @@ function ensureColorSchemeHook(source) {
   return source.replace(rootPattern, '$1\n  const colorScheme = useColorScheme();');
 }
 
-function findJsxOpeningTagEnd(source, startIndex) {
-  let braceDepth = 0;
-  let quote = null;
-
-  for (let index = startIndex; index < source.length; index += 1) {
-    const character = source[index];
-
-    if (quote) {
-      let slashCount = 0;
-      for (let cursor = index - 1; cursor >= 0 && source[cursor] === '\\'; cursor -= 1) {
-        slashCount += 1;
-      }
-      if (character === quote && slashCount % 2 === 0) quote = null;
-      continue;
-    }
-    if (character === '\'' || character === '"' || character === '`') {
-      quote = character;
-      continue;
-    }
-    if (character === '{') {
-      braceDepth += 1;
-      continue;
-    }
-    if (character === '}') {
-      braceDepth -= 1;
-      if (braceDepth < 0) {
-        throw new Error('PowerAppsProvider opening tag contains an unmatched closing brace');
-      }
-      continue;
-    }
-    if (character === '>' && braceDepth === 0) return index;
-  }
-
-  throw new Error('PowerAppsProvider opening tag is not terminated');
-}
-
-function readJsxAttributeValue(source, startIndex) {
-  const opening = source[startIndex];
-  if (opening === '\'' || opening === '"') {
-    for (let index = startIndex + 1; index < source.length; index += 1) {
-      let slashCount = 0;
-      for (let cursor = index - 1; cursor >= 0 && source[cursor] === '\\'; cursor -= 1) {
-        slashCount += 1;
-      }
-      if (source[index] === opening && slashCount % 2 === 0) return index + 1;
-    }
-    throw new Error('PowerAppsProvider opening tag contains an unterminated quoted prop');
-  }
-  if (opening === '{') {
-    let depth = 0;
-    let quote = null;
-    for (let index = startIndex; index < source.length; index += 1) {
-      const character = source[index];
-      if (quote) {
-        let slashCount = 0;
-        for (let cursor = index - 1; cursor >= 0 && source[cursor] === '\\'; cursor -= 1) {
-          slashCount += 1;
-        }
-        if (character === quote && slashCount % 2 === 0) quote = null;
-        continue;
-      }
-      if (character === '\'' || character === '"' || character === '`') {
-        quote = character;
-      } else if (character === '{') {
-        depth += 1;
-      } else if (character === '}') {
-        depth -= 1;
-        if (depth === 0) return index + 1;
-      }
-    }
-    throw new Error('PowerAppsProvider opening tag contains an unterminated expression prop');
-  }
-  let index = startIndex;
-  while (index < source.length && !/\s/.test(source[index])) index += 1;
-  return index;
-}
-
-function getTopLevelJsxAttributes(providerProps) {
-  const attributes = new Map();
-  let index = 0;
-  while (index < providerProps.length) {
-    while (index < providerProps.length && /\s/.test(providerProps[index])) index += 1;
-    if (index >= providerProps.length || providerProps[index] === '/') break;
-    if (providerProps[index] === '{') {
-      index = readJsxAttributeValue(providerProps, index);
-      continue;
-    }
-
-    const nameMatch = providerProps.slice(index).match(/^([A-Za-z_$][\w$:.-]*)/);
-    if (!nameMatch) {
-      index += 1;
-      continue;
-    }
-    const name = nameMatch[1];
-    index += name.length;
-    while (index < providerProps.length && /\s/.test(providerProps[index])) index += 1;
-    if (providerProps[index] !== '=') {
-      attributes.set(name, true);
-      continue;
-    }
-    index += 1;
-    while (index < providerProps.length && /\s/.test(providerProps[index])) index += 1;
-    const valueStart = index;
-    index = readJsxAttributeValue(providerProps, valueStart);
-    attributes.set(name, providerProps.slice(valueStart, index));
-  }
-  return attributes;
+function readProviderTag(source, start) {
+  const tag = readJsxOpeningTag(source, start);
+  if (!tag) throw new Error('PowerAppsProvider opening tag is incomplete or contains unsupported attributes');
+  return tag;
 }
 
 function ensureProviderProps(source) {
@@ -490,9 +388,8 @@ function ensureProviderProps(source) {
     throw new Error('app/_layout.tsx does not contain a PowerAppsProvider opening tag');
   }
   const tagNameEnd = match.index + match[0].length;
-  const tagEnd = findJsxOpeningTagEnd(source, tagNameEnd);
+  const { end: tagEnd, attributes: providerAttributes } = readProviderTag(source, tagNameEnd);
   const providerProps = source.slice(tagNameEnd, tagEnd);
-  const providerAttributes = getTopLevelJsxAttributes(providerProps);
 
   const requiredProps = [
     ['tamaguiConfig', 'tamaguiConfig={tamaguiConfig}'],
@@ -559,8 +456,7 @@ function verifyRootLayout(source) {
     missing.push('PowerAppsProvider opening tag');
   } else {
     const tagNameEnd = providerMatch.index + providerMatch[0].length;
-    const tagEnd = findJsxOpeningTagEnd(source, tagNameEnd);
-    const attributes = getTopLevelJsxAttributes(source.slice(tagNameEnd, tagEnd));
+    const { attributes } = readProviderTag(source, tagNameEnd);
     const providerChecks = [
       ['Tamagui config provider prop', attributes.get('tamaguiConfig') === '{tamaguiConfig}'],
       ['default theme provider prop', attributes.has('defaultTheme')],

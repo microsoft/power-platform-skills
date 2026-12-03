@@ -5,9 +5,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createRequire } = require('node:module');
 const { inspectTamaguiSupport } = require('../scripts/inspect-tamagui-support');
+const { readJsxOpeningTag, stringLiteral } = require('../scripts/lib/jsx-opening-tag');
 
-const LEGACY_STYLES = /\b(?:hoverStyle|pressStyle|focusStyle|focusVisibleStyle|disabledStyle|enterStyle|exitStyle)\s*=|\s\$[A-Za-z]\w*\s*=/;
-const TOKEN_PROP = /\b(?:bg|background|backgroundColor|color|borderColor|fontFamily|fontSize|lineHeight|size|gap|rounded|p[xytrbl]?|m[xytrbl]?|px|py|width|height|minW|maxW|minH|maxH|top|right|bottom|left)\s*=\s*(?:["']\$[^"']*["']|\{\s*["']\$[^"']*["']\s*\})/;
+const LEGACY_STYLES = /^(?:hoverStyle|pressStyle|focusStyle|focusVisibleStyle|disabledStyle|enterStyle|exitStyle|\$[A-Za-z]\w*)$/;
+const TOKEN_PROP = /^(?:bg|background|backgroundColor|color|borderColor|fontFamily|fontSize|lineHeight|size|gap|rounded|p[xytrbl]?|m[xytrbl]?|width|height|minW|maxW|minH|maxH|top|right|bottom|left)$/;
 const WEB_ONLY = /^(?:grid(?:-|$)|inline-grid$|float-|clear-|columns-|backdrop-|space-[xy]-|divide-|sticky$|fixed$|block$|inline$|inline-flex$)/;
 
 function utilityParts(value) {
@@ -49,27 +50,34 @@ function validateTamaguiAuthoring(content, support, classifyUtility) {
     const namespace = match[1].match(/\*\s+as\s+([\w$]+)/);
     if (namespace) names.set(namespace[1], '*');
   }
-  for (const [name, imported] of names) {
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const tags = content.match(new RegExp(`<${escaped}(?:\\.[\\w$]+)*(?=[\\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>`, 'g')) || [];
-    for (const tag of tags) {
-      if (LEGACY_STYLES.test(tag) || TOKEN_PROP.test(tag)) {
-        issues.push('Tamagui v3 requires bare tokens and flat conditional values. Do not copy v2 $token, hoverStyle, or $media examples into this app.');
-      }
-      if ((imported === 'Sheet' && tag.startsWith(`<${name}.Frame`))
-        || (imported === '*' && tag.startsWith(`<${name}.Sheet.Frame`))) {
+  for (const match of content.matchAll(/<([A-Za-z_$][\w$:-]*)((?:\.[\w$]+)*)(?=[\s/<>])/g)) {
+    const imported = names.get(match[1]);
+    if (!imported && !tailwind) continue;
+    const tag = readJsxOpeningTag(content, match.index + match[0].length);
+    if (!tag) {
+      if (imported) warnings.push(`Could not fully check the opening tag for ${match[1]}${match[2]}; review its props before treating this screen as validated.`);
+      continue;
+    }
+    if (imported) {
+      if ((imported === 'Sheet' && match[2] === '.Frame') || (imported === '*' && match[2] === '.Sheet.Frame')) {
         issues.push('Tamagui v3 Sheet uses Container plus Background; review surface/layout ownership instead of retaining Sheet.Frame.');
       }
-      if (/\b(?:color|col|placeholderTextColor)\s*=\s*['"](?:(?:color|gray)[1-8]|text3)['"]/.test(tag)) {
-        issues.push('Use a verified readable foreground token such as text0/text1; faint v5 foreground steps need contrast review in both themes.');
+      for (const [prop, value] of tag.attributes) {
+        if (LEGACY_STYLES.test(prop) || (TOKEN_PROP.test(prop) && stringLiteral(value)?.startsWith('$'))) {
+          issues.push('Tamagui v3 requires bare tokens and flat conditional values. Do not copy v2 $token, hoverStyle, or $media examples into this app.');
+        }
+        if (/^(?:color|col|placeholderTextColor)$/.test(prop) && /^(?:(?:color|gray)[1-8]|text3)$/.test(stringLiteral(value))) {
+          issues.push('Use a verified readable foreground token such as text0/text1; faint v5 foreground steps need contrast review in both themes.');
+        }
       }
     }
-  }
-
-  if (tailwind) {
-    const classValues = [...content.matchAll(/\bclassName\s*=\s*(?:\{\s*)?(["'`])([\s\S]*?)\1\s*\}?/g)];
-    for (const match of classValues) {
-      const utilities = match[2].split(/\s+/).filter(Boolean);
+    if (tailwind && tag.attributes.has('className')) {
+      const classes = stringLiteral(tag.attributes.get('className'));
+      if (classes === null) {
+        warnings.push('Dynamic Tailwind classes were not fully checked. Validate their resolved values on native and web; this static check does not certify them.');
+        continue;
+      }
+      const utilities = classes.split(/\s+/).filter(Boolean);
       for (const value of utilities) {
         const { utility, modifiers } = utilityParts(value);
         if (classifyUtility && classifyUtility(value).kind === 'passthrough') {
@@ -85,10 +93,6 @@ function validateTamaguiAuthoring(content, support, classifyUtility) {
           issues.push(`"${value}" uses a faint foreground. Use the app's verified readable text/status token and check both themes.`);
         }
       }
-    }
-    if ((content.match(/\bclassName\s*=/g) || []).length > classValues.length
-      || classValues.some(match => match[1] === '`' && match[2].includes('${'))) {
-      warnings.push('Dynamic Tailwind classes were not fully checked. Validate their resolved values on native and web; this static check does not certify them.');
     }
   }
   return { issues: [...new Set(issues)], warnings: [...new Set(warnings)] };

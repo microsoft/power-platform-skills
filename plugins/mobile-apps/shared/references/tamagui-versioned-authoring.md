@@ -82,8 +82,9 @@ Use supported flex, spacing, typography, color and state utilities for shared
 screens. CSS grid, floats, backdrop filters, sibling selectors and other
 web-only utilities require explicit web-qualified behavior and a functioning
 native alternative. Unknown classes can disappear on native: a browser preview
-alone is insufficient. Prefer literal classes and explicit literal variants;
-dynamic class construction needs additional resolved-value/device validation.
+alone is insufficient. Only a complete literal `className` is checked against
+the utility grammar. Concatenations, conditionals and interpolated templates
+are reported as unverified, even when they start with a known utility.
 
 Do not add NativeWind, another Tailwind runtime, the beta native registry or
 native modules just to author classes. Preserve the existing shared Metro
