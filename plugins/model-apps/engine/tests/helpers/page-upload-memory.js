@@ -49,7 +49,7 @@ const COMMAND_ANSWERS = {
     runtimeTypes: () => 'declare const tables: {};\n',
     describe: (pageId) => ({ pageId, name: 'Overview', dataSources: [] }),
     baseLanguage: () => 1033,
-    placeInApp: (appId, plan) => ({ added: [plan.pageId], published: true }),
+    placeInApp: (appId, plan) => ({ added: plan.pages.map((p) => p.pageId), alreadyPlaced: [], appEdited: true, pinnedViews: [] }),
     removeFromApp: () => ({ removed: true, published: true }),
     delete: (pageId) => ({ pageId, name: 'Overview', fileRows: 1, conversationMessages: 0, historyRemoved: true, verified: true }),
     compilerRefresh: () => ({ ok: true }),
