@@ -11,6 +11,10 @@
     [
       "scripts/lib/configuration-create-plan-rules.js",
       "engine/features/configuration/configuration-create-plan.js"
+    ],
+    [
+      "scripts/lib/configuration-artifacts-rules.js",
+      "engine/features/configuration/configuration-artifacts.js"
     ]
   ]
 }

@@ -60,8 +60,8 @@
 //   inventoryRefusals()    the build root's connection inventory refusals (isInventoryRefusal)
 // A host that hands one wrongly is refused, typed PORT_MISSING, with nothing done. The write scopes a build handed as its own
 // and the default create port's key are one per instance.
-const { commandArgOrPlaceholder } = require('../../engine/contract/cli-failure.js');
-const { portsOnUse } = require('../../engine/support/required-ports.js');
+const { commandArgOrPlaceholder } = require('../../contract/cli-failure.js');
+const { portsOnUse } = require('../../support/required-ports.js');
 
 const ON_USE = Object.freeze({
   createPlan: null, createState: null, writeTransport: null, bodyCreates: null, passthroughCreates: null, copyMemory: null, inventoryRefusals: null,
@@ -79,7 +79,7 @@ const {
   CONFIGURATION_MIN_VERSION, EV_TYPES, MAX_PUBLISHED_RULES_PER_TABLE, GUID, isObject, lower, has, nonEmptyString, hasConfigurationFields,
   typedValueProblem, specTableFlag, validateConfiguration, counted,
   hasConfigurationDefinitions, usesConfiguration, configurationPlanItems, configurationTeardownNotes,
-} = require('../../engine/contract/configuration-artifacts.js');
+} = require('../../contract/configuration-artifacts.js');
 // Labels (a display name, a description) are compared only when the App Spec authors them, for every kind:
 // a label someone set in the maker portal is not drift, and an unauthored label must never turn into a
 // write (on a Custom API in a multilingual org a label edit is refused outright). A create still fills an
@@ -298,7 +298,7 @@ function identityStop(code, id) {
 // workspace cannot prove clean is refused by the workspace itself (lib/workspace-configuration-memory.js); that refusal
 // keeps its own code (WORKSPACE_LEGACY_CONFIGURATION_COPY), whose remedy differs: delete the old files, not refresh them.
 async function refuseLocalDraft(sdk, kind, id) {
-  const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
+  const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
   const { isLegacyCopyRefusal } = take('copyMemory').copyMemory();
   if (await hasUnsyncedEdits(sdk, kind, id, { rethrow: isLegacyCopyRefusal })) throw identityStop('create-completion-required', id);
 }
@@ -966,7 +966,7 @@ const duplicateRulePlan = {
 //   { "IsDuplicateDetectionEnabled": { "Value": true, "CanBeChanged": true, ... } }
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/entitymetadata
 async function tableDetectionEnabled(sdk, table) {
-  const { odataLit } = require('../../engine/contract/odata.js');
+  const { odataLit } = require('../../contract/odata.js');
   const answer = await sdk.dataverse.get(`/EntityDefinitions(LogicalName='${odataLit(table)}')?$select=IsDuplicateDetectionEnabled`);
   const flag = answer && answer.body && answer.body.IsDuplicateDetectionEnabled;
   if (!flag || typeof flag.Value !== 'boolean') {
@@ -980,7 +980,7 @@ async function tableDetectionEnabled(sdk, table) {
 // Published rules on a table right now (statecode 1 = Active, which is how a published rule reads).
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/duplicaterule#statecode-choicesoptions
 async function publishedRuleIds(sdk, table) {
-  const { odataLit } = require('../../engine/contract/odata.js');
+  const { odataLit } = require('../../contract/odata.js');
   const filter = encodeURIComponent(`baseentityname eq '${odataLit(table)}' and statecode eq 1`);
   const answer = await sdk.dataverse.get(`/duplicaterules?$select=duplicateruleid&$filter=${filter}`);
   const rows = answer && answer.body && Array.isArray(answer.body.value) ? answer.body.value : null;
@@ -1484,7 +1484,7 @@ const portSucceeded = (answer) => !!(answer && (answer.outcome === 'created' || 
 async function applyCreate(op, ctx, result, known) {
   const { kind, key } = op;
   const withConfigurationWrite = writeScopeOf(ctx);
-  const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
+  const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
   const creates = OWN_SCOPES.has(withConfigurationWrite) && take('bodyCreates').bodyCreates().bodyCreatesOf(ctx) || portFor(ctx);
   let parentId = null;
   if (op.detail.parentKey) {
@@ -1577,7 +1577,7 @@ const createTagOf = (kind) => {
 // A create the step refuses before anything of it is sent: its line, and the halt the step stops with.
 function refuseCreateUnit(result, op, code, reason) {
   const S = take('createState').createState();
-  const { normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
+  const { normalizeGuid } = require('../../contract/declared-reconcile.js');
   const error = S.configurationCreateHalt(code, { rootKind: createTagOf(op.kind), rootId: normalizeGuid(op.id) || undefined, reason, transition: 'prepare', dispatched: false });
   pushFinding(result, 'refused', { kind: op.kind, key: op.key, id: op.id, code, reason });
   attachCreateHalt(result, error);
@@ -1694,7 +1694,7 @@ async function applyUpdate(op, ctx, result, known) {
   const { kind, key, id } = op;
   if (kind === 'solutionVersion') { await applyVersion(op, ctx, result); return; }
   const withConfigurationWrite = writeScopeOf(ctx);
-  const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
+  const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
   // Each change is copied: the ids of new children are placed into the copy, never into the plan.
   const changes = op.detail.changes.map((change) => ({ ...change, value: Array.isArray(change.value) ? [...change.value] : change.value }));
   const created = changes.flatMap((change) => (change.created || []).map((child) => ({ change, child })));
@@ -1767,7 +1767,7 @@ async function applyUpdate(op, ctx, result, known) {
   const updateExactly = async (edits = editsOf(ctx, withConfigurationWrite)) => {
     let entered = false;
     try {
-      const answer = await (edits ? require('../../engine/features/configuration/configuration-exact-edit.js').exactEditOf(edits, { pushThrough, unsentAsGate, refuseUnsent }) : exactUpdate).update({ kind, key: portKeyOf(kind, key), id }, async ({ childIds: plannedIds = {} }, push, view) => {
+      const answer = await (edits ? require('./configuration-exact-edit.js').exactEditOf(edits, { pushThrough, unsentAsGate, refuseUnsent }) : exactUpdate).update({ kind, key: portKeyOf(kind, key), id }, async ({ childIds: plannedIds = {} }, push, view) => {
         entered = true;
         for (const { change, child } of created) {
           const childId = plannedIds[child.slot];
@@ -1868,7 +1868,7 @@ const OWN_SCOPES = new WeakSet();
 const ownScope = (scope, T = take('writeTransport').writeTransport()) => (scope === T.withConfigurationWriteView || OWN_SCOPES.add(scope), scope);
 const editsOf = (ctx, scope) => (!OWN_SCOPES.has(scope) ? null : ctx.edits && typeof ctx.edits.run === 'function' ? ctx.edits : refuseUnsent('an edit was refused unsent: the build handed its own write scope without an edit terminal'));
 // Today's scope hands its view: the write leaves through it, over the view of the protected create set it runs in when there is one (`outer`, managed-create-context.js run), so it carries both; `viewed` is the same for an update's one push, which under the build's own scope stays on the context's SDK.
-const viaChild = (ctx, scope, send, outer) => (!OWN_SCOPES.has(scope) ? (write) => send({ sdk: write(outer ? outer(ctx.sdk) : ctx.sdk) }) : (child) => send({ sdk: require('../../engine/features/configuration/configuration-child-sdk.js').childSdk(ctx.sdk, child) }));
+const viaChild = (ctx, scope, send, outer) => (!OWN_SCOPES.has(scope) ? (write) => send({ sdk: write(outer ? outer(ctx.sdk) : ctx.sdk) }) : (child) => send({ sdk: require('./configuration-child-sdk.js').childSdk(ctx.sdk, child) }));
 const viewed = (ctx, scope, send, outer) => (!OWN_SCOPES.has(scope) ? viaChild(ctx, scope, (via) => send(via.sdk), outer) : () => send(ctx.sdk));
 const pushEdit = (ctx, kind, key, id) => ctx.edits.run({ kind, key: portKeyOf(kind, key), id }, pushThrough).then((answer) => answer.result, (error) => { throw unsentAsGate(error); });
 const pushThrough = (writer, grant) => new Promise((resolve) => resolve(writer.push(grant))).catch((error) => { throw unsentAsGate(error); });
@@ -1886,7 +1886,7 @@ function refuseUnsent(message, GATE_REFUSAL = Symbol.for('power-platform-skills.
 // when the solution's membership does not already prove it (engine/managed/membership.js). `prove` reads the
 // membership afresh once at the end: an add the platform answered is not proof, and neither is a create header.
 function membershipOf(ctx) {
-  const { isRestrictedSolution } = require('../../engine/managed/system-solutions.js');
+  const { isRestrictedSolution } = require('../../managed/system-solutions.js');
   const active = !!ctx.solutionUniqueName && !isRestrictedSolution(ctx.solutionUniqueName);
   const memberships = new Map();
   const types = new Map();
@@ -1911,7 +1911,7 @@ function membershipOf(ctx) {
   // `cache` holds one membership read per kind: the step's own (`memberships`), or a fresh one (`unit`).
   const ensureIn = async (cache, op) => {
     if (!applies(op)) return null;
-    const { createSolutionMembership, ensureSolutionComponent } = require('../../engine/managed/membership.js');
+    const { createSolutionMembership, ensureSolutionComponent } = require('../../managed/membership.js');
     const withConfigurationWrite = writeScopeOf(ctx);
     let componentType;
     try {
@@ -1947,7 +1947,7 @@ function membershipOf(ctx) {
     async prove(items) {
       const wanted = items.filter((item) => applies(item));
       if (!wanted.length) return [];
-      const { readSolutionMembers } = require('../../engine/managed/membership.js');
+      const { readSolutionMembers } = require('../../managed/membership.js');
       const typed = [];
       for (const item of wanted) {
         try { typed.push({ item, type: await typeOf(item.kind) }); } catch { typed.push({ item, type: null }); }
@@ -2674,7 +2674,7 @@ function canonicalConfigurationJson(value) {
   return walk(value, '');
 }
 
-const intentSha256 = (value) => require('../../engine/support/hash.js').sha256(canonicalConfigurationJson(value));
+const intentSha256 = (value) => require('../../support/hash.js').sha256(canonicalConfigurationJson(value));
 
 const CHILD_KINDS = Object.freeze({
   environmentVariable: () => 'environmentVariableValue',

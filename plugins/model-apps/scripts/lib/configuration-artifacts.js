@@ -14,7 +14,7 @@
 // configuration-create-plan.js and configuration-create-bindings.js require this module at top level; it requires neither at top
 // level, so neither sees it half built.
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
-const { createConfigurationArtifacts } = require('./configuration-artifacts-rules.js');
+const { createConfigurationArtifacts } = require('../../engine/features/configuration/configuration-artifacts.js');
 
 const {
   CONFIGURATION_CREATE_KINDS, configurationAcceptsPort, configurationStableCreates, configurationCreateIntents, configurationCreates,
