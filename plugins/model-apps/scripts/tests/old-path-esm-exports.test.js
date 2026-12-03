@@ -89,6 +89,8 @@ const RELEASED = {
   'scripts/lib/declared-rule-io.js': ['declaredRulesByKey', 'readLiveRule', 'restoreManagedRules', 'ruleProofIssues', 'verifyDeclaredRule'],
   'scripts/lib/declared-bpf-io.js': ['bpfProofIssues', 'declaredBpfsByKey', 'readLiveBpf', 'restoreManagedBpfs', 'verifyDeclaredBpf'],
   'scripts/lib/verify-spec.js': ['appShellReferencesPage', 'hasElement', 'layoutColumnNames', 'liveNavEntries', 'notesHostInspector', 'parseFetchXml', 'subareaDashboardHasLauncher', 'subareaHasDashboard', 'subareaHasGenPage', 'verifySpec'],
+  'scripts/lib/managed-standalone-fence.js': ['APP_WRITE_WITHHELD', 'assertStandaloneAppWrite', 'createUnreadableStoreBarrier', 'openStandaloneAppWriteFence',
+    'openStandaloneManagedFence', 'rereadManagedFence'],
 };
 
 // The order of an old path's exports where it was pinned (`Object.keys` of the released module): a caller that walks them finds
@@ -102,6 +104,8 @@ const ORDER = {
   'scripts/lib/publication-permits.js': ['permitRecord', 'permitFor', 'permitFacets'],
   'scripts/lib/verify-spec.js': ['verifySpec', 'hasElement', 'subareaHasDashboard', 'subareaDashboardHasLauncher', 'liveNavEntries', 'subareaHasGenPage', 'appShellReferencesPage',
     'layoutColumnNames', 'parseFetchXml', 'notesHostInspector'],
+  'scripts/lib/managed-standalone-fence.js': ['openStandaloneManagedFence', 'assertStandaloneAppWrite', 'openStandaloneAppWriteFence', 'rereadManagedFence',
+    'createUnreadableStoreBarrier', 'APP_WRITE_WITHHELD'],
 };
 for (const [file, names] of Object.entries(ORDER)) {
   test(`the exports of ${file} are in the order they were before the move`, () => {
