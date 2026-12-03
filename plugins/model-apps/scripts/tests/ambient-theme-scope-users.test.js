@@ -28,7 +28,10 @@ const BASELINE = Object.freeze({
   // The ambient route's theme run, handed the build by its composition (nodeWriterDefaults themeRun): the writer's own part
   // (engine/build/writer/run-notes.js themeRunOf) asks the default and names no ambient route of its own.
   'scripts/lib/sdk-build.js': 1,
-  'scripts/verify-model-app.js': 3, // verify's theme reader: its SDK, the request for it, and its theme run
+  // verify's theme reader, split from its command (scripts/verify-model-app.js, 3): the request for its SDK, in the engine's reader rules;
+  // the SDK made with the guard and the theme run, in the command's Node environment.
+  'engine/verify/verify-reader.js': 1,
+  'scripts/host/verify-node.js': 2,
 });
 
 function walk(dir, out) {
