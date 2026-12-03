@@ -59,6 +59,7 @@
       "engine/build/apply-body.js",
       "engine/build/apply-preflight.js",
       "engine/build/apply-run.js",
+      "engine/operations/app-build.js",
       "scripts/build-model-app.js"
     ]
   }

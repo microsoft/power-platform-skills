@@ -11,7 +11,7 @@
 //
 // `wrap` is called once per piece — the Dataverse client, each connectivity client, the session and every family — and each is
 // answered with the child's Dataverse client, as the host binds every piece of a lease's SDK to its view's `dataverse` role
-// (host/build-root-leases.js `derive`). The view is made for one write, the call is the only thing sent through it.
+// (engine/build/apply-root-leases.js `derive`). The view is made for one write, the call is the only thing sent through it.
 //
 // Fail-closed: with no child client (a scope that hands its function nothing) or an SDK that cannot be re-based, the write is
 // refused before anything is sent, typed as a gate's unsent refusal (engine/gates/refusal-count.js, count 0) so the runtime
