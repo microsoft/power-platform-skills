@@ -12,7 +12,13 @@ const { withManagedCreateSetView } = require('./managed-create-transport.js');
 const { sealCheckedRun } = require('./managed-checked-run.js');
 const { CODES, classifyRecovery, acceptSaved, buildRowPlan, expectedOf, defaultApprovalToken, createManagedCreateContextKit } = require('../../engine/managed/managed-create-context.js');
 
-const { createManagedCreateContext } = createManagedCreateContextKit({ sealCheckedRun, withManagedCreateSetView, readOnlyCapture });
+// Each is handed as an arrow over the function this module loaded: the kit's port set calls a port with the host object as its
+// receiver (engine/support/required-ports.js takePorts binds each to it), and the library called its own imports with none.
+const { createManagedCreateContext } = createManagedCreateContextKit({
+  sealCheckedRun: (...args) => sealCheckedRun(...args),
+  withManagedCreateSetView: (...args) => withManagedCreateSetView(...args),
+  readOnlyCapture: (...args) => readOnlyCapture(...args),
+});
 
 // The protected configuration hookup of one invocation, made the first time an attempt needs it. Its caller (lib/sdk-build.js) keeps it
 // by its gate, which the CLI makes once per invocation, so every attempt of a whole-build retry (build-model-app.js) shares the one managed

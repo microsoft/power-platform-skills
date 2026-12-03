@@ -20,10 +20,12 @@ const { expectedCreateBody } = require('./create-request-body.js');
 const rules = require('../../engine/managed/creates-stable-build.js');
 
 const { stableIntents, SHIPPED_KINDS, PROOF_SCHEMA } = rules;
+// The functions are handed as arrows over the ones loaded above: the rules' port set calls a port with the host object as its
+// receiver (engine/support/required-ports.js takePorts binds each to it), and the build called its own imports with none.
 const { createStableCreates, stableViewIdentityFor } = rules.createStableBuild({
-  compositePortForSpec: createCompositePortForSpec,
-  markPreSend,
-  expectedCreateBody,
+  compositePortForSpec: (...args) => createCompositePortForSpec(...args),
+  markPreSend: (...args) => markPreSend(...args),
+  expectedCreateBody: (...args) => expectedCreateBody(...args),
   refusal: () => require('./stable-view-refusal.js'),
   bindings: () => require('./managed-bindings.js'),
   featureContract: () => require('./managed-feature-contract.js'),

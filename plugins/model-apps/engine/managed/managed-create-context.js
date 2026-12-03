@@ -53,7 +53,8 @@ const HOST = Object.freeze({ sealCheckedRun: null, withManagedCreateSetView: nul
  */
 function createManagedCreateContextKit(host) {
   let taken = null;
-  // A handed function is called as `(0, ports().member)(...)`: with no receiver, as the library called its own export before.
+  // takePorts binds each handed function to the host object; a host that must call one with no receiver hands an arrow over it
+  // (lib/managed-create-context.js does).
   const ports = () => taken || (taken = takePorts('createManagedCreateContextKit', host, HOST));
 
   /**

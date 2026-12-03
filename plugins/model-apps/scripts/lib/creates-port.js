@@ -14,7 +14,11 @@ const {
   interpretCompositePush,
   ALREADY_EXISTS,
 } = rules;
-const { createCreatesPort, createCreatesPortForSpec, createCompositeCreatesPort, createCompositePortForSpec } = rules.createCreatesPorts({ createPassthroughCreates });
+// Handed as an arrow over the function loaded above: the rules' port set calls a port with the host object as its receiver
+// (engine/support/required-ports.js takePorts binds each to it), and the library called its own import with none.
+const { createCreatesPort, createCreatesPortForSpec, createCompositeCreatesPort, createCompositePortForSpec } = rules.createCreatesPorts({
+  createPassthroughCreates: (...args) => createPassthroughCreates(...args),
+});
 
 // One object literal of names, as before the split: Node finds a CommonJS module's named exports for an ESM `import { name }` only
 // in that shape.
