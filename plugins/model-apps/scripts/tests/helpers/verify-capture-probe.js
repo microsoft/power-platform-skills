@@ -11,6 +11,15 @@
 // function, a lazy group at its first use). `receiver` is `bare` (no `this`), `module` (`this` is the module's exports) or `other`
 // (a member of an object the command built, as `deps.createAzHttpClient(…)` is called). Module paths are relative to the plugin, with
 // forward slashes, so a table recorded on one platform reads the same on another.
+//
+// A second, wider table (`extended`) watches the dispatcher too (scripts/host/engine-node-host.js, whose verify makes the run's token
+// getter) and the command's output, in one order:
+//   <who> read <module>#<name> <moment>   as above, read by `command` (the two files above) or by the `dispatcher`;
+//   call <module>#<name> <receiver> <argc>   a call of a function so read (the command's calls are in both tables);
+//   <who> look <stream>.write             the command or the dispatcher looked up process.stdout's or process.stderr's `write`;
+//   call <stream>.write <receiver> <argc>    a call of the function so looked up (`stream`: called on its stream).
+// The first table is unchanged by the second: what the dispatcher reads is handed back with a spy of its own, never the command's.
+// The probe writes { events, extended }.
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
@@ -20,9 +29,12 @@ function install(out, plugin) {
   const PLUGIN = path.resolve(plugin);
   const SCRIPTS = path.join(PLUGIN, 'scripts');
   const OWN = new Set([path.join(SCRIPTS, 'verify-model-app.js'), path.join(SCRIPTS, 'host', 'verify-node.js')].map((f) => f.toLowerCase()));
+  const DISPATCHER = path.join(SCRIPTS, 'host', 'engine-node-host.js').toLowerCase();
+  const whoOf = (at) => (!at ? null : OWN.has(at.file.toLowerCase()) ? 'command' : at.file.toLowerCase() === DISPATCHER ? 'dispatcher' : null);
   const PASS_THROUGH = new Set([__filename, path.join(PLUGIN, 'engine', 'support', 'lazy-functions.js')].map((f) => f.toLowerCase()));
   const rel = (file) => path.relative(PLUGIN, file).split(path.sep).join('/');
   const events = [];
+  const extended = [];
   const tracked = (file) => file.toLowerCase().startsWith(SCRIPTS.toLowerCase() + path.sep)
     && !file.toLowerCase().startsWith(path.join(SCRIPTS, 'tests').toLowerCase() + path.sep)
     && !OWN.has(file.toLowerCase());
@@ -47,31 +59,69 @@ function install(out, plugin) {
   }
 
   const wrapped = new WeakMap();
+  const wrappedForDispatcher = new WeakMap();
   function witness(file, exportsObject) {
     return new Proxy(exportsObject, {
       get(target, name, receiver) {
         const value = Reflect.get(target, name, receiver);
         if (typeof name !== 'string') return value;
         const at = caller();
-        if (!at || !OWN.has(at.file.toLowerCase())) return value;
+        const who = whoOf(at);
+        if (!who) return value;
         const key = `${rel(file)}#${name}`;
-        events.push(`read ${key} ${/^Object\.<anonymous>$/.test(at.fn) ? 'load' : 'call'}`);
-        if (typeof value !== 'function' || /^class\b/.test(Function.prototype.toString.call(value))) return value;
-        // A frozen member must be handed back as it is (the Proxy invariant): its read is recorded, its calls are not.
-        const own = Object.getOwnPropertyDescriptor(target, name);
-        if (own && own.configurable === false && own.writable === false) return value;
-        if (!wrapped.has(value)) {
-          const spy = function (...args) {
-            const kind = this === undefined ? 'bare' : (this === receiver || this === target) ? 'module' : 'other';
-            events.push(`call ${key} ${kind} ${args.length}`);
-            return new.target ? Reflect.construct(value, args, new.target) : Reflect.apply(value, this, args);
-          };
-          Object.defineProperty(spy, 'length', { value: value.length });
-          Object.defineProperty(spy, 'name', { value: value.name });
-          wrapped.set(value, spy);
-        }
-        return wrapped.get(value);
+        const moment = /^Object\.<anonymous>$/.test(at.fn) ? 'load' : 'call';
+        extended.push(`${who} read ${key} ${moment}`);
+        if (who === 'dispatcher') return spied(wrappedForDispatcher, { value, target, receiver, name, key }, [extended]);
+        events.push(`read ${key} ${moment}`);
+        return spied(wrapped, { value, target, receiver, name, key }, [events, extended]);
       },
+    });
+  }
+
+  // The function read, handed back as a spy that notes each of its calls in `tables`; anything else, and a class, as it is.
+  function spied(cache, { value, target, receiver, name, key }, tables) {
+    if (typeof value !== 'function' || /^class\b/.test(Function.prototype.toString.call(value))) return value;
+    // A frozen member must be handed back as it is (the Proxy invariant): its read is recorded, its calls are not.
+    const own = Object.getOwnPropertyDescriptor(target, name);
+    if (own && own.configurable === false && own.writable === false) return value;
+    if (!cache.has(value)) {
+      const spy = function (...args) {
+        const kind = this === undefined ? 'bare' : (this === receiver || this === target) ? 'module' : 'other';
+        for (const table of tables) table.push(`call ${key} ${kind} ${args.length}`);
+        return new.target ? Reflect.construct(value, args, new.target) : Reflect.apply(value, this, args);
+      };
+      Object.defineProperty(spy, 'length', { value: value.length });
+      Object.defineProperty(spy, 'name', { value: value.name });
+      cache.set(value, spy);
+    }
+    return cache.get(value);
+  }
+
+  // Each stream's `write`, as an own accessor over the one it has: a lookup by the command or the dispatcher answers a spy of what the
+  // stream would have answered, which writes the same bytes through it; any other lookup answers that function itself. A `write` assigned
+  // to the stream is kept, and answered from then on, as an assignment would have made it.
+  for (const label of ['stdout', 'stderr']) {
+    const stream = process[label];
+    let current = stream.write;
+    const spies = new WeakMap();
+    Object.defineProperty(stream, 'write', {
+      configurable: true,
+      enumerable: false,
+      get() {
+        const who = whoOf(caller());
+        if (!who) return current;
+        extended.push(`${who} look ${label}.write`);
+        const value = current;
+        if (typeof value !== 'function') return value;
+        if (!spies.has(value)) {
+          spies.set(value, function write(...args) {
+            extended.push(`call ${label}.write ${this === undefined ? 'bare' : this === stream ? 'stream' : 'other'} ${args.length}`);
+            return Reflect.apply(value, this, args);
+          });
+        }
+        return spies.get(value);
+      },
+      set(value) { current = value; },
     });
   }
 
@@ -92,7 +142,7 @@ function install(out, plugin) {
   };
 
   process.on('exit', () => {
-    fs.writeFileSync(out, `${JSON.stringify(events)}\n`);
+    fs.writeFileSync(out, `${JSON.stringify({ events, extended })}\n`);
   });
 }
 

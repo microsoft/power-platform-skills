@@ -2,7 +2,9 @@
 'use strict';
 // Records what verify's command line (scripts/verify-model-app.js) takes from this plugin's Node modules — WHEN it reads each member and
 // with WHICH receiver and argument count it calls it, in order — as the command stood before its logic moved into the engine (BASE
-// below). verify-entry-captures.test.js replays some of the same scenarios on the code as it is and compares.
+// below). verify-entry-captures.test.js replays some of the same scenarios on the code as it is and compares. The fixture's `scenarios`
+// are those reads and calls; its `extended` the same run watched wider — the dispatcher's own reads (the run's token getter) and the
+// command's lookups and calls of its output streams' `write`, in one order with the rest (the probe's second table).
 //
 // Each scenario is a route-oracle verify replay (record-route-oracle.js --check --only <name>) with helpers/verify-capture-probe.js
 // preloaded: the answers are the committed recordings, so the run is the command's real one, over the CLI or the dispatcher
@@ -38,8 +40,8 @@ function collapse(events) {
   return rows.map(({ event, times }) => (times === 1 ? event : `${event} ×${times}`));
 }
 
-// Replays `scenario` in `pluginDir` with the probe and answers the probe's events. The replay's own verdict is not read: the probe's
-// write of its table is itself a file the replay did not record.
+// Replays `scenario` in `pluginDir` with the probe and answers the probe's two tables, { events, extended } (helpers/verify-capture-probe.js).
+// The replay's own verdict is not read: the probe's write of its table is itself a file the replay did not record.
 function captureScenario(pluginDir, scenario, scratch) {
   const out = path.join(scratch, `${scenario}.json`);
   const preload = path.join(scratch, `${scenario}.preload.js`);
@@ -47,7 +49,8 @@ function captureScenario(pluginDir, scenario, scratch) {
   const env = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' };
   spawnSync(process.execPath, [path.join(pluginDir, 'scripts', 'tests', 'record-route-oracle.js'), '--check', '--operation', 'verify', '--only', scenario, '--preload', preload], { cwd: pluginDir, env, stdio: 'ignore', windowsHide: true });
   if (!fs.existsSync(out)) throw new Error(`verify-captures: ${scenario} left no table`);
-  return collapse(JSON.parse(fs.readFileSync(out, 'utf8')));
+  const { events, extended } = JSON.parse(fs.readFileSync(out, 'utf8'));
+  return { events: collapse(events), extended: collapse(extended) };
 }
 
 function record(checkout) {
@@ -55,8 +58,9 @@ function record(checkout) {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-captures-'));
   try {
     const table = {};
-    for (const scenario of scenarios()) table[scenario] = captureScenario(pluginDir, scenario, scratch);
-    return { recordedFrom: BASE, scenarios: table };
+    const extended = {};
+    for (const scenario of scenarios()) ({ events: table[scenario], extended: extended[scenario] } = captureScenario(pluginDir, scenario, scratch));
+    return { recordedFrom: BASE, scenarios: table, extended };
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }
