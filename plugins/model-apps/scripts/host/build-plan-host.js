@@ -35,24 +35,9 @@ const makerPorts = require('./node/maker-ports.js').nodeMakerPorts(() => require
 const { probeWorkspaceBindingNote } = require('../lib/workspace-binding.js');
 const { usesCommandStates } = require('../lib/command-state-contract.js');
 
-const PLAN_READ_ONLY = 'plan-read-only';
-const makeError = (code, message) => Object.assign(new Error(message), { code });
-
-// The 'engine' credential shape needs a tokens port; this one answers no token, because the run's client signs each send with the
-// Dataverse credential (getToken below) and never asks the port's (as build-write-parts.js).
-const UNSIGNED = Object.freeze({ identity: () => null, read: () => ({ token: null }) });
-
-// The session's send policy (run-transport.js `admitSend`): a GET without a body, and nothing else. Thrown before the observers and the
-// port, so a refused request is never sent.
-function admitPlanSend(_scope, { method, body }) {
-  if (String(method).toUpperCase() === 'GET' && (body === undefined || body === null)) return;
-  throw makeError(PLAN_READ_ONLY, `A plan or a preview sends reads only; the ${String(method)} was not sent.`);
-}
-
-// The one plan host has no root to end and binds nothing: it settles at once, and the outer net hands back the outcome as it is.
-const SETTLED_OK = Object.freeze({ status: 'ok', error: null, cleanup: Object.freeze([]) });
-function outcomeAsItIs(outcome) { if (outcome.thrown) throw outcome.thrown.error; return outcome.r; }
-const REFUSING_CREATES = Object.freeze({ run: async () => { throw makeError(PLAN_READ_ONLY, 'A plan or a preview creates nothing.'); } });
+// The host's rules — the read-only send policy, the unsigned tokens port, the refusing create port and the settle of a construction with
+// no root — are the engine's (engine/build/plan-host-rules.js); this file keeps the socket, the clock, the token read and the SDKs.
+const { PLAN_READ_ONLY, makeError, UNSIGNED, admitPlanSend, SETTLED_OK, outcomeAsItIs, REFUSING_CREATES } = require('../../engine/build/plan-host-rules.js');
 
 /**
  * One plan or preview's construction.

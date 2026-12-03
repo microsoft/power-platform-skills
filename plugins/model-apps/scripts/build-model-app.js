@@ -42,7 +42,7 @@ const { specTables } = lazyFunctions(() => require('../engine/managed/table-publ
 const { stagePhasesOrResolve, PHASES, STAGES } = require('../engine/support/stages.js');
 // #455: resolves the authoring LCID over the transport hatch, BEFORE constructing the SDK that
 // bakes it into the App/Form/Dashboard adapters.
-const { cliEmit, printDryRunSummary, printCommandStateResult, reportCommandStatesOfHalt } = require('../engine/features/app/build-console.js');
+const { cliEmit, printDryRunSummary, printCommandStateResult, reportCommandStatesOfHalt } = require('../engine/build/build-console.js');
 const { BuildHalt } = require('../engine/transport/halt.js'); const { offerPublicationRisk, acceptPublicationRiskAtStart, stoppedAfterEarlierAttempts, isTransientHalt, backoffMs, lockWaitMs } = require('../engine/build/build-halts.js'); const { resolveAuthoringLanguage, findExistingTable, entityHasLocalizedLabels } = lazyFunctions(() => require('./lib/entity-provision.js')); // BuildHalt is a class (made and matched), so it is taken eagerly from where entity-provision.js re-exports it
 const { nodeTransport } = require('./host/node-transport.js');
 const { createPublicationBarrier, describeWithheld } = lazyFunctions(() => require('./lib/publication-barrier.js'));

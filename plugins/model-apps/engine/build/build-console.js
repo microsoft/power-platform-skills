@@ -3,7 +3,7 @@
 // summary (printDryRunSummary), a --preview-push's findings (printPushPreview) and what a run plans or leaves of its command states.
 // Words only: each takes the `log` (or `say`) it writes through, so the command line (scripts/build-model-app.js) and the engine's
 // plan (engine/features/app/plan-run.js) print the same lines.
-const { appUniqueName } = require('../../contract/app-unique-name.js');
+const { appUniqueName } = require('../contract/app-unique-name.js');
 
 // Turn engine progress events into a phase-grouped, status-marked build log:
 //   ▶ <phase>
@@ -95,7 +95,7 @@ function printCommandStatePlan(plan, log) {
 // commandStates after an apply: each row's outcome and its history, worded from the row's facts (engine/features/commands/command-state-run.js ROW_MESSAGES), and each
 // declared table's publication, in fixed words.
 function printCommandStateResult(states, log) {
-  const { ROW_MESSAGES } = require('../commands/command-state-run.js');
+  const { ROW_MESSAGES } = require('../features/commands/command-state-run.js');
   for (const row of states.rows || []) {
     log(`  ${ROW_MESSAGES.resultLine(row)}`);
   }
