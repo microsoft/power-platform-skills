@@ -106,7 +106,14 @@ const goldenName = (script) => `write-faults-${script.replace(/\.js$/, '')}.json
 
 // A run's temporary workspace is named by the script, its pid and a random suffix (mkdtemp), as is the notice a later run gives when it
 // removes one a killed run left: "… create-connection-reference-29436-Ywg7ZE (pid 29436)". Only the pid and the suffix are replaced.
-const WORKSPACE = [[/([a-z]+(?:-[a-z]+)*)-\d+-[A-Za-z0-9]{6}\b/g, '$1-<pid>-<suffix>'], [/\(pid \d+\)/g, '(pid <pid>)']];
+// Where the system has user ids (Linux, macOS) the folder that holds the workspaces carries the user's id, so that two users of one
+// machine do not share it: ".../power-platform-skills-model-apps-1001". Windows has no such id and no suffix; the pins name the folder
+// without one, so the id is dropped.
+const WORKSPACE = [
+  [/(power-platform-skills-model-apps)-\d+(?![-\w])/g, '$1'],
+  [/([a-z]+(?:-[a-z]+)*)-\d+-[A-Za-z0-9]{6}\b/g, '$1-<pid>-<suffix>'],
+  [/\(pid \d+\)/g, '(pid <pid>)'],
+];
 const scrub = (value, rules) => (value === null || value === undefined ? value : JSON.parse(rules.reduce((t, [re, to]) => t.replace(re, to), JSON.stringify(value))));
 
 async function record(script, cases, normalize = []) {
