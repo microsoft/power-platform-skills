@@ -16,7 +16,7 @@ const { sentProjection } = require('./managed-create-transport.js');
 const { CODES, acceptSaved } = require('./managed-create-context.js');
 const { createIntentCatalog } = require('./creates-port.js');
 const A = require('./configuration-artifacts.js');
-const { createConfigurationCreateBindings } = require('./configuration-create-bindings-rules.js');
+const { createConfigurationCreateBindings } = require('../../engine/features/configuration/configuration-create-bindings.js');
 
 const {
   NOT_FOUND_CODE, DELETE_CODE, PRIVATE_MISMATCH, KINDS, planOf, declarationSha256Of, artifactFor, acceptResultFor, postPlannedVariableValue,

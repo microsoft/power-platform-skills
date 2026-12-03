@@ -3,6 +3,10 @@
     [
       "scripts/lib/configuration-protected-sets-rules.js",
       "engine/features/configuration/configuration-protected-sets.js"
+    ],
+    [
+      "scripts/lib/configuration-create-bindings-rules.js",
+      "engine/features/configuration/configuration-create-bindings.js"
     ]
   ]
 }

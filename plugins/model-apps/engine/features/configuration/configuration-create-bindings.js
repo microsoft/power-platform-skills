@@ -41,12 +41,12 @@
 //                        classify anything
 //   bytesText(raw)       the UTF-8 text of a host byte body (on Node: a Buffer), else undefined. Taken as parseUrl is
 // A host that hands one wrongly is refused, typed PORT_MISSING, with nothing done.
-const { canonicalJson, normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
-const { odataLit } = require('../../engine/contract/odata.js');
-const { isRestrictedSolution } = require('../../engine/managed/system-solutions.js');
-const { intentFor: defaultIntentFor } = require('../../engine/contract/creates-capabilities.js');
-const { sha256Hex } = require('../../engine/support/sha256.js');
-const { takePorts, portsOnUse, HELD } = require('../../engine/support/required-ports.js');
+const { canonicalJson, normalizeGuid } = require('../../contract/declared-reconcile.js');
+const { odataLit } = require('../../contract/odata.js');
+const { isRestrictedSolution } = require('../../managed/system-solutions.js');
+const { intentFor: defaultIntentFor } = require('../../contract/creates-capabilities.js');
+const { sha256Hex } = require('../../support/sha256.js');
+const { takePorts, portsOnUse, HELD } = require('../../support/required-ports.js');
 
 const HOST = Object.freeze({ artifacts: HELD, apiPath: null, headerValue: null, sentProjection: null, CODES: [], acceptSaved: null, createIntentCatalog: null });
 const ON_USE = Object.freeze({ parseUrl: null, bytesText: null });
