@@ -150,19 +150,22 @@ function replayRead(rec) {
   return { read, log };
 }
 
-// The host ports of a recorded pass, in memory: each answers what the recorded pass's port answered, call by call, in order.
+// The host ports of a recorded pass, in memory: each answers what the recorded pass's port answered, call by call, in order — or
+// throws what it threw (`t` in place of `r`).
 // `proveAppOverride` is not among them — the realm hands the engine's own (engine/features/app/ai-app-settings.js), whose reads
 // go through the recorded `read`.
 function memoryPorts(rec) {
   const queues = new Map();
-  for (const { p, r } of rec.ports || []) {
-    if (!queues.has(p)) queues.set(p, []);
-    queues.get(p).push(r);
+  for (const answer of rec.ports || []) {
+    if (!queues.has(answer.p)) queues.set(answer.p, []);
+    queues.get(answer.p).push(answer);
   }
   const port = (p) => () => {
     const q = queues.get(p);
     if (!q || !q.length) throw new Error(`verify goldens: an unrecorded call of ${p}`);
-    return decode(q.shift());
+    const answer = q.shift();
+    if ('t' in answer) throw decode(answer.t);
+    return decode(answer.r);
   };
   return {
     ports: {
