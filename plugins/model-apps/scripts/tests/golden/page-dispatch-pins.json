@@ -1,0 +1,5263 @@
+{
+ "about": "genpage-upload.js and genpage.js as command lines over the fake page tables, which modelapps.js page.upload and page.command must match: helpers/page-dispatch-pins.js",
+ "cases": {
+  "upload/create": {
+   "exit": 0,
+   "result": {
+    "ok": true,
+    "pageId": "<new-1>",
+    "updated": false
+   },
+   "trace": [
+    [
+     "fs",
+     "lstatSync",
+     "prompt.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "prompt.txt"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "message.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "message.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "page.tsx"
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
+     ""
+    ],
+    [
+     "request",
+     "POST",
+     "/$batch",
+     "a63d0e315db7a437:26736"
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-4>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-4>",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-5>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-6>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-7>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-8>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-4>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-4>",
+     ""
+    ],
+    [
+     "request",
+     "POST",
+     "/PublishXml",
+     "ecb69fa3c3dbc146:128"
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-4>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-4>",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-5>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-6>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-7>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-8>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-4>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-4>",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-5>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-6>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-7>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-8>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-4>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-4>",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "page.tsx"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "page.tsx"
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-4>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-4>",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-5>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-6>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-7>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-8>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-4>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     ".page.tsx.genpage-base.json"
+    ],
+    [
+     "fs",
+     "openSync",
+     "..page.tsx.genpage-base.json.<pid>.<random>.tmp",
+     "wx"
+    ],
+    [
+     "fs",
+     "renameSync",
+     "..page.tsx.genpage-base.json.<pid>.<random>.tmp",
+     ".page.tsx.genpage-base.json"
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "<id-4>",
+      "name": "Accounts"
+     }
+    ],
+    "published": [
+     "<id-4>"
+    ],
+    "app": null
+   },
+   "files": [
+    ".page.tsx.genpage-base.json fffef5599df6",
+    "app/",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  },
+  "upload/create-placed": {
+   "exit": 0,
+   "result": {
+    "ok": true,
+    "pageId": "<new-1>",
+    "appId": "22222222-2222-4222-8222-222222222222",
+    "updated": false,
+    "addedToSitemap": true
+   },
+   "trace": [
+    [
+     "fs",
+     "lstatSync",
+     "prompt.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "prompt.txt"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "message.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "message.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "page.tsx"
+    ],
+    [
+     "fs",
+     "readdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/apply-snapshot.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-build.<hash>.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-pages.<hash>.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/pages-contoso_review.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "readdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "request",
+     "GET",
+     "/organizations?$select=languagecode",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/RetrieveProvisionedLanguages()",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/RetrieveAvailableLanguages()",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps(<id-2>)?$select=sitemapid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
+     ""
+    ],
+    [
+     "request",
+     "POST",
+     "/$batch",
+     "c200fe5cb456e196:26739"
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-7>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-8>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-9>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-10>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
+     ""
+    ],
+    [
+     "request",
+     "POST",
+     "/PublishXml",
+     "15b39f23fc87e400:128"
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-7>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-8>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-9>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-10>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-7>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-8>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-9>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-10>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "page.tsx"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "page.tsx"
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-7>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-8>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-9>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-10>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-6>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     ".page.tsx.genpage-base.json"
+    ],
+    [
+     "fs",
+     "openSync",
+     "..page.tsx.genpage-base.json.<pid>.<random>.tmp",
+     "wx"
+    ],
+    [
+     "fs",
+     "renameSync",
+     "..page.tsx.genpage-base.json.<pid>.<random>.tmp",
+     ".page.tsx.genpage-base.json"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps(<id-2>)?$select=sitemapid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20<id-6>",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "PATCH",
+     "/sitemaps(<id-2>)?$select=sitemapid",
+     "92a872679d869ce4:842"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>",
+     ""
+    ],
+    [
+     "request",
+     "POST",
+     "/AddAppComponents",
+     "8bc7dd2055a9b70f:140"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
+     ""
+    ],
+    [
+     "request",
+     "POST",
+     "/PublishXml",
+     "d63530fc0bd3b2e2:138"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     ".page.tsx.genpage-base.json"
+    ],
+    [
+     "fs",
+     "openSync",
+     "..page.tsx.genpage-base.json.<pid>.<random>.tmp",
+     "wx"
+    ],
+    [
+     "fs",
+     "renameSync",
+     "..page.tsx.genpage-base.json.<pid>.<random>.tmp",
+     ".page.tsx.genpage-base.json"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "<id-6>",
+      "name": "Accounts"
+     },
+     {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     },
+     {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha"
+     }
+    ],
+    "published": [
+     "<id-6>"
+    ],
+    "app": {
+     "publishAttempts": 1,
+     "xml": "<SiteMap IntroducedVersion=\"7.0.0.0\"><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\" /></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\" /></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\" VectorIcon=\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\"><Titles><Title LCID=\"1033\" Title=\"Existing\" /></Titles></SubArea><SubArea Id=\"genpage_<id-6>\" GenPageId=\"<id-6>\" ResourceId=\"SitemapDesigner.NewSubArea\" Client=\"All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web\" Sku=\"All,OnPremise,Live,SPLA\" AvailableOffline=\"true\" PassParams=\"false\" VectorIcon=\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\"><Titles><Title LCID=\"1033\" Title=\"Accounts\" /></Titles></SubArea></Group></Area></SiteMap>",
+     "publishedXml": "<SiteMap IntroducedVersion=\"7.0.0.0\"><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\" /></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\" /></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\" VectorIcon=\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\"><Titles><Title LCID=\"1033\" Title=\"Existing\" /></Titles></SubArea><SubArea Id=\"genpage_<id-6>\" GenPageId=\"<id-6>\" ResourceId=\"SitemapDesigner.NewSubArea\" Client=\"All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web\" Sku=\"All,OnPremise,Live,SPLA\" AvailableOffline=\"true\" PassParams=\"false\" VectorIcon=\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\"><Titles><Title LCID=\"1033\" Title=\"Accounts\" /></Titles></SubArea></Group></Area></SiteMap>"
+    }
+   },
+   "files": [
+    ".page.tsx.genpage-base.json ba49280d0316",
+    "app/",
+    "app/.maker-workspace/",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  },
+  "upload/refused-before-read": {
+   "exit": 1,
+   "result": {
+    "error": "--code-file could not be read: ENOENT: no such file or directory, open '<RUN>/nowhere.tsx'"
+   },
+   "trace": [
+    [
+     "fs",
+     "lstatSync",
+     "prompt.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "prompt.txt"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "message.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "message.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "nowhere.tsx"
+    ]
+   ],
+   "world": {
+    "pages": [],
+    "published": [],
+    "app": null
+   },
+   "files": [
+    "app/",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  },
+  "upload/managed-debt": {
+   "exit": 1,
+   "result": {
+    "ok": false,
+    "appId": "22222222-2222-4222-8222-222222222222",
+    "code": "publication-withheld",
+    "outcome": "nothing",
+    "error": "the app was not written or published: the forms the app holds could not be read, so it may hold a form of account, whose publish is withheld because managed view \"account/held\" (an earlier change is not yet proved) ended refused or unknown after saving. An app publish puts the saved changes of the forms it holds live ahead of their table's publish, which would leave them unpublished for good. Everything saved stays saved and unpublished; repair and rerun"
+   },
+   "trace": [
+    [
+     "fs",
+     "lstatSync",
+     "prompt.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "prompt.txt"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "message.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "message.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "page.tsx"
+    ],
+    [
+     "fs",
+     "readdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/app-spec.json"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/managed-bindings.<hash>.json"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/managed-bindings.<hash>.json"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/managed-bindings.<hash>.json"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/managed-bindings.<hash>.json"
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     },
+     {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha"
+     }
+    ],
+    "published": [],
+    "app": {
+     "publishAttempts": 0,
+     "xml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea></Group></Area></SiteMap>",
+     "publishedXml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea></Group></Area></SiteMap>"
+    }
+   },
+   "files": [
+    "app/",
+    "app/.maker-workspace/",
+    "app/.maker-workspace/managed-bindings.<hash>.json 311fe9235386",
+    "app/app-spec.json 73bc2d61213c",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  },
+  "upload/lease-held": {
+   "exit": 1,
+   "result": {
+    "ok": false,
+    "appId": "22222222-2222-4222-8222-222222222222",
+    "code": "pages-locked",
+    "outcome": "nothing",
+    "error": "another build is deploying pages for 'contoso_review' — refusing a second concurrent pages deploy (would risk duplicate page creation). Retry after it finishes, or delete <RUN>/app/.maker-workspace/app-pages.2865d21dcf44d660bc7e48a334db48c064105f025cb5d33134f96daf51a963c0.lock if it is stale."
+   },
+   "trace": [
+    [
+     "fs",
+     "lstatSync",
+     "prompt.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "prompt.txt"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "message.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "message.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "page.tsx"
+    ],
+    [
+     "fs",
+     "readdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/apply-snapshot.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-build.<hash>.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-pages.<hash>.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     },
+     {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha"
+     }
+    ],
+    "published": [],
+    "app": {
+     "publishAttempts": 0,
+     "xml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea></Group></Area></SiteMap>",
+     "publishedXml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea></Group></Area></SiteMap>"
+    }
+   },
+   "files": [
+    "app/",
+    "app/.maker-workspace/",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  },
+  "upload/publish-failed": {
+   "exit": 1,
+   "result": {
+    "ok": false,
+    "pageId": "<new-1>",
+    "appId": "22222222-2222-4222-8222-222222222222",
+    "error": "page <new-1> was created and published, and it is placed in app 22222222-2222-4222-8222-222222222222's saved navigation, but the app's publish is not finished: the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: PublishXml unavailable) — the pages are in the app's saved navigation and show once it is published. To finish it, run the same command again with --page-id <new-1> added and nothing else changed: the page is already published and placed, so only the app is published again and checked (the base marker beside page.tsx records that it is not done)."
+   },
+   "trace": [
+    [
+     "fs",
+     "lstatSync",
+     "prompt.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "prompt.txt"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "message.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "message.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "page.tsx"
+    ],
+    [
+     "fs",
+     "readdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/apply-snapshot.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-build.<hash>.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-pages.<hash>.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/pages-contoso_review.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "readdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "request",
+     "GET",
+     "/organizations?$select=languagecode",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/RetrieveProvisionedLanguages()",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/RetrieveAvailableLanguages()",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps(<id-2>)?$select=sitemapid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
+     ""
+    ],
+    [
+     "request",
+     "POST",
+     "/$batch",
+     "c200fe5cb456e196:26739"
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-7>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-8>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-9>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-10>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
+     ""
+    ],
+    [
+     "request",
+     "POST",
+     "/PublishXml",
+     "15b39f23fc87e400:128"
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-7>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-8>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-9>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-10>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-7>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-8>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-9>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-10>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "page.tsx"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "page.tsx"
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-7>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-8>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-9>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-10>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-6>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     ".page.tsx.genpage-base.json"
+    ],
+    [
+     "fs",
+     "openSync",
+     "..page.tsx.genpage-base.json.<pid>.<random>.tmp",
+     "wx"
+    ],
+    [
+     "fs",
+     "renameSync",
+     "..page.tsx.genpage-base.json.<pid>.<random>.tmp",
+     ".page.tsx.genpage-base.json"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps(<id-2>)?$select=sitemapid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20<id-6>",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "PATCH",
+     "/sitemaps(<id-2>)?$select=sitemapid",
+     "92a872679d869ce4:842"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>",
+     ""
+    ],
+    [
+     "request",
+     "POST",
+     "/AddAppComponents",
+     "8bc7dd2055a9b70f:140"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
+     ""
+    ],
+    [
+     "request",
+     "POST",
+     "/PublishXml",
+     "d63530fc0bd3b2e2:138"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "<id-6>",
+      "name": "Accounts"
+     },
+     {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     },
+     {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha"
+     }
+    ],
+    "published": [
+     "<id-6>"
+    ],
+    "app": {
+     "publishAttempts": 1,
+     "xml": "<SiteMap IntroducedVersion=\"7.0.0.0\"><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\" /></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\" /></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\" VectorIcon=\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\"><Titles><Title LCID=\"1033\" Title=\"Existing\" /></Titles></SubArea><SubArea Id=\"genpage_<id-6>\" GenPageId=\"<id-6>\" ResourceId=\"SitemapDesigner.NewSubArea\" Client=\"All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web\" Sku=\"All,OnPremise,Live,SPLA\" AvailableOffline=\"true\" PassParams=\"false\" VectorIcon=\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\"><Titles><Title LCID=\"1033\" Title=\"Accounts\" /></Titles></SubArea></Group></Area></SiteMap>",
+     "publishedXml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea></Group></Area></SiteMap>"
+    }
+   },
+   "files": [
+    ".page.tsx.genpage-base.json b826d435205c",
+    "app/",
+    "app/.maker-workspace/",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  },
+  "upload/sigint-placed": {
+   "exit": "interrupted",
+   "result": {
+    "unparsed": ""
+   },
+   "trace": [
+    [
+     "fs",
+     "lstatSync",
+     "prompt.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "prompt.txt"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "message.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "message.txt"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "page.tsx"
+    ],
+    [
+     "fs",
+     "readdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/apply-snapshot.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-build.<hash>.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-pages.<hash>.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/pages-contoso_review.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "readdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "request",
+     "GET",
+     "/organizations?$select=languagecode",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/RetrieveProvisionedLanguages()",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/RetrieveAvailableLanguages()",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps(<id-2>)?$select=sitemapid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
+     ""
+    ],
+    [
+     "request",
+     "POST",
+     "/$batch",
+     "c200fe5cb456e196:26739"
+    ],
+    [
+     "sigint",
+     "default"
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     },
+     {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha"
+     }
+    ],
+    "published": [],
+    "app": {
+     "publishAttempts": 0,
+     "xml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea></Group></Area></SiteMap>",
+     "publishedXml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea></Group></Area></SiteMap>"
+    }
+   },
+   "files": [
+    "app/",
+    "app/.maker-workspace/",
+    "app/.maker-workspace/app-build.<hash>.lock",
+    "app/.maker-workspace/app-pages.<hash>.lock",
+    "app/.maker-workspace/pages-contoso_review.lock",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 2
+  },
+  "command/list": {
+   "exit": 0,
+   "result": {
+    "ok": true,
+    "scope": "environment",
+    "count": 3,
+    "pages": [
+     {
+      "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha"
+     },
+     {
+      "pageId": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "pageId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     }
+    ]
+   },
+   "trace": [
+    [
+     "request",
+     "GET",
+     "/uxagentprojects?$select=uxagentprojectid%2Cname",
+     ""
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     },
+     {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha"
+     }
+    ],
+    "published": [],
+    "app": null
+   },
+   "files": [
+    "app/",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  },
+  "command/list-in-app": {
+   "exit": 0,
+   "result": {
+    "ok": true,
+    "scope": "app",
+    "appId": "22222222-2222-4222-8222-222222222222",
+    "layer": "saved",
+    "count": 2,
+    "pages": [
+     {
+      "pageId": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing",
+      "title": "Existing"
+     },
+     {
+      "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha",
+      "title": "Page bbbb"
+     }
+    ]
+   },
+   "trace": [
+    [
+     "request",
+     "GET",
+     "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps(<id-2>)?$select=sitemapid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects?$select=uxagentprojectid%2Cname",
+     ""
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     },
+     {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha"
+     }
+    ],
+    "published": [],
+    "app": {
+     "publishAttempts": 0,
+     "xml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea><SubArea Id=\"s_bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\" GenPageId=\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"><Titles><Title LCID=\"1033\" Title=\"Page bbbb\"/></Titles></SubArea></Group></Area></SiteMap>",
+     "publishedXml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea></Group></Area></SiteMap>"
+    }
+   },
+   "files": [
+    "app/",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  },
+  "command/download": {
+   "exit": 0,
+   "result": {
+    "ok": true,
+    "outputDirectory": "<RUN>/out",
+    "pages": [
+     {
+      "pageId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview",
+      "directory": "<RUN>/out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "files": [
+       "page.tsx",
+       "config.json",
+       "prompt.txt"
+      ]
+     },
+     {
+      "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha",
+      "directory": "<RUN>/out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "files": [
+       "page.tsx",
+       "config.json",
+       "prompt.txt"
+      ]
+     }
+    ]
+   },
+   "trace": [
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-1>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-2>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-3>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-4>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa&$orderby=createdon%20asc%2Cversionnumber%20asc",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-5>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-6>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-7>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-8>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "out"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/page.tsx"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/config.json"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/prompt.txt"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/page.tsx"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/config.json"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/prompt.txt"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/page.tsx"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/page.tsx"
+    ],
+    [
+     "fs",
+     "openSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/.page.tsx.<pid>.<random>.tmp",
+     "wx"
+    ],
+    [
+     "fs",
+     "renameSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/.page.tsx.<pid>.<random>.tmp",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/page.tsx"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/config.json"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/config.json"
+    ],
+    [
+     "fs",
+     "openSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/.config.json.<pid>.<random>.tmp",
+     "wx"
+    ],
+    [
+     "fs",
+     "renameSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/.config.json.<pid>.<random>.tmp",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/config.json"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/prompt.txt"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/prompt.txt"
+    ],
+    [
+     "fs",
+     "openSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/.prompt.txt.<pid>.<random>.tmp",
+     "wx"
+    ],
+    [
+     "fs",
+     "renameSync",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/.prompt.txt.<pid>.<random>.tmp",
+     "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/prompt.txt"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/page.tsx"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/page.tsx"
+    ],
+    [
+     "fs",
+     "openSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/.page.tsx.<pid>.<random>.tmp",
+     "wx"
+    ],
+    [
+     "fs",
+     "renameSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/.page.tsx.<pid>.<random>.tmp",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/page.tsx"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/config.json"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/config.json"
+    ],
+    [
+     "fs",
+     "openSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/.config.json.<pid>.<random>.tmp",
+     "wx"
+    ],
+    [
+     "fs",
+     "renameSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/.config.json.<pid>.<random>.tmp",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/config.json"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/prompt.txt"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/prompt.txt"
+    ],
+    [
+     "fs",
+     "openSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/.prompt.txt.<pid>.<random>.tmp",
+     "wx"
+    ],
+    [
+     "fs",
+     "renameSync",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/.prompt.txt.<pid>.<random>.tmp",
+     "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/prompt.txt"
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     },
+     {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha"
+     }
+    ],
+    "published": [],
+    "app": null
+   },
+   "files": [
+    "app/",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "out/",
+    "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/",
+    "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/config.json cd219b9221c6",
+    "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/page.tsx 61bf5d5cb656",
+    "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/prompt.txt cdd0be98a55f",
+    "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/",
+    "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/config.json cd219b9221c6",
+    "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/page.tsx 0ff32b8a64b3",
+    "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/prompt.txt 94a72c074cfe",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  },
+  "command/types": {
+   "exit": 0,
+   "result": {
+    "ok": true,
+    "outputFile": "<RUN>/out/RuntimeTypes.ts",
+    "dataSources": [
+     "account"
+    ],
+    "detail": "colors",
+    "bytes": 9813
+   },
+   "trace": [
+    [
+     "fs",
+     "lstatSync",
+     "out/RuntimeTypes.ts"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out"
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "out"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/RuntimeTypes.ts"
+    ],
+    [
+     "fs",
+     "openSync",
+     "out/.RuntimeTypes.ts.<pid>.<random>.tmp",
+     "wx"
+    ],
+    [
+     "fs",
+     "renameSync",
+     "out/.RuntimeTypes.ts.<pid>.<random>.tmp",
+     "out/RuntimeTypes.ts"
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     },
+     {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha"
+     }
+    ],
+    "published": [],
+    "app": null
+   },
+   "files": [
+    "app/",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "out/",
+    "out/RuntimeTypes.ts 9575ba729ed4",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  },
+  "command/add-to-app": {
+   "exit": 0,
+   "result": {
+    "ok": true,
+    "appId": "22222222-2222-4222-8222-222222222222",
+    "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "added": true,
+    "alreadyPlaced": false,
+    "title": "alpha",
+    "appEdited": true,
+    "published": true,
+    "pinnedViews": [
+     "<new-1>"
+    ],
+    "dataSources": [
+     "account"
+    ],
+    "languageCode": 1033
+   },
+   "trace": [
+    [
+     "fs",
+     "readdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/apply-snapshot.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-build.<hash>.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-pages.<hash>.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/pages-contoso_review.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "readdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-1>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-2>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-3>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-4>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/organizations?$select=languagecode",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/RetrieveProvisionedLanguages()",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/RetrieveAvailableLanguages()",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps(<id-6>)?$select=sitemapid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-6>&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2026",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "PATCH",
+     "/sitemaps(<id-6>)?$select=sitemapid",
+     "369d38d3a5682b04:899"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>",
+     ""
+    ],
+    [
+     "request",
+     "POST",
+     "/AddAppComponents",
+     "7b1a51fc916374d5:139"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2026",
+     ""
+    ],
+    [
+     "request",
+     "POST",
+     "/PublishXml",
+     "d63530fc0bd3b2e2:138"
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules?$select=appmoduleid%2Cappmoduleidunique&$filter=uniquename%20eq%20'contoso_review'&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps?$select=sitemapxml&$filter=sitemapid%20eq%20<id-6>&$top=1",
+     ""
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     },
+     {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha"
+     }
+    ],
+    "published": [],
+    "app": {
+     "publishAttempts": 1,
+     "xml": "<SiteMap IntroducedVersion=\"7.0.0.0\"><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\" /></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\" /></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\" VectorIcon=\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\"><Titles><Title LCID=\"1033\" Title=\"Existing\" /></Titles></SubArea><SubArea Id=\"genpage_bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\" GenPageId=\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\" ResourceId=\"SitemapDesigner.NewSubArea\" Client=\"All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web\" Sku=\"All,OnPremise,Live,SPLA\" AvailableOffline=\"true\" PassParams=\"false\" VectorIcon=\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\"><Titles><Title LCID=\"1033\" Title=\"alpha\" /></Titles></SubArea></Group></Area></SiteMap>",
+     "publishedXml": "<SiteMap IntroducedVersion=\"7.0.0.0\"><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\" /></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\" /></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\" VectorIcon=\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\"><Titles><Title LCID=\"1033\" Title=\"Existing\" /></Titles></SubArea><SubArea Id=\"genpage_bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\" GenPageId=\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\" ResourceId=\"SitemapDesigner.NewSubArea\" Client=\"All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web\" Sku=\"All,OnPremise,Live,SPLA\" AvailableOffline=\"true\" PassParams=\"false\" VectorIcon=\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\"><Titles><Title LCID=\"1033\" Title=\"alpha\" /></Titles></SubArea></Group></Area></SiteMap>"
+    }
+   },
+   "files": [
+    "app/",
+    "app/.maker-workspace/",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  },
+  "command/add-to-app-managed-debt": {
+   "exit": 1,
+   "result": {
+    "ok": false,
+    "error": "the app was not written or published: the forms the app holds could not be read, so it may hold a form of account, whose publish is withheld because managed view \"account/held\" (an earlier change is not yet proved) ended refused or unknown after saving. An app publish puts the saved changes of the forms it holds live ahead of their table's publish, which would leave them unpublished for good. Everything saved stays saved and unpublished; repair and rerun",
+    "code": "publication-withheld",
+    "appId": "22222222-2222-4222-8222-222222222222",
+    "outcome": "nothing"
+   },
+   "trace": [
+    [
+     "fs",
+     "readdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/app-spec.json"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/managed-bindings.<hash>.json"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/managed-bindings.<hash>.json"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/managed-bindings.<hash>.json"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/managed-bindings.<hash>.json"
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     },
+     {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha"
+     }
+    ],
+    "published": [],
+    "app": {
+     "publishAttempts": 0,
+     "xml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea></Group></Area></SiteMap>",
+     "publishedXml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea></Group></Area></SiteMap>"
+    }
+   },
+   "files": [
+    "app/",
+    "app/.maker-workspace/",
+    "app/.maker-workspace/managed-bindings.<hash>.json 311fe9235386",
+    "app/app-spec.json 73bc2d61213c",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  },
+  "command/add-to-app-lease-held": {
+   "exit": 1,
+   "result": {
+    "ok": false,
+    "error": "another build is deploying pages for 'contoso_review' — refusing a second concurrent pages deploy (would risk duplicate page creation). Retry after it finishes, or delete <RUN>/app/.maker-workspace/app-pages.2865d21dcf44d660bc7e48a334db48c064105f025cb5d33134f96daf51a963c0.lock if it is stale.",
+    "code": "pages-locked",
+    "appId": "22222222-2222-4222-8222-222222222222",
+    "outcome": "nothing"
+   },
+   "trace": [
+    [
+     "fs",
+     "readdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/apply-snapshot.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-build.<hash>.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-pages.<hash>.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     },
+     {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha"
+     }
+    ],
+    "published": [],
+    "app": {
+     "publishAttempts": 0,
+     "xml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea></Group></Area></SiteMap>",
+     "publishedXml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea></Group></Area></SiteMap>"
+    }
+   },
+   "files": [
+    "app/",
+    "app/.maker-workspace/",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  },
+  "command/add-to-app-publish-fails": {
+   "exit": 1,
+   "result": {
+    "ok": false,
+    "error": "the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: PublishXml unavailable) — the pages are in the app's saved navigation and show once it is published",
+    "code": "GENPAGE_APP_PUBLISH_FAILED",
+    "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "appId": "22222222-2222-4222-8222-222222222222",
+    "saved": true
+   },
+   "trace": [
+    [
+     "fs",
+     "readdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/apply-snapshot.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-build.<hash>.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-pages.<hash>.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/pages-contoso_review.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "readdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-1>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-2>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-3>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-4>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/organizations?$select=languagecode",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/RetrieveProvisionedLanguages()",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/RetrieveAvailableLanguages()",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps(<id-6>)?$select=sitemapid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-6>&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2026",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "PATCH",
+     "/sitemaps(<id-6>)?$select=sitemapid",
+     "369d38d3a5682b04:899"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>",
+     ""
+    ],
+    [
+     "request",
+     "POST",
+     "/AddAppComponents",
+     "7b1a51fc916374d5:139"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2026",
+     ""
+    ],
+    [
+     "request",
+     "POST",
+     "/PublishXml",
+     "d63530fc0bd3b2e2:138"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     },
+     {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha"
+     }
+    ],
+    "published": [],
+    "app": {
+     "publishAttempts": 1,
+     "xml": "<SiteMap IntroducedVersion=\"7.0.0.0\"><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\" /></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\" /></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\" VectorIcon=\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\"><Titles><Title LCID=\"1033\" Title=\"Existing\" /></Titles></SubArea><SubArea Id=\"genpage_bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\" GenPageId=\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\" ResourceId=\"SitemapDesigner.NewSubArea\" Client=\"All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web\" Sku=\"All,OnPremise,Live,SPLA\" AvailableOffline=\"true\" PassParams=\"false\" VectorIcon=\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\"><Titles><Title LCID=\"1033\" Title=\"alpha\" /></Titles></SubArea></Group></Area></SiteMap>",
+     "publishedXml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea></Group></Area></SiteMap>"
+    }
+   },
+   "files": [
+    "app/",
+    "app/.maker-workspace/",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  },
+  "command/remove-from-app": {
+   "exit": 0,
+   "result": {
+    "ok": true,
+    "appId": "22222222-2222-4222-8222-222222222222",
+    "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "removed": [
+     {
+      "area": "Main",
+      "group": "Pages",
+      "count": 1
+     }
+    ],
+    "wasInNavigation": true,
+    "appEdited": true,
+    "published": true,
+    "entriesLeft": 1,
+    "provedPublished": true
+   },
+   "trace": [
+    [
+     "fs",
+     "readdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/apply-snapshot.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-build.<hash>.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/apply-snapshot.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/app-pages.<hash>.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "app/.maker-workspace/pages-contoso_review.lock.reclaim"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "fs",
+     "writeFileSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "readdirSync",
+     "app/.maker-workspace"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps(<id-2>)?$select=sitemapid",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     ""
+    ],
+    [
+     "request",
+     "PATCH",
+     "/sitemaps(<id-2>)?$select=sitemapid",
+     "6f8bfe4d3a1c8e49:457"
+    ],
+    [
+     "request",
+     "POST",
+     "/PublishXml",
+     "d63530fc0bd3b2e2:138"
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules?$select=appmoduleid%2Cappmoduleidunique&$filter=uniquename%20eq%20'contoso_review'&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps?$select=sitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
+     ""
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/pages-contoso_review.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-pages.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "rmSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "app/.maker-workspace/app-build.<hash>.lock"
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     },
+     {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha"
+     }
+    ],
+    "published": [],
+    "app": {
+     "publishAttempts": 1,
+     "xml": "<SiteMap IntroducedVersion=\"7.0.0.0\"><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\" /></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\" /></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\" VectorIcon=\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\"><Titles><Title LCID=\"1033\" Title=\"Existing\" /></Titles></SubArea></Group></Area></SiteMap>",
+     "publishedXml": "<SiteMap IntroducedVersion=\"7.0.0.0\"><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\" /></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\" /></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\" VectorIcon=\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\"><Titles><Title LCID=\"1033\" Title=\"Existing\" /></Titles></SubArea></Group></Area></SiteMap>"
+    }
+   },
+   "files": [
+    "app/",
+    "app/.maker-workspace/",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  },
+  "command/delete": {
+   "exit": 0,
+   "result": {
+    "ok": true,
+    "deleted": {
+     "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     "name": "alpha",
+     "fileRows": 4,
+     "conversationMessages": 2
+    },
+    "historyRemoved": true,
+    "verified": true
+   },
+   "trace": [
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-1>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-2>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-3>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-4>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,uniquename,componentstate",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules?$select=appmoduleid%2Cappmoduleidunique&$filter=uniquename%20eq%20'contoso_review'&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps?$select=sitemapxml&$filter=sitemapid%20eq%20<id-6>&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapxml,componentstate,sitemapnameunique",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/systemforms?$select=formid,objecttypecode,name,type,formxml",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "DELETE",
+     "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+     ""
+    ],
+    [
+     "request",
+     "DELETE",
+     "/agentconversationmessages(<id-7>)",
+     ""
+    ],
+    [
+     "request",
+     "DELETE",
+     "/agentconversationmessages(<id-8>)",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
+     ""
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     }
+    ],
+    "published": [],
+    "app": {
+     "publishAttempts": 0,
+     "xml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea></Group></Area></SiteMap>",
+     "publishedXml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea></Group></Area></SiteMap>"
+    }
+   },
+   "files": [
+    "app/",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  },
+  "command/delete-unconfirmed": {
+   "exit": 1,
+   "result": {
+    "ok": false,
+    "error": "page \"alpha\" (bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb) was not deleted: deleting it removes the page, its 4 file rows and its 2 conversation messages. Nothing was changed; run the same command with --allow-destructive to delete them",
+    "code": "GENPAGE_DELETE_NOT_CONFIRMED",
+    "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "outcome": "nothing",
+    "fileRows": 4,
+    "conversationMessages": 2
+   },
+   "trace": [
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-1>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-2>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-3>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-4>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,uniquename,componentstate",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodules?$select=appmoduleid%2Cappmoduleidunique&$filter=uniquename%20eq%20'contoso_review'&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps?$select=sitemapxml&$filter=sitemapid%20eq%20<id-6>&$top=1",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapxml,componentstate,sitemapnameunique",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/systemforms?$select=formid,objecttypecode,name,type,formxml",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml",
+     ""
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     },
+     {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha"
+     }
+    ],
+    "published": [],
+    "app": {
+     "publishAttempts": 0,
+     "xml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea></Group></Area></SiteMap>",
+     "publishedXml": "<SiteMap><Area Id=\"a\"><Titles><Title LCID=\"1033\" Title=\"Main\"/></Titles><Group Id=\"g\"><Titles><Title LCID=\"1033\" Title=\"Pages\"/></Titles><SubArea Id=\"old\" GenPageId=\"55555555-5555-4555-8555-555555555555\"><Titles><Title LCID=\"1033\" Title=\"Existing\"/></Titles></SubArea></Group></Area></SiteMap>"
+    }
+   },
+   "files": [
+    "app/",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  },
+  "command/prepare-compiler-refresh": {
+   "exit": 0,
+   "result": {
+    "ok": true,
+    "pageId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "action": "refresh",
+    "marker": "// model-apps compiler refresh: iterator-v1",
+    "baseSha256": "61bf5d5cb656ed1b0acd2cbcec38d094be6008bb7a96aebf8b51f0a27dc6a6de",
+    "proposedSource": "export default function Page() { return <div>Hello</div>; }\n// model-apps compiler refresh: iterator-v1\n",
+    "proposedSha256": "efe43cb8678767290d09672f364390255fa84c5752cc4fff2fc01583c29e9f1d",
+    "diff": "--- page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (deployed, sha256 61bf5d5cb656ed1b0acd2cbcec38d094be6008bb7a96aebf8b51f0a27dc6a6de)\n+++ page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (compiler refresh proposal)\n@@ appended at the end of the source @@\n export default function Page() { return <div>Hello</div>; }\n+// model-apps compiler refresh: iterator-v1",
+    "writes": 0,
+    "outputFile": "<RUN>/out/base.tsx"
+   },
+   "trace": [
+    [
+     "fs",
+     "statSync",
+     "out/base.tsx"
+    ],
+    [
+     "fs",
+     "statSync",
+     "local.tsx"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/base.tsx"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     "local.tsx"
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojects(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa)?$select=uxagentprojectid%2Cname",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-1>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-2>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-3>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/uxagentprojectfiles(<id-4>)/filecontent/$value",
+     ""
+    ],
+    [
+     "request",
+     "GET",
+     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa&$orderby=createdon%20asc%2Cversionnumber%20asc",
+     ""
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out"
+    ],
+    [
+     "fs",
+     "mkdirSync",
+     "out"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out"
+    ],
+    [
+     "fs",
+     "statSync",
+     "out/base.tsx"
+    ],
+    [
+     "fs",
+     "statSync",
+     "local.tsx"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out"
+    ],
+    [
+     "fs",
+     "lstatSync",
+     "out/base.tsx"
+    ],
+    [
+     "fs",
+     "openSync",
+     "out/.base.tsx.<pid>.<random>.tmp",
+     "wx"
+    ],
+    [
+     "fs",
+     "renameSync",
+     "out/.base.tsx.<pid>.<random>.tmp",
+     "out/base.tsx"
+    ]
+   ],
+   "world": {
+    "pages": [
+     {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "name": "Existing"
+     },
+     {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Overview"
+     },
+     {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "alpha"
+     }
+    ],
+    "published": [],
+    "app": null
+   },
+   "files": [
+    "app/",
+    "local.tsx 61bf5d5cb656",
+    "message.txt 8809326f14c3",
+    "out/",
+    "out/base.tsx efe43cb86787",
+    "page.tsx aa09de7d8dc5",
+    "prompt.txt 0b8b179c5ee9"
+   ],
+   "workspacesLeft": 0
+  }
+ }
+}

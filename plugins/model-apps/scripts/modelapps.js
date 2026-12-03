@@ -7,7 +7,7 @@
 //   node modelapps.js <operation-id> [flags]                  run one operation; prints its envelope as one JSON line
 //   node modelapps.js --batch @<requests.json>                run several, one after another IN THIS PROCESS; one JSON line each
 //
-// Flags of an operation (each optional unless the operation requires the input it fills):
+// Flags of an operation (each optional unless the operation requires the input it fills; page.upload / page.command: their scripts' own):
 //   --spec @<app-spec.json>     the App Spec (every operation)
 //   --input @<input.json>       the operation's whole input as JSON; flags given as well override its fields
 //   spec.validate / spec.lint:  --profile <design|plan|deploy|structural>; spec.lint also --app-dir <dir> (default: the spec's folder)
@@ -96,13 +96,13 @@ async function runLines(lines, { engine, onWarning }) {
   for (const line of lines) {
     let request;
     try {
-      request = requestFor(line);
+      request = line[0] === 'page.upload' || line[0] === 'page.command' ? require('./host/page-operations-node.js').pageRequest(line[0], line.slice(1), (m) => new UsageError(m)) : requestFor(line);
     } catch (err) {
       // A line this script cannot read is answered in the engine's own envelope, so a batch reports it in place and goes on.
       envelopes.push({ ok: false, op: line[0], result: null, warnings: [], error: { code: 'INVALID_INPUT', message: err.message, retry: false, outcome: 'nothing' } });
       continue;
     }
-    envelopes.push(await engine.run(request, { onWarning }));
+    envelopes.push(await (request.env !== undefined ? require('./host/page-operations-node.js').runPageLine(request, { onWarning }) : engine.run(request, { onWarning })));
   }
   return envelopes;
 }
