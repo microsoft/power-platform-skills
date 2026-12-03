@@ -22,6 +22,7 @@ const tools = require('./helpers/cli-cases-host-tools.js');
 const { extraReadPinCases } = require('./helpers/read-pin-cases.js');
 const { extraReadsPinCases } = require('./helpers/reads-pin-cases.js');
 const { extraEffectOrderCases } = require('./helpers/effect-order-cases.js');
+const pageFiles = require('./helpers/cli-cases-page-files.js');
 const os = require('node:os');
 const { GOLDEN_DIR, UPDATE } = require('./helpers/golden.js');
 
@@ -33,15 +34,16 @@ const FULL = UPDATE || process.env.EFFECT_ORDER_FULL === '1';
 // The entry scripts that construct the engine (and data-fix.js, the bulk-write entry): the ones whose start-up loads modules lazily.
 const SCRIPTS = [
   'add-page-to-solution.js', 'ai-preflight.js', 'apps.js', 'build-model-app.js', 'connector.js', 'data-fix.js', 'dataverse-request.js',
-  'download-model-app.js', 'genpage-base.js', 'genpage-shared-check.js', 'get-lookup-metadata.js', 'lint-app-spec.js', 'list-command-states.js',
+  'download-model-app.js', 'generate-page-manifest.js', 'genpage.js', 'genpage-base.js', 'genpage-plan-provenance.js', 'genpage-shared-check.js', 'genpage-upload.js',
+  'genpage-worker-output.js', 'get-lookup-metadata.js', 'lint-app-spec.js', 'list-command-states.js',
   'list-connections.js', 'list-custom-apis.js', 'list-languages.js', 'list-tables.js', 'modelapps.js', 'plan-app-promotion.js',
-  'preview-app.js', 'preview-form.js', 'provision-solution.js', 'solution-settings.js', 'solutions.js', 'teardown-model-app.js', 'verify-model-app.js',
-  'write-app-spec-doc.js',
+  'preview-app.js', 'preview-form.js', 'promote-intent-pages.js', 'provision-solution.js', 'solution-settings.js', 'solutions.js', 'teardown-model-app.js', 'verify-model-app.js',
+  'write-app-spec-doc.js', 'write-page-plan.js',
 ];
 
 function pinnedCases(logDir) {
   const seen = new Set();
-  return [...reads.all(), ...writes.all(), ...tools.all(), ...extraReadPinCases(), ...extraReadsPinCases(), ...extraEffectOrderCases()]
+  return [...reads.all(), ...writes.all(), ...tools.all(), ...extraReadPinCases(), ...extraReadsPinCases(), ...extraEffectOrderCases(), ...pageFiles()]
     .filter((c) => SCRIPTS.includes(c.script))
     .filter((c) => !seen.has(`${c.script}\0${c.id}`) && seen.add(`${c.script}\0${c.id}`))
     .map((c, i) => {
