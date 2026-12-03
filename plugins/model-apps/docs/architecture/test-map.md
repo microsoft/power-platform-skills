@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-571 stamped files; 489 older files carry no stamp yet.
+572 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -21,7 +21,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 50 | 10 | 4 | 1 | 7 | 72 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
-| gates | 19 | 3 | 1 | 3 | 9 | 35 |
+| gates | 19 | 3 | 1 | 4 | 9 | 36 |
 | genpage | 9 | 3 | 0 | 1 | 0 | 13 |
 | hosts | 53 | 2 | 6 | 3 | 12 | 76 |
 | support | 21 | 4 | 2 | 0 | 3 | 30 |
@@ -488,6 +488,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/hand-off-order.test.js`
     - `scripts/tests/ambient-scope-pins.test.js`
     - `scripts/tests/hand-off-order-managed-create.test.js`
+    - `scripts/tests/publication-barrier-capture.test.js`
 - root
   - behaviour
     - `engine/tests/combined-seven.test.js`
