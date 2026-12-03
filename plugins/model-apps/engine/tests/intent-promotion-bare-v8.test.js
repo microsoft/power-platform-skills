@@ -10,10 +10,11 @@ const path = require('node:path');
 
 const { loadBare } = require('./helpers/bare-vm.js');
 const nodeRealm = require('../features/pages/intent-promotion.js');
-const { typescriptViews, parseViews, guessedPageViews } = require('../../scripts/lib/typescript-views.js');
+const { guessedPageViews } = require('../../scripts/lib/typescript-views.js');
 
 const RULE = 'features/pages/intent-promotion.js';
-const pageViews = { typescriptViews, parseViews, guessedPageViews };
+const pageViews = { guessedPageViews };
+const navigationViews = { guessedPageViews };
 
 const GOOD = 'import * as React from "react";\nexport default function Page() {\n  return <div>Übersicht — ok</div>;\n}\n';
 const NAV = 'export default function P() { navigateTo({ pageType: \'generative\', pageId: "PAGEREF_two" }); return <div/>; }\n';
@@ -78,7 +79,7 @@ const run = (rule, [, given, disk, options]) => {
   const input = JSON.parse(JSON.stringify(given));
   input.spec = JSON.parse(JSON.stringify(input.raw));
   let answer;
-  try { answer = rule.promoteIntentPages(input, { files, pageViews }); } catch (e) { answer = { threw: e.message }; }
+  try { answer = rule.promoteIntentPages(input, { files, pageViews, navigationViews }); } catch (e) { answer = { threw: e.message }; }
   return JSON.parse(JSON.stringify({ answer, log }));
 };
 
@@ -112,11 +113,11 @@ test('the promotion in a bare V8 context answers and writes what it answers and 
 test('validatePage answers the same in a bare V8 context', () => {
   const { exports: { rule } } = loadBare({ rule: RULE });
   const { files } = memoryFiles({ '/w/one.tsx': NAV });
-  const ask = (r) => JSON.parse(JSON.stringify(r.validatePage({ key: 'one', source: { kind: 'intent', codeFile: 'one.tsx' } }, '/w', {}, { files, pageViews })));
+  const ask = (r) => JSON.parse(JSON.stringify(r.validatePage({ key: 'one', source: { kind: 'intent', codeFile: 'one.tsx' } }, '/w', {}, { files, pageViews, navigationViews })));
   assert.deepStrictEqual(ask(rule), ask(nodeRealm));
   assert.match(ask(nodeRealm).problems.join('\n'), /code navigates to two which is not in navigatesTo/);
   // A pinned codeFile outside the working folder is refused before it is read.
-  const escape = (r) => JSON.parse(JSON.stringify(r.validatePage({ key: 'one', source: { kind: 'tsx', codeFile: '../outside.tsx' } }, '/w', {}, { files, pageViews })));
+  const escape = (r) => JSON.parse(JSON.stringify(r.validatePage({ key: 'one', source: { kind: 'tsx', codeFile: '../outside.tsx' } }, '/w', {}, { files, pageViews, navigationViews })));
   assert.deepStrictEqual(escape(rule).problems, escape(nodeRealm).problems);
   assert.deepStrictEqual(escape(nodeRealm).problems, ['codeFile escapes the working directory (resolved to /outside.tsx)']);
 });

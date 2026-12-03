@@ -33,7 +33,7 @@ function memoryFiles(seed = {}) {
       resolve: (p) => (p.startsWith('/') ? p : `${ROOT}/${p}`),
       parentOf,
       baseName,
-      sidecarOf: (abs) => `${parentOf(abs)}/.${baseName(abs)}.dispatch-stamp.json`,
+      join: (folder, name) => `${folder}/${name}`,
       samePath: (recorded, abs) => recorded === abs,
       lstat: (p) => {
         const e = entries.get(p);

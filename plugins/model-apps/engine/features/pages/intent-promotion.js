@@ -8,7 +8,8 @@
 // disk already corrupted and no clean state to retry from. So every page is validated first, and the spec file is only touched if EVERY
 // page passes.
 //
-// Pure: the folder is the `files` port and the page readers the `pageViews` port (engine/contract/intent-promotion-ports.js), taken once
+// Pure: the folder is the `files` port and the page readers the `pageViews` (the structural gate's) and `navigationViews` (the navigation
+// checks') ports (engine/contract/intent-promotion-ports.js), taken once
 // before anything is read; the Node host is scripts/host/intent-promotion-node.js. The structural gate (empty, truncated, prose, elided)
 // is shared with the worker-output gate (worker-output.js), so a page one gate refuses the other refuses too.
 
@@ -19,7 +20,7 @@ const { pageStructure } = require('./page-structure.js');
 const { typescriptProviderOptions } = require('./typescript-provider.js');
 const { INTENT_PROMOTION_PORTS } = require('../../contract/intent-promotion-ports.js');
 
-function checkPage(files, pageViews, page, absWorkingDir, typescript) {
+function checkPage(files, pageViews, navigationViews, page, absWorkingDir, typescript) {
   const key = pageKey(page);
   const file = pageFile(page);
 
@@ -43,7 +44,7 @@ function checkPage(files, pageViews, page, absWorkingDir, typescript) {
 
   // Cross-page nav must be exactly what the spec declares, checked BEFORE promotion. The build HALTs on a malformed PAGEREF or a nav
   // parity mismatch, so catching it here keeps the failure in Phase 1.5 where the page can simply be regenerated.
-  const views = { pageViews };
+  const views = { pageViews: navigationViews };
   const malformed = navMalformedRefs(code, views);
   if (malformed.length) problems.push(`malformed nav pageref(s): ${malformed.join(', ')} (must be a double-quoted "PAGEREF_<key>" literal; ${PAGEREF_RULE})`);
 
@@ -64,8 +65,8 @@ function checkPage(files, pageViews, page, absWorkingDir, typescript) {
 }
 
 function validatePage(page, absWorkingDir, { typescript } = {}, ports) {
-  const { files, pageViews } = takePorts('validatePage', ports, INTENT_PROMOTION_PORTS.validate);
-  return checkPage(files, pageViews, page, absWorkingDir, typescript);
+  const { files, pageViews, navigationViews } = takePorts('validatePage', ports, INTENT_PROMOTION_PORTS.validate);
+  return checkPage(files, pageViews, navigationViews, page, absWorkingDir, typescript);
 }
 
 // `input`: the spec as read (`raw`, mutated here and written back, so unrelated fields and legacy shapes survive the round-trip), its text
@@ -73,14 +74,14 @@ function validatePage(page, absWorkingDir, { typescript } = {}, ports) {
 // spec's path and the staging path beside it. The outcome says what the entry prints and how it exits:
 //   nothing / promoted — `result` for the result line; failed — the report on both streams, exit 3; changed / write-failed — `stderr`, exit 3.
 function promoteIntentPages(input, ports) {
-  const { files, pageViews } = takePorts('promoteIntentPages', ports, INTENT_PROMOTION_PORTS.promote);
+  const { files, pageViews, navigationViews } = takePorts('promoteIntentPages', ports, INTENT_PROMOTION_PORTS.promote);
   const { raw, originalText, spec, workingDir, specPath, tmpPath } = input;
 
   const pages = spec.pages || [];
   const intentIdx = pages.map((p, i) => [p, i]).filter(([p]) => p && (!p.source || p.source.kind === 'intent'));
   if (!intentIdx.length) return { outcome: 'nothing', result: { ok: true, promoted: [], message: 'no intent pages to promote' } };
 
-  const results = intentIdx.map(([p, i]) => ({ index: i, ...checkPage(files, pageViews, p, workingDir, undefined) }));
+  const results = intentIdx.map(([p, i]) => ({ index: i, ...checkPage(files, pageViews, navigationViews, p, workingDir, undefined) }));
 
   // Two pages resolving to the same file means one worker overwrote the other's output, so both rows would be promoted to identical code.
   // Compare case-insensitively: NTFS and macOS are case-insensitive, so `Overview.tsx` and `overview.tsx` are the SAME file there.

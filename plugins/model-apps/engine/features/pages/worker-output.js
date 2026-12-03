@@ -24,6 +24,8 @@ const { WORKER_OUTPUT_PORTS } = require('../../contract/worker-output-ports.js')
 
 const STAMP_SUFFIX = '.dispatch-stamp.json';
 const codeOf = (e) => (e && e.code) || e;
+// The dispatch stamp's path beside the page: `.<name>.dispatch-stamp.json` in the page's own folder.
+const sidecarOf = (files, abs) => files.join(files.parentOf(abs), `.${files.baseName(abs)}${STAMP_SUFFIX}`);
 
 function stampPageTarget({ filePath }, ports) {
   const { files } = takePorts('stampPageTarget', ports, WORKER_OUTPUT_PORTS.stamp);
@@ -39,7 +41,7 @@ function stampPageTarget({ filePath }, ports) {
     }
     // The sidecar is written in place, so a link there would put it wherever it points — and a folder or a hard link is not the sidecar
     // this wrote. The page path itself was checked by check-page-files.js.
-    const sidecar = files.sidecarOf(abs);
+    const sidecar = sidecarOf(files, abs);
     let side = null;
     try { side = files.lstat(sidecar); } catch (e) { if (!(e && e.code === 'ENOENT')) throw e; }
     if (side && (!side.isFile() || side.nlink > 1)) return fail(`${sidecar} is not a plain file (a link, junction, hard link or folder); remove it and re-run`);
@@ -61,7 +63,7 @@ function stampPageTarget({ filePath }, ports) {
 // write from what was there before. Reading never removes it: only a page found CHANGED consumes its stamp. Consuming it on a failed
 // check let the very next check — the retry the skill prescribes, or the same command run again — see no stamp and pass the stale page.
 function readStamp(files, abs) {
-  const sidecar = files.sidecarOf(abs);
+  const sidecar = sidecarOf(files, abs);
   let side;
   try { side = files.lstat(sidecar); } catch (e) {
     if (e && e.code === 'ENOENT') return null;
@@ -112,7 +114,7 @@ function validatePageOutput({ filePath, typescript }, ports) {
   }
   // Written since the stamp (or no stamp at all): the stamp has done its job. Best-effort: the next --stamp overwrites it.
   if (stamp) {
-    try { files.remove(files.sidecarOf(abs)); } catch { /* kept */ }
+    try { files.remove(sidecarOf(files, abs)); } catch { /* kept */ }
   }
   // `typescript`: a caller's provider (typescript-provider.js) — the parser is handed the resolved namespace, never the provider as given.
   const { ts = null } = typescriptProviderOptions(typescript).parse;

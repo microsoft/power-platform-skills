@@ -24,13 +24,22 @@ const path = require('node:path');
 const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { migrateAppSpec } = require('./lib/app-spec.js');
+// The page readers, as the navigation readers and then the structural gate fixed them when the promotion loaded them, in that order
+// (lib/host-page-views.js).
+const hostPageViews = require('./lib/host-page-views.js');
+const navigationViews = hostPageViews.navigationViews();
 // The structural gate (empty, truncated, prose, elided) is shared with genpage-worker-output.js, so a page one gate refuses the other
 // refuses too. See lib/page-structure.js for each check and why.
 const { pageStructureProblems: structuralProblems } = require('./lib/page-structure.js');
 
+// What the promotion's host works with, taken now, when this script is loaded, as the promotion always took them: the `fs` and `path`
+// modules (their methods are looked up at each call) and those page readers.
+const NODE = Object.freeze({ fs, path, pageViews: hostPageViews.structureViews(), navigationViews });
+const host = () => require('./host/intent-promotion-node.js').intentPromotionHost(NODE);
+
 // The library surface keeps the base's name and arity; it reads its arguments once, here.
 function validatePage(page, absWorkingDir, { typescript } = {}) {
-  return require('./host/intent-promotion-node.js').validatePage(page, absWorkingDir, { typescript });
+  return host().validatePage(page, absWorkingDir, { typescript });
 }
 
 function main() {
@@ -80,7 +89,7 @@ function main() {
   }
   const spec = migrateAppSpec(JSON.parse(JSON.stringify(raw)));
 
-  const outcome = require('./host/intent-promotion-node.js').promoteIntentPages({
+  const outcome = host().promoteIntentPages({
     raw,
     originalText,
     spec,

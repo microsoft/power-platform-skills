@@ -30,6 +30,10 @@
       "engine/features/pages/page-plan-write.js",
       "scripts/host/page-plan-write-node.js",
       "scripts/write-page-plan.js"
+    ],
+    "scripts/lib/page-structure.js": [
+      "scripts/lib/host-page-views.js",
+      "scripts/lib/page-structure.js"
     ]
   }
 }
