@@ -16,8 +16,8 @@
 // moment the module took it when it loaded:
 //   bindings   the configuration create bindings module, held whole: createSetClassifier is read off it at each call, so the
 //              classifier is always that module's current export
-const { takePorts, HELD } = require('../../engine/support/required-ports.js');
-const { normalizeGuid } = require('../../engine/contract/declared-reconcile.js');
+const { takePorts, HELD } = require('../../support/required-ports.js');
+const { normalizeGuid } = require('../../contract/declared-reconcile.js');
 
 const HOST = Object.freeze({ bindings: HELD });
 

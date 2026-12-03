@@ -5,7 +5,7 @@
 //   bindings   configuration-create-bindings.js, the module itself (createSetClassifier is read off it at each call, as it was)
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
 const B = require('./configuration-create-bindings.js');
-const { createConfigurationValueEntrance } = require('./configuration-value-entrance-rules.js');
+const { createConfigurationValueEntrance } = require('../../engine/features/configuration/configuration-value-entrance.js');
 
 const { classifierFor, acceptValueResult } = createConfigurationValueEntrance({ bindings: B });
 

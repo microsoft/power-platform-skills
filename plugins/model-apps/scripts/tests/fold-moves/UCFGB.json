@@ -1,5 +1,10 @@
 {
-  "moves": [],
+  "moves": [
+    [
+      "scripts/lib/configuration-value-entrance-rules.js",
+      "engine/features/configuration/configuration-value-entrance.js"
+    ]
+  ],
   "splits": {
     "scripts/lib/configuration-value-entrance.js": [
       "scripts/lib/configuration-value-entrance-rules.js",
