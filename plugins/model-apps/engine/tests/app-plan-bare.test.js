@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // app.plan runs where there is no Node: the engine loaded into a bare V8 context (helpers/bare-vm.js — no `process`, `Buffer`,
 // `URL`, timers or Node built-ins) plans over memory ports exactly as the same engine loaded by Node does: the same envelope and the
 // same progress text, line for line. A mutant of the plan's body that reaches a Node global fails the proof.

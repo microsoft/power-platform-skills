@@ -15,7 +15,11 @@ function planFiles(options = {}) {
   return {
     report,
     appSourceFileErrors: () => [],
-    acknowledgeQuarantines: (workspaceDir, raw) => raw,
+    acknowledgeQuarantines: (workspaceDir, raw) => {
+      // A clean workspace holds no quarantine, so any id named is one it does not hold (lib/configuration-create-guard.js).
+      if (String(raw || '').split(',').some((id) => id.trim())) throw Object.assign(new Error('configuration-create-approval-stale: no such quarantine'), { code: 'configuration-create-approval-stale' });
+      return { quarantineIds: [] };
+    },
     assertConfigurationCreatesClear: () => {},
     assertLegacyConfigurationCopiesClean: () => {},
     contentReaderFor: () => () => null,

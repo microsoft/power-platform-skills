@@ -26,6 +26,8 @@ const { registerSourcesConformance, SOURCE_FILES } = require('./port-conformance
 const { registerStagingConformance } = require('./port-conformance/staging.js');
 const { registerLeasesConformance } = require('./port-conformance/leases.js');
 const { createMemoryLeases } = require('./helpers/memory-leases.js');
+const { registerPlanFilesConformance } = require('./port-conformance/plan-files.js');
+const { planFiles } = require('./helpers/plan-files.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const REFUSED = 'https://fabrikam.crm.dynamics.com/conformance/refused';
@@ -440,6 +442,10 @@ registerClockConformance('memory host', async () => {
   return { port: host.ports.clock, elapse: (ms) => host.time.advance(ms), pendingTimers: host.time.pending };
 });
 registerEntropyConformance('memory host', async () => ({ port: createMemoryHost().ports.entropy }));
+registerPlanFilesConformance('memory plan files', async () => {
+  const text = [];
+  return { files: planFiles({ report: (s) => text.push(s) }), workspace: () => '/work/ws', reported: () => text.join('') };
+});
 let leaseFolders = 0;
 registerLeasesConformance('memory leases', async () => ({ port: createMemoryLeases(), workspace: () => `/work/ws${++leaseFolders}`, appDir: () => `/work/app${++leaseFolders}` }));
 registerLanguagesConformance('memory languages', async ({ reachable, fault }) => ({

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=pin
 // The build command line's dry run, pinned where the route oracle's recordings would be too large or cannot replay the folder's
 // state: a 5 MB spec file, and a workspace folder that is read-only. Each runs the real command line in a process of its own with
 // --no-live-plan (a plan from the spec alone: nothing is sent), and its exit code, stdout and stderr are compared with what the
