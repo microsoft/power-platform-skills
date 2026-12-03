@@ -32,6 +32,7 @@ const { verifySpec } = require('../lib/verify-spec.js');
 const { readerFor, inspectComponents } = require('../verify-model-app.js');
 const { membershipSpec } = require('./helpers/app-membership-sdk.js');
 const { planFiles } = require('../../engine/tests/helpers/plan-files.js');
+const { applyPorts } = require('../../engine/tests/helpers/apply-files.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { securedApp, recordDownload, hostAnswering, runInNode } = require('./helpers/app-read-replay.js');
 const { recordPlan, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
@@ -113,6 +114,29 @@ const BRANCHES = [
       environment: {},
     }),
     shows: (r) => r.payload.pushPreview.disclaimer === DISCLAIMER && r.payload.pushPreview.ok === true,
+  },
+  // app.build's own answers: the sign-in check's refusal (runApplyCommand's), and the build's and the changed-only flow's, which are
+  // the host's ports and answered in memory (engine/tests/helpers/apply-files.js).
+  {
+    op: 'app.build',
+    label: 'an apply the sign-in check refuses',
+    input: { spec: membershipSpec(), env: ENV, workspaceDir: 'w', options: { apply: true } },
+    ports: () => { const { files, environment } = applyPorts(); return { files, environment: { ...environment, preflightAuth: async () => ({ ok: false, error: 'signed in as someone else' }) } }; },
+    shows: (r) => r.ok === false && r.payload.ok === false && typeof r.payload.error === 'string',
+  },
+  {
+    op: 'app.build',
+    label: 'an apply the build answers, verified',
+    input: { spec: membershipSpec(), env: ENV, workspaceDir: 'w', options: { apply: true, verify: true } },
+    ports: () => { const { files, environment } = applyPorts({ build: () => ({ ok: true, errors: [], warnings: ['a warning'], verify: { ok: true, present: 2, total: 2, missing: [] } }) }); return { files, environment }; },
+    shows: (r) => r.ok === true && r.payload.verify.ok === true,
+  },
+  {
+    op: 'app.build',
+    label: 'a changed-only apply of the spec the workspace last applied',
+    input: { spec: membershipSpec(), env: ENV, workspaceDir: 'w', changedOnly: true, options: { apply: true } },
+    ports: () => { const { files, environment } = applyPorts({ workspace: new Map([['snapshot', JSON.stringify(membershipSpec())]]) }); return { files, environment }; },
+    shows: (r) => r.ok === true && r.payload.changedOnly.decision === 'noop',
   },
   {
     op: 'app.verify',

@@ -23,9 +23,10 @@
 
 const CODES = Object.freeze({
   UNKNOWN_OPERATION: 'UNKNOWN_OPERATION',
-  // A name the request policy decides that the engine does not run (contract/request-policy.js POLICY_ONLY_OPERATIONS: app.build,
-  // app.teardown, data.plan, data.add): a host runs it through a writer of its own, so a call here is refused whatever the profile's
-  // cell for it says. details: { operation, profile, cell }.
+  // A name the request policy decides that the engine does not run (contract/request-policy.js POLICY_ONLY_OPERATIONS): a host runs it
+  // through a writer of its own, so a call here is refused whatever the profile's cell for it says. details: { operation, profile, cell }.
+  // No name is policy only today (app.build, the last, runs in the engine): the code stays for a request name a profile decides before
+  // the engine runs it.
   OPERATION_NOT_CALLABLE: 'OPERATION_NOT_CALLABLE',
   INVALID_INPUT: 'INVALID_INPUT',
   CAPABILITY_UNAVAILABLE: 'CAPABILITY_UNAVAILABLE',

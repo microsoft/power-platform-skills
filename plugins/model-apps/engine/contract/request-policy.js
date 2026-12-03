@@ -26,9 +26,9 @@ const { selectSummaryTables } = require('./ai-candidates.js');
 // profile still decides it, so registering it later changes no profile. `app.read` reads an app back from the environment, so it has no spec to refuse.
 // The list is generated (./request-operations.js) from engine/operations/catalog/<id>.json, one file per operation.
 const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS } = require('./request-operations.js');
-// The request operations the engine does NOT register: names the policy decides for a host's own writer (today the Node command
-// line's build, data stage and teardown, which are entry scripts and not engine operations), and that no host can call through the
-// engine. A call to one is refused OPERATION_NOT_CALLABLE (not UNKNOWN_OPERATION: the name is known, it is just not callable here),
+// The request operations the engine does NOT register: names the policy decides for a host's own writer, and that no host can call
+// through the engine. There are none today (app.build, the last, is registered): the list stays the seam for a name a profile decides
+// before the engine runs it. A call to one is refused OPERATION_NOT_CALLABLE (not UNKNOWN_OPERATION: the name is known, it is just not callable here),
 // describe() lists them apart (`policyOnly`), and every profile must say why each is not callable even where its cell is on
 // (policy.js), so an 'on' cell is never read as a promise the engine runs it. Registering one later removes it from here.
 // engine/operations/registry.js is the list of what is callable; scripts/tests/engine-profiles.test.js holds the two lists apart.

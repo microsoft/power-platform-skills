@@ -16,11 +16,12 @@ can be enabled.
 | `app.read` | yes | on | off | the engine, over the host's per-call ports |
 | `app.teardown.plan` | yes | on | off | the engine, over the host's per-call ports |
 | `app.teardown` | yes | on | off | the engine, over the host's environment and journal ports (the command line's `scripts/teardown-model-app.js --apply`) |
-| `app.build` | **no — policy only** | on | on | the command line's `scripts/build-model-app.js` |
-| `data.plan`, `data.add` | **no — policy only** | on | on | the command line's build (`--stage data`) |
+| `app.build` | yes | on | on | the engine, over the host's files and environment ports (the command line's `scripts/build-model-app.js --apply`); a host that calls it supplies every member of `engine/contract/app-apply-ports.js` |
+| `data.plan`, `data.add` | yes | on | off | the engine, over the host's per-call ports |
 
 The callable names are the operations in `engine/operations/registry.js`. The policy-only names are
-`POLICY_ONLY_OPERATIONS` in `engine/contract/request-policy.js`. The engine refuses to load if a request
+`POLICY_ONLY_OPERATIONS` in `engine/contract/request-policy.js`; that list is empty today, and stays as the
+seam for a name a profile decides before the engine runs it. The engine refuses to load if a request
 name is in both lists, or in neither. For a policy-only name, a profile's cell decides a request for the
 **host's own writer**. An `on` there is not a promise that the engine runs it. So:
 
@@ -32,8 +33,10 @@ name is in both lists, or in neither. For a policy-only name, a profile's cell d
   The refusal has `outcome: 'nothing'` and `retry: false`, and its details are
   `{ operation, profile, cell }`. A name the policy does not know is still `UNKNOWN_OPERATION`.
 
-So a hosted engine today validates, lints, renders, plans and verifies. It does not build, add sample data
-or tear down. `scripts/tests/engine-profiles.test.js` holds these claims.
+So a hosted engine today validates, lints, renders, plans and verifies. It does not add sample data or tear
+down: those cells are `off` under `hosting`, each with its reason. The `hosting` cell of `app.build` is `on`
+because its finer rules (`engine/contract/request-policy.js` `RULES`) decide what a hosted build may hold; a
+hosted host builds only once it supplies the apply's ports and what the next section lists. `scripts/tests/engine-profiles.test.js` holds these claims.
 
 ## Before a host enables writes
 

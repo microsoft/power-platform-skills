@@ -33,6 +33,7 @@ const INPUTS = {
   'spec.lint': [{ spec: SPEC, appDir: 'app' }],
   'spec.render': [{ spec: SPEC, view: 'doc', envUrl: ENV }, { spec: SPEC, view: 'form' }],
   'app.plan': [{ spec: SPEC, env: ENV, workspaceDir: 'w', options: {} }],
+  'app.build': [{ spec: SPEC, env: ENV, workspaceDir: 'w', options: { apply: true } }],
   'app.verify': [{ spec: SPEC, env: ENV, specPath: 'spec.json', workspaceDir: 'w' }],
   'app.read': [{ app: 'contoso_tasks' }],
   'app.teardown.plan': [{ spec: SPEC }],

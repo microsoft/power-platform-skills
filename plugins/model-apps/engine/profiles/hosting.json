@@ -105,7 +105,6 @@
     "charts.declared": "needs durable ownership records (the binding store that proves which components this app owns), which the service does not have yet",
     "webResources.declared": "needs durable ownership records (the binding store that proves which components this app owns), which the service does not have yet",
     "commands.managed": "needs durable ownership records (the binding store that proves which command bar buttons this app owns), which the service does not have yet",
-    "app.build": "policy only: the engine registers no build operation, so this cell decides a build request for a host's own writer, and a call to the engine is refused OPERATION_NOT_CALLABLE. A host enables hosted builds only once it supplies what docs/architecture/hosted-operations.md lists, durable hold state included",
     "data.plan": "the sample-data preview reads its rows from the host's own object (environment.sampleRows), which no hosted host supplies yet, and it has not been verified through a hosted host",
     "data.add": "the sample-data insert writes rows in the environment through the host's own connection, data model and rows (environment.withSampleRun, environment.sampleRows), which no hosted host supplies yet, and the inserts have not been verified against a live environment through a hosted transport. A host enables it only once it supplies what docs/architecture/hosted-operations.md lists",
     "app.read": "reading an app back publishes into an output folder through the host's staging, which a hosted engine does not have yet",

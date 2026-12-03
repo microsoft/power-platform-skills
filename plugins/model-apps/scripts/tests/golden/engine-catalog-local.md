@@ -10,6 +10,7 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `spec.lint` | Validate and lint an App Spec (schema errors first, then authoring advice), without touching an environment. | no | `files` when appDir is given |
 | `spec.render` | Render an App Spec for review: the whole-app preview, form wireframes, or the design document. | no | `environment` when view is doc and envUrl is given |
 | `app.plan` | Plan a build of an App Spec (dry run): list what would be created or changed, without changing anything. | no | `files`; `environment` when the plan is live (options.livePlan is not false) |
+| `app.build` | Build an App Spec into an environment (apply): create or update what app.plan lists. | yes | `files`; `environment` |
 | `app.verify` | Verify a deployed app against its App Spec: report what is present, missing or could not be checked. | no | `environment`; `files` |
 | `app.read` | Read a deployed model-driven app back into an App Spec, and publish it with its page tree into the output folder. | files in the output folder | the host's ports, given with each call |
 | `app.teardown.plan` | Preview a teardown: list what removing an App Spec's app would delete, reading the environment and changing nothing. | no | the host's ports, given with each call |
@@ -39,10 +40,6 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `connectionReference.create` | Create, or find and keep, a Dataverse connection reference (by logical name) for a connector, optionally bound to a connection and added to a solution. | yes | `environment` |
 | `entities.provision` | Provision Dataverse tables, columns, choices, keys, relationships and sample rows from a provisioning document, or plan them (a dry run). | yes | `environment` when apply is true |
 | `app.create` | Create a model-driven app that opens on the given generative pages, add it, its site map and its pages to a solution, and publish it when asked. | yes | `environment` |
-
-Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
-
-- `app.build` — on: policy only: the command line's build (scripts/build-model-app.js) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE
 
 ## `spec.validate`
 
@@ -89,6 +86,22 @@ Every App Spec feature the spec uses must be allowed (see the feature list below
 | `changedOnly` | boolean | no | plan the changed-only fast path |
 | `acknowledgeQuarantined` | string | no | the --acknowledge-quarantined-configuration value: the quarantine ids the maker accepts, as given |
 | `options` | object | yes | the build options of a dry run (phases, livePlan, approvals …), a closed list; apply is absent or false |
+
+## `app.build`
+
+Build an App Spec into an environment (apply): create or update what app.plan lists.
+
+Every App Spec feature the spec uses must be allowed (see the feature list below).
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `spec` | any | yes | the App Spec, migrated to schemaVersion 2 |
+| `env` | string | yes | the environment URL the build applies to |
+| `workspaceDir` | string | yes | the app workspace (journal, baseline, snapshot and lease are kept in it) |
+| `languageCode` | any | no | an explicit authoring language (LCID), when given |
+| `changedOnly` | boolean | no | apply through the changed-only fast path |
+| `acknowledgeQuarantined` | string | no | the --acknowledge-quarantined-configuration value: the quarantine ids the maker accepts, as given |
+| `options` | object | yes | the build options of an apply (phases, approvals …), a closed list; apply is true |
 
 ## `app.verify`
 

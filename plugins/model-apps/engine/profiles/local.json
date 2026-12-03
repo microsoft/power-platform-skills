@@ -88,9 +88,7 @@
     "sampleDataKeyed": "off",
     "sampleDataBounded": "off"
   },
-  "reasons": {
-    "app.build": "policy only: the command line's build (scripts/build-model-app.js) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
-  },
+  "reasons": {},
   "limits": {
     "inputNodes": 2147483648,
     "inputDepth": null

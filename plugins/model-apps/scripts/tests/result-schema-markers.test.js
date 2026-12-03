@@ -26,6 +26,7 @@ const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
 const { createNodeUrl } = require('../host/node/url.js');
 const { membershipSpec } = require('./helpers/app-membership-sdk.js');
 const { planFiles } = require('../../engine/tests/helpers/plan-files.js');
+const { applyPorts } = require('../../engine/tests/helpers/apply-files.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { securedApp, recordDownload, hostAnswering, runInNode } = require('./helpers/app-read-replay.js');
 const { recordPlan, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
@@ -151,6 +152,30 @@ function cases() {
         environment: {},
       }),
       planted: () => captured['app.plan'].payload.planItems.some((p) => typeof p.stateWhy === 'string' && p.stateWhy.includes(MARK)),
+    },
+    {
+      // The build and the changed-only flow are the host's ports: what they answer is the environment's, marked.
+      op: 'app.build',
+      label: 'a changed-only apply whose build fails, with a failed verify',
+      sources: ['payload.errors', 'payload.warnings', 'payload.verify.missing', 'payload.changedOnly'],
+      request: { op: 'app.build', input: { spec: membershipSpec(), env: ENV, workspaceDir: 'w', changedOnly: true, options: { apply: true } } },
+      ports: () => {
+        const { files, environment } = applyPorts();
+        const answer = { ok: false, errors: [mark('error')], warnings: [mark('warning')], verify: { ok: false, present: 0, total: 1, missing: [mark('missing')] }, changedOnly: { decision: 'full', reason: mark('reason') } };
+        return { files, environment: { ...environment, runChangedOnlyApply: async () => keep('app.build', { ok: false, payload: answer }).payload } };
+      },
+      planted: () => true,
+    },
+    {
+      op: 'app.build',
+      label: 'an apply the sign-in check refuses',
+      sources: ['payload.error'],
+      request: { op: 'app.build', input: { spec: membershipSpec(), env: ENV, workspaceDir: 'w', options: { apply: true } } },
+      ports: () => {
+        const { files, environment } = applyPorts();
+        return { files, environment: { ...environment, preflightAuth: async () => ({ ok: false, error: keep('auth', mark('identity')) }) } };
+      },
+      planted: () => captured.auth === mark('identity'),
     },
     {
       op: 'app.plan',
