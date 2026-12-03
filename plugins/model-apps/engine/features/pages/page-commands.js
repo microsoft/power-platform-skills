@@ -8,6 +8,7 @@ const { takePorts } = require('../../support/required-ports.js');
 const { encodeUtf8, utf8ByteLength } = require('../../support/utf8.js');
 const { unescapePacName, pageFolderFiles } = require('./page-folder.js');
 const { PAGE_COMMAND_PORTS } = require('../../contract/page-command-ports.js');
+const { GUID_RE } = require('../../contract/operation-inputs.js');
 
 const scriptError = (code, message, extra = {}) => Object.assign(new Error(message), { code }, extra);
 const sameBytes = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i]);
@@ -232,17 +233,19 @@ function failureOf(error) {
 const DETAIL_LEVELS = Object.freeze({ none: 'None', colors: 'ColorsDefaultsConstraints', descriptions: 'ColorsDefaultsConstraintsDescriptions' });
 
 // What each command's arguments are, as scripts/genpage.js parseCommand hands them on: each member required or optional, and its kind
-// ('text', a non-empty string; 'texts', a non-empty list of them; 'switch', a boolean; or the list of the values it may be). A caller
-// other than the command line is held to the same shape before anything is read, sent or leased: add-to-app and remove-from-app name
-// the app whose lease and write fence they run under, and without one there is nothing to hold them to.
+// ('text', a non-empty string; 'texts', a non-empty list of them; 'id', a GUID; 'ids', a non-empty list of distinct GUIDs; 'switch', a
+// boolean; or the list of the values it may be). A caller other than the command line is held to the same shape before anything is
+// read, sent or leased: add-to-app and remove-from-app name the app whose lease and write fence they run under, and without one there is
+// nothing to hold them to. Every app and page id is held to the command line's GUID contract (parseCommand's idOf), so a blank or
+// malformed id is refused here, never reaching the fence, the backend or the lease.
 const ARGS = Object.freeze({
-  list: { appId: ['text'], includeUnpublished: ['switch'] },
-  download: { pageIds: ['texts', 'required'], outputDirectory: ['text', 'required'], appId: ['text'] },
+  list: { appId: ['id'], includeUnpublished: ['switch'] },
+  download: { pageIds: ['ids', 'required'], outputDirectory: ['text', 'required'], appId: ['id'] },
   types: { dataSources: ['texts', 'required'], outputFile: ['text', 'required'], detail: [Object.keys(DETAIL_LEVELS), 'required'], detailLevel: [Object.values(DETAIL_LEVELS)] },
-  'add-to-app': { appId: ['text', 'required'], pageId: ['text', 'required'], title: ['text'], publish: ['switch'], appDir: ['text'] },
-  'remove-from-app': { appId: ['text', 'required'], pageId: ['text', 'required'], allowEmpty: ['switch'], publish: ['switch'], appDir: ['text'] },
-  delete: { pageId: ['text', 'required'], allowDestructive: ['switch'] },
-  'prepare-compiler-refresh': { pageId: ['text', 'required'], file: ['text', 'required'], expectedBaseSha256: ['text'], outputFile: ['text'] },
+  'add-to-app': { appId: ['id', 'required'], pageId: ['id', 'required'], title: ['text'], publish: ['switch'], appDir: ['text'] },
+  'remove-from-app': { appId: ['id', 'required'], pageId: ['id', 'required'], allowEmpty: ['switch'], publish: ['switch'], appDir: ['text'] },
+  delete: { pageId: ['id', 'required'], allowDestructive: ['switch'] },
+  'prepare-compiler-refresh': { pageId: ['id', 'required'], file: ['text', 'required'], expectedBaseSha256: ['text'], outputFile: ['text'] },
 });
 const isText = (value) => typeof value === 'string' && value !== '';
 const FITS = {
@@ -250,6 +253,28 @@ const FITS = {
   texts: (value) => Array.isArray(value) && value.length > 0 && value.every(isText),
   switch: (value) => typeof value === 'boolean',
 };
+const WHAT = { text: 'a non-empty string', texts: 'a non-empty list of non-empty strings', switch: 'a boolean', id: 'a GUID', ids: 'a non-empty list of GUIDs' };
+const blank = (value) => typeof value === 'string' && value.trim() === '';
+// The command line's own refusal of an id that is not one (scripts/genpage.js idOf), naming the argument rather than the flag.
+const notAnId = (name, value) => `args.${name} '${value}' is not an id: expected a GUID such as 0f8fad5b-d9cb-469f-a165-70867728950e`;
+
+// The problems of one id-bearing argument, `value` present: a blank one is missing, as an empty `--app-id` is to the command line.
+function idProblems(verb, name, kind, required, value) {
+  const at = ['args', name];
+  if (kind === 'id') {
+    if (blank(value)) return [{ path: at, problem: required ? `args.${name} is required for ${verb}` : `args.${name} is blank: give a GUID or leave it out` }];
+    if (typeof value !== 'string') return [{ path: at, problem: `args.${name} must be ${WHAT.id}` }];
+    return GUID_RE.test(value) ? [] : [{ path: at, problem: notAnId(name, value) }];
+  }
+  if (!Array.isArray(value) || !value.length) return [{ path: at, problem: `args.${name} must be ${WHAT.ids}` }];
+  const problems = [];
+  value.forEach((id, i) => {
+    if (typeof id !== 'string' || blank(id)) problems.push({ path: at, problem: `args.${name}[${i}] must be ${WHAT.id}` });
+    else if (!GUID_RE.test(id)) problems.push({ path: at, problem: notAnId(`${name}[${i}]`, id) });
+  });
+  if (!problems.length && new Set(value.map((id) => id.toLowerCase())).size !== value.length) problems.push({ path: at, problem: `args.${name} names a page more than once` });
+  return problems;
+}
 
 // Every way `args` is not the arguments of `verb` (a known command), each as { path, problem }; empty when they are.
 function commandArgsProblems(verb, args) {
@@ -262,9 +287,13 @@ function commandArgsProblems(verb, args) {
       if (required) problems.push({ path: ['args', name], problem: `args.${name} is required for ${verb}` });
       continue;
     }
+    if (kind === 'id' || kind === 'ids') {
+      problems.push(...idProblems(verb, name, kind, required, value));
+      continue;
+    }
     const fits = Array.isArray(kind) ? kind.includes(value) : FITS[kind](value);
     if (!fits) {
-      const what = Array.isArray(kind) ? `one of ${kind.join(', ')}` : { text: 'a non-empty string', texts: 'a non-empty list of non-empty strings', switch: 'a boolean' }[kind];
+      const what = Array.isArray(kind) ? `one of ${kind.join(', ')}` : WHAT[kind];
       problems.push({ path: ['args', name], problem: `args.${name} must be ${what}` });
     }
   }

@@ -1207,7 +1207,10 @@
             "description": "the tables the page reads, comma-separated logical names"
           },
           "clearDataSources": {
-            "type": "any",
+            "type": [
+              "boolean",
+              "string"
+            ],
             "description": "an update leaves the page reading no table: on for true or 'true'; false, 'false' or any other text is off"
           },
           "prompt": {
@@ -1239,11 +1242,17 @@
             "description": "a file holding the page's action bindings, a JSON array"
           },
           "addToSitemap": {
-            "type": "any",
+            "type": [
+              "boolean",
+              "string"
+            ],
             "description": "place the page in the app's navigation: on for true or 'true'; false, 'false' or any other text is off"
           },
           "overwriteDeployed": {
-            "type": "any",
+            "type": [
+              "boolean",
+              "string"
+            ],
             "description": "an update replaces a deployed page that changed since the base marker: on for true or 'true'; false, 'false' or any other text is off"
           },
           "solution": {
@@ -1255,7 +1264,10 @@
             "description": "the app's folder: its workspace holds the lease, the managed fence and the turn records"
           },
           "draft": {
-            "type": "any",
+            "type": [
+              "boolean",
+              "string"
+            ],
             "description": "save the page (and its placement) without publishing it: on for true or 'true', off for false or 'false'; any other value is refused"
           },
           "turnId": {

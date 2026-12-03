@@ -99,4 +99,27 @@ function world(answers, over = {}) {
 const uploadWorld = (over) => world(UPLOAD_ANSWERS, over);
 const commandWorld = (over) => world(COMMAND_ANSWERS, over);
 
-module.exports = { ENV, APP, PAGE, SOURCE, SOURCE_FILE, UPLOAD_ANSWERS, COMMAND_ANSWERS, uploadWorld, commandWorld };
+// What a typed caller may not hand the page operations, refused at admission with nothing called (engine/tests/page-operation-input.test.js
+// over these ports, scripts/tests/page-operations-node.test.js over the Node host). The four upload switches are true / false, or the text
+// the command line read after its '=' — never another type:
+const SWITCHES = ['draft', 'addToSitemap', 'clearDataSources', 'overwriteDeployed'];
+const NOT_A_SWITCH = [['an object', {}], ['a number', 42], ['an array', []], ['null', null]];
+// and every app and page id a command takes is a GUID, as the command line's parser holds it: each blank or malformed one below is refused.
+const G = PAGE;
+const BAD_IDS = [' ', '', 'not-an-id', `${G}x`, 42];
+const BAD_ID_ARGS = [
+  ...BAD_IDS.flatMap((id) => [
+    ['add-to-app', { appId: id, pageId: G }],
+    ['add-to-app', { appId: G, pageId: id }],
+    ['remove-from-app', { appId: id, pageId: G, allowEmpty: true }],
+    ['remove-from-app', { appId: G, pageId: id }],
+    ['list', { appId: id }],
+    ['download', { pageIds: [G], outputDirectory: 'pages', appId: id }],
+    ['download', { pageIds: [id], outputDirectory: 'pages' }],
+    ['delete', { pageId: id, allowDestructive: true }],
+    ['prepare-compiler-refresh', { pageId: id, file: 'page.tsx' }],
+  ]),
+  ['download', { pageIds: [G, G.toUpperCase()], outputDirectory: 'pages' }],
+];
+
+module.exports = { ENV, APP, PAGE, SOURCE, SOURCE_FILE, UPLOAD_ANSWERS, COMMAND_ANSWERS, uploadWorld, commandWorld, SWITCHES, NOT_A_SWITCH, BAD_ID_ARGS };

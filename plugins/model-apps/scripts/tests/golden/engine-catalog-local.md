@@ -424,7 +424,7 @@ Create, update or complete a generative page from its source file, publish it un
 | `name` | string | no | the page's name |
 | `nameFile` | string | no | a file holding the page's name |
 | `dataSources` | string | no | the tables the page reads, comma-separated logical names |
-| `clearDataSources` | any | no | an update leaves the page reading no table: on for true or 'true'; false, 'false' or any other text is off |
+| `clearDataSources` | boolean \| string | no | an update leaves the page reading no table: on for true or 'true'; false, 'false' or any other text is off |
 | `prompt` | string | no | the prompt the page was made from |
 | `promptFile` | string | no | a file holding the prompt |
 | `agentMessage` | string | no | the agent's message about the page |
@@ -432,11 +432,11 @@ Create, update or complete a generative page from its source file, publish it un
 | `model` | string | no | the model id recorded with the page |
 | `connectors` | string | no | a file holding the page's connector bindings, a JSON array |
 | `actions` | string | no | a file holding the page's action bindings, a JSON array |
-| `addToSitemap` | any | no | place the page in the app's navigation: on for true or 'true'; false, 'false' or any other text is off |
-| `overwriteDeployed` | any | no | an update replaces a deployed page that changed since the base marker: on for true or 'true'; false, 'false' or any other text is off |
+| `addToSitemap` | boolean \| string | no | place the page in the app's navigation: on for true or 'true'; false, 'false' or any other text is off |
+| `overwriteDeployed` | boolean \| string | no | an update replaces a deployed page that changed since the base marker: on for true or 'true'; false, 'false' or any other text is off |
 | `solution` | string | no | the unique name of the solution the page joins |
 | `appDir` | string | no | the app's folder: its workspace holds the lease, the managed fence and the turn records |
-| `draft` | any | no | save the page (and its placement) without publishing it: on for true or 'true', off for false or 'false'; any other value is refused |
+| `draft` | boolean \| string | no | save the page (and its placement) without publishing it: on for true or 'true', off for false or 'false'; any other value is refused |
 | `turnId` | string | no | the caller-held turn a retried upload resumes |
 
 ## `page.command`

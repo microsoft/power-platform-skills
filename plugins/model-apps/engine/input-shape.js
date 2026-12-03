@@ -6,7 +6,7 @@
 
 /**
  * @typedef {object} PropertyShape
- * @property {'string'|'boolean'|'number'|'object'|'any'} type
+ * @property {'string'|'boolean'|'number'|'object'|'any'|Array<'string'|'boolean'|'number'|'object'>} type
  * @property {string} description
  * @property {string[]} [enum]
  */
@@ -45,8 +45,11 @@ function inputIssues(shape, input) {
       continue;
     }
     if (value === undefined || property.type === 'any') continue;
-    if (typeOf(value) !== property.type) {
-      issue(`'${name}' must be ${property.type === 'object' ? 'an' : 'a'} ${property.type}, got ${typeOf(value)}`, 'wrong-type', name);
+    // A list of types is any one of them (JSON Schema's `type: [...]`): a command-line switch is true, or the text after its '='.
+    const types = Array.isArray(property.type) ? property.type : [property.type];
+    if (!types.includes(typeOf(value))) {
+      const named = types.join(' or ');
+      issue(`'${name}' must be ${types.length === 1 && types[0] === 'object' ? 'an' : 'a'} ${named}, got ${typeOf(value)}`, 'wrong-type', name);
       continue;
     }
     if (property.enum && !property.enum.includes(value)) {

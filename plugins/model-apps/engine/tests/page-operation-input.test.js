@@ -3,8 +3,10 @@
 //   - page.upload reads each switch as scripts/genpage-upload.js reads it — `true` or the text after its `=` — so `draft: 'false'`
 //     publishes, `draft: 'true'` saves a draft, `addToSitemap: 'false'` places nothing, and a --draft word that is neither is refused
 //     with nothing called;
+//   - page.upload admits each switch only as a boolean or a string ({}, 42, [] and null are INVALID_INPUT with no call at all);
 //   - page.command checks its verb's arguments (shape, required members, kinds) before any port is called: a malformed one is
-//     INVALID_INPUT with no call at all, and add-to-app / remove-from-app without an app are refused before the lease;
+//     INVALID_INPUT with no call at all, add-to-app / remove-from-app without an app are refused before the lease, and every app and
+//     page id is held to the command line's GUID contract (a blank one is missing);
 //   - a refusal before the upload's deploy is named by the rule: a fence the host could not open is managed-binding-store-unreadable,
 //     an error with a code of its own keeps it, and any other is GENPAGE_APP_LEASE_UNRESOLVED.
 const test = require('node:test');
@@ -71,6 +73,41 @@ test('page.command refuses arguments that are not its verb\'s as INVALID_INPUT, 
     assert.deepEqual(calls, [], `${verb}: no port is called`);
     assert.equal(leased, 0, `${verb}: nothing is leased`);
   }
+});
+
+const { SWITCHES, NOT_A_SWITCH, BAD_ID_ARGS: ID_CASES } = memory;
+
+test('page.upload admits a switch only as a boolean or a string: any other value is INVALID_INPUT, with no port called', async () => {
+  for (const name of SWITCHES) {
+    for (const [what, value] of NOT_A_SWITCH) {
+      const { ports, calls } = memory.uploadWorld();
+      const envelope = await run(ports, 'page.upload', upload({ appId: memory.APP, [name]: value }));
+      assert.equal(envelope.ok, false, `${name} ${what}`);
+      assert.equal(envelope.error.code, 'INVALID_INPUT', `${name} ${what}`);
+      assert.equal(envelope.error.outcome, 'nothing', `${name} ${what}`);
+      assert.ok(envelope.error.details.problems.some((p) => p.startsWith(`'${name}' must be a boolean or string`)), `${name} ${what}: ${JSON.stringify(envelope.error.details.problems)}`);
+      assert.deepEqual(calls, [], `${name} ${what}: no port is called`);
+    }
+  }
+});
+
+test('page.command holds every app and page id to the command line\'s GUID contract, a blank one missing, before any port is called', async () => {
+  for (const [verb, args] of ID_CASES) {
+    let leased = 0;
+    const { ports, calls } = memory.commandWorld({ environment: { underLease: () => { leased += 1; } } });
+    const envelope = await run(ports, 'page.command', { verb, args });
+    const label = `${verb} ${JSON.stringify(args)}`;
+    assert.equal(envelope.ok, false, label);
+    assert.equal(envelope.error.code, 'INVALID_INPUT', label);
+    assert.equal(envelope.error.outcome, 'nothing', label);
+    assert.deepEqual(calls, [], `${label}: no port is called`);
+    assert.equal(leased, 0, `${label}: nothing is leased`);
+  }
+  const { ports } = memory.commandWorld();
+  const refused = await run(ports, 'page.command', { verb: 'add-to-app', args: { appId: 'not-an-id', pageId: G } });
+  assert.deepEqual(refused.error.details.problems, ['args.appId \'not-an-id\' is not an id: expected a GUID such as 0f8fad5b-d9cb-469f-a165-70867728950e']);
+  const blankApp = await run(memory.commandWorld().ports, 'page.command', { verb: 'remove-from-app', args: { appId: ' ', pageId: G } });
+  assert.deepEqual(blankApp.error.details.problems, ['args.appId is required for remove-from-app']);
 });
 
 test('page.command runs the arguments its command line hands on, types with the --detail word alone', async () => {

@@ -3,7 +3,8 @@
 // (engine/contract/page-upload-ports.js, page-command-ports.js) and the in-memory supplier (engine/tests/helpers/page-upload-memory.js):
 // each operation's ports have every member it pins; `environment.underLease` runs the deploy once — with no app at once, with one under
 // the app's pages lease, let go however the run ends — and a lease another holder has refuses it before it runs; a missing Node hand is
-// PORT_MISSING before anything is made; and the hosted profile refuses both operations with no backend made and nothing called.
+// PORT_MISSING before anything is made; the hosted profile refuses both operations with no backend made and nothing called; and a switch
+// of another type or a blank or malformed id is refused at admission with no hand of this machine reached.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -179,6 +180,32 @@ test('a command\'s lease warnings come before its own and the folder its removal
   assert.deepEqual(envelope.error.details.outcome.warnings, ['a stale lock was cleared', LEFT]);
   assert.deepEqual(envelope.warnings, ['a stale lock was cleared', LEFT]);
   assert.deepEqual(told, ['a stale lock was cleared', LEFT]);
+});
+
+test('a switch of another type, or a blank or malformed page or app id, is INVALID_INPUT on the Node host with nothing made: no fence, lease, backend or file', async () => {
+  const dir = makeTempDir('page-operations-node-');
+  const codeFile = path.join(dir, 'Overview.tsx');
+  fs.writeFileSync(codeFile, memory.SOURCE);
+  const lines = [
+    ...memory.SWITCHES.flatMap((name) => memory.NOT_A_SWITCH.map(([what, value]) => [`${name} ${what}`, 'page.upload', { env: ENV, codeFile, appId: APP, appDir: dir, [name]: value }])),
+    ...memory.BAD_ID_ARGS.map(([verb, args]) => [`${verb} ${JSON.stringify(args)}`, 'page.command', { verb, args: { ...args, appDir: dir } }]),
+  ];
+  for (const [label, op, input] of lines) {
+    // Every hand of this machine is recorded: a refusal at admission reaches none of them — not the fence, the lease, the backend,
+    // the throttle budget, the turn store nor a file. A hand that is a module (genpageBase) records each member taken from it.
+    const used = [];
+    const reached = (name) => (...args) => { used.push(name); throw new Error(`${name} reached with ${args.length} arguments`); };
+    const over = Object.fromEntries(Object.entries(HANDS[op]).map(([name, members]) => [name, Array.isArray(members)
+      ? new Proxy({}, { has: () => true, get: (_, member) => (typeof member === 'string' ? reached(`${name}.${member}`) : undefined) })
+      : reached(name)]));
+    const { envelope, told } = await pageLine(op, input, () => null, over);
+    assert.equal(envelope.ok, false, label);
+    assert.equal(envelope.error.code, 'INVALID_INPUT', `${label}: ${JSON.stringify(envelope.error)}`);
+    assert.equal(envelope.error.outcome, 'nothing', label);
+    assert.deepEqual(used, [], `${label}: nothing is made`);
+    assert.deepEqual(told, [], label);
+  }
+  assert.deepEqual(fs.readdirSync(dir), ['Overview.tsx'], 'no file is written');
 });
 
 test('a missing Node hand is PORT_MISSING, naming it, before anything is made', () => {
