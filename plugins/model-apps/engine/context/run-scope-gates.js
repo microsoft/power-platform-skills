@@ -61,7 +61,7 @@ const missingScope = (what, holder) => coded('RUN_SCOPE_MISSING', `${what} was n
 // The answer of every gate's ambient enter (withConfigurationWrite, runWithWorkflowEffect, runWithManagedCreateSet, a barrier's
 // withSendPermit, withThemeReadScope, withDashboardCreateReceipt, the stable creates' `port.run`): no gate keeps a run's state
 // anywhere but on the requests it is handed, so an enter has nothing to open and refuses before its operation runs, nothing
-// sent, with the words a host without async context always answered (engine/build/run-settlements.js NO_SLOT says the same).
+// sent, with the words a host without async context always answered (engine/build/run-settlements.js hands this same slot).
 // A read of that state answers `undefined`, what a store that was never entered answered: the local route never entered one.
 const noAmbientScope = () => coded('RUN_SCOPE_MISSING', 'run scope missing: this host has no async context, so a gate cannot open an ambient scope; the run must send through a scoped view that carries its facets');
 // The same as a `{ read, run }` port, for a context that takes its ambient slot as one (managed/workflow-effect-context.js).
