@@ -4,5 +4,11 @@
       "scripts/lib/persona-restore.js",
       "engine/features/app/persona-restore.js"
     ]
-  ]
+  ],
+  "splits": {
+    "scripts/lib/managed-fragments.js": [
+      "engine/managed/managed-fragments.js",
+      "scripts/lib/managed-fragments.js"
+    ]
+  }
 }

@@ -197,6 +197,22 @@ function stateFilesContract(test, label, make) {
     assert.equal(codeOf(() => files.writeSafe(files.join(root, 'no-folder', 'f.json'), '3')), 'UNSAFE_OUTPUT');
   });
 
+  // files.createNew (the managed download's fragments file, engine/managed/managed-fragments.js) never writes over a name holding
+  // anything: it answers 'taken' and leaves it as it was, and the caller tries another name.
+  test(`${label}: createNew makes a new name and answers null; a name a file or a folder holds is 'taken' and stays as it was`, () => {
+    const { files, root } = make();
+    const file = files.join(root, 'new.json');
+    assert.equal(files.createNew(file, 'first\n'), null);
+    assert.equal(files.readText(file), 'first\n');
+    assert.equal(files.createNew(file, 'second\n'), 'taken');
+    assert.equal(files.readText(file), 'first\n');
+    const folder = files.join(root, 'held');
+    files.mkdirp(folder);
+    assert.equal(files.createNew(folder, 'third\n'), 'taken');
+    assert.equal(files.lstat(folder).isDirectory(), true);
+    assert.equal(codeOf(() => files.createNew(files.join(root, 'no-folder', 'f.json'), '4')), 'ENOENT');
+  });
+
   // A compare-and-set is a capability: a store offers both members or neither (the Node folder port offers neither), and a module asks
   // for them before it relies on them (features/views/default-view-holds.js). What a store that offers them must do is below.
   test(`${label}: a compare-and-set is offered whole or not at all`, () => {

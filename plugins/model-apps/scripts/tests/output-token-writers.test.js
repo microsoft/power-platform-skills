@@ -408,7 +408,9 @@ const WRITES = /\.(?:writeFileSync|writeFile|appendFileSync|appendFile|createWri
 const GUARDED_WRITERS = {
   'lib/safe-fs.js': /redactFileData\(data, opts\)/,
   'lib/apply-snapshot-store.js': /fs\.writeFileSync\(fd, redactFileData\(text\)\)/,
-  'lib/managed-fragments.js': /fs\.writeFileSync\(fd, redactFileData\(text\)\)/,
+  // The exclusive create the managed download's fragments file is made with: the caller hands the output guard as `redact` (lib/managed-fragments.js
+  // and host/node/state-files.js both hand redactFileData), and the text is written only through it.
+  'lib/exclusive-file.js': /fs\.writeFileSync\(fd, redact\(text\)\)/,
   // The records adapter masks the bytes once, before any write (and its version is of what the file holds): redacted as the text they
   // spell, as today's writers' texts are (host/node/records.js onDisk, checked below), then written through writeFileAtomic, or the
   // staging file of a page record that today's page writers stage the same way.
