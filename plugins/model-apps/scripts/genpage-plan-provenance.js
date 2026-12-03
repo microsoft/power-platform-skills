@@ -25,12 +25,17 @@
 // what the run will touch — the page files of a create, the page id and proposed changes of an edit.
 // Compare those structured fields, not contextual text or the whole document.
 
+const fs = require('node:fs');
+const path = require('node:path');
+const { pagesTables } = require('./lib/page-file-targets.js');
 const { sha256 } = require('../engine/support/hash.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 // The gate is the engine's plan-provenance rule (engine/features/pages/plan-provenance.js) over the Node host, required at the point of
-// use so a usage refusal loads neither.
-const host = () => require('./host/plan-provenance-node.js');
+// use so a usage refusal loads neither. What the host works with is taken now, when this script is loaded, as the gate always took it:
+// the `fs` and `path` modules and the Pages-table reader the library exported at start-up.
+const NODE = Object.freeze({ fs, path, pagesTables });
+const host = () => require('./host/plan-provenance-node.js').planProvenanceHost(NODE);
 
 // What a plan document targets — the create plan's page files, or the edit plan's page id: { kind, targets } or null. `options`:
 // { kind: 'create' | 'edit' | null, doc: 'preview' | 'written' | null }.
@@ -73,8 +78,6 @@ function parseArgv(argv) {
   }
   return out;
 }
-
-// The approved body comes from a file the orchestrator wrote. It must be that file, written in place — a
 
 function main() {
   const args = parseArgv(process.argv.slice(2));
