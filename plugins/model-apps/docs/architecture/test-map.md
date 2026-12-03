@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-569 stamped files; 488 older files carry no stamp yet.
+572 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
-| architecture | 3 | 0 | 29 | 2 | 0 | 34 |
-| build | 110 | 27 | 8 | 13 | 20 | 178 |
+| architecture | 3 | 0 | 29 | 3 | 0 | 35 |
+| build | 112 | 27 | 8 | 13 | 20 | 180 |
 | cli | 7 | 13 | 5 | 1 | 0 | 26 |
 | download | 18 | 8 | 0 | 0 | 3 | 29 |
 | engine-core | 50 | 10 | 4 | 1 | 7 | 72 |
@@ -52,6 +52,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/fold-ship-gate.test.js`
     - `scripts/tests/operations-catalog.test.js`
     - `scripts/tests/test-stamps.test.js`
+  - pin
+    - `scripts/tests/managed-create-chain-pin.test.js`
 - root
   - behaviour
     - `scripts/tests/protected-operation-seam.test.js`
@@ -105,6 +107,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/form-page-embeds-bare.test.js`
     - `scripts/tests/managed-bindings-factory.test.js`
     - `scripts/tests/managed-bindings-store-when-used.test.js`
+    - `scripts/tests/managed-create-chain-bare-v8.test.js`
     - `scripts/tests/old-workspaces.test.js`
     - `scripts/tests/pages-create-bare.test.js`
     - `scripts/tests/pages-parserless-entry.test.js`
@@ -116,6 +119,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/stable-create-ack-facet.test.js`
     - `scripts/tests/stable-create-lane.test.js`
     - `scripts/tests/stable-create-runner.test.js`
+    - `scripts/tests/stable-creates-bare-v8.test.js`
     - `scripts/tests/typed-outcomes-home.test.js`
     - `scripts/tests/view-continuation-bare-v8.test.js`
     - `scripts/tests/writer-defaults-group.test.js`
