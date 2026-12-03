@@ -2831,7 +2831,7 @@ function createManagedBindings(port) {
       quarantine(scopes, ids, label) { return needBarrier().quarantine(scopes, ids, label); },
       allowScope(scope, path) { return needBarrier().allowScope(scope, path); },
       blockScope(scope, label) { return needBarrier().blockScope(scope, label); },
-      withSendPermit(permit, fn) { return needBarrier().withSendPermit(permit, fn); }, sendPermitFacets(permit) { return needBarrier().sendPermitFacets(permit); },
+      sendPermitFacets(permit) { return needBarrier().sendPermitFacets(permit); },
     };
     return handle;
   }
