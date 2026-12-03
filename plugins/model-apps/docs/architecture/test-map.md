@@ -11,18 +11,18 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-629 stamped files; 488 older files carry no stamp yet.
+638 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 3 | 0 | 35 |
-| build | 116 | 30 | 8 | 18 | 21 | 193 |
+| build | 119 | 33 | 8 | 18 | 22 | 200 |
 | cli | 9 | 16 | 6 | 5 | 0 | 36 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
-| engine-core | 59 | 10 | 4 | 1 | 7 | 81 |
+| engine-core | 60 | 10 | 4 | 1 | 7 | 82 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 20 | 3 | 1 | 5 | 9 | 38 |
-| genpage | 18 | 3 | 0 | 5 | 0 | 26 |
+| genpage | 19 | 3 | 0 | 5 | 0 | 27 |
 | hosts | 56 | 2 | 6 | 3 | 12 | 79 |
 | support | 21 | 4 | 2 | 0 | 3 | 30 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
@@ -98,6 +98,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-producer-calls.test.js`
     - `scripts/tests/compat-push-result.test.js`
     - `scripts/tests/configuration-fold-bare-v8.test.js`
+    - `scripts/tests/configuration-foldb-bare-v8-mutants.test.js`
+    - `scripts/tests/configuration-foldb-bare-v8.test.js`
+    - `scripts/tests/configuration-foldb-host-ports.test.js`
     - `scripts/tests/configuration-host-ports.test.js`
     - `scripts/tests/configuration-node-primitives.test.js`
     - `scripts/tests/create-draft-pins.test.js`
@@ -147,6 +150,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/configuration-fold-faults.test.js`
     - `scripts/tests/configuration-fold-pins.test.js`
     - `scripts/tests/configuration-fold-runtime-faults.test.js`
+    - `scripts/tests/configuration-foldb-faults.test.js`
+    - `scripts/tests/configuration-foldb-pins.test.js`
+    - `scripts/tests/configuration-foldb-recovery.test.js`
     - `scripts/tests/configuration-registry-goldens.test.js`
     - `scripts/tests/entity-provision-golden.test.js`
     - `scripts/tests/insert-outcome-golden.test.js`
@@ -381,6 +387,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/entities-provision-bare-v8.test.js`
     - `engine/tests/environment-port-conformance.test.js`
     - `engine/tests/managed-contract-ports.test.js`
+    - `engine/tests/page-operation-input.test.js`
     - `engine/tests/page-upload-bare-v8.test.js`
     - `engine/tests/page-write-ops-bare-v8.test.js`
     - `engine/tests/plan-options.test.js`
@@ -559,6 +566,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/app-component-scope-bare-v8.test.js`
     - `scripts/tests/compiler-identity.test.js`
     - `scripts/tests/genpage-backend-bare-v8.test.js`
+    - `scripts/tests/genpage-upload-host-moments.test.js`
     - `scripts/tests/page-name-taken.test.js`
     - `scripts/tests/page-views-port.test.js`
     - `scripts/tests/pages-hosted-bundle.test.js`
@@ -765,6 +773,7 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
 - root
   - `scripts/tests/compat-push-result-differential.test.js`
   - `scripts/tests/configuration-fold-captures.test.js`
+  - `scripts/tests/configuration-foldb-captures.test.js`
   - `scripts/tests/exact-edit-route-lock.test.js`
   - `scripts/tests/hold-route-locks.test.js`
   - `scripts/tests/push-consumers-differential.test.js`

@@ -1,0 +1,54 @@
+{
+  "moves": [
+    [
+      "scripts/lib/configuration-value-entrance-rules.js",
+      "engine/features/configuration/configuration-value-entrance.js"
+    ],
+    [
+      "scripts/lib/configuration-create-writer-rules.js",
+      "engine/features/configuration/configuration-create-writer.js"
+    ],
+    [
+      "scripts/lib/configuration-create-guard-rules.js",
+      "engine/features/configuration/configuration-create-guard.js"
+    ],
+    [
+      "scripts/lib/configuration-build-rules.js",
+      "engine/features/configuration/configuration-build.js"
+    ],
+    [
+      "scripts/lib/configuration-protected-rules.js",
+      "engine/features/configuration/configuration-protected.js"
+    ],
+    [
+      "scripts/lib/declared-configuration-io-rules.js",
+      "engine/managed/declared-configuration-io.js"
+    ]
+  ],
+  "splits": {
+    "scripts/lib/configuration-value-entrance.js": [
+      "scripts/lib/configuration-value-entrance-rules.js",
+      "scripts/lib/configuration-value-entrance.js"
+    ],
+    "scripts/lib/configuration-create-writer.js": [
+      "scripts/lib/configuration-create-writer-rules.js",
+      "scripts/lib/configuration-create-writer.js"
+    ],
+    "scripts/lib/configuration-create-guard.js": [
+      "scripts/lib/configuration-create-guard-rules.js",
+      "scripts/lib/configuration-create-guard.js"
+    ],
+    "scripts/lib/configuration-build.js": [
+      "scripts/lib/configuration-build-rules.js",
+      "scripts/lib/configuration-build.js"
+    ],
+    "scripts/lib/configuration-protected.js": [
+      "scripts/lib/configuration-protected-rules.js",
+      "scripts/lib/configuration-protected.js"
+    ],
+    "scripts/lib/declared-configuration-io.js": [
+      "scripts/lib/declared-configuration-io-rules.js",
+      "scripts/lib/declared-configuration-io.js"
+    ]
+  }
+}
