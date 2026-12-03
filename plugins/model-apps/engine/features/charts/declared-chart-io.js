@@ -18,14 +18,14 @@
 // was bound under (a renamed chart is `key-mismatch`, never rekeyed). A restore is therefore an edit snapshot for THIS build folder:
 // the store selects the exact row, and a same-named chart on the table is never bound in its place. Styling (palette, colours,
 // axes, legends) is not the spec's: a rebuild that changes nothing keeps it byte for byte, which is not a claim that it is portable.
-const { normalizeGuid, projectionBaseline, canonicalJson } = require('../../../engine/contract/declared-reconcile.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
-const { readSavedQueryLayerRows } = require('../../../engine/managed/savedquery-published.js');
-const { omission } = require('../../../engine/contract/managed-restore-report.js');
-const { solutionMembershipCheck } = require('../../../engine/managed/managed-restore-report.js');
-const chartReconcile = require('../../../engine/managed/chart-reconcile.js');
-const { chartContentChecks } = require('../../../engine/features/charts/verify.js');
-const { compareVersions, isPluginVersion, CREATE_IDENTITY_MIN_VERSION } = require('../../../engine/contract/app-spec.js');
+const { normalizeGuid, projectionBaseline, canonicalJson } = require('../../contract/declared-reconcile.js');
+const { takePorts } = require('../../support/required-ports.js');
+const { readSavedQueryLayerRows } = require('../../managed/savedquery-published.js');
+const { omission } = require('../../contract/managed-restore-report.js');
+const { solutionMembershipCheck } = require('../../managed/managed-restore-report.js');
+const chartReconcile = require('../../managed/chart-reconcile.js');
+const { chartContentChecks } = require('./verify.js');
+const { compareVersions, isPluginVersion, CREATE_IDENTITY_MIN_VERSION } = require('../../contract/app-spec.js');
 
 const FAMILY = 'chart';
 // A chart's solution component type (Saved Query Visualization).

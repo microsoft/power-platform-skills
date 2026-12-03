@@ -3,7 +3,7 @@
 // Its logic is engine/managed/declared-view-io.js, which takes the store file's reader as a port; this file hands it the one the
 // module read before it moved, so every caller keeps the API it had. What it restores, and why, is said there.
 const { readManagedFormFile } = require('./declared-form-io.js');
-const { viewDeclarationFromLive, createDeclaredViewIo } = require('./managed/declared-view-io.js');
+const { viewDeclarationFromLive, createDeclaredViewIo } = require('../../engine/managed/declared-view-io.js');
 
 // declared-form-io.js's readManagedFormFile export, taken when this module loads, as the module took it before it moved (a later
 // replacement of that export is not seen), and called bare with the arguments the restore gives it.

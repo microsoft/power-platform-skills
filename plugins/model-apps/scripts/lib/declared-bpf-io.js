@@ -3,7 +3,7 @@
 // Its logic is engine/features/process-flows/declared-bpf-io.js, which takes the store file's reader as a port; this file hands it the one the
 // module read before it moved, so every caller keeps the API it had. What it restores, and why, is said there.
 const { readManagedFormFile } = require('./declared-form-io.js');
-const { readLiveBpf, bpfProofIssues, verifyDeclaredBpf, declaredBpfsByKey, createDeclaredBpfIo } = require('./managed/declared-bpf-io.js');
+const { readLiveBpf, bpfProofIssues, verifyDeclaredBpf, declaredBpfsByKey, createDeclaredBpfIo } = require('../../engine/features/process-flows/declared-bpf-io.js');
 
 // declared-form-io.js's readManagedFormFile export, taken when this module loads, as the module took it before it moved (a later
 // replacement of that export is not seen), and called bare with the arguments the restore gives it.

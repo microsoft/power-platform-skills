@@ -13,9 +13,9 @@
 // What a read can show: a dashboard is a systemforms row, read here as the service answers it now, through an SDK whose
 // workspace is the caller's own and throwaway (verify's isolated reader, the download's SDK), never the build's. It shows
 // whether the row still is what the last build proved; it shows nothing about an edit that lands after it.
-const { canonicalJson } = require('../../../engine/contract/declared-reconcile.js');
-const { KIND, projectDashboard, preservationMatches, committedProjectionInput, committedDeclaration, canonicalDeclaration } = require('../../../engine/features/dashboards/dashboard-reconcile.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
+const { canonicalJson } = require('../../contract/declared-reconcile.js');
+const { KIND, projectDashboard, preservationMatches, committedProjectionInput, committedDeclaration, canonicalDeclaration } = require('./dashboard-reconcile.js');
+const { takePorts } = require('../../support/required-ports.js');
 
 const bareId = (id) => String(id == null ? '' : id).toLowerCase().replace(/^\{|\}$/g, '');
 

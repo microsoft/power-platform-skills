@@ -23,13 +23,13 @@
 // `key` is written only when the store's key is not the default `<table>/<name>` one, so the build looks the binding up under the
 // key it was made with. `viewId` pins the exact row: the download is a snapshot of this app in THIS environment (the store is too),
 // and the pin keeps a rebuild from ever following a same-named row; in another environment the pin refuses rather than guesses.
-const { normalizeGuid, projectionBaseline, canonicalJson } = require('../../../engine/contract/declared-reconcile.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
-const { readSavedQueryLayers } = require('../../../engine/managed/savedquery-published.js');
-const { omission } = require('../../../engine/contract/managed-restore-report.js');
-const { solutionMembershipCheck } = require('../../../engine/managed/managed-restore-report.js');
-const viewReconcile = require('../../../engine/managed/view-reconcile.js');
-const { compareVersions, isPluginVersion, CREATE_IDENTITY_MIN_VERSION } = require('../../../engine/contract/app-spec.js');
+const { normalizeGuid, projectionBaseline, canonicalJson } = require('../contract/declared-reconcile.js');
+const { takePorts } = require('../support/required-ports.js');
+const { readSavedQueryLayers } = require('./savedquery-published.js');
+const { omission } = require('../contract/managed-restore-report.js');
+const { solutionMembershipCheck } = require('./managed-restore-report.js');
+const viewReconcile = require('./view-reconcile.js');
+const { compareVersions, isPluginVersion, CREATE_IDENTITY_MIN_VERSION } = require('../contract/app-spec.js');
 
 const FAMILY = 'view';
 // A view's solution component type (Saved Query).

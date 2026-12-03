@@ -15,10 +15,10 @@
 // What a read can show: a rule is a workflow row, read here as the service answers it now, through an SDK whose workspace is the
 // caller's own and throwaway (verify's isolated reader, the download's SDK), never the build's. It shows nothing about an edit that
 // lands after it.
-const { intentSha256 } = require('../../../engine/contract/declared-reconcile.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
+const { intentSha256 } = require('../../contract/declared-reconcile.js');
+const { takePorts } = require('../../support/required-ports.js');
 
-const settlement = () => require('../../../engine/features/process-flows/rule-settlement.js');
+const settlement = () => require('./rule-settlement.js');
 // rule-settlement.js ARTIFACT: the SDK's artifact kind of a business rule.
 const ARTIFACT = 'businessRule';
 const lc = (v) => String(v == null ? '' : v).toLowerCase();

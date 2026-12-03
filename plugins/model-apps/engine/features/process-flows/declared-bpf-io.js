@@ -16,10 +16,10 @@
 // What a read can show: a flow is a workflow row, read here as the service answers it now, through an SDK whose workspace is
 // the caller's own and throwaway (verify's isolated reader, the download's SDK), never the build's. It shows nothing about an
 // edit that lands after it.
-const { intentSha256 } = require('../../../engine/contract/declared-reconcile.js');
-const { takePorts } = require('../../../engine/support/required-ports.js');
+const { intentSha256 } = require('../../contract/declared-reconcile.js');
+const { takePorts } = require('../../support/required-ports.js');
 
-const settlement = () => require('../../../engine/features/process-flows/bpf-settlement.js');
+const settlement = () => require('./bpf-settlement.js');
 // bpf-settlement.js ARTIFACT: the SDK's artifact kind of a business process flow.
 const ARTIFACT = 'bpf';
 const lc = (v) => String(v == null ? '' : v).toLowerCase();
@@ -160,7 +160,7 @@ function createDeclaredBpfIo(ports) {
       const own = personasWrittenFor(declaration, written);
       const add = [];
       if (missing.length || own.length) {
-        prover = prover || require('../../../engine/features/app/persona-restore.js').createPersonaProver({ sdk, appUniqueName, solutionUniqueName });
+        prover = prover || require('../app/persona-restore.js').createPersonaProver({ sdk, appUniqueName, solutionUniqueName });
         // The flow is proved above, so its projection is readable; a throw here still only leaves the grants unproved.
         let backing = '';
         try { backing = settlement().projectBpf(art).uniqueName; } catch { /* flowGrantsMissing refuses an unknown table */ }
@@ -218,7 +218,7 @@ function sortByKey(list) {
 // stub for each missing persona. The stubs are never written. Without a collector nothing is noted.
 function noteBpfFragment(fragments, { key, reason, spec, declaration, next, missing, validate }) {
   if (!Array.isArray(fragments)) return;
-  const { stubPersona } = require('../../../engine/managed/managed-fragments.js');
+  const { stubPersona } = require('../../managed/managed-fragments.js');
   const personas = [...(Array.isArray(spec.personas) ? spec.personas : []), ...missing.map((p) => stubPersona(String(p).trim(), declaration.entity))];
   const check = validate({ ...spec, personas, businessProcessFlows: next });
   if (!check || !check.ok) return;
@@ -230,7 +230,7 @@ function noteBpfFragment(fragments, { key, reason, spec, declaration, next, miss
 function personasNotIn(spec, declaration) {
   const named = declaration.securityRoles && Array.isArray(declaration.securityRoles.personas) ? declaration.securityRoles.personas : [];
   if (!named.length) return [];
-  const { canonicalPersonaName } = require('../../../engine/contract/app-spec.js');
+  const { canonicalPersonaName } = require('../../contract/app-spec.js');
   const declared = new Set((Array.isArray(spec.personas) ? spec.personas : []).map((p) => String(canonicalPersonaName(p) || '').toLowerCase()));
   return named.filter((p) => !declared.has(String(p).trim().toLowerCase()));
 }
