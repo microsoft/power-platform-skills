@@ -54,6 +54,7 @@ function azTimeoutAdvice(command, ms = azTimeoutMs()) {
   return `${ranOut} Azure CLI can take that long to start on a busy machine — retry, or allow it longer with `
     + `${AZ_TIMEOUT_ENV}=${longer}.`;
 }
+// commandArgOrPlaceholder is the engine's own function, exported here by identity.
 const { commandArg, commandArgOrPlaceholder, authorizeFlag } = require('../../engine/contract/cli-failure.js');
 
 module.exports = { AZ_TIMEOUT_ENV, DEFAULT_AZ_TIMEOUT_MS, MIN_AZ_TIMEOUT_MS, MAX_AZ_TIMEOUT_MS, azTimeoutMs, cliFailureKind, azTimeoutAdvice, commandArg,

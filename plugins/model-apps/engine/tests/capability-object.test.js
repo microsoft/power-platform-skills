@@ -241,16 +241,16 @@ test('a call with a second argument is the two-argument form, even when that arg
   assert.equal(createEngine({ profile: 'local' }).describe().profile.name, 'local');
 });
 
-// describe() says what run() does: under the local profile too, the delegates are a member like any other, so a host that does not
-// hand them is not offered the operation that needs them, and is refused it by name.
-test('the local profile without legacy does not offer app.plan, and refuses it by name before any option is read', async () => {
-  const engine = createEngine({ profile: 'local', files: {}, environment: {}, url: SERVICES.url, pluginVersion: '1.0.0' });
+// describe() says what run() does: under the local profile too, the files port is a member like any other, so a host that does not
+// hand it is not offered the operation that needs it, and is refused it by name.
+test('the local profile without files does not offer app.plan, and refuses it by name before any option is read', async () => {
+  const engine = createEngine({ profile: 'local', environment: {}, url: SERVICES.url, pluginVersion: '1.0.0' });
   assert.ok(!engine.describe().operations.some((o) => o.id === 'app.plan'));
-  assert.ok(createEngine({ profile: 'local', legacy: {}, files: {}, environment: {}, url: SERVICES.url, pluginVersion: '1.0.0' }).describe().operations.some((o) => o.id === 'app.plan'));
+  assert.ok(createEngine({ profile: 'local', files: {}, environment: {}, url: SERVICES.url, pluginVersion: '1.0.0' }).describe().operations.some((o) => o.id === 'app.plan'));
   const touched = [];
   const answer = await engine.run({ op: 'app.plan', input: INPUTS['app.plan'][0] }, effectfulOptions(touched));
   assert.equal(answer.error.code, CODES.CAPABILITY_UNAVAILABLE);
-  assert.deepEqual(answer.error.details, { operation: 'app.plan', capability: 'legacy' });
+  assert.deepEqual(answer.error.details, { operation: 'app.plan', capability: 'files' });
   assert.deepEqual(touched, []);
 });
 

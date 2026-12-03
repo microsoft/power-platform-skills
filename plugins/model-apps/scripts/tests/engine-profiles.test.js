@@ -25,6 +25,7 @@ const { renderCatalog } = require('../../engine/render-catalog.js');
 const { rolloutFlags } = require('../host/engine-node-host.js');
 const { createNodeUrl } = require('../host/node/url.js');
 const { committedSpecs, mutations } = require('./helpers/cli-characterization.js');
+const { planFiles, planSpec } = require('../../engine/tests/helpers/plan-files.js');
 
 const GOLDEN_DIR = path.join(__dirname, 'golden');
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -294,7 +295,7 @@ test('the local profile with every capability refuses nothing, for every operati
   const legacy = new Proxy({}, { get: (_, name) => stub(String(name)) });
   const ports = {
     ...allCapabilities(), legacy,
-    files: { appSourceFileErrors: (...args) => { stub('appSourceFileErrors')(...args); return []; } },
+    files: { ...planFiles(), appSourceFileErrors: (...args) => { stub('appSourceFileErrors')(...args); return []; } },
     environment: { readAppAccess: (...args) => { stub('readAppAccess')(...args); return { state: 'unreadable', appUnique: '', reason: 'a stub' }; }, verifyDeployment: stub('verifyDeployment') },
   };
   const engine = createEngine(ports, every({ profile: 'local', rollout: rolloutFlags({}) }));
@@ -319,10 +320,10 @@ test('the local profile with every capability refuses nothing, for every operati
       const refused = envelope.error && [CODES.CAPABILITY_UNAVAILABLE, CODES.NOT_ENABLED_IN_PROFILE, CODES.FEATURE_DISABLED, CODES.POLICY_REFUSED, CODES.INVALID_INPUT, CODES.UNKNOWN_OPERATION].includes(envelope.error.code);
       assert.ok(!refused, `${id} ${request.op}: ${envelope.error && envelope.error.message}`);
       // An operation the engine runs itself has reached its implementation when it answers, judges the spec invalid, or fails on it
-      // (a renderer drawing a malformed mutation can throw, as it did when it ran behind a port); one that delegates, when its
-      // delegate was asked.
+      // (a renderer drawing a malformed mutation can throw, as it did when it ran behind a port), or — a plan — the build's own checks
+      // refuse it; one that delegates, when its delegate was asked.
       const native = !OPERATIONS.find((o) => o.id === request.op).legacy;
-      const reached = native ? envelope.ok || [CODES.SPEC_INVALID, CODES.OPERATION_FAILED].includes(envelope.error.code) : answered.length > before;
+      const reached = native ? envelope.ok || [CODES.SPEC_INVALID, CODES.OPERATION_FAILED, CODES.PLAN_REFUSED].includes(envelope.error.code) : answered.length > before;
       assert.ok(reached, `${id} ${request.op} reached its implementation: ${JSON.stringify(envelope.error)}`);
     }
   }
@@ -497,7 +498,8 @@ test('the Node host encodes a CLI request as the plain data it stands for, and t
   assert.ok(original.input.s instanceof Set && 'a' in original.input, 'the request is left as it was');
 
   let seen;
-  const engine = createNodeEngine({ env: {}, legacy: { planBuild: async (args) => { seen = args; return { ok: true, payload: {} }; } } });
+  // The plan's phases are the test's (engine/tests/helpers/plan-files.js): `seen` is what they were handed.
+  const engine = createNodeEngine({ env: {}, files: planFiles({ build: (command) => { seen = command; return { ok: true }; } }) });
   const options = {
     sampleData: undefined, livePlan: false, authorizedDestructive: new Set(['contoso_task']),
     commandStateApprovals: { rows: new Set(['r']), tables: new Set() },
@@ -509,7 +511,8 @@ test('the Node host encodes a CLI request as the plain data it stands for, and t
   assert.deepStrictEqual(seen.opts.authorizedDestructive, new Set(['contoso_task']));
   assert.deepStrictEqual(seen.opts.commandStateApprovals, { rows: new Set(['r']), tables: new Set() });
   assert.deepStrictEqual(seen.opts.configurationBindings.environmentVariables, new Map([['contoso_X', { value: '1' }]]));
-  assert.ok(!('sampleData' in seen.opts), 'an option the CLI was not given stays absent');
+  // The phases are handed every option by name (engine/build/plan-body.js): one the CLI was not given arrives undefined.
+  assert.strictEqual(seen.opts.sampleData, undefined, 'an option the CLI was not given stays unset');
 });
 
 test('the Node host converts a Set or a Map only where a plan option rebuilds one: its positions are exactly those options', () => {
@@ -541,7 +544,7 @@ test('the Node host converts only what really is a collection: any other value a
     return request;
   };
   let delegated = 0;
-  const engine = createNodeEngine({ env: {}, legacy: { planBuild: async () => { delegated += 1; return { ok: true, payload: {} }; } } });
+  const engine = createNodeEngine({ env: {}, files: planFiles({ build: () => { delegated += 1; return { ok: true }; } }) });
   for (const position of ENCODED_POSITIONS) {
     for (const [label, value] of wrong(position.kind)) {
       const name = position.path.join('.') + ' given ' + label;
@@ -567,7 +570,7 @@ test('the Node host converts only what really is a collection: any other value a
       assert.deepStrictEqual(leaf, expected, position.path.join('.'));
     }
   }
-  assert.equal(delegated, 0, 'no wrong shape reaches the delegate');
+  assert.equal(delegated, 0, 'no wrong shape reaches the build');
 });
 
 test('the Node host copies a request as data: an own __proto__ key stays an own key, any depth is copied, and no getter runs', async () => {
@@ -591,11 +594,10 @@ test('the Node host copies a request as data: an own __proto__ key stays an own 
   const listSpec = Object.assign([1, 2], { schemaVersion: 2 });
   assert.deepStrictEqual(encodeRequest({ spec: listSpec }), { spec: [1, 2] });
   assert.deepStrictEqual(Object.keys(encodeRequest({ spec: [1, , 3] }).spec), ['0', '1', '2'], 'a hole is an undefined entry, for the engine to refuse');
-  // Through the engine, a delegate is handed the own key as the parsed file had it (an offline plan: the authoring operations have
-  // no delegate to hand it to).
+  // Through the engine, a plan's build is handed the own key as the parsed file had it (an offline plan).
   let handed;
-  const engine = createNodeEngine({ env: {}, legacy: { planBuild: async ({ spec }) => { handed = spec; return { ok: true, payload: {} }; } } });
-  const spec = JSON.parse('{"__proto__":{"label":"fixture"},"x":1,"solution":{"uniqueName":"ContosoTasks"}}');
+  const engine = createNodeEngine({ env: {}, files: planFiles({ build: ({ spec }) => { handed = spec; return { ok: true }; } }) });
+  const spec = JSON.parse(`{"__proto__":{"label":"fixture"},"x":1,${JSON.stringify(planSpec()).slice(1)}`);
   const envelope = await engine.run({ op: 'app.plan', input: { spec, env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: { livePlan: false } } });
   assert.strictEqual(envelope.ok, true, envelope.error && envelope.error.message);
   assert.ok(Object.prototype.hasOwnProperty.call(handed, '__proto__'));

@@ -11,6 +11,7 @@ const { checkSchema, undeclared, assemble, R, MAX_REQUESTED_DEPTH } = require('.
 const { OPERATIONS } = require('../operations/registry.js');
 const { fallbackEnvelope, MAX_FINDINGS } = require('../safe-envelope.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
+const { planFiles, planSpec } = require('./helpers/plan-files.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 
@@ -30,14 +31,14 @@ test('a schema that breaks its own rules is refused when it is checked, which th
 });
 
 test('a field the schema does not declare is named by undeclared and is not emitted', async () => {
-  // An offline plan hands back what its delegate planned, so the delegate can answer a field the schema does not declare.
+  // An offline plan hands back what its build phases planned, so they can answer a field the schema does not declare.
   const answer = { ok: true, payload: { ok: true, dryRun: true, planItems: [], extra: 'zqdiag-extra', nested: { deeper: 'zqdiag-deeper' } } };
   const schema = OPERATIONS.find((o) => o.id === 'app.plan').result;
   assert.deepEqual(undeclared(schema, answer), ['result.payload.extra', 'result.payload.nested']);
-  const ports = { legacy: { planBuild: () => answer }, files: {} };
-  const request = { op: 'app.plan', input: { spec: { solution: { uniqueName: 'ContosoTasks' } }, env: ENV, workspaceDir: 'w', options: { livePlan: false } } };
+  const ports = { files: planFiles({ build: () => answer.payload }) };
+  const request = { op: 'app.plan', input: { spec: planSpec(), env: ENV, workspaceDir: 'w', options: { livePlan: false } } };
   for (const profile of ['local', 'hosting']) {
-    const safe = await createEngine(ports, { profile, capabilities: ['files', 'legacy'] }).run(request);
+    const safe = await createEngine(ports, { profile, capabilities: ['files'], services: SERVICES }).run(request);
     assert.equal(safe.ok, true, JSON.stringify(safe.error));
     assert.ok(!JSON.stringify(safe).includes('zqdiag'), `${profile}: an undeclared field reached the safe envelope`);
     assert.deepEqual(Object.keys(safe.result.payload).sort(), ['dryRun', 'ok', 'planItems']);
@@ -61,11 +62,10 @@ test('an engine value outside its registry is a broken contract: the run answers
   assert.deepEqual(unknown, fallbackEnvelope('app.verify'));
   // A plan item's state is the same: three states, and nothing else is handed on.
   const planning = (state) => ({
-    legacy: { planBuild: () => ({ ok: true, payload: { ok: true, dryRun: true, planItems: [{ phase: 'data-model', label: 'table', state }] } }) },
-    files: {},
+    files: planFiles({ build: () => ({ ok: true, dryRun: true, planItems: [{ phase: 'data-model', label: 'table', state }] }) }),
     environment: {},
   });
-  const planRequest = { op: 'app.plan', input: { spec: {}, env: ENV, workspaceDir: 'w', options: {} } };
+  const planRequest = { op: 'app.plan', input: { spec: planSpec(), env: ENV, workspaceDir: 'w', options: {} } };
   assert.equal((await createEngine(planning('reuse'), options).run(planRequest)).result.payload.planItems[0].state, 'reuse');
   assert.deepEqual(await createEngine(planning('zq-state'), options).run(planRequest), fallbackEnvelope('app.plan'));
 });
@@ -83,12 +83,12 @@ test('a long diagnostic list is counted from its own length, and only the entrie
         return Reflect.getOwnPropertyDescriptor(target, key);
       },
     });
-    // An offline plan's payload carries the build's findings as its delegate gave them.
-    const ports = { legacy: { planBuild: () => ({ ok: true, payload: { ok: false, dryRun: true, errors, warnings: [] } }) }, files: {} };
-    const request = { op: 'app.plan', input: { spec: { solution: { uniqueName: 'ContosoTasks' } }, env: ENV, workspaceDir: 'w', options: { livePlan: false } } };
+    // An offline plan's payload carries the build's findings as its build phases gave them.
+    const ports = { files: planFiles({ build: () => ({ ok: true, dryRun: true, errors, warnings: [] }) }) };
+    const request = { op: 'app.plan', input: { spec: planSpec(), env: ENV, workspaceDir: 'w', options: { livePlan: false } } };
     for (const profile of ['local', 'hosting']) {
       reads.clear();
-      const envelope = await createEngine(ports, { profile, capabilities: ['files', 'legacy'] }).run(request);
+      const envelope = await createEngine(ports, { profile, capabilities: ['files'], services: SERVICES }).run(request);
       assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
       const found = envelope.result.payload.errors;
       assert.equal(found.count, total);

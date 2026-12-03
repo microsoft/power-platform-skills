@@ -159,7 +159,7 @@
         "name": "isTransientHalt",
         "length": 1,
         "constructible": true,
-        "reexported": false
+        "reexported": true
       },
       "parseLanguageCode": {
         "type": "function",

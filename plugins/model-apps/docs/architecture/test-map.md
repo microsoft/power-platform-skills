@@ -11,19 +11,19 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-608 stamped files; 488 older files carry no stamp yet.
+624 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 3 | 0 | 35 |
-| build | 113 | 27 | 8 | 13 | 20 | 181 |
+| build | 116 | 30 | 8 | 18 | 21 | 193 |
 | cli | 9 | 16 | 6 | 3 | 0 | 34 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
-| engine-core | 55 | 10 | 4 | 1 | 7 | 77 |
+| engine-core | 58 | 10 | 4 | 1 | 7 | 80 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 20 | 3 | 1 | 5 | 9 | 38 |
 | genpage | 18 | 3 | 0 | 5 | 0 | 26 |
-| hosts | 53 | 2 | 6 | 3 | 12 | 76 |
+| hosts | 54 | 2 | 6 | 3 | 12 | 77 |
 | support | 21 | 4 | 2 | 0 | 3 | 30 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
 
@@ -97,6 +97,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-page-publication-barrier.test.js`
     - `scripts/tests/build-producer-calls.test.js`
     - `scripts/tests/compat-push-result.test.js`
+    - `scripts/tests/configuration-fold-bare-v8.test.js`
+    - `scripts/tests/configuration-host-ports.test.js`
+    - `scripts/tests/configuration-node-primitives.test.js`
     - `scripts/tests/create-draft-pins.test.js`
     - `scripts/tests/create-rate-limit-answer.test.js`
     - `scripts/tests/create-request-body.test.js`
@@ -141,6 +144,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - golden
     - `scripts/tests/configuration-create-recovery-goldens.test.js`
     - `scripts/tests/configuration-create-state-goldens.test.js`
+    - `scripts/tests/configuration-fold-faults.test.js`
+    - `scripts/tests/configuration-fold-pins.test.js`
+    - `scripts/tests/configuration-fold-runtime-faults.test.js`
     - `scripts/tests/configuration-registry-goldens.test.js`
     - `scripts/tests/entity-provision-golden.test.js`
     - `scripts/tests/insert-outcome-golden.test.js`
@@ -161,6 +167,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/managed-bindings-captures.test.js`
     - `scripts/tests/managed-bindings-inspect-guards.test.js`
     - `scripts/tests/pages-backend-lifetime.test.js`
+    - `scripts/tests/verify-spec-captures.test.js`
+    - `scripts/tests/verify-spec-goldens.test.js`
 - root
   - behaviour
     - `engine/tests/build-host-scenarios.test.js`
@@ -235,6 +243,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/route-oracle-build-faults.test.js`
   - pin
     - `scripts/tests/build-entry-switch.test.js`
+    - `scripts/tests/plan-entry-pins.test.js`
+    - `scripts/tests/plan-identity-refusal.test.js`
+    - `scripts/tests/plan-node-captures.test.js`
 - recorded
   - behaviour
     - `scripts/tests/route-oracle-reach-frames.test.js`
@@ -359,6 +370,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/admission.test.js`
     - `engine/tests/app-create-bare-v8.test.js`
     - `engine/tests/app-list.test.js`
+    - `engine/tests/app-plan-bare.test.js`
     - `engine/tests/app-read-op.test.js`
     - `engine/tests/capability-object.test.js`
     - `engine/tests/connection-reference-create-bare-v8.test.js`
@@ -380,6 +392,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/solution-settings-bare-v8.test.js`
     - `engine/tests/staging-publish.test.js`
     - `engine/tests/support-sdk-errors.test.js`
+    - `engine/tests/verify-spec-bare-v8.test.js`
+    - `engine/tests/verify-spec-ports.test.js`
     - `engine/tests/write-operations-admission.test.js`
     - `engine/tests/write-ops-bare-v8.test.js`
     - `engine/tests/write-scripts-bare-v8.test.js`
@@ -595,6 +609,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/host-node-storage.test.js`
     - `scripts/tests/output-redaction-differential.test.js`
     - `scripts/tests/output-redaction-rule.test.js`
+    - `scripts/tests/plan-ports-conformance.test.js`
     - `scripts/tests/reach-store-probe.test.js`
     - `scripts/tests/receipts-port-contract.test.js`
     - `scripts/tests/sdk-http-client-request-scope.test.js`
@@ -744,6 +759,7 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
   - `scripts/tests/typed-create-answer.test.js`
 - root
   - `scripts/tests/compat-push-result-differential.test.js`
+  - `scripts/tests/configuration-fold-captures.test.js`
   - `scripts/tests/exact-edit-route-lock.test.js`
   - `scripts/tests/hold-route-locks.test.js`
   - `scripts/tests/push-consumers-differential.test.js`

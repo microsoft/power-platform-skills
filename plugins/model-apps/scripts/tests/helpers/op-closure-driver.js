@@ -3,7 +3,7 @@
 // its real entry functions, under the op-closure.js measurement, over one fake environment (fake-lifecycle-org.js), and prints one line
 // of JSON: what each operation executed. In order:
 //   app.plan           a dry run of the kitchen-sink app (lifecycle-harness.js build with apply: false) before anything exists, and the
-//                      engine's app.plan (host/engine-node-core.js, runBuildCommand as its planBuild) once it does;
+//                      engine's app.plan (host/engine-node-core.js, over the build's files port: host/build-plan-ports.js) once it does;
 //   app.build          the lifecycle trail's build, rebuild and edit, and one apply through runBuildCommand (the command's body: the
 //                      identity check, the language reads, its own SDK, socket and journal);
 //   data.plan/data.add the sample-data phase alone (`--only sample-data`) as a dry run, and `--stage data` as an apply (an apply refuses the phase alone),
@@ -76,6 +76,10 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-
 const { makeGenpageSdk } = require('../../lib/genpage-sdk.js');
 const { buildModelApp, runBuildCommand } = require('./build-host-for-test.js');
 const { verifySpec } = require('../../lib/verify-spec.js');
+// The App Spec binding and the version module it loads (plugin-version.js), loaded here outside every operation as verify-spec.js
+// loaded them before its pass moved into the engine (which takes the pure contract directly): which operation first loads a module is
+// load order, not work, and charging app.plan with it would make its list depend on what else the driver required.
+require('../../lib/app-spec.js');
 const { readerFor, verifyDeployment } = require('../../verify-model-app.js');
 const { appUniqueName } = require('../../lib/sdk-build.js');
 const { PHASES } = require('../../../engine/support/stages.js');
@@ -245,8 +249,11 @@ const commandOptions = (org, harness, apply) => ({
   }
   await step('data.plan', '--only sample-data, dry run', () => dataStage(org, harness, root, edited, false), built);
   await step('data.add', '--stage data, apply', () => dataStage(org, harness, root, edited, true), built);
-  await step('app.plan', 'engine app.plan (runBuildCommand)', async () => {
-    const engine = createNodeEngine({ env: process.env, legacy: { planBuild: runBuildCommand } });
+  await step('app.plan', 'engine app.plan (the build\'s files port)', async () => {
+    // The dispatcher's files port (host/engine-node-host.js defaultFiles), without the dispatcher's az token source.
+    const { planPortsOver, hostCaptures } = require('../../host/build-plan-ports.js');
+    const files = planPortsOver(hostCaptures, (text) => process.stderr.write(text));
+    const engine = createNodeEngine({ env: process.env, files });
     const envelope = await hook.scope('app.plan', () => engine.run({ op: 'app.plan', input: { spec: edited, env: org.origin, workspaceDir: harness.workspaceDir, options: commandOptions(org, harness, false) } }));
     return envelope.ok ? envelope.result : envelope;
   }, answered);
