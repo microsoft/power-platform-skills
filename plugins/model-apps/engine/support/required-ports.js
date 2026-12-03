@@ -33,8 +33,12 @@
 // The refusal is a TypeError (a caller's mistake, as engine/transport/http-client.js refuses an incomplete host) whose `code` is
 // 'PORT_MISSING' — the code engine/ports/shape.js gives a required property that is absent — and whose `ports` lists what is missing,
 // e.g. ['scratch.remove', 'loadMakerSdk'], in the order of `spec`.
+// `HELD` in place of a method list takes a port that is held whole, as itself, whatever its methods (engine/index.js takes the
+// capability object's members so; a run pins their methods later): a callable function, or an object that is not a list. A revoked
+// Proxy, an array or a primitive is refused like a missing port.
 
 const PORT_MISSING = 'PORT_MISSING';
+const HELD = Object.freeze({ held: true });
 const isArray = Array.isArray;
 // Function.prototype.call and apply, captured when the module loads (a port cannot then replace them through a function it hands in),
 // and read off a function literal: a hosted realm offers no global `Function` to read them from. `invoke(fn, receiver, args)` is
@@ -76,6 +80,11 @@ function examine(where, ports, spec, take) {
     const key = group === undefined ? name : name.slice(dot + 1);
     const into = group === undefined ? taken : group.taken;
     const port = holder === null || holder === undefined ? undefined : read(() => holder[key]);
+    if (methods === HELD) {
+      if (typeof port === 'function' ? callable(port) : port !== null && typeof port === 'object' && read(() => isArray(port)) === false) into[key] = port;
+      else missing.push(name);
+      continue;
+    }
     if (methods === null) {
       if (!callable(port)) missing.push(name);
       else if (take) into[key] = boundTo(port, holder);
@@ -149,4 +158,4 @@ function requirePorts(where, ports, spec) {
   examine(where, ports, spec, false);
 }
 
-module.exports = { requirePorts, takePorts, PORT_MISSING };
+module.exports = { requirePorts, takePorts, PORT_MISSING, HELD };

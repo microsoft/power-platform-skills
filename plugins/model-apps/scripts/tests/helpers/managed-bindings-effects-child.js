@@ -22,17 +22,24 @@ let log = [];
 const ops = ['openSync', 'writeFileSync', 'writeSync', 'fsyncSync', 'closeSync', 'renameSync', 'unlinkSync', 'lstatSync', 'statSync', 'readFileSync',
   'mkdirSync', 'rmSync', 'readdirSync', 'linkSync', 'existsSync', 'rmdirSync', 'copyFileSync', 'realpathSync'];
 const fds = new Map();
+// The pin records what the store asks of `fs` — the outermost call only — not how one Node version's `fs` carries it out: on
+// Node 20 and 22 `fs.rmSync` is written in JavaScript and calls `fs.lstatSync` and `fs.unlinkSync` through the patched module
+// object, while later Node versions do the same work natively. A call made while another recorded call is on the stack is
+// therefore passed through unrecorded (every patched function is synchronous, so a counter is exact).
+let depth = 0;
 for (const op of ops) {
   const real = fs[op];
   if (typeof real !== 'function') continue;
   fs[op] = function logged(...args) {
+    if (depth > 0) return Reflect.apply(real, this, args);
     const at = typeof args[0] === 'number' ? fds.get(args[0]) : rel(args[0]);
     const second = op === 'renameSync' || op === 'linkSync' || op === 'copyFileSync' ? rel(args[1]) : undefined;
     let out;
+    depth += 1;
     try { out = Reflect.apply(real, this, args); } catch (e) {
       if (at) log.push(`${op} ${at}${second ? ` ${second}` : ''} !${e.code || 'error'}`);
       throw e;
-    }
+    } finally { depth -= 1; }
     if (op === 'openSync' && at) fds.set(out, at);
     if (op === 'closeSync') fds.delete(args[0]);
     if (at) log.push(`${op} ${at}${second ? ` ${second}` : ''}`);

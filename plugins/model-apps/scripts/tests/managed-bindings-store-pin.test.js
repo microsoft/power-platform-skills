@@ -4,7 +4,8 @@
 // that reads the record back, an adoption, a refused change, a retired attempt, a torn record, two builds in one workspace and a
 // reopened record of the original format — every file effect under the workspace, in order, and the bytes left there are what the
 // unchanged code made (fixtures/managed-bindings-store/effects.json). Its child (helpers/managed-bindings-effects-child.js) makes the
-// clock, the UUIDs and the temporary names deterministic.
+// clock, the UUIDs and the temporary names deterministic, and records only the outermost `fs` call — what the store asks for, not
+// the calls one Node version's `fs` makes inside it — so the golden is the same on every supported Node.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');

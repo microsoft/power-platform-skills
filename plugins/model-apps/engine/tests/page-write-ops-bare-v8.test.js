@@ -9,10 +9,10 @@
 // behaviour, retries and waits included.
 //
 // The engine runs under the hosting profile with safe diagnostics, as a host runs it, except the one pin whose method the hosting
-// profile refuses (FETCH, which the command line still sends): that one runs under the local profile. The registered hosting profile
-// keeps dataverse.request off until an independent probe of its guards passes, so these runs use the same profile with it on
-// (helpers/dataverse-request-guards.js probeEngineApi, evaluated in the realm); the last tests hold the registered one to off. Only
-// text crosses the bridge.
+// profile refuses (FETCH, which the command line still sends): that one runs under the local profile. These runs use a hosting
+// profile that sets the dataverse.request cell on itself (helpers/dataverse-request-guards.js probeEngineApi, evaluated in the realm);
+// the last tests hold the registered one, which has it on for a host that supplies the environment port and the url service, to the
+// same requests, and to a refusal by name when either is absent. Only text crosses the bridge.
 // Each run ends with the realm drained and judged: no timer, no pending job, nothing the strict realm trapped.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -172,19 +172,33 @@ test('solution.addPage in a bare V8 host with no environment port is refused nam
   assert.deepEqual(realms.realm.leaks(), []);
 });
 
-// The registered hosting profile keeps dataverse.request off until an independent probe of its guards passes: a hosted run of it is
-// refused by the profile, with its environment port there, and nothing is sent.
-test('the registered hosting profile refuses dataverse.request in a bare V8 host, before any request', async () => {
-  const realms = probeRealm();
-  const makeEnvironment = realms.realm.evaluate(`(${MEMORY_ENVIRONMENT_SOURCE})`, { filename: 'memory-environment.js', owner: 'driver' });
-  const made = realms.realm.evaluate(`(${compose.toString()})`, { filename: 'page-write-ops-compose.js', owner: 'driver' });
+// The registered hosting profile has dataverse.request on (a host that supplies the environment port and the url service runs it):
+// a hosted run sends what the probe profile's run sends, and without the url service it is refused by name with nothing sent.
+test('the registered hosting profile runs dataverse.request in a bare V8 host, and refuses it by name without the url service', async () => {
   const hostUrl = (text, base) => JSON.stringify(nodeUrlFacts(text, base));
   const answers = [{ method: 'GET', status: 200, body: { UserId: pinCases.PAGE } }];
-  const driver = made(realms.engineApi, makeEnvironment, realms.bridge.toInner({ origin: pinCases.ENV, answersText: JSON.stringify(answers), token: pinCases.PIN_TOKEN, hostUrl, profile: 'hosting', sourceToken: null }));
-  const answer = JSON.parse(await driver.run('dataverse.request', JSON.stringify({ env: pinCases.ENV, method: 'GET', path: 'WhoAmI', body: null, confirm: false })));
-  assert.equal(answer.ok, false);
-  assert.equal(answer.error.code, 'NOT_ENABLED_IN_PROFILE', JSON.stringify(answer));
-  assert.deepEqual(JSON.parse(driver.wire()), []);
+  const input = JSON.stringify({ env: pinCases.ENV, method: 'GET', path: 'WhoAmI', body: null, confirm: false });
+  const runs = [];
+  for (const api of ['engineApi', 'probeApi']) {
+    const realms = probeRealm();
+    const makeEnvironment = realms.realm.evaluate(`(${MEMORY_ENVIRONMENT_SOURCE})`, { filename: 'memory-environment.js', owner: 'driver' });
+    const made = realms.realm.evaluate(`(${compose.toString()})`, { filename: 'page-write-ops-compose.js', owner: 'driver' });
+    const driver = made(realms[api], makeEnvironment, realms.bridge.toInner({ origin: pinCases.ENV, answersText: JSON.stringify(answers), token: pinCases.PIN_TOKEN, hostUrl, profile: 'hosting', sourceToken: null }));
+    runs.push({ answer: JSON.parse(await driver.run('dataverse.request', input)), wire: JSON.parse(driver.wire()) });
+    await realms.realm.drain();
+    assert.deepEqual(realms.realm.leaks(), []);
+  }
+  assert.equal(runs[0].answer.ok, true, JSON.stringify(runs[0].answer));
+  assert.equal(runs[0].wire.length, 1);
+  assert.deepEqual(runs[0], runs[1], 'the registered profile runs it as the probe profile does');
+  const realms = probeRealm();
+  const makeEnvironment = realms.realm.evaluate(`(${MEMORY_ENVIRONMENT_SOURCE})`, { filename: 'memory-environment.js', owner: 'driver' });
+  const environment = makeEnvironment({ origin: pinCases.ENV, answers: [], token: pinCases.PIN_TOKEN });
+  const noUrl = realms.engineApi.createEngine({ profile: 'hosting', environment: { origin: environment.origin, request: environment.request } });
+  const refused = await noUrl.run({ op: 'dataverse.request', input: JSON.parse(input) });
+  assert.equal(refused.error.code, 'SERVICE_UNAVAILABLE', JSON.stringify(refused));
+  assert.deepEqual(JSON.parse(JSON.stringify(refused.error.details)), { operation: 'dataverse.request', service: 'url' });
+  assert.deepEqual(JSON.parse(JSON.stringify(environment.wire())), []);
   await realms.realm.drain();
   assert.deepEqual(realms.realm.leaks(), []);
 });
