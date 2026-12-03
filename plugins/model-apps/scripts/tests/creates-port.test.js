@@ -398,6 +398,10 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // The flow reader likewise, through one lazy accessor called only for a committed flow group.
   assert.match(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'features', 'process-flows', 'declared-bpf-io.js'), 'utf8'), /^const settlement = \(\) => require\('\.\/bpf-settlement\.js'\);$/m);
   assert.equal(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'features', 'process-flows', 'declared-bpf-io.js'), 'utf8').match(/require\('\.\/bpf-settlement\.js'\)/g).length, 1);
+  // Their library paths are bindings over those readers: neither loads a settlement helper itself, so the only loads are the lazy ones above.
+  for (const name of ['declared-rule-io.js', 'declared-bpf-io.js']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(SCRIPTS, 'lib', name), 'utf8'), /(?:rule|bpf)-settlement\.js/, name);
+  }
   // The dashboard helper likewise, through one lazy accessor that only a declared dashboard's create calls. Its rules are the
   // engine's dashboard modules (engine/features/dashboards; the library paths are bindings over them), so each names the stable
   // module by a path relative to where it lives.
