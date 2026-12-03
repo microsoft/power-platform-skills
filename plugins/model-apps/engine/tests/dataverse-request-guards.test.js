@@ -1,8 +1,8 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // The guards of dataverse.request on Node: every case of helpers/dataverse-request-guards.js run with the engine required as a host
 // requires it, over the in-memory environment port. engine/tests/page-write-ops-bare-v8.test.js runs the same cases in a bare V8
-// realm. A hosted case runs under the hosting profile with dataverse.request on (helpers/dataverse-request-guards.js probeEngineApi):
-// the registered one keeps it off until an independent probe of these guards passes.
+// realm. A hosted case runs under the hosting profile with dataverse.request on (helpers/dataverse-request-guards.js probeEngineApi);
+// the registered hosting profile has it on as well, for a host that supplies the environment port and the url service.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEngineWithProfile } = require('../create-with-profile.js');
