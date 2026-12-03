@@ -43,6 +43,10 @@
     "scripts/lib/creates-port.js": [
       "scripts/lib/creates-port-rules.js",
       "scripts/lib/creates-port.js"
+    ],
+    "scripts/lib/stable-view-refusal.js": [
+      "scripts/lib/stable-view-refusal-rules.js",
+      "scripts/lib/stable-view-refusal.js"
     ]
   }
 }
