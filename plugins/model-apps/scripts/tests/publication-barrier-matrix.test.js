@@ -80,3 +80,28 @@ test('the engine barrier decides the matrix as the golden in a bare-V8 realm; on
   assert.deepEqual(Object.fromEntries(turns), { 'answered -> answered': 20, 'answered -> sent': 52, 'sent -> answered': 8 });
   assert.deepEqual(hosted.trespass(), []);
 });
+
+// The permit's fault boundary on the engine's barrier in the bare-V8 realm, the engine's default reader fault ('halt'): a permitted
+// publish of a held table while another table is held too, with the address parser or the byte reader throwing at its n-th read
+// (helpers/publication-barrier-hosted.js hostedPermitFaults). A fault before the permit has seen the request (the two address reads
+// that learn it is a publish and whose permit it is) halts it and leaves the permit as it was; every later one — its targets, the
+// final screen past the permit's own hold — halts it and refuses the permit for good, told once.
+test('in a bare-V8 realm a port fault once the permit has seen the request refuses it for good, told once; before, it is untouched', async () => {
+  const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
+  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
+  const hosted = createHostedRealm({
+    entries: { barrier: 'gates/publication-barrier.js', hostBytes: 'ports/host-bytes.js', utf8: 'support/utf8.js', scope: 'context/request-scope.js' },
+    helpers: { matrix: 'publication-barrier-matrix.js', hosted: 'publication-barrier-hosted.js' },
+  });
+  const copy = createRealmCopy({ realm: hosted.realm });
+  const rows = JSON.parse(JSON.stringify(await copy.toHost(hosted.helpers.hosted.hostedPermitFaults)((t, base) => nodeUrlFacts(t, base))));
+  const halted = (n) => `halted gate-scope-refused: port read ${n} failed`;
+  const untouched = (name, n) => ({ name, first: halted(n), toldFirst: [], again: 'sent', told: ['dispatch'], sent: 1 });
+  const refused = (name, n) => ({ name, first: halted(n), toldFirst: ['refused'], again: 'answered 409', told: ['refused'], sent: 0 });
+  assert.deepEqual(rows, [
+    untouched('address read 1', 1), untouched('address read 2', 2), refused('address read 3', 3), refused('address read 4', 4),
+    refused('body read 1', 1), refused('body read 2', 2),
+  ]);
+  assert.deepEqual(hosted.trespass(), []);
+});
