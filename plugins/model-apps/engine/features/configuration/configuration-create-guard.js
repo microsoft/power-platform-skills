@@ -26,7 +26,8 @@
 //   parseUrl(produce)                 the URL produce() names, made as `new URL` makes it (the global read before its argument)
 //   createRecovery, createState, createPlan, configurationArtifacts, pageBindingTargets, pageBindings
 //                                     suppliers of the modules the module required lazily, each called where it required it
-// acknowledgeQuarantines takes only `files.resolve`: it lists nothing.
+// acknowledgeQuarantines takes only `files.resolve` (it lists nothing) and createRecovery, both in one take: a host that lacks both is
+// refused for both at once.
 const { takePorts, portsOnUse, HELD } = require('../../support/required-ports.js');
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 
@@ -41,12 +42,12 @@ const ON_USE = Object.freeze({
   pageBindingTargets: null,
   pageBindings: null,
 });
-const ON_USE_RESOLVE = Object.freeze({ files: Object.freeze(['resolve']) });
+const ON_USE_ACKNOWLEDGE = Object.freeze({ files: Object.freeze(['resolve']), createRecovery: null });
 
 function createConfigurationCreateGuard(host) {
 const { BuildHalt, RETRY } = takePorts('createConfigurationCreateGuard', host, HOST);
 const take = portsOnUse('createConfigurationCreateGuard', host, ON_USE);
-const takeResolve = portsOnUse('createConfigurationCreateGuard', host, ON_USE_RESOLVE);
+const takeAcknowledge = portsOnUse('createConfigurationCreateGuard', host, ON_USE_ACKNOWLEDGE);
 
 const lower = (s) => String(s).toLowerCase();
 
@@ -209,11 +210,10 @@ function assertConfigurationCreatesClear(workspaceDir, options = {}) {
  * saved anywhere: it is good for this invocation only, and teardown accepts none.
  */
 function acknowledgeQuarantines(workspaceDir, raw) {
-  const { files: { resolve } } = takeResolve('files');
-  take('createRecovery');
+  const { files: { resolve }, createRecovery } = takeAcknowledge('files', 'createRecovery');
   const ids = String(raw || '').split(',').map((s) => s.trim()).filter(Boolean);
   try {
-    return recovery().validateQuarantineAcknowledgment(resolve(workspaceDir), ids);
+    return createRecovery().validateQuarantineAcknowledgment(resolve(workspaceDir), ids);
   } catch (error) {
     if (isCreateHalt(error)) throw toBuildHalt(error);
     throw error;

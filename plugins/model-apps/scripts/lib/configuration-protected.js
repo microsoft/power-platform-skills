@@ -5,8 +5,10 @@
 //   bindings, entrance, artifacts   configuration-create-bindings.js, configuration-value-entrance.js, configuration-artifacts.js,
 //                                   the modules themselves (their members are read off them at each use, as they were)
 //   defaultApprovalToken            managed-create-context.js's, taken when this module loads
-//   attemptProvenUnsent, managedCodes   managed-bindings.js's function and its code table, taken when this module loads
+//   attemptProvenUnsent             managed-bindings.js's, taken when this module loads
 //   withConfigurationWriteView      configuration-transport.js's, taken when this module loads
+//   pendingCode                     managed-bindings.js's CODES.pending, the string itself, read after the transport's function
+//                                   and before the protected sets' functions are taken, as the module read it
 //   setThroughPort, portSetRefusal, sealOperationSeam, leaseBindingsOf, sealLeasePorts, portValuePair, portCheckedAnswer
 //                                   configuration-protected-sets.js's, taken when this module loads
 //   wait                            the Node wait (setTimeout, looked up when a wait starts)
@@ -17,8 +19,9 @@ const B = require('./configuration-create-bindings.js');
 const E = require('./configuration-value-entrance.js');
 const A = require('./configuration-artifacts.js');
 const { defaultApprovalToken } = require('./managed-create-context.js');
-const { attemptProvenUnsent, CODES } = require('./managed-bindings.js');
+const { attemptProvenUnsent } = require('./managed-bindings.js');
 const { withConfigurationWriteView } = require('./configuration-transport.js');
+const pendingCode = require('./managed-bindings.js').CODES.pending;
 const {
   setThroughPort, portSetRefusal, sealOperationSeam, leaseBindingsOf, sealLeasePorts, portValuePair, portCheckedAnswer,
 } = require('./configuration-protected-sets.js');
@@ -35,7 +38,7 @@ const {
   defaultApprovalToken: (...args) => defaultApprovalToken(...args),
   attemptProvenUnsent: (...args) => attemptProvenUnsent(...args),
   withConfigurationWriteView: (...args) => withConfigurationWriteView(...args),
-  managedCodes: CODES,
+  pendingCode,
   setThroughPort: (...args) => setThroughPort(...args),
   portSetRefusal: (...args) => portSetRefusal(...args),
   sealOperationSeam: (...args) => sealOperationSeam(...args),

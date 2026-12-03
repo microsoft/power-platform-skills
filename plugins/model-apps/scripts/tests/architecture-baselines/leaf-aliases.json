@@ -26,6 +26,7 @@
       "scripts/lib/app-components.js <- scripts/lib/genpage-sdk.js :: appComponentRows": 1,
       "scripts/lib/app-components.js <- scripts/lib/genpage-sdk.js :: collectionRows": 1,
       "scripts/lib/app-components.js <- scripts/lib/genpage-sdk.js :: currentAppLayer": 1,
+      "scripts/lib/page-bindings.js <- scripts/lib/configuration-create-guard.js :: PAGE_BINDINGS": 1,
       "scripts/lib/page-bindings.js <- scripts/lib/genpage-sdk.js :: mergeBindings": 1,
       "scripts/lib/pageref-resolver.js <- evals/model-apps/genpage/lib/navigation-contract.js :: describePageRefLocations": 1,
       "scripts/lib/pageref-resolver.js <- evals/model-apps/genpage/lib/navigation-contract.js :: extractNavTargets": 1,

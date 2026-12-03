@@ -28,7 +28,12 @@ const {
   createPlan: () => require('./configuration-create-plan.js'),
   configurationArtifacts: () => require('./configuration-artifacts.js'),
   pageBindingTargets: () => require('../../engine/features/pages/page-binding-targets.js'),
-  pageBindings: () => require('../../engine/contract/page-bindings.js'),
+  // The table this path's page-bindings.js exports, read off it at each call as the module read it (a caller that replaces that
+  // export decides the next call), not the engine contract's own.
+  pageBindings: () => {
+    const { PAGE_BINDINGS } = require('./page-bindings.js');
+    return { PAGE_BINDINGS };
+  },
 });
 
 module.exports = {

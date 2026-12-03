@@ -27,7 +27,8 @@
 //                                   each held whole: their members are read off them at each use, as they were
 //   defaultApprovalToken, attemptProvenUnsent, withConfigurationWriteView
 //                                   the managed create context's, the managed bindings' and the configuration transport's functions
-//   managedCodes                    the managed bindings' code table; its pending code is read when the instance is made
+//   pendingCode                     the managed bindings' code for an unsettled attempt (its CODES.pending), a string the module
+//                                   read when it loaded
 //   setThroughPort, portSetRefusal, sealOperationSeam, leaseBindingsOf, sealLeasePorts, portValuePair, portCheckedAnswer
 //                                   the protected sets' functions: the managed sets under a handed port and the per-operation seam
 // and the rest by the entry that uses it, before it reads its options (portsOnUse):
@@ -39,21 +40,40 @@
 const { normalizeGuid, isAuthorized, approvalKey, canonicalJson } = require('../../contract/declared-reconcile.js');
 const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
 const { sha256Hex } = require('../../support/sha256.js');
-const { takePorts, portsOnUse, HELD } = require('../../support/required-ports.js');
+const { takePorts, portsOnUse, HELD, PORT_MISSING } = require('../../support/required-ports.js');
 
 const HOST = Object.freeze({
   bindings: HELD, entrance: HELD, artifacts: HELD,
   defaultApprovalToken: null, attemptProvenUnsent: null, withConfigurationWriteView: null,
-  managedCodes: HELD,
   setThroughPort: null, portSetRefusal: null, sealOperationSeam: null, leaseBindingsOf: null, sealLeasePorts: null, portValuePair: null, portCheckedAnswer: null,
 });
 const ON_USE = Object.freeze({ wait: null, copyMemory: null });
 
+// The members above, then pendingCode: a value, not a function or a module, so it is read once, here, and must be a non-empty string.
+// Every member the host lacks is refused in ONE PORT_MISSING, pendingCode last, before anything is made.
+function takeHost(host) {
+  let taken;
+  let missing = [];
+  try {
+    taken = takePorts('createConfigurationProtected', host, HOST);
+  } catch (error) {
+    if (!error || error.code !== PORT_MISSING) throw error;
+    missing = [...error.ports];
+  }
+  let pendingCode;
+  try { pendingCode = host === null || host === undefined ? undefined : host.pendingCode; } catch { pendingCode = undefined; }
+  if (typeof pendingCode !== 'string' || pendingCode === '') missing.push('pendingCode');
+  if (missing.length > 0) {
+    throw Object.assign(new TypeError(`createConfigurationProtected: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+  }
+  return { ...taken, pendingCode };
+}
+
 function createConfigurationProtected(host) {
 const {
-  bindings: B, entrance: E, artifacts: A, defaultApprovalToken, attemptProvenUnsent, withConfigurationWriteView, managedCodes,
-  setThroughPort, portSetRefusal, sealOperationSeam, leaseBindingsOf, sealLeasePorts, portValuePair, portCheckedAnswer,
-} = takePorts('createConfigurationProtected', host, HOST);
+  bindings: B, entrance: E, artifacts: A, defaultApprovalToken, attemptProvenUnsent, withConfigurationWriteView,
+  setThroughPort, portSetRefusal, sealOperationSeam, leaseBindingsOf, sealLeasePorts, portValuePair, portCheckedAnswer, pendingCode: PENDING_CODE,
+} = takeHost(host);
 const take = portsOnUse('createConfigurationProtected', host, ON_USE);
 
 const IDENTITY = 'stable-v1';
@@ -71,8 +91,7 @@ const VALUE_REFUSED_CODE = 'create-value-refused';
 // A local workspace copy that differs from the server's: the declared views' and charts' stop (sdk-build.js
 // refuseUnsentCopy), with the same way on — keep what you want in the App Spec, then approve replacing the copy.
 const DRAFT_CODE = 'workspace-copy-unsent-edits';
-// The store's own code for a group whose attempt is not settled yet.
-const PENDING_CODE = managedCodes.pending;
+// The store's own code for a group whose attempt is not settled yet: PENDING_CODE, the host's pendingCode (taken above).
 
 const RULE_EDIT_MESSAGE = 'This protected duplicate rule can be created with its conditions and initial state, then verified. '
   + 'Later field, condition or state edits are not supported. No service changes were sent by this build. '
@@ -1922,7 +1941,9 @@ return Object.freeze({
   optInObligations,
   pendingSweep,
   preflightProtectedConfiguration,
-  protectedConfigurationPort,
+  // One argument only: a build lease's own bindings reach a port solely through its hookup's sealed accessor (sealLeasePorts
+  // below), so no caller of the instance can hand a second one; an arrow, so it cannot be constructed either.
+  protectedConfigurationPort: (options) => protectedConfigurationPort(options),
   protectedVerifyPort,
   restoreProofOf,
   slotOf,

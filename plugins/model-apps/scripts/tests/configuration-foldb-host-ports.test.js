@@ -64,8 +64,10 @@ const MODULES = {
     make: createConfigurationProtected,
     made: () => ({
       bindings: require('../lib/configuration-create-bindings.js'), entrance: require('../lib/configuration-value-entrance.js'), artifacts: require('../lib/configuration-artifacts.js'),
-      defaultApprovalToken: fn(), attemptProvenUnsent: fn(), withConfigurationWriteView: fn(), managedCodes: require('../lib/managed-bindings.js').CODES,
+      defaultApprovalToken: fn(), attemptProvenUnsent: fn(), withConfigurationWriteView: fn(),
       setThroughPort: fn(), portSetRefusal: fn(), sealOperationSeam: fn(), leaseBindingsOf: fn(), sealLeasePorts: fn(), portValuePair: fn(), portCheckedAnswer: fn(),
+      // A value, read once when the module is made: refused last, with the rest, when absent.
+      pendingCode: require('../lib/managed-bindings.js').CODES.pending,
     }),
     onUse: ['wait', 'copyMemory'],
   },
@@ -108,10 +110,12 @@ test('each receipt guard takes exactly the members it reaches, before it reads t
   const G = () => createConfigurationCreateGuard(host);
   assert.deepEqual(missing(() => G().assertConfigurationCreatesClear('unused', unreadable())), MODULES['configuration-create-guard'].clearTakes);
   assert.deepEqual(missing(() => G().assertTeardownClear('unused')), ['files.resolve', 'files.lstat', 'files.readdir', 'createState', 'createPlan']);
-  assert.deepEqual(missing(() => G().acknowledgeQuarantines('unused', unreadable())), ['files.resolve']);
+  // Both of acknowledging's members in one refusal, before it reads its arguments.
+  assert.deepEqual(missing(() => G().acknowledgeQuarantines('unused', unreadable())), ['files.resolve', 'createRecovery']);
   const resolving = { ...host, files: { resolve: (p) => p } };
   assert.deepEqual(missing(() => createConfigurationCreateGuard(resolving).acknowledgeQuarantines('unused', unreadable())), ['createRecovery']);
   assert.deepEqual(missing(() => G().createDeclarationsOf(unreadable())), ['pageBindingTargets', 'pageBindings']);
+  assert.deepEqual(missing(() => G().configurationWorkOf(unreadable(), unreadable())), ['configurationArtifacts']);
 });
 
 test('both runtime makers take every create member before they read their parts', () => {
@@ -137,6 +141,20 @@ test('protected configuration\'s entries take the wait and the copy memory befor
   assert.equal(made.configurationIdentityOf({ configurationIdentity: 'stable-v1' }), true);
   assert.equal(missing(() => made.protectedVerifyPort({ spec: {}, manifest: null })), 'nothing refused');
   assert.deepEqual(await made.restoreProofOf({ spec: {}, manifest: null, kind: 'environmentVariable', key: 'x' }), { ok: false, code: 'unread' });
+});
+
+test('protected configuration\'s port takes one argument: a second one is ignored, and the port is not a constructor', () => {
+  const leases = [];
+  const host = { ...MODULES['configuration-protected'].made(), wait: fn(), copyMemory: fn(), leaseBindingsOf: (given) => { leases.push(given); return given; } };
+  const forged = { configurationPort: { claimValue: fn(), valueWrite: fn() }, managedPort: { set: fn() } };
+  for (const surface of [createConfigurationProtected(host), require('../lib/configuration-protected.js')]) {
+    const port = surface.protectedConfigurationPort;
+    assert.equal(port.length, 1);
+    assert.equal(typeof port({}, 'not bindings'), 'object', 'a second argument that is no lease is not refused: it is not read');
+    assert.equal(typeof port({}, forged), 'object');
+    assert.throws(() => Reflect.construct(String, [], port), TypeError);
+  }
+  assert.deepEqual(leases, [], 'no lease bindings reach a port but through the hookup\'s sealed accessor');
 });
 
 test('an entry called with no options fails as it always did once its members are taken', async () => {

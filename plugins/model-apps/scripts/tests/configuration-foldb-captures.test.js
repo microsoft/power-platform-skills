@@ -17,6 +17,11 @@
 // refused before it was carried out (400) or failed (500) and the next builds, the recovery command after three faults, and the restore of a download.
 //
 // CONFIGURATION_FOLDB_CAPTURES_RECORD=1 rewrites the fixture; only ever from the code the pins are meant to hold.
+//
+// Three cases the fixture's transparent replacements cannot see, each in a process of its own, each pinned by what it answers (a value
+// or an identity), never by the order the modules load in: an export replaced by a table of other contents after every module has
+// loaded (the receipt guard's page bindings, read at each call), and exports that change while the module loads (the pending code
+// protected configuration halts with, and the create bridge the writer re-exports).
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -131,4 +136,77 @@ test('the protected configuration write modules take what they took, at the mome
   for (const moment of ['load', 'run']) {
     for (const part of moment === 'run' ? ['reads', 'calls', 'locked', 'outcomes'] : ['calls', 'locked', 'outcomes']) assert.deepEqual(answers[moment][part], recorded[moment][part], `${moment} ${part}`);
   }
+});
+
+// A process that loads what it is given and prints what its last expression answers.
+function inChild(body) {
+  const r = spawnSync(process.execPath, ['-e', `process.stdout.write(JSON.stringify((() => { ${body} })()));`], {
+    cwd: ROOT, encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  return JSON.parse(r.stdout);
+}
+
+test('the receipt guard reads the page bindings table its old path exports at each call: a table replaced after loading decides the next call', () => {
+  const answers = inChild(`
+    const G = require('./scripts/lib/configuration-create-guard.js');
+    const pageBindings = require('./scripts/lib/page-bindings.js');
+    const spec = { pages: [{ key: 'calc', source: { kind: 'tsx', codeFile: 'pages/Calc.tsx' }, actionBindings: [{ name: 'contoso_Calc' }] }] };
+    const before = G.createDeclarationsOf(spec);
+    const original = pageBindings.PAGE_BINDINGS;
+    Object.defineProperty(pageBindings, 'PAGE_BINDINGS', { configurable: true, enumerable: true, get: () => ({ ...original, actionBindings: 'logicalName' }) });
+    return { before, after: G.createDeclarationsOf(spec) };
+  `);
+  assert.deepEqual(answers, {
+    before: [{ kind: 'page', key: 'calc', names: [], dependsOn: [{ kind: 'custom-api', key: 'contoso_calc', name: 'contoso_Calc' }] }],
+    after: [],
+  });
+});
+
+test('protected configuration halts with the pending code it read after the transport\'s function and before the protected sets\' functions', () => {
+  // Each getter changes what the next read sees, once: the transport's swaps the managed bindings' code table, the sets' moves the
+  // stage on. The code a halt carries names the table it was read from and the stage it was read at.
+  const code = inChild(`
+    for (const name of ['configuration-create-bindings', 'configuration-value-entrance', 'configuration-artifacts', 'managed-create-context', 'managed-bindings', 'configuration-transport', 'configuration-protected-sets']) require('./scripts/lib/' + name + '.js');
+    const bindings = require('./scripts/lib/managed-bindings.js');
+    const transport = require('./scripts/lib/configuration-transport.js');
+    const sets = require('./scripts/lib/configuration-protected-sets.js');
+    let stage = 'loaded';
+    const table = (name) => Object.defineProperty({ ...bindings.CODES }, 'pending', { enumerable: true, get: () => name + ':' + stage });
+    const next = table('next-table');
+    Object.defineProperty(bindings, 'CODES', { configurable: true, enumerable: true, writable: true, value: table('first-table') });
+    const once = (exports, key, then) => {
+      const value = exports[key];
+      let done = false;
+      Object.defineProperty(exports, key, { configurable: true, enumerable: true, get: () => { if (!done) { done = true; then(); } return value; } });
+    };
+    once(transport, 'withConfigurationWriteView', () => { bindings.CODES = next; stage = 'after-transport'; });
+    once(sets, 'setThroughPort', () => { stage = 'after-sets'; });
+    const P = require('./scripts/lib/configuration-protected.js');
+    const store = { snapshot: () => ({ units: () => [{ family: 'environmentVariable', key: 'contoso_gone', invalid: true }] }) };
+    return P.pendingSweep({ spec: {}, store }).halts.map((halt) => halt.code);
+  `);
+  assert.deepEqual(code, ['next-table:after-transport']);
+});
+
+test('the create writer re-exports the create bridge\'s functions as the bridge module holds them once the writer has read the plan\'s tables', () => {
+  const answers = inChild(`
+    for (const name of ['configuration-create-plan', 'configuration-create-bindings', 'configuration-create-state', 'configuration-transport', 'configuration-create-bridge']) require('./scripts/lib/' + name + '.js');
+    const plan = require('./scripts/lib/configuration-create-plan.js');
+    const bridge = require('./scripts/lib/configuration-create-bridge.js');
+    const attach = bridge.attachConfigurationCreateBridge;
+    const kinds = plan.CONFIGURATION_CREATE_KIND_TABLE;
+    let done = false;
+    Object.defineProperty(plan, 'CONFIGURATION_CREATE_KIND_TABLE', { configurable: true, enumerable: true, get: () => {
+      if (!done) { done = true; bridge.attachConfigurationCreateBridge = (...args) => attach(...args); }
+      return kinds;
+    } });
+    const W = require('./scripts/lib/configuration-create-writer.js');
+    return {
+      replaced: bridge.attachConfigurationCreateBridge !== attach,
+      attach: W.attachConfigurationCreateBridge === bridge.attachConfigurationCreateBridge,
+      bridgeOf: W.configurationCreateBridgeOf === bridge.configurationCreateBridgeOf,
+    };
+  `);
+  assert.deepEqual(answers, { replaced: true, attach: true, bridgeOf: true });
 });
