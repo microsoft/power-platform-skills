@@ -130,7 +130,7 @@
     },
     "scripts/genpage-upload.js": {
       "mode": "W",
-      "site": "runUpload(prepared, { environment: backendPort(genpage), files })",
+      "site": "deployUpload(prepared, runPorts, now)",
       "reachesWriteRoot": false
     },
     "scripts/genpage.js": {
