@@ -13,5 +13,4 @@ test('genpage-upload.js prints, exits, sends and captures what its pin recorded,
   assert.deepEqual(Object.keys(now), Object.keys(pinned), 'the same cases');
   for (const id of Object.keys(pinned)) assert.deepEqual(now[id], pinned[id], id);
   assert.deepEqual(capturesOf(now), golden.captures, 'the capture table');
-  assert.deepEqual(capturesOf(now), golden.captures, 'the capture table');
 });

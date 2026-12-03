@@ -1184,7 +1184,7 @@
           },
           "compiledCodeFile": {
             "type": "string",
-            "description": "the compiled source to upload in place of the code file's text"
+            "description": "not accepted: given at all, the upload is refused, because the page is compiled from the TypeScript in codeFile that the Griffel check reads"
           },
           "appId": {
             "type": "string",
@@ -1207,8 +1207,8 @@
             "description": "the tables the page reads, comma-separated logical names"
           },
           "clearDataSources": {
-            "type": "boolean",
-            "description": "an update leaves the page reading no table"
+            "type": "any",
+            "description": "an update leaves the page reading no table: on for true or 'true'; false, 'false' or any other text is off"
           },
           "prompt": {
             "type": "string",
@@ -1239,12 +1239,12 @@
             "description": "a file holding the page's action bindings, a JSON array"
           },
           "addToSitemap": {
-            "type": "boolean",
-            "description": "place the page in the app's navigation"
+            "type": "any",
+            "description": "place the page in the app's navigation: on for true or 'true'; false, 'false' or any other text is off"
           },
           "overwriteDeployed": {
-            "type": "boolean",
-            "description": "an update replaces a deployed page that changed since the base marker"
+            "type": "any",
+            "description": "an update replaces a deployed page that changed since the base marker: on for true or 'true'; false, 'false' or any other text is off"
           },
           "solution": {
             "type": "string",
@@ -1255,8 +1255,8 @@
             "description": "the app's folder: its workspace holds the lease, the managed fence and the turn records"
           },
           "draft": {
-            "type": "boolean",
-            "description": "save the page (and its placement) without publishing it"
+            "type": "any",
+            "description": "save the page (and its placement) without publishing it: on for true or 'true', off for false or 'false'; any other value is refused"
           },
           "turnId": {
             "type": "string",
@@ -1302,7 +1302,7 @@
           },
           "args": {
             "type": "object",
-            "description": "the command's arguments as the command line hands them on (scripts/genpage.js parseCommand)"
+            "description": "the command's arguments as the command line hands them on (scripts/genpage.js parseCommand); types takes its detail word, and the backend level detailLevel when given. Each command's are checked before anything is read, sent or leased (engine/features/pages/page-commands.js commandArgsProblems)"
           }
         }
       }

@@ -43,13 +43,24 @@ const COMMAND_CALLS = {
 const commandCase = (verb, args, over) => ({ op: 'page.command', input: { verb, args }, ...specOf(COMMAND_CALLS), answer: answering(memory.COMMAND_ANSWERS, over) });
 const names = (calls) => calls.map(([port, name]) => `${port}.${name}`);
 
-test('the realm proof catches page.upload when it reaches a Node global (process.env)', async () => {
-  const file = 'operations/page-upload.js';
-  const text = fs.readFileSync(path.join(__dirname, '..', ...file.split('/')), 'utf8');
-  const mutant = text.replace('async run({ input, ports, failure, CODES }) {', 'async run({ input, ports, failure, CODES }) { void process.env.PATH;');
-  assert.notEqual(mutant, text, 'the mutant was planted');
-  const planted = registeredEngine({ plant: { [file]: mutant } });
-  await assert.rejects(sameInRealmAsOnNode({ ...uploadCase({}), planted }), () => true);
+// A Node global reached anywhere on the path — the operation, the rule it runs, the checks before the deploy — must fail the realm proof.
+const MUTANTS = [
+  ['operations/page-upload.js', 'async run({ input, ports, failure, CODES }) {', () => uploadCase({})],
+  ['features/pages/page-upload.js', 'async function runUpload(prepared, ports) {', () => uploadCase({})],
+  ['features/pages/page-upload-checks.js', 'function finishUpload(flags, { files, turnId }, kind) {', () => uploadCase({})],
+  ['operations/page-command.js', 'async run({ input, ports, failure, CODES }) {', () => commandCase('list', {})],
+  ['features/pages/page-commands.js', 'function commandArgsProblems(verb, args) {', () => commandCase('list', {})],
+  ['features/pages/page-commands.js', 'function runPageCommand(verb, args, ports) {', () => commandCase('list', {})],
+];
+
+test('the realm proof catches page.upload and page.command when the operation, its rule or its checks reach a Node global (process.env)', async () => {
+  for (const [file, at, input] of MUTANTS) {
+    const text = fs.readFileSync(path.join(__dirname, '..', ...file.split('/')), 'utf8');
+    const mutant = text.replace(at, `${at} void process.env.PATH;`);
+    assert.notEqual(mutant, text, `the mutant was planted in ${file}`);
+    const planted = registeredEngine({ plant: { [file]: mutant } });
+    await assert.rejects(sameInRealmAsOnNode({ ...input(), planted }), (e) => /global 'process'/.test(e.message), `a Node global in ${file} (${at}) fails the proof`);
+  }
 });
 
 test('page.upload creates, places and adds the page in the realm as on Node, in the same order, under the app\'s lease', async () => {
@@ -111,7 +122,6 @@ test('page.command lists the environment\'s pages in the realm as on Node, askin
 test('page.command places a page in an app under the app\'s lease in the realm as on Node', async () => {
   const { answer, calls } = await sameInRealmAsOnNode(commandCase('add-to-app', { appId: memory.APP, pageId: memory.PAGE }));
   assert.equal(answer.ok, true);
-  assert.equal(answer.result.added, true);
   assert.equal(answer.result.added, true);
   assert.deepEqual(names(calls), ['environment.underLease', 'environment.describe', 'environment.baseLanguage', 'environment.placeInApp']);
 });

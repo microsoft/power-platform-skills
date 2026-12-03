@@ -56,7 +56,7 @@ module.exports = {
     properties: {
       env: { type: 'string', description: 'the environment\'s origin (https://<org>.crm.dynamics.com)' },
       codeFile: { type: 'string', description: 'the page\'s source file (.tsx)' },
-      compiledCodeFile: { type: 'string', description: 'the compiled source to upload in place of the code file\'s text' },
+      compiledCodeFile: { type: 'string', description: 'not accepted: given at all, the upload is refused, because the page is compiled from the TypeScript in codeFile that the Griffel check reads' },
       appId: { type: 'string', description: 'the app the page is placed in, and whose pages lease the upload runs under' },
       pageId: { type: 'string', description: 'the page to update, or to complete when an earlier upload left it unfinished' },
       name: { type: 'string', description: 'the page\'s name' },
