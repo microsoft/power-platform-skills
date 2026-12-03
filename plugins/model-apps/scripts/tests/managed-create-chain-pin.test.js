@@ -1,4 +1,4 @@
-'use strict'; // @test area=architecture layer=lib kind=pin
+'use strict'; // @test area=architecture layer=unit kind=pin
 // The managed create chain's library paths answer what they answered before the chain moved into engine/managed: each export's
 // shape, and the exact answers of the functions that decide a create without I/O (helpers/managed-create-chain-pin.js says what is
 // read; the golden was recorded from the chain before it moved, and is not re-recorded to make a change pass).
