@@ -5,7 +5,6 @@
     "scripts/build-model-app.js",
     "scripts/lib/app-source-path.js",
     "scripts/lib/app-spec.js",
-    "scripts/lib/build-writer/binding-groups.js",
     "scripts/lib/content-hash.js",
     "scripts/lib/contract-host.js",
     "scripts/lib/creates-passthrough.js",
@@ -13,7 +12,6 @@
   ],
   "constants": [
     "scripts/host/engine-build-deps.js",
-    "scripts/lib/retry-policy.js",
-    "scripts/lib/sdk-http-client.js"
+    "scripts/lib/retry-policy.js"
   ]
 }

@@ -86,7 +86,6 @@
     "scripts/lib/page-bindings.js",
     "scripts/lib/power-apps-service-client.js",
     "scripts/lib/retry-policy.js",
-    "scripts/lib/sdk-first.js",
-    "scripts/lib/sdk-http-client.js"
+    "scripts/lib/sdk-first.js"
   ]
 }
