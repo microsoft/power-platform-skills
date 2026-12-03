@@ -83,7 +83,8 @@ function registerVerifyEnvironmentConformance(label, makeFixture) {
     let fired = false;
     const timer = host.setTimer(() => { fired = true; }, 5);
     host.clearTimer(timer);
-    await new Promise((resolve) => { const t = setTimeout(resolve, 20); t.unref && t.unref(); });
+    // Not unref'd: with the cleared timer gone, this wait is all that keeps the event loop alive until the assertion runs.
+    await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(fired, false);
   });
 }
