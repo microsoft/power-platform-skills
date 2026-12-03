@@ -72,7 +72,7 @@ const {
 } = require('./stable-create-facts.js');
 const { intentSha256, normalizeGuid, projectionBaseline, isApproved, canonicalJson } = require('../contract/declared-reconcile.js');
 const { proverFor } = require('./stable-create-prove.js');
-const { takePorts } = require('../support/required-ports.js');
+const { portsOnUse } = require('../support/required-ports.js');
 
 // What the stable creates read through the host that makes them (createStableBuild below), each a function:
 //   compositePortForSpec, markPreSend  the composite create port and the pre-send certification (creates-port.js);
@@ -82,10 +82,13 @@ const { takePorts } = require('../support/required-ports.js');
 //   bindings(), featureContract()      the managed binding store's facts (managed-bindings.js: CODES, rootCreateAcknowledged,
 //                                      COMPLETION_MAX_BYTES, attemptProvenUnsent) and runManagedFeature (managed-feature-contract.js),
 //                                      asked for where each is read.
-// The host is taken once, when a function made here first uses one of them (engine/support/required-ports.js takePorts): a host
-// that hands one wrongly is refused by name (PORT_MISSING) at that use. Each is called as a plain function, never on the host.
+// Each member is taken by the operation that uses it, when it first uses it (engine/support/required-ports.js portsOnUse): deriving a
+// view id takes compositePortForSpec alone; a settle takes featureContract and bindings on entry; a protected lookup takes markPreSend
+// before it reads anything; a draft's pin takes expectedCreateBody before it reads the draft, outside the try that turns a failure to
+// work the body out into the draft's refusal. A host that hands one wrongly is refused by name (PORT_MISSING) there, never read as one
+// of the build's own refusals. Each is called as a plain function, never on the host.
 const HOST = Object.freeze({ compositePortForSpec: null, markPreSend: null, expectedCreateBody: null, refusal: null, bindings: null, featureContract: null });
-const handOf = (ports) => (name, ...args) => { const fn = ports()[name]; return fn(...args); };
+const handOf = (take) => (name, ...args) => take(name)[name](...args);
 
 /**
  * The stable create id the build would look for (and create at) for ONE declared view, or null when the spec does not use stable
@@ -96,10 +99,10 @@ const handOf = (ports) => (name, ...args) => { const fn = ports()[name]; return 
  * build's view adapter, no incarnation is supplied. Throws what the derivation throws (a create-identity stop).
  * @returns {{ key: string, id: string } | null}
  */
-function identityOver(ports, spec, view) {
+function identityOver(take, spec, view) {
   const intent = viewIntentOf(spec, view);
   if (!intent) return null;
-  const port = handOf(ports)('compositePortForSpec', spec, { intents: [intent], shippedKinds: SHIPPED_KINDS });
+  const port = handOf(take)('compositePortForSpec', spec, { intents: [intent], shippedKinds: SHIPPED_KINDS });
   const found = typeof port.identityFor === 'function' ? port.identityFor('view', intent.key) : null;
   const id = found ? normalizeGuid(found.id) : '';
   return id ? { key: intent.key, id } : null;
@@ -124,8 +127,8 @@ const coded = (code, message, extra) => Object.assign(new Error(message), { code
  *   `recoverUndeclared`. With a store: both, so a spec whose last view or chart was removed still gets an adapter whose
  *   `recoverUndeclared` recovers the attempts the store holds.
  */
-function stableCreatesOver(ports, { spec, sdk, store = null, barrier = null, basePort, fallback = null } = {}, runFeature = null, creationPort = null) {
-  const hand = handOf(ports);
+function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, basePort, fallback = null } = {}, runFeature = null, creationPort = null) {
+  const hand = handOf(take);
   const refusal = () => hand('refusal');
   if (!basePort || typeof basePort.run !== 'function') throw new TypeError('createStableCreates: basePort must be a create port');
   const intents = stableIntents(spec);
@@ -242,6 +245,7 @@ function stableCreatesOver(ports, { spec, sdk, store = null, barrier = null, bas
   async function materialised({ kind, id, artifact }, createRun) {
     // Without a store there is no managed attempt to tie the create to, and the request vectors stay as they were.
     if (!store || !FAMILY[kind]) return;
+    const { expectedCreateBody } = take('expectedCreateBody');
     const k = draftKey(kind, id);
     const refuse = (why) => {
       const err = coded('create-local-draft-changed', `${kind} ${id}: ${why}, so it was not sent; the local copy was kept as it is`);
@@ -255,7 +259,7 @@ function stableCreatesOver(ports, { spec, sdk, store = null, barrier = null, bas
     }
     let expected;
     try {
-      expected = await hand('expectedCreateBody', sdk, { kind, collection: FAMILY[kind].collection, idField: FAMILY[kind].idField, load: 'create' }, id, artifact);
+      expected = await expectedCreateBody(sdk, { kind, collection: FAMILY[kind].collection, idField: FAMILY[kind].idField, load: 'create' }, id, artifact);
     } catch (err) {
       refuse(`the create request the draft makes could not be worked out (${String((err && err.message) || err).slice(0, 200)})`);
     }
@@ -297,11 +301,12 @@ function stableCreatesOver(ports, { spec, sdk, store = null, barrier = null, bas
   // markPreSend), which is what lets the build report it as the item's refusal.
   async function lookup(kind, key) {
     if (!protects(kind, key)) return fallback && typeof fallback.lookup === 'function' ? fallback.lookup(kind, key) : null;
+    const { markPreSend } = take('markPreSend');
     const { rec, id } = idOfKey(kind, key);
     try {
       await assertContinuable(kind, key, id);
     } catch (err) {
-      throw hand('markPreSend', err);
+      throw markPreSend(err);
     }
     return rec ? { ...rec } : null;
   }
@@ -589,10 +594,9 @@ function stableCreatesOver(ports, { spec, sdk, store = null, barrier = null, bas
  * Nothing is taken here; the host is taken at the first use of one of its members.
  */
 function createStableBuild(host) {
-  let taken = null;
-  const ports = () => taken || (taken = takePorts('createStableBuild', host, HOST));
-  function createStableCreates(args = undefined, runFeature = null, creationPort = null) { return stableCreatesOver(ports, args, runFeature, creationPort); }
-  function stableViewIdentityFor(spec, view) { return identityOver(ports, spec, view); }
+  const take = portsOnUse('createStableBuild', host, HOST);
+  function createStableCreates(args = undefined, runFeature = null, creationPort = null) { return stableCreatesOver(take, args, runFeature, creationPort); }
+  function stableViewIdentityFor(spec, view) { return identityOver(take, spec, view); }
   return { createStableCreates, stableViewIdentityFor };
 }
 

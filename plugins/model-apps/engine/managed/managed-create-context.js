@@ -26,7 +26,7 @@
 // the readable private value matches what the declaration asks for today (the value itself never reaches this module).
 // A row of the protocol the observation does not list is an unknown read.
 
-const { takePorts } = require('../support/required-ports.js');
+const { portsOnUse } = require('../support/required-ports.js');
 const { normalizeGuid } = require('../contract/declared-reconcile.js');
 const { ROW_PROOF_SCHEMA, CODES: STORE_CODES, attemptProvenUnsent } = require('./binding-facts.js');
 const {
@@ -41,8 +41,10 @@ const {
 //                                   host's one transport): `fn(view)` runs inside the set
 //   readOnlyCapture(envelope, token)   the managed binding store's capture of an attempt before a read-only acceptance
 //                                   (managed-bindings.js readOnlyCapture of the host's one store)
-// Each is a function, taken once, when a context first uses one (engine/support/required-ports.js takePorts): a host that hands
-// one wrongly is refused then, typed PORT_MISSING, before anything is sealed, sent or read.
+// Each is a function, taken by the operation that uses it, before that operation's first effect (engine/support/required-ports.js
+// portsOnUse): making a context takes sealCheckedRun before the seal; a run takes withManagedCreateSetView (unless its sealed checked run
+// hands the executor) before anything is sent; captureReadOnly takes readOnlyCapture before the store is read. A host that hands one
+// wrongly is refused then, typed PORT_MISSING, with nothing of that operation done.
 const HOST = Object.freeze({ sealCheckedRun: null, withManagedCreateSetView: null, readOnlyCapture: null });
 
 /**
@@ -52,10 +54,9 @@ const HOST = Object.freeze({ sealCheckedRun: null, withManagedCreateSetView: nul
  * @returns {Readonly<{ createManagedCreateContext: Function }>}
  */
 function createManagedCreateContextKit(host) {
-  let taken = null;
-  // takePorts binds each handed function to the host object; a host that must call one with no receiver hands an arrow over it
+  // portsOnUse binds each handed function to the host object; a host that must call one with no receiver hands an arrow over it
   // (lib/managed-create-context.js does).
-  const ports = () => taken || (taken = takePorts('createManagedCreateContextKit', host, HOST));
+  const take = portsOnUse('createManagedCreateContextKit', host, HOST);
 
   /**
    * The context of one invocation over one store:
@@ -178,7 +179,7 @@ function createManagedCreateContextKit(host) {
     // ctx.run is today's executor, which hands `fn` the set's view (withManagedCreateSetView); only this context's sealed checked run (below) sets `handed` around its call: one body.
     let handed = null;
     async function run({ attempts, classify, deleteCode, label, acceptResult, batch }, fn) {
-      const executeSet = handed || ports().withManagedCreateSetView;
+      const executeSet = handed || take('withManagedCreateSetView').withManagedCreateSetView;
       if (stopped) return { value: undefined, error: null, localError: stopped, facts: [], checked: false };
       const outcome = await executeSet({ store, entries: attempts.map(({ token, epoch }) => ({ token, epoch })), classify, deleteCode, label, batch }, fn);
       const rowFacts = outcome.facts.filter((f) => f.type === 'row');
@@ -204,7 +205,7 @@ function createManagedCreateContextKit(host) {
       }
       return { value: outcome.value, error: outcome.error, localError, facts: outcome.facts, checked };
     }
-    return (0, ports().sealCheckedRun)({
+    return take('sealCheckedRun').sealCheckedRun({
       /** Prepare every plan (buildRowPlan input) in ONE write, then mark them sending in ONE write: [{ family, key, token, epoch, expected }]. */
       begin(plans) {
         const built = plans.map(buildRowPlan);
@@ -407,11 +408,12 @@ function createManagedCreateContextKit(host) {
        * rows: one capture per token (managed-bindings.js readOnlyCapture), from a fresh read of the store.
        */
       captureReadOnly(tokens) {
+        const { readOnlyCapture } = take('readOnlyCapture');
         store.refresh();
         const env = snapshot();
         return tokens.map((token) => {
           attemptOf(env, token);
-          return (0, ports().readOnlyCapture)(env, token);
+          return readOnlyCapture(env, token);
         });
       },
       /**

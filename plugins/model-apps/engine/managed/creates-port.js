@@ -34,7 +34,7 @@
 // For a kind that is NOT protected (every kind, when the spec does not set createIdentity and declares no new feature), the port is
 // the plain pass-through, unchanged: random ids, one call, every failure rethrown as is.
 
-const { takePorts } = require('../support/required-ports.js');
+const { portsOnUse } = require('../support/required-ports.js');
 const { judgeFailure } = require('../transport/retry-policy.js');
 const pushFacts = require('../support/push-facts.js');
 const { stableCreateIdV1, stableChildIdV1, createStop, GUID_RE, readCreateIdentityMode } = require('../contract/creates-identity.js');
@@ -251,8 +251,8 @@ function markPreSend(error) {
 //   createPassthroughCreates(options)  the plain pass-through port { run } of a kind that is not protected, over the id source the
 //                                      caller names in `options.newId`, or the host's own random ids when it names none
 //                                      (engine/managed/creates-passthrough.js over the host's entropy)
-// It is a function, taken once, when the first port is made (engine/support/required-ports.js takePorts): a host that hands it wrongly
-// is refused then, typed PORT_MISSING, before any port is made.
+// It is a function, taken by a port maker before it makes its port (engine/support/required-ports.js portsOnUse): a host that hands it
+// wrongly is refused then, typed PORT_MISSING, before that port is made.
 const HOST = Object.freeze({ createPassthroughCreates: null });
 
 /**
@@ -261,15 +261,14 @@ const HOST = Object.freeze({ createPassthroughCreates: null });
  * @param {{ createPassthroughCreates: Function }} host
  */
 function createCreatesPorts(host) {
-  let taken = null;
-  // takePorts binds each handed function to the host object; a host that must call one with no receiver hands an arrow over it
+  // portsOnUse binds each handed function to the host object; a host that must call one with no receiver hands an arrow over it
   // (lib/creates-port.js does).
-  const ports = () => taken || (taken = takePorts('createCreatesPorts', host, HOST));
+  const take = portsOnUse('createCreatesPorts', host, HOST);
 
   // mode: 'passthrough' — every kind is the plain pass-through (the build without createIdentity and without new feature declarations);
   //       'stable'      — the kinds in `protectedKinds` are allocated from `intents`; any other kind is the plain pass-through.
   function createCreatesPort({ mode = 'passthrough', protectedKinds = [], intents = [], newId } = {}) {
-    const passthrough = (0, ports().createPassthroughCreates)(newId === undefined ? {} : { newId });
+    const passthrough = take('createPassthroughCreates').createPassthroughCreates(newId === undefined ? {} : { newId });
     if (mode === 'passthrough') {
       return { mode, run: passthrough.run, protects: () => false, identityFor: () => null };
     }
@@ -397,7 +396,7 @@ function createCreatesPorts(host) {
   function createCompositeCreatesPort({ catalog, newId, onAttempt } = {}) {
     if (!isIntentCatalog(catalog)) throw createStop('create-identity-invalid', 'creates: the composite port needs a catalog from creates-catalog.js createIntentCatalog');
     if (onAttempt !== undefined && typeof onAttempt !== 'function') throw new TypeError('creates port: onAttempt must be a function');
-    const passthrough = (0, ports().createPassthroughCreates)(newId === undefined ? {} : { newId });
+    const passthrough = take('createPassthroughCreates').createPassthroughCreates(newId === undefined ? {} : { newId });
 
     async function run(request, execute) {
       const { kind, key, childKeys } = validateRequest(request, execute);

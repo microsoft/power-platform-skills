@@ -19,7 +19,7 @@ test('the stable identity scenarios pass over the folded create chain with every
 });
 
 test('the proof fails when the stable creates reach a Node global', () => {
-  const mutant = { file: 'managed/creates-stable-build.js', anchor: 'function stableCreatesOver(ports, { spec, sdk, store = null, barrier = null, basePort, fallback = null } = {}, runFeature = null, creationPort = null) {' };
+  const mutant = { file: 'managed/creates-stable-build.js', anchor: 'function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, basePort, fallback = null } = {}, runFeature = null, creationPort = null) {' };
   const run = runSwapped({ suites: ['create-stable-identities'], namePattern: 'created once at the derived ids', mutant });
   assert.notEqual(run.status, 0, run.out.slice(-2000));
   assert.ok(run.fail > 0, run.out.slice(-2000));
