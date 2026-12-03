@@ -2,8 +2,9 @@
 // The bare-V8 proof of the app component limit (engine/features/app/app-component-scope.js). The module and the engine support it
 // requires are loaded into a vm context with no Node global (helpers/bare-context.js: no Buffer, URL, TextDecoder or require), given
 // the engine's own byte port (engine/ports/host-bytes.js, loaded into the same realm) and, as the host's, a URL parse, an SdkError
-// maker and a UUID. The same requests — text, bytes, a byte order mark, latin1 and invalid UTF-8, a $batch that names the action, the
-// SDK's guarded pin, a declared Content-Length — are sent through it and through the Node binding (lib/app-component-scope.js), and
+// maker and a UUID. The same requests — text, bytes, bytes made in the other realm, `null`, a byte order mark, latin1 and invalid UTF-8
+// (a lone continuation byte, an overlong form, a sequence cut at the end, an encoded surrogate), NUL bytes, a 200,000-byte body, a $batch
+// that names the action, the SDK's guarded pin, a declared Content-Length — are sent through it and through the Node binding (lib/app-component-scope.js), and
 // what reaches the client, what the caller is answered and what is refused must be the same. The one difference allowed is the
 // one the host decides: Node sends a copy of a Buffer as a Buffer, the bare host its own bytes; both are compared as their bytes.
 // A mutant of the module that reaches a Node global (Buffer) must fail the comparison, so the proof can see such a reach.
@@ -38,8 +39,11 @@ const guardedPin = [
   '--changeset_0002--', '--batch_0001--', '',
 ].join('\r\n');
 const LENGTH = { headers: { 'Content-Length': '999', 'content-length': '998' } };
+// The action's JSON with raw bytes put inside a string of it, and the action padded by a note to exactly 200,000 bytes.
+const actionWithBytes = (bytes) => [...utf8('{"Note":"'), ...bytes, ...utf8(`",${LIMITED_TEXT.slice(1)}`)];
+const BIG = utf8(((pad) => JSON.stringify({ ...JSON.parse(LIMITED_TEXT), Note: 'x'.repeat(200000 - pad) }))(Buffer.byteLength(JSON.stringify({ ...JSON.parse(LIMITED_TEXT), Note: '' }), 'utf8')));
 
-// [method, address, body (text, or { bytes } made in the realm that runs the limit), options]
+// [method, address, body (text, null, or { bytes } made in the realm that runs the limit — or, `foreign`, in the other one), options]
 const CASES = {
   'action, text': ['postRaw', `${API}/AddAppComponents`, LIMITED_TEXT, LENGTH],
   'action, UTF-8 bytes': ['postRaw', `${API}/AddAppComponents`, { bytes: utf8(LIMITED_TEXT) }, LENGTH],
@@ -55,6 +59,21 @@ const CASES = {
   'batch with an unreadable address': ['postRaw', `${API}/$batch`, 'POST /x%ZZ HTTP/1.1\r\n', undefined],
   'guarded pin, bytes': ['postRaw', `${API}/$batch`, { bytes: utf8(guardedPin) }, undefined],
   'address that cannot be read': ['postRaw', 'https://[bad', LIMITED_TEXT, undefined],
+  'action, null': ['postRaw', `${API}/AddAppComponents`, null, undefined],
+  'action, null, post': ['post', `${API}/AddAppComponents`, null, undefined],
+  'other address, null': ['postRaw', `${API}/accounts`, null, LENGTH],
+  'action, bytes of the other realm': ['postRaw', `${API}/AddAppComponents`, { bytes: utf8(LIMITED_TEXT), foreign: true }, LENGTH],
+  'other address, bytes of the other realm': ['post', `${API}/accounts`, { bytes: utf8('{"name":"é"}'), foreign: true }, undefined],
+  'action, a lone continuation byte': ['postRaw', `${API}/AddAppComponents`, { bytes: actionWithBytes([0x80]) }, LENGTH],
+  'action, an overlong form': ['postRaw', `${API}/AddAppComponents`, { bytes: actionWithBytes([0xc0, 0xaf]) }, LENGTH],
+  'action, a sequence truncated at the end': ['postRaw', `${API}/AddAppComponents`, { bytes: [...utf8(LIMITED_TEXT), 0xe2, 0x82] }, LENGTH],
+  'action, a UTF-8-encoded surrogate': ['postRaw', `${API}/AddAppComponents`, { bytes: actionWithBytes([0xed, 0xa0, 0x80]) }, LENGTH],
+  'action, NUL bytes': ['postRaw', `${API}/AddAppComponents`, { bytes: actionWithBytes([0x00]) }, LENGTH],
+  'action, escaped NUL text': ['postRaw', `${API}/AddAppComponents`, JSON.stringify({ AppId: APP, Components: [{ savedqueryid: VIEW }], Note: 'a\u0000b' }), LENGTH],
+  'action, 200,000 bytes': ['postRaw', `${API}/AddAppComponents`, { bytes: BIG }, LENGTH],
+  'action, 200,000 bytes of the other realm': ['post', `${API}/AddAppComponents`, { bytes: BIG, foreign: true }, undefined],
+  'other address, 200,000 bytes': ['postRaw', `${API}/accounts`, { bytes: BIG }, LENGTH],
+  'other address, an overlong form': ['postRaw', `${API}/accounts`, { bytes: actionWithBytes([0xc0, 0xaf]) }, LENGTH],
 };
 
 // What happened to one request, as data both realms can be compared by: what reached the client, or the refusal, and the answer.
@@ -74,7 +93,7 @@ async function runCases(scope, makeBytes) {
       postRaw: async (url, data, opts) => { sent.push(JSON.parse(JSON.stringify(['postRaw', url, bytesOfSent(data) ?? null, opts ?? null]))); return { status: 204, body: '' }; },
     };
     const wrapped = scope.wrap(client);
-    const handed = typeof body === 'string' ? body : makeBytes(body.bytes, body.shared === true);
+    const handed = typeof body === 'string' || body === null ? body : makeBytes(body.bytes, body.shared === true, body.foreign === true);
     let outcome;
     try {
       outcome = { answer: JSON.parse(JSON.stringify(await scope.limit(APP, { views: [VIEW] }, () => wrapped[method](address, handed, options)))) };
@@ -103,7 +122,7 @@ function bareScope(readFile) {
     addressText: (address) => String(address),
     uuid: () => UUID,
   });
-  const makeBytes = (numbers, shared) => require('node:vm').runInContext(shared ? `(${sharedBytes})(${JSON.stringify(numbers)})` : `new Uint8Array(${JSON.stringify(numbers)})`, context);
+  const makeBytes = (numbers, shared, foreign) => (foreign ? new Uint8Array(numbers) : require('node:vm').runInContext(shared ? `(${sharedBytes})(${JSON.stringify(numbers)})` : `new Uint8Array(${JSON.stringify(numbers)})`, context));
   return { scope, makeBytes };
 }
 
@@ -111,7 +130,8 @@ async function nodeRun() {
   const saved = crypto.randomUUID;
   crypto.randomUUID = () => UUID;
   try {
-    return await runCases(makeAppComponentScope(), (numbers, shared) => (shared ? sharedBytes(numbers) : Buffer.from(numbers)));
+    const otherRealm = (numbers) => require('node:vm').runInNewContext(`new Uint8Array(${JSON.stringify(numbers)})`);
+    return await runCases(makeAppComponentScope(), (numbers, shared, foreign) => (foreign ? otherRealm(numbers) : shared ? sharedBytes(numbers) : Buffer.from(numbers)));
   } finally {
     crypto.randomUUID = saved;
   }
@@ -129,6 +149,12 @@ test('the app component limit in a bare V8 realm sends, answers and refuses as t
   assert.equal(onNode['action, invalid UTF-8'].refused, 'APP_COMPONENTS_NOT_LIMITED');
   assert.deepEqual(onNode['other address, bytes'].sent[0][2], { bytes: utf8('{"name":"é"}') });
   assert.match(onNode['guarded pin, bytes'].answer.body, new RegExp(`batchresponse_${UUID}`));
+  // Bytes made in another realm are not the host's own bytes, so they are not read (as before the move: fixtures/app-component-scope-bodies.json).
+  assert.equal(onNode['action, bytes of the other realm'].refused, 'APP_COMPONENTS_NOT_LIMITED');
+  for (const name of ['action, a lone continuation byte', 'action, an overlong form', 'action, a sequence truncated at the end', 'action, a UTF-8-encoded surrogate']) {
+    assert.equal(onNode[name].refused, 'APP_COMPONENTS_NOT_LIMITED', name);
+  }
+  assert.equal(onNode['other address, 200,000 bytes'].sent[0][2].bytes.length, 200000);
 });
 
 test('a mutant of the limit that reaches a Node global fails the bare V8 proof', async () => {

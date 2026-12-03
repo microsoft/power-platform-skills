@@ -18,6 +18,14 @@
      "publish": "verified",
      "warnings": []
     }
+   },
+   {
+    "step": "publishedDiffers",
+    "answer": {
+     "ok": true,
+     "differing": [],
+     "fingerprint": "734589491599f285249087d5bb62969b794d1d5f40c8ad9d523d370f4207f3b0"
+    }
    }
   ],
   "requests": [
@@ -1061,6 +1069,53 @@
     "kind": "none",
     "length": 0,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid,name",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    }
   ]
  },
@@ -1082,6 +1137,14 @@
      "unchanged": false,
      "publish": "verified",
      "warnings": []
+    }
+   },
+   {
+    "step": "publishedDiffers",
+    "answer": {
+     "ok": true,
+     "differing": [],
+     "fingerprint": "f3c699e727ccb675cf0f33f70fa904bd5f056e091395b54113ce761ee9752f85"
     }
    }
   ],
@@ -2126,6 +2189,53 @@
     "kind": "none",
     "length": 0,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid,name",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    }
   ]
  },
@@ -2159,6 +2269,14 @@
      "unchanged": false,
      "publish": "verified",
      "warnings": []
+    }
+   },
+   {
+    "step": "publishedDiffers",
+    "answer": {
+     "ok": true,
+     "differing": [],
+     "fingerprint": "06b8b9fe7b716ff63a8cdfc14dbab3502cf000606b5d52081579feb7a840e028"
     }
    }
   ],
@@ -3203,6 +3321,53 @@
     "kind": "none",
     "length": 0,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid,name",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    }
   ]
  },
@@ -3234,6 +3399,14 @@
     "failure": {
      "code": "GENPAGE_SOURCE_NOT_UTF8",
      "message": "the page source is not valid UTF-8 — a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again."
+    }
+   },
+   {
+    "step": "publishedDiffers",
+    "answer": {
+     "ok": true,
+     "differing": [],
+     "fingerprint": "b5394298d272a425d05b0275018529154638f8a012b91e4c5b73a6250d7714f4"
     }
    }
   ],
@@ -3759,6 +3932,53 @@
     "kind": "none",
     "length": 0,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid,name",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    }
   ]
  },
@@ -3780,6 +4000,14 @@
      "unchanged": false,
      "publish": "verified",
      "warnings": []
+    }
+   },
+   {
+    "step": "publishedDiffers",
+    "answer": {
+     "ok": true,
+     "differing": [],
+     "fingerprint": "a05374326a4db76ee8a35cea99570663a1e31f434f508c2ed5f74755bd235612"
     }
    }
   ],
@@ -4824,6 +5052,53 @@
     "kind": "none",
     "length": 0,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid,name",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    }
   ]
  },
@@ -4845,6 +5120,14 @@
      "unchanged": false,
      "publish": "verified",
      "warnings": []
+    }
+   },
+   {
+    "step": "publishedDiffers",
+    "answer": {
+     "ok": true,
+     "differing": [],
+     "fingerprint": "ac56b94102ea808cb918e47a00ad757216974d2e703edd571a54c53cb74c2be8"
     }
    }
   ],
@@ -5889,6 +6172,53 @@
     "kind": "none",
     "length": 0,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid,name",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    }
   ]
  },
@@ -5910,6 +6240,14 @@
      "unchanged": false,
      "publish": "verified",
      "warnings": []
+    }
+   },
+   {
+    "step": "publishedDiffers",
+    "answer": {
+     "ok": true,
+     "differing": [],
+     "fingerprint": "79782d75396cfc35b4881928551bbac694539805a61afb981126bbad3a34c92c"
     }
    }
   ],
@@ -6954,6 +7292,53 @@
     "kind": "none",
     "length": 0,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid,name",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    }
   ]
  },
@@ -7109,6 +7494,14 @@
      "unchanged": false,
      "publish": "verified",
      "warnings": []
+    }
+   },
+   {
+    "step": "publishedDiffers",
+    "answer": {
+     "ok": true,
+     "differing": [],
+     "fingerprint": "32fa9f2a087780d7fa8f039b78b52c03a85a0143220f3095d1d207b91125f841"
     }
    }
   ],
@@ -8153,7 +8546,3630 @@
     "kind": "none",
     "length": 0,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid,name",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    }
   ]
+ },
+ "a lone continuation byte": {
+  "steps": [
+   {
+    "step": "create",
+    "failure": {
+     "code": "GENPAGE_SOURCE_NOT_UTF8",
+     "message": "the page source is not valid UTF-8 — a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again."
+    }
+   }
+  ],
+  "requests": []
+ },
+ "a lone continuation byte in an update": {
+  "steps": [
+   {
+    "step": "create",
+    "answer": {
+     "pageId": "d0000000-0000-4000-8000-000000000001",
+     "unchanged": false,
+     "publish": "verified",
+     "warnings": []
+    }
+   },
+   {
+    "step": "update",
+    "failure": {
+     "code": "GENPAGE_SOURCE_NOT_UTF8",
+     "message": "the page source is not valid UTF-8 — a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again."
+    }
+   },
+   {
+    "step": "publishedDiffers",
+    "answer": {
+     "ok": true,
+     "differing": [],
+     "fingerprint": "b2bfd0ce56176aa8c3d1a77f7ac8ef9fcaa4531cfe1cb5c0cbf699e0ebc5361e"
+    }
+   }
+  ],
+  "requests": [
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "POST",
+    "path": "/$batch",
+    "batched": false,
+    "headers": {},
+    "kind": "string",
+    "length": 7286,
+    "sha256": "50a10d7f3bc4648a129c75aca2e0bd154f6d064e908a682e2cefbdde79a084ab"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojects",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 75,
+    "sha256": "0531c4127bb23c7478282c07a52f249531ba882c362c7f0b051d0b991d458ff2"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 203,
+    "sha256": "bf18e673fd76b871284f8253ce2aa67a431eb5e26ce7d0825ce6c5cdf5697ec2"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "page.tsx"
+    },
+    "kind": "Buffer",
+    "length": 91,
+    "sha256": "6587e9a648a974d175db75c64cfb463a9bb173cdc506e14335a61d1cc222be56"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 208,
+    "sha256": "0b05ad3b53fab3e2dc74a4adaee903f82a9fd5835de3daa2026f8e604a6c58f5"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "page.compiled"
+    },
+    "kind": "Buffer",
+    "length": 559,
+    "sha256": "a49556f78f090e7ac65eb63046486b575cf91239083592e17734535b6888c274"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 196,
+    "sha256": "235a0cd6277f28384dafac9503e2a7ac6f8409bc054a948660a2af571f616f59"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "config.json"
+    },
+    "kind": "Buffer",
+    "length": 40,
+    "sha256": "1a7c4823b60e4ff8c193a4101c1e7cf033528e86f1fb78d7814b5e35818c1127"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 201,
+    "sha256": "c48abc5684de90f542a89f669efd6f70404a2fde7846e23d86de4df04318fe6d"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "firstPrompt.json"
+    },
+    "kind": "Buffer",
+    "length": 47,
+    "sha256": "d370a2e9baf59db093b73720b767248e0fbf426397d5086ffc67168674e75211"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "If-Match": "*"
+    },
+    "kind": "json",
+    "length": 17,
+    "sha256": "9636d6e102426f9b77907bb07531e69276661e601caebf73fce684023ec8a2e1"
+   },
+   {
+    "method": "POST",
+    "path": "/agentconversationmessages",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry"
+    },
+    "kind": "json",
+    "length": 401,
+    "sha256": "ae743065b936a7fdd427ed17b2bb1557012f8c49b859ba61eb90634d64595115"
+   },
+   {
+    "method": "POST",
+    "path": "/agentconversationmessages",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry"
+    },
+    "kind": "json",
+    "length": 306,
+    "sha256": "7e2396a3fbd697ccb59a2b1d475f0bfecd76a44aa5c64fa3e7fe5e93dcb9bc38"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "POST",
+    "path": "/PublishXml",
+    "batched": false,
+    "headers": {},
+    "kind": "json",
+    "length": 158,
+    "sha256": "b3c0883dabb678e43683f300e8c7281fabbe9245031a4e6192861a2bc56f0b99"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid,name",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  ]
+ },
+ "an overlong form": {
+  "steps": [
+   {
+    "step": "create",
+    "failure": {
+     "code": "GENPAGE_SOURCE_NOT_UTF8",
+     "message": "the page source is not valid UTF-8 — a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again."
+    }
+   }
+  ],
+  "requests": []
+ },
+ "an overlong form in an update": {
+  "steps": [
+   {
+    "step": "create",
+    "answer": {
+     "pageId": "d0000000-0000-4000-8000-000000000001",
+     "unchanged": false,
+     "publish": "verified",
+     "warnings": []
+    }
+   },
+   {
+    "step": "update",
+    "failure": {
+     "code": "GENPAGE_SOURCE_NOT_UTF8",
+     "message": "the page source is not valid UTF-8 — a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again."
+    }
+   },
+   {
+    "step": "publishedDiffers",
+    "answer": {
+     "ok": true,
+     "differing": [],
+     "fingerprint": "96cfb5c49346c68b2d3b7a94de0c93b4c5976638b0dac636cd2bcc7373a98d1e"
+    }
+   }
+  ],
+  "requests": [
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "POST",
+    "path": "/$batch",
+    "batched": false,
+    "headers": {},
+    "kind": "string",
+    "length": 7286,
+    "sha256": "d88e00f07235b9e7e672a6e6fd6fbc1931d4e585fc7d47583d73f6216bab96b1"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojects",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 75,
+    "sha256": "0531c4127bb23c7478282c07a52f249531ba882c362c7f0b051d0b991d458ff2"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 203,
+    "sha256": "bf18e673fd76b871284f8253ce2aa67a431eb5e26ce7d0825ce6c5cdf5697ec2"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "page.tsx"
+    },
+    "kind": "Buffer",
+    "length": 91,
+    "sha256": "4ced193627db85144e0a22e7fde9e96da5e4809666fe5a37667487fa5053ed63"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 208,
+    "sha256": "0b05ad3b53fab3e2dc74a4adaee903f82a9fd5835de3daa2026f8e604a6c58f5"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "page.compiled"
+    },
+    "kind": "Buffer",
+    "length": 559,
+    "sha256": "578d4ea8184bb44c06e35c0af8056667ec96e3edfd26dda6dcf7c721a9dca75a"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 196,
+    "sha256": "235a0cd6277f28384dafac9503e2a7ac6f8409bc054a948660a2af571f616f59"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "config.json"
+    },
+    "kind": "Buffer",
+    "length": 40,
+    "sha256": "1a7c4823b60e4ff8c193a4101c1e7cf033528e86f1fb78d7814b5e35818c1127"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 201,
+    "sha256": "c48abc5684de90f542a89f669efd6f70404a2fde7846e23d86de4df04318fe6d"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "firstPrompt.json"
+    },
+    "kind": "Buffer",
+    "length": 47,
+    "sha256": "d370a2e9baf59db093b73720b767248e0fbf426397d5086ffc67168674e75211"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "If-Match": "*"
+    },
+    "kind": "json",
+    "length": 17,
+    "sha256": "9636d6e102426f9b77907bb07531e69276661e601caebf73fce684023ec8a2e1"
+   },
+   {
+    "method": "POST",
+    "path": "/agentconversationmessages",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry"
+    },
+    "kind": "json",
+    "length": 401,
+    "sha256": "ae743065b936a7fdd427ed17b2bb1557012f8c49b859ba61eb90634d64595115"
+   },
+   {
+    "method": "POST",
+    "path": "/agentconversationmessages",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry"
+    },
+    "kind": "json",
+    "length": 306,
+    "sha256": "7e2396a3fbd697ccb59a2b1d475f0bfecd76a44aa5c64fa3e7fe5e93dcb9bc38"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "POST",
+    "path": "/PublishXml",
+    "batched": false,
+    "headers": {},
+    "kind": "json",
+    "length": 158,
+    "sha256": "b3c0883dabb678e43683f300e8c7281fabbe9245031a4e6192861a2bc56f0b99"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid,name",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  ]
+ },
+ "a sequence truncated at the end": {
+  "steps": [
+   {
+    "step": "create",
+    "failure": {
+     "code": "GENPAGE_SOURCE_NOT_UTF8",
+     "message": "the page source is not valid UTF-8 — a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again."
+    }
+   }
+  ],
+  "requests": []
+ },
+ "a sequence truncated at the end of an update": {
+  "steps": [
+   {
+    "step": "create",
+    "answer": {
+     "pageId": "d0000000-0000-4000-8000-000000000001",
+     "unchanged": false,
+     "publish": "verified",
+     "warnings": []
+    }
+   },
+   {
+    "step": "update",
+    "failure": {
+     "code": "GENPAGE_SOURCE_NOT_UTF8",
+     "message": "the page source is not valid UTF-8 — a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again."
+    }
+   },
+   {
+    "step": "publishedDiffers",
+    "answer": {
+     "ok": true,
+     "differing": [],
+     "fingerprint": "c77bc92191ce9b3b12db2e52e8a622036bd18b86c04abaf4f87117bcf62bb89b"
+    }
+   }
+  ],
+  "requests": [
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "POST",
+    "path": "/$batch",
+    "batched": false,
+    "headers": {},
+    "kind": "string",
+    "length": 7284,
+    "sha256": "04a84718707f32bffbb3ca26d77469d1c42033edd059cba9cb3c6d5755f81eee"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojects",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 75,
+    "sha256": "0531c4127bb23c7478282c07a52f249531ba882c362c7f0b051d0b991d458ff2"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 203,
+    "sha256": "bf18e673fd76b871284f8253ce2aa67a431eb5e26ce7d0825ce6c5cdf5697ec2"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "page.tsx"
+    },
+    "kind": "Buffer",
+    "length": 90,
+    "sha256": "e2e38234ef3d37895488f375c05ec3b80d687cc7213f62c01523a98e681ef8c6"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 208,
+    "sha256": "0b05ad3b53fab3e2dc74a4adaee903f82a9fd5835de3daa2026f8e604a6c58f5"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "page.compiled"
+    },
+    "kind": "Buffer",
+    "length": 558,
+    "sha256": "15f08431a6b10105437d7a3ccb6b94d92829725c6d2e49565a565cd6372ea8a9"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 196,
+    "sha256": "235a0cd6277f28384dafac9503e2a7ac6f8409bc054a948660a2af571f616f59"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "config.json"
+    },
+    "kind": "Buffer",
+    "length": 40,
+    "sha256": "1a7c4823b60e4ff8c193a4101c1e7cf033528e86f1fb78d7814b5e35818c1127"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 201,
+    "sha256": "c48abc5684de90f542a89f669efd6f70404a2fde7846e23d86de4df04318fe6d"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "firstPrompt.json"
+    },
+    "kind": "Buffer",
+    "length": 47,
+    "sha256": "d370a2e9baf59db093b73720b767248e0fbf426397d5086ffc67168674e75211"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "If-Match": "*"
+    },
+    "kind": "json",
+    "length": 17,
+    "sha256": "9636d6e102426f9b77907bb07531e69276661e601caebf73fce684023ec8a2e1"
+   },
+   {
+    "method": "POST",
+    "path": "/agentconversationmessages",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry"
+    },
+    "kind": "json",
+    "length": 401,
+    "sha256": "ae743065b936a7fdd427ed17b2bb1557012f8c49b859ba61eb90634d64595115"
+   },
+   {
+    "method": "POST",
+    "path": "/agentconversationmessages",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry"
+    },
+    "kind": "json",
+    "length": 306,
+    "sha256": "7e2396a3fbd697ccb59a2b1d475f0bfecd76a44aa5c64fa3e7fe5e93dcb9bc38"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "POST",
+    "path": "/PublishXml",
+    "batched": false,
+    "headers": {},
+    "kind": "json",
+    "length": 158,
+    "sha256": "b3c0883dabb678e43683f300e8c7281fabbe9245031a4e6192861a2bc56f0b99"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid,name",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  ]
+ },
+ "a UTF-8-encoded surrogate": {
+  "steps": [
+   {
+    "step": "create",
+    "failure": {
+     "code": "GENPAGE_SOURCE_NOT_UTF8",
+     "message": "the page source is not valid UTF-8 — a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again."
+    }
+   }
+  ],
+  "requests": []
+ },
+ "a UTF-8-encoded surrogate in an update": {
+  "steps": [
+   {
+    "step": "create",
+    "answer": {
+     "pageId": "d0000000-0000-4000-8000-000000000001",
+     "unchanged": false,
+     "publish": "verified",
+     "warnings": []
+    }
+   },
+   {
+    "step": "update",
+    "failure": {
+     "code": "GENPAGE_SOURCE_NOT_UTF8",
+     "message": "the page source is not valid UTF-8 — a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again."
+    }
+   },
+   {
+    "step": "publishedDiffers",
+    "answer": {
+     "ok": true,
+     "differing": [],
+     "fingerprint": "8cb4643ca1a6c988f962e4acdef15ace3a766f62731a443d4971d3a113a272b6"
+    }
+   }
+  ],
+  "requests": [
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "POST",
+    "path": "/$batch",
+    "batched": false,
+    "headers": {},
+    "kind": "string",
+    "length": 7284,
+    "sha256": "84c319475b1c28e8cda8e67cad0dd1d8686b4fecc21b8951a04f0df7f5919563"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojects",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 75,
+    "sha256": "0531c4127bb23c7478282c07a52f249531ba882c362c7f0b051d0b991d458ff2"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 203,
+    "sha256": "bf18e673fd76b871284f8253ce2aa67a431eb5e26ce7d0825ce6c5cdf5697ec2"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "page.tsx"
+    },
+    "kind": "Buffer",
+    "length": 90,
+    "sha256": "b97acf849315126de22273f029cf6517a9d5d303f9a79472e2f83b283a38c725"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 208,
+    "sha256": "0b05ad3b53fab3e2dc74a4adaee903f82a9fd5835de3daa2026f8e604a6c58f5"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "page.compiled"
+    },
+    "kind": "Buffer",
+    "length": 558,
+    "sha256": "e777247c9efb2404ddc08463feda4f6b04237961dac9c22fdbf8bffe74e8f0b1"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 196,
+    "sha256": "235a0cd6277f28384dafac9503e2a7ac6f8409bc054a948660a2af571f616f59"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "config.json"
+    },
+    "kind": "Buffer",
+    "length": 40,
+    "sha256": "1a7c4823b60e4ff8c193a4101c1e7cf033528e86f1fb78d7814b5e35818c1127"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 201,
+    "sha256": "c48abc5684de90f542a89f669efd6f70404a2fde7846e23d86de4df04318fe6d"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "firstPrompt.json"
+    },
+    "kind": "Buffer",
+    "length": 47,
+    "sha256": "d370a2e9baf59db093b73720b767248e0fbf426397d5086ffc67168674e75211"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "If-Match": "*"
+    },
+    "kind": "json",
+    "length": 17,
+    "sha256": "9636d6e102426f9b77907bb07531e69276661e601caebf73fce684023ec8a2e1"
+   },
+   {
+    "method": "POST",
+    "path": "/agentconversationmessages",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry"
+    },
+    "kind": "json",
+    "length": 401,
+    "sha256": "ae743065b936a7fdd427ed17b2bb1557012f8c49b859ba61eb90634d64595115"
+   },
+   {
+    "method": "POST",
+    "path": "/agentconversationmessages",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry"
+    },
+    "kind": "json",
+    "length": 306,
+    "sha256": "7e2396a3fbd697ccb59a2b1d475f0bfecd76a44aa5c64fa3e7fe5e93dcb9bc38"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "POST",
+    "path": "/PublishXml",
+    "batched": false,
+    "headers": {},
+    "kind": "json",
+    "length": 158,
+    "sha256": "b3c0883dabb678e43683f300e8c7281fabbe9245031a4e6192861a2bc56f0b99"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid,name",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  ]
+ },
+ "NUL bytes": {
+  "steps": [
+   {
+    "step": "create",
+    "answer": {
+     "pageId": "d0000000-0000-4000-8000-000000000001",
+     "unchanged": false,
+     "publish": "verified",
+     "warnings": []
+    }
+   },
+   {
+    "step": "update",
+    "answer": {
+     "pageId": "d0000000-0000-4000-8000-000000000001",
+     "unchanged": false,
+     "publish": "verified",
+     "warnings": []
+    }
+   },
+   {
+    "step": "publishedDiffers",
+    "answer": {
+     "ok": true,
+     "differing": [],
+     "fingerprint": "ed6a63b7c314fdf1721073351456b66822da252c08b80371cf53a03b0979682d"
+    }
+   }
+  ],
+  "requests": [
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "POST",
+    "path": "/$batch",
+    "batched": false,
+    "headers": {},
+    "kind": "string",
+    "length": 7287,
+    "sha256": "a30e94dbc258510c99a4bfa6af10f9f3689fccd11f059c596d6cc44021b11221"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojects",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 75,
+    "sha256": "0531c4127bb23c7478282c07a52f249531ba882c362c7f0b051d0b991d458ff2"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 203,
+    "sha256": "bf18e673fd76b871284f8253ce2aa67a431eb5e26ce7d0825ce6c5cdf5697ec2"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "page.tsx"
+    },
+    "kind": "Buffer",
+    "length": 91,
+    "sha256": "3708f0a26b29f8673aef7863d9d868a4507ff169ff27342f660e6b3dccc7e03d"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 208,
+    "sha256": "0b05ad3b53fab3e2dc74a4adaee903f82a9fd5835de3daa2026f8e604a6c58f5"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "page.compiled"
+    },
+    "kind": "Buffer",
+    "length": 560,
+    "sha256": "cf53a9e5372690d63ea92cd00784a3683d609c29a82f57e535957b2dc3737449"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 196,
+    "sha256": "235a0cd6277f28384dafac9503e2a7ac6f8409bc054a948660a2af571f616f59"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "config.json"
+    },
+    "kind": "Buffer",
+    "length": 40,
+    "sha256": "1a7c4823b60e4ff8c193a4101c1e7cf033528e86f1fb78d7814b5e35818c1127"
+   },
+   {
+    "method": "POST",
+    "path": "/uxagentprojectfiles",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "json",
+    "length": 201,
+    "sha256": "c48abc5684de90f542a89f669efd6f70404a2fde7846e23d86de4df04318fe6d"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "firstPrompt.json"
+    },
+    "kind": "Buffer",
+    "length": 47,
+    "sha256": "d370a2e9baf59db093b73720b767248e0fbf426397d5086ffc67168674e75211"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_uuid-3",
+     "MSCRM.IncludeUnpublished": "true",
+     "If-Match": "*"
+    },
+    "kind": "json",
+    "length": 17,
+    "sha256": "9636d6e102426f9b77907bb07531e69276661e601caebf73fce684023ec8a2e1"
+   },
+   {
+    "method": "POST",
+    "path": "/agentconversationmessages",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry"
+    },
+    "kind": "json",
+    "length": 401,
+    "sha256": "ae743065b936a7fdd427ed17b2bb1557012f8c49b859ba61eb90634d64595115"
+   },
+   {
+    "method": "POST",
+    "path": "/agentconversationmessages",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry"
+    },
+    "kind": "json",
+    "length": 306,
+    "sha256": "7e2396a3fbd697ccb59a2b1d475f0bfecd76a44aa5c64fa3e7fe5e93dcb9bc38"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "POST",
+    "path": "/PublishXml",
+    "batched": false,
+    "headers": {},
+    "kind": "json",
+    "length": 158,
+    "sha256": "b3c0883dabb678e43683f300e8c7281fabbe9245031a4e6192861a2bc56f0b99"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value eq d0000000-0000-4000-8000-000000000001&$orderby=createdon asc%2Cversionnumber asc",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2C_regardingobjectid_value&$filter=agentconversationmessageid eq uuid-10 or agentconversationmessageid eq uuid-11",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "POST",
+    "path": "/$batch",
+    "batched": false,
+    "headers": {},
+    "kind": "string",
+    "length": 3529,
+    "sha256": "a50cfef924c5b88ede88927b096952f26282928496d36337cf3eb8147547da4c"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_e0000000-0000-4000-8000-000000000002",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "page.tsx",
+     "If-Match": "*"
+    },
+    "kind": "Buffer",
+    "length": 91,
+    "sha256": "81d6bc39591eaef92257be4e026212fc3c5f5d98c437b79397f2b79512d4c03c"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/octet-stream; charset=utf-8",
+     "MSCRM.VersioningChangeset": "uxagentproject_e0000000-0000-4000-8000-000000000002",
+     "MSCRM.IncludeUnpublished": "true",
+     "x-ms-file-name": "page.compiled",
+     "If-Match": "*"
+    },
+    "kind": "Buffer",
+    "length": 560,
+    "sha256": "3590f13215060085cb110e8943657ff54eb90c49f54c20bb109ee735c563803b"
+   },
+   {
+    "method": "PATCH",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry",
+     "MSCRM.VersioningChangeset": "uxagentproject_e0000000-0000-4000-8000-000000000002",
+     "MSCRM.IncludeUnpublished": "true",
+     "If-Match": "*"
+    },
+    "kind": "json",
+    "length": 17,
+    "sha256": "9636d6e102426f9b77907bb07531e69276661e601caebf73fce684023ec8a2e1"
+   },
+   {
+    "method": "POST",
+    "path": "/agentconversationmessages",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry"
+    },
+    "kind": "json",
+    "length": 399,
+    "sha256": "c9b1293f9a1a74af021a5f628b6f44a653a09e0154b18fef931591020ea261fc"
+   },
+   {
+    "method": "POST",
+    "path": "/agentconversationmessages",
+    "batched": true,
+    "headers": {
+     "Content-Type": "application/json;type=entry"
+    },
+    "kind": "json",
+    "length": 307,
+    "sha256": "fae25054538848bc08df569d8fd6c48293816b66da37c0f5fe28990ebd0d3cc7"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "POST",
+    "path": "/PublishXml",
+    "batched": false,
+    "headers": {},
+    "kind": "json",
+    "length": 158,
+    "sha256": "b3c0883dabb678e43683f300e8c7281fabbe9245031a4e6192861a2bc56f0b99"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {
+     "MSCRM.IncludeUnpublished": "true"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-5)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-7)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid%2Cname",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojects(d0000000-0000-4000-8000-000000000001)?$select=uxagentprojectid,name",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName",
+    "batched": false,
+    "headers": {
+     "Consistency": "Strong"
+    },
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value eq d0000000-0000-4000-8000-000000000001",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-4)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "method": "GET",
+    "path": "/uxagentprojectfiles(uuid-6)/filecontent/$value",
+    "batched": false,
+    "headers": {},
+    "kind": "none",
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  ]
+ },
+ "a null source": {
+  "steps": [
+   {
+    "step": "create",
+    "failure": {
+     "code": "GENPAGE_SOURCE_INVALID",
+     "message": "the page source must be text or the bytes of a file"
+    }
+   }
+  ],
+  "requests": []
  }
 }

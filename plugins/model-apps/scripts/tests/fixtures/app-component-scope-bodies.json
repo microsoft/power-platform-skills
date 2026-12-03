@@ -510,6 +510,185 @@
    }
   ]
  },
+ "action, a lone continuation byte, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, an overlong form, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, a sequence truncated at the end, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, a UTF-8-encoded surrogate, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, NUL bytes, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, NUL bytes between values, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, escaped NUL text, postRaw": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "string",
+    "sameAsGiven": false,
+    "length": 187,
+    "sha256": "63edd41acd05f90fe7e03fdc8cb1e405f239b78cf68a491a1f47040ff7226c78",
+    "options": {
+     "headers": {
+      "Accept": "application/json",
+      "Content-Length": "187"
+     }
+    }
+   }
+  ]
+ },
+ "action, 200,000-byte text, postRaw": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "string",
+    "sameAsGiven": false,
+    "length": 199900,
+    "sha256": "56cf90598438d6f5f20956abacb67c38df5e266e625af24d69e9d6e8ed598688",
+    "options": {
+     "headers": {
+      "Accept": "application/json",
+      "Content-Length": "199900"
+     }
+    }
+   }
+  ]
+ },
+ "action, 200,000-byte Buffer, postRaw": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "string",
+    "sameAsGiven": false,
+    "length": 199900,
+    "sha256": "56cf90598438d6f5f20956abacb67c38df5e266e625af24d69e9d6e8ed598688",
+    "options": {
+     "headers": {
+      "Accept": "application/json",
+      "Content-Length": "199900"
+     }
+    }
+   }
+  ]
+ },
+ "action, 200,000 bytes of another realm, post": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "other address, 200,000-byte Buffer": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+    "kind": "Buffer",
+    "sameAsGiven": false,
+    "length": 200000,
+    "sha256": "4ef959dcd23ab63473781852ef5d7606325695e4d81991095cc009278973e09b",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "other address, an overlong form": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+    "kind": "Buffer",
+    "sameAsGiven": false,
+    "length": 281,
+    "sha256": "ee739452e020cda5be4b634e65f1c89824ee52af873ad1291fc1fb3fba5d4f55",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "other address, null, postRaw": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+    "kind": "null",
+    "sameAsGiven": true,
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "options": "<as given>"
+   }
+  ]
+ },
  "address as a URL": {
   "answer": {
    "status": 200,

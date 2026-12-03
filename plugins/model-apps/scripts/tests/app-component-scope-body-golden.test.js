@@ -1,9 +1,10 @@
 'use strict'; // @test area=genpage layer=root kind=pin
 // A golden of what the app component limit (lib/app-component-scope.js) reads from a request body and sends in its place — the body given
-// as text, a Buffer, a plain Uint8Array, bytes made in another realm, `null`, an object — for the action it cuts, a `$batch` and any other
-// address, through `post` and `postRaw`, with and without a declared Content-Length. Recorded from the limit before it moved into the engine
+// as text, a Buffer, a plain Uint8Array, bytes made in another realm, `null`, an object; bytes that are not UTF-8 (a lone continuation
+// byte, an overlong form, a sequence cut at the end, an encoded surrogate), NUL bytes, a 200,000-byte body — for the action it cuts, a
+// `$batch` and any other address, through `post` and `postRaw`, with and without a declared Content-Length. Recorded from the limit before it moved into the engine
 // (fixtures/app-component-scope-bodies.json): what reached the client (the kind of each body, its bytes, the options), what the caller was
-// answered, or the refusal. `UGEN_GOLDEN_WRITE=1` rewrites the fixture: done once, on the code before the move, never to make a later run pass.
+// answered, or the refusal. `BODY_GOLDEN_WRITE=1` rewrites the fixture: done once, on the code before the move, never to make a later run pass.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -33,6 +34,10 @@ const guardedPin = (app) => [
   '--changeset_0002--', '--batch_0001--', '',
 ].join('\r\n');
 const LENGTH = { headers: { 'Content-Length': '999', 'content-length': '998', Accept: 'application/json' } };
+// The action's JSON with raw bytes put inside a string of it: `{"Note":"<bytes>","AppId":…}`.
+const actionWithBytes = (bytes) => Buffer.concat([Buffer.from('{"Note":"'), Buffer.from(bytes), Buffer.from(`",${LIMITED_TEXT.slice(1)}`)]);
+// The action's JSON padded by a note to exactly 200,000 bytes.
+const BIG_TEXT = ((pad) => JSON.stringify({ ...LIMITED, Note: 'x'.repeat(200000 - pad) }))(JSON.stringify({ ...LIMITED, Note: '' }).length);
 
 // [method, address, body, options]
 const CASES = {
@@ -71,6 +76,19 @@ const CASES = {
   'guarded pin, Uint8Array': ['postRaw', `${API}/$batch`, new Uint8Array(Buffer.from(guardedPin(APP), 'utf8')), undefined],
   'guarded pin, bytes of another realm': ['postRaw', `${API}/$batch`, otherRealm(Buffer.from(guardedPin(APP), 'utf8')), undefined],
   'guarded pin, another app, Buffer': ['postRaw', `${API}/$batch`, Buffer.from(guardedPin(OTHER_APP), 'utf8'), undefined],
+  'action, a lone continuation byte, postRaw': ['postRaw', `${API}/AddAppComponents`, actionWithBytes([0x80]), LENGTH],
+  'action, an overlong form, postRaw': ['postRaw', `${API}/AddAppComponents`, actionWithBytes([0xc0, 0xaf]), LENGTH],
+  'action, a sequence truncated at the end, postRaw': ['postRaw', `${API}/AddAppComponents`, Buffer.concat([Buffer.from(LIMITED_TEXT), Buffer.from([0xe2, 0x82])]), LENGTH],
+  'action, a UTF-8-encoded surrogate, postRaw': ['postRaw', `${API}/AddAppComponents`, actionWithBytes([0xed, 0xa0, 0x80]), LENGTH],
+  'action, NUL bytes, postRaw': ['postRaw', `${API}/AddAppComponents`, actionWithBytes([0x00]), LENGTH],
+  'action, NUL bytes between values, postRaw': ['postRaw', `${API}/AddAppComponents`, Buffer.concat([Buffer.from(LIMITED_TEXT), Buffer.from([0x00])]), LENGTH],
+  'action, escaped NUL text, postRaw': ['postRaw', `${API}/AddAppComponents`, JSON.stringify({ ...LIMITED, Note: 'a\u0000b' }), LENGTH],
+  'action, 200,000-byte text, postRaw': ['postRaw', `${API}/AddAppComponents`, BIG_TEXT, LENGTH],
+  'action, 200,000-byte Buffer, postRaw': ['postRaw', `${API}/AddAppComponents`, Buffer.from(BIG_TEXT, 'utf8'), LENGTH],
+  'action, 200,000 bytes of another realm, post': ['post', `${API}/AddAppComponents`, otherRealm(Buffer.from(BIG_TEXT, 'utf8')), undefined],
+  'other address, 200,000-byte Buffer': ['postRaw', `${API}/accounts`, Buffer.from(BIG_TEXT, 'utf8'), LENGTH],
+  'other address, an overlong form': ['postRaw', `${API}/accounts`, actionWithBytes([0xc0, 0xaf]), LENGTH],
+  'other address, null, postRaw': ['postRaw', `${API}/accounts`, null, LENGTH],
   'address as a URL': ['postRaw', new URL(`${API}/AddAppComponents`), LIMITED_TEXT, undefined],
   'address that cannot be read': ['postRaw', `${API}/Add%ZZAppComponents`, LIMITED_TEXT, undefined],
 };
@@ -120,7 +138,7 @@ async function record([method, address, body, options]) {
 test('what the app component limit reads from a body, in every representation, and what it sends in its place, is what it did before the move', async () => {
   const got = {};
   for (const [name, args] of Object.entries(CASES)) got[name] = await record(args);
-  if (process.env.UGEN_GOLDEN_WRITE === '1') fs.writeFileSync(FIXTURE, `${JSON.stringify(got, null, 1)}\n`);
+  if (process.env.BODY_GOLDEN_WRITE === '1') fs.writeFileSync(FIXTURE, `${JSON.stringify(got, null, 1)}\n`);
   const expected = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
   for (const name of Object.keys(CASES)) assert.deepStrictEqual(got[name], expected[name], name);
   assert.deepStrictEqual(Object.keys(got), Object.keys(expected));
