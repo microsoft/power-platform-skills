@@ -8,7 +8,7 @@ const path = require('path');
 const { assertSafeOutputDir } = require('./safe-fs.js');
 const { redactFileData } = require('./output-redaction.js');
 const { createExclusiveFile } = require('./exclusive-file.js');
-const { FRAGMENTS_KIND, FRAGMENTS_FORMAT, createManagedFragments, fragmentsText, stubWebResource, stubPersona } = require('./managed/managed-fragments.js');
+const { FRAGMENTS_KIND, FRAGMENTS_FORMAT, createManagedFragments, fragmentsText, stubWebResource, stubPersona } = require('../../engine/managed/managed-fragments.js');
 
 // Taken when this module loads and found when called, as the module took and found them before it moved: the folder guard and the
 // output guard are the functions read at load (a later replacement of safe-fs.js's or output-redaction.js's export is not seen); the
