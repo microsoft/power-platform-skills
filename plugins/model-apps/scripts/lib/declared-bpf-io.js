@@ -151,7 +151,7 @@ async function restoreManagedBpfs({ sdk, spec, file, environment, appUniqueName,
     const own = personasWrittenFor(declaration, written);
     const add = [];
     if (missing.length || own.length) {
-      prover = prover || require('./persona-restore.js').createPersonaProver({ sdk, appUniqueName, solutionUniqueName });
+      prover = prover || require('../../engine/features/app/persona-restore.js').createPersonaProver({ sdk, appUniqueName, solutionUniqueName });
       // The flow is proved above, so its projection is readable; a throw here still only leaves the grants unproved.
       let backing = '';
       try { backing = settlement().projectBpf(art).uniqueName; } catch { /* flowGrantsMissing refuses an unknown table */ }
