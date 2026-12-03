@@ -82,9 +82,8 @@ Use supported flex, spacing, typography, color and state utilities for shared
 screens. CSS grid, floats, backdrop filters, sibling selectors and other
 web-only utilities require explicit web-qualified behavior and a functioning
 native alternative. Unknown classes can disappear on native: a browser preview
-alone is insufficient. Only a complete literal `className` is checked against
-the utility grammar. Concatenations, conditionals and interpolated templates
-are reported as unverified, even when they start with a known utility.
+alone is insufficient. Prefer literal classes and explicit literal variants;
+dynamic class construction needs additional resolved-value/device validation.
 
 Do not add NativeWind, another Tailwind runtime, the beta native registry or
 native modules just to author classes. Preserve the existing shared Metro
@@ -125,9 +124,7 @@ light/dark/custom themes, text scaling, keyboard/focus, navigation, sheets,
 toasts and startup. An export or running Metro server does not prove device
 compatibility or offline synchronization. Record any untested device workflows.
 
-The changed-file validator checks v3 syntax and common nonportable Tailwind
-classes. It also checks literal utilities against the installed grammar and
-Host baseline; unclaimed classes require explicit review of custom app tokens
-or media and their native rendering. These checks are not a complete custom
-configuration, contrast audit or device test; resolve warnings and validate
-dynamic values separately.
+The changed-file validator checks that Tamagui and Tailwind imports match the
+app's installed, aligned packages. TypeScript (`tsc --noEmit`) catches v3 prop
+and API mismatches; verify responsive layout, themes and native rendering before
+completion.
