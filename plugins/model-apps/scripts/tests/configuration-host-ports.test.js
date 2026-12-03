@@ -89,6 +89,17 @@ test('a host without the write transport alone is refused that member at apply, 
   assert.equal(h.org.requests.length, sent);
 });
 
+test('applying takes the write members and not the copy memory, which only planning and observing read', async () => {
+  const C = createConfigurationArtifacts(untouchable(['copyMemory'], without(['copyMemory'])));
+  for (const name of ['applyConfiguration', 'applyEnvironmentVariables', 'applyConnectionReferences', 'applyCustomApis', 'applyDuplicateRules', 'applySolutionVersion']) {
+    assert.deepEqual(await C[name]({ operations: [], unknown: [] }, {}), await require('../lib/configuration-artifacts.js')[name]({ operations: [], unknown: [] }, {}), name);
+  }
+  const { h } = await harnessOver(C);
+  const before = h.org.requests.length;
+  await assert.rejects(C.runConfigurationStep(V.spec(), { sdk: h.sdk, creates: h.creates }), (e) => (assert.deepEqual(refused(e), ['copyMemory']), true));
+  assert.equal(h.org.requests.length, before, 'nothing sent');
+});
+
 test('observing takes the copy memory and the inventory refusals, and no write member', async () => {
   const lib = require('../lib/configuration-artifacts.js');
   const C = createConfigurationArtifacts(untouchable(['createPlan', 'createState', 'writeTransport', 'bodyCreates', 'passthroughCreates'], without(['createPlan', 'createState', 'writeTransport', 'bodyCreates', 'passthroughCreates'])));
@@ -116,9 +127,9 @@ function bindingsHost() {
     CODES,
     acceptSaved: (...args) => acceptSaved(...args),
     createIntentCatalog: (...args) => createIntentCatalog(...args),
-    parseUrl: (text, base) => new URL(text, base),
+    parseUrl(produce, base) { return arguments.length < 2 ? new URL(produce()) : new URL(produce(), base); },
     bytesText: (raw) => (Buffer.isBuffer(raw) ? raw.toString('utf8') : undefined),
-    cloneStructured: (value) => structuredClone(value),
+    cloneStructured: (produce) => structuredClone(produce()),
   };
 }
 
@@ -135,9 +146,39 @@ test('the create bindings take their held members when made, the URL parser at t
   assert.deepEqual(asked, [], 'nothing read');
   const classifier = missing(() => B.createClassifier([]));
   assert.deepEqual(classifier, ['parseUrl', 'bytesText']);
-  const input = untouchable(['kind', 'key']);
+  const input = untouchable(['kind', 'key', 'plan', 'rows', 'solution']);
+  for (const name of ['observe', 'editShapeOf', 'readConfigurationConflicts', 'readMembers']) {
+    await assert.rejects(B[name](dataverse, input), (e) => (assert.deepEqual(refused(e), ['parseUrl']), true), name);
+  }
+  assert.deepEqual(asked, [], 'nothing read');
   assert.deepEqual(missing(() => B.planOf(V.spec(), { kind: 'notAKind' })), ['cloneStructured']);
+  const options = untouchable(['kind', 'key', 'bindings', 'solution', 'intentFor', 'boundIdOf', 'componentTypes', 'boundSlots', 'keptChildren', 'bases', 'baseGeneration', 'childIdOf', 'asIs']);
+  assert.deepEqual(missing(() => B.planOf(V.spec(), options)), ['cloneStructured'], 'before its options are read');
+  assert.deepEqual(missing(() => B.planOf(V.spec(), null)), ['cloneStructured'], 'before its options are destructured');
+  assert.equal(B.planOf.length, 1);
   assert.deepEqual(missing(() => B.artifactFor(input)), ['cloneStructured']);
+});
+
+test('the create bindings hand the URL parser the arguments the module always passed: a page link alone, a query with its fixed base', async () => {
+  const counts = [];
+  const host = bindingsHost();
+  const parse = host.parseUrl;
+  host.parseUrl = function (...args) { counts.push(args.length); return parse(...args); };
+  const B = createConfigurationCreateBindings(host);
+  const link = 'https://contoso.crm.dynamics.com/api/data/v9.2/customapis?$skiptoken=2';
+  const pages = { first: { status: 200, body: { value: [1], '@odata.nextLink': link } }, [link]: { status: 200, body: { value: [2] } } };
+  const dataverse = { get: async () => pages.first, getAbsolute: async (u) => pages[u] };
+  assert.deepEqual(await B.readAllPages(dataverse, '/customapis'), { complete: true, rows: [1, 2] });
+  assert.deepEqual(counts, [1]);
+  counts.length = 0;
+  const A = require('../lib/configuration-artifacts.js');
+  const s = V.spec();
+  const rule = s.duplicateDetectionRules[0];
+  const p = B.planOf(s, { kind: 'duplicateRule', key: rule.key, bindings: A.readDeploymentBindings({}, s), solution: s.solution.uniqueName, componentTypes: { duplicaterule: 4414, duplicaterulecondition: 4416 } });
+  const id = p.rows.find((r) => r.kind === 'duplicateRule').id;
+  const got = B.createClassifier([{ token: 'r', planned: p }])({ method: 'POST', url: `https://contoso.crm.dynamics.com/api/data/v9.2/duplicaterules(${id})/Microsoft.Dynamics.CRM.PublishDuplicateRule`, headers: {}, body: '{}' });
+  assert.equal(got && got.kind, 'rule-state');
+  assert.deepEqual(counts, [2]);
 });
 
 test('the create plan takes its members when made', () => {

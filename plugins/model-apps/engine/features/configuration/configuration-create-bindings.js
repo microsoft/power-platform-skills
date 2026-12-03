@@ -36,12 +36,16 @@
 //   sentProjection       the managed create transport's projection of a sent body
 //   CODES, acceptSaved   the managed create context's codes and its acceptance of a saved row
 //   createIntentCatalog  the create port's intent catalog
-//   parseUrl(text, base?)  the WHATWG URL of `text` (against `base` when given): a next-page link's protocol and a request's
-//                        query options are read off it. Taken by a page read and by a classifier when made, before they read or
-//                        classify anything
+//   parseUrl(produce, base?)  the WHATWG URL of the text `produce()` returns: a next-page link's protocol and a request's query
+//                        options are read off it. The rules hand a page link alone (one argument) and a request against its
+//                        fixed base (two), and the host passes on exactly those, so a parser that tells an omitted base from
+//                        an undefined one sees the call it always saw; the text is produced inside the call, after the host
+//                        has its parser in hand. Taken by a page read, by the reads that page (observe, editShapeOf,
+//                        readConfigurationConflicts, readMembers) and by a classifier when made, before they read or classify anything
 //   bytesText(raw)       the UTF-8 text of a host byte body (on Node: a Buffer), else undefined. Taken as parseUrl is
-//   cloneStructured(value)  a structured clone of plain data (the HTML structured clone: a value reached twice stays one,
-//                        an undefined member is kept). Taken by planOf before it checks its input and by artifactFor before it reads one
+//   cloneStructured(produce)  a structured clone of the plain data `produce()` returns (the HTML structured clone: a value
+//                        reached twice stays one, an undefined member is kept), produced inside the call, after the host has
+//                        its clone in hand. Taken by planOf before it reads its options and by artifactFor before it reads one
 // A host that hands one wrongly is refused, typed PORT_MISSING, with nothing done.
 const { canonicalJson, normalizeGuid } = require('../../contract/declared-reconcile.js');
 const { odataLit } = require('../../contract/odata.js');
@@ -56,9 +60,11 @@ const ON_USE = Object.freeze({ parseUrl: null, bytesText: null, cloneStructured:
 function createConfigurationCreateBindings(host) {
 const { artifacts: A, apiPath, headerValue, sentProjection, CODES, acceptSaved, createIntentCatalog } = takePorts('createConfigurationCreateBindings', host, HOST);
 const take = portsOnUse('createConfigurationCreateBindings', host, ON_USE);
-const parseUrl = (text, base) => take('parseUrl').parseUrl(text, base);
+// The two parses the rules make, each with its own argument count: a page link alone, a request's query against the base.
+const linkUrl = (produce) => take('parseUrl').parseUrl(produce);
+const requestUrl = (produce, base) => take('parseUrl').parseUrl(produce, base);
 const bytesText = (raw) => take('bytesText').bytesText(raw);
-const cloneStructured = (value) => take('cloneStructured').cloneStructured(value);
+const cloneOf = (produce) => take('cloneStructured').cloneStructured(produce);
 
 // The binding store's not-found code for a bound row that is gone, and the delete refusal of this driver's scope.
 const NOT_FOUND_CODE = 'configuration-row-not-found';
@@ -596,8 +602,9 @@ function pinApiLabels(artifact, rootMode, slotModes, bases) {
  * (`expected`), for a child its slot, and for a PATCHed row its held row version (`ifMatch`). No private input is in
  * either.
  */
-function planOf(spec, { kind, key, bindings, solution, intentFor = defaultIntentFor, boundIdOf, componentTypes, boundSlots = [], keptChildren, bases, baseGeneration, childIdOf, asIs = false } = {}) {
+function planOf(spec, options = {}) {
   take('cloneStructured');
+  const { kind, key, bindings, solution, intentFor = defaultIntentFor, boundIdOf, componentTypes, boundSlots = [], keptChildren, bases, baseGeneration, childIdOf, asIs = false } = options;
   if (!ROOT_KINDS.has(kind)) throw new TypeError(`planOf: ${kind} is not a configuration root kind`);
   if (asIs && typeof boundIdOf !== 'function') throw new TypeError('planOf: an as-is plan is a plan of a bound row');
   if (asIs && kind === 'duplicateRule') throw new TypeError('planOf: a duplicate rule is never adopted, so never planned as-is');
@@ -652,7 +659,7 @@ function planOf(spec, { kind, key, bindings, solution, intentFor = defaultIntent
       sensitiveInput: childKind === 'environmentVariableValue',
     };
     // A condition's namesake is any condition of the rule its declaration describes (configuration-artifacts.js describes).
-    if (childKind === 'duplicateRuleCondition') row.declared = cloneStructured((entry.conditions || []).find((c) => c.key === slot));
+    if (childKind === 'duplicateRuleCondition') row.declared = cloneOf(() => (entry.conditions || []).find((c) => c.key === slot));
     if (childKind === 'environmentVariableValue') secrets.set(rowKey(childKind, row.key), artifact.currentValue.value);
     rows.push(row);
   }
@@ -757,7 +764,7 @@ function privateOf(planned) {
 /** The SDK artifact of a planned object (sdk.createArtifact input): a fresh copy, private inputs included. */
 function artifactFor(planned) {
   take('cloneStructured');
-  return cloneStructured(privateOf(planned).artifact);
+  return cloneOf(() => privateOf(planned).artifact);
 }
 
 /** The run's `acceptResult` for the SDK's pushArtifact of `planned` (managed-create-context.js acceptSaved). */
@@ -905,7 +912,7 @@ async function readAllPages(dataverse, path) {
       return { complete: true, rows };
     }
     let absolute = false;
-    try { absolute = typeof next === 'string' && /^https:$/i.test(parseUrl(next).protocol); } catch { absolute = false; }
+    try { absolute = typeof next === 'string' && /^https:$/i.test(linkUrl(() => next).protocol); } catch { absolute = false; }
     if (!absolute || links.has(next) || typeof dataverse.getAbsolute !== 'function') return { complete: false, reason: 'the read continues on a page this build cannot follow' };
     links.add(next);
     page = await answer(() => dataverse.getAbsolute(next));
@@ -1001,6 +1008,7 @@ async function readRowConflicts(dataverse, row) {
  * maker holds: an approval adopts the row AT the derived id, never a row elsewhere.
  */
 async function readConfigurationConflicts(dataverse, planned) {
+  take('parseUrl');
   privateOf(planned);
   const rows = [];
   for (const row of planned.rows) {
@@ -1024,6 +1032,7 @@ async function readConfigurationConflicts(dataverse, planned) {
  * See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/solutioncomponent
  */
 async function readMembers(dataverse, planned) {
+  take('parseUrl');
   const want = planned.plan.members;
   if (!want.length) return [];
   const unknown = () => want.map((m) => ({ id: m.id, state: 'unknown' }));
@@ -1111,6 +1120,7 @@ async function readChildGraph(dataverse, planned, exact) {
  * published — so its absence is judged as the missing row it is; an unreadable or publishing rule leaves the state unknown.
  */
 async function observe(dataverse, planned) {
+  take('parseUrl');
   const { secrets } = privateOf(planned);
   const rows = [];
   const exact = new Map();
@@ -1155,6 +1165,7 @@ async function observe(dataverse, planned) {
  * A child under the root the plan does not hold is a removal (`removals`); a bound row read absent is `missing`.
  */
 async function editShapeOf(dataverse, planned) {
+  take('parseUrl');
   const out = { state: 'complete', rootChanged: false, creates: [], labelEdits: [], fixedEdits: [], removals: [], missing: [], ruleStateChanged: false };
   const exact = new Map();
   let rootPresent = false;
@@ -1232,7 +1243,7 @@ function parseBody(body) {
 // A repeated option is two answers to one question: null.
 function queryOf(url) {
   let params;
-  try { params = parseUrl(String(url), 'https://contoso.crm.dynamics.com').searchParams; } catch { return null; }
+  try { params = requestUrl(() => String(url), 'https://contoso.crm.dynamics.com').searchParams; } catch { return null; }
   const out = {};
   for (const [key, value] of params) {
     if (has(out, key)) return null;

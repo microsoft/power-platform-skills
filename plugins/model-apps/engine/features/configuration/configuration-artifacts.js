@@ -67,7 +67,9 @@ const ON_USE = Object.freeze({
   createPlan: null, createState: null, writeTransport: null, bodyCreates: null, passthroughCreates: null, copyMemory: null, inventoryRefusals: null,
 });
 const PLAN_PORTS = ['copyMemory', 'passthroughCreates'];
-const APPLY_PORTS = ['createPlan', 'createState', 'writeTransport', 'bodyCreates', 'passthroughCreates', 'copyMemory', 'inventoryRefusals'];
+// A step plans and applies, so it takes what both read; an apply alone never reads the copy memory.
+const STEP_PORTS = ['createPlan', 'createState', 'writeTransport', 'bodyCreates', 'passthroughCreates', 'copyMemory', 'inventoryRefusals'];
+const APPLY_PORTS = STEP_PORTS.filter((name) => name !== 'copyMemory');
 const OBSERVE_PORTS = ['copyMemory', 'inventoryRefusals'];
 
 function createConfigurationArtifacts(host) {
@@ -2408,7 +2410,7 @@ function configurationHaltMessage(items, extraHint) {
 // only (never an SDK message, which can quote a URL or a value). `retry` is always 'never': an unknown outcome is
 // inspected, never replayed by a whole-build retry. `blocking` is configurationReadiness of what the step read.
 async function runConfigurationStep(spec, ctx, phase) {
-  take(...APPLY_PORTS);
+  take(...STEP_PORTS);
   const plan = phase === 'solution' ? await planSolutionVersion(spec, ctx) : await planConfiguration(spec, ctx);
   const outcome = await applyConfiguration(plan, ctx);
   const problems = [...outcome.refused.map(haltItem), ...outcome.unknown.map(haltItem), ...outcome.pendingPublish.map((p) => markSavedUnpublished(haltItem(p)))];

@@ -8,9 +8,10 @@
 //   sentProjection       managed-create-transport.js's
 //   CODES, acceptSaved   managed-create-context.js's
 //   createIntentCatalog  creates-port.js's
-//   parseUrl             new URL(text, base), the URL of this realm read at each call, as the module read it
+//   parseUrl             new URL(produce()) for a page link and new URL(produce(), base) for a request, the URL of this realm
+//                        read at each call before its text is produced, with the arguments the module passed it
 //   bytesText            a Buffer's UTF-8 text, undefined for anything else (a string is read as text by the rules)
-//   cloneStructured      structuredClone(value), the global read at each call, as the module read it
+//   cloneStructured      structuredClone(produce()), the global read at each call before its argument is produced, as the module read it
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
 const { apiPath, headerValue } = require('./workflow-effect-context.js');
 const { sentProjection } = require('./managed-create-transport.js');
@@ -33,9 +34,11 @@ const {
   CODES,
   acceptSaved: (...args) => acceptSaved(...args),
   createIntentCatalog: (...args) => createIntentCatalog(...args),
-  parseUrl: (text, base) => new URL(text, base),
+  // A function, not an arrow: it tells a page link's one argument from a request's two (`arguments.length`), so the URL
+  // constructor is never handed an explicitly undefined base it was not handed before.
+  parseUrl: function parseUrl(produce, base) { return arguments.length < 2 ? new URL(produce()) : new URL(produce(), base); },
   bytesText: (raw) => (Buffer.isBuffer(raw) ? raw.toString('utf8') : undefined),
-  cloneStructured: (value) => structuredClone(value),
+  cloneStructured: (produce) => structuredClone(produce()),
 });
 
 module.exports = {
