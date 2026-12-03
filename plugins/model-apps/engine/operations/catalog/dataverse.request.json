@@ -8,12 +8,10 @@
     "dataverse.request": "on"
   },
   "hosting": {
-    "dataverse.request": "off"
+    "dataverse.request": "on"
   },
   "reasons": {
     "local": {},
-    "hosting": {
-      "dataverse.request": "a general Web API request tool: on once an independent probe of its target, method and redaction guards passes"
-    }
+    "hosting": {}
   }
 }
