@@ -53,7 +53,7 @@ const INPUTS = {
   'spec.writeDoc': [{ specFile: 'spec.json', envUrl: ENV }],
   'promotion.plan': [{ package: 'pkg.zip', app: 'contoso_Tickets' }],
   'solution.addPage': [{ solutionUniqueName: 'ContosoCore', pageIds: [PAGE], connectionRefs: [] }],
-  'dataverse.request': [{ env: ENV, method: 'GET', path: '/api/data/v9.2/accounts' }],
+  'dataverse.request': [{ env: ENV, method: 'GET', path: 'accounts' }],
   'solution.settings': [{ command: 'template', solution: 'ContosoCore' }],
 };
 
@@ -84,6 +84,21 @@ function memoryHost(profile) {
   return { members, trail };
 }
 const without = (members, name) => ({ ...members, [name]: undefined });
+// What a host hands with a run beyond the request: options whose every member is a getter that records its read. A refusal of a
+// missing capability is decided before any of them is read, so none may run.
+function effectfulOptions(touched) {
+  const options = {};
+  for (const name of ['enabledKinds', 'onWarning', 'invocation', 'unknownOption']) {
+    Object.defineProperty(options, name, { enumerable: true, get() { touched.push(`options.${name}`); return undefined; } });
+  }
+  return options;
+}
+// The input with one more member, a getter: admission copies the input as data and refuses an accessor without calling it.
+function withInputGetter(input, touched) {
+  const copy = { ...input };
+  Object.defineProperty(copy, 'extra', { enumerable: true, get() { touched.push('input.extra'); return 1; } });
+  return copy;
+}
 const refusalOf = (member) => (member === 'url' || member === 'pluginVersion'
   ? { code: CODES.SERVICE_UNAVAILABLE, key: 'service', name: member === 'url' ? 'url' : 'facts' }
   : { code: CODES.CAPABILITY_UNAVAILABLE, key: 'capability', name: member });
@@ -121,11 +136,18 @@ test('with every member an operation declares, it is dispatched on the memory ho
     for (const member of needs(op, input)) {
       const { members, trail } = memoryHost(profile);
       const engine = createEngine(without(members, member));
-      const answer = await engine.run({ op: op.id, input });
+      const touched = [];
       const { code, key, name } = refusalOf(member);
-      assert.equal(answer.ok, false, `${where} without ${member}`);
-      assert.equal(answer.error.code, code, `${where} without ${member}: ${JSON.stringify(answer.error)}`);
-      assert.deepEqual(answer.error.details, { operation: op.id, [key]: name }, `${where} without ${member}`);
+      for (const options of [undefined, effectfulOptions(touched)]) {
+        const answer = await engine.run({ op: op.id, input }, options);
+        assert.equal(answer.ok, false, `${where} without ${member}`);
+        assert.equal(answer.error.code, code, `${where} without ${member}: ${JSON.stringify(answer.error)}`);
+        assert.deepEqual(answer.error.details, { operation: op.id, [key]: name }, `${where} without ${member}`);
+      }
+      // An input getter is admission's to refuse (the input is copied as data), and it is refused without being called.
+      const refused = await engine.run({ op: op.id, input: withInputGetter(input, touched) }, effectfulOptions(touched));
+      assert.equal(refused.error.code, CODES.INVALID_INPUT, `${where} without ${member}, an input getter: ${JSON.stringify(refused.error)}`);
+      assert.deepEqual(touched, [], `${where} without ${member}: no option or input getter of the host's runs before the refusal`);
       assert.deepEqual(trail, [], `${where} without ${member}: nothing is read`);
     }
   }
@@ -164,6 +186,62 @@ test('composition refuses, synchronously: an unknown profile, and a member of th
   assert.throws(() => createEngine({ profile: 'hosting', url: {} }), /services\.url/);
   assert.throws(() => createEngine({ profile: 'hosting', pluginVersion: '3oops' }), /pluginVersion/);
   assert.throws(() => createEngine({ profile: 'hosting', diagnostics: 'full' }), /local-host choice/);
+});
+
+// The members are taken through the one port check (support/required-ports.js takePorts): what it refuses, composition refuses — a
+// revoked Proxy (object or function), a list, a primitive — and one refusal names every bad member, in the order they are read.
+test('the members are taken through takePorts: every bad member is named in one PORT_MISSING at composition', () => {
+  const revokedObject = Proxy.revocable({}, {});
+  revokedObject.revoke();
+  const revokedFunction = Proxy.revocable(() => {}, {});
+  revokedFunction.revoke();
+  const bad = { files: [], environment: revokedObject.proxy, external: revokedFunction.proxy, journal: 7, redact: 'scrub' };
+  assert.throws(() => createEngine({ profile: 'hosting', ...bad }), (e) => e instanceof TypeError && e.code === 'PORT_MISSING'
+    && e.ports.join() === ['legacy', ...CAPABILITIES, 'tokens', 'redact'].filter((name) => name in bad).join());
+  // An object or a function is held as it was handed: a live one composes, and is a capability.
+  const engine = createEngine({ profile: 'hosting', environment: new Proxy({}, {}), files: Object.assign(() => {}, { read() {} }), redact: (text) => text });
+  assert.deepEqual(engine.describe().capabilities, CAPABILITIES.filter((name) => name === 'environment' || name === 'files'));
+});
+
+// "Absent is undefined or null" holds for every member: null composes exactly as the member left out, and a hosted engine's
+// diagnostics stay safe.
+test('null is absent for diagnostics, sdk and inputs, as for every other member', async () => {
+  for (const profile of ['local', 'hosting']) {
+    const throwing = new Proxy({}, { get: (_, key) => (typeof key === 'string' && key !== 'then' ? () => { throw new Error('the host\'s own words'); } : undefined) });
+    const failing = { environment: throwing, url: SERVICES.url };
+    const omitted = createEngine({ profile, ...failing });
+    const omittedAnswer = await omitted.run({ op: 'table.list', input: {} });
+    assert.equal(omittedAnswer.error.code, CODES.OPERATION_FAILED);
+    for (const name of ['diagnostics', 'sdk', 'inputs']) {
+      const engine = createEngine({ profile, ...failing, [name]: null });
+      assert.deepEqual(engine.describe(), omitted.describe(), `${profile}, ${name}: null`);
+      assert.deepEqual(await engine.run({ op: 'table.list', input: {} }), omittedAnswer, `${profile}, ${name}: null`);
+    }
+  }
+});
+
+// The overload is chosen by how many arguments were given: any call with a second argument is the earlier pair, which reads its
+// profile from the second argument first, so `undefined` there refuses before the first argument is looked at.
+test('a call with a second argument is the two-argument form, even when that argument is undefined', () => {
+  const reads = [];
+  const watched = new Proxy({ profile: 'local' }, { get(target, key) { reads.push(key); return target[key]; } });
+  assert.throws(() => createEngine(watched, undefined), (e) => e instanceof TypeError && /unknown profile undefined/.test(e.message));
+  assert.deepEqual(reads, [], 'the pair form reads no port before its profile');
+  assert.throws(() => createEngine({ profile: 'local' }, undefined), /unknown profile undefined/);
+  assert.equal(createEngine({ profile: 'local' }).describe().profile.name, 'local');
+});
+
+// describe() says what run() does: under the local profile too, the delegates are a member like any other, so a host that does not
+// hand them is not offered the operation that needs them, and is refused it by name.
+test('the local profile without legacy does not offer app.plan, and refuses it by name before any option is read', async () => {
+  const engine = createEngine({ profile: 'local', files: {}, environment: {}, url: SERVICES.url, pluginVersion: '1.0.0' });
+  assert.ok(!engine.describe().operations.some((o) => o.id === 'app.plan'));
+  assert.ok(createEngine({ profile: 'local', legacy: {}, files: {}, environment: {}, url: SERVICES.url, pluginVersion: '1.0.0' }).describe().operations.some((o) => o.id === 'app.plan'));
+  const touched = [];
+  const answer = await engine.run({ op: 'app.plan', input: INPUTS['app.plan'][0] }, effectfulOptions(touched));
+  assert.equal(answer.error.code, CODES.CAPABILITY_UNAVAILABLE);
+  assert.deepEqual(answer.error.details, { operation: 'app.plan', capability: 'legacy' });
+  assert.deepEqual(touched, []);
 });
 
 test('the two-argument form composes the same engine as the one object', async () => {

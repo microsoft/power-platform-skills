@@ -45,9 +45,10 @@
 //      schema and cross-field rules (app.plan's closed options, spec.render's options that do not apply to the chosen view) — pure
 //      checks of the snapshot, so a misshapen request is INVALID_INPUT whatever the cell;
 //   4. the profile's operation cell, then the cells of the variants this input takes — before any hook is read or the spec looked at;
-//   5. the per-call `enabledKinds` hook, read once and snapshotted — not for an author (AUTHORING_ONLY), which no kind constrains;
-//   6. the policy (policy.js gate()): the rules, each used feature's cell and rollout flag, then the capabilities the host declared;
-//      then the engine services the input needs (SERVICE_UNAVAILABLE);
+//   5. the capabilities and engine services the input needs (CAPABILITY_UNAVAILABLE, SERVICE_UNAVAILABLE), before anything the host
+//      handed with the run is read — an option getter is host code. A profile refusal the snapshot alone decides still wins, as before;
+//   6. the per-call `enabledKinds` hook, read once and snapshotted — not for an author (AUTHORING_ONLY), which no kind constrains;
+//      then the policy (policy.js gate()): the rules, each used feature's cell and rollout flag;
 //   7. the bindings the operation needs, each read once and checked (CAPABILITY_UNAVAILABLE; a read that throws is the operation's
 //      own failure); then, the request admitted in full, the `onWarning` hook, read once; the run's redaction scope and, for a run that does credential work, its tokens; for a native operation, the views over the host's
 //      invocation ports it was admitted on (native-views.js), its tokens among them; then the operation, handed a
@@ -64,14 +65,13 @@
 
 const { CODES, engineError } = require('./errors.js');
 const { inputIssues } = require('./input-shape.js');
-const { assertProfileComplete, gate, capabilityUnavailable, LEGACY, alwaysNeeded, declare, policyOnlyListing, notCallable } = require('./policy.js');
+const { assertProfileComplete, gate, capabilityRefusal, capabilityUnavailable, LEGACY, BY_PRESENCE, alwaysNeeded, declare, policyOnlyListing, notCallable } = require('./policy.js');
 const { OPERATIONS, findOperation, loadImplementation } = require('./operations/registry.js');
 const { SPEC_FEATURES } = require('./contract/spec-features.js');
 const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, decideOperation, decideVariants } = require('./contract/request-policy.js');
 const { createTokenCache, tokensForCall, IDENTITY_CHANGED_MESSAGE } = require('./tokens.js');
 const { createRedactionScope } = require('./redaction.js');
-const { snapshot, copyWithoutSnapshot, readOwnedInputs, takeOwned, runFacts, handOver } = require('./snapshot.js');
-const { isObjectPrototype } = require('./support/clone.js');
+const { snapshot, copyWithoutSnapshot, readOwnedInputs, takeOwned, runFacts, handOver, requestShell } = require('./snapshot.js');
 const { createSafeProjector, fallbackWithPublication, ownData, DROPPED_WARNINGS, WITHHELD_WARNINGS } = require('./safe-envelope.js');
 const { SERVICES, readServices, serviceRefusal, describeServices, assertServiceDeclarations } = require('./services.js');
 const { pinPorts, usesTokens, operationContext, assertContextDeclarations } = require('./bindings.js');
@@ -181,7 +181,7 @@ function readOptions(options, profile) {
   if (!Array.isArray(named) || !named.every((name) => typeof name === 'string' && (CAPABILITIES.includes(name) || name === LEGACY))) {
     throw new TypeError(`createEngine: capabilities must be a list of capability names (known: ${CAPABILITIES.join(', ')})`);
   }
-  return { diagnostics, sdk: sdk || null, ownedInputs, ...declare(profile, named, CAPABILITIES), services: readServices(options.services) };
+  return { diagnostics, sdk: sdk || null, ownedInputs, ...declare(profile, named, CAPABILITIES, options[BY_PRESENCE] === true), services: readServices(options.services) };
 }
 
 // What a run is told about its warnings and failures once it settles, under each diagnostics level.
@@ -271,27 +271,6 @@ function createEngineWithProfile(ports, profile, options) {
   }
   const invalid = (op, message, problems, findings) => engineError(CODES.INVALID_INPUT, message, { details: { problems }, safe: { findings } });
 
-  // The request around the input: a plain object (in any realm) whose own properties are all data properties; its `input` value, or
-  // the refusal code and where. Only the request's own keys are looked at here — the input's values are the snapshot's to copy.
-  // It is classified from what reading it cannot run: not a list, a prototype that is null or some realm's Object.prototype (by
-  // identity, support/clone.js isObjectPrototype), and own properties read as descriptors. Object.prototype.toString is not used: it
-  // reads Symbol.toStringTag, own or inherited, through any getter there, so a request could run code before it was refused.
-  function requestShell(request) {
-    try {
-      const proto = Object.getPrototypeOf(request);
-      if (Array.isArray(request) || (proto !== null && !isObjectPrototype(proto))) return { refusal: 'not-plain-data', path: [] };
-      for (const key of Reflect.ownKeys(request)) {
-        const descriptor = Object.getOwnPropertyDescriptor(request, key);
-        if (!('value' in descriptor)) return { refusal: 'not-plain-data', path: typeof key === 'string' ? [key] : [] };
-      }
-      const descriptor = Object.getOwnPropertyDescriptor(request, 'input');
-      return { input: descriptor ? descriptor.value : undefined };
-    } catch {
-      // A Proxy's trap that throws: the request is not plain data.
-      return { refusal: 'not-plain-data', path: [] };
-    }
-  }
-
   // Steps 1–6 of the run order: the refusal, or what the run needs (the hooks object, whose listener step 7 reads).
   function admit(request, hooks) {
     // The operation's name first: the request's own data property `op` (read without running a getter or a trap), resolved against
@@ -341,6 +320,10 @@ function createEngineWithProfile(ports, profile, options) {
     const variants = (op.variants || []).filter((v) => v.applies(input)).map((v) => v.id);
     const variant = decideVariants(profile, op.id, variants);
     if (variant) return { refusal: refuse(op, engineError(variant.code, variant.message, { details: variant.details })) };
+    // A capability or engine service the input needs and the host did not give is refused now, before any hook — host code — is read:
+    // the policy is decided first without the hooks (an absent `enabledKinds` constrains nothing), so its own refusal still wins.
+    const lacking = capabilityRefusal(op, input, declared) || serviceRefusal(op, input, services.available);
+    if (lacking) return { refusal: refuse(op, gate({ op, input, profile, rollout, capabilities: declared, variants }).error || lacking) };
     // The hooks are the host's, each read once. `enabledKinds` constrains what a build may create, so neither an author (which
     // builds nothing) nor a NO_SPEC request (whose policy reads no spec) reads it; it is snapshotted like the input, so the policy reads what was admitted.
     const given = hooks !== null && typeof hooks === 'object' ? hooks : {};

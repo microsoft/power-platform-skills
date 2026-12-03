@@ -11,7 +11,7 @@
 // the realm as on Node, under the hosting profile and the local one with every capability named; the three operations that need
 // no port (spec.validate, spec.lint, spec.render) run there to the same envelopes as on Node; the engine composed from ONE capability
 // object in the realm runs a read (table.list) and a write (solution.addPage) over in-realm memory capabilities to the same requests
-// and envelopes as on Node, and a mutant of it that reads a missing global fails that comparison; and the realm recorded no reach outside the worker's globals —
+// and envelopes as on Node, and a mutant of it per global the worker lacks, each reading that one, fails that comparison; and the realm recorded no reach outside the worker's globals —
 // a failure lists each reach as `<kind> <global> at <engine file>:<line>`. The negative control reads two missing globals
 // in a realm of its own and shows they are reported by name and module.
 
@@ -173,17 +173,23 @@ test('one capability object composes the engine in the worker\'s globals: a read
   for (const name of hosted.globalsRead()) assert.ok(WORKER_GLOBALS.includes(name), name);
 });
 
-test('negative control: the same composition over an engine that reaches for a global the worker lacks fails the comparison, naming it', async () => {
+// One mutant per global the worker lacks: each reaches for that one name from table.list's run, so a shim the realm let through for
+// any of them would make its mutant answer as Node does, and fail here by that name.
+const MISSING_GLOBALS = ['setInterval', 'queueMicrotask', 'fetch', 'AbortController', 'structuredClone', 'performance', 'DOMParser', 'TextEncoder'];
+test('negative control: the same composition over an engine that reaches for any global the worker lacks fails the comparison, naming it', async () => {
   const RUN = 'return listTables(input, (term, options) => ports.environment.findTables(term, options));';
-  const mutant = createHostedRealm({
-    mutate: (code) => {
-      assert.equal(code.split(RUN).length, 2, 'the mutant edits table.list\'s run, once');
-      return code.replace(RUN, `queueMicrotask(() => {}); ${RUN}`);
-    },
-  });
-  const realm = await inWorker(mutant);
   const onNodeRun = await runOneObject(composeOneObject(node, createMemoryEnvironment));
-  assert.notDeepEqual(realm.answers, onNodeRun.answers, 'the mutant does not answer as the engine does on Node');
-  assert.equal(realm.answers[0].ok, false);
-  assert.ok(mutant.trespass().some((line) => line.includes(' queueMicrotask at engine/operations/table-list.js:')), mutant.trespass().join(' | '));
+  for (const name of MISSING_GLOBALS) {
+    assert.ok(!WORKER_GLOBALS.includes(name), `${name} is not one of the worker's globals`);
+    const mutant = createHostedRealm({
+      mutate: (code) => {
+        assert.equal(code.split(RUN).length, 2, 'the mutant edits table.list\'s run, once');
+        return code.replace(RUN, `void ${name}; ${RUN}`);
+      },
+    });
+    const realm = await inWorker(mutant);
+    assert.notDeepEqual(realm.answers, onNodeRun.answers, `${name}: the mutant does not answer as the engine does on Node`);
+    assert.equal(realm.answers[0].ok, false, name);
+    assert.ok(mutant.trespass().some((line) => line.includes(` ${name} at engine/operations/table-list.js:`)), `${name}: ${mutant.trespass().join(' | ')}`);
+  }
 });

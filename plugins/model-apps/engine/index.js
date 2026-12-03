@@ -16,14 +16,23 @@
 //                      the scripts-side delegates and the capabilities (CAPABILITIES): an object or a function each;
 //   tokens, redact     the token source and the token scrubber of credentialed runs;
 //   inputs             the local host's LocalInputs (engine/support/local-inputs.js).
+// The port members (legacy … redact) are taken through support/required-ports.js takePorts, each held whole: a member that is not a
+// callable function or an object other than a list (a revoked Proxy, an array, a primitive) is one PORT_MISSING TypeError, thrown
+// here, naming every such member.
 // An operation is offered, and runs, only when the members it declares are present: a run that needs an absent one is refused by
-// name — CAPABILITY_UNAVAILABLE with details.capability, SERVICE_UNAVAILABLE with details.service — before any effect. What is taken is
+// name — CAPABILITY_UNAVAILABLE with details.capability, SERVICE_UNAVAILABLE with details.service — before any effect, and before
+// anything handed with the run (an option or input getter beyond the request's own snapshot) is read. What is taken is
 // held by the engine, so no run reads the host's object again. A port's methods are pinned inside each run (bindings.js), only those
 // the running operation calls: composing reads, and loads, nothing that an operation which never runs would need.
+// The delegates are a member like any other here, under `local` too: without `legacy`, app.plan is neither offered nor run.
+// A raw Dataverse request (`dataverse.request`) is on when the host hands `environment` — its `origin()` and its
+// `request(request, { tokens })` — and the `url` service; there is no separate `http` or `dataverse` member. Under `hosting` it
+// keeps that profile's limits: a path under the bound environment's API root, no caller headers, a DELETE only when confirmed.
 //
 // The two-argument form `createEngine(ports, { profile, capabilities, rollout, diagnostics, sdk, services, ownedInputs })` is the
 // earlier call, adapted here, at the boundary, to the same composition: `capabilities` names the ports the host supplies (inert
-// metadata, so the engine never looks a capability up on them), and its ports are read inside each run, as its pins require.
+// metadata, so the engine never looks a capability up on them), and its ports are read inside each run, as its pins require. Which
+// form a call is depends on how many arguments it was given: any second argument, `undefined` too, makes it the earlier pair.
 //
 // The ENGINE SERVICES (services.js; `services` in the two-argument form) are given once and shared by every run: `url`, a URL port
 // ({ parse(text) } answering WHATWG facts, engine/ports/url.js), and `facts: { pluginVersion }`, the running plugin's version.
@@ -44,7 +53,7 @@
 // own. The engine itself is built in create-with-profile.js, which documents the rules engine code keeps and the run order.
 
 const { createEngineWithProfile, CAPABILITIES } = require('./create-with-profile.js');
-const { LEGACY } = require('./policy.js');
+const { LEGACY, BY_PRESENCE } = require('./policy.js');
 const { CODES } = require('./errors.js');
 const PROFILES = require('./profiles/index.js');
 
@@ -61,31 +70,33 @@ function profileNamed(requested) {
 }
 
 // The one object, taken: every member read once, here, by name. The holder the runs read their ports from is the engine's own frozen
-// object, and the capability names are the members present — one source, so the names and the ports cannot disagree.
+// object, and the capability names are the members present — one source, so the names and the ports cannot disagree. The port
+// members go through the one port check (support/required-ports.js takePorts, each HELD whole): a revoked Proxy, a list or a
+// primitive is a PORT_MISSING naming every such member, here, rather than a failure inside a run. The check is loaded only for a
+// host that hands a port, so an engine composed for the views alone loads no more than it did.
 function takeCapabilities(host) {
   const member = (name) => (host !== null && typeof host === 'object' ? host[name] : undefined);
+  const present = (name) => { const value = member(name); return absent(value) ? undefined : value; };
   const profile = profileNamed(member('profile'));
-  const diagnostics = member('diagnostics');
+  const diagnostics = present('diagnostics');
   const rollout = member('rollout');
-  const sdk = member('sdk');
+  const sdk = present('sdk');
   const url = member('url');
   const pluginVersion = member('pluginVersion');
-  const held = {};
-  const capabilities = [];
+  const given = {};
   for (const name of PORT_MEMBERS) {
     const port = member(name);
-    if (absent(port)) continue;
-    if (typeof port !== 'object' && typeof port !== 'function') {
-      // The refusal support/required-ports.js gives a port of the wrong kind: the host's programming error, thrown at composition.
-      const code = require('./support/required-ports.js').PORT_MISSING;
-      throw Object.assign(new TypeError(`createEngine: ${name} must be an object or absent`), { code, ports: Object.freeze([name]) });
-    }
-    held[name] = port;
-    if (!CREDENTIALS.includes(name)) capabilities.push(name);
+    if (!absent(port)) given[name] = port;
   }
-  const ownedInputs = member('inputs');
+  const names = Object.keys(given);
+  const ports = names.length === 0 ? Object.freeze({}) : (() => {
+    const { takePorts, HELD } = require('./support/required-ports.js');
+    return takePorts('createEngine', given, Object.fromEntries(names.map((name) => [name, HELD])));
+  })();
+  const ownedInputs = present('inputs');
+  const capabilities = names.filter((name) => !CREDENTIALS.includes(name));
   const services = { ...(absent(url) ? {} : { url }), ...(pluginVersion === undefined ? {} : { facts: { pluginVersion } }) };
-  return { ports: Object.freeze(held), profile, options: { diagnostics, rollout, sdk, capabilities, services, ownedInputs } };
+  return { ports, profile, options: { diagnostics, rollout, sdk, capabilities, services, ownedInputs, [BY_PRESENCE]: true } };
 }
 
 /**
@@ -95,7 +106,8 @@ function takeCapabilities(host) {
  *   two-argument form's options
  */
 function createEngine(host, legacyOptions) {
-  if (legacyOptions === undefined) {
+  // The form is the number of arguments given, never a value: a call with a second argument, even `undefined`, is the earlier pair.
+  if (arguments.length < 2) {
     const taken = takeCapabilities(host);
     return createEngineWithProfile(taken.ports, taken.profile, taken.options);
   }

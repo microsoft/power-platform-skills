@@ -39,15 +39,16 @@ const withRule = (rule, value) => { const p = clone(PROFILES.hosting); p.rules[r
 // is on: a host that supplies its capabilities runs it (pinned below).
 const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'spec.writeDoc', 'solution.settings']) });
 
-// The general Web API request is on under hosting for a host that supplies the environment port (its bound origin and its one-attempt
-// Web API transport) and the url service. Without either it is refused by that name before any port is read; with both, its hosted
-// limits are the ones it always had (engine/tests/dataverse-request-guards.test.js holds each guard; a FETCH, a path outside the Web
-// API root or a DELETE without confirm is still refused).
-test('hosting offers dataverse.request to a host that supplies the environment port and the url service, and refuses it by name otherwise', async () => {
+// The general Web API request is on under hosting for a host that hands the `environment` member — its bound origin, `origin()`, and
+// its one-attempt Web API transport, `request(request, { tokens })` — and the `url` service. There is no `http` or `dataverse`
+// member: those two are what turn it on. Without either it is refused by that name before any port is read; with both, its hosted
+// limits are the ones it always had (engine/tests/dataverse-request-guards.test.js holds each guard in depth; each class once here).
+test('hosting runs dataverse.request for a host that hands the environment port and the url service, within the hosted limits', async () => {
   assert.equal(PROFILES.hosting.operations['dataverse.request'], 'on');
   assert.equal(PROFILES.hosting.reasons['dataverse.request'], undefined);
   assert.deepEqual(codes(decide('hosting', 'dataverse.request', spec())), []);
-  const input = { env: 'https://contoso.crm.dynamics.com', method: 'GET', path: '/api/data/v9.2/WhoAmI' };
+  const ENV = 'https://contoso.crm.dynamics.com';
+  const input = { env: ENV, method: 'GET', path: 'WhoAmI' };
   const untouched = () => new Proxy({}, { get: (_, key) => { throw new Error(`a port was read: ${String(key)}`); } });
   const noEnvironment = await createEngine({ profile: 'hosting', url: SERVICES.url }).run({ op: 'dataverse.request', input });
   assert.equal(noEnvironment.error.code, CODES.CAPABILITY_UNAVAILABLE);
@@ -55,20 +56,48 @@ test('hosting offers dataverse.request to a host that supplies the environment p
   const noUrl = await createEngine({ profile: 'hosting', environment: untouched() }).run({ op: 'dataverse.request', input });
   assert.equal(noUrl.error.code, CODES.SERVICE_UNAVAILABLE);
   assert.deepEqual(noUrl.error.details, { operation: 'dataverse.request', service: 'url' });
+
+  // The environment port as a host writes it (engine/tests/helpers/memory-environment.js has the same shape), and a token source.
   const sent = [];
+  const TOKEN = 'hosted-request-token-0123456789abcdef';
   const environment = {
-    origin: () => 'https://contoso.crm.dynamics.com',
-    request: async (method, path) => { sent.push([method, path]); return { status: 200, headers: {}, body: {} }; },
+    origin: () => ENV,
+    request: async (request, { tokens } = {}) => {
+      sent.push({ ...request, token: tokens ? tokens.get(ENV) : null });
+      return { status: request.method === 'POST' ? 204 : 200, data: request.method === 'POST' ? null : { UserId: 'user-1' }, headers: {} };
+    },
   };
-  const hosted = createEngine({ profile: 'hosting', environment, url: SERVICES.url });
+  const tokens = { read: () => ({ token: TOKEN, expiresOn: null }), now: () => 0, identity: () => 'maker' };
+  const hosted = createEngine({ profile: 'hosting', environment, tokens, redact: (text) => text, url: SERVICES.url });
   assert.ok(hosted.describe().operations.some((o) => o.id === 'dataverse.request'));
-  for (const [refusedInput, why] of [
-    [{ ...input, method: 'FETCH' }, 'a method outside GET, POST, PATCH, PUT and DELETE'],
-    [{ ...input, path: '/api/data/v9.1/WhoAmI' }, 'a path outside the Web API root'],
-    [{ ...input, method: 'DELETE', path: '/api/data/v9.2/accounts(0f8fad5b-d9cb-469f-a165-70867728950e)' }, 'a DELETE without confirm'],
+
+  const read = await hosted.run({ op: 'dataverse.request', input });
+  assert.equal(read.ok, true, JSON.stringify(read.error));
+  assert.deepEqual(read.result, { status: 200, data: { UserId: 'user-1' }, headers: {} });
+  const write = await hosted.run({ op: 'dataverse.request', input: { ...input, method: 'POST', path: 'accounts', body: { name: 'Contoso' } } });
+  assert.equal(write.ok, true, JSON.stringify(write.error));
+  assert.equal(write.result.status, 204);
+  assert.deepEqual(sent, [
+    { method: 'GET', url: `${ENV}/api/data/v9.2/WhoAmI`, body: null, includeHeaders: false, timeout: undefined, token: TOKEN },
+    { method: 'POST', url: `${ENV}/api/data/v9.2/accounts`, body: { name: 'Contoso' }, includeHeaders: false, timeout: undefined, token: TOKEN },
+  ], 'each passing call reaches the port once, with the final URL under the bound origin\'s Web API root and the run\'s token');
+
+  sent.length = 0;
+  for (const [refusedInput, field, why] of [
+    [{ ...input, path: 'https://elsewhere.example/api/data/v9.2/WhoAmI' }, 'path', 'a foreign absolute URL'],
+    [{ ...input, env: 'https://fabrikam.crm.dynamics.com' }, 'env', 'another environment than the bound one'],
+    [{ ...input, path: 'api/data/v9.1/WhoAmI' }, 'path', 'a path outside the Web API root'],
+    [{ ...input, path: '../../v9.1/WhoAmI' }, 'path', 'a path that climbs out of the Web API root'],
+    // The input has no headers field: a caller header is an unknown property, which the safe answer reports without echoing its key.
+    [{ ...input, headers: { Authorization: 'Bearer x' } }, '*', 'a caller header'],
+    [{ ...input, method: 'DELETE', path: 'accounts(0f8fad5b-d9cb-469f-a165-70867728950e)' }, 'confirm', 'a DELETE without confirm'],
+    [{ ...input, method: 'POST', path: 'accounts', body: { blob: 'x'.repeat(1024 * 1024) } }, 'body', 'a body over 1 MiB'],
+    [{ ...input, method: 'FETCH' }, 'method', 'a method outside GET, POST, PATCH, PUT and DELETE'],
   ]) {
     const answer = await hosted.run({ op: 'dataverse.request', input: refusedInput });
     assert.equal(answer.ok, false, why);
+    assert.equal(answer.error.code, CODES.INVALID_INPUT, why);
+    assert.equal(answer.error.details.findings[0].path[0], field, why);
   }
   assert.deepEqual(sent, [], 'a refused request sends nothing');
 });
