@@ -234,6 +234,81 @@ async function restoreDashboardRuleBpfAnswers({ restoreManagedDashboards, restor
   return families;
 }
 
+// The persona prover (persona-restore.js createPersonaProver) over a scripted read-only SDK: every read it makes, in order, and each
+// answer — one persona proved whole (the flow grants held, and missing on another table), and a refusal at each step a read can
+// fail or answer what cannot be proved.
+const PG = (n) => `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const ROLE_ID = 'bbbbbbbb-0000-4000-8000-000000000001';
+const ROOT_BU = 'cccccccc-0000-4000-8000-000000000001';
+const SOL_ID = 'dddddddd-0000-4000-8000-000000000001';
+const APP_ID = 'eeeeeeee-0000-4000-8000-000000000001';
+const PRIVS = {
+  account: [['Create', 1], ['Read', 2], ['Write', 3], ['Delete', 4]].map(([type, n]) => ({ privilegeId: PG(n), name: `prv${type}Account`, privilegeType: type, scopes: ['user', 'businessUnit', 'parentChild', 'organization'] })),
+  contact: [['Create', 11], ['Read', 12], ['Write', 13], ['Delete', 14]].map(([type, n]) => ({ privilegeId: PG(n), name: `prv${type}Contact`, privilegeType: type, scopes: ['organization'] })),
+};
+function personaSdk(over = {}) {
+  const calls = [];
+  const answer = async (value) => {
+    const v = typeof value === 'function' ? value() : value;
+    if (v instanceof Error) throw v;
+    return v;
+  };
+  const marker = require('../../../engine/contract/app-spec.js').SDK_ROLE_MARKER;
+  const rows = {
+    businessunit: [{ businessunitid: ROOT_BU }],
+    role: [{ roleid: ROLE_ID, name: 'Agent', description: marker, ismanaged: false }],
+    solution: [{ solutionid: SOL_ID }],
+    solutioncomponent: [{ objectid: ROLE_ID, componenttype: 20, rootcomponentbehavior: 0 }],
+    appmodule: [{ appmoduleid: APP_ID }],
+    roleprivileges: [1, 2, 3, 4].map((n) => ({ privilegeid: PG(n), privilegedepthmask: 8 })),
+    privilege: [{ privilegeid: PG(99), name: 'prvExportToExcel' }],
+    ...(over.rows || {}),
+  };
+  const tables = over.tables || { status: 200, body: { value: Object.entries(PRIVS).map(([t, ps]) => ({ LogicalName: t, Privileges: ps.map((p) => ({ PrivilegeId: p.privilegeId, Name: p.name })) })) } };
+  const association = over.association || { status: 200, body: { value: [] } };
+  return {
+    calls,
+    queryRecords: (table, options) => { calls.push(['queryRecords', table, options]); return answer(rows[table]); },
+    getEntityPrivileges: (table) => { calls.push(['getEntityPrivileges', table]); return answer((over.privs || PRIVS)[table]); },
+    dataverse: { get: (p) => { calls.push(['dataverse.get', p]); return answer(p.startsWith('/EntityDefinitions') ? tables : association); } },
+  };
+}
+const PERSONA_CASES = {
+  proved: {},
+  managedRole: { rows: { role: [{ roleid: ROLE_ID, name: 'Agent', description: 'x', ismanaged: true }] } },
+  noRole: { rows: { role: [] } },
+  twoRoles: { rows: { role: [{ roleid: ROLE_ID, name: 'Agent', ismanaged: false }, { roleid: PG(7), name: 'Agent', ismanaged: false }] } },
+  roleReadFails: { rows: { role: () => Object.assign(new Error('HTTP 503 — été'), { status: 503 }) } },
+  noBusinessUnit: { rows: { businessunit: [] } },
+  notInSolution: { rows: { solutioncomponent: [] } },
+  appUnread: { association: { status: 500, body: {} } },
+  appAccess: { privs: { ...PRIVS, appmodule: [{ privilegeId: PG(21), name: 'prvReadAppModule', privilegeType: 'Read', scopes: ['organization'] }] }, association: { status: 200, body: { value: [{ roleid: `{${ROLE_ID.toUpperCase()}}` }] } } },
+  unmappedPrivilege: { rows: { roleprivileges: [{ privilegeid: PG(99), privilegedepthmask: 8 }] } },
+  badDepth: { rows: { roleprivileges: [{ privilegeid: PG(1), privilegedepthmask: 0 }] } },
+  localDepth: { rows: { roleprivileges: [{ privilegeid: PG(1), privilegedepthmask: 1 }, { privilegeid: PG(2), privilegedepthmask: 4 }] } },
+  tablesCut: { tables: { status: 200, body: { value: [], '@odata.nextLink': 'next' } } },
+  tablePrivsFail: { privs: { contact: PRIVS.contact } },
+};
+async function personaProverAnswers(personaRestore) {
+  const out = {};
+  for (const [label, over] of Object.entries(PERSONA_CASES)) {
+    const sdk = personaSdk(over);
+    const prover = personaRestore.createPersonaProver({ sdk, appUniqueName: 'contoso_app', solutionUniqueName: 'contoso_sol' });
+    const proof = await settled(() => prover.prove(' Agent '));
+    const again = await settled(() => prover.prove('agent'));
+    const held = proof.value && proof.value.ok ? await prover.prove('Agent') : null;
+    out[label] = {
+      proof,
+      memoised: JSON.stringify(again) === JSON.stringify(proof),
+      grantsAccount: held ? await settled(() => prover.flowGrantsMissing(held, 'Account')) : null,
+      grantsContact: held ? await settled(() => prover.flowGrantsMissing(held, 'contact')) : null,
+      grantsUnknown: held ? await settled(() => prover.flowGrantsMissing(held, '')) : null,
+      calls: plain(sdk.calls),
+    };
+  }
+  return out;
+}
+
 module.exports = {
   plain,
   outcome,
@@ -251,4 +326,5 @@ module.exports = {
   proofAnswers,
   restoreViewsChartsAnswers,
   restoreDashboardRuleBpfAnswers,
+  personaProverAnswers,
 };

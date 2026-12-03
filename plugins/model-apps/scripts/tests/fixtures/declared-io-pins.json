@@ -1980,6 +1980,1115 @@
       }
     }
   },
+  "personaProver": {
+    "proved": {
+      "proof": {
+        "value": {
+          "ok": true,
+          "name": "Agent",
+          "persona": {
+            "persona": "Agent",
+            "appAccess": false,
+            "jobs": [
+              {
+                "name": "Privileges read from the environment",
+                "privileges": [
+                  {
+                    "entity": "account",
+                    "access": [
+                      "create",
+                      "read",
+                      "write",
+                      "delete"
+                    ],
+                    "scope": "organization"
+                  }
+                ]
+              }
+            ]
+          },
+          "roleId": "bbbbbbbb-0000-4000-8000-000000000001",
+          "held": {
+            "map": [
+              [
+                "aaaaaaaa-0000-4000-8000-000000000001",
+                "Global"
+              ],
+              [
+                "aaaaaaaa-0000-4000-8000-000000000002",
+                "Global"
+              ],
+              [
+                "aaaaaaaa-0000-4000-8000-000000000003",
+                "Global"
+              ],
+              [
+                "aaaaaaaa-0000-4000-8000-000000000004",
+                "Global"
+              ]
+            ]
+          }
+        }
+      },
+      "memoised": true,
+      "grantsAccount": {
+        "value": null
+      },
+      "grantsContact": {
+        "value": "its role does not hold prvCreateContact, prvReadContact, prvWriteContact and 1 more at organization scope on the flow's backing table 'contact', which a build would grant"
+      },
+      "grantsUnknown": {
+        "value": "the backing table of the flow is not known"
+      },
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ],
+        [
+          "queryRecords",
+          "appmodule",
+          {
+            "select": [
+              "appmoduleid"
+            ],
+            "filter": "uniquename eq 'contoso_app'",
+            "top": 1
+          }
+        ],
+        [
+          "dataverse.get",
+          "/appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+        ],
+        [
+          "queryRecords",
+          "roleprivileges",
+          {
+            "select": [
+              "privilegeid",
+              "privilegedepthmask"
+            ],
+            "filter": "roleid eq bbbbbbbb-0000-4000-8000-000000000001",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse.get",
+          "/EntityDefinitions?$select=LogicalName,Privileges"
+        ],
+        [
+          "getEntityPrivileges",
+          "account"
+        ],
+        [
+          "getEntityPrivileges",
+          "contact"
+        ]
+      ]
+    },
+    "managedRole": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "a role named 'Agent' in the root business unit is managed or was not made by a build, and a build refuses to change it"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ]
+      ]
+    },
+    "noRole": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "no role named 'Agent' is in the root business unit"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ]
+      ]
+    },
+    "twoRoles": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "a role named 'Agent' in the root business unit is managed or was not made by a build, and a build refuses to change it"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ]
+      ]
+    },
+    "roleReadFails": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "its role could not be read (HTTP 503 — été)"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ]
+      ]
+    },
+    "noBusinessUnit": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "the root business unit could not be read"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ]
+      ]
+    },
+    "notInSolution": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "its role is not in solution 'contoso_sol', so a build would add it"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ]
+      ]
+    },
+    "appUnread": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "whether the app is associated with its role could not be read (the association rows: HTTP 500 from /appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid)"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ],
+        [
+          "queryRecords",
+          "appmodule",
+          {
+            "select": [
+              "appmoduleid"
+            ],
+            "filter": "uniquename eq 'contoso_app'",
+            "top": 1
+          }
+        ],
+        [
+          "dataverse.get",
+          "/appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+        ]
+      ]
+    },
+    "appAccess": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "a persona read from its role would not rebuild it exactly (a build would add prvReadAppModule at Global)"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ],
+        [
+          "queryRecords",
+          "appmodule",
+          {
+            "select": [
+              "appmoduleid"
+            ],
+            "filter": "uniquename eq 'contoso_app'",
+            "top": 1
+          }
+        ],
+        [
+          "dataverse.get",
+          "/appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+        ],
+        [
+          "queryRecords",
+          "roleprivileges",
+          {
+            "select": [
+              "privilegeid",
+              "privilegedepthmask"
+            ],
+            "filter": "roleid eq bbbbbbbb-0000-4000-8000-000000000001",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse.get",
+          "/EntityDefinitions?$select=LogicalName,Privileges"
+        ],
+        [
+          "getEntityPrivileges",
+          "appmodule"
+        ],
+        [
+          "getEntityPrivileges",
+          "account"
+        ]
+      ]
+    },
+    "unmappedPrivilege": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "its role holds 1 privilege(s) no table carries (prvExportToExcel); a persona declares table privileges only, so a build would remove them"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ],
+        [
+          "queryRecords",
+          "appmodule",
+          {
+            "select": [
+              "appmoduleid"
+            ],
+            "filter": "uniquename eq 'contoso_app'",
+            "top": 1
+          }
+        ],
+        [
+          "dataverse.get",
+          "/appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+        ],
+        [
+          "queryRecords",
+          "roleprivileges",
+          {
+            "select": [
+              "privilegeid",
+              "privilegedepthmask"
+            ],
+            "filter": "roleid eq bbbbbbbb-0000-4000-8000-000000000001",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse.get",
+          "/EntityDefinitions?$select=LogicalName,Privileges"
+        ],
+        [
+          "queryRecords",
+          "privilege",
+          {
+            "select": [
+              "privilegeid",
+              "name"
+            ],
+            "filter": "privilegeid eq aaaaaaaa-0000-4000-8000-000000000099"
+          }
+        ]
+      ]
+    },
+    "badDepth": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "a privilege row of its role could not be read"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ],
+        [
+          "queryRecords",
+          "appmodule",
+          {
+            "select": [
+              "appmoduleid"
+            ],
+            "filter": "uniquename eq 'contoso_app'",
+            "top": 1
+          }
+        ],
+        [
+          "dataverse.get",
+          "/appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+        ],
+        [
+          "queryRecords",
+          "roleprivileges",
+          {
+            "select": [
+              "privilegeid",
+              "privilegedepthmask"
+            ],
+            "filter": "roleid eq bbbbbbbb-0000-4000-8000-000000000001",
+            "paginate": true
+          }
+        ]
+      ]
+    },
+    "localDepth": {
+      "proof": {
+        "value": {
+          "ok": true,
+          "name": "Agent",
+          "persona": {
+            "persona": "Agent",
+            "appAccess": false,
+            "jobs": [
+              {
+                "name": "Privileges read from the environment",
+                "privileges": [
+                  {
+                    "entity": "account",
+                    "access": [
+                      "create"
+                    ],
+                    "scope": "user"
+                  },
+                  {
+                    "entity": "account",
+                    "access": [
+                      "read"
+                    ],
+                    "scope": "parentChild"
+                  }
+                ]
+              }
+            ]
+          },
+          "roleId": "bbbbbbbb-0000-4000-8000-000000000001",
+          "held": {
+            "map": [
+              [
+                "aaaaaaaa-0000-4000-8000-000000000001",
+                "Basic"
+              ],
+              [
+                "aaaaaaaa-0000-4000-8000-000000000002",
+                "Deep"
+              ]
+            ]
+          }
+        }
+      },
+      "memoised": true,
+      "grantsAccount": {
+        "value": "its role does not hold prvCreateAccount, prvReadAccount, prvWriteAccount and 1 more at organization scope on the flow's backing table 'account', which a build would grant"
+      },
+      "grantsContact": {
+        "value": "its role does not hold prvCreateContact, prvReadContact, prvWriteContact and 1 more at organization scope on the flow's backing table 'contact', which a build would grant"
+      },
+      "grantsUnknown": {
+        "value": "the backing table of the flow is not known"
+      },
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ],
+        [
+          "queryRecords",
+          "appmodule",
+          {
+            "select": [
+              "appmoduleid"
+            ],
+            "filter": "uniquename eq 'contoso_app'",
+            "top": 1
+          }
+        ],
+        [
+          "dataverse.get",
+          "/appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+        ],
+        [
+          "queryRecords",
+          "roleprivileges",
+          {
+            "select": [
+              "privilegeid",
+              "privilegedepthmask"
+            ],
+            "filter": "roleid eq bbbbbbbb-0000-4000-8000-000000000001",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse.get",
+          "/EntityDefinitions?$select=LogicalName,Privileges"
+        ],
+        [
+          "getEntityPrivileges",
+          "account"
+        ],
+        [
+          "getEntityPrivileges",
+          "contact"
+        ]
+      ]
+    },
+    "tablesCut": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "which table each privilege of its role belongs to could not be read (the answer says more tables exist)"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ],
+        [
+          "queryRecords",
+          "appmodule",
+          {
+            "select": [
+              "appmoduleid"
+            ],
+            "filter": "uniquename eq 'contoso_app'",
+            "top": 1
+          }
+        ],
+        [
+          "dataverse.get",
+          "/appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+        ],
+        [
+          "queryRecords",
+          "roleprivileges",
+          {
+            "select": [
+              "privilegeid",
+              "privilegedepthmask"
+            ],
+            "filter": "roleid eq bbbbbbbb-0000-4000-8000-000000000001",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse.get",
+          "/EntityDefinitions?$select=LogicalName,Privileges"
+        ]
+      ]
+    },
+    "tablePrivsFail": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "the privileges of table 'account' could not be read (no privileges were answered)"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ],
+        [
+          "queryRecords",
+          "appmodule",
+          {
+            "select": [
+              "appmoduleid"
+            ],
+            "filter": "uniquename eq 'contoso_app'",
+            "top": 1
+          }
+        ],
+        [
+          "dataverse.get",
+          "/appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+        ],
+        [
+          "queryRecords",
+          "roleprivileges",
+          {
+            "select": [
+              "privilegeid",
+              "privilegedepthmask"
+            ],
+            "filter": "roleid eq bbbbbbbb-0000-4000-8000-000000000001",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse.get",
+          "/EntityDefinitions?$select=LogicalName,Privileges"
+        ],
+        [
+          "getEntityPrivileges",
+          "account"
+        ]
+      ]
+    }
+  },
   "storeFile": {
     "notString": {
       "threw": {

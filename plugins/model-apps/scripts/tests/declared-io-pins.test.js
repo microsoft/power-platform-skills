@@ -20,7 +20,7 @@ const FIXTURE = path.join(__dirname, 'fixtures', 'declared-io-pins.json');
 const RECORD = process.env.DECLARED_IO_PINS_RECORD === '1';
 const LIB = path.join(__dirname, '..', 'lib');
 const OLD_PATHS = ['declared-form-io', 'declared-view-io', 'declared-chart-io', 'declared-dashboard-io', 'declared-rule-io', 'declared-bpf-io', 'persona-restore', 'managed-fragments', 'managed-restore-report'];
-const { scriptedSdk, validators, storeHarness, viewDeclarationAnswers, chartDeclarationAnswers, fragmentsTextAnswers, committedAnswers, proofAnswers, restoreViewsChartsAnswers, restoreDashboardRuleBpfAnswers } = require('./helpers/declared-io-vectors.js');
+const { scriptedSdk, validators, storeHarness, viewDeclarationAnswers, chartDeclarationAnswers, fragmentsTextAnswers, committedAnswers, proofAnswers, restoreViewsChartsAnswers, restoreDashboardRuleBpfAnswers, personaProverAnswers } = require('./helpers/declared-io-vectors.js');
 const answers = {};
 let tmpRoot = null;
 
@@ -143,6 +143,10 @@ test('the view and chart restores answer the same over a scripted store and SDK'
 
 test('the dashboard, rule and process flow restores answer the same over a scripted store and SDK', async () => {
   pin('restoreDashboardRuleBpf', await restoreDashboardRuleBpfAnswers({ ...dashboardIo, ...ruleIo, ...bpfIo }, store.run));
+});
+
+test('the persona prover makes the same reads, in the same order, and answers the same proofs and refusals', async () => {
+  pin('personaProver', await personaProverAnswers(personaRestore));
 });
 
 test('the form restore reads its own store file, never the export, and the store file refusals answer the same', async () => {

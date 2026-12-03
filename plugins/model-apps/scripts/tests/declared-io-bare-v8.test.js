@@ -50,6 +50,7 @@ async function sections(engine) {
       ...engine.rule.createDeclaredRuleIo(reader),
       ...engine.bpf.createDeclaredBpfIo(reader),
     }, run),
+    personaProver: await vectors.personaProverAnswers(engine.persona),
   };
 }
 
@@ -121,12 +122,38 @@ test('each factory refuses a host that hands it no port, by name, before it read
     await assert.rejects(make()[restore]({ sdk, spec: {}, file: 'f', validate: vectors.validators.ok }), refused, restore);
     assert.deepEqual(sdk.calls, [], restore);
   }
-  const store = engine.storeRead.createDeclaredStoreRead({ ...STORE_PORTS, files: undefined });
-  assert.throws(() => store.readVerifyManifest({ environment: 'https://contoso.crm.dynamics.com' }), refused);
+  // The store reader takes each capability where it is used, as the code before the move read each binding at its call: a host
+  // without the files, the codes or the fingerprint still answers a read that never needs them, and is refused by the name of the
+  // first one a read does need.
+  const ports = (e) => e.code === 'PORT_MISSING' && e.ports;
+  const store = engine.storeRead.createDeclaredStoreRead({
+    bindings: { isStoreEnvironment: (env) => env !== 'x', managedManifestView: () => 'empty view' },
+    files: undefined,
+    codes: null,
+    fingerprint: undefined,
+  });
+  assert.equal(store.readVerifyManifest({ environment: 'x' }), 'empty view');
+  assert.throws(() => store.readVerifyManifest({ environment: 'https://contoso.crm.dynamics.com' }), (e) => ports(e).join() === 'bindings.discoverManagedStore');
   // Checks of its own arguments come first, as before: a missing file path is the store reader's own refusal.
   assert.throws(() => store.readManagedFormFile({ file: '' }), (e) => e.code === 'managed-manifest-unusable');
+  assert.throws(() => store.readManagedFormFile({ file: 'f', environment: 'e', appUniqueName: 'a', solutionUniqueName: 's' }), (e) => ports(e).join() === 'files.resolve');
   assert.deepEqual(vectors.plain(store.committedUnits(null, 'form')), { groups: { map: [] }, pending: [], invalid: [] });
   const fragments = engine.fragments.createManagedFragments({ files: {} });
   assert.equal(fragments.settleFragments('out', { items: [] }), null);
   assert.throws(() => fragments.settleFragments('out', { app: 'a', items: [{ family: 'form', key: 'k', reason: 'r', needs: [], paste: {} }] }), refused);
+});
+
+test('the fragments writer asks for the clock and the entropy only when it stamps a name with them', () => {
+  const engine = loadBare(MODULES).exports;
+  const item = { family: 'form', key: 'k', reason: 'r', needs: [], paste: {} };
+  const files = { joinResolved: (b, ...p) => [b, ...p].join('/'), join: (...p) => p.join('/'), safeDir: (d) => d, createNew: () => null };
+  // A port read before it is used throws here, and takePorts reads a getter that throws as a port the host did not hand in.
+  const asked = [];
+  const host = { files };
+  for (const name of ['clock', 'entropy']) Object.defineProperty(host, name, { get() { asked.push(name); throw new Error(`${name} was asked for`); } });
+  const fragments = engine.fragments.createManagedFragments(host);
+  const settled = fragments.settleFragments('out', { app: 'a', items: [item], now: () => new Date(Date.UTC(2024, 0, 2, 3, 4, 5)), suffix: () => 'abc123' });
+  assert.equal(settled.file, 'out/.maker-workspace/managed-fragments-20240102T030405Z-abc123.json');
+  assert.deepEqual(asked, []);
+  assert.throws(() => fragments.settleFragments('out', { app: 'a', items: [item] }), (e) => e.code === 'PORT_MISSING' && e.ports.join() === 'clock.now' && asked.join() === 'clock');
 });
