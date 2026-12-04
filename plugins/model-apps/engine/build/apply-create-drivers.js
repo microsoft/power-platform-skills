@@ -65,6 +65,7 @@ const { enterOperation, isLeaseParent, operationLive } = require('../gates/build
 const { normalizeGuid } = require('../contract/reconcile-common.js');
 const { createRowProof } = require('./row-proof.js');
 const { portsOnUse } = require('../support/required-ports.js');
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 const HOST = Object.freeze({ checkedRunOf: null, protectedOperationSeam: null, protectedLeasePort: null });
 
@@ -188,7 +189,7 @@ function createSetDrivers(parts = {}) {
   const setChildren = new WeakSet();
 
   function fixedSend(child) {
-    const dataverse = provisionOf(child).dataverse;
+    const dataverse = requestClientOf(provisionOf(child));
     // Refused unsent once its set has ended: a send kept past its value set does not reach the child's connection.
     const post = (...args) => (valueChildren.has(child) ? Reflect.apply(dataverse.post, dataverse, args) : Promise.reject(refused('a value send')));
     return Object.freeze({ dataverse: Object.freeze({ withoutSolution: () => Object.freeze({ post }) }) });
@@ -203,7 +204,7 @@ function createSetDrivers(parts = {}) {
   // The child an ordinary set's send is handed: own data `dataverse.post` and `dataverse.patch` (what configuration-protected-sets.js
   // setThroughPort takes, nothing more) over the set child's solution connection, each refused unsent once its set has ended.
   function setSend(child) {
-    const dataverse = solutionOf(child).dataverse;
+    const dataverse = requestClientOf(solutionOf(child));
     const send = (name) => (...args) => (setChildren.has(child) ? Reflect.apply(dataverse[name], dataverse, args) : Promise.reject(refused('a set send')));
     return Object.freeze({ dataverse: Object.freeze({ post: send('post'), patch: send('patch') }) });
   }

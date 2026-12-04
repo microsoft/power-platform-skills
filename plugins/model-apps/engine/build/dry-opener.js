@@ -18,6 +18,7 @@
 
 const { normalizeGuid } = require('../contract/reconcile-common.js');
 const { TERMINAL_CODES } = require('../gates/build-ports.js');
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 const DRY_KINDS = Object.freeze(['view', 'chart', 'dashboard']);
 // The families a create pin holds (create-run.js createMaterialisedHook `families`): the collection and key the pinned create POST
@@ -36,7 +37,7 @@ const storeMissing = () => Object.assign(new Error('no create body was worked ou
 // (an SDK made with none sends no header, and neither does its prediction), and its environment, which must be the pinned one.
 const origin = (url) => url.replace(/\/+$/, '').toLowerCase();
 function predictedOf(sdk, env) {
-  const conn = sdk && sdk.dataverse;
+  const conn = sdk && requestClientOf(sdk);
   if (!conn || typeof conn.instanceUrl !== 'string' || origin(conn.instanceUrl) !== origin(env)) throw refused('the SDK whose create is predicted is not connected to the build\'s environment');
   const languageCode = sdk.languageCode;
   const solution = conn.solutionUniqueName;

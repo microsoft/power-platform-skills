@@ -19,7 +19,9 @@
 //   - a client without `put` is refused in the caller's turn, as the raw client refused it;
 //   - a path written without its leading '/' is given one, as the raw client's URL builder gave it.
 // The calls the SDK's request call cannot carry stay on the raw client (`kept`): a $batch change set (postBatch: the SDK writes its
-// own boundary and parts) and a binary PATCH (patchRaw: the request call takes a JSON body only).
+// own boundary and parts) and a binary PATCH (patchRaw: the request call takes a JSON body only). The workflow state PATCH is sent on
+// the client's `httpClient` (the transport) to an absolute `/api/data/v9.2/` URL, which the request call never writes to and whose
+// version it does not build (build/apply-lease-ports.js createLeaseWorkflow, features/process-flows/workflow-drive.js).
 //
 // A holder made without a request port — a test double, or a narrowed client a composition built — answers its own `dataverse`.
 const { scopeOf, transferRequestScope } = require('../context/request-scope.js');

@@ -9,6 +9,7 @@ const { createBuildDispatch, createBuildPermit, createLeaseReader, DISPATCH_CODE
 const { dashboardKey } = require('../gates/publication-answers.js');
 const { themeRunsOver, THEME_BASES } = require('../features/app/app-theme-reads.js');
 const { createDeclaredDashboard } = require('./dashboard-facet.js');
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 const notComposed = (message) => Object.assign(new Error(`the lease port was not composed: ${message}`), { code: TERMINAL_CODES.NOT_COMPOSED });
 const finished = () => Object.assign(new Error('the lease that made this port has finished'), { code: TERMINAL_CODES.LEASE });
@@ -92,7 +93,7 @@ const live = (ready, owner, fn) => (...args) => (ready() ? fn.apply(owner, args)
 function createPlainFacet({ provisionSdk, ready } = {}) {
   if (typeof ready !== 'function') throw notComposed('the lease\'s liveness is not a function');
   if (provisionSdk === null || typeof provisionSdk !== 'object') throw notComposed('the lease has no provision SDK');
-  const dataverse = provisionSdk.dataverse;
+  const dataverse = requestClientOf(provisionSdk);
   if (dataverse === null || typeof dataverse !== 'object') throw notComposed('the provision SDK has no Dataverse client');
   const client = {};
   for (const name of DATAVERSE_MEMBERS) {
@@ -248,7 +249,7 @@ function createLeasePublication({ run, store, live, barrier = null, from, bases,
     const given = Object.freeze({ token: args.token, scope: Object.freeze({ type: 'table', table: target.table }), onDispatch: args.onDispatch, onWithheld: args.onWithheld, onRefused: args.onRefused });
     try {
       return send(given, (child) => {
-        const dataverse = typeof provisionOf === 'function' ? Object(Object(provisionOf(child)).dataverse) : {};
+        const dataverse = typeof provisionOf === 'function' ? Object(requestClientOf(provisionOf(child))) : {};
         if (typeof dataverse.post !== 'function') throw notComposed('the managed table scope has no provision Dataverse client; nothing was sent');
         let open = true;
         const post = Object.freeze((path, body) => {
@@ -485,8 +486,7 @@ function createLeaseWorkflow({ run, view, ready, provisionOf, bindLatched } = {}
   }
   function childOf(provision) {
     const push = provision !== null && typeof provision === 'object' ? provision.pushPrepared : undefined;
-    const dataverse = provision !== null && typeof provision === 'object' ? provision.dataverse : undefined;
-    const http = dataverse !== null && typeof dataverse === 'object' ? dataverse.httpClient : undefined;
+    const http = provision !== null && typeof provision === 'object' ? Object(requestClientOf(provision)).httpClient : undefined;
     const patch = http !== null && typeof http === 'object' ? http.patch : undefined;
     const pushes = typeof push === 'function' ? { pushPrepared: (prep) => push.call(provision, prep) } : {};
     const patches = typeof patch === 'function' ? { patchIfMatch: (url, body, etag) => patch.call(http, url, body, { headers: { 'If-Match': etag } }) } : {};
