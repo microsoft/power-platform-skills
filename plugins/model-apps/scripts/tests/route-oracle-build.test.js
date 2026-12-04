@@ -455,7 +455,7 @@ const REACH = [
   { id: 'web-resource.ordinary.create', producer: 'engine/build/writer/web-resource-writes.js:108', code: /provision\.createWebResource\(options\)/, scenario: 'build/web-resource-new', witness: { scope: { at: 'sdk.createWebResource', by: ['engine/build/writer/web-resource-writes.js#writeOwnedWebResource', 'engine/build/writer/web-resources.js#webResourcesPhase'] } }, send: /^POST \/webresourceset$/, outcome: 204 },
   { id: 'web-resource.ordinary.receipt-update', producer: 'engine/build/writer/web-resource-writes.js:90', code: /provision\.updateWebResource\(recordedId/, scenario: 'build/web-resource-receipt-rewrite', witness: { scope: { at: 'sdk.updateWebResource', by: ['engine/build/writer/web-resource-writes.js#writeOwnedWebResource', 'engine/build/writer/web-resources.js#webResourcesPhase'] } }, send: /^PATCH \/webresourceset\([0-9a-f-]{36}\)$/, outcome: 204, body: /^\{"content":"/, ifMatch: false },
   { id: 'dashboard.settle.receipted-create', scenario: 'build/dashboard-declared-published', witness: { wire: true }, send: /^POST \/systemforms\?/, outcome: 201 },
-  { id: 'dashboard.settle.unsent-copy-refused', producer: 'engine/features/dashboards/dashboard-reconcile.js:1021', code: /throw stop\('create-completion-required'/, scenario: 'build/dashboard-declared-unacknowledged-rerun', witness: { halt: 'create-completion-required', scope: { at: 'scripts/lib/dashboard-reconcile.js#settleDeclaredDashboard' } }, absent: [/^POST \/systemforms/, /^PATCH \/systemforms/] },
+  { id: 'dashboard.settle.unsent-copy-refused', producer: 'engine/features/dashboards/dashboard-reconcile.js:1021', code: /throw stop\('create-completion-required'/, scenario: 'build/dashboard-declared-unacknowledged-rerun', witness: { halt: 'create-completion-required', scope: { at: 'scripts/host/dashboard-reconcile.js#settleDeclaredDashboard' } }, absent: [/^POST \/systemforms/, /^PATCH \/systemforms/] },
   { id: 'publish.managed-scope.table', producer: 'engine/managed/managed-scope-publisher.js:122', code: /publishTablesXml\(client, \[table\]/, scenario: 'build/form-declared-published', witness: { scope: { at: 'engine/managed/managed-scope-publisher.js#createManagedTablePublisher.flush' } }, send: /^POST \/PublishXml$/, count: 2, outcome: 204, body: /<entities><entity>contoso_project<\/entity><\/entities>/ },
   { id: 'form.declared.layout-edit', producer: 'engine/features/forms/form-layout-reconcile.js:1928', code: /return pushChecked\(sdk, ARTIFACT, formId\)/, scenario: 'build/form-declared-edited', witness: { scope: { at: 'sdk.pushArtifact', by: ['engine/features/forms/form-layout-reconcile.js#sendUpdate', 'engine/features/forms/form-layout-reconcile.js#reconcileDeclaredForm'] } }, send: /^PATCH \/systemforms\([0-9a-f-]{36}\)\?/, outcome: 200, ifMatch: true, body: /datafieldname=\\"contoso_note\\"/, absent: [/^POST \/systemforms/] },
   { id: 'configuration.data-stage.definition-create', scenario: 'data/stage-protected-configuration', witness: { wire: true }, send: /^POST \/environmentvariabledefinitions\?/, outcome: 201 },
@@ -511,7 +511,7 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   assert.throws(() => proveMarker({ ...publication, outcome: 204 }), /answered 200, not 204/);
   assert.throws(() => proveMarker({ ...marker('configuration.protected.child-request-add'), count: 2 }), /1 witnessed sends/);
   // The refusal is witnessed by its halt, not by a read that follows it.
-  assert.throws(() => proveMarker({ ...marker('dashboard.settle.unsent-copy-refused'), witness: { halt: 'dashboard-rejected', scope: { at: 'scripts/lib/dashboard-reconcile.js#settleDeclaredDashboard' } } }), /did not throw dashboard-rejected/);
+  assert.throws(() => proveMarker({ ...marker('dashboard.settle.unsent-copy-refused'), witness: { halt: 'dashboard-rejected', scope: { at: 'scripts/host/dashboard-reconcile.js#settleDeclaredDashboard' } } }), /did not throw dashboard-rejected/);
   // The ordinary receipt rewrite is not the declared update, and the icon's create is not the declared create.
   assert.throws(() => proveMarker({ ...marker('web-resource.ordinary.receipt-update'), scenario: 'build/web-resource-declared-update' }), /0 witnessed sends/);
   assert.throws(() => proveMarker({ ...marker('web-resource.declared.create'), count: 2 }), /1 witnessed sends/);
@@ -830,8 +830,8 @@ const RETAINED = 'f0574737-90b1-5ab1-b02e-cfe5fcd2e663';
 const MAKER_COPY = [`<run>/app/.maker-workspace/dashboards/${RETAINED}.json`, `<run>/app/.maker-workspace/.metadata/dashboards/${RETAINED}.meta.json`];
 // The settle and the publication are wrapped at the library binding; read through the fold, a split module's path is
 // '<split:source>' (helpers/fold-switch.js foldPath), as the recording's own `at` is.
-const DASHBOARD_SETTLE = `${fold.foldPath('scripts/lib/dashboard-reconcile.js')}#settleDeclaredDashboard`;
-const DASHBOARD_PUBLISH = `${fold.foldPath('scripts/lib/dashboard-reconcile.js')}#publishDeclaredDashboard`;
+const DASHBOARD_SETTLE = `${fold.foldPath('scripts/host/dashboard-reconcile.js')}#settleDeclaredDashboard`;
+const DASHBOARD_PUBLISH = `${fold.foldPath('scripts/host/dashboard-reconcile.js')}#publishDeclaredDashboard`;
 const endFile = (lines, p) => (lines.find((l) => l.ev === 'file' && l.path === p) || {}).text;
 const bindingsOf = (lines) => JSON.parse(lines.find((l) => l.ev === 'file' && /\/managed-bindings\.[0-9a-f]+\.json$/.test(l.path)).text);
 

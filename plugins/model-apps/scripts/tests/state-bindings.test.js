@@ -178,7 +178,7 @@ test('over a caller\'s fs the locks port refuses before it takes anything, and a
 // and random part are the write's own and are normalised.
 test('on the Node route a hold is written with the released sequence of file calls, bytes and random draws, and no lock', (t) => {
   const { nodePorts } = require('../host/node/ports.js');
-  const { defaultViewHolds } = require('../lib/default-view-holds.js');
+  const { defaultViewHolds } = require('../host/default-view-holds.js');
   const files = nodePorts().files;
   assert.equal(typeof files.readVersioned, 'undefined', 'the Node files port claims no compare-and-set');
   assert.equal(typeof files.writeIfVersion, 'undefined', 'the Node files port claims no compare-and-set');

@@ -110,7 +110,7 @@ test('a dry run that previews its push looks the preview up when it runs it, and
 test('the view recovery and the protected hookup are looked up when the run asks for them, each called as the run called it', () => {
   // Each export is replaced after the writer has loaded by a probe that notes its receiver; the probes answer stand-ins, so nothing below
   // reaches a store or a service. The receivers are the table's.
-  const recovery = require('../lib/view-publication-recovery.js');
+  const recovery = require('../host/view-publication-recovery.js');
   const context = require('../lib/managed-create-context.js');
   const codes = require('../lib/configuration-create-bindings.js');
   const protectedMaker = require('../host/configuration-protected.js');

@@ -20,7 +20,7 @@ const { slotGrid, rowOccupancy } = require('../../engine/contract/form-occupancy
 const { openManagedContext, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('../lib/managed-bindings.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
-const flr = require('../lib/form-layout-reconcile.js');
+const flr = require('../host/form-layout-reconcile.js');
 const { systemFormLayerSha256 } = require('../../engine/managed/systemform-published.js');
 
 const harnesses = [];
@@ -1061,7 +1061,7 @@ async function publishTable(ctx, sdk, publishDeclaredFormTable = flr.publishDecl
 // modules are put back after the load (this test only: production code has no switch for it).
 function formTableReturning(sink) {
   const contract = require('../lib/managed-feature-contract.js');
-  const flrPath = require.resolve('../lib/form-layout-reconcile.js');
+  const flrPath = require.resolve('../host/form-layout-reconcile.js');
   const real = contract.publishManagedScope;
   const cached = require.cache[flrPath];
   delete require.cache[flrPath];

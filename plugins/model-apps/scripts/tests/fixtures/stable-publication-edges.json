@@ -11,7 +11,7 @@
         "constructible": true
       }
     },
-    "scripts/lib/view-publication-recovery.js": {
+    "scripts/host/view-publication-recovery.js": {
       "visit": {
         "typeof": "function",
         "length": 1,

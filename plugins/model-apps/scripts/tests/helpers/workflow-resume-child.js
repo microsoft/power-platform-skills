@@ -17,7 +17,7 @@ const { createPublicationBarrier } = require('../../lib/publication-barrier.js')
 const { createIntentCatalog } = require('../../../engine/contract/creates-catalog.js');
 const { BuildHalt } = require('../../host/entity-provision.js');
 const { RETRY } = require('../../host/retry-policy.js');
-const { settleDeclaredRule } = require('../../lib/rule-settlement.js');
+const { settleDeclaredRule } = require('../../host/rule-settlement.js');
 const { settleDeclaredBpf } = require('../../host/bpf-settlement.js');
 
 // The maker's edit of the stored body: the rule's description, or the field of the flow's first step (name → fax).

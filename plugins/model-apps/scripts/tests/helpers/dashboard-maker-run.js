@@ -15,7 +15,7 @@ const { createPublicationBarrier } = require('../../lib/publication-barrier.js')
 const { createIntentCatalog } = require('../../../engine/contract/creates-catalog.js');
 const { environmentFingerprint } = require('../../lib/page-ownership-records.js');
 const { dashboardTileOpts, dashboardComponent } = require('../../host/sdk-build.js');
-const { settleDeclaredDashboard, publishDeclaredDashboard, dashboardKey } = require('../../lib/dashboard-reconcile.js');
+const { settleDeclaredDashboard, publishDeclaredDashboard, dashboardKey } = require('../../host/dashboard-reconcile.js');
 const { createAttemptSendObserver } = require('../../lib/managed-feature-contract.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

@@ -3,7 +3,7 @@
 // `stores.refusedViewCreates`) over memory, for the
 // in-memory composition (memory-writer-ports.js). Each store stays host code (the view continuation's decisions are
 // engine/features/views/ordinary-view-continuation.js; only its record files are this store), so two memory stores ARE the library
-// bindings — scripts/lib/ordinary-view-continuation.js and scripts/lib/stable-view-refusal.js, their own
+// bindings — scripts/host/ordinary-view-continuation.js and scripts/lib/stable-view-refusal.js, their own
 // source, loaded afresh for each composition — with their I/O pointed at the composition's memory files and locks rather than the disk.
 // The managed binding store is already cut that way: its rules are engine/managed/managed-bindings.js, and its port here is the FILE
 // side only (memoryManagedBindingsStore below, the memory twin of scripts/host/node/managed-bindings-store.js, held to the same

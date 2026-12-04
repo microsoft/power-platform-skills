@@ -24,7 +24,7 @@ const { createDeferredWorkflowGate } = require('../lib/deferred-workflow-gate.js
 const { runSdkBuild, openBuildBindingGroups } = require('../host/sdk-build.js');
 const { workflowLifecycleRunner } = require('../lib/workflow-drive.js');
 const { isTransientHalt } = require('../build-model-app.js');
-const rules = require('../lib/rule-settlement.js');
+const rules = require('../host/rule-settlement.js');
 const flows = require('../host/bpf-settlement.js');
 // The two routes' builds of one declared rule or flow (`engineBuild`, `todayBuild`), shared with the hard-cut child.
 const { RULE, FLOW, AS, SPEC, declared, chain, engineBuild, todayBuild, CUTS, cutThenReopen } = require('./helpers/workflow-reclaim-cut.js');

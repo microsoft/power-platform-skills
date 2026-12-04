@@ -83,7 +83,7 @@ function sdkOver(env, client, keep) {
 }
 
 // The --clear-workspace step (engine/teardown/apply-end.js), with the entry's own collaborators.
-const CLEAR_PARTS = Object.freeze({ snapStore, assertTeardownClear, checkWorkspaceClearable, checkPageOwnershipClearable, assertDashboardRecordsClear: lazyFunctions(() => require('./lib/dashboard-create-journal.js')).assertDashboardRecordsClear, assertOrdinaryViewsClear: (dir) => require('./lib/ordinary-view-continuation.js').assertClear(dir) });
+const CLEAR_PARTS = Object.freeze({ snapStore, assertTeardownClear, checkWorkspaceClearable, checkPageOwnershipClearable, assertDashboardRecordsClear: lazyFunctions(() => require('./lib/dashboard-create-journal.js')).assertDashboardRecordsClear, assertOrdinaryViewsClear: (dir) => require('./host/ordinary-view-continuation.js').assertClear(dir) });
 
 // --apply runs on the engine route over the process socket (host/node-transport.js processSocket: Node's global https agent, so
 // keep-alive, the shared pool and the proxy settings are as before); a preview ignores it.

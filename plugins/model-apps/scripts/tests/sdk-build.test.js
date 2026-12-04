@@ -10242,11 +10242,11 @@ test('form topology: an authored section named like a sub-grid host never takes 
 });
 
 // --- --preview-push (build-model-app.js): the dry run hands lib/push-preview.js the artifacts its live probe found ---
-const PUSH_PREVIEW_PATH = require.resolve('../lib/push-preview.js');
+const PUSH_PREVIEW_PATH = require.resolve('../host/push-preview.js');
 // Stands a fake runPushPreview in for the real one for the length of `fn`; the dry run requires the module lazily, so
 // it gets these exports. The real previewItemsFromPlan stays: the items the build makes are the ones it would send.
 async function withPushPreviewStub(runPushPreview, fn) {
-  require('../lib/push-preview.js');
+  require('../host/push-preview.js');
   const mod = require.cache[PUSH_PREVIEW_PATH];
   const real = mod.exports;
   mod.exports = { ...real, runPushPreview };
@@ -10371,7 +10371,7 @@ test('--preview-push: the target of each plan item — a reused view with the bu
 
 test('--preview-push: repeated plan keys are made unique without taking a key another plan step carries, in either order', () => {
   const { previewItemsForPlan } = require('../host/sdk-build.js');
-  const { previewItemsFromPlan, validatePreviewItems } = require('../lib/push-preview.js');
+  const { previewItemsFromPlan, validatePreviewItems } = require('../host/push-preview.js');
   const spec = makeSpec();
   const form = (name) => ({ key: { kind: 'form', entity: 'new_customer', name }, state: 'reuse', liveId: PREVIEW_FORM_ID });
   for (const [names, keys] of [

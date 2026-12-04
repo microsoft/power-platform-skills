@@ -28,7 +28,7 @@ const { LEASE_ATTEMPTS, LEASE_WAIT_MS } = require('../../state/record-lease.js')
 
 // The holds' logic over the workspace's files (`files`, and its compare-and-set when the store has one; `locks` for the pause between
 // two tries; `redact.text`, the host's token scrub of the text written; and the page-ownership records' `url` for the environment's fingerprint);
-// scripts/lib/default-view-holds.js binds it to Node.
+// scripts/host/default-view-holds.js binds it to Node.
 function createDefaultViewHolds(ports) {
   const { files, locks, redact } = ports;
   const { environmentFingerprint, workspaceRoot } = createPageOwnershipRecords(ports);

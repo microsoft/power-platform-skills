@@ -227,7 +227,7 @@ function protectedConfigurationFor(gate, store, { env, approvals, retirements } 
 const TERMINAL = Object.freeze({
   postValue: postPlannedVariableValue, deleteCode: DELETE_CODE, classifierFor, acceptValueResult, runManagedFeature, protectedConfigurationFor,
   plainCreates: () => Object.freeze(createPassthroughCreates()),
-  consumeOrdinaryClaim: (claim, bound) => require('../lib/dashboard-plain-publication.js').consumeOrdinaryClaim(claim, bound),
+  consumeOrdinaryClaim: (claim, bound) => require('./dashboard-plain-publication.js').consumeOrdinaryClaim(claim, bound),
 });
 
 /**

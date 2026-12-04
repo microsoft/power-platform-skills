@@ -19,7 +19,7 @@ const { KIND_HANDLERS, handlersFor, runTeardownSteps } = createTeardownApply({ w
 const { runTeardown, teardownHandlers } = createTeardownRun({
   apply: { handlersFor, runTeardownSteps },
   fence: { open: openStandaloneManagedFence },
-  views: { stopHeld: (...args) => require('../lib/default-view-holds.js').stopHeldTeardown(...args) },
+  views: { stopHeld: (...args) => require('./default-view-holds.js').stopHeldTeardown(...args) },
   marks: { guardedDeletes: guardedDeletesOf },
 });
 

@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { openPlainDashboardPublication } = require('../lib/dashboard-plain-publication.js');
+const { openPlainDashboardPublication } = require('../host/dashboard-plain-publication.js');
 const { plainDashboardBuild } = require('./helpers/plain-dashboard-root.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';

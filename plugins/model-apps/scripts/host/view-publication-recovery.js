@@ -5,6 +5,6 @@
 
 const { viewPublicationRecovery } = require('../../engine/managed/view-publication-recovery.js');
 
-const { visit } = viewPublicationRecovery({ contract: require('./managed-feature-contract.js') });
+const { visit } = viewPublicationRecovery({ contract: require('../lib/managed-feature-contract.js') });
 
 module.exports = { visit };

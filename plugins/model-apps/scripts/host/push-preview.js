@@ -9,13 +9,13 @@
 // reaches child_process, which that factory does not compose so its other importers do not reach it. The exports are as they were,
 // written out by name: Node reads a CommonJS module's names from its source for an ES-module importer (`import { runPushPreview }`),
 // and stops at the first value that is not a plain name (scripts/tests/old-path-esm-exports.test.js).
-const { scratchPort } = require('../host/node/ports/scratch.js');
+const { scratchPort } = require('./node/ports/scratch.js');
 const core = require('../../engine/build/push-preview.js');
 
 const { PREVIEW_TYPES, DISCLAIMER, validatePreviewItems, previewPreparedArtifacts, summarizePreview, previewItemsFromPlan } = core;
 const { preparePushPreview, runPushPreview } = core.createPushPreview({
   scratch: scratchPort(),
-  loadMakerSdk: () => require('./maker-sdk.js'),
+  loadMakerSdk: () => require('../lib/maker-sdk.js'),
 });
 
 module.exports = {

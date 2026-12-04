@@ -1755,7 +1755,7 @@ test('a settled removed declared form does not hold an unchanged plain form of i
 // declared form named "contoso_item form" whose create lost its answer (a pending attempt under `contoso_item/main/contoso_item form`)
 // is held for a plain form that omits its name too, before any request: the guard keys the compiled name, not the raw spec. The
 // control writes the name out.
-const { formLayoutKey } = require('../lib/form-layout-reconcile.js');
+const { formLayoutKey } = require('../host/form-layout-reconcile.js');
 for (const mode of ['no name', 'the same name']) {
   test(`a declared create whose answer was lost keeps its compiled name held: a plain form with ${mode} is refused before any write`, async () => {
     await withForms(true, async () => {

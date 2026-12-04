@@ -8,7 +8,7 @@
 //
 // The body takes `openPlainDashboardPublication` when it is loaded, so the hook is installed here, before anything loads it; each
 // test file runs in its own process, so no other file sees it.
-const plainModule = require('../lib/dashboard-plain-publication.js');
+const plainModule = require('../host/dashboard-plain-publication.js');
 const openPlain = plainModule.openPlainDashboardPublication;
 let onPlainOpened = null;
 plainModule.openPlainDashboardPublication = (args) => openPlain(onPlainOpened ? onPlainOpened(args) : args);

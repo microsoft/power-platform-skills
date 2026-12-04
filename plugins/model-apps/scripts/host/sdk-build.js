@@ -55,8 +55,8 @@ const { applyBpfStages, inspectBpfStages } = require('../../engine/build/writer/
 const { COMMAND_DEFAULT_PARAMETERS, commandDef } = require('../../engine/build/writer/commands.js');
 // The dashboards part's two are loaded just BEFORE it, so every module they load (the contract and its engine modules among them)
 // keeps its place; the part itself, which loaded them first, now comes just after them.
-const { openPlainDashboardPublication } = require('../lib/dashboard-plain-publication.js');
-const { settleDeclaredDashboard, publishDeclaredDashboard } = require('../lib/dashboard-reconcile.js');
+const { openPlainDashboardPublication } = require('./dashboard-plain-publication.js');
+const { settleDeclaredDashboard, publishDeclaredDashboard } = require('./dashboard-reconcile.js');
 const { dashboardComponent, dashboardTileOpts } = require('../../engine/build/writer/dashboards.js');
 const { BUILD_STEPS, driveBuildSteps } = require('../../engine/build/writer/steps.js');
 const { createCallInputs } = require('../../engine/build/writer/call-inputs.js');
@@ -66,7 +66,7 @@ const { createCallInputs } = require('../../engine/build/writer/call-inputs.js')
 // (always loaded before the command states), the command states' library binding, the app settings' and the configuration runtime's.
 // The entry and its run took the receipt guard (the entry) and the runtime and its sweep (the run) when they loaded, so these are taken
 // here, as the writer loads, for the same reason (nodeWriterDefaults configuration).
-const { reconcileDeclaredForm } = require('../lib/form-layout-reconcile.js');
+const { reconcileDeclaredForm } = require('./form-layout-reconcile.js');
 require('./genpage-sdk.js');
 // Taken where the writer's retained paths take them too (build-writer/taken-at-load.js): the first to load decides for the process.
 const { takeAtLoad } = require('./build-writer/taken-at-load.js');
@@ -131,7 +131,7 @@ const nodeWriterDefaults = Object.freeze({
   }),
   formSettlement: Object.freeze({ reconcileDeclaredForm: bare(reconcileDeclaredForm) }),
   workflowSettlement: Object.freeze({
-    settleDeclaredRule: (...args) => { const settleDeclaredRule = require('../lib/rule-settlement.js').settleDeclaredRule; return settleDeclaredRule(...args); },
+    settleDeclaredRule: (...args) => { const settleDeclaredRule = require('./rule-settlement.js').settleDeclaredRule; return settleDeclaredRule(...args); },
     settleDeclaredBpf: (...args) => { const settleDeclaredBpf = require('./bpf-settlement.js').settleDeclaredBpf; return settleDeclaredBpf(...args); },
   }),
   dashboardSettlement: Object.freeze({
@@ -167,10 +167,10 @@ const nodeWriterDefaults = Object.freeze({
   // The run required the recovery where it used it; the module makes its visit over the process's one managed feature contract when it
   // loads, so it is still loaded only when an apply asks. The run called visit as a method of the module: it is handed bound to it (a
   // bound function adds no frame, and the export is looked up here, when the run asks).
-  viewRecovery: () => { const recovery = require('../lib/view-publication-recovery.js'); return recovery.visit.bind(recovery); },
+  viewRecovery: () => { const recovery = require('./view-publication-recovery.js'); return recovery.visit.bind(recovery); },
   // The dry run's push preview and the engine route's workflow drive, each looked up where the run uses it, as the run required each
   // there: the preview's two functions as they stand then, called bare; the drive's bindWorkflowPort called as a method of its module.
-  pushPreview: () => require('../lib/push-preview.js'),
+  pushPreview: () => require('./push-preview.js'),
   workflowDrive: () => require('../lib/workflow-drive.js'),
 });
 
@@ -195,8 +195,8 @@ const nodeWriterDefaults = Object.freeze({
 function nodeWriterPorts() {
   const node = nodePorts();
   const files = node.files;
-  const viewHolds = () => require('../lib/default-view-holds.js');
-  const continuations = () => require('../lib/ordinary-view-continuation.js');
+  const viewHolds = () => require('./default-view-holds.js');
+  const continuations = () => require('./ordinary-view-continuation.js');
   const refusals = () => require('../lib/stable-view-refusal.js');
   const scratch = () => require('./node/ports/scratch.js').scratchPort();
   return Object.freeze({

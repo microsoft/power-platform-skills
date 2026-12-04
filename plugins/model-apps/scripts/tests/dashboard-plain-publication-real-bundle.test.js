@@ -691,7 +691,7 @@ test('a window seen closed at the settlement read and open again afterwards: no 
 
 // --- the invocation, retried: what one attempt lost or decided holds for every later attempt of the same build command ---------------------------------
 
-const { openPlainDashboardPublication } = require('../lib/dashboard-plain-publication.js');
+const { openPlainDashboardPublication } = require('../host/dashboard-plain-publication.js');
 const { openDashboardJournal } = require('../lib/dashboard-create-journal.js');
 const TABS = '<form><tabs><tab id="{1}" name="General" showlabel="true"><columns><column width="100%"><sections><section id="{2}" name="S" showlabel="false"><labels><label description="Status" languagecode="1033" /></labels><rows /></section></sections></column></columns></tab></tabs></form>';
 const declared = () => ({ name: BOARD, tiles: [{ type: 'iframe', url: 'https://contoso.example/status', name: 'Status' }] });

@@ -1,6 +1,6 @@
 'use strict';
 // The pure App Spec contract half of engine/features/forms/form-layout-reconcile.js, which (with its Node binding,
-// scripts/lib/form-layout-reconcile.js) re-exports these names.
+// scripts/host/form-layout-reconcile.js) re-exports these names.
 
 const lc = (v) => String(v == null ? '' : v).trim().toLowerCase();
 

@@ -17,12 +17,12 @@ const {
   EDIT_REFUSED_REMEDY,
   PROOF_SCHEMA,
 } = require('../../engine/features/process-flows/rule-settlement.js');
-const { parseUrlFacts } = require('./contract-host.js');
+const { parseUrlFacts } = require('../lib/contract-host.js');
 
 const { settleDeclaredRule, isAvailabilityRefusal } = createRuleSettlement({
-  contract: require('./managed-feature-contract.js'),
-  workflowEffect: require('./workflow-effect-context.js'),
-  drive: require('./workflow-drive.js'),
+  contract: require('../lib/managed-feature-contract.js'),
+  workflowEffect: require('../lib/workflow-effect-context.js'),
+  drive: require('../lib/workflow-drive.js'),
   url: Object.freeze({ parse: parseUrlFacts }),
 });
 

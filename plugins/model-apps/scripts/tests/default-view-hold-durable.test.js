@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { enrichTableDefaultViews } = require('../../engine/features/views/default-view-enrich-step.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { defaultViewHolds, holdPersistedDefaultViews, readDefaultViewHolds } = require('../lib/default-view-holds.js');
+const { defaultViewHolds, holdPersistedDefaultViews, readDefaultViewHolds } = require('../host/default-view-holds.js');
 const { runTeardown } = require('../host/sdk-teardown.js');
 const { markGuardedDeletes } = require('../../engine/compat/push-result.js');
 
@@ -97,7 +97,7 @@ test('a workspace with no hold file holds nothing for any environment; once one 
 });
 
 test('a table whose held views were all released by hand (an empty list) neither stops the teardown nor warns', (t) => {
-  const { stopHeldTeardown } = require('../lib/default-view-holds.js');
+  const { stopHeldTeardown } = require('../host/default-view-holds.js');
   const workspaceDir = workspace(t);
   defaultViewHolds({ workspaceDir, environment: ENV, apply: true }).record('cnt_child', [VIEW]);
   defaultViewHolds({ workspaceDir, environment: ENV, apply: true }).record('cnt_other', []);

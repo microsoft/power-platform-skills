@@ -437,7 +437,7 @@ test('a help, a dry run and an apply load every module they loaded before, in th
   const reference = require('./fixtures/entry-load-order.json');
   const MOVED_WITH_THE_PAGES_PART = new Set(['writer/pages.js', 'engine/support/left-on-disk.js', 'engine/features/app/form-page-embeds.js',
     'engine/contract/phase-diff.js', 'engine/features/pages/solution.js']);
-  const HANDED_SETTLEMENT_BINDINGS = new Set(['scripts/lib/form-layout-reconcile.js', 'engine/managed/bound-runner.js', 'writer/dashboards.js']);
+  const HANDED_SETTLEMENT_BINDINGS = new Set(['scripts/host/form-layout-reconcile.js', 'engine/managed/bound-runner.js', 'writer/dashboards.js']);
   const MOVED_WITH_THE_TAIL = new Set(['writer/entry.js', 'writer/command-states.js', 'writer/run.js', 'scripts/host/genpage-sdk.js',
     'engine/transport/workspace-storage-guard.js', 'scripts/lib/app-component-scope.js', 'scripts/host/page-bindings.js',
     'engine/support/page-nesting.js', 'engine/features/pages/typed-push.js', 'engine/features/forms/page-reference-guard.js',

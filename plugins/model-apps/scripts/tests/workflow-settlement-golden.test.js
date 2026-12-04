@@ -28,7 +28,7 @@ const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
 const { BuildHalt } = require('../host/entity-provision.js');
 const { RETRY } = require('../host/retry-policy.js');
-const { settleDeclaredRule } = require('../lib/rule-settlement.js');
+const { settleDeclaredRule } = require('../host/rule-settlement.js');
 const { settleDeclaredBpf } = require('../host/bpf-settlement.js');
 
 const GOLDEN_FILE = path.join(__dirname, 'fixtures', 'workflow-settlement-golden.json');
@@ -282,7 +282,7 @@ const V = require('../../engine/tests/helpers/process-flow-vectors.js');
 const { HTTP_SEND_HISTORY } = require('../lib/sdk-http-client.js');
 function vectors() {
   const { completionBytesFor } = require('../lib/workflow-drive.js');
-  const { isAvailabilityRefusal } = require('../lib/rule-settlement.js');
+  const { isAvailabilityRefusal } = require('../host/rule-settlement.js');
   return V.pureAnswers({ completionBytesFor, isAvailabilityRefusal, HTTP_SEND_HISTORY });
 }
 

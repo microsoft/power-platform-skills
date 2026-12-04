@@ -57,7 +57,7 @@ able to tell what moved from the docs alone):
 | [`docs/app-builder-capabilities.md`](docs/app-builder-capabilities.md) | `/app-builder` **capabilities** — what ships today, with the evidence for each | You ship an app-builder capability |
 | [`docs/app-builder-design.md`](docs/app-builder-design.md) | `/app-builder` **design record** — Part I staged-flow architecture (**cited from code by section number — never renumber**), Part II the `--changed-only` contract | You change the staged flow or the partial-apply contract |
 | [`docs/configuration-create-recovery.md`](docs/configuration-create-recovery.md) | The maker-facing guide to interrupted configuration creates: why a build stops, `configuration-recovery.js`, every `configuration-create-*` stop code and its way forward | You change the receipt guard, the recovery command or a stop code |
-| [`docs/plain-dashboard-publication.md`](docs/plain-dashboard-publication.md) | The plain dashboard publication contract: the record written before a create, settlement, recovery, the maker's `--authorize` decisions, limits | You change `lib/dashboard-plain-publication.js`, `lib/dashboard-create-journal.js`, `host/dashboard-decision-command.js`, or a message they print |
+| [`docs/plain-dashboard-publication.md`](docs/plain-dashboard-publication.md) | The plain dashboard publication contract: the record written before a create, settlement, recovery, the maker's `--authorize` decisions, limits | You change `host/dashboard-plain-publication.js`, `lib/dashboard-create-journal.js`, `host/dashboard-decision-command.js`, or a message they print |
 | [`CHANGELOG.md`](CHANGELOG.md) | Keep-a-Changelog — at most 300 words per release entry and 45 per bullet, enforced by `scripts/tests/changelog-brevity.test.js`; the reasoning and evidence belong in the PR and `docs/` | Any user-visible change |
 | [`references/app-spec-schema.md`](references/app-spec-schema.md) | The App Spec contract (always-present fields) | You change the App Spec shape or validation |
 | [`references/app-spec-schema-advanced.md`](references/app-spec-schema-advanced.md) | The conditional App Spec fields (business rules, BPFs, commands, web resources, global choices, dashboards, roleGrants) — split out so the always-read contract stays small | You change one of those features |
@@ -3181,7 +3181,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   build at once (`managedStop`, never retried); its solution membership is added before its binding is
   recorded.
 - **Form layout** (`forms[].reconcile: "declared"`, `engine/features/forms/form-layout-reconcile.js`, handed the
-  managed feature contract by its Node binding `lib/form-layout-reconcile.js`; enabled by
+  managed feature contract by its Node binding `host/form-layout-reconcile.js`; enabled by
   `DECLARED_FEATURES.forms` in `contract/declared-features.js`): the order, section and spans of declared
   fields, the declared tabs and sections, a stated section width, stated `readOnly` / `hidden` (an
   explicit `false` clears), and a missing timeline, sub-grid, quick view or handler. Every control the spec
@@ -3356,7 +3356,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   may still land. Only that form is refused: other plain forms of the table build as before, and a settled group
   (no attempt, publish `confirmed` or `not-needed`) holds nothing. Remedy: declare it again with `reconcile:
   "declared"` and its key so the build settles it, or run the build again once that change has settled.
-- **Dashboard** (`dashboards[].reconcile: "declared"`, `lib/dashboard-reconcile.js`, enabled by
+- **Dashboard** (`dashboards[].reconcile: "declared"`, `host/dashboard-reconcile.js`, enabled by
   `DECLARED_FEATURES.dashboards` in `contract/declared-features.js`): a global Standard dashboard follows the
   spec tile by tile. Each tile has a `key`; a bound tile gets only what it authors written (target, `name`,
   stated spans), a new tile is appended after the occupied rows, and every tile the spec omits, a maker's
@@ -3471,7 +3471,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   named (`managedDashboards.stale`). The ids are identities, not consent: the download writes no store, so
   the first binding from the downloaded folder needs `adopt:dashboard:<key>`, and an identical unbound
   inspection binds nothing.
-- **Business rule** (`businessRules[].reconcile: "declared"`, `lib/rule-settlement.js`, enabled by
+- **Business rule** (`businessRules[].reconcile: "declared"`, `host/rule-settlement.js`, enabled by
   `DECLARED_FEATURES.rules` in `contract/declared-features.js`): a rule is ONE `workflows` row managed whole (one
   binding, kind `business-rule`); its nodes are not rows and a read gives them new ids, so they are never
   matched by text. Every condition, action and apply-action has a `key`, unique in the rule; the group key is
@@ -3993,7 +3993,7 @@ drift stop (a saved layer its group did not prove: the scope is blocked and its 
 that layer is also unpublished and gives the matching remedy; its code is unchanged.
 A declared dashboard's proof holds the saved row AS READ to what the write sent, every caption in every
 language; the only caption it sets aside is the empty `<labels><label description="" languagecode="…" /></labels>`
-the platform adds to a tab or section sent without one (`isPlatformEmptyCaption` in `lib/dashboard-reconcile.js`:
+the platform adds to a tab or section sent without one (`isPlatformEmptyCaption` in `host/dashboard-reconcile.js`:
 an empty caption with only `description` and `languagecode`; a caption with text is kept), on EVERY tab and
 section, an existing dashboard's included, since it carries no visible content. In an organization with a second
 language the platform also gives a new tile's cell a caption in each provisioned language it lacks, with text of
@@ -7228,7 +7228,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   the service protection limits at its own receipted POST is noted not started on that attempt's window; when the store proves the
   whole attempt unsent, the next unchanged build sends the same create again at the same id and body with no approval, and
   otherwise the stop calls the 429 uncertain and offers adoption. A view's stop
-  first records its id, both fingerprints and its scope in `ordinary-view-create.<hash>.json` (`lib/ordinary-view-continuation.js`;
+  first records its id, both fingerprints and its scope in `ordinary-view-create.<hash>.json` (`host/ordinary-view-continuation.js`;
   a record it cannot write and read back stops with "Do not rerun or reset this workspace"), and the maker's next build reads
   that one path before a name hit or a mint: an unchanged definition and kept draft are sent once more through the SDK's prepared
   push at the same id (absent: created; there: its 412 and exact judge); a clean synced copy at that id is instead confirmed by
@@ -7330,7 +7330,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   this release; a pinned (downloaded) dashboard, which is bound by its pin first and never consults the record; and
   `teardown-model-app.js --clear-workspace`, which deletes the record with the workspace (it keeps the dashboard as it always did).
 - **A dashboard the build creates on the plain path is published by the build when its published layer lags**
-  (`lib/dashboard-plain-publication.js`, `lib/dashboard-create-journal.js`, `host/dashboard-decision-command.js`; the contract
+  (`host/dashboard-plain-publication.js`, `lib/dashboard-create-journal.js`, `host/dashboard-decision-command.js`; the contract
   is [`docs/plain-dashboard-publication.md`](docs/plain-dashboard-publication.md) — read it before changing any of them).
   After a plain create the published captions can differ from the saved ones for a minute or more (live-verified on
   9.2.26115.1), and an app publish does not publish caption text; a verify inside that window fails. So the build reads both

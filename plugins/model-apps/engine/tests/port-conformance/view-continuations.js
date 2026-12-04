@@ -6,7 +6,7 @@
 //     workspace() answers a fresh, empty workspace; missing() a workspace that was never made; plantUntrusted(dir, file, text?) leaves at
 //     that record's name `text` (by default `{}`, something that is not a record); putDraft(dir, id) leaves the SDK's draft views/<id>.json in the workspace.
 //
-// A record is the one the library binding writes (scripts/lib/ordinary-view-continuation.js): its exact fields, for the scope its
+// A record is the one the library binding writes (scripts/host/ordinary-view-continuation.js): its exact fields, for the scope its
 // file name hashes, so a host that checks what it reads (the Node one does) reads it back.
 
 const test = require('node:test');

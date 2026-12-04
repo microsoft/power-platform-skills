@@ -12,7 +12,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { settleDeclaredDashboard, dashboardKey } = require('../lib/dashboard-reconcile.js');
+const { settleDeclaredDashboard, dashboardKey } = require('../host/dashboard-reconcile.js');
 const { withDashboardWorkspaceScope, runnerOf } = require('../lib/dashboard-recovery-workspace.js');
 const { lease: leaseOf, parts, halt, errorOf, codesOf, H, ID, APP, FP, SOURCE } = require('./helpers/bound-runner-lease.js');
 

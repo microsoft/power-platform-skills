@@ -33,7 +33,7 @@ const { createPublicationBarrier } = require('../../lib/publication-barrier.js')
 const { createAttemptSendObserver, runManagedFeature } = require('../../lib/managed-feature-contract.js');
 const { createDeferredWorkflowGate } = require('../../lib/deferred-workflow-gate.js');
 const { runSdkBuild, openBuildBindingGroups, createEngineEntry } = require('../../host/sdk-build.js');
-const rules = require('../../lib/rule-settlement.js');
+const rules = require('../../host/rule-settlement.js');
 const flows = require('../../host/bpf-settlement.js');
 const RULE = {
   entity: 'new_ticket', name: 'Hide notes when closed', reconcile: 'declared',

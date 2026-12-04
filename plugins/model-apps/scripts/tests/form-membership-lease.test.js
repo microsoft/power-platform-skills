@@ -15,7 +15,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundl
 const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
 const { ensureSolutionComponent } = require('../../engine/managed/membership.js');
 const { compileFormIntent } = require('../../engine/features/forms/artifact-intent.js');
-const flr = require('../lib/form-layout-reconcile.js');
+const flr = require('../host/form-layout-reconcile.js');
 
 const WRITES = ['prepareAttempt', 'markSending', 'noteAttemptDispatch', 'noteDashboardCreateDraft', 'noteDashboardCreateDispatch', 'noteDashboardCreateAnswer', 'noteSaved', 'commitGroup', 'retireUnsentAttempt', 'retireProvenUnsentAttempt', 'abandonAttempt'];
 const KEYED = ['noteDashboardCreateDraft', 'noteDashboardCreateDispatch', 'noteDashboardCreateAnswer', 'noteSaved'];

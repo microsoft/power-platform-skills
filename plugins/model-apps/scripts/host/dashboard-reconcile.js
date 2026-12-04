@@ -9,9 +9,9 @@
 //   reopen              dashboard-create-reopen.js's reopenedDraft, looked up on that module at each call, as before (a replacement
 //                       of its export after this module loaded is the one called)
 //   makerSdk            maker-sdk.js, required when a dashboard row is read or written, as before
-const recovery = require('./dashboard-recovery-workspace.js');
-const { expectedCreateBody } = require('./create-request-body.js');
-const contract = require('./managed-feature-contract.js');
+const recovery = require('../lib/dashboard-recovery-workspace.js');
+const { expectedCreateBody } = require('../lib/create-request-body.js');
+const contract = require('../lib/managed-feature-contract.js');
 const { createDashboardReconcile } = require('../../engine/features/dashboards/dashboard-reconcile.js');
 
 const {
@@ -22,7 +22,7 @@ const {
   recovery,
   expectedCreateBody,
   reopen: { reopenedDraft(...args) { return require('../../engine/features/dashboards/dashboard-create-reopen.js').reopenedDraft(...args); } },
-  makerSdk: { load: () => require('./maker-sdk.js') },
+  makerSdk: { load: () => require('../lib/maker-sdk.js') },
 });
 
 module.exports = {

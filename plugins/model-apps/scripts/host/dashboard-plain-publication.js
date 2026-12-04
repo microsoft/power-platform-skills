@@ -5,8 +5,8 @@
 // instance's, so it knows every claim this path issued.
 //   contract  managed-feature-contract.js, the process's one contract (its settleSleep: the wait before a publish is read back)
 //   journal   dashboard-create-journal.js, the record on disk
-const contract = require('./managed-feature-contract.js');
-const journal = require('./dashboard-create-journal.js');
+const contract = require('../lib/managed-feature-contract.js');
+const journal = require('../lib/dashboard-create-journal.js');
 const { createDashboardPlainPublication } = require('../../engine/features/dashboards/dashboard-plain-publication.js');
 
 const { openPlainDashboardPublication, recoverRecordedDashboard, readSavedSystemForm, classifyCreateAnswer, consumeOrdinaryClaim } = createDashboardPlainPublication({ contract, journal });

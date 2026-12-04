@@ -23,8 +23,8 @@ async function main() {
   const answers = await V.dashboardAnswers({
     recovery: require(path.join(lib, 'dashboard-recovery-workspace.js')),
     reopen: require(path.join(lib, '..', '..', 'engine', 'features', 'dashboards', 'dashboard-create-reopen.js')),
-    plain: require(path.join(lib, 'dashboard-plain-publication.js')),
-    reconcile: require(path.join(lib, 'dashboard-reconcile.js')),
+    plain: require(path.join(lib, '..', 'host', 'dashboard-plain-publication.js')),
+    reconcile: require(path.join(lib, '..', 'host', 'dashboard-reconcile.js')),
   }, world);
   const text = JSON.stringify(answers, null, 2);
   const at = process.argv.indexOf('--write');

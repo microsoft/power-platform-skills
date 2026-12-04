@@ -214,7 +214,7 @@ test('a capability one composition\'s lease made is held for another composition
 });
 
 test('the default-view holds store forwards to the library binding at each call, so naming it loads nothing', () => {
-  const holds = require('../lib/default-view-holds.js');
+  const holds = require('../host/default-view-holds.js');
   const seen = [];
   const own = { defaultViewHolds: holds.defaultViewHolds, holdPersistedDefaultViews: holds.holdPersistedDefaultViews };
   try {

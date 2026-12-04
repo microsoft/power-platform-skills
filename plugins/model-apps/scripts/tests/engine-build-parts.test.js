@@ -309,7 +309,7 @@ const memoryStorage = require('../../engine/support/memory-storage.js');
 const lifetime = require('../../engine/transport/sdk-lifetime.js');
 const { createWorkflowWire, ORIGIN: WF_ORIGIN } = require('./helpers/workflow-wire.js');
 const { clientOver } = require('./helpers/managed-wire.js');
-const { compileRuleIntent } = require('../lib/rule-settlement.js');
+const { compileRuleIntent } = require('../host/rule-settlement.js');
 
 const WRITE_LIKE = /write|append|mkdir|mkdtemp|rm|unlink|rename|copy|cp$|truncate|symlink|link|utimes|chmod|chown|open/i;
 async function trapped(work) {

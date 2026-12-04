@@ -22,7 +22,7 @@
 //
 // This is the decision half, and the record's shape. The record FILES are the host's: the writer's `stores.viewContinuations` port
 // (engine/ports/writer.js) — readRecord(dir, file), amendRecord(dir, file, change), holdsDraftFile(dir, id) — whose Node binding is
-// scripts/lib/ordinary-view-continuation.js (it reads a record through isViewCreateRecord below, so every host trusts the same records).
+// scripts/host/ordinary-view-continuation.js (it reads a record through isViewCreateRecord below, so every host trusts the same records).
 // Besides that store: `entropy.uuid` (each record's revision), `url.parse` (the environment's origin, for its fingerprint and for the
 // readers of a lost create, push-outcome.js) and, optionally, `hash.sha256Hex` (the fingerprint's SHA-256; the engine's own without it).
 const { sha256 } = require('../../support/hash.js');

@@ -21,7 +21,7 @@ const { createIntentCatalog } = require('../../engine/contract/creates-catalog.j
 const { BuildHalt } = require('../host/entity-provision.js');
 const { RETRY } = require('../host/retry-policy.js');
 const { businessRuleDef } = require('../host/sdk-build.js');
-const { settleDeclaredRule, compileRuleIntent, validateDeclaredRule } = require('../lib/rule-settlement.js');
+const { settleDeclaredRule, compileRuleIntent, validateDeclaredRule } = require('../host/rule-settlement.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { largestRule } = require('./helpers/workflow-largest.js');
 const { carryToViews } = require('./helpers/sdk-views.js');
@@ -1379,7 +1379,7 @@ test('an activation another process records as made while this one replays it is
 // nothing — not as the availability answer that skips a rule, nor as a 4xx that proves a write refused — even when its chain also
 // carries that code or that status. Inert on today's bundle, whose errors carry no facts.
 test('a typed final error is never an availability refusal, nor an answered refusal, whatever its chain also says', () => {
-  const { isAvailabilityRefusal } = require('../lib/rule-settlement.js');
+  const { isAvailabilityRefusal } = require('../host/rule-settlement.js');
   const { answeredRefusal } = require('../lib/workflow-drive.js');
   const unavailable = { code: 'BUSINESS_RULE_API_UNAVAILABLE' };
   const refused = { code: 'CONNECTION_ERROR', statusCode: 403 };

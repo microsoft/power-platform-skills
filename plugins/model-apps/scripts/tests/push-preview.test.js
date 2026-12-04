@@ -14,7 +14,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const pp = require('../lib/push-preview.js');
+const pp = require('../host/push-preview.js');
 const { readOnlyHttpClient, READ_ONLY_WRITE_REFUSED, findingOf, publicError } = require('../../engine/support/readonly-operations.js');
 const bar = require('./helpers/command-bar-org.js');
 

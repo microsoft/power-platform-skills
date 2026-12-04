@@ -23,7 +23,7 @@ test('the managed table publisher routes, reads, sends one PublishXml, confirms,
 });
 
 test('the recovery of a lost view publish proves, refuses and words each outcome exactly as recorded', async () => {
-  const answers = await V.recoveryAnswers({ ...require('../host/managed-scope-publisher.js'), ...require('../lib/view-publication-recovery.js') });
+  const answers = await V.recoveryAnswers({ ...require('../host/managed-scope-publisher.js'), ...require('../host/view-publication-recovery.js') });
   assert.deepStrictEqual(plain(answers), GOLDEN.recovery);
 });
 
@@ -84,7 +84,7 @@ test('the old-path publisher constructed with `new` publishes, refuses and recov
   const { createManagedTablePublisher: C } = require('../host/managed-scope-publisher.js');
   const constructed = (...args) => new C(...args);
   assert.deepStrictEqual(plain(await V.publisherAnswers({ createManagedTablePublisher: constructed })), GOLDEN.publisher);
-  const answers = await V.recoveryAnswers({ ...require('../lib/view-publication-recovery.js'), createManagedTablePublisher: constructed });
+  const answers = await V.recoveryAnswers({ ...require('../host/view-publication-recovery.js'), createManagedTablePublisher: constructed });
   assert.deepStrictEqual(plain(answers), GOLDEN.recovery);
 });
 
@@ -95,7 +95,7 @@ test('the recovery\'s `visit` is a real async function, on the old path and from
   const { types } = require('node:util');
   const { viewPublicationRecovery } = require('../../engine/managed/view-publication-recovery.js');
   const contract = { confirmUncertainPublication: async () => {} };
-  for (const visit of [require('../lib/view-publication-recovery.js').visit, viewPublicationRecovery({ contract }).visit]) {
+  for (const visit of [require('../host/view-publication-recovery.js').visit, viewPublicationRecovery({ contract }).visit]) {
     assert.strictEqual(types.isAsyncFunction(visit), true);
     assert.deepStrictEqual([visit.name, visit.length, Object.prototype.toString.call(visit)], ['visit', 1, '[object AsyncFunction]']);
     assert.throws(() => new visit({}), TypeError);
@@ -104,7 +104,7 @@ test('the recovery\'s `visit` is a real async function, on the old path and from
 });
 
 test('the publisher\'s and the recovery\'s edges answer as recorded: a lost or worded PublishXml, a carried group, the wired route, an unsent dispatch, pending words', async () => {
-  const lib = { ...require('../host/managed-scope-publisher.js'), ...require('../lib/view-publication-recovery.js') };
+  const lib = { ...require('../host/managed-scope-publisher.js'), ...require('../host/view-publication-recovery.js') };
   assert.deepStrictEqual(plain(await V.publisherEdgeAnswers(lib)), EDGES.publisher);
   assert.deepStrictEqual(plain(await V.recoveryEdgeAnswers(lib)), EDGES.recovery);
 });

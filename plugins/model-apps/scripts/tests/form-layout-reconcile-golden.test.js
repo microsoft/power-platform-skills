@@ -13,7 +13,7 @@ const GOLDEN = require('./fixtures/form-layout-reconcile-golden.json');
 const { goldenAnswers } = require('./helpers/form-layout-golden.js');
 
 test('a declared form creates, edits, adopts, refuses, halts, recovers and publishes exactly as recorded', async () => {
-  const answers = JSON.parse(JSON.stringify(await goldenAnswers(require('../lib/form-layout-reconcile.js'))));
+  const answers = JSON.parse(JSON.stringify(await goldenAnswers(require('../host/form-layout-reconcile.js'))));
   for (const [name, recorded] of Object.entries(GOLDEN)) assert.deepEqual(answers[name], recorded, name);
   assert.deepEqual(Object.keys(answers), Object.keys(GOLDEN));
 });
@@ -76,7 +76,7 @@ test('the declared form settlement reads its contract once: null, a throwing get
 });
 
 // The old path's call surface is the one it had before the module moved: every export keeps its kind, `.length`, name and
-// constructibility, as recorded by script from scripts/lib/form-layout-reconcile.js before the split (an async function stays
+// constructibility, as recorded by script from scripts/host/form-layout-reconcile.js before the split (an async function stays
 // non-constructible; an ordinary one stays constructible), in the same order.
 test('every export of the old path keeps the shape it had before the move', () => {
   const fn = (length, name, constructible) => ({ typeof: 'function', length, name, constructible });
@@ -95,7 +95,7 @@ test('every export of the old path keeps the shape it had before the move', () =
     try { Reflect.construct(String, [], v); } catch { constructible = false; }
     return { typeof: 'function', length: v.length, name: v.name, constructible };
   };
-  const lib = require('../lib/form-layout-reconcile.js');
+  const lib = require('../host/form-layout-reconcile.js');
   assert.deepEqual(Object.fromEntries(Object.entries(lib).map(([k, v]) => [k, shapeOf(v)])), RECORDED);
   assert.deepEqual(Object.keys(lib), Object.keys(RECORDED));
 });
@@ -110,7 +110,7 @@ test('a declared form over memory ports settles the same on the Node binding and
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
   const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
-  const node = JSON.parse(JSON.stringify(await formLayoutAnswers(require('../lib/form-layout-reconcile.js'))));
+  const node = JSON.parse(JSON.stringify(await formLayoutAnswers(require('../host/form-layout-reconcile.js'))));
   // The scenarios reach what they claim: a create, an unchanged rerun, an update, an adoption, a recovery, two confirmed publishes
   // and the refusals with their own codes.
   const decisions = Object.fromEntries(Object.entries(node).map(([name, s]) => [name, s.steps.map((st) => st.decision.action || st.decision.code || (st.decision.sent ? 'published' : 'withheld'))]));

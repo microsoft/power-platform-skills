@@ -17,7 +17,7 @@ barrierModule.createPublicationBarrier = (...args) => {
 };
 // The same way, the body's opening of a plain dashboard's publication is heard (it takes `openPlainDashboardPublication` when it is
 // loaded): `onPlainOpened` sees what the body hands it — the root's ordinary port and the run's barrier — and changes nothing.
-const plainModule = require('../lib/dashboard-plain-publication.js');
+const plainModule = require('../host/dashboard-plain-publication.js');
 const openPlain = plainModule.openPlainDashboardPublication;
 let onPlainOpened = null;
 plainModule.openPlainDashboardPublication = (args) => {

@@ -48,7 +48,7 @@ function nodeObserver() {
 
 test('the push preview findings, projections, SDK calls and throwaway folder match the golden (Node)', async () => {
   const observe = nodeObserver();
-  assertGolden(NAME, vectorText(await pushPreviewVectors(require('../lib/push-preview.js'), pushPreviewCases(), observe)));
+  assertGolden(NAME, vectorText(await pushPreviewVectors(require('../host/push-preview.js'), pushPreviewCases(), observe)));
 });
 
 test('the golden compares the same under a CRLF checkout', () => {
