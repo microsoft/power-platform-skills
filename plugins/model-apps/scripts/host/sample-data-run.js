@@ -8,18 +8,11 @@
 //                 warning lines.
 //
 // Memory: sample rows can be many (220,000 is a real spec), and the engine copies its request once (host/engine-node-core.js
-// encodeRequest). So the request carries the spec WITHOUT its rows (withoutSampleRows: a shallow copy of the spec's own keys, nothing
-// deep-copied), and the operation reads the rows in place through sampleRows(). The rows are never encoded, copied or snapshotted, so a
-// run through the engine needs what the phase called directly needs.
+// encodeRequest). So the request carries the spec WITHOUT its rows (engine/support/spec-without-sample-rows.js: a shallow copy of the
+// spec's own keys, nothing deep-copied), and the operation reads the rows in place through sampleRows(). The rows are never encoded,
+// copied or snapshotted, so a run through the engine needs what the phase called directly needs.
 const { createNodeEngine, rethrow } = require('./engine-node-core.js');
-
-// The spec's own keys in order, without `sampleData`; the spec itself when it has none of its own.
-function withoutSampleRows(spec) {
-  if (!spec || typeof spec !== 'object' || !Object.prototype.hasOwnProperty.call(spec, 'sampleData')) return spec;
-  const rest = {};
-  for (const key of Object.keys(spec)) if (key !== 'sampleData') rest[key] = spec[key];
-  return rest;
-}
+const { withoutSampleRows } = require('../../engine/support/spec-without-sample-rows.js');
 
 function inputOf(spec, dataModelInRun) {
   return { spec: withoutSampleRows(spec), ...(dataModelInRun ? { dataModelInRun: true } : {}) };
