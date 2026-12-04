@@ -4,7 +4,7 @@
 // by the group's family.
 //
 // WHY A SHARED MAP. A table publish ships the saved layer of everything on the table, so before a managed publish is sent,
-// publishManagedScope (lib/managed-feature-contract.js) reads every committed group the store has on the scope — a form's
+// publishManagedScope (host/managed-feature-contract.js) reads every committed group the store has on the scope — a form's
 // publish also reads the table's managed views and charts, a sibling form, and so on. If each caller passed its own
 // reader, every feature would have to read every other family's rows, and a feature that did not know a family would
 // skip it. Instead each family registers its reader here once, and every publish reads each covered group with its own

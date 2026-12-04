@@ -37,8 +37,8 @@
 //     opened one, always got. withDashboardCreateReceipt keeps its export and refuses RUN_SCOPE_MISSING before its push runs;
 //   - the transport a send observer wraps by default: lib/dataverse-auth.js makeRequest, asked only when none is given;
 //   - a timer for the wait between a publish's read-backs, and node:crypto randomUUID for a dispatch token none was handed;
-//   - the declaration check bound to this host's output redaction (lib/managed-bindings.js checkDeclaration);
-//   - the answer rules over Node's hashing, Buffer and URL (lib/dashboard-create-answers.js).
+//   - the declaration check bound to this host's output redaction (host/managed-bindings.js checkDeclaration);
+//   - the answer rules over Node's hashing, Buffer and URL (host/dashboard-create-answers.js).
 // One instance per process, so the table of the dispatches a fresh run's confirmation pass already read stays process-wide.
 // The exports stay a plain object, member for member as before.
 

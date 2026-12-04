@@ -1,9 +1,9 @@
 'use strict';
-// The workflow effect gate, with its context passed explicitly (see lib/workflow-effect-context.js for the rules it
+// The workflow effect gate, with its context passed explicitly (see host/workflow-effect-context.js for the rules it
 // enforces; they are unchanged). What differs from the Node module:
 //   - no AsyncLocalStorage: the context of an effect is the object `openWorkflowEffect(effect)` returns, and a request
 //     carries it as the `workflowEffect` facet of its scope (engine/context/request-scope.js). The Node host may still
-//     supply an ambient lookup (`ambient()`), which is how lib/workflow-effect-context.js keeps its old exports;
+//     supply an ambient lookup (`ambient()`), which is how host/workflow-effect-context.js keeps its old exports;
 //   - no Node built-ins: hashing, fresh tokens, byte decoding and URL parsing come from the host, so the module runs in
 //     a bare V8 context.
 
@@ -11,7 +11,7 @@ const { canonicalJson, normalizeGuid } = require('../contract/canonical.js');
 
 const MISMATCH = 'managed-workflow-effect-mismatch';
 // A store's refusal to note an outcome the explicit fence asked it to note only for a dispatch that is no longer the
-// record's (lib/managed-bindings.js noteEffectOutcome with `expect`): the reply came too late to settle anything.
+// record's (host/managed-bindings.js noteEffectOutcome with `expect`): the reply came too late to settle anything.
 const OUTCOME_STALE = 'managed-effect-outcome-stale';
 const ZERO_GUID = '00000000-0000-0000-0000-000000000000';
 const UNCERTAIN = new Set(['dispatching', 'unconfirmed']);
@@ -247,7 +247,7 @@ function createWorkflowEffectKit(host) {
 
   /**
    * The gate the client asks before each request (`deps.workflowEffectGate` of createAzHttpClient). `store` is the
-   * managed binding handle (lib/managed-bindings.js) that holds the effects. The context of a request is its scope's
+   * managed binding handle (host/managed-bindings.js) that holds the effects. The context of a request is its scope's
    * `workflowEffect` facet; `ambient`, when given, is asked for one only when the request carries none. `newToken`, when given,
    * mints this gate's dispatch tokens instead of the kit's: a caller that shares one kit keeps drawing its tokens from its own
    * source (engine/transport/run-transport.js mints them from its entropy port, the library's other gates from theirs).
@@ -329,7 +329,7 @@ function createWorkflowEffectKit(host) {
         // it, never to a token read back from the record, which another dispatch may have replaced.
         let minted = null;
         // `expect` — `{ dispatchToken }` — is given by the explicit fence: the store then notes the outcome only while that
-        // dispatch is still the record's and its attempt still pending (lib/managed-bindings.js noteEffectOutcome), so a
+        // dispatch is still the record's and its attempt still pending (host/managed-bindings.js noteEffectOutcome), so a
         // late reply cannot overwrite what a newer dispatch or a later note recorded. The ambient route gives none, and
         // calls the store as it always has — except for a 412 (below).
         // A keyed context's mark and dispatch-qualified notes go through its own ingress; nothing else of the gate does.

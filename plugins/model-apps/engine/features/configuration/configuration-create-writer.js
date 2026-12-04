@@ -3,7 +3,7 @@
 // references, Custom APIs with their request parameters and response properties, and duplicate-detection rules with their
 // conditions. Every new row is ONE flat POST at the stable id host/configuration-create-plan.js compiled for it, sent once:
 //
-//   prepare the unit (lib/configuration-create-state.js prepareCreateUnit: a durable receipt BEFORE anything is sent)
+//   prepare the unit (host/configuration-create-state.js prepareCreateUnit: a durable receipt BEFORE anything is sent)
 //   for each new row, in the compiled order (a root before its children):
 //     seal the row as dispatched (saved and read back BEFORE the socket call: from here on it is "possibly sent")
 //     POST /<entity set>   the compiled body, byte for byte, through withConfigurationWriteView's view (no HTTP retry of any kind)
@@ -279,7 +279,7 @@ function createDefaultConfigurationWriter(options = {}) {
    *   executeCreateUnit({ handle, unit }, { membership? }) -> { rootId, childIds: { <slot>: id }, created: [rowId] }
    * `membership(items)` is the caller's existing ensure-and-prove over [{ kind, key, id }] (value rows are never passed);
    * it answers the items NOT proven members, and any is configuration-create-membership-incomplete. Every stop throws a
-   * configuration-create-* halt (lib/configuration-create-state.js configurationCreateHalt).
+   * configuration-create-* halt (host/configuration-create-state.js configurationCreateHalt).
    */
   async function executeCreateUnit(compiled, { membership } = {}) {
     const handle = compiled && compiled.handle;

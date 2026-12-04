@@ -70,7 +70,7 @@ const digest = (data) => crypto.createHash('sha256').update(data).digest('hex').
  * it (a GUID has no dots, and its groups are 4, 4, 4 and 12 characters long):
  *   - a field that names it: `"pid": 1234`, `pid=1234` (lock and owner records);
  *   - a temporary sibling `<name>.<pid>.<suffix>.tmp`, all in one path segment (host/safe-fs.js, download-model-app.js,
- *     generate-page-manifest.js, promote-intent-pages.js, host/apply-snapshot-store.js, lib/configuration-create-state.js,
+ *     generate-page-manifest.js, promote-intent-pages.js, host/apply-snapshot-store.js, host/configuration-create-state.js,
  *     host/temp-workspace.js), and `<file>.tmp.<pid>.<n>` (the telemetry region cache);
  *   - a run's own folder `<prefix><pid>-<6 characters>` (host/temp-workspace.js workspaces and holds), and the `cleared-<pid>-`,
  *     `access-list-<pid>-`, `access-list-probe-<pid>-` and `skills-acl-<pid>-` names (host/apply-snapshot-store.js, host/private-folder.js,

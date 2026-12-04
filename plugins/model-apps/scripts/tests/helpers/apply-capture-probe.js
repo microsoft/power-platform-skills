@@ -29,7 +29,7 @@ const OBSERVED = Object.freeze([
   'host/verify-spec.js',
   'host/engine-build-deps.js',
   'host/changed-only-flow.js',
-  'lib/creates-passthrough.js',
+  'host/creates-passthrough.js',
   'list-connections.js',
   'lib/telemetry/skill-completed.js',
   'host/workspace-binding.js',

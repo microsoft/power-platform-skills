@@ -1,5 +1,5 @@
 'use strict';
-// The configuration quarantine (lib/configuration-create-state.js quarantineUnreadableReceipt), made two ways on a workspace
+// The configuration quarantine (host/configuration-create-state.js quarantineUnreadableReceipt), made two ways on a workspace
 // folder: by today's function (`legacy`) and through the Node records adapter (`adapter`, scripts/host/node/records.js), with the
 // decisions today's function makes inside its lease taken here, around the port's lease and writes, from today's file names and
 // marker form. helpers/records-patterns.js merges these in, so the process killed in the middle of one (helpers/records-child.js)

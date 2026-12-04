@@ -30,7 +30,7 @@ const spec = Object.freeze({
   connectionReferences: [{ logicalName: 'contoso_c1', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sharepointonline' }],
 });
 
-// A workspace holding one quarantined receipt (lib/configuration-create-state.js), and the acknowledgment the build command would
+// A workspace holding one quarantined receipt (host/configuration-create-state.js), and the acknowledgment the build command would
 // hand every attempt of one invocation (the same object each time).
 function quarantined() {
   const workspaceDir = makeTempDir('writer-latches');

@@ -101,7 +101,7 @@ test('a lease\'s terminal port fixes protected or missing once, when it is made:
 const ENV = 'https://contoso.crm.dynamics.com';
 const ROOT_SOURCES = Object.freeze({ dataverse: Object.freeze({ audience: 'dataverse', getToken: () => 'token' }) });
 
-// A real store (lib/managed-bindings.js), a real build write root's run made with the managed create kit, and the real terminal
+// A real store (host/managed-bindings.js), a real build write root's run made with the managed create kit, and the real terminal
 // maker counted: `made` lists each call's arguments, `answer` may replace what the maker answers.
 function cellWorld({ managed = true, kit = true, answer = null, run = null, ...rest } = {}) {
   const configuration = Object.hasOwn(rest, 'configuration') ? rest.configuration : CONFIGURATION;

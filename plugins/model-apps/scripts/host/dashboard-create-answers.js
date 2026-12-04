@@ -1,5 +1,5 @@
 'use strict';
-// The answer rules of a managed attempt's send observer and of a dashboard create receipt (lib/managed-feature-contract.js
+// The answer rules of a managed attempt's send observer and of a dashboard create receipt (host/managed-feature-contract.js
 // createAttemptSendObserver, which re-exports them): which answers say the service did not carry a request out, which
 // request is a receipt's own create and which answer acknowledges it. The rules are plain functions of a request and its
 // answer (engine/managed/dashboard-create-answers.js, which also decides which bodies are bytes: any Uint8Array, a Buffer

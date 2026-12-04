@@ -8,7 +8,7 @@
 // read only for a request that carries no scope (run-scope-gates.js, strict precedence).
 //
 // The ambient context is handed in as closures, never as a store. Every host, Node's library binding
-// (lib/workflow-effect-context.js) included, hands run-scope-gates.js NO_AMBIENT_SLOT: a read that answers undefined and a run
+// (host/workflow-effect-context.js) included, hands run-scope-gates.js NO_AMBIENT_SLOT: a read that answers undefined and a run
 // that refuses (RUN_SCOPE_MISSING). A run carries its context on its requests (workflowEffectFacets, withWorkflowEffectView).
 
 const { openWorkflowEffect } = require('../context/workflow-effect-gate.js');
@@ -85,7 +85,7 @@ function createWorkflowEffectContext(host) {
 
   /**
    * The gate the client asks before each request (`deps.workflowEffectGate` of createAzHttpClient). `store` is the
-   * managed binding handle (lib/managed-bindings.js) that holds the effects.
+   * managed binding handle (host/managed-bindings.js) that holds the effects.
    */
   function createWorkflowEffectGate({ store } = {}) {
     // The kit's gate is made WITHOUT its ambient fallback (it would read the ambient context for a scoped request that names

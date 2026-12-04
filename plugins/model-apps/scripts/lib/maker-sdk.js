@@ -26,7 +26,7 @@
 //     workspace storage is asked to write;
 //   - the leftover lister: host/workspace-configuration-memory.js legacyCopyFolders — the sensitive folders of a workspace still holding
 //     files an earlier plugin version wrote (names only, never content); the warning goes to stderr as every script's warnings do;
-//   - the client theme read policy (lib/app-theme-reads.js, scoped by each request's view), required only for a caller that asks for
+//   - the client theme read policy (host/app-theme-reads.js, scoped by each request's view), required only for a caller that asks for
 //     `themeReads` (the build and verify; the download takes the explicit route, engine/gates/session-root.js);
 //   - the Power Apps service client, required only for a caller that asks for `connectivity`: it pulls in the Azure CLI token code,
 //     which an instance that never reads connections does not need.

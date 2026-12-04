@@ -13,7 +13,7 @@
 /**
  * @param {object} [httpClient] - the SDK's HttpClient; the az-token one for the run's environment when omitted (a test seam)
  * @param {object} [deps] - { creates, fence } (see configurationContext); omitted, the helper's default create port: the plain
- *   pass-through (lib/creates-passthrough.js)
+ *   pass-through (host/creates-passthrough.js)
  * @param {object} entry - what the entry captured: makeClient (env) => the command's own client; ensureOk the established refusal line
  *   (lib/dataverse-auth.js); withThrowawaySdk (host/throwaway-sdk.js); readDeploymentBindings, configurationContext, planConfiguration
  *   and applyConfiguration (host/configuration-artifacts.js)

@@ -17,7 +17,7 @@
 //              above, never on the client's own request path (`compatRequest`). That credential is read as today's route reads it
 //              (host/sdk-first.js: getPowerAppsTokenAsync), off the event loop and ended with the invocation (`powerAppsTokenOver`).
 //   barrier    the invocation's ONE publication barrier (lib/publication-barrier.js): every publish of the run is screened by it.
-//   dispatch   the dispatch kit, the ambient observer's own reply rules (lib/managed-feature-contract.js).
+//   dispatch   the dispatch kit, the ambient observer's own reply rules (host/managed-feature-contract.js).
 //   managedCreate the managed create set's content kit: the readers the ambient managed create transport judges content with.
 //   powerAppsAvailability  only with the compat role: whether the invocation has a Power Apps credential, over the compat client's
 //              own reader, answering 'available' or the token-unavailable code and never the token (`availabilityOver`). build-root.js
@@ -68,7 +68,7 @@ const MANAGED_CREATE = Object.freeze({
   notStartedAnswer: MFC.notStartedAnswer, dataverseErrorCode: MFC.dataverseErrorCode,
 });
 
-// The process's ONE workflow effect kit (lib/workflow-effect-context.js), whose store gates the transport's gated sessions are
+// The process's ONE workflow effect kit (host/workflow-effect-context.js), whose store gates the transport's gated sessions are
 // screened with (engine/transport/run-transport.js `effectGates`), so the transport makes no second kit of its own. Its gate maker
 // is looked up at each call on the module, as a test watching it sees each gate made. The library's kit reads a body and a path as
 // the transport's own did for every body and address a build hands it: text, a Buffer, an absolute or relative URL

@@ -1,6 +1,6 @@
 'use strict';
 // A declared (`createIdentity: "stable-v1"`) view create that Dataverse's service protection limits refused before it ran, every
-// physical send of it (lib/managed-feature-contract.js view refusal witness). Each refusal is a complete 429 with one of three codes:
+// physical send of it (host/managed-feature-contract.js view refusal witness). Each refusal is a complete 429 with one of three codes:
 //   429 { "error": { "code": "0x80072322", "message": "Number of requests exceeded the limit of 6000 over time window of 300 seconds." } }
 // (https://learn.microsoft.com/power-apps/developer/data-platform/api-limits). The store then proves the attempt unsent
 // (managed-bindings.js attemptProvenUnsent), but proves nothing of the local draft: the binding store keeps a projection of the view,

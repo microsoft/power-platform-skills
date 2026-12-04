@@ -1,7 +1,7 @@
 'use strict'; // @test area=gates layer=root kind=transition
 // The explicit managed create set facet (`managedCreateSet`, engine/gates/gate-run.js and create-facets.js over engine/gates/managed-create-set.js)
 // and the explicit create run handle (`createRun`, over engine/gates/create-run.js) against the ambient route every
-// caller uses today — lib/managed-create-transport.js (runWithManagedCreateSet, composeWriteGates, AsyncLocalStorage) and
+// caller uses today — host/managed-create-transport.js (runWithManagedCreateSet, composeWriteGates, AsyncLocalStorage) and
 // host/creates-stable-build.js (port.run, materialised, its pin scopes in an AsyncLocalStorage) — paired in the harness
 // of gate-pairs.test.js (helpers/gate-pairs.js): one scenario run in both modes, each recorded as one ordered trace, the
 // explicit side the engine bundle evaluated in a strict realm. Each pair is parity, strengthened (with the control that

@@ -7,7 +7,7 @@
 //   screen({ method, url, body, headers }) -> throw to refuse the request unsent, null to let it pass as any other, or a
 //   send handle { dispatching(), answered(res) } that makes the request send-once: `dispatching()` runs synchronously
 //   right before the send (a throw leaves it unsent) and `answered(res)` gets { statusCode, headers, body } or { error }.
-// This module is that gate for the managed-binding row protocol (lib/managed-bindings.js `rowProtocol`):
+// This module is that gate for the managed-binding row protocol (host/managed-bindings.js `rowProtocol`):
 //   - createDeferredManagedCreateGate() is made with the client, before the store is open, and bound ONCE to the
 //     invocation's store later (as lib/deferred-workflow-gate.js is for workflow effects);
 //   - withManagedCreateSetView(set, fn) runs `fn(view)` (the SDK operation) inside the scope of the attempts the set prepared

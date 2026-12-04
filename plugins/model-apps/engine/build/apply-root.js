@@ -16,7 +16,7 @@
 //   createProtectedHookup     the protected configuration hookup (engine/build/apply-protected-hookup.js)
 //   createRootLeases          the root's leases (engine/build/apply-root-leases.js), over the same create drivers as the hookup
 //   inventoryRefusal(error)   marks a connection-inventory refusal, and isInventoryRefusal(error) tests the mark: the brand is the
-//   isInventoryRefusal(error) host's (lib/connection-inventory-refusals.js on Node, loaded only when a refusal is marked or tested)
+//   isInventoryRefusal(error) host's (host/connection-inventory-refusals.js on Node, loaded only when a refusal is marked or tested)
 
 const { createBuildWriteRoot } = require('../gates/write-root.js');
 const { WORKFLOW_CODES } = require('../gates/build-workflow-gate.js');

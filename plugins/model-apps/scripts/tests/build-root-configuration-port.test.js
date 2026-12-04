@@ -790,7 +790,7 @@ async function sentOnceOverLease(name) {
 test('over a root lease the solution\'s version is set once through the lease\'s configuration-write child: a lost answer or a rejected post is never sent again, a refused scope sends nothing, the ambient client is never used', () => sentOnceOverLease('version'));
 test('over a root lease a found item\'s solution membership is added once through the lease\'s configuration-write child: never sent again, nothing on a refused scope, never the ambient client', () => sentOnceOverLease('membership'));
 test('over a root lease a caller\'s creation port that hands its work no writer is refused at the engine entry: nothing is sent, through the lease or the ambient client', async () => {
-  // A pass-through port, which hands its work no writer (lib/creates-passthrough.js): the runtime would push the row itself.
+  // A pass-through port, which hands its work no writer (host/creates-passthrough.js): the runtime would push the row itself.
   const r = await leaseSdkWrite('create', 'lost', () => ({ creates: createPassthroughCreates() }));
   assert.equal(r.error && r.error.code, 'build-ops-refused', r.error ? r.error.stack : 'no error');
   assert.match(String(r.error.message), /creates is the root's/);

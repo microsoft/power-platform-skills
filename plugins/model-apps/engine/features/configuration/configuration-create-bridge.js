@@ -25,7 +25,7 @@ function createConfigurationCreateBridges() {
    * `apiUrl(path)` answers the absolute Web API URL of a path such as '/customapis'. The rest is what the build's own runtime
    * needs beside them, handed over separately from the temporary solution SDK: `workspaceDir` the durable app workspace the
    * receipt lives in, `reader` the header-less provision SDK the proof reads go through, `environmentUrl` and
-   * `authoringLanguageCode` the receipt's context (lib/configuration-create-state.js createStateContext). `sleep(ms)` replaces the
+   * `authoringLanguageCode` the receipt's context (host/configuration-create-state.js createStateContext). `sleep(ms)` replaces the
    * wait between the reads that prove a new rule published (a test's clock; a build passes none and waits for real).
    */
   function attachConfigurationCreateBridge(sdk, { httpClient, apiUrl, workspaceDir, reader, environmentUrl, authoringLanguageCode, sleep } = {}) {

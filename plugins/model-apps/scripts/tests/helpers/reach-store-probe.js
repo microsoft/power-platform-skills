@@ -4,11 +4,11 @@
 // module-private AsyncLocalStorage instances, so the probe wraps the prototype's methods and tells the instances apart by
 // the module that calls them (each store is entered and read only by the module that declares it):
 //   configuration      lib/configuration-transport.js      the configuration write scope
-//   workflow           lib/workflow-effect-context.js      the managed workflow effect gate
-//   theme              lib/app-theme-reads.js              the strict theme read scope
+//   workflow           host/workflow-effect-context.js      the managed workflow effect gate
+//   theme              host/app-theme-reads.js              the strict theme read scope
 //   createRun          host/creates-stable-build.js         the build's create run
-//   managedCreate      lib/managed-create-transport.js     the deferred managed-create gate
-//   dashboardReceipts  lib/managed-feature-contract.js     the dashboard receipts of a managed build
+//   managedCreate      host/managed-create-transport.js     the deferred managed-create gate
+//   dashboardReceipts  host/managed-feature-contract.js     the dashboard receipts of a managed build
 //   permits            lib/publication-barrier.js          the publication barrier's send permits
 // `entered` counts run/enterWith; `readValue` and `readEmpty` count getStore calls that found a store and found none.
 // Calls are passed through unchanged: the probe observes, it never changes what a store holds. Install it before the

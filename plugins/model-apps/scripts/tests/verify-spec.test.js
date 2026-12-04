@@ -3804,7 +3804,7 @@ test('verifySpec: a spec without configuration fields adds no configuration sect
   assert.ok(!(r.unverified || []).some((u) => /configuration/.test(u)), 'nothing configuration-related is unverified');
 });
 
-// --- managed bindings (lib/managed-bindings.js readManagedManifest): a bound view or chart is held to its bound id ---------------------
+// --- managed bindings (host/managed-bindings.js readManagedManifest): a bound view or chart is held to its bound id ---------------------
 
 test('verifySpec: a bound view or chart is read by its bound id; a pending or unusable group is unverified, never a pass', async () => {
   const VIEW_ID = '11111111-2222-4333-8444-555555555555';

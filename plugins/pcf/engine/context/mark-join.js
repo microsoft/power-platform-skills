@@ -2,7 +2,7 @@
 // The one way a send joins the durable marks it must make before (and the notes it must make after) its request leaves.
 //
 // A mark is a call into a store that records "this write may have been sent" (a workflow effect set dispatching, a
-// managed row claimed, a publish permit spent). Today every store marks synchronously (lib/managed-bindings.js writes
+// managed row claimed, a publish permit spent). Today every store marks synchronously (host/managed-bindings.js writes
 // under its lease with sync fs), but a store over a remote records port answers a promise. A send must not leave before
 // its marks are durable, and must not leave at all when one fails, so the client waits for them — and only when there
 // is something to wait for, because an `await` of a plain value still adds a turn, and a turn is a point where another

@@ -1,7 +1,7 @@
 'use strict'; // @test area=gates layer=root kind=transition
 // The workflow driver (host/workflow-drive.js driveState) on both routes, as a maker sees a run: what it exits with and
 // says, what it sends, what it leaves on disk, and what the next run then does. Today's route opens the effect with
-// lib/workflow-effect-context.js `withWorkflowEffectView` (a view in the effect's context) over a client with the ambient gate;
+// host/workflow-effect-context.js `withWorkflowEffectView` (a view in the effect's context) over a client with the ambient gate;
 // the explicit route opens the run's `workflowEffect` scope (engine/gates/gate-run.js) over a client made with the
 // run's decisions. The contract-level difference between them (a store failure inside the gate: passed on, or held by
 // the scope's owner) is declared in gate-pairs.test.js; here, through the driver, a maker sees the same on both for

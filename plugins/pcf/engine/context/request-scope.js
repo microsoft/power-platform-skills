@@ -2,7 +2,7 @@
 // Explicit request scope: the write authority of one operation, carried by the object that sends its requests rather
 // than by the async call stack.
 //
-// The gates (engine/context/configuration-transport.js, lib/workflow-effect-context.js, ...) read a request's facet here and
+// The gates (engine/context/configuration-transport.js, host/workflow-effect-context.js, ...) read a request's facet here and
 // nowhere else: no gate keeps an ambient store that would follow the continuations of a call (that needs `node:async_hooks`,
 // which a bare V8 host does not have), so a run's authority reaches only the requests sent through its view.
 //

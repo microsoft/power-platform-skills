@@ -82,7 +82,7 @@ function setupFeatureState(run) {
   // The managed-artifacts store (bindings of declared artifacts), when the build has one.
   const managedArtifacts = opts.managedArtifacts || null;
   run.managedArtifacts = managedArtifacts;
-  // The creation port: the build's own create port (opts.creates; the plain pass-through of lib/creates-passthrough.js when the
+  // The creation port: the build's own create port (opts.creates; the plain pass-through of host/creates-passthrough.js when the
   // caller brings none): fresh ids for this call, execute exactly once, nothing kept between calls. That port answers 'created'
   // whenever execute returned, but a declared artifact's execute answers the checked push ({ outcome: 'saved'|'refused'|'unknown',
   // code }, pushChecked), so a 'created' is read through that answer: only a saved push made the row.
@@ -209,7 +209,7 @@ function setupFeatureState(run) {
     // here), else the engine's; called as a method of its module, as before the run moved.
     if (ops) (run.defaults.workflowDrive ? run.defaults.workflowDrive() : workflowDrive).bindWorkflowPort(ops.workflow); else opts.workflowEffectGate.bind(workflowStore);
   }
-  // Protected configuration's deferred managed-create gate (lib/managed-create-transport.js), made only while protected configuration is
+  // Protected configuration's deferred managed-create gate (host/managed-create-transport.js), made only while protected configuration is
   // in play (protectedConfigurationInPlay) and installed on the shared HTTP client with the workflow gate. It is bound here, once, to the
   // store every attempt shares, and the hookup is made over both before the build's first service change: its debt sweep, preflight and
   // opt-in-removed stop run ahead of every write. Without a store nothing is bound and no hookup is made (create-identity-unverified).

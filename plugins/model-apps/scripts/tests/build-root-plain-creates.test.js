@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=root kind=behaviour
 
 // The plain creation port of the build root: the terminal part's `plainCreates()` (engine-build-parts.js: the pass-through port,
-// lib/creates-passthrough.js) is called by the root only, once per plain lease, at the first ready open of that lease's terminal
+// host/creates-passthrough.js) is called by the root only, once per plain lease, at the first ready open of that lease's terminal
 // port, and its `run` is what the lease's plain driver allocates ids with. A protected-eligible build never asks for it: its creates
 // are the protected port's, or refused before their descriptor is read. Nothing a family is handed leads to the factory or its port.
 

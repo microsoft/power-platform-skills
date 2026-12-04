@@ -79,7 +79,7 @@ function createRunSettlements(host) {
     if (made) return made;
     const contract = contractModule.createManagedFeatureContract({
       // The one refusing slot for every observer (the contract asks once per createAttemptSendObserver), as the Node host hands
-      // (lib/managed-feature-contract.js receiptStore).
+      // (host/managed-feature-contract.js receiptStore).
       receiptStore: () => NO_AMBIENT_SLOT,
       defaultTransport() { throw Object.assign(new Error('a run host hands every send observer its own transport'), { code: PORT_MISSING }); },
       // The clock port's sleep as the port declares it (engine/ports/clock.js: `sleep(ms, { cancel })`). Nothing cancels a settle

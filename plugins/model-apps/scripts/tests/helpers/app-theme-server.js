@@ -23,7 +23,7 @@
 //                    identity rests on (Active), or none / an inactive one (`keys` option).
 //   solution         a record joins the solution only through the MSCRM.SolutionUniqueName header (an SDK made with
 //                    `solutionHeader: true`) or AddSolutionComponent. The default SDK is header-less, as the build's is.
-// The SDK is made over the strict theme read policy (lib/app-theme-reads.js), as maker-sdk.js makes it with themeReads.
+// The SDK is made over the strict theme read policy (host/app-theme-reads.js), as maker-sdk.js makes it with themeReads.
 // The one-row-per-layer rule is the appsetting alternate key (see `keys`):
 // https://learn.microsoft.com/power-apps/developer/data-platform/define-alternate-keys-entity
 // https://learn.microsoft.com/en-us/power-apps/maker/model-driven-apps/modern-theme-overrides

@@ -309,7 +309,7 @@
     2
    ],
    [
-    "lib/creates-passthrough.js#createPassthroughCreates",
+    "host/creates-passthrough.js#createPassthroughCreates",
     "import",
     "bare",
     1
@@ -1384,7 +1384,7 @@
     1
    ],
    [
-    "lib/creates-passthrough.js#createPassthroughCreates",
+    "host/creates-passthrough.js#createPassthroughCreates",
     "import",
     "bare",
     1
@@ -2472,7 +2472,7 @@
     4
    ],
    [
-    "lib/creates-passthrough.js#createPassthroughCreates",
+    "host/creates-passthrough.js#createPassthroughCreates",
     "import",
     "bare",
     1
@@ -3133,7 +3133,7 @@
     4
    ],
    [
-    "lib/creates-passthrough.js#createPassthroughCreates",
+    "host/creates-passthrough.js#createPassthroughCreates",
     "import",
     "bare",
     1
@@ -3584,7 +3584,7 @@
     4
    ],
    [
-    "lib/creates-passthrough.js#createPassthroughCreates",
+    "host/creates-passthrough.js#createPassthroughCreates",
     "import",
     "bare",
     1
@@ -3638,7 +3638,7 @@
     1
    ],
    [
-    "lib/creates-passthrough.js#createPassthroughCreates",
+    "host/creates-passthrough.js#createPassthroughCreates",
     "guard",
     "bare",
     1
@@ -4191,7 +4191,7 @@
     1
    ],
    [
-    "lib/creates-passthrough.js#createPassthroughCreates",
+    "host/creates-passthrough.js#createPassthroughCreates",
     "import",
     "bare",
     1

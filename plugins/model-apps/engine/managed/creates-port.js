@@ -1,5 +1,5 @@
 'use strict';
-// The create ports with stable identities, both with the same call shape as the plain pass-through (lib/creates-passthrough.js),
+// The create ports with stable identities, both with the same call shape as the plain pass-through (host/creates-passthrough.js),
 //   await creates.run({ kind, key, identity, childKeys }, async ({ id, childIds }) => actualSdkResult)
 // so a call site needs no change when the build hands it one of them instead.
 //

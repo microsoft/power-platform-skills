@@ -331,7 +331,7 @@ function declarationChecker(redact) {
 const ownedEffects = (a, effects) => (effects || []).filter((x) => x.attemptToken === a.token);
 
 /**
- * Does the attempt's own record prove that nothing it sent was carried out (lib/managed-feature-contract.js
+ * Does the attempt's own record prove that nothing it sent was carried out (host/managed-feature-contract.js
  * recoverManagedAttempt, route 1)? Only with a send window, which markSending arms in the same write that marks it
  * sending and only for an observed send: no counted mutation is still possibly applied, no answer acknowledged a root or
  * a save, and every workflow effect it owns is still unsent with no dispatch token, or fulfilled by a read (it was never

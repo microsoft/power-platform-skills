@@ -111,7 +111,7 @@ function nodeVerifyEnvironment(entry, captured) {
   function throwawayReaderFor(env, opts = {}) {
     let client = opts.httpClient || null;
     const makeClient = opts.makeClient || createAzHttpClient;
-    // sdkOptions.themeReads: the theme's read (the reader's appTheme), strict theme policy (lib/app-theme-reads.js), `verify-theme-` folder, read where it always was. Without it, `throwawayPrefix` names the folder ALONE (the engine's lease judges its own theme reads): one of the two names, else refused before a folder is made.
+    // sdkOptions.themeReads: the theme's read (the reader's appTheme), strict theme policy (host/app-theme-reads.js), `verify-theme-` folder, read where it always was. Without it, `throwawayPrefix` names the folder ALONE (the engine's lease judges its own theme reads): one of the two names, else refused before a folder is made.
     const nameOnly = (options) => { const named = options ? options.throwawayPrefix : undefined; if (named === undefined) return 'verify-dashboard-'; if (['verify-theme-', 'verify-dashboard-'].includes(named)) return named; throw new TypeError('verify: a throwaway folder is named verify-theme- or verify-dashboard-'); };
     return async (sdkOptions) => throwawaySdk(env, client || (client = makeClient(env, nodeTransport(env))), sdkOptions && sdkOptions.themeReads ? 'verify-theme-' : nameOnly(sdkOptions), sdkOptions);
   }

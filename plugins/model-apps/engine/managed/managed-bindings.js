@@ -465,7 +465,7 @@ function createManagedBindings(port) {
       validateChildReceipt(a.acknowledgedChildCreates, a, `${where}.acknowledgedChildCreates`);
     }
     validatePublication(a.publication, a.family, `${where}.publication`, { attempt: true });
-    // The send window (markSending with an observer; lib/managed-feature-contract.js createAttemptSendObserver). Absent on
+    // The send window (markSending with an observer; host/managed-feature-contract.js createAttemptSendObserver). Absent on
     // an attempt sent without one — nothing then says what reached the service, and recovery only proves.
     //   { possible: 0, notStarted: 2, epoch: 3 }
     //     possible    mutations that reached the transport in the attempt's windows and were not answered by a
@@ -797,7 +797,7 @@ function createManagedBindings(port) {
     }
   }
 
-  // The frozen workflow mutation shapes (lib/workflow-effect-context.js classifies requests into them), with the method
+  // The frozen workflow mutation shapes (host/workflow-effect-context.js classifies requests into them), with the method
   // each is sent with and the effects it may carry.
   const REQUEST_SHAPES = Object.freeze({
     'rule-create': Object.freeze({ method: 'POST', effects: Object.freeze(['create']) }),
@@ -1767,7 +1767,7 @@ function createManagedBindings(port) {
       },
       /**
        * The send observer, after the service answered one counted mutation with a rejection that says it was not carried
-       * out (lib/managed-feature-contract.js notStartedAnswer), while the window that counted it was still open: move it
+       * out (host/managed-feature-contract.js notStartedAnswer), while the window that counted it was still open: move it
        * from possible to notStarted. Nothing else lowers `possible`, so a lost answer, a crash, an answer under another
        * epoch (a null one over a rule's or flow's window included) or a failed write here leaves the attempt possibly sent.
        */
@@ -2075,7 +2075,7 @@ function createManagedBindings(port) {
       },
       /**
        * Seal what ONE request is about to carry for the rows of a sending configuration attempt, and mark them dispatched,
-       * in one write before the request leaves (lib/managed-create-transport.js). rows: [{ kind, key, id, sentFields,
+       * in one write before the request leaves (host/managed-create-transport.js). rows: [{ kind, key, id, sentFields,
        * sentSha256 }] — every row the request contains (a deep insert seals its root and children together). A row the
        * protocol does not name under that id, a row already dispatched (its first sealed request is kept), or an epoch
        * that is not the window's current one is refused: nothing is written and the request is not sent.
@@ -2097,8 +2097,8 @@ function createManagedBindings(port) {
         });
       },
       /**
-       * The send-once transport (lib/managed-create-transport.js), after the service answered ONE sealed create request (a
-       * POST whose every row is a create) with a rejection that says it was not carried out (lib/managed-feature-contract.js
+       * The send-once transport (host/managed-create-transport.js), after the service answered ONE sealed create request (a
+       * POST whose every row is a create) with a rejection that says it was not carried out (host/managed-feature-contract.js
        * notStartedAnswer: a 400, 403, 404 or 412 carrying a Dataverse error code, or a 412 to an If-Match request; never a
        * `$batch`), while the scope that sent it was
        * still open (#847). A single Dataverse operation that fails is rolled back whole — a deep insert's children with its
@@ -2721,7 +2721,7 @@ function createManagedBindings(port) {
         }, own ? { key, fenced: own.token } : { key });
       },
       /**
-       * Note what the answer to an effect's dispatch says (see lib/workflow-effect-context.js). `expect` — `{ dispatchToken }`
+       * Note what the answer to an effect's dispatch says (see host/workflow-effect-context.js). `expect` — `{ dispatchToken }`
        * — comes from the explicit write gates (engine/gates/gate-run.js) and the ambient gate's 412 note: the outcome is
        * then noted only while the effect is still dispatching under that very dispatch and its attempt is still pending at
        * the effect's generation, in the same change that writes it; otherwise (the effect committed away, too) nothing is

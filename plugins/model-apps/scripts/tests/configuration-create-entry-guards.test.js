@@ -1,7 +1,7 @@
 'use strict';
 // The configuration create receipt stops every entry that can change an environment for an app (#807): the build engine
 // (sdk-build.js runSdkBuild), the changed-only flow and the build command, each over a REAL receipt, quarantine or crash-left
-// evidence written by lib/configuration-create-state.js. No shortcut gets past it: a phase-only apply, an App Spec that no longer
+// evidence written by host/configuration-create-state.js. No shortcut gets past it: a phase-only apply, an App Spec that no longer
 // declares any configuration, the protected path and a changed-only apply all stop before anything is read or sent, and nothing
 // certifies the environment (no baseline, no changed-only snapshot). A workspace with no receipt is unchanged.
 //

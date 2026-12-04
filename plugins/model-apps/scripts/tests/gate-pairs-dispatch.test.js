@@ -1211,7 +1211,7 @@ test('gate dispatch strengthened: audience — the receipt\'s create and the per
   assert.equal(handoffs(own.explicit.trace), 2, `control: their own connection\n${own.explicit.trace.join('\n')}`);
 });
 
-// A receipt's create through a percent-spelled target: today's route decodes the path once (lib/managed-feature-contract.js
+// A receipt's create through a percent-spelled target: today's route decodes the path once (host/managed-feature-contract.js
 // canonicalOperationPath) and records the create as the receipt's; the explicit route cannot read the path as one
 // (publish-request.js pathOf), so it refuses the create before the port, the store untouched — the approved difference,
 // fail-closed on a target that is not canonical. Through the canonical target both routes record the same.
@@ -1230,7 +1230,7 @@ test('gate dispatch strengthened: a percent-spelled receipt target — today\'s 
 });
 
 // A receipt's create answered 200 or 201 with an empty object and no row id: today's route reads it as the create's
-// complete answer and records it (lib/managed-feature-contract.js createAnswered), as it always did; the explicit route
+// complete answer and records it (host/managed-feature-contract.js createAnswered), as it always did; the explicit route
 // cannot tell from it which row was made (engine/gates/receipt-evidence.js), so it records the create's dispatch and does
 // not acknowledge it — left unacknowledged, and so never replayed as made. The service is documented to answer a create
 // with a 204 naming the row in OData-EntityId, or a 201 with the row: the two controls, a reply naming the row and the

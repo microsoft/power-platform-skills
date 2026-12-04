@@ -1,5 +1,5 @@
 'use strict';
-// Scenarios over the configuration create receipt (lib/configuration-create-state.js) whose every answer, error and resulting
+// Scenarios over the configuration create receipt (host/configuration-create-state.js) whose every answer, error and resulting
 // `configuration-create-state.*` file is recorded, so the receipt can be held byte for byte to what the released module wrote while
 // its logic moves. A state file written by a released plugin must be continued identically, so the files are part of the answer.
 //

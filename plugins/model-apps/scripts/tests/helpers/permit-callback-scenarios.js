@@ -22,7 +22,7 @@ const bodyText = (b) => (b === undefined || b === null ? '' : Buffer.isBuffer(b)
 
 // One barrier, one client over it, and the fake service behind the gate: `answer(n, req)` scripts the n-th answer that
 // reaches the socket; any other is 204 with no body. The barrier holds the permit's scope, as a managed publication does
-// before it asks for its permit (lib/managed-feature-contract.js publishManagedScope).
+// before it asks for its permit (host/managed-feature-contract.js publishManagedScope).
 function world(createPublicationBarrier, answer = null) {
   const trace = [];
   const barrier = createPublicationBarrier();

@@ -1,5 +1,5 @@
 'use strict';
-// A managed publication (lib/managed-feature-contract.js publishManagedScope) whose dispatch journal fails ONCE, on a real
+// A managed publication (host/managed-feature-contract.js publishManagedScope) whose dispatch journal fails ONCE, on a real
 // binding store in a workspace folder, through the plugin's real HTTP client and the publication barrier's real gate,
 // with a publisher that swallows that failure and publishes again — on both sides of the write boundary:
 //   pre-write   the journal write throws before anything is written (the store still owes the publication);

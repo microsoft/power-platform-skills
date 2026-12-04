@@ -3,7 +3,7 @@
 // host/verify-spec.js verifySpec) and through verifySpec over the entry's own reader (readerFor with isolatedReaderFor, as
 // verifyDeployment wires them), over the stateful fake organisation. The theme check is the only one that reads under the strict
 // theme read policy: readerFor's appTheme makes a throwaway SDK with that policy and runs verifyAppTheme through
-// lib/app-theme-reads.js ambientThemeRunFor, whose reads are sent through a theme read view of that SDK, so each request carries
+// host/app-theme-reads.js ambientThemeRunFor, whose reads are sent through a theme read view of that SDK, so each request carries
 // the operation's theme read scope. An in-process probe (helpers/reach-store-probe.js) counts the requests that carried it, so
 // each case also proves the read really went through it — and the control, a spec with no theme, that nothing does.
 //

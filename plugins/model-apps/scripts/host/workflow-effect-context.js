@@ -5,8 +5,8 @@
 // A workflow write cannot be told apart by its URL: a rule body update is
 //   POST /api/data/v9.2/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.UpdateProcessWithWfomJson
 // whatever the rule, and the row it changes is `body.Entity.workflowid`. So the write is identified by the effect it
-// carries out, not by a URL: lib/managed-feature-contract.js `withWorkflowEffect` persists one effect record
-// (lib/managed-bindings.js `workflowEffects`) as definitely-unsent and runs the write through a view whose requests carry a
+// carries out, not by a URL: host/managed-feature-contract.js `withWorkflowEffect` persists one effect record
+// (host/managed-bindings.js `workflowEffects`) as definitely-unsent and runs the write through a view whose requests carry a
 // context that holds that record (`workflowEffectFacets`). The client (lib/sdk-http-client.js, `deps.workflowEffectGate`) asks the gate this
 // module builds before every request:
 //   - a read (GET, HEAD) always passes with its ordinary retry and spends nothing, even for a row whose earlier

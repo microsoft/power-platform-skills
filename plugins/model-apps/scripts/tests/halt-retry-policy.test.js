@@ -78,7 +78,7 @@ const POLICY = {
   // The workspace's lease is held at a build's start: by a --clear-workspace that is moving the folder, or by a writer that does not let go within the bounded wait.
   // Running the phases again takes it no sooner, and the refusal quotes the lease's path, which holds the maker's folder.
   'workspace-busy': { kinds: ['never'] },
-  // The managed binding store (lib/managed-bindings.js) exists and cannot be trusted: a run again reads the same file. Held through the real engine and CLI openers.
+  // The managed binding store (host/managed-bindings.js) exists and cannot be trusted: a run again reads the same file. Held through the real engine and CLI openers.
   'managed-binding-store-unreadable': { kinds: ['never'], via: 'create-stable-identities.test.js' },
   'publication-risk-accepted': { kinds: ['never'], via: 'sdk-build-declared-forms.test.js' },
   'publication-risk-record-unconfirmed': { kinds: ['never'], via: 'sdk-build-declared-forms.test.js' },

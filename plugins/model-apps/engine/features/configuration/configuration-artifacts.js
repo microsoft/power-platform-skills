@@ -1451,7 +1451,7 @@ function settle(op, ctx, result, { id, back, action, fields, childIds, origin, u
 
 const INVENTORY = Symbol('configuration-artifacts.inventory');
 
-// The create port a caller without one gets: the plain pass-through (lib/creates-passthrough.js). It allocates a
+// The create port a caller without one gets: the plain pass-through (host/creates-passthrough.js). It allocates a
 // fresh id per create, and the declared name is the identity, so a later run finds an earlier run's row by that name.
 // It serves only a caller without ctx.createUnits — the standalone helpers (create-connection-reference.js and the
 // like) — and there a retry after a lost create answer can still create a second row.
@@ -1558,7 +1558,7 @@ async function applyCreate(op, ctx, result, known) {
 
 // ---------------------------------------------------------------------------------------------
 // The default build's new rows (ctx.createUnits): closed singleton creates at stable ids, through a durable receipt
-// (host/configuration-create-writer.js over host/configuration-create-plan.js and lib/configuration-create-state.js).
+// (host/configuration-create-writer.js over host/configuration-create-plan.js and host/configuration-create-state.js).
 // The modules are required lazily: the plan module requires this one, and a caller without ctx.createUnits (the
 // standalone helpers, the protected path) never loads them.
 

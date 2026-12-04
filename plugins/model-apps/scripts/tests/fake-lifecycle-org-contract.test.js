@@ -1096,7 +1096,7 @@ test('fake contract: an unknown or missing function argument, and a key that is 
 // The opt-in serviceRepresentation answers a create sent with Prefer: return=representation as the Web API does: 201, the
 // Preference-Applied echo, a body with @odata.context, its etag and the selected primary key, and NO OData-EntityId
 // (https://learn.microsoft.com/power-apps/developer/data-platform/webapi/create-entity-web-api#create-with-data-returned).
-// The real judge (lib/managed-create-transport.js answerOf) must acknowledge that answer from its body alone, and must not
+// The real judge (host/managed-create-transport.js answerOf) must acknowledge that answer from its body alone, and must not
 // fall back to acknowledging a 201 whose body has lost the key: that is unknown, as a created row with no identity is.
 test('a represented create answers 201 with its body as identity, and the judge acknowledges it from the body alone', async () => {
   const { answerOf } = require('../host/managed-create-transport.js');

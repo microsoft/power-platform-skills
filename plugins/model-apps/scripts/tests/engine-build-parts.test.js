@@ -2,7 +2,7 @@
 // The entry's own parts of the build root (scripts/host/engine-build-parts.js), composed into a real root over a loopback
 // Dataverse: the readers are the host's page backend and verify's isolated reader, each over the client the root hands it and
 // sending nothing when it is made; the terminal part is the configuration family's own value POST, removal code and value entrance,
-// and the managed feature runner (lib/managed-feature-contract.js) itself;
+// and the managed feature runner (host/managed-feature-contract.js) itself;
 // and the production factory refuses a composition that leaves a part out, before anything is sent.
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');

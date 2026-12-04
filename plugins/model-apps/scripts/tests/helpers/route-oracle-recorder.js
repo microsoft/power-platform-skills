@@ -504,7 +504,7 @@ function installBoundary({ emit, pluginFile, fold, Module, acknowledged = () => 
 // delivered once, when the store has durably acknowledged the very receipt that send dispatched: the same root, attempt
 // token, send epoch, dispatch token and body. A 2xx, another receipt's note or a note that threw is not that acknowledge.
 // Each store handle the managed binding store's rules open (engine/managed/managed-bindings.js createManagedBindings: every set of
-// rules made over a file store — the library binding's, lib/managed-bindings.js, and the one each build's binding-group openers make,
+// rules made over a file store — the library binding's, host/managed-bindings.js, and the one each build's binding-group openers make,
 // engine/build/writer/binding-groups.js), handed to `observe` in place. The factory is wrapped when its module loads, before any
 // importer destructures it, and each set of rules it makes has its two openers wrapped before it is returned: openManagedBindings's
 // handle, and openManagedContext's `store`. The rules' own call of openManagedBindings from openManagedContext is not wrapped (it is

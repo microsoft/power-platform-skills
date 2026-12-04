@@ -216,7 +216,7 @@ function createConfigurationRuntime(parts = {}, view = undefined, scope) {
     // The build's create port only when it can stand in for the configuration kinds' own (it protects every one of
     // them and resolves: C.configurationAcceptsPort). The build's port protects the kinds of its own catalog or none
     // (the plain pass-through), and half using it would send these creates under random ids; otherwise the helper
-    // uses its default, the plain pass-through (lib/creates-passthrough.js): without the protected opt-in the
+    // uses its default, the plain pass-through (host/creates-passthrough.js): without the protected opt-in the
     // configuration kinds load no stable-id module. Ordinary creation never depends on a port being supplied. Under the
     // protected opt-in the port is the protected one, always: exact ids from the binding store, never a name. Over a lease (scope) the
     // options' port is never read: there it is the root's own ordinary allocator (theme, field security, page embeds), and the lease

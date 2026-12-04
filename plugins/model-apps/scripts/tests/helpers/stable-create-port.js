@@ -2,7 +2,7 @@
 
 // A test-local double of a stable create port (mode 'stable'): the call shape the configuration helper consumes from
 // any port that plans each create's id. The plugin ships no such port in this release (its default is the plain
-// pass-through, lib/creates-passthrough.js); this double proves the helper's consuming side on its own:
+// pass-through, host/creates-passthrough.js); this double proves the helper's consuming side on its own:
 //
 //   run({kind, key, identity, childKeys}, execute)
 //     -> {outcome: 'created', id, childIds, ids, result, evidence}

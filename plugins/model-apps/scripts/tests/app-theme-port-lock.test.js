@@ -1,7 +1,7 @@
 'use strict'; // @test area=features layer=root kind=transition
 
 // The build body's theme path, run twice over the real vendored SDK and the theme fake (helpers/app-theme-server.js): once as
-// every command runs it today (runSdkBuild, whose theme run is the SDK's own, lib/app-theme-reads.js ambientThemeRunFor), and
+// every command runs it today (runSdkBuild, whose theme run is the SDK's own, host/app-theme-reads.js ambientThemeRunFor), and
 // once through the engine entry (createEngineEntry), whose theme run comes from its lease's theme port, `ops.theme.open(base)`.
 // The port here is a double that answers each base with that same ambient run, so the two routes can differ only in WHICH
 // run the body asks for and how often: requests, their order and the outcome must be equal, and the port must be opened on

@@ -191,7 +191,7 @@ async function built() {
   return { root, org, pristine, names: seededNames(org), harness, specPath, debt };
 }
 
-// The managed binding store file of the workspace, if any (lib/managed-bindings.js names it managed-bindings.<sha256>.json).
+// The managed binding store file of the workspace, if any (host/managed-bindings.js names it managed-bindings.<sha256>.json).
 function storeFile(harness) {
   const name = fs.readdirSync(harness.workspaceDir).find((file) => /^managed-bindings\.[0-9a-f]{64}\.json$/.test(file));
   return name ? path.join(harness.workspaceDir, name) : null;

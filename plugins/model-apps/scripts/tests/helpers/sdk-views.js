@@ -52,7 +52,7 @@ function watchViews(sdk, install) {
 }
 
 // While `fn` runs, every view made of `sdk` in `fn`'s own async flow also carries `view`'s scope. For a test whose own executor
-// opens a run's view (lib/managed-create-transport.js withManagedCreateSetView) around a body that is handed no view, only a
+// opens a run's view (host/managed-create-transport.js withManagedCreateSetView) around a body that is handed no view, only a
 // grant, and sends on the views it makes of the context's SDK: the root hands such a body a set child of its own, this stands in
 // for it. Two such runs interleaved on one SDK each keep their own view, so the flow is followed, not a member swapped.
 const SENDING = new (require('node:async_hooks').AsyncLocalStorage)();

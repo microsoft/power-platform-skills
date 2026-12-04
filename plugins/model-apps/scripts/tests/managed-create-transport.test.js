@@ -1,5 +1,5 @@
 'use strict';
-// The send-once request boundary of a protected create set (lib/managed-create-transport.js), driven through the
+// The send-once request boundary of a protected create set (host/managed-create-transport.js), driven through the
 // plugin's real HTTP client (lib/sdk-http-client.js) with a fake transport: inert outside a set's scope; inside one,
 // every row is sealed in the store before its request leaves, sent at most once, and anything the set did not prepare —
 // an unbound gate, a DELETE, a `$batch`, an unclassified write, another id or parent, a fenced epoch — is refused unsent

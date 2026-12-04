@@ -126,7 +126,7 @@ function askedOf(h) {
   return [pending.token, { id: value.id, parentId: value.parentId, capture, declarationSha256: pending.declarationSha256 }, { planned: Object.freeze({}), key: value.key }];
 }
 
-// The lease's operations with its creation entrance watched, never replaced: the body's own adapter (lib/configuration-body-creates.js,
+// The lease's operations with its creation entrance watched, never replaced: the body's own adapter (host/configuration-body-creates.js,
 // bound by the runtime the carried scope makes) still calls the lease's entrance, and the work the lease's driver runs is still the
 // body's own (host/configuration-artifacts.js applyCreate), after `during(entry)` sees the pair the driver hands it. `runs` keeps each descriptor.
 const watchedOps = (ops, { during = null, after = null, runs = [] } = {}) => {

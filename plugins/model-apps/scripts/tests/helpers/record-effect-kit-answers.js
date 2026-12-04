@@ -91,7 +91,7 @@ function kitsAt(root) {
   try { Promise.resolve(settlements.workflowSettlement.settleDeclaredRule()).catch(() => {}); } catch { /* refused, as above */ }
   if (made.length !== 1) throw new Error(`the settlements made ${made.length} kits`);
   kits.settlements = made.pop();
-  require(path.join(root, 'scripts', 'lib', 'workflow-effect-context.js'));
+  require(require('./lib-or-host.js').libOrHost('workflow-effect-context', path.join(root, 'scripts')));
   if (made.length !== 1) throw new Error(`the library made ${made.length} kits`);
   kits.library = made.pop();
   return Object.fromEntries(Object.entries(kits).map(([name, kit]) => [name, answersOf(kit)]));

@@ -1,6 +1,6 @@
 'use strict'; // @test area=features layer=root kind=transition
 // The view refusal witness on its own, both readings: today's send observer's receipt scope with kind 'view'
-// (lib/managed-feature-contract.js withDashboardReceiptView) and the engine gate's (engine/gates/view-create-refusal.js). Only
+// (host/managed-feature-contract.js withDashboardReceiptView) and the engine gate's (engine/gates/view-create-refusal.js). Only
 // a service protection 429 to the witnessed create itself — a direct POST to savedqueries naming the reserved id, with the pinned
 // body — is noted not started, and only on the window of the attempt and epoch the witness was opened for:
 //   429 { "error": { "code": "0x80072322", "message": "Number of requests exceeded the limit of 6000 over time window of 300 seconds." } }

@@ -2,7 +2,7 @@
 
 // app.theme against the REAL vendored SDK (setAppTheme / getAppTheme) and a stateful fake of what it reads and writes
 // (helpers/app-theme-server.js), layered on the app-membership fake so the SAME SDK instance also holds the app's exact
-// Main-form obligation. The SDK is made over the strict theme read policy (lib/app-theme-reads.js), header-less like the
+// Main-form obligation. The SDK is made over the strict theme read policy (host/app-theme-reads.js), header-less like the
 // build's, unless a test asks for the solution header. These pin, at the wire: the request budget (a set publishes its
 // new version web resource and nothing else; the app is published once, through the publication port), what a set may
 // claim (a property, never a created record), and what a read the policy cannot place does to the outcome.
@@ -29,7 +29,7 @@ const appPublishes = (server) => server.writes().filter((line) => /<appmodule>/.
 const publishXml = (server) => server.writes().filter((line) => line.startsWith('POST /PublishXml'));
 const versionOf = (server) => server.theme.webResources.find((resource) => /\/apptheme\//.test(resource.name));
 
-// The build's create port as it is today (lib/creates-passthrough.js), recording every request it was handed.
+// The build's create port as it is today (host/creates-passthrough.js), recording every request it was handed.
 function recordingPort() {
   const inner = createPassthroughCreates();
   const port = { runs: [], run: (request, execute) => { port.runs.push(request); return inner.run(request, execute); } };

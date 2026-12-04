@@ -4,7 +4,7 @@
 // (sdk-build.js runSdkBuild), the changed-only flow (engine/build/changed-only/flow.js) and teardown (teardown-model-app.js).
 //
 // WHY at every entry, and before anything else. A build that was interrupted while it created configuration rows leaves a
-// receipt in the app's workspace (lib/configuration-create-state.js) saying which rows it meant to create at which ids and how
+// receipt in the app's workspace (host/configuration-create-state.js) saying which rows it meant to create at which ids and how
 // far each got. Nothing may send a row of such a unit again on its own (a lost answer does not say whether the service
 // committed it), and nothing may take a shortcut past it either: a changed-only no-op, a phase-only apply, a protected-path
 // switch or a teardown would otherwise report success, certify a baseline or delete tables while the receipt still says the

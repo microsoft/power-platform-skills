@@ -1,5 +1,5 @@
 'use strict';
-// The plain pass-through create port (lib/creates-passthrough.js): it mints the ids a create asks for, runs the create exactly once,
+// The plain pass-through create port (host/creates-passthrough.js): it mints the ids a create asks for, runs the create exactly once,
 // and lets every failure through unchanged. It keeps no journal, so nothing here may look like a fence.
 const test = require('node:test');
 const assert = require('node:assert/strict');

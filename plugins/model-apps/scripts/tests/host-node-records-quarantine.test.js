@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=unit kind=transition
-// The configuration quarantine (quarantineUnreadableReceipt in lib/configuration-create-state.js) through today's function and
+// The configuration quarantine (quarantineUnreadableReceipt in host/configuration-create-state.js) through today's function and
 // through the Node records adapter (scripts/host/node/records.js), the adapter's side made of the port's lease and writes
 // (helpers/records-quarantine-patterns.js). The adapter is not wired; these tests hold it to today's files before any caller is.
 //   PARITY      twin folders, one quarantine (or one continuation of an interrupted one) each way: the same steps in the same
@@ -196,7 +196,7 @@ test('KILLED a quarantine after each step, by either side, then finished by eith
         const begun = fs.readdirSync(root).some((name) => name.includes(ID) && !name.endsWith('.tmp'));
         const pattern = begun ? 'quarantine-continue' : 'quarantine';
         assert.equal((await harness.runOne(finisher, root, pattern, { id: ID })).outcome, 'done', at);
-        // A staged file never installed is left, as today's leaves it (best effort; lib/configuration-create-state.js TEMP_RE).
+        // A staged file never installed is left, as today's leaves it (best effort; host/configuration-create-state.js TEMP_RE).
         assert.deepEqual(treeOf(root).filter(([name]) => !name.endsWith('.<tmp>')), FINISHED, `${at}: the finished quarantine`);
       }
     }

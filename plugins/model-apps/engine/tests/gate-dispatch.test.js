@@ -1409,7 +1409,7 @@ for (const [where, E] of [['node', loaded], ['bare vm', bare.exports]]) {
   });
 
   // The reply's evidence is the gate's own reading first (dispatch-facets.js, by the rules of the ambient readers in
-  // lib/managed-feature-contract.js), and only then the kit's: a kit that answers true for anything records nothing for a
+  // host/managed-feature-contract.js), and only then the kit's: a kit that answers true for anything records nothing for a
   // 201 or an OData-EntityId naming another row, a reply cut off or failed in transport, a 5xx, or a refusal with no
   // Dataverse error code. An acknowledgement needs the root named — in the reply's `formid` or its OData-EntityId — except
   // the ambient reader's one case without a name, an empty 204.

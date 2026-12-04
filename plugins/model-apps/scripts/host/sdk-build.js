@@ -95,7 +95,7 @@ const webResourceRecords = require('./web-resource-records.js');
 const dashboardCreationRecords = require('./dashboard-creation-records.js');
 // Loaded with the facade already (the pages part and the binding-group openers load them), so handed by identity: what the page readers
 // guess, and the binding store of record's file store (scripts/host/node/ports/managedBindings.js), with the old path of its rules
-// (lib/managed-bindings.js) loaded where it always was.
+// (host/managed-bindings.js) loaded where it always was.
 const typescriptViews = require('./typescript-views.js');
 require('./managed-bindings.js');
 const { managedBindingsPort } = require('./node/ports/managedBindings.js');
@@ -103,12 +103,12 @@ const managedBindingsStore = managedBindingsPort();
 // The makers of an attempt's publication barrier and command states' observer when its options hand none (engine/ports/writer.js
 // WRITER_DEFAULTS), handed to the body by both entries (engine/build/entry-pair.js entriesOver), which calls one where it made its own before.
 // Both modules are loaded already (above), in the order the build always loaded them. The genpage SDK maker and the
-// ambient theme run look host/genpage-sdk.js makeGenpageSdk and lib/app-theme-reads.js ambientThemeRunFor up when they are called (each
+// ambient theme run look host/genpage-sdk.js makeGenpageSdk and host/app-theme-reads.js ambientThemeRunFor up when they are called (each
 // module loaded then, as the pages and theme parts loaded them before), so a test that stubs one reaches it.
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createCommandStatePublicationObserver } = require('./command-state-run.js');
 // The managed settlements (WRITER_DEFAULTS managedContract … stableCreates) are the library bindings' own, each made once per process
-// over the one managed feature contract (lib/managed-feature-contract.js) and the one workflow effect context. Each is taken when the
+// over the one managed feature contract (host/managed-feature-contract.js) and the one workflow effect context. Each is taken when the
 // old part took it. One the part required where it used it is a forwarder that looks its module's export up when it is called, so naming
 // one loads nothing (a build that settles no declared rule loads no rule settlement, creates-port.test.js), the module is loaded where
 // the part loaded it before, and a library export replaced before the call is reached. One the part took at its top (the declared form's

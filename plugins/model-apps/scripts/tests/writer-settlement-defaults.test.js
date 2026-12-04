@@ -1,8 +1,8 @@
 'use strict'; // @test area=build layer=root kind=transition
 // The managed settlements the writer's feature parts use — the declared form's reconcile, the declared rule's and process flow's
 // settlements, the declared dashboard's publication, recovery and reconcile, the run's managed table publisher and the stable
-// creates — are each made over the one managed feature contract a process keeps (lib/managed-feature-contract.js), with the one
-// workflow effect context (lib/workflow-effect-context.js). Pinned here: a process makes each of those two ONCE, when the writer
+// creates — are each made over the one managed feature contract a process keeps (host/managed-feature-contract.js), with the one
+// workflow effect context (host/workflow-effect-context.js). Pinned here: a process makes each of those two ONCE, when the writer
 // loads; the settlements the parts required at their top are made then too, before any request; the ones they required where they
 // first used them are not made by loading the writer (a build that never settles a declared rule loads no rule settlement).
 

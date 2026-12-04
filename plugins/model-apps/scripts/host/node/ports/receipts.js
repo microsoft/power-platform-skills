@@ -4,7 +4,7 @@
 // ports.js, though it reaches nothing ports.js does not: a set's keys are enumerable getters, so every caller that spreads a set
 // (host/build-journal.js, host/deployed-baseline.js) would make this port, loading host/apply-snapshot-store.js at the spread, and a set
 // made beside a caller's own `fs` would hand a port that does not read through it. The two bindings that hand it —
-// lib/configuration-create-state.js and host/configuration-create-recovery.js — require this module.
+// host/configuration-create-state.js and host/configuration-create-recovery.js — require this module.
 //
 // Every node:fs call is looked up on the module object when it runs, so a test that replaces `fs.linkSync` or `fs.openSync` sees its
 // replacement. The safe-fs and apply-snapshot-store helpers are taken when the port is made, as the receipt module took them when it

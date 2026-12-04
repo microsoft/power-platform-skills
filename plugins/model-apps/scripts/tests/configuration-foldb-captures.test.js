@@ -169,7 +169,7 @@ test('protected configuration halts with the pending code it read after the tran
   // stage on. The code a halt carries names the table it was read from and the stage it was read at.
   const code = inChild(`
     for (const name of ['configuration-create-bindings', 'configuration-value-entrance', 'configuration-artifacts', 'managed-create-context', 'managed-bindings', 'configuration-transport', 'configuration-protected-sets']) require(require('node:fs').existsSync('./scripts/lib/' + name + '.js') ? './scripts/lib/' + name + '.js' : './scripts/host/' + name + '.js');
-    const bindings = require('./scripts/lib/managed-bindings.js');
+    const bindings = require('./scripts/host/managed-bindings.js');
     const transport = require('./scripts/lib/configuration-transport.js');
     const sets = require('./scripts/host/configuration-protected-sets.js');
     let stage = 'loaded';

@@ -69,7 +69,7 @@ const USAGE = 'Usage: node create-connection-reference.js <envUrl> <logicalName>
  * @param {object} [httpClient] - the SDK's HttpClient; the az-token one for `env` when omitted (a test seam)
  * @param {object} [deps] - { creates, fence }: a create port of the caller's own; or injected stable-id functions the helper
  *   builds its own port from (configurationContext's fence). Omitted, the helper's default port: the plain pass-through
- *   (lib/creates-passthrough.js)
+ *   (host/creates-passthrough.js)
  * @returns {Promise<object|Error>} the success payload, or the Error to report
  */
 async function createConnectionReference({ env, logicalName, connectorId, connectionId, displayName, solution, authorized }, httpClient, deps = {}) {

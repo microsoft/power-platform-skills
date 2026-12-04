@@ -1,7 +1,7 @@
 'use strict'; // @test area=engine-core layer=root kind=behaviour
 // The order in which the managed settlement sends and records, on the run's ambient connection (the real publication
 // barrier, the real send observer, the real binding store and the plugin's real client over a fake Dataverse): the
-// attempt window of a managed change (lib/managed-feature-contract.js runManagedFeature), the scope permit of a managed
+// attempt window of a managed change (host/managed-feature-contract.js runManagedFeature), the scope permit of a managed
 // publish (publishManagedScope) with each kind of mark, a withheld scope, the receipted create of a new dashboard
 // (host/dashboard-reconcile.js) and the table publish of declared form layouts (engine/features/forms/form-layout-reconcile.js).
 // Each case records the store, barrier and observer calls and the requests that reach the wire, as they happen, and

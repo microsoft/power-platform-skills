@@ -862,7 +862,7 @@ const P = require('../host/configuration-create-plan.js');
 const S = require('../host/configuration-create-state.js');
 const A = require('../host/configuration-artifacts.js');
 const realLease = require('../host/app-operation-lease.js');
-// A real prepared configuration create unit in the workspace (lib/configuration-create-state.js), as a build that stopped mid-create
+// A real prepared configuration create unit in the workspace (host/configuration-create-state.js), as a build that stopped mid-create
 // leaves it: a connection reference of SPEC's solution and app.
 function writeReceipt(workspaceDir) {
   const s = { ...SPEC, connectionReferences: [{ logicalName: 'contoso_c1', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sharepointonline' }] };

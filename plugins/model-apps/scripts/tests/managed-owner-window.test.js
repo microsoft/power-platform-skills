@@ -1,6 +1,6 @@
 'use strict'; // @test area=engine-core layer=root kind=behaviour
 // A managed attempt run with the build's owner half of its dispatch (engine/gates/build-dispatch.js createBuildDispatch
-// `owner`) in place of the ambient send observer: runManagedFeature (lib/managed-feature-contract.js) opens the attempt's
+// `owner`) in place of the ambient send observer: runManagedFeature (host/managed-feature-contract.js) opens the attempt's
 // window on the build's run after markSending, closes it after the change is applied, runs its durable commit THROUGH the
 // owner, and ends the window only once that commit succeeded. A window whose commit failed is never ended: it trails, so a
 // later mutation on the run is held against the attempt's epoch, which no longer sends, and is refused before it leaves.

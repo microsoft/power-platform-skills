@@ -1,5 +1,5 @@
 'use strict'; // @test area=architecture layer=unit kind=guard
-// The callers of the AMBIENT theme read route (lib/app-theme-reads.js, scoped by AsyncLocalStorage), a shrink-only ratchet. The
+// The callers of the AMBIENT theme read route (host/app-theme-reads.js, scoped by AsyncLocalStorage), a shrink-only ratchet. The
 // download captures an app's theme through the explicit route (engine/gates/session-root.js, the gate run's `themeRead` facet); the
 // build and verify still open their theme scopes the ambient way, around work that is not only reads. AsyncLocalStorage is a Node
 // API, so no caller may be added: a new theme operation takes the explicit route, and a caller that moves off the ambient one

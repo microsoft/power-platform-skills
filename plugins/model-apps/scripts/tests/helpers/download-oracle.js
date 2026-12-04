@@ -288,7 +288,7 @@ function withBackingTables(org, wire, request) {
   };
 }
 const dataPath = (url) => { const at = url.indexOf('/api/data/'); return at < 0 ? url : decodeURIComponent(url.slice(url.indexOf('/', at + '/api/data/'.length))); };
-// The binding store's file name prefix (lib/managed-bindings.js PREFIX): `managed-bindings.<hash>.json` in the build's workspace.
+// The binding store's file name prefix (host/managed-bindings.js PREFIX): `managed-bindings.<hash>.json` in the build's workspace.
 const STORE_PREFIX = 'managed-bindings.';
 
 // `kitchen` declares an extra table (app.tables), so its download carries app membership; `bare` is the same app without it, so its

@@ -296,7 +296,7 @@ test('the wiring loads the theme modules only for a spec that declares a theme (
       const spec = membershipSpec();
       validateAppSpec(spec); appMembershipWarnings(spec);
       await inOwnFolder(runSdkBuild)(spec, { sdk: membershipSdk({ existing: true }).sdk, apply: true, phases: ['app-shell'] });
-      const loaded = Object.keys(require.cache).filter((f) => /[\\\\/](lib[\\\\/]app-theme-reads|features[\\\\/]app[\\\\/]app-theme(-identity)?)\\.js$/.test(f));
+      const loaded = Object.keys(require.cache).filter((f) => /[\\\\/](host[\\\\/]app-theme-reads|features[\\\\/]app[\\\\/]app-theme(-identity)?)\\.js$/.test(f));
       process.stdout.write('\\nLOADED=' + JSON.stringify(loaded) + '\\n');
     })().catch((e) => { process.stderr.write(String(e && e.stack)); process.exit(1); });`;
   // Without NODE_TEST_CONTEXT: the child loads node:test (helpers/own-app-folder.js → temp-dirs.js), and under this run's context it
@@ -310,7 +310,7 @@ test('the wiring loads the theme modules only for a spec that declares a theme (
   assert.ok(line, run.stdout);
   assert.doesNotMatch(run.stdout, /[\u0000-\u0008\u000e-\u001f]/, 'no node:test v8 frame on the child\'s stdout');
   assert.deepEqual(JSON.parse(line.slice('LOADED='.length)), []);
-  for (const file of [['scripts', 'lib', 'app-theme-reads.js'], ['engine', 'features', 'app', 'app-theme.js'], ['engine', 'features', 'app', 'app-theme-identity.js']]) {
+  for (const file of [['scripts', 'host', 'app-theme-reads.js'], ['engine', 'features', 'app', 'app-theme.js'], ['engine', 'features', 'app', 'app-theme-identity.js']]) {
     assert.ok(fs.existsSync(path.join(__dirname, '..', '..', ...file)), file.join('/'));
   }
 });
