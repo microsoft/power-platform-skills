@@ -23,7 +23,7 @@
 //   addEntityPrivilegesToRole(...) -> role held prvReadnew_probeflow217190 afterwards (was false)
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec, bpfUniqueName, BPF_ROLE_ACCESS, SDK_ROLE_MARKER } = require('../lib/app-spec.js');
+const { validateAppSpec, bpfUniqueName, BPF_ROLE_ACCESS, SDK_ROLE_MARKER } = require('../host/app-spec.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { planFor, runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
@@ -536,7 +536,7 @@ test('#513 verify FAILS when the flow does not exist, instead of probing a deriv
   // Scoped to the DERIVED backing-table name. The persona role-privileges check legitimately reads
   // privileges for the spec's own entities, so asserting "nothing was asked" would fail for an
   // unrelated reason and prove nothing about this fix.
-  const derived = require('../lib/app-spec.js').bpfUniqueName(FLOW.name);
+  const derived = require('../host/app-spec.js').bpfUniqueName(FLOW.name);
   assert.ok(!asked.includes(derived),
     `it must not read privileges on '${derived}' — a name it could not confirm belongs to the flow; asked=${JSON.stringify(asked)}`);
 });

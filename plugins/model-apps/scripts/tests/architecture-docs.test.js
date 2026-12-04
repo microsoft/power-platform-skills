@@ -54,7 +54,7 @@ test('every relative link in docs/architecture/ resolves', () => {
 // path that is JOINED rather than written out escapes a search for the old name: the evaluation harness loaded the plugin through
 // `function pluginLib(name) { return require(path.join(__dirname, ..., 'plugins', 'model-apps', 'scripts', 'lib', name)); }` and
 // `pluginLib('spec-lint.js')`, and broke only when the evaluations ran. So this reads, across the repository:
-//   * a path written out: `plugins/model-apps/scripts/lib/app-spec.js` (either slash), and, in this plugin's own documents,
+//   * a path written out: `plugins/model-apps/scripts/host/app-spec.js` (either slash), and, in this plugin's own documents,
 //     `${PLUGIN_ROOT}/scripts/build-model-app.js`;
 //   * a path joined in JavaScript: `path.join(__dirname | <a constant this scan resolved>, '<literal>', ...)` (or path.resolve),
 //     and, when its last argument is the parameter of the helper it sits in (`name`, `...parts`, `...rel.split('/')`), every call of
@@ -207,7 +207,7 @@ test('the scan for gone plugin paths finds a joined path, a helper\'s literal ca
     "const gone = require(path.join(PLUGIN, 'scripts', 'lib', 'nearest-name.js'));",
     "pluginFile('scripts', 'tests', 'helpers', 'no-such-helper.js');",
     "pluginEngine('contract/spec-lint.js'); pluginEngine('contract/spec-lints.js');",
-    `// see ${GONE_LIB}/form-order.js and plugins/model-apps/scripts/lib/app-spec.js`,
+    `// see ${GONE_LIB}/form-order.js and plugins/model-apps/scripts/host/app-spec.js`,
   ].join('\n');
   assert.deepEqual(danglingPluginPaths(at, src), [
     `${at}:10 names ${GONE_LIB}/form-order.js`,

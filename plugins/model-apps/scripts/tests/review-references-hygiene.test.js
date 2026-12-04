@@ -63,7 +63,7 @@ const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { validateAppSpec, migrateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec, migrateAppSpec } = require('../host/app-spec.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
 const SCAN_ROOTS = ['plugins/model-apps', 'evals/model-apps'];

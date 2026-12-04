@@ -32,7 +32,7 @@ const {
   fieldOptionsMap,
   NON_FORM_RENDERABLE_TYPES,
 } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'forms', 'artifact-intent.js'));
-const { validateAppSpec } = require(path.join(__dirname, '..', 'lib', 'app-spec.js'));
+const { validateAppSpec } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -548,7 +548,7 @@ test('validation does not THROW on a non-iterable fields (the BigInt scan re-ite
 // Rejected rather than warned: the two layouts differ in whether a rebuild REMOVES deployed fields,
 // so guessing wrong is destructive.
 
-const { validateAppSpec: validateSpec } = require('../lib/app-spec.js');
+const { validateAppSpec: validateSpec } = require('../host/app-spec.js');
 const { compileFormIntent: compileIntent } = require('../../engine/features/forms/artifact-intent.js');
 
 function layoutSpec(form) {
@@ -743,7 +743,7 @@ test('each of the five options still validates and compiles exactly as before, f
 });
 
 test('the compiler projects exactly the option keys validation accepts, from either route', () => {
-  const { FIELD_OPTION_KEYS } = require(path.join(__dirname, '..', 'lib', 'app-spec.js'));
+  const { FIELD_OPTION_KEYS } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
   assert.deepStrictEqual([...FIELD_OPTION_KEYS], ['readOnly', 'hidden', 'after', 'colspan', 'rowspan']);
   assert.ok(Object.isFrozen(FIELD_OPTION_KEYS), 'the shared list cannot be widened at run time');
   for (const projected of [normalizeFieldEntry('new_a'), normalizeFieldEntry({ name: 'new_a', readOnly: true }), fieldOptionsMap({ fieldOptions: { new_a: {} } }).new_a]) {

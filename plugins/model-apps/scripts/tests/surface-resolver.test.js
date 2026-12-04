@@ -7,7 +7,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { resolveSurfaces, declaredSurfaces, unresolvedSurfaceMessage } = require('../../engine/contract/surface-resolver.js');
 const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 const base = () => ({
   schemaVersion: 2,

@@ -16,7 +16,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 
-const { validateAppSpec, COLUMN_VISUALIZATIONS } = require('../lib/app-spec.js');
+const { validateAppSpec, COLUMN_VISUALIZATIONS } = require('../host/app-spec.js');
 const { provisionDataModel, isVisualizationUnsupported } = require('../lib/entity-provision.js');
 const { verifySpec } = require('../lib/verify-spec.js');
 

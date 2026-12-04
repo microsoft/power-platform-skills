@@ -13,7 +13,7 @@ const { buildModelApp: buildModelAppInPlace, isTransientHalt, discoverOpDiffStat
 const buildModelApp = inOwnWorkspace(buildModelAppInPlace);
 const { verifySpec } = require(path.join(__dirname, '..', 'lib', 'verify-spec.js'));
 const { resolveLanguageCode } = require(path.join(__dirname, '..', 'lib', 'entity-provision.js'));
-const { validateAppSpec, normalizeLanguageCode } = require(path.join(__dirname, '..', 'lib', 'app-spec.js'));
+const { validateAppSpec, normalizeLanguageCode } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
 const { readProvisionedLanguages } = require(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
 
 const desk = JSON.parse(

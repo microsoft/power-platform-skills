@@ -57,7 +57,7 @@ test('before the switch, a version with more digits than a number holds met the 
 
 // lib/app-spec.js with this plugin's manifests read as holding `version` (null: unreadable), loaded afresh: it keeps the version it read.
 function libWith(version) {
-  const lib = require.resolve('../lib/app-spec.js');
+  const lib = require.resolve('../host/app-spec.js');
   const readFileSync = fs.readFileSync;
   fs.readFileSync = function manifest(file, ...rest) {
     if (typeof file === 'string' && path.basename(file) === 'plugin.json') {

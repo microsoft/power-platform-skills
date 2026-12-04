@@ -123,7 +123,7 @@ async function main() {
   const rawLang = readAliasedFlag(flags, 'language-code', 'languageCode');
   let languageCode;
   if (rawLang !== undefined) {
-    const { normalizeLanguageCode } = require('./lib/app-spec.js');
+    const { normalizeLanguageCode } = require('./host/app-spec.js');
     languageCode = normalizeLanguageCode(rawLang);
     if (languageCode === null) {
       makeWritesBlocking(process.stdout, process.stderr);

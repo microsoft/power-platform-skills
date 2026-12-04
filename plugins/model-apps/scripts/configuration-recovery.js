@@ -32,7 +32,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs, validateFlags, readJsonArg, emitResult, dataverseOrigin } = require('./lib/dataverse-auth.js');
-const { migrateAppSpec } = require('./lib/app-spec.js');
+const { migrateAppSpec } = require('./host/app-spec.js');
 const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { withAppBuildLease, buildLockName } = require('./lib/app-operation-lease.js');
 const { readOnlyHttpClient } = require('../engine/support/readonly-operations.js');

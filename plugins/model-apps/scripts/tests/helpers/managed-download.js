@@ -31,7 +31,7 @@
 // stages a page as the read would); its `inventory` is what the app holds that a download does not round-trip
 // (engine/read/omissions-report.js), reported as the read does.
 const modelApp = require('../../../engine/read/model-app.js');
-const appSpec = require('../../lib/app-spec.js');
+const appSpec = require('../../host/app-spec.js');
 
 // engine/operations/app-read.js takes readModelApp off this module when it is loaded, so the seam has to be in place before then.
 const APP_READ = require.resolve('../../../engine/operations/app-read.js');

@@ -34,7 +34,7 @@ async function withManifest(run) {
     }
     return real.call(this, file, ...rest);
   };
-  const modulePath = require.resolve('../lib/app-spec.js');
+  const modulePath = require.resolve('../host/app-spec.js');
   const saved = require.cache[modulePath];
   try {
     return await run((version) => {

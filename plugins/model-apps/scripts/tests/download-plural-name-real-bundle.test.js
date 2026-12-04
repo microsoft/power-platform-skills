@@ -15,7 +15,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, appUniqueName } = require('./helpers/lifecycle-harness.js');
 const { entityFromMetadata } = require('../download-model-app.js');
-const { derivedPluralName, validateAppSpec } = require('../lib/app-spec.js');
+const { derivedPluralName, validateAppSpec } = require('../host/app-spec.js');
 const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 
 // ====================================================================================================================================

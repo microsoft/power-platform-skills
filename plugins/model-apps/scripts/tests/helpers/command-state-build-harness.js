@@ -11,7 +11,7 @@ const { makeSimpleMockSdk } = require('./mock-sdk.js');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { createCommandStateTransport, commandStateSendOnce } = require('./command-state-node-transport.js');
 const { createCommandStateOrg, commandRow, ORIGIN } = require('./command-state-org.js');
-const { validateAppSpec } = require('../../lib/app-spec.js');
+const { validateAppSpec } = require('../../host/app-spec.js');
 const { transferRequestScope } = require('../../../engine/context/request-scope.js');
 
 const T = 'new_ticket';

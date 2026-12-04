@@ -12,7 +12,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { planFor, runSdkBuild: runSdkBuildInPlace, roleGrantLabel, resolveRoleGrantTarget } = require('../lib/sdk-build.js');
@@ -83,7 +83,7 @@ test('roleGrants: roleId must be a GUID', () => {
 // Which role an entry names is decided by one function, which the design document asks too (engine/contract/app-access.js roleGrantRefusals): the gate
 // reports exactly its words for each way an entry can fail to name one role, and nothing else about the entry's identity.
 test('roleGrants: the identity check is one shared function, and the gate reports exactly its words', () => {
-  const { roleGrantIdentityErrors, roleGrantEntryLabel } = require('../lib/app-spec.js');
+  const { roleGrantIdentityErrors, roleGrantEntryLabel } = require('../host/app-spec.js');
   const privileges = [{ entity: 'contoso_order', access: ['read'] }];
   const cases = [
     [{ role: 'Contoso PM - Project Manager', roleId: '11111111-1111-1111-1111-111111111111', privileges }, 1],

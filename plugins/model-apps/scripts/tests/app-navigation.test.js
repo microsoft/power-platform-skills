@@ -19,7 +19,7 @@ const { execFileSync } = require('node:child_process');
 
 const { NAVIGATION_REFUSAL_CODE, navigationEntryKind, navigationHolds, navigationIsPagesOnly, navigationVerdict } = require('../../engine/contract/app-navigation.js');
 const { appDef } = require('../lib/sdk-build.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { lintSpec } = require('../lint-app-spec.js');
 const { SHAPES, specFor, oneGroup, page, table } = require('./helpers/navigation-shapes.js');

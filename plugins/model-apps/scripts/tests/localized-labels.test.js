@@ -17,7 +17,7 @@
 // Choice OPTION or a lookup's display name without inventing a parallel addressing scheme.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec, labelText, labelAliases, isLocalizedLabelMap, localizedLabelLcids, validateLabel, choiceValueMap } = require('../lib/app-spec.js');
+const { validateAppSpec, labelText, labelAliases, isLocalizedLabelMap, localizedLabelLcids, validateLabel, choiceValueMap } = require('../host/app-spec.js');
 const { labelFromDataverse, columnDisplayName, entityFromMetadata } = require('../download-model-app.js');
 
 const ES = { 1033: 'Project Baseline', 3082: 'Línea base del proyecto' };

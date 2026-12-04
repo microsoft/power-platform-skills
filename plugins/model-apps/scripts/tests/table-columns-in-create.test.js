@@ -3337,7 +3337,7 @@ test('the plan lists a key that waits for the name column length after the lengt
 });
 
 test('keyWaitsForNameLength is the half of the rule the spec decides: the name column in the key, a length asked of it, and a label that is the request a plain string makes', () => {
-  const { keyWaitsForNameLength, keyNeedsNameLength } = require('../lib/app-spec.js');
+  const { keyWaitsForNameLength, keyNeedsNameLength } = require('../host/app-spec.js');
   const entity = (primaryAttribute) => ({ schemaName: 'new_a', primaryAttribute });
   const asked = { schemaName: 'new_Name', maxLength: 120 };
   const key = (columns, extra = {}) => ({ schemaName: 'new_k', columns, ...extra });
@@ -4052,7 +4052,7 @@ test('a Text column is created at the maxLength the spec writes, so it counts in
 });
 
 test('the floor of a key counts each column as the platform holds it once the build has created it — a single line of text at its MaxLength, a column of any other type at one byte — for every type the build creates, in the change set and one request each', async () => {
-  const { keyBytesAtLeast } = require('../lib/app-spec.js');
+  const { keyBytesAtLeast } = require('../host/app-spec.js');
   const { SDK_COLUMN_TYPE } = require('../lib/entity-provision.js');
   const columns = [
     ...ORDINARY,

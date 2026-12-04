@@ -345,7 +345,7 @@ function vendorBuiltins(src) {
  * The require graph of the plugin's production code: scripts/** (without tests, vendor, _vendor-build) and
  * engine/** (without engine/tests). Every require is an edge, at top level or inside a function: a lazy
  * require still runs when the function does, so it is part of what the module can reach.
- * Keys are plugin-relative posix paths ('scripts/lib/app-spec.js').
+ * Keys are plugin-relative posix paths ('scripts/host/app-spec.js').
  */
 // `hooks` adds the plugin's hooks/ (only the fold's set measure reads them: the import-graph ratchet's keys stay as recorded).
 function buildGraph(pluginRoot = PLUGIN_ROOT, { hooks = false } = {}) {
@@ -1363,7 +1363,7 @@ function builtinSocketSites(src) {
 
 // The two modules every host loads to validate and lint an App Spec: the smaller their closure, the less a
 // hosted runtime has to carry to run them.
-const CLOSURE_WATCH = ['scripts/lib/app-spec.js', 'engine/contract/spec-lint.js'];
+const CLOSURE_WATCH = ['scripts/host/app-spec.js', 'engine/contract/spec-lint.js'];
 
 const SIZE_BUDGET_LINES = 600;
 // A file over the budget may grow by this many lines past its baseline before the ratchet fails. A focused

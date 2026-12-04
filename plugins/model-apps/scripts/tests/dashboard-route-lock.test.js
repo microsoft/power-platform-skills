@@ -34,7 +34,7 @@ const { compileFormIntent } = require('../../engine/features/forms/artifact-inte
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { sha256 } = require('../../engine/support/hash.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
-const { dashboardNameKey } = require('../lib/app-spec.js');
+const { dashboardNameKey } = require('../host/app-spec.js');
 
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 

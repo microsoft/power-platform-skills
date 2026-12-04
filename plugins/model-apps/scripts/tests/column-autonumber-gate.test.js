@@ -13,7 +13,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
 const { provisionEntities } = require('../provision-entities.js');
 const { entityFromMetadata } = require('../download-model-app.js');

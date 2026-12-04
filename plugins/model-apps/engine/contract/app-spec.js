@@ -2064,7 +2064,7 @@ function subgridDuplicateProblems(spec, formSpec) {
 }
 
 // The plugin's own version, for the `minimumPluginVersion` capability gate, is a FACT the caller passes
-// (`validateAppSpec(spec, opts, { pluginVersion })`; scripts/lib/app-spec.js reads it from the manifest). The contract
+// (`validateAppSpec(spec, opts, { pluginVersion })`; scripts/host/app-spec.js reads it from the manifest). The contract
 // reads no file, so whoever hosts it says which version it is.
 //
 // NULL when the caller has none. The caller decides what that means, and it is not "satisfied":

@@ -23,7 +23,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { migrateAppSpec } = require('./lib/app-spec.js');
+const { migrateAppSpec } = require('./host/app-spec.js');
 // The page readers, as the navigation readers and then the structural gate fixed them when the promotion loaded them, in that order
 // (lib/host-page-views.js).
 const hostPageViews = require('./lib/host-page-views.js');

@@ -6,7 +6,7 @@
 // killed the authoring flow instead of reporting the problem.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec, migrateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec, migrateAppSpec } = require('../host/app-spec.js');
 const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { normalizeSpecShape } = require('../../engine/contract/spec-shape.js');
 

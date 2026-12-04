@@ -272,7 +272,7 @@ test('the skipped-relationship warning names each one and its reason (#567)', ()
 });
 
 
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 function downloadedSpec(relationships) {
   return {

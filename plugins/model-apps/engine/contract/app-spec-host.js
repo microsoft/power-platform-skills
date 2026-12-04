@@ -1,6 +1,6 @@
 'use strict';
 // The App Spec contract (./app-spec.js) with the two facts it cannot know by itself handed in by the host that runs it: this
-// plugin's own version and a URL parser. hostAppSpec answers what scripts/lib/app-spec.js exported beside the contract, with the
+// plugin's own version and a URL parser. hostAppSpec answers what scripts/host/app-spec.js exported beside the contract, with the
 // same names and the same answers, so the Node binding there is hostAppSpec over Node's answers, and a host without Node hands its own.
 //
 // It is not part of ./app-spec.js: the library binding spreads that module's exports, and every key added there would be a new

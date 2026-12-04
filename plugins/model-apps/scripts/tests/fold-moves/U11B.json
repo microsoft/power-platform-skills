@@ -107,6 +107,10 @@
     [
       "scripts/lib/retry-policy.js",
       "scripts/host/retry-policy.js"
+    ],
+    [
+      "scripts/lib/app-spec.js",
+      "scripts/host/app-spec.js"
     ]
   ]
 }

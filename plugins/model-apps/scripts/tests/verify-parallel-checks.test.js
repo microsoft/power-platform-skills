@@ -14,7 +14,7 @@ const path = require('node:path');
 const { verifySpec } = require('../lib/verify-spec.js');
 const { resolveRoleBusinessUnit } = require('../lib/sdk-build.js');
 const { readerFor } = require('../verify-model-app.js');
-const { SDK_ROLE_MARKER } = require('../lib/app-spec.js');
+const { SDK_ROLE_MARKER } = require('../host/app-spec.js');
 const { turn, hash, instrument, callKeys } = require('./helpers/read-probe.js');
 
 // --- a spec and reader that reach most sections of verify ------------------------------------------

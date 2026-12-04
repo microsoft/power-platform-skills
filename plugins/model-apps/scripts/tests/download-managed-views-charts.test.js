@@ -126,7 +126,7 @@ test('the managed download asks the read of the app to defer the not-round-tripp
 
 test('a store rewritten while the managed download reads it stops the download before anything is written', async () => {
   const { org, dir, built, flags } = await builtApp();
-  const { validateAppSpec } = require('../lib/app-spec.js');
+  const { validateAppSpec } = require('../host/app-spec.js');
   const file = storeFileOf(dir);
   let touched = false;
   const out = newDir();

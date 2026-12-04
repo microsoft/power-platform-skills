@@ -23,7 +23,7 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 const { viewDef, chartDef, businessRuleDef, compileFormIntent, personaRoleSpecFor } = require('../lib/sdk-build.js');
 const { provisionDataModel, provisionSolution } = require('../lib/entity-provision.js');
 

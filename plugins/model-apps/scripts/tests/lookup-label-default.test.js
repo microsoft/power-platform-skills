@@ -24,7 +24,7 @@ const {
   isOldLookupColumnLabel,
   isOldLookupFieldLabel,
   relationshipSchemaName,
-} = require('../lib/app-spec.js');
+} = require('../host/app-spec.js');
 const { makeRunner, provisionDataModel, relationshipsInCreateOrder } = require('../lib/entity-provision.js');
 const { compileFormIntent } = require('../../engine/features/forms/artifact-intent.js');
 

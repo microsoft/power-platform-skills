@@ -32,7 +32,7 @@ test('the contract closure requires only contract modules and keeps no state a s
 // it read in a top-level `let` (that cache is a closure of engine/contract/app-spec-host.js now), so the module-state rules are shown to bite
 // on a planted module of the same shape as the wrapper had: a top-level `let` cache assigned from inside a function.
 test('the static check bites: the Node wrapper that reads the manifest is refused, and so is a module that caches in a top-level let', () => {
-  const wrapper = analyze(path.join(__dirname, '..', 'lib', 'app-spec.js')).findings.join('\n');
+  const wrapper = analyze(path.join(__dirname, '..', 'host', 'app-spec.js')).findings.join('\n');
   for (const expected of [/require\('node:fs'\)/, /host global '__dirname'/]) assert.match(wrapper, expected);
   const dir = makeTempDir('contract-purity-state-');
   const planted = path.join(dir, 'cached.js');

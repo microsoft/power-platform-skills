@@ -1,7 +1,7 @@
 'use strict';
 // Preloaded (`--require`) into a spawned command line: this plugin's own manifests (.plugin/plugin.json and .claude-plugin/plugin.json)
 // cannot be read, as on an install whose manifests were removed or denied, so the running plugin's version is unknown
-// (scripts/lib/app-spec.js pluginVersion). Every other file reads as it does.
+// (scripts/host/app-spec.js pluginVersion). Every other file reads as it does.
 const fs = require('node:fs');
 const path = require('node:path');
 

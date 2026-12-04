@@ -59,7 +59,7 @@ requires itself (it requires `fs`).
   `https`, `net`, `vm`, `zlib`, `async_hooks`) the module's transitive requires reach. 0 means the module
   computes only. A module that starts reaching one more fails, and the message prints the require path to
   it. `path`, `util`, `crypto` and `url` do not count: they compute.
-- `closureSize` for `scripts/lib/app-spec.js` and `engine/contract/spec-lint.js`: how many modules each
+- `closureSize` for `scripts/host/app-spec.js` and `engine/contract/spec-lint.js`: how many modules each
   pulls in. They validate and lint an App Spec, so the less they carry, the easier they are to run
   elsewhere.
 
@@ -215,7 +215,7 @@ The call measurement has three blind spots:
   any operation. A first load during an operation counts as `executed`; what that code does is not counted for the
   operation. A `require` of a module that is already loaded is not seen at all, so a new require whose functions the
   operation never calls moves no baseline. The import-graph ratchet catches such an edge only if it adds a cycle, a new
-  kind of hard I/O to a module's closure, or a module to the closure of `scripts/lib/app-spec.js` or
+  kind of hard I/O to a module's closure, or a module to the closure of `scripts/host/app-spec.js` or
   `engine/contract/spec-lint.js` (the two closure sizes it holds).
 - **Frozen members.** A Proxy must return a non-writable, non-configurable property unchanged, so its calls are not
   seen. The recorder lists such members as `blind`. A blind member outside `engine/` marks every measurement
@@ -917,7 +917,7 @@ refused before, it still is in the same words: an `--env` padded with white spac
 spec that declares a minimum plugin version when this plugin's own version cannot be read or is not a version — an empty one, or
 `not-a-version` (one that declares none is planned as before). A version the engine does not take but the contract compares by its
 digits (`9oops` as 9, `not-a-version` as 0) is handed to the engine as those digits (`comparablePluginVersion`,
-`scripts/lib/app-spec.js`), so a minimum it meets is planned as before; only an empty or unreadable one is unknown.
+`scripts/host/app-spec.js`), so a minimum it meets is planned as before; only an empty or unreadable one is unknown.
 The download validates its spec the same way as it did before it moved onto the engine (the engine is handed the version as the
 contract compares it, an unknown one as one that meets no floor the download writes, and a refusal is worded with the version as it
 stands, `enginePluginVersion` and `ownVersionWords`): its old/new records are the download oracle's `version-*` cases, recorded from

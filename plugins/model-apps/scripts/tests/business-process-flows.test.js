@@ -19,7 +19,7 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { bpfDef, bpfFilter, runSdkBuild: runSdkBuildInPlace, planFor, PHASES } = require('../lib/sdk-build.js');
@@ -131,7 +131,7 @@ test('two flows whose names derive the same Dataverse unique name are rejected',
 });
 
 test('bpfUniqueName mirrors the SDK derivation exactly', () => {
-  const { bpfUniqueName } = require('../lib/app-spec.js');
+  const { bpfUniqueName } = require('../host/app-spec.js');
   assert.strictEqual(bpfUniqueName('Ticket Handling'), 'new_tickethandling');
   assert.strictEqual(bpfUniqueName('ticket-handling'), 'new_tickethandling');
   assert.strictEqual(bpfUniqueName('Ticket   Handling!'), 'new_tickethandling');
@@ -143,7 +143,7 @@ test('bpfUniqueName mirrors the SDK derivation exactly', () => {
 test('REAL BUNDLE: the derived uniquename really does ignore the table and the punctuation', async () => {
   // bpfUniqueName is a MIRROR of SDK behaviour, so it has to be checked against the bundle — a mirror
   // that drifts would silently stop catching the collision it exists to catch.
-  const { bpfUniqueName } = require('../lib/app-spec.js');
+  const { bpfUniqueName } = require('../host/app-spec.js');
   for (const [name, entity] of [['Ticket Handling', 'new_ticket'], ['ticket-handling', 'new_case'], ['!!!', 'new_ticket']]) {
     const { sdk, writes } = await realSdk();
     const art = await sdk.createArtifact('bpf', bpfDef({ name, entity, status: 'Draft', stages: [{ name: 'S', steps: [{ name: 'P' }] }] }));
@@ -1078,7 +1078,7 @@ test('REAL BUNDLE: the 30-stage / 30-step ceilings match the SDK rule, not a mag
 // have all been created. The maker is left with a half-built app and a platform error naming a
 // table they did not think they were creating.
 test('a flow whose derived unique name collides with a DECLARED TABLE is rejected', () => {
-  const { bpfUniqueName } = require('../lib/app-spec.js');
+  const { bpfUniqueName } = require('../host/app-spec.js');
   // Guard the premise, so this test cannot quietly stop testing anything if the derivation changes.
   assert.strictEqual(bpfUniqueName('Ticket'), 'new_ticket',
     'the premise of this test is that the derivation can produce a declared table name');

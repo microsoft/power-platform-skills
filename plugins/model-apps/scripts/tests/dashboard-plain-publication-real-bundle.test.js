@@ -28,7 +28,7 @@ const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { leaveLocksOfKilledBuild } = require('./helpers/killed-build-locks.js');
 const { sha256 } = require('../../engine/support/hash.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
-const { dashboardNameKey } = require('../lib/app-spec.js');
+const { dashboardNameKey } = require('../host/app-spec.js');
 const { parseDashboardDecision, applyDashboardDecision, BOUND } = require('../lib/dashboard-create-journal.js');
 const { sentDashboardDigest, savedDashboardDigest, missingSavedField, withoutInsertedContainerCaptions } = require('../../engine/features/forms/dashboard-create-projection.js');
 

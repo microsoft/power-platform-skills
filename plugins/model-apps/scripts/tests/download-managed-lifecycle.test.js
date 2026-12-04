@@ -20,7 +20,7 @@ const { createLifecycleHarness, appUniqueName, publishesOf } = require('./helper
 const { main } = require('../download-model-app.js');
 const { PREFIX } = require('../lib/managed-bindings.js');
 const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 const roots = [];
 test.after(() => { for (const d of roots) fs.rmSync(d, { recursive: true, force: true }); });

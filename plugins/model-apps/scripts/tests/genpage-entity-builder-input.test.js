@@ -12,7 +12,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
-const { TYPE_MAP } = require('../lib/app-spec.js');
+const { TYPE_MAP } = require('../host/app-spec.js');
 const { provisionEntities } = require('../provision-entities.js');
 
 const DOC = path.join(__dirname, '..', '..', 'agents', 'genpage-entity-builder.md');

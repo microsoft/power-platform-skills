@@ -19,7 +19,7 @@ const { classifyAppShell } = require('../../engine/build/changed-only/classify.j
 const { verifySpec } = require('../lib/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
 const { planTeardown } = require('../host/sdk-teardown.js');
-const { appMembershipWarnings, validateAppSpec } = require('../lib/app-spec.js');
+const { appMembershipWarnings, validateAppSpec } = require('../host/app-spec.js');
 const { setAppThemeFloor } = require('../../engine/managed/app-components.js');
 
 const THEME = { basePaletteColor: '#0f6cbd' };

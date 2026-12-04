@@ -1185,7 +1185,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   (#537) rather than accepted and
   dropped: `entities[]` had no allow-list, so both validated clean and were silently ignored, and an
   author asking for one table in a second language got a successful build with the request gone. Any
-  unknown table key now fails the same way (see `ENTITY_KEYS`, `scripts/lib/app-spec.js`). Note that
+  unknown table key now fails the same way (see `ENTITY_KEYS`, `scripts/host/app-spec.js`). Note that
   `references/localization.md` is about generated **page** code, not Dataverse labels.
   Note the SDK deliberately does **not** language-parameterize BusinessRule: its mapper's language
   parameter is the *environment base* language, a different concept.
@@ -1239,14 +1239,14 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   `relationships[].lookup.displayName` reached the SDK as `lookupDisplayName: undefined`, which the
   vendored SDK fills with the referenced table's **logical name** (`label(opts.lookupDisplayName ??
   opts.referencedEntity)`), so the column — and every form cell the SDK derives from it — read
-  `new_project`. One rule, `lookupLabelFor` (`lib/app-spec.js`), now serves the build, the form cell,
+  `new_project`. One rule, `lookupLabelFor` (`host/app-spec.js`), now serves the build, the form cell,
   the previews, `app-spec-doc`, `schema-facts` and the download: the explicit label → the declared
   parent's `displayName` (string or LCID map, kept as the map) → the display name the **environment**
   reports for a parent the spec cannot name → a humanized table name. A parent the spec cannot name is a
   table it does not declare, **or one it declares WITHOUT a `displayName` that the build did not create**
   — `existing: true`, or found already there by the data-model phase — because the environment's name is
   then the only one it has (an `existing: true` `incident` is "Case", `systemuser` "User", not a
-  humanized "Incident"/"Systemuser"). `lookupParentNeedsEnvironment` (`lib/app-spec.js`) decides who asks;
+  humanized "Incident"/"Systemuser"). `lookupParentNeedsEnvironment` (`host/app-spec.js`) decides who asks;
   the read is `readTableLabel` (`engine/features/tables/lookup-labels.js`), and a label that is only the table's own
   identifier — what a build writes for a table with no `displayName` — is ignored. A parent that sets a
   `displayName`, and one the build creates itself without one, are never read. Offline surfaces cannot read
@@ -2580,7 +2580,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   entry grants a privilege on) so the orchestrator surfaces them in chat. A `roleGrants[]` entry the
   build refuses because it does not name exactly one role — `role` and `roleId` both, neither, or one
   of them malformed — is named there and in the document in lint's own words: one check decides it
-  (`roleGrantIdentityErrors`, `lib/app-spec.js`), which `validateRoleGrants` reports (the gate a build
+  (`roleGrantIdentityErrors`, `host/app-spec.js`), which `validateRoleGrants` reports (the gate a build
   and `lint-app-spec.js` run) and the document reads through `roleGrantRefusals` (`contract/app-access.js`).
   The document shows such an entry as that refusal, never as rows of privileges the build would add,
   and does not match it against the roles the app has. Its Security section keeps
@@ -2850,7 +2850,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     columns back (`inlineEnabled`); otherwise every column takes the per-column path.
   - **Primary name column length.** Every table create sends the primary name attribute's `MaxLength` explicitly: the
     spec's `primaryAttribute.maxLength` (a whole number from 1 to 850, one rule — `primaryNameLengthProblem` in
-    `lib/app-spec.js` — applied by `validateAppSpec` AND by the provision-entities input gate that `/genpage` and
+    `host/app-spec.js` — applied by `validateAppSpec` AND by the provision-entities input gate that `/genpage` and
     `/app-builder` pass through), else 100 — what the previous release always sent (it is the SDK's own default for the
     option), for a plain and an auto-numbered name column alike. So a spec without a length posts the previous release's
     table request byte for byte and gets its result on every environment. What an environment makes of the length asked
@@ -2953,7 +2953,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     name column, which keeps its length, and for 850, which the column comes out as either way. The
     build reads only `schemaName`, `displayName`, `autoNumberFormat`, `required` and `maxLength` from
     `primaryAttribute`, and those are the only keys it takes (`PRIMARY_ATTRIBUTE_KEYS`, `primaryAttributeKeyProblems` in
-    `lib/app-spec.js`): any other key (`maxlength`, `autonumberFormat`, `requiredLevel`, `type`) used to be accepted and ignored,
+    `host/app-spec.js`): any other key (`maxlength`, `autonumberFormat`, `requiredLevel`, `type`) used to be accepted and ignored,
     so the table was made without what it asked, and is now refused, as an unknown table key is — naming the key, the key it most
     likely meant and the allowed keys — by the build, the plan, the lint and the provision-entities gate (`engine/features/tables/provision-input.js`,
     the one rule). Like an unknown `fieldOptions` key, it is a warning in the same words for the structural profile (teardown,
@@ -2984,7 +2984,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     `InvalidArgumentError` before any request, for `createColumn` and `createColumns` alike — where the SDK it replaced created a plain
     text column (an autonumber column is a text column that carries a format,
     [Autonumber columns](https://learn.microsoft.com/en-us/power-apps/maker/data-platform/autonumber-fields)). So `autoNumberFormatProblem`
-    (`lib/app-spec.js`) refuses a column of type `AutoNumber` whose format is missing, blank or not a string, in `validateAppSpec` AND in the
+    (`host/app-spec.js`) refuses a column of type `AutoNumber` whose format is missing, blank or not a string, in `validateAppSpec` AND in the
     provision-entities input gate that `/genpage` and `/app-builder` pass through (`engine/features/tables/provision-input.js`), before anything is written; the
     message names the table and the column and both ways out (a format such as `"C-{SEQNUM:5}"`, or `type: "Text"`, which is also what a
     column an earlier release made from such a spec is). The structural profile — the one teardown validates under — does not apply it, and
@@ -3001,7 +3001,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     `ApplicationRequired`, `"recommended"` → `Recommended`, `false` → `None`) and read every other value as `None`, and a bare own-property test took
     any present key for an explicit one — so `"ApplicationRequired"`, `"true"`, `"required"`, `"Recommended"`, `1` or `null` created a new column not
     required and, on an existing column, wrote `None` where the level differed, demoting a column a maker had made Business Required. So
-    `requiredValueProblem` (`lib/app-spec.js`) refuses them, on a column and on `primaryAttribute`, in `validateAppSpec` AND in the provision-entities
+    `requiredValueProblem` (`host/app-spec.js`) refuses them, on a column and on `primaryAttribute`, in `validateAppSpec` AND in the provision-entities
     input gate (`engine/features/tables/provision-input.js`): the message names the table, the column and the value, says what to write for the usual slips
     (`"ApplicationRequired"`, `"true"`, `"required"` → `true`; `"Recommended"` → `"recommended"`) and that omitting the key leaves an existing column
     as it is. Neither the structural profile (teardown's) nor verification (a warning) holds a spec to it, for the reason given for the AutoNumber format. `undefined` states nothing, here and
@@ -3016,11 +3016,11 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     1700 bytes. The key is too large. Try removing some columns or making the strings in string columns shorter."), 2 bytes for each
     character of a text column ([Dataverse alternate keys](https://learn.microsoft.com/en-us/power-apps/developer/data-platform/define-alternate-keys-entity#create-alternate-keys)
     documents 900; 1,700 is what the environment this was measured on enforced, so the build uses the number only to know that a key
-    cannot fit — `KEY_BYTES_LIMIT`, `lib/app-spec.js` — and the platform does the refusing). The 850 characters an environment may make of a
+    cannot fit — `KEY_BYTES_LIMIT`, `host/app-spec.js` — and the platform does the refusing). The 850 characters an environment may make of a
     new name column are 1,700 bytes by themselves: measured, a key over that column **alone** is accepted, and one that holds **any other
     column** beside it is refused (a column of one character, of a hundred). A key that holds a table's primary
     name column, when the spec gives that column a length and the key's label **goes out in one language**
-    (`keyWaitsForNameLength`, `lib/app-spec.js`), is made after the length steps and not with its
+    (`keyWaitsForNameLength`, `host/app-spec.js`), is made after the length steps and not with its
     table, for a table whose length is still to be set: one this attempt created, or one an earlier attempt left owed.
     What counts is what is sent — not the shape of the value, and not the language the build is authored in: the SDK writes
     a string as one `LocalizedLabels` entry in the build's language, and a language map as one entry per language it names,
@@ -3050,7 +3050,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     languages, and the length cannot be set without that read (the SDK's update needs the column's whole definition,
     which only that read provides). **Except** where the environment made the name column too long for the key to fit beside the
     others: the platform refuses such a key ahead of the step, and the first build used to stop there for the run that followed to
-    make it. `keyHasRoomOnlyAfterLength` (`lib/app-spec.js`) says from the spec when the length can decide that — the key holds the name
+    make it. `keyHasRoomOnlyAfterLength` (`host/app-spec.js`) says from the spec when the length can decide that — the key holds the name
     column, cannot fit while that column is 850 characters, and may fit at the length the spec asks; the size is a floor
     (`keyBytesAtLeast`: each column counts as the build creates it — a single line of text 2 bytes a character, a `Text` column at its
     `maxLength` or the SDK's default of 100, and an `AutoNumber` column or a column that gives no `type` at 100 whatever `maxLength` it

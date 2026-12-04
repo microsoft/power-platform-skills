@@ -643,7 +643,7 @@ test('CONTRACT: the vendored bundle still carries the exact SDK role-ownership m
   // teardown + verify re-implement the SEC-1 ownership guard by string-matching this marker (the SDK
   // does not export it). If a re-vendored bundle changes the marker text, teardown would stop
   // recognizing its own roles (leak) and verify would false-fail — so pin the exact string here.
-  const { SDK_ROLE_MARKER } = require('../lib/app-spec.js');
+  const { SDK_ROLE_MARKER } = require('../host/app-spec.js');
   const bundle = fs.readFileSync(BUNDLE_TEXT, 'utf8');
   assert.ok(bundle.includes(SDK_ROLE_MARKER), `the vendored bundle must contain the role marker '${SDK_ROLE_MARKER}'`);
 });

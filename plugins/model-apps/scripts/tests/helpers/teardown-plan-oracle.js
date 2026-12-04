@@ -310,7 +310,7 @@ async function deleteMembership(def, record, org, { app, work, env }) {
   const { planTeardown, KIND_HANDLERS } = require('../../host/sdk-teardown.js');
   const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-sdk.js');
-  const { migrateAppSpec } = require('../../lib/app-spec.js');
+  const { migrateAppSpec } = require('../../host/app-spec.js');
   const spec = migrateAppSpec(JSON.parse(fs.readFileSync(path.join(app, 'app-spec.json'), 'utf8')));
   const at = (def.extra || []).indexOf('--workspace');
   const workspaceDir = at >= 0 ? path.resolve(work, def.extra[at + 1]) : path.join(app, '.maker-workspace');

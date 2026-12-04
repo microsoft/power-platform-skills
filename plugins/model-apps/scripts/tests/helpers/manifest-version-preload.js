@@ -1,7 +1,7 @@
 'use strict';
 // Preloaded (`--require`) into a spawned command line: this plugin's own manifests (.plugin/plugin.json and .claude-plugin/plugin.json)
 // read as they are but with `version` replaced by MANIFEST_VERSION (a JSON value, e.g. `""` or `"not-a-version"`), as on an install
-// whose manifest was hand-edited or half-written: readable, its version unusable (scripts/lib/app-spec.js pluginVersion). Every other
+// whose manifest was hand-edited or half-written: readable, its version unusable (scripts/host/app-spec.js pluginVersion). Every other
 // file reads as it does.
 const fs = require('node:fs');
 const path = require('node:path');

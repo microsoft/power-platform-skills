@@ -833,7 +833,7 @@ test('a dry run from a folder that belongs to its own environment says nothing a
 
 test('a dry run still reports what changed since the last apply, from the folder\u2019s baseline, without opening the folder', async () => {
   const { writeBaseline } = require('../host/deployed-baseline.js');
-  const { migrateAppSpec } = require('../lib/app-spec.js');
+  const { migrateAppSpec } = require('../host/app-spec.js');
   const { appUniqueName } = require('../lib/sdk-build.js');
   const app = appFolder();
   const spec = migrateAppSpec(JSON.parse(fs.readFileSync(app.spec, 'utf8')));
@@ -1126,7 +1126,7 @@ test('verify does not bind a folder that has no workspace yet to the environment
 
 test('verify still reads the build\u2019s baseline from the folder, for the environment it describes', async () => {
   const { writeBaseline } = require('../host/deployed-baseline.js');
-  const { migrateAppSpec } = require('../lib/app-spec.js');
+  const { migrateAppSpec } = require('../host/app-spec.js');
   const { appUniqueName } = require('../lib/sdk-build.js');
   const app = appFolder();
   const spec = migrateAppSpec(JSON.parse(fs.readFileSync(app.spec, 'utf8')));

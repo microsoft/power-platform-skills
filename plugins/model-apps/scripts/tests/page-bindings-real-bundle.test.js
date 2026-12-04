@@ -12,7 +12,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { makeGenpageSdk, pageFolderFiles, contentFingerprint } = require('../lib/genpage-sdk.js');
-const { statedPageBindings } = require('../lib/app-spec.js');
+const { statedPageBindings } = require('../host/app-spec.js');
 const { parseDownloadedPages, pageBindingsReport } = require('../download-model-app.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 
