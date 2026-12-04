@@ -1318,6 +1318,88 @@
           }
         }
       }
+    },
+    {
+      "id": "configuration.recover",
+      "summary": "Inspect, prepare or resolve the recovery of an interrupted default configuration create recorded in an app workspace; reads the environment with GETs only.",
+      "mutates": true,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "enum": [
+              "inspect",
+              "prepare",
+              "resolve"
+            ],
+            "description": "the command"
+          },
+          "appDir": {
+            "type": "string",
+            "description": "the command line's --app-dir"
+          },
+          "specFile": {
+            "type": "string",
+            "description": "the command line's --spec"
+          },
+          "workspace": {
+            "type": "string",
+            "description": "the command line's --workspace"
+          },
+          "env": {
+            "type": "string",
+            "description": "the command line's --env"
+          },
+          "unit": {
+            "type": "string",
+            "description": "the command line's --unit"
+          },
+          "resolution": {
+            "type": "string",
+            "description": "the command line's --resolution"
+          },
+          "approvalToken": {
+            "type": "string",
+            "description": "the command line's --approval-token"
+          },
+          "acceptCurrentPrivateState": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "the command line's --accept-current-private-state, given bare"
+          },
+          "acknowledgeUnknownDispatch": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "the command line's --acknowledge-unknown-dispatch, given bare"
+          },
+          "quarantineId": {
+            "type": "string",
+            "description": "the command line's --quarantine-id"
+          },
+          "deploymentSettings": {
+            "type": "string",
+            "description": "the command line's --deployment-settings"
+          },
+          "languageCode": {
+            "type": "string",
+            "description": "the command line's --language-code"
+          }
+        }
+      }
     }
   ],
   "features": [

@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-650 stamped files; 488 older files carry no stamp yet.
+655 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 3 | 0 | 35 |
-| build | 121 | 36 | 8 | 18 | 22 | 205 |
+| build | 123 | 38 | 8 | 18 | 23 | 210 |
 | cli | 11 | 16 | 6 | 6 | 0 | 39 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
 | engine-core | 63 | 10 | 4 | 1 | 7 | 85 |
@@ -105,6 +105,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/configuration-foldb-host-ports.test.js`
     - `scripts/tests/configuration-host-ports.test.js`
     - `scripts/tests/configuration-node-primitives.test.js`
+    - `scripts/tests/configuration-recover-admission.test.js`
+    - `scripts/tests/configuration-recover-bare-v8.test.js`
     - `scripts/tests/create-draft-pins.test.js`
     - `scripts/tests/create-rate-limit-answer.test.js`
     - `scripts/tests/create-request-body.test.js`
@@ -158,6 +160,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/configuration-foldb-pins.test.js`
     - `scripts/tests/configuration-foldb-recovery-defer-500.test.js`
     - `scripts/tests/configuration-foldb-recovery.test.js`
+    - `scripts/tests/configuration-recover-dispatch.test.js`
+    - `scripts/tests/configuration-recovery-pins.test.js`
     - `scripts/tests/configuration-registry-goldens.test.js`
     - `scripts/tests/entity-provision-golden.test.js`
     - `scripts/tests/insert-outcome-golden.test.js`
@@ -786,6 +790,7 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
   - `scripts/tests/compat-push-result-differential.test.js`
   - `scripts/tests/configuration-fold-captures.test.js`
   - `scripts/tests/configuration-foldb-captures.test.js`
+  - `scripts/tests/configuration-recovery-captures.test.js`
   - `scripts/tests/exact-edit-route-lock.test.js`
   - `scripts/tests/hold-route-locks.test.js`
   - `scripts/tests/push-consumers-differential.test.js`

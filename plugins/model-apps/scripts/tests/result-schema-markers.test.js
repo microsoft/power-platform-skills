@@ -549,6 +549,17 @@ function cases() {
       action: mark('action'),
       warnings: [mark('warning')],
     }),
+    // configuration.recover answers where the workspace is, what its receipt and quarantines hold, and inspect's or prepare's next
+    // steps, a unit's id and a one-use approval token: a fixture of inspect's and of prepare's shape, every field planted.
+    projectedCase('configuration.recover', ['workspaceDir', 'receiptReason', 'revision', 'quarantines', 'orphanArchives', 'units', 'manualCompletionNote', 'nextSteps'], {
+      ok: true, command: 'inspect', workspaceDir: mark('workspace'), receipt: 'invalid', receiptReason: mark('reason'), revision: mark('revision'),
+      quarantines: [{ quarantineId: mark('quarantine') }], orphanArchives: [mark('archive')], unknownEntries: 0, units: [{ unitId: mark('unit') }],
+      serviceReads: 2, manualCompletionNote: mark('note'), clear: false, nextSteps: [mark('step')],
+    }),
+    projectedCase('configuration.recover', ['unitId', 'approvalToken', 'observation', 'nextStep'], {
+      ok: true, command: 'prepare', unitId: mark('unit'), resolution: 'accept-current', approvalToken: mark('token'), revision: mark('revision'),
+      privateAcknowledgmentRequired: false, observation: { outcome: mark('outcome') }, serviceReads: 3, nextStep: mark('next'),
+    }),
   ];
   return { list, captured };
 }

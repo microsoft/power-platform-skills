@@ -923,6 +923,7 @@
         "op:app.teardown.plan",
         "op:page.upload",
         "op:page.command",
+        "op:configuration.recover",
         "script:modelapps.js"
       ],
       "profile": [
@@ -934,7 +935,8 @@
         "operations.app.read",
         "operations.app.teardown.plan",
         "operations.page.upload",
-        "operations.page.command"
+        "operations.page.command",
+        "operations.configuration.recover"
       ],
       "commands": {
         "app.plan": ["spec", "input", "env", "workspace", "no-live-plan", "stage", "only", "skip", "from", "to", "language-code", "languageCode", "authorize"],

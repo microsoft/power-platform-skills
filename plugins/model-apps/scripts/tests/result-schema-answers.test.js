@@ -40,6 +40,9 @@ const { teardownOpCase } = require('../../engine/tests/helpers/teardown-op-vecto
 const { dataFixVerbCase } = require('../../engine/tests/helpers/data-fix-op-vectors.js');
 const { sampleDataCase } = require('../../engine/tests/helpers/sample-data-op-vectors.js');
 const { settingsWorld } = require('../../engine/tests/helpers/solution-settings-vectors.js');
+const { registeredRecoveryHost } = require('../host/configuration-recovery-node.js');
+// The recovery command line registers its host as it loads: load it (once) before asking for that host.
+const recoveryHostNow = () => { require('../configuration-recovery.js'); return registeredRecoveryHost(); };
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const failingSdk = () => new Proxy({}, {
@@ -482,6 +485,38 @@ BRANCHES.push(
     shows: (r) => r.ok === true && r.deleted.pageId === pageMemory.PAGE && r.verified === true,
   },
 );
+
+// configuration.recover answers inspect's report (engine/features/configuration/configuration-recovery-run.js inspect), here over the
+// Node host and an app folder in a temp directory: a workspace that records nothing, and one whose receipt cannot be read. What prepare
+// answers is held to the schema by configuration-recover-dispatch.test.js, over the recovery pins' faulted builds.
+const recoveryApp = (receipt) => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const dir = makeTempDir('result-answers-recover-');
+  fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify(membershipSpec()));
+  if (receipt !== undefined) {
+    fs.mkdirSync(path.join(dir, '.maker-workspace'));
+    fs.writeFileSync(path.join(dir, '.maker-workspace', 'configuration-create-state.v1.json'), receipt);
+  }
+  return { command: 'inspect', appDir: dir };
+};
+BRANCHES.push(
+  {
+    op: 'configuration.recover',
+    label: 'inspect, nothing recorded',
+    input: recoveryApp(),
+    ports: () => ({ environment: recoveryHostNow() }),
+    shows: (r) => r.ok === true && r.receipt === 'absent' && r.clear === true,
+  },
+  {
+    op: 'configuration.recover',
+    label: 'inspect, an unreadable receipt',
+    input: recoveryApp('{not json'),
+    ports: () => ({ environment: recoveryHostNow() }),
+    shows: (r) => r.ok === true && r.receipt === 'invalid' && typeof r.receiptReason === 'string' && r.clear === false,
+  },
+);
+
 async function rawAnswers(branch) {
   const op = OPERATIONS.find((o) => o.id === branch.op);
   if (branch.native) {

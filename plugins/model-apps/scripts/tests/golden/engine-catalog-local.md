@@ -41,6 +41,7 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `app.create` | Create a model-driven app that opens on the given generative pages, add it, its site map and its pages to a solution, and publish it when asked. | yes | `environment` |
 | `page.upload` | Create, update or complete a generative page from its source file, publish it unless it is a draft, place it in an app's navigation when asked, and add it to a solution. | yes | `environment`; `files` |
 | `page.command` | Run one page command: list, download or describe pages, place a page in an app's navigation or take it out, delete a page, or prepare its compiler refresh. | yes | `environment`; `files` when the verb is download, types, prepare-compiler-refresh |
+| `configuration.recover` | Inspect, prepare or resolve the recovery of an interrupted default configuration create recorded in an app workspace; reads the environment with GETs only. | yes | `environment` |
 
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
 
@@ -447,6 +448,26 @@ Run one page command: list, download or describe pages, place a page in an app's
 |---|---|---|---|
 | `verb` | `list` \| `download` \| `types` \| `add-to-app` \| `remove-from-app` \| `delete` \| `prepare-compiler-refresh` | yes | the command |
 | `args` | object | yes | the command's arguments as the command line hands them on (scripts/genpage.js parseCommand); types takes its detail word, and the backend level detailLevel when given. Each command's are checked before anything is read, sent or leased (engine/features/pages/page-commands.js commandArgsProblems) |
+
+## `configuration.recover`
+
+Inspect, prepare or resolve the recovery of an interrupted default configuration create recorded in an app workspace; reads the environment with GETs only.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `command` | `inspect` \| `prepare` \| `resolve` | yes | the command |
+| `appDir` | string | no | the command line's --app-dir |
+| `specFile` | string | no | the command line's --spec |
+| `workspace` | string | no | the command line's --workspace |
+| `env` | string | no | the command line's --env |
+| `unit` | string | no | the command line's --unit |
+| `resolution` | string | no | the command line's --resolution |
+| `approvalToken` | string | no | the command line's --approval-token |
+| `acceptCurrentPrivateState` | `true` | no | the command line's --accept-current-private-state, given bare |
+| `acknowledgeUnknownDispatch` | `true` | no | the command line's --acknowledge-unknown-dispatch, given bare |
+| `quarantineId` | string | no | the command line's --quarantine-id |
+| `deploymentSettings` | string | no | the command line's --deployment-settings |
+| `languageCode` | string | no | the command line's --language-code |
 
 ## App Spec features allowed
 

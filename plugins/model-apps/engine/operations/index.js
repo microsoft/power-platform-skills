@@ -39,6 +39,7 @@ const OPERATIONS = Object.freeze([
   require('./app-create.js'),
   require('./page-upload.js'),
   require('./page-command.js'),
+  require('./configuration-recover.js'),
 ]);
 // What each operation needs only to run (the requires its file makes inside a function), loaded by registry.js loadImplementation
 // before the operation's first run.
@@ -183,6 +184,10 @@ const IMPLEMENTATIONS = Object.freeze({
   },
   'page.command': () => {
     require('../features/pages/page-commands.js');
+  },
+  'configuration.recover': () => {
+    require('../features/configuration/configuration-recovery-run.js');
+    require('../features/configuration/configuration-recovery-arguments.js');
   },
 });
 module.exports = { OPERATIONS, IMPLEMENTATIONS };
