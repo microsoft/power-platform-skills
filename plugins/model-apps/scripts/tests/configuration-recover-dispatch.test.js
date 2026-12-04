@@ -10,7 +10,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { recordAll, GOLDEN } = require('./helpers/configuration-recovery-pins.js');
+const { recordAll, recordUnsent, GOLDEN, UNSENT_GOLDEN } = require('./helpers/configuration-recovery-pins.js');
 const { OPERATIONS } = require('../../engine/operations/registry.js');
 const { undeclared } = require('../../engine/contract/result-schema.js');
 
@@ -24,6 +24,8 @@ const FORMS = ['no command', 'two commands', '--help', 'unknown option', '--app-
 const ADMITTED = { 'resolve a wrong token': 'approvalToken', 'resolve --accept-current-private-state=yes': 'acceptCurrentPrivateState',
   'quarantine-unreadable --acknowledge-unknown-dispatch=yes': 'acknowledgeUnknownDispatch' };
 const PINNED = ['status', 'requests', 'effects', 'files'];
+// What a build binds in the redaction runs: values no fixture prints, so finding one anywhere is a leak, never a coincidence.
+const PRIVATE = { value: 'https://recovery-private-4f2d9a.contoso.com', connectionId: 'recovery-private-connection-8e3b71' };
 
 const op = OPERATIONS.find((o) => o.id === 'configuration.recover');
 const answered = { inspect: 0, prepare: 0 };
@@ -59,4 +61,24 @@ test('the dispatcher route answers what the command line answered: the sampled f
   assert.ok(Array.isArray(gone.warnings) && gone.warnings.length > 0, 'the lease warning reaches the envelope');
   assert.ok(golden.lease.gone.stderr.includes(gone.warnings[0]), 'with the command line\'s words');
   assert.ok(answered.inspect > 0 && answered.prepare > 0, `answers held to the result schema: ${JSON.stringify(answered)}`);
+});
+
+test('the dispatcher route cancels a unit prepared and never sent as the command line did', async () => {
+  const golden = JSON.parse(fs.readFileSync(UNSENT_GOLDEN, 'utf8'));
+  const { golden: now, leaked } = await recordUnsent({ route: 'dispatch' });
+  assert.deepEqual(leaked, []);
+  assert.equal(now.runs.length, golden.runs.length, 'the runs');
+  now.runs.forEach((run, i) => same(run, golden.runs[i], `unsent run ${i}`));
+  // The completed resolution is the command line's stop: OPERATION_FAILED, partial (the receipt changed), the printed object kept.
+  const { error } = now.runs[2].parsed;
+  assert.deepEqual([error.code, error.outcome, error.details.payload.code], ['OPERATION_FAILED', 'partial', 'configuration-create-reconciled']);
+});
+
+test('on the dispatcher route no value a build bound, a variable value or a connection reference, reaches any raw output, request or file', async () => {
+  const all = await recordAll({ route: 'dispatch', scenarios: ['lost@2', 'lost@3'], forms: ['inspect --deployment-settings'], extras: true, secrets: PRIVATE });
+  const unsent = await recordUnsent({ route: 'dispatch', secrets: PRIVATE });
+  for (const { leaked, planted } of [all, unsent]) {
+    assert.deepEqual(leaked, []);
+    assert.ok(planted.includes(PRIVATE.value) && planted.includes(PRIVATE.connectionId), `bound: ${planted.join(', ')}`);
+  }
 });

@@ -2,6 +2,7 @@
   "moves": [],
   "splits": {
     "scripts/configuration-recovery.js": [
+      "engine/features/configuration/configuration-recovery-arguments.js",
       "engine/features/configuration/configuration-recovery-run.js",
       "scripts/configuration-recovery.js",
       "scripts/host/configuration-recovery-node.js"

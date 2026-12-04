@@ -3,8 +3,9 @@
 // the dispatcher (`node scripts/modelapps.js configuration.recover ...`), against one golden recorded from the script before it moved
 // into the engine (golden/configuration-recovery-pins.json).
 //
-//   node scripts/tests/helpers/configuration-recovery-pins.js --write    record the golden (only from the code it is meant to hold)
+//   node scripts/tests/helpers/configuration-recovery-pins.js --write    record the goldens (only from the code they are meant to hold)
 //   node scripts/tests/helpers/configuration-recovery-pins.js --check    run every case and compare (the recorder's check)
+//   ... --write unsent | --check unsent                                   the unsent unit's golden only (unsentState)
 //
 // Each scenario is a first default build of the protected App Spec (helpers/configuration-foldb-vectors.js appHarness) with one fault
 // at the n-th configuration write — the answer lost after the org committed it, 401, 412, 429, 500, or the connection reset after the
@@ -12,8 +13,9 @@
 // `inspect` without and with `--env`; and, over a copy of the app folder per resolution, `prepare` and `resolve` of the first open unit
 // as accept-current, defer (its root first removed from the App Spec, as a maker must) and cancel-unsent. Beside them: every argument
 // form (each missing, unknown and repeated option, `--help`), `quarantine-unreadable`, a second process holding the app's lease, a lease
-// left by a process that is gone, and a redaction check: no value the deployment settings bind (SECRETS) is in any output, request or
-// file of any run.
+// left by a process that is gone, and a redaction check: no value the deployment settings bind (SECRETS) is in any raw output, request
+// or file of any run. Beside them, in a golden of their own (golden/configuration-recovery-unsent.json), the runs over a unit prepared
+// and never sent, which cancel-unsent resolves.
 //
 // Each run records: its arguments, its exit status, its stdout and stderr, the requests it sent ([method, path, status, body hash]), the
 // file writes it attempted, in order (helpers/fs-effects-preload.js), and the files it left under the app folder (each with a hash).
@@ -28,6 +30,8 @@ const { spawn } = require('node:child_process');
 
 const PLUGIN = path.resolve(__dirname, '..', '..', '..');
 const GOLDEN = path.join(PLUGIN, 'scripts', 'tests', 'golden', 'configuration-recovery-pins.json');
+// A unit prepared and never sent, cancelled (unsentState): a golden of its own, so the whole command's stays as it was recorded.
+const UNSENT_GOLDEN = path.join(PLUGIN, 'scripts', 'tests', 'golden', 'configuration-recovery-unsent.json');
 const SCRIPT = path.join(PLUGIN, 'scripts', 'configuration-recovery.js');
 const DISPATCHER = path.join(PLUGIN, 'scripts', 'modelapps.js');
 const PRELOAD = path.join(__dirname, 'configuration-recovery-pin-preload.js');
@@ -73,7 +77,7 @@ function normaliser(roots) {
       .replace(/\b[0-9a-f]{16,}\b/g, hash)
       .replace(/(foldb-[a-z]+-)[A-Za-z0-9]{6}/g, '$1*')
       // Each route copies the app into a folder named after it; the dispatcher's is recorded under the script's name.
-      .replace(/\b(args|quarantine|lease-held|lease-gone)-dispatch\b/g, '$1-script')
+      .replace(/\b(args|quarantine|lease-held|lease-gone|unsent)-dispatch\b/g, '$1-script')
       .replace(/\b(pid|process) \d+\b/g, '$1 <pid>');
   };
 }
@@ -142,7 +146,7 @@ function recordOf(raw, norm, appDir, argv, route = 'script') {
     parsed = JSON.parse(raw.stdout);
   } catch { /* not JSON: kept as text */ }
   const payloadText = route === 'dispatch' ? { payloadText: kept(norm(`${JSON.stringify(payloadOf(parsed, route))}\n`, { json: true })) } : {};
-  return {
+  const record = {
     ...payloadText,
     argv: argv.map((a) => norm(a)),
     status: raw.status,
@@ -153,6 +157,10 @@ function recordOf(raw, norm, appDir, argv, route = 'script') {
     files: appDir ? kept(filesUnder(appDir, norm)) : [],
     parsed,
   };
+  // The run's texts as it wrote them, before any normalising or hashing, for the redaction check (rawTexts): not enumerable, so no
+  // golden, copy or comparison of the record holds them.
+  Object.defineProperty(record, 'raw', { value: { stdout: raw.stdout, stderr: raw.stderr, requests: raw.requests, effects: raw.effects }, enumerable: false });
+  return record;
 }
 
 // The payload a run printed, on either route.
@@ -164,17 +172,22 @@ function payloadOf(parsed, route) {
   return parsed.error && parsed.error.code === 'INVALID_INPUT' ? { ok: false, error: parsed.error.message } : { message: parsed.error && parsed.error.message };
 }
 
-// A first default build with one fault, left in a case folder: the app folder, the deployment settings and the org.
-async function faultedState(tmpRoot, kind, at) {
+// A first default build with one fault, left in a case folder: the app folder, the deployment settings and the org. `secrets`, when
+// given ({ value, connectionId }), is what the deployment settings bind instead of the default: the environment variable's value and the
+// connection reference's connection, so the redaction check can look for values no fixture prints anyway.
+async function faultedState(tmpRoot, kind, at, secrets = null) {
   const W = require('./configuration-foldb-vectors.js');
   const caseDir = fs.mkdtempSync(path.join(tmpRoot, 'case-'));
   const env = { makeTemp: (prefix) => fs.mkdtempSync(path.join(caseDir, prefix)), norm: W.caseNorm([caseDir]) };
   const fault = kind === 'none' ? null : { kind, at };
   const h = await W.appHarness(env, fault);
   const s = W.defaultSpec();
-  await W.protectedPass(h, env.norm, s, { configurationBindings: W.bindingsOf(s, 'https://v1.contoso.com', undefined), connections: async () => [{ connectionId: 'conn-1', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sharepointonline' }, { connectionId: 'conn-2', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sharepointonline' }], workspaceDir: h.workspaceDir });
+  const value = secrets ? secrets.value : 'https://v1.contoso.com';
+  const bound = secrets ? secrets.connectionId : undefined;
+  const offered = secrets ? [secrets.connectionId] : ['conn-1', 'conn-2'];
+  await W.protectedPass(h, env.norm, s, { configurationBindings: W.bindingsOf(s, value, bound), connections: async () => offered.map((connectionId) => ({ connectionId, connectorId: '/providers/Microsoft.PowerApps/apis/shared_sharepointonline' })), workspaceDir: h.workspaceDir });
   const settingsFile = path.join(caseDir, 'deployment-settings.json');
-  fs.writeFileSync(settingsFile, JSON.stringify(require('./configuration-fold-vectors.js').settings('https://v1.contoso.com', undefined)));
+  fs.writeFileSync(settingsFile, JSON.stringify(require('./configuration-fold-vectors.js').settings(value, bound)));
   const orgFile = path.join(caseDir, 'org.json');
   fs.writeFileSync(orgFile, JSON.stringify({ solutionId: h.org.solutionId, sets: [...h.org.sets].map(([set, rows]) => [set, [...rows]]) }));
   return { caseDir, appDir: h.appDir, settingsFile, orgFile, origin: h.org.origin, spec: s };
@@ -332,8 +345,63 @@ async function leaseRuns(state, route) {
   return out;
 }
 
-// Every raw text of a set of runs, for the redaction check.
-const rawTexts = (records) => JSON.stringify(records);
+// Every raw text of a set of runs, for the redaction check: each run's texts as it wrote them (recordOf `raw`), never the normalised
+// record a long field of which is kept only as its hash, and the records themselves.
+function rawTexts(records) {
+  const texts = [];
+  const walk = (value) => {
+    if (!value || typeof value !== 'object') return;
+    if (Object.prototype.hasOwnProperty.call(value, 'raw')) texts.push(JSON.stringify(value.raw), value.raw.stdout, value.raw.stderr);
+    for (const member of Object.values(value)) walk(member);
+  };
+  walk(records);
+  return [...texts, JSON.stringify(records)];
+}
+
+// A unit prepared and never sent, the one state in which cancel-unsent resolves: no fault in a build leaves it, since each is at a write
+// that was sent. A fresh app folder beside a faulted build's, whose App Spec adds one custom API the org has never seen, with the
+// receipt such a build leaves when it stops between recording the unit and sending its first request; read against that build's org.
+const UNSENT_API = 'contoso_Unsent';
+async function unsentState(tmpRoot, secrets = null) {
+  const A = require('../../lib/configuration-artifacts.js');
+  const P = require('../../lib/configuration-create-plan.js');
+  const S = require('../../lib/configuration-create-state.js');
+  const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
+  const state = await faultedState(tmpRoot, 'lost', 2, secrets);
+  const spec = { ...state.spec, customApis: [...state.spec.customApis, { ...state.spec.customApis[0], uniqueName: UNSENT_API }] };
+  const appDir = path.join(state.caseDir, 'unsent');
+  fs.mkdirSync(appDir, { recursive: true });
+  fs.writeFileSync(path.join(appDir, 'app-spec.json'), JSON.stringify(spec));
+  const workspaceDir = path.join(appDir, '.maker-workspace');
+  const solution = spec.solution.uniqueName;
+  const compiled = P.compileConfigurationCreateUnit(spec, { kind: 'custom-api', key: UNSENT_API, bindings: A.readDeploymentBindings({}, spec), solution });
+  if (!compiled.ok) throw new Error(`the unsent unit did not compile: ${JSON.stringify(compiled)}`);
+  const context = S.createStateContext({ environmentUrl: state.origin, solutionUniqueName: solution, appUniqueName: appUniqueName(spec), authoringLanguageCode: 1033 });
+  // The receipt keeps the compiled unit's public facts; the solution is the receipt context's.
+  const { solution: _solution, ...unit } = compiled.unit;
+  S.prepareCreateUnit(workspaceDir, { kindTable: P.CONFIGURATION_CREATE_RECEIPT_KIND_TABLE, context, unit });
+  const { unitId } = S.readConfigurationCreateState(workspaceDir, { kindTable: P.CONFIGURATION_CREATE_RECEIPT_KIND_TABLE }).units[0];
+  return { ...state, appDir, spec, unitId };
+}
+
+// The unsent unit inspected, cancel-unsent prepared and resolved, then inspected again, over a copy of its app folder.
+async function unsentRuns(state, route) {
+  const norm = normaliser([state.caseDir]);
+  const appDir = copyApp(state, `unsent-${route}`);
+  const runs = [];
+  const run = async (argv) => {
+    const record = recordOf(await runOnce({ route, argv, caseDir: state.caseDir, orgFile: state.orgFile }), norm, appDir, argv, route);
+    runs.push(record);
+    return payloadOf(record.parsed, route);
+  };
+  const base = ['--app-dir', appDir, '--env', state.origin];
+  await run(['inspect', ...base]);
+  const prepared = await run(['prepare', ...base, '--unit', state.unitId, '--resolution', 'cancel-unsent']);
+  const token = prepared && prepared.approvalToken;
+  if (typeof token === 'string') await run(['resolve', ...base, '--unit', state.unitId, '--resolution', 'cancel-unsent', '--approval-token', token]);
+  await run(['inspect', ...base]);
+  return runs;
+}
 
 /** Map `fn` over `items` with at most CONCURRENCY at once, answering in order. */
 async function pooled(items, fn) {
@@ -351,11 +419,43 @@ async function pooled(items, fn) {
 
 
 /**
- * Record everything on a route. `scenarios` limits the fault scenarios (e.g. ['lost@2']); `forms` the argument forms.
- * Answers { golden, leaked }: the golden's shape, and the secret values found in any raw output, request or file (none expected).
+ * The redaction check of a set of runs: no secret is in any raw output, request or file a run left (the deployment settings and the
+ * org it is read against hold them, as given). Answers `scan(records, dirs)`, then `leaked()` (the secrets found where none may be) and
+ * `planted()` (those the deployment settings or the org do hold, so a check over values that were never bound cannot pass unseen).
  */
-async function recordAll({ route = 'script', scenarios = null, forms = null, extras = true } = {}) {
+function redaction(secrets) {
   const W = require('./configuration-foldb-vectors.js');
+  const values = [...W.SECRETS, ...(secrets ? [secrets.value, secrets.connectionId] : [])];
+  const leakedIn = new Set();
+  const plantedIn = new Set();
+  const scan = (records, dirs) => {
+    const texts = rawTexts(records);
+    const given = [];
+    for (const dir of dirs) {
+      const walk = (d) => {
+        for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+          const full = path.join(d, e.name);
+          if (e.isDirectory()) walk(full);
+          else (/deployment-settings\.json$|org\.json$/.test(full) ? given : texts).push(fs.readFileSync(full, 'utf8'));
+        }
+      };
+      walk(dir);
+    }
+    for (const secret of values) {
+      if (texts.some((t) => t.includes(secret))) leakedIn.add(secret);
+      if (given.some((t) => t.includes(secret))) plantedIn.add(secret);
+    }
+  };
+  return { scan, leaked: () => [...leakedIn], planted: () => [...plantedIn] };
+}
+
+/**
+ * Record everything on a route. `scenarios` limits the fault scenarios (e.g. ['lost@2']); `forms` the argument forms; `secrets`
+ * ({ value, connectionId }) is what each build's deployment settings bind instead of the default (faultedState).
+ * Answers { golden, leaked, planted }: the golden's shape, the secret values found in any raw output, request or file (none expected),
+ * and those the deployment settings or the org hold.
+ */
+async function recordAll({ route = 'script', scenarios = null, forms = null, extras = true, secrets = null } = {}) {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'configuration-recovery-pins-'));
   try {
     const V = require('./configuration-fold-vectors.js');
@@ -365,9 +465,9 @@ async function recordAll({ route = 'script', scenarios = null, forms = null, ext
     const states = [];
     for (const name of names) {
       const [kind, at] = name.split('@');
-      states.push([name, await faultedState(tmpRoot, kind, Number(at))]);
+      states.push([name, await faultedState(tmpRoot, kind, Number(at), secrets)]);
     }
-    const base = extras ? await faultedState(tmpRoot, 'lost', 2) : null;
+    const base = extras ? await faultedState(tmpRoot, 'lost', 2, secrets) : null;
     restore();
     const golden = { scenarios: {}, arguments: {}, quarantine: null, lease: null };
     // The golden holds what a run printed, not its parse; the dispatcher's records keep the parsed envelope, for a check of its result.
@@ -375,74 +475,97 @@ async function recordAll({ route = 'script', scenarios = null, forms = null, ext
       const { parsed, ...rest } = record;
       return route === 'dispatch' ? record : rest;
     };
-    const leakedIn = new Set();
-    const scan = (records, dirs) => {
-      const texts = [rawTexts(records)];
-      for (const dir of dirs) {
-        const walk = (d) => {
-          for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-            const full = path.join(d, e.name);
-            if (e.isDirectory()) walk(full);
-            else if (!/deployment-settings\.json$|org\.json$/.test(full)) texts.push(fs.readFileSync(full, 'utf8'));
-          }
-        };
-        walk(dir);
-      }
-      for (const secret of W.SECRETS) if (texts.some((t) => t.includes(secret))) leakedIn.add(secret);
-    };
+    const check = redaction(secrets);
     const results = await pooled(states, async ([, state]) => scenarioRuns(state, route));
     states.forEach(([name, state], i) => {
       golden.scenarios[name] = results[i].runs.map(strip);
-      scan(results[i].runs.map((r) => ({ ...r, parsed: undefined })), [state.caseDir]);
+      check.scan(results[i].runs, [state.caseDir]);
     });
     if (base) {
       const inspected = JSON.parse((await runOnce({ route: 'script', argv: ['inspect', '--app-dir', base.appDir, '--env', base.origin], caseDir: base.caseDir, orgFile: base.orgFile })).stdout);
       base.unitId = (inspected.units.find((u) => u.state === 'open') || inspected.units[0]).unitId;
       const args = await argumentRuns(base, route, forms);
       for (const [name, record] of Object.entries(args)) golden.arguments[name] = strip(record);
-      golden.quarantine = await quarantineRuns(base, route);
-      golden.quarantine.runs = golden.quarantine.runs.map(strip);
+      const quarantine = await quarantineRuns(base, route);
+      golden.quarantine = { ...quarantine, runs: quarantine.runs.map(strip) };
       const lease = await leaseRuns(base, route);
       golden.lease = { held: strip(lease.held), gone: strip(lease.gone) };
-      scan([golden.arguments, golden.quarantine, golden.lease], [base.caseDir]);
+      // The records as run (stripping copies a record without its raw texts).
+      check.scan([args, quarantine.runs, lease], [base.caseDir]);
     }
-    return { golden, leaked: [...leakedIn] };
+    return { golden, leaked: check.leaked(), planted: check.planted() };
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true, maxRetries: 5 });
   }
 }
 
-module.exports = { recordAll, GOLDEN, KINDS, POSITIONS, payloadOf, faultedState, copyApp };
+/**
+ * Record the unsent unit's runs on a route (unsentRuns): the golden's shape ({ runs }), with the redaction check's answers.
+ */
+async function recordUnsent({ route = 'script', secrets = null } = {}) {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'configuration-recovery-unsent-'));
+  try {
+    const V = require('./configuration-fold-vectors.js');
+    const restore = V.fastTimers();
+    const state = await unsentState(tmpRoot, secrets);
+    restore();
+    const runs = await unsentRuns(state, route);
+    const check = redaction(secrets);
+    check.scan(runs, [state.caseDir]);
+    const strip = (record) => {
+      const { parsed, ...rest } = record;
+      return route === 'dispatch' ? record : rest;
+    };
+    return { golden: { runs: runs.map(strip) }, leaked: check.leaked(), planted: check.planted() };
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true, maxRetries: 5 });
+  }
+}
+
+module.exports = { recordAll, recordUnsent, GOLDEN, UNSENT_GOLDEN, KINDS, POSITIONS, payloadOf, faultedState, copyApp };
+
+// The parts of a golden that differ from what was recorded now, by name (the first twenty).
+function differences(recorded, golden) {
+  const want = JSON.parse(recorded);
+  const diffs = [];
+  for (const part of Object.keys(want)) {
+    for (const key of Object.keys(want[part] || {})) {
+      if (JSON.stringify(want[part][key]) !== JSON.stringify((golden[part] || {})[key])) diffs.push(`${part}.${key}`);
+    }
+  }
+  return diffs.slice(0, 20).join(', ') || '(shape)';
+}
 
 if (require.main === module) {
   const mode = process.argv[2];
-  if (mode !== '--write' && mode !== '--check') {
-    process.stderr.write('usage: node scripts/tests/helpers/configuration-recovery-pins.js --write|--check\n');
+  const only = process.argv[3];
+  if ((mode !== '--write' && mode !== '--check') || (only !== undefined && only !== 'unsent')) {
+    process.stderr.write('usage: node scripts/tests/helpers/configuration-recovery-pins.js --write|--check [unsent]\n');
     process.exitCode = 2;
   } else {
-    recordAll().then(({ golden, leaked }) => {
-      if (leaked.length) throw new Error(`a bound secret reached an output, a request or a file: ${leaked.length} value(s)`);
-      const text = `${JSON.stringify(golden, null, 1)}\n`;
-      if (mode === '--write') {
-        fs.writeFileSync(GOLDEN, text);
-        process.stdout.write(`wrote ${path.relative(PLUGIN, GOLDEN)} (${Object.keys(golden.scenarios).length} scenarios, ${Object.keys(golden.arguments).length} argument forms)\n`);
-        return;
-      }
-      const recorded = fs.readFileSync(GOLDEN, 'utf8').replace(/\r\n/g, '\n');
-      if (recorded !== text) {
-        const want = JSON.parse(recorded);
-        const diffs = [];
-        for (const part of Object.keys(want)) {
-          for (const key of Object.keys(want[part] || {})) {
-            if (JSON.stringify(want[part][key]) !== JSON.stringify((golden[part] || {})[key])) diffs.push(`${part}.${key}`);
-          }
+    // Each golden in turn: the whole command's (unless only the unsent unit's is asked for), then the unsent unit's.
+    const goldens = [
+      ...(only === 'unsent' ? [] : [{ file: GOLDEN, record: recordAll, what: (g) => `${Object.keys(g.scenarios).length} scenarios, ${Object.keys(g.arguments).length} argument forms` }]),
+      { file: UNSENT_GOLDEN, record: recordUnsent, what: (g) => `${g.runs.length} runs` },
+    ];
+    (async () => {
+      for (const { file, record, what } of goldens) {
+        const { golden, leaked } = await record();
+        if (leaked.length) throw new Error(`a bound secret reached an output, a request or a file: ${leaked.length} value(s)`);
+        const text = `${JSON.stringify(golden, null, 1)}\n`;
+        if (mode === '--write') {
+          fs.writeFileSync(file, text);
+          process.stdout.write(`wrote ${path.relative(PLUGIN, file)} (${what(golden)})\n`);
+          continue;
         }
-        throw new Error(`the recovery command differs from the golden at: ${diffs.slice(0, 20).join(', ') || '(shape)'}`);
+        const recorded = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+        if (recorded !== text) throw new Error(`the recovery command differs from ${path.basename(file)} at: ${differences(recorded, golden)}`);
       }
-      process.stdout.write('configuration recovery pins: ok\n');
-    }).catch((err) => {
+      if (mode === '--check') process.stdout.write('configuration recovery pins: ok\n');
+    })().catch((err) => {
       process.stderr.write(`${err && err.stack}\n`);
       process.exitCode = 1;
     });
   }
 }
+
