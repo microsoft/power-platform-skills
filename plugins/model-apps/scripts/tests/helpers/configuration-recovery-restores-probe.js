@@ -120,6 +120,10 @@ async function main() {
 
     // ── pathTakes ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
     const empty = fs.mkdtempSync(path.join(tmpRoot, 'empty-'));
+    // A call Node makes itself is neither a trigger nor an answer: Node 20's fs resolves a file name through the exported
+    // path.resolve on Windows (toNamespacedPath), where later versions do not, so only the command's own calls are counted. The
+    // caller is the fourth line of the stack: "Error", byNode, the replacement, then e.g. "    at Object.toNamespacedPath (node:path:…)".
+    const byNode = () => /\(node:|^\s*at node:/.test(String(new Error().stack).split('\n')[3] || '');
     // `member` is replaced on node:path the first time `trigger` is called while armed; the replacement records the base name of the
     // last argument of each call it answers, and forwards.
     async function swapDuring(trigger, member, run) {
@@ -128,10 +132,10 @@ async function main() {
       const answered = [];
       let armed = true;
       path[trigger] = function probeTrigger(...args) {
-        if (armed) {
+        if (armed && !byNode()) {
           armed = false;
           path[member] = (...a) => {
-            answered.push(path.win32.basename(String(a[a.length - 1])));
+            if (!byNode()) answered.push(path.win32.basename(String(a[a.length - 1])));
             return realMember(...a);
           };
         }
@@ -170,7 +174,7 @@ async function main() {
       const answered = [];
       onLockName = () => {
         path.join = (...a) => {
-          answered.push(path.win32.basename(String(a[a.length - 1])));
+          if (!byNode()) answered.push(path.win32.basename(String(a[a.length - 1])));
           return realJoin(...a);
         };
       };
