@@ -18,9 +18,9 @@ const ROOT = path.resolve(__dirname, '..', '..');
 
 // [module, export, the build that calls it]: the guard every apply, the runtime a spec with a solution version, its sweep one without.
 const CAPTURED = [
-  ['lib/configuration-create-guard', 'assertConfigurationCreatesClear'],
-  ['lib/configuration-build', 'createConfigurationRuntime'],
-  ['lib/configuration-build', 'sweepPendingConfiguration'],
+  ['host/configuration-create-guard', 'assertConfigurationCreatesClear'],
+  ['host/configuration-build', 'createConfigurationRuntime'],
+  ['host/configuration-build', 'sweepPendingConfiguration'],
   ['host/entity-provision', 'provisionSolution'],
 ];
 

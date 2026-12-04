@@ -1,5 +1,5 @@
 'use strict';
-// Declared business process flows on the managed settlement (lib/bpf-settlement.js settleDeclaredBpf), through the
+// Declared business process flows on the managed settlement (host/bpf-settlement.js settleDeclaredBpf), through the
 // REAL vendored SDK and the plugin's REAL HTTP client with the workflow-effect gate, over an in-memory workflow table
 // (helpers/workflow-wire.js). Every request is counted: a flow the plugin manages is one workflow row whose stage and
 // step ids the create catalog reserves before anything is sent, a write is sent once inside its persisted effect, a

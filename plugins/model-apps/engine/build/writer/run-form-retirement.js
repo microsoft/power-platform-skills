@@ -59,7 +59,7 @@ function setupFormRetirement(run) {
     // WRITER_DEFAULTS), each called only where the build makes it.
     defaults: { stableCreates, managedContract },
   } = run;
-  // Stable create identities (createIdentity: "stable-v1"; lib/creates-stable-build.js), for declared views and charts only: their
+  // Stable create identities (createIdentity: "stable-v1"; host/creates-stable-build.js), for declared views and charts only: their
   // two call sites below are handed `stableCtx` — the composite create port, a binding lookup by id, and a settlement that records
   // each settled view or chart in the store. A spec without the field loads none of it, and every other create keeps the build's
   // own port. The composite port's answer is not passed through `createPort`'s reading of the checked push: it already is one
@@ -189,7 +189,7 @@ function setupFormRetirement(run) {
     }
   };
   run.retireAbsentRemovedForms = retireAbsentRemovedForms;
-  // The publishes of every table a committed managed group publishes in (lib/managed-scope-publisher.js): the store's tables
+  // The publishes of every table a committed managed group publishes in (host/managed-scope-publisher.js): the store's tables
   // are routed now, a declared view's or chart's when it commits, and each is paid through the managed coverage protocol at
   // the points below where the build would have published it. With no store file nothing is routed, and every request is the
   // one the build always sent.

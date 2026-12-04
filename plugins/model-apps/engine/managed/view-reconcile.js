@@ -193,7 +193,7 @@ async function planViewReconcile({ view, sdk, resolveValue, primaryName }, ctx =
     return plan;
   }
   let id = who.id ? normalizeGuid(who.id) || who.id : '';
-  // A stable create identity (lib/creates-stable-build.js) is looked for at its own id before any name lookup. A row found there
+  // A stable create identity (host/creates-stable-build.js) is looked for at its own id before any name lookup. A row found there
   // is only an OBSERVATION: it gives the id to read, never a binding, so the plan below treats it as unbound (adopting it needs
   // the adoption approval, as any unbound row does).
   if (!id && !binding && ctx.managed && typeof ctx.managed.observe === 'function') {
@@ -243,7 +243,7 @@ async function planViewReconcile({ view, sdk, resolveValue, primaryName }, ctx =
   plan.changed = PARTS.filter((p) => canonicalJson(desired[p]) !== canonicalJson(live[p]));
   plan.desired = desired;
   plan.baseline = projectionBaseline(desired);
-  // The row as it was read before any change: an edit's base observation (lib/creates-stable-build.js), so the store never
+  // The row as it was read before any change: an edit's base observation (host/creates-stable-build.js), so the store never
   // takes an answer to that edit for a create (managed-bindings.js rootCreateAcknowledged).
   plan.observedSha256 = projectionBaseline(live).intentSha256;
 

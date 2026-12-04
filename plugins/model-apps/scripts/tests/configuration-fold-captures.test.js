@@ -71,7 +71,7 @@ function probe(moment) {
     const C = require('./scripts/lib/configuration-artifacts.js');
     if (${JSON.stringify(moment)} === 'run') {
       for (const name of LIBRARY) require(lib(name));
-      require('./scripts/lib/configuration-build.js');
+      require('./scripts/host/configuration-build.js');
       require('./scripts/lib/configuration-create-writer.js');
       for (const name of LIBRARY) replace(name, require(lib(name)));
     }

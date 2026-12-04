@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=transition
-// What the protected configuration write modules (lib/configuration-protected.js, -value-entrance.js, -build.js, -create-writer.js,
+// What the protected configuration write modules (host/configuration-protected.js, -value-entrance.js, -build.js, -create-writer.js,
 // -create-guard.js and declared-configuration-io.js) take from the modules they use, and when: an export replaced in a module they
 // require (their own old paths among them) reaches a build or does not, read at the call or taken at the load, called on the module
 // or on nothing, with how many arguments; and the Node globals they reach (URL, setTimeout), with how many arguments. (What the guards
@@ -150,7 +150,7 @@ function inChild(body) {
 
 test('the receipt guard reads the page bindings table its old path exports at each call: a table replaced after loading decides the next call', () => {
   const answers = inChild(`
-    const G = require('./scripts/lib/configuration-create-guard.js');
+    const G = require('./scripts/host/configuration-create-guard.js');
     const pageBindings = require('./scripts/host/page-bindings.js');
     const spec = { pages: [{ key: 'calc', source: { kind: 'tsx', codeFile: 'pages/Calc.tsx' }, actionBindings: [{ name: 'contoso_Calc' }] }] };
     const before = G.createDeclarationsOf(spec);
@@ -183,7 +183,7 @@ test('protected configuration halts with the pending code it read after the tran
     };
     once(transport, 'withConfigurationWriteView', () => { bindings.CODES = next; stage = 'after-transport'; });
     once(sets, 'setThroughPort', () => { stage = 'after-sets'; });
-    const P = require('./scripts/lib/configuration-protected.js');
+    const P = require('./scripts/host/configuration-protected.js');
     const store = { snapshot: () => ({ units: () => [{ family: 'environmentVariable', key: 'contoso_gone', invalid: true }] }) };
     return P.pendingSweep({ spec: {}, store }).halts.map((halt) => halt.code);
   `);

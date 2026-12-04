@@ -19,7 +19,7 @@ const storeIncarnations = (store) => (store && typeof store.incarnations === 'fu
 // The helper is required at first use, not here: it pulls in the stable-identity modules (creates-catalog.js), which a build with
 // no declared rule must not load (tests/creates-port.test.js).
 const isDeclaredRuleOn = (r) => declaredFeatureOn('rules') && !!r && r.reconcile === 'declared';
-// Declared business process flows (businessProcessFlows[].reconcile "declared", lib/bpf-settlement.js) likewise, and for the same
+// Declared business process flows (businessProcessFlows[].reconcile "declared", host/bpf-settlement.js) likewise, and for the same
 // reason the helper is required at first use.
 const isDeclaredBpfOn = (f) => declaredFeatureOn('bpf') && !!f && f.reconcile === 'declared';
 

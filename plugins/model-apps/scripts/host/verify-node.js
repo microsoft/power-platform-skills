@@ -29,7 +29,7 @@ function verifyReaderHost(captured) {
     // through that SDK — each declared item's definition, its binding when the build was given one (--deployment-settings), a required
     // variable's value, a Custom API's implementation, a rule's publication and the solution's version. Reads only. Under
     // `configurationIdentity: "stable-v1"` the workspace's binding store (`managedManifest`, readVerifyManifest) names the one row each item
-    // is checked at (lib/configuration-protected.js protectedVerifyPort): never a name lookup, never a write. Both modules load at the first
+    // is checked at (host/configuration-protected.js protectedVerifyPort): never a name lookup, never a write. Both modules load at the first
     // check, the protected one only for that identity, so a verify of a spec without configuration loads neither — which is why the
     // identity test stays here with the loads. Named `configuration`, the member it is. Each module is loaded through the command's own
     // loader, at the check, as the command loaded it.

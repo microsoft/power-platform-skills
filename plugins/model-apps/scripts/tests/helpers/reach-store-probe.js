@@ -6,7 +6,7 @@
 //   configuration      lib/configuration-transport.js      the configuration write scope
 //   workflow           lib/workflow-effect-context.js      the managed workflow effect gate
 //   theme              lib/app-theme-reads.js              the strict theme read scope
-//   createRun          lib/creates-stable-build.js         the build's create run
+//   createRun          host/creates-stable-build.js         the build's create run
 //   managedCreate      lib/managed-create-transport.js     the deferred managed-create gate
 //   dashboardReceipts  lib/managed-feature-contract.js     the dashboard receipts of a managed build
 //   permits            lib/publication-barrier.js          the publication barrier's send permits

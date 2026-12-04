@@ -278,7 +278,7 @@ test('the compatibility layer\'s own dispose guard: over an SDK whose session vi
   assert.equal(wrapped, wrapsBefore, 'the caller\'s wrap was not called after dispose');
 });
 
-// The workflow settlements (lib/rule-settlement.js, lib/bpf-settlement.js) prepare a push on the attempt's SDK and send it with
+// The workflow settlements (lib/rule-settlement.js, host/bpf-settlement.js) prepare a push on the attempt's SDK and send it with
 // `pushPrepared` from the effect's child scope. The SDK hands back the exact payload it will send; nothing is re-prepared and the
 // row is not read again between them.
 test('a push prepared on the attempt view is sent by a child scope\'s view: one PATCH, no re-read of the row and no second send', async () => {

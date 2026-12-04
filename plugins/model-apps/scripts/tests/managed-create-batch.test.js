@@ -1,5 +1,5 @@
 'use strict';
-// The one `$batch` a protected create set may send (lib/managed-create-batch.js, admitted by the gate in
+// The one `$batch` a protected create set may send (host/managed-create-batch.js, admitted by the gate in
 // lib/managed-create-transport.js when the set opts in with `batch`): the Custom API change set the SDK writes to edit an
 // API the set already binds and add new children. Driven through the plugin's real HTTP client with a fake transport,
 // the real binding store and a synthetic driver classifier. The shapes are those the SDK writes and the service answers
@@ -459,7 +459,7 @@ test('the change-set reader uses the URL classifier the transport took; the batc
     const wec = require('../lib/workflow-effect-context.js');
     const real = wec.apiPath;
     wec.apiPath = () => null;
-    const MCB = require('../lib/managed-create-batch.js');
+    const MCB = require('../host/managed-create-batch.js');
     wec.apiPath = real;
     require('../lib/managed-create-transport.js');
     const B = require('./helpers/managed-batch.js');
@@ -471,7 +471,7 @@ test('the change-set reader uses the URL classifier the transport took; the batc
   const config = inFreshProcess(`
     const wec = require('../lib/workflow-effect-context.js');
     Object.defineProperty(wec, 'apiPath', { get() { throw new Error('the classifier was read'); }, configurable: true });
-    const MCB = require('../lib/managed-create-batch.js');
+    const MCB = require('../host/managed-create-batch.js');
     process.stdout.write(JSON.stringify(MCB.batchConfig({ apiBase: 'https://contoso.crm.dynamics.com/api/data/v9.0', solution: null })));
   `);
   assert.deepEqual(config, { apiBase: 'https://contoso.crm.dynamics.com/api/data/v9.0', solution: null });

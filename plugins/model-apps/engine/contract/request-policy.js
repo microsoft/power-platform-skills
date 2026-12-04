@@ -237,7 +237,7 @@ function ruleRefusals(spec, rules, { enabledKinds }, used) {
   if (on('solutionRequired') && !(isObject(spec.solution) && typeof spec.solution.uniqueName === 'string' && spec.solution.uniqueName.trim())) {
     refuse('solutionRequired');
   }
-  // The build selects summary tables only for a spec that opts into AI (`ai` present and not null: lib/ai-app-settings.js
+  // The build selects summary tables only for a spec that opts into AI (`ai` present and not null: host/ai-app-settings.js
   // specOptsIntoAi), and then with this selector. It runs on the shape-checked spec (specFindings: every entity an object with a
   // string schemaName, every column an object), so it cannot meet a value it cannot read.
   if (on('existingTableUnchanged') && spec.ai !== undefined && spec.ai !== null) {

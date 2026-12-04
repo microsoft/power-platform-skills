@@ -24,7 +24,7 @@ const { createManagedCreateContext } = createManagedCreateContextKit({
 // by its gate, which the CLI makes once per invocation, so every attempt of a whole-build retry (build-model-app.js) shares the one managed
 // create context and an answer one attempt received is still known to the next; it checks that latch before it looks this module up, so
 // a retry that reuses its hookup looks up and reads nothing, as the build did before the factory moved here. The configuration driver (its
-// not-found code and lib/configuration-protected.js createProtectedConfiguration) is handed in by the caller as a loader, as every driver's
+// not-found code and host/configuration-protected.js createProtectedConfiguration) is handed in by the caller as a loader, as every driver's
 // knowledge is: this module stays generic and requires no driver, which would also tie it into a require cycle with the driver modules
 // that require it.
 function protectedConfigurationFor(gate, store, { env, approvals, retirements } = {}, loadDriver) {

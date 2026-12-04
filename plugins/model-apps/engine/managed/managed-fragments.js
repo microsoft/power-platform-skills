@@ -2,7 +2,7 @@
 /**
  * The fragments file of an explicit managed download (download-model-app.js --include-managed --managed-manifest <store>).
  *
- * The managed restore (lib/declared-form-io.js restoreManagedForms, host/declared-bpf-io.js restoreManagedBpfs) proves a
+ * The managed restore (host/declared-form-io.js restoreManagedForms, host/declared-bpf-io.js restoreManagedBpfs) proves a
  * declared form or process flow against the environment and then has to leave some of them out of app-spec.json: the
  * declaration is proved, but it names something the download could not bring with it (the script library a form handler
  * calls, the persona a flow's securityRoles name), and a spec that names what it does not declare does not validate. Before

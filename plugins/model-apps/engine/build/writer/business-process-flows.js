@@ -152,7 +152,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
   // remove or move a stage or a step is refused (see engine/features/process-flows/stages.js for which, and why).
   {
     // A declared flow (businessProcessFlows[].reconcile "declared", its flag on) is one managed workflow, settled whole by
-    // lib/bpf-settlement.js settleDeclaredBpf: its workflow, stage and step ids come from one create catalog before anything is
+    // host/bpf-settlement.js settleDeclaredBpf: its workflow, stage and step ids come from one create catalog before anything is
     // sent, so a retry in a fresh workspace derives the same ids; a new flow is created Draft, proved by a fresh read, then
     // activated by its own conditional state write; an existing flow's body or state is never edited while conditional writes are
     // off (they are off in the build). Built at first use, with the helper, so a build with no declared flow loads neither

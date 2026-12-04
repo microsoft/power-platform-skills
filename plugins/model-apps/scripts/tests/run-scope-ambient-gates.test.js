@@ -21,7 +21,7 @@ const { loadLibBare, PLUGIN } = require('./helpers/bare-lib.js');
 
 const API = 'https://contoso.crm.dynamics.com/api/data/v9.2';
 const ORDER = ['A', 'B', 'A', 'B'];
-const LIB = (m) => path.join(PLUGIN, 'scripts', 'lib', `${m}.js`);
+const LIB = (m) => require('./helpers/lib-or-host.js').libOrHost(m, path.join(PLUGIN, 'scripts'));
 const RS = path.join(PLUGIN, 'engine', 'context', 'request-scope.js');
 const GATES = path.join(PLUGIN, 'engine', 'context', 'run-scope-gates.js');
 const plain = (v) => JSON.parse(JSON.stringify(v));

@@ -65,7 +65,7 @@ function setupPublishAndApp(run) {
   run.solutionMembers = solutionMembers;
   const ensureInSolution = (componentId, componentType, table) => ensureSolutionComponent(provision, solutionMembers, { componentId, componentType, solutionUniqueName: sol.uniqueName }, { table });
   run.ensureInSolution = ensureInSolution;
-  // The halt factory handed to the declared business-rule and process-flow helpers (lib/rule-settlement.js, lib/bpf-settlement.js),
+  // The halt factory handed to the declared business-rule and process-flow helpers (lib/rule-settlement.js, host/bpf-settlement.js),
   // which call it with { cause } only. Such a workflow is managed whole, so its stop is one finding labelled with its family and the
   // approval id the helper names (`<table>/<name>`): cliApproval reads that label to print the adoption flag.
   const declaredWorkflowStop = (family, approvalId) => (phase, label, code, { cause } = {}) => managedStop(phase, label, code, {

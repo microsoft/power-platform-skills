@@ -4,7 +4,7 @@
 //
 // WHY. A default build saves a receipt in the app workspace (lib/configuration-create-state.js) before it creates environment
 // variables, connection references, Custom APIs or duplicate detection rules, and every build, changed-only run and teardown stops
-// while that receipt holds an unfinished unit (lib/configuration-create-guard.js). This command is the one way forward: it reads the
+// while that receipt holds an unfinished unit (host/configuration-create-guard.js). This command is the one way forward: it reads the
 // environment with GETs only, says what it found, and changes nothing but the local receipt. It never creates, updates or deletes a
 // service row, never adds solution membership and never publishes; a missing row is described for a person to complete by hand, never
 // sent from here.

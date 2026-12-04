@@ -32,6 +32,7 @@ const SKIPPED_DIRS = new Set(['node_modules', 'vendor', '.git']);
 // nobody reads through the binding be dropped — a change of surface, not of form. Each must still be one this check cannot read,
 // and must be under scripts/host, so the list cannot go stale.
 const BINDING_SHAPED = new Set([
+  'scripts/host/ai-app-settings.js',
   'scripts/host/app-components.js',
   'scripts/host/app-spec.js',
   'scripts/host/content-hash.js',

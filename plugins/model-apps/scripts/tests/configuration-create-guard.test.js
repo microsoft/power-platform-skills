@@ -1,5 +1,5 @@
 'use strict';
-// The configuration create receipt guard module (lib/configuration-create-guard.js, #807) over a REAL receipt written by
+// The configuration create receipt guard module (host/configuration-create-guard.js, #807) over a REAL receipt written by
 // lib/configuration-create-state.js: what it builds from an App Spec, its acknowledgment of quarantines, teardown's stricter check and
 // the engine's one-attempt use of an acknowledgment. What each entry point does with it is in configuration-create-entry-guards.test.js.
 const test = require('node:test');

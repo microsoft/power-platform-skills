@@ -338,7 +338,7 @@ async function adoptionOf(managed, kind, key, id, remote, origin) {
   return { id, remote, origin };
 }
 
-// An exact port (protected configuration, lib/configuration-protected.js) is the one authority on the kinds it protects:
+// An exact port (protected configuration, host/configuration-protected.js) is the one authority on the kinds it protects:
 // its binding store, read at exact ids, decides, and no other record (the managed-artifacts manifest) or name may stand in.
 function exactPortOf(ctx, kind) {
   const port = portOf(ctx);
@@ -1273,7 +1273,7 @@ function connectorName(value) {
 }
 
 // The binding a page's gate reads for one connection reference whose row a caller read itself (the managed download's restore,
-// lib/configuration-protected.js restoreProofOf): 'bound', 'unbound' or 'unknown', from the same definition (observe) as every
+// host/configuration-protected.js restoreProofOf): 'bound', 'unbound' or 'unknown', from the same definition (observe) as every
 // build's, so a restore cannot call ready what a rebuild would stop on. `row` is { connectionId, connectorId } as the row holds them,
 // `entry` the reference's App Spec declaration, and `inventory` what connectionInventory answers (a Map, or null when unread). Only
 // the verdict leaves: the connection id is compared in memory.
@@ -2472,7 +2472,7 @@ const TOKEN_ROOTS = Object.freeze({
 // (lower-cased names and child names; a rule's key and a condition's key byte for byte). Tokens of other kinds are
 // answered unclaimed, for their own grammar. `{keys: Set, overwrite: Set, retire: Set, rowApprovals: Set, problems: [{token, code}], unclaimed: [token]}`.
 // `overwrite:<kind>:<declared key>` (e.g. overwrite:customApi:contoso_Calc) is the one approval that replaces a protected
-// item's local workspace copy with the server's (lib/configuration-protected.js, the preflight's stop on a copy that
+// item's local workspace copy with the server's (host/configuration-protected.js, the preflight's stop on a copy that
 // differs). It names a whole root item, matched as the other tokens are (a duplicate rule's key exactly), and is read only
 // under `configurationIdentity: "stable-v1"`: the ordinary path never stops on a configuration copy, so the token would
 // approve nothing. It lands in `overwrite` as `<kind>:<port key>` (the flag minus its verb, reconcile-common.js approvalKey).
@@ -2794,7 +2794,7 @@ async function locateExactly(ctx, port, kind, key) {
   const resolved = await port.resolve({ kind, key: portKeyOf(kind, key) });
   if (!resolved || resolved.state !== 'present' || typeof resolved.id !== 'string' || !resolved.id) throw identityStop('create-identity-unverified');
   await refuseLocalDraft(ctx.sdk, kind, resolved.id);
-  // A protected rule's conditions are paired at the ids its binding holds, as the build's plan pairs them (lib/configuration-protected.js
+  // A protected rule's conditions are paired at the ids its binding holds, as the build's plan pairs them (host/configuration-protected.js
   // locateItem): a swap of two bound rows' criteria is an edit the build refuses (configuration-edit-unsupported), so verify must not
   // pass it. Content pairing alone would. Only a rule takes them: the other kinds are compared as before.
   const boundChildIds = kind === 'duplicateRule' && resolved.childIds && typeof resolved.childIds === 'object' ? resolved.childIds : undefined;
@@ -2851,7 +2851,7 @@ async function verifyKind(ctx, kindPlan, entries, checks, onFound) {
     const { kind } = kindPlan;
     const key = kindPlan.key(entry);
     // Under an exact port (protected configuration) verify asks only it: the row its binding holds, read at that id, or a
-    // typed reason there is none (lib/configuration-protected.js protectedVerifyPort). Never a name, and the reason is
+    // typed reason there is none (host/configuration-protected.js protectedVerifyPort). Never a name, and the reason is
     // reported as the port gave it — a gone bound row is configuration-row-not-found, not a missing name.
     const exactPort = exactPortOf(ctx, kind);
     let found;
@@ -3097,7 +3097,7 @@ return Object.freeze({
   hasConfigurationDefinitions,
   configurationReadiness,
   observeConfiguration,
-  // A page's readiness of one connection reference, for the managed download's restore (lib/configuration-protected.js
+  // A page's readiness of one connection reference, for the managed download's restore (host/configuration-protected.js
   // restoreProofOf): the connection inventory reader and the binding verdict every build's page gate uses.
   connectionInventory,
   referenceBinding,

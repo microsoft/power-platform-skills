@@ -32,7 +32,7 @@ const take = portsOnUse('createAuthorizationKeys', host, HOST);
 //                                       from the server's; a Quick Find view is never adopted and has no server drift
 //   overwrite:<kind>:<declared key>     replacing a protected configuration item's local copy (configurationIdentity "stable-v1";
 //                                       kind customApi, environmentVariable, connectionReference or duplicateRule) that differs
-//                                       from the server's (lib/configuration-protected.js; read by configurationAuthorizationKeys)
+//                                       from the server's (host/configuration-protected.js; read by configurationAuthorizationKeys)
 //   adopt:<kind>:<declared key>         binding the row of a protected configuration item that an earlier, unfinished build may have
 //   adopt:<child kind>:<key>/<child>    created and whose answer was lost (child kind environmentVariableValue, customApiRequestParameter,
 //                                       customApiResponseProperty or duplicateRuleCondition; both parts percent-encoded), exactly as
@@ -40,14 +40,14 @@ const take = portsOnUse('createAuthorizationKeys', host, HOST);
 //   adopt:<kind>:<key>@<row id>[+<digest>]  binding a protected configuration item's namesake, a row a maker made before the
 //   adopt:<child kind>:<key>/<child>@<row id>  opt-in at an id the plugin did not derive, at its own id, sending nothing; exactly
 //                                       as the create-identity-conflict stop printed them, one per row (the digest pins the
-//                                       fields the build would then change; lib/configuration-protected.js adoptionOf). Kept as
+//                                       fields the build would then change; host/configuration-protected.js adoptionOf). Kept as
 //                                       adopt-row:..., apart from every plain approval; a token whose two readings both name a
 //                                       declared item is refused (CONFIGURATION_ADOPT_AMBIGUOUS). Environment variables,
 //                                       connection references and Custom APIs only: a duplicate rule is never adopted, so its
 //                                       and its conditions' tokens keep only the plain reading above, as in 2.24.0
 //   retire:<kind>:<key>@<attempt token>  letting the binding store stop tracking ONE unfinished protected configuration attempt of an
 //                                       item the spec no longer declares, which may have been sent, exactly as the managed-settlement-
-//                                       pending stop printed it (lib/configuration-protected.js pendingSweep); rows it may have created
+//                                       pending stop printed it (host/configuration-protected.js pendingSweep); rows it may have created
 //                                       stay in the environment, unmanaged, and nothing is deleted. Read with or without the opt-in;
 //                                       a key the spec declares is refused (CONFIGURATION_RETIRE_DECLARED) (configurationRetirements)
 // The family is part of the key because ids collide across families: a view and a chart may share <table>/<name>, and a view
@@ -61,7 +61,7 @@ const take = portsOnUse('createAuthorizationKeys', host, HOST);
 // A declared business rule (businessRules[].reconcile "declared", lib/rule-settlement.js) takes adopt only, by its table and name:
 //   adopt:rule:<table>/<name>           binding an existing rule of that name whole, or re-adopting one changed outside the spec
 // (the untyped adopt:<table>/<name> reads it too when it names nothing else). A rule is never overwritten by an approval.
-// A declared business process flow (businessProcessFlows[].reconcile "declared", lib/bpf-settlement.js) likewise, adopt only:
+// A declared business process flow (businessProcessFlows[].reconcile "declared", host/bpf-settlement.js) likewise, adopt only:
 //   adopt:bpf:<table>/<name>            binding an existing flow of that name whole, or re-adopting one changed outside the spec
 // and to ONE approval a declared web resource (reconcile: "declared", engine/features/web-resources/web-resource-reconcile.js) asks for, by its whole name:
 //   adopt:webresource:<name>            writing the spec's content to an existing web resource the spec has not managed before
@@ -103,7 +103,7 @@ function authorizationKeys(argv, spec) {
   const configuration = configurationAuthorizationKeys(commandStates.rest, spec);
   const keys = new Set(configuration.keys);
   const adopt = new Set();
-  // overwrite:<configuration kind>:<declared key> (a protected item's local copy, lib/configuration-protected.js) is claimed and checked
+  // overwrite:<configuration kind>:<declared key> (a protected item's local copy, host/configuration-protected.js) is claimed and checked
   // there and stored as <kind>:<key>, a family no view, chart or other approval spells.
   const overwrite = new Set(configuration.overwrite || []);
   const problems = nulKeys.map((key) => `'${key.replace(/\u0000/g, '\\u0000')}' holds a NUL character (U+0000), which a command-line argument cannot carry; give the item a name without it`).concat(configuration.problems.map(({ token, code }) => (code === 'CONFIGURATION_AUTHORIZATION_UNKNOWN_ITEM'
@@ -162,7 +162,7 @@ function authorizationKeys(argv, spec) {
     return out;
   };
   // A declared business rule's (businessRules[].reconcile "declared", lib/rule-settlement.js) and a declared business process flow's
-  // (businessProcessFlows[].reconcile "declared", lib/bpf-settlement.js bpfKey) approval id is `<table>/<name>`, the
+  // (businessProcessFlows[].reconcile "declared", host/bpf-settlement.js bpfKey) approval id is `<table>/<name>`, the
   // table in lower case and the name as written: the helper's approval id, whatever `key` the rule or flow has. Only while that
   // feature's declared build is on. The helpers match approvals exactly, so a key typed in any case is mapped back to that spelling here
   // (validation refuses two declared rules, or two flows, on one table whose names differ only in case). A rule or flow is adopted whole

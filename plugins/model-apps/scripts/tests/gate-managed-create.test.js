@@ -4,7 +4,7 @@
 // bare V8 context (no AsyncLocalStorage, no URL; engine/tests/helpers/gate-run-world.js), with the set's rows sealed in the
 // managed binding store over a workspace folder (helpers/managed-rows.js) and the library's content kit. The create run's
 // cases that need neither are engine/tests/gate-create-run.test.js. The pairs against the ambient route (lib/managed-create-transport.js,
-// lib/creates-stable-build.js) are scripts/tests/gate-pairs-create.test.js; this file holds what the explicit side alone
+// host/creates-stable-build.js) are scripts/tests/gate-pairs-create.test.js; this file holds what the explicit side alone
 // must do: the sequences the ambient route cannot reach (a seal held at the close, a pin set after its create ended,
 // a scope opened from a closed one) and the wiring faults it refuses.
 

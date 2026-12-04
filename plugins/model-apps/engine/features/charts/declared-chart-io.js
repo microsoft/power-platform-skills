@@ -112,7 +112,7 @@ function createDeclaredChartIo(ports) {
       const name = typeof art.name === 'string' ? art.name : undefined;
       const table = lc(publication.scope && publication.scope.table);
       if (normalizeGuid(art.id) !== id || !table || lc(art.entityLogicalName) !== table) { left('wrong-table', name); continue; }
-      // The store proves the build put the row in the solution once; the solution must still hold it now (lib/managed-restore-report.js).
+      // The store proves the build put the row in the solution once; the solution must still hold it now (host/managed-restore-report.js).
       const membership = await inSolution(id, CHART_COMPONENT, table);
       if (membership) { left(membership, name); continue; }
       const live = chartReconcile.liveFull(art);

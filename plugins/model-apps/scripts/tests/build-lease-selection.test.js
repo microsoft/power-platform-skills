@@ -344,7 +344,7 @@ test('a workspace scope the build body opens names a declared create target only
   assert.deepEqual(['ready', 'receiptReady', 'receipt', 'permit'].map((k) => handed[k] === face[k]), [true, true, true, true]);
 });
 
-// A managed table publish (lib/managed-scope-publisher.js) selects a short-lived provision workspace of purpose 'managed-table', and
+// A managed table publish (host/managed-scope-publisher.js) selects a short-lived provision workspace of purpose 'managed-table', and
 // its permit hands the work no gate child: ONE frozen {post}, over that child's provision Dataverse client (`provisionOf(child)`),
 // that sends only `/PublishXml` with a string ParameterXml (the codec's request, engine/codec/publish-xml.js), and nothing once the
 // work has settled. The gate still screens what the request names. Its face keeps the four members; every other purpose is as it was.

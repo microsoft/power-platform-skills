@@ -147,7 +147,7 @@ const RETIRED_WHY = {
 };
 
 /**
- * The binding store's own configuration debt (lib/configuration-protected.js pendingSweep, answered by the build's hookup
+ * The binding store's own configuration debt (host/configuration-protected.js pendingSweep, answered by the build's hookup
  * `opts.protectedConfiguration.sweep`), read before the build's first service change: an attempt an earlier build left
  * unfinished for an item this App Spec no longer declares stops the build here, with nothing sent. It runs whatever the
  * App Spec declares — sdk-build.js calls it directly for an App Spec that uses no configuration kind, and the runtime's
@@ -188,7 +188,7 @@ function createConfigurationRuntime(parts = {}, view = undefined, scope) {
   precomputeIntents(spec);
   // Protected configuration (`configurationIdentity: "stable-v1"`) is loaded only when the App Spec opts in, so a build
   // without the opt-in loads none of its modules and sends exactly what it sent before. Under the opt-in the build hands
-  // over its hookup (`opts.protectedConfiguration`, lib/configuration-protected.js createProtectedConfiguration over the
+  // over its hookup (`opts.protectedConfiguration`, host/configuration-protected.js createProtectedConfiguration over the
   // build's binding store, send-once gate and managed create context); without it nothing protected can be proved, so the
   // preflight stops the build before any write (create-identity-unverified) rather than fall back to name lookup.
   const protectedOptIn = spec.configurationIdentity === 'stable-v1', selected = VIEWS.has(view) ? view : null;
@@ -303,7 +303,7 @@ function createConfigurationRuntime(parts = {}, view = undefined, scope) {
 
   return {
     ctx,
-    // The protected configuration's whole-plan, read-only preflight (lib/configuration-protected.js), run by the build
+    // The protected configuration's whole-plan, read-only preflight (host/configuration-protected.js), run by the build
     // before its first write — the solution, its version, a table, a variable. Without the opt-in it reads only the binding
     // store the build handed over, if any (nothing is sent). Under it, an item the binding store cannot locate exactly, or an edit the protected path cannot
     // make, stops the build here with nothing sent; every such stop is RETRY.NEVER, as the same plan stops again.

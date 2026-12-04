@@ -1832,7 +1832,7 @@ function protectedVerifyPort({ spec, manifest, dataverse, solution, bindings }) 
  *     connected flag is not part of its declaration (which connection is private, and is bound per environment), so either value
  *     proves it.
  * Answers { ok: true, values, valueFilled, defaultSet, defaultFilled, valueSchemaSet, connected[, binding] } or { ok: false, code } with a code of
- * lib/managed-restore-report.js. Every flag is read from the rows this proof proved, in this one pass, so what a download says of an
+ * host/managed-restore-report.js. Every flag is read from the rows this proof proved, in this one pass, so what a download says of an
  * item's readiness is what it proved, never an earlier read a change in between could leave behind:
  *   - `values`: how many value rows a variable has (0 or 1); `valueFilled`: whether that row holds a value the build's readiness
  *     counts; `defaultSet` / `defaultFilled`: whether the variable's definition has a default, and one the readiness counts;

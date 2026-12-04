@@ -12,6 +12,7 @@ const { intentFor, capabilityFor, allocates, kindAliasOf, DESCRIPTORS } = requir
 const { stableCreateIdV1 } = require('../../engine/contract/creates-identity.js');
 const { checkBuildRouteEdges, BUILD_ROUTE_SELECTION } = require('./helpers/architecture.js');
 const fold = require('./helpers/fold-switch.js');
+const { libOrHost } = require('./helpers/lib-or-host.js');
 
 const SOL = { kind: 'solution', solution: 'contosocore' };
 const TABLE = { kind: 'table', solution: 'contosocore', table: 'contoso_order' };
@@ -361,7 +362,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   const movedFrom = fold.readMoves();
   const bindingOnly = (f) => movedFrom.has(path.relative(PLUGIN, f).split(path.sep).join('/'));
   assert.deepEqual(writerFiles().filter((f) => !graph.has(f) && !bindingOnly(f)).map((f) => path.basename(f)), [], 'the walk reaches every part of the build writer (control)');
-  assert.ok(requireGraph(path.join(SCRIPTS, 'build-model-app.js')).has(path.join(SCRIPTS, 'lib', 'creates-port.js')), 'the gated edge is the wiring (control)');
+  assert.ok(requireGraph(path.join(SCRIPTS, 'build-model-app.js')).has(libOrHost('creates-port', SCRIPTS)), 'the gated edge is the wiring (control)');
   // The engine is the whole build writer (the facade and every part, LF): a count over it is a count over the engine as it was over the
   // one file. A gated require is matched in the part that holds it, one folder below lib/, so it names its module with '../'.
   const engine = writerSource().text;
@@ -372,7 +373,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   const facade = fs.readFileSync(path.join(SCRIPTS, 'host', 'sdk-build.js'), 'utf8');
   // The part destructured it inside its branch, so the forwarder looks it up there (marking a failure to load it, which the part passes on)
   // and calls it bare (`this` undefined), as the part did.
-  const forwarder = (group, method, file) => new RegExp(String.raw`${group}: Object\.freeze\(\{[^]*?${method}: \(\.\.\.args\) => \{\s*let ${method};\s*try \{ ${method} = require\('\.\.\/lib\/${file}'\)\.${method}; \} catch \(err\) \{ throw loadFailure\(err\); \}\s*return ${method}\(\.\.\.args\);`);
+  const forwarder = (group, method, file) => new RegExp(String.raw`${group}: Object\.freeze\(\{[^]*?${method}: \(\.\.\.args\) => \{\s*let ${method};\s*try \{ ${method} = require\('(?:\.\.\/lib\/|\.\/)${file}'\)\.${method}; \} catch \(err\) \{ throw loadFailure\(err\); \}\s*return ${method}\(\.\.\.args\);`);
   assert.match(facade, forwarder('stableCreates', 'createStableCreates', 'creates-stable-build\.js'));
   assert.equal(engine.match(/require\('\.\.?\/(?:lib\/)?creates-stable-build\.js'\)/g).length, 1, 'the only edge into the stable modules is the gated one: the forwarder the part calls from its branch');
   // The catalog lives in the engine's contract tier (its library path stays as a binding), so a part names it by a relative path
@@ -421,7 +422,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   assert.equal(reopen.match(new RegExp(LOCAL, 'g')).length, 1);
   // The library paths are bindings: none of them reaches a stable-identity module itself.
   for (const name of ['dashboard-reconcile.js', 'dashboard-recovery-workspace.js']) {
-    assert.doesNotMatch(fs.readFileSync(path.join(SCRIPTS, 'lib', name), 'utf8'), /creates-(?:identity|local)\.js/, name);
+    assert.doesNotMatch(fs.readFileSync(libOrHost(name, SCRIPTS), 'utf8'), /creates-(?:identity|local)\.js/, name);
   }
   // Verify loads the protected configuration only behind the opt-in: the Node verify environment the command hands its reads to calls the
   // command's own loader there, and that loader is the command's one require of the module.
@@ -430,7 +431,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   assert.equal(verifier.match(/loadConfigurationProtected\(\)/g).length, 1);
   assert.doesNotMatch(verifier, /require\('[^']*configuration-protected\.js'\)/);
   const verifyCommand = fs.readFileSync(path.join(SCRIPTS, 'verify-model-app.js'), 'utf8');
-  assert.match(verifyCommand, /^ {2}loadConfigurationProtected: \(\) => require\('\.\/lib\/configuration-protected\.js'\),/m);
+  assert.match(verifyCommand, /^ {2}loadConfigurationProtected: \(\) => require\('\.\/(?:lib|host)\/configuration-protected\.js'\),/m);
   assert.equal(verifyCommand.match(/require\('[^']*configuration-protected\.js'\)/g).length, 1);
   // The build command makes the managed create gate only for an apply with protected configuration in play, and makeSdk composes it
   // only when it was given one; the engine loads the managed create context and the configuration driver only to ask the context's
@@ -449,7 +450,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // The hookup factory is the host's (engine/ports/writer.js WRITER_DEFAULTS configuration): on Node the facade's forwarder looks the
   // context up and, inside the factory, the not-found code and the protected maker.
   const facadeText = fs.readFileSync(path.join(SCRIPTS, 'host', 'sdk-build.js'), 'utf8').replace(/\r\n/g, '\n');
-  assert.match(facadeText, /\n {4}protectedConfigurationFor: \(\.\.\.args\) => require\('\.\.\/lib\/managed-create-context\.js'\)\.protectedConfigurationFor\(\.\.\.args, \(\) => \{ const notFoundCode = require\('\.\.\/lib\/configuration-create-bindings\.js'\)\.NOT_FOUND_CODE; const \{ createProtectedConfiguration \} = require\('\.\.\/lib\/configuration-protected\.js'\); return /);
+  assert.match(facadeText, /\n {4}protectedConfigurationFor: \(\.\.\.args\) => require\('(?:\.\.\/lib\/|\.\/)managed-create-context\.js'\)\.protectedConfigurationFor\(\.\.\.args, \(\) => \{ const notFoundCode = require\('(?:\.\.\/lib\/|\.\/)configuration-create-bindings\.js'\)\.NOT_FOUND_CODE; const \{ createProtectedConfiguration \} = require\('(?:\.\.\/lib\/|\.\/)configuration-protected\.js'\); return /);
   // The latch lives as long as the invocation: the entry makes it once per engine pair (and once for the ambient entry), and no part keeps one.
   assert.match(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'build', 'entry-pair.js'), 'utf8'), /^const createInvocation = \(\) => Object\.freeze\(\{ protectedHookups: new WeakMap\(\), spentAcks: new WeakSet\(\) \}\);/m);
   assert.equal(engine.match(/^const \w+ = new Weak(?:Map|Set)\(/gm), null, 'no writer module keeps a latch of its own (the hookups, the spent acknowledgments, the settled ledgers)');
@@ -459,7 +460,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   }
   assert.equal(featureState.match(/protectedConfigurationFor\(/g).length, 1, 'the writer asks for the hookup once, behind the gate, and defines none');
   assert.equal(engine.match(/protectedConfigurationFor\(/g).length, 2, 'beside that ask, only the facade\'s forwarder to the context\'s factory');
-  const context = fs.readFileSync(path.join(SCRIPTS, 'lib', 'managed-create-context.js'), 'utf8');
+  const context = fs.readFileSync(libOrHost('managed-create-context', SCRIPTS), 'utf8');
   assert.equal(context.match(/function protectedConfigurationFor\(/g).length, 1, 'the hookup factory is the context\'s own');
   assert.equal(context.match(/require\('\.\/configuration-[a-z-]+\.js'\)/g), null, 'the generic context requires no configuration driver');
   // The default create writer (#807): the build attaches its bridge through a module that requires nothing, the configuration runtime
@@ -467,28 +468,29 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // receipt modules only inside the create-unit helpers.
   assert.equal(command.match(/require\('\.\.?\/lib\/configuration-create-(writer|plan|state|bindings)\.js'\)/g), null, 'the build command requires none of the create modules');
   // The bridge is a library binding that holds one table and requires only the bridge's own logic, which requires nothing.
-  const bridgeBinding = fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-create-bridge.js'), 'utf8');
+  const bridgeFile = libOrHost('configuration-create-bridge', SCRIPTS);
+  const bridgeBinding = fs.readFileSync(bridgeFile, 'utf8');
   // Every `require(` is counted, whatever its quoting or argument, so a second require written another way is caught too.
   assert.equal((bridgeBinding.match(/require\(/g) || []).length, 1, 'the bridge binding has one require');
   const bridgeRequires = [...bridgeBinding.matchAll(/require\('([^']+)'\)/g)].map((m) => m[1]);
   assert.equal(bridgeRequires.length, 1, 'the bridge binding requires only the bridge\'s own logic');
   assert.match(bridgeRequires[0], /\/configuration-create-bridge\.js$/, 'the bridge binding requires only the bridge\'s own logic');
-  assert.equal(fs.readFileSync(path.resolve(SCRIPTS, 'lib', bridgeRequires[0]), 'utf8').match(/require\(/g), null, 'the bridge requires nothing');
+  assert.equal(fs.readFileSync(path.resolve(path.dirname(bridgeFile), bridgeRequires[0]), 'utf8').match(/require\(/g), null, 'the bridge requires nothing');
   // The runtime's Node binding hands each create module as a supplier (required when called, once each); its rules call the writer,
   // state and plan suppliers only in createUnitsFor, and the recovery supplier only behind the create capability.
   const runtime = fs.readFileSync(path.join(SCRIPTS, 'host', 'configuration-build.js'), 'utf8');
   const runtimeRules = fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'features', 'configuration', 'configuration-build.js'), 'utf8');
   const unitsFactory = runtimeRules.slice(runtimeRules.indexOf('function createUnitsFor('), runtimeRules.indexOf('function createDeclarationsOf('));
   for (const [m, port] of [['configuration-create-writer', 'createWriter'], ['configuration-create-state', 'createState'], ['configuration-create-plan', 'createPlan']]) {
-    assert.match(runtime, new RegExp(`^ {2}${port}: \\(\\) => require\\('\\./${m}\\.js'\\),$`, 'm'), `${m}.js is handed as a supplier`);
-    assert.equal(runtime.match(new RegExp(`require\\('\\./${m}\\.js'\\)`, 'g')).length, 1, `${m}.js is required nowhere else in the runtime`);
+    assert.match(runtime, new RegExp(`^ {2}${port}: \\(\\) => require\\('(?:\\./|\\.\\./lib/)${m}\\.js'\\),$`, 'm'), `${m}.js is handed as a supplier`);
+    assert.equal(runtime.match(new RegExp(`require\\('(?:\\./|\\.\\./lib/)${m}\\.js'\\)`, 'g')).length, 1, `${m}.js is required nowhere else in the runtime`);
     assert.equal(unitsFactory.match(new RegExp(`take\\('${port}'\\)\\.${port}\\(\\)`, 'g')).length, 1, `${m}.js is reached in createUnitsFor`);
     assert.equal(runtimeRules.match(new RegExp(`take\\('${port}'\\)\\.${port}\\(\\)`, 'g')).length, 1, `${m}.js is reached nowhere else in the runtime`);
   }
   assert.match(runtimeRules, /if \(ctx\.createUnits && ctx\.createUnits\.available\) \{\r?\n\s+const units = ctx\.createUnits;\r?\n\s+try \{\r?\n\s+take\('createRecovery'\)\.createRecovery\(\)\.preflightConfigurationCreates\(\{/);
-  assert.equal(runtime.match(/require\('\.\/configuration-create-recovery\.js'\)/g).length, 1, 'the receipt guard is handed once');
+  assert.equal(runtime.match(/require\('(?:\.\/|\.\.\/lib\/)configuration-create-recovery\.js'\)/g).length, 1, 'the receipt guard is handed once');
   assert.equal(runtimeRules.match(/take\('createRecovery'\)\.createRecovery\(\)/g).length, 1, 'the receipt guard is reached only behind the create capability');
-  const artifacts = fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-artifacts.js'), 'utf8');
+  const artifacts = fs.readFileSync(libOrHost('configuration-artifacts', SCRIPTS), 'utf8');
   for (const m of ['configuration-create-plan', 'configuration-create-state']) {
     for (const line of artifacts.split('\n').filter((l) => l.includes(`require('./${m}.js')`))) assert.match(line, /^ {2,}/, `${m}.js is required only inside a function`);
   }
@@ -496,18 +498,18 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // only past the no-evidence fast path of each guard (the ports an entry takes first are only checked, never called).
   const guard = fs.readFileSync(path.join(SCRIPTS, 'host', 'configuration-create-guard.js'), 'utf8');
   const guardRules = fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'features', 'configuration', 'configuration-create-guard.js'), 'utf8');
-  assert.match(guard, /^ {2}createRecovery: \(\) => require\('\.\/configuration-create-recovery\.js'\),$/m);
-  assert.match(guard, /^ {2}createState: \(\) => require\('\.\/configuration-create-state\.js'\),$/m);
-  assert.match(guard, /^ {2}createPlan: \(\) => require\('\.\/configuration-create-plan\.js'\),$/m);
+  assert.match(guard, /^ {2}createRecovery: \(\) => require\('(?:\.\/|\.\.\/lib\/)configuration-create-recovery\.js'\),$/m);
+  assert.match(guard, /^ {2}createState: \(\) => require\('(?:\.\/|\.\.\/lib\/)configuration-create-state\.js'\),$/m);
+  assert.match(guard, /^ {2}createPlan: \(\) => require\('(?:\.\/|\.\.\/lib\/)configuration-create-plan\.js'\),$/m);
   for (const m of ['configuration-create-recovery', 'configuration-create-state', 'configuration-create-plan']) {
-    assert.equal(guard.match(new RegExp(`require\\('\\./${m}\\.js'\\)`, 'g')).length, 1, `${m}.js is required only in its supplier`);
+    assert.equal(guard.match(new RegExp(`require\\('(?:\\./|\\.\\./lib/)${m}\\.js'\\)`, 'g')).length, 1, `${m}.js is required only in its supplier`);
   }
   assert.match(guardRules, /^const recovery = \(\) => take\('createRecovery'\)\.createRecovery\(\);$/m);
   assert.match(guardRules, /^const createState = \(\) => take\('createState'\)\.createState\(\);$/m);
   assert.match(guardRules, /^const kindTable = \(\) => take\('createPlan'\)\.createPlan\(\)\.CONFIGURATION_CREATE_RECEIPT_KIND_TABLE;$/m);
   assert.match(guardRules, /function assertConfigurationCreatesClear\([^\r\n]*\r?\n {2}take\([^\r\n]*\);\r?\n {2}const \{[^\r\n]*\} = options;\r?\n {2}const ws = files\(\)\.resolve\(workspaceDir\);\r?\n {2}if \(holdsNoEvidence\(ws\)\) return CLEAR;/);
   assert.match(guardRules, /function assertTeardownClear\(dir\) \{\r?\n {2}take\([^\r\n]*\);\r?\n {2}if \(holdsNoEvidence\(files\(\)\.resolve\(dir\)\)\) return;/);
-  assert.ok(graph.has(path.join(SCRIPTS, 'lib', 'creates-passthrough.js')));
+  assert.ok(graph.has(libOrHost('creates-passthrough', SCRIPTS)));
   // Every stable-identity module, where the fold's moves put it (STABLE_IDENTITY_AT_FOLD): a listed path that names no file fails here.
   for (const m of stableIdentity().map((f) => path.join(PLUGIN, f))) {
     assert.ok(fs.existsSync(m), `${m} is a stable-identity module but is not a file: follow its move`);
@@ -541,7 +543,7 @@ test('a declared dashboard build that meets no refusal never loads the refused c
       const run = await L.build(route, { app, folder, orgOf: makeOrg() });
       assert.strictEqual(run.exit, 0, `${route}: ${run.stderr.slice(-1500)}`);
       const loaded = new Set(fs.readFileSync(list, 'utf8').split('\n').filter(Boolean).flatMap((line) => JSON.parse(line)));
-      assert.ok(loaded.has(path.join(SCRIPTS, 'lib', 'dashboard-reconcile.js')), `${route}: the dashboard helper was loaded (control)`);
+      assert.ok(loaded.has(libOrHost('dashboard-reconcile', SCRIPTS)), `${route}: the dashboard helper was loaded (control)`);
       assert.ok(!loaded.has(path.join(SCRIPTS, '..', 'engine', 'features', 'dashboards', 'dashboard-create-reopen.js')), `${route}: the continuation was not loaded`);
     }
   } finally {
@@ -583,9 +585,11 @@ function hookupBlockRunner(t, events, ctl = {}) {
   const tracedRequire = (id) => {
     events.push(`lookup ${path.basename(id)}`);
     if (ctl.failLookup && id.endsWith(ctl.failLookup)) throw new Error('the lookup failed');
-    if (id === '../lib/managed-create-context.js') return traced;
-    if (id === '../lib/configuration-create-bindings.js') return { NOT_FOUND_CODE: 'not-found' };
-    if (id === '../lib/configuration-protected.js') return { createProtectedConfiguration: ({ store }) => { events.push('construct'); return { store }; } };
+    // The forwarder names a module still in scripts/lib/ from scripts/host/ ('../lib/x.js') and one moved beside it as './x.js'.
+    const is = (file) => id === `../lib/${file}` || id === `./${file}`;
+    if (is('managed-create-context.js')) return traced;
+    if (is('configuration-create-bindings.js')) return { NOT_FOUND_CODE: 'not-found' };
+    if (is('configuration-protected.js')) return { createProtectedConfiguration: ({ store }) => { events.push('construct'); return { store }; } };
     throw new Error(`unexpected lookup ${id}`);
   };
   // What the engine module keeps at module level for this block is declared once per runner, as the engine module declares it: a lazily

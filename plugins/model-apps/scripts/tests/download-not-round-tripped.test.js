@@ -333,7 +333,7 @@ test('a failed command read is reported as UNKNOWN, not as an app with no comman
     assert.deepStrictEqual(sdk.queries.filter((q) => q.set === 'appaction'), [], JSON.stringify(opts));
   }
 });
-// --- the managed download's report seam (lib/managed-restore-report.js) ---------------------------------------------------------
+// --- the managed download's report seam (host/managed-restore-report.js) ---------------------------------------------------------
 const { subtractRestored, omission, REASONS } = require('../host/managed-restore-report.js');
 
 test('subtractRestored drops the restored rows by normalized id only, drops a class it empties, and leaves everything else as it was', () => {

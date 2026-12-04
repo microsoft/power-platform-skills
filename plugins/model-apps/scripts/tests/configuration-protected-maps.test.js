@@ -1,7 +1,7 @@
 'use strict'; // @test area=features layer=root kind=behaviour
 // The deployment bindings a build root's hookup cell hands a lease's protected port reach the port's guards as real Maps.
 //
-// lib/configuration-protected.js reads a binding only through `instanceof Map` (clearsValue, childVerdict, valueOwed): anything
+// host/configuration-protected.js reads a binding only through `instanceof Map` (clearsValue, childVerdict, valueOwed): anything
 // else reads as "no binding". The command reads deployment settings into Maps (configuration-artifacts.js readDeploymentBindings)
 // and hands those to the preflight itself; the engine route carries them to the root as frozen entry lists (engine/build/host-select.js
 // engineInput), and the root's hookup cell rebuilds each list into a Map (build-protected-hookup.js lookupsOf) for the port a lease

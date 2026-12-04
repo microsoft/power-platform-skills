@@ -2,7 +2,7 @@
 // The write facets TOGETHER through the write root in the strict bundle (engine/tests/combined-seven.test.js, whose root this
 // file runs: engine/tests/helpers/combined-root.js), where a managed create set is one of them. The set's rows are sealed by
 // the managed binding store over a workspace folder (lib/managed-bindings.js through helpers/managed-rows.js) and its content
-// kit is the library's (lib/managed-create-transport.js, lib/managed-create-batch.js), so these cases stay beside the host's
+// kit is the library's (lib/managed-create-transport.js, host/managed-create-batch.js), so these cases stay beside the host's
 // modules until the store and the kit have engine homes; the rest of the proof runs on the memory host alone.
 //
 // Built here: configuration (the root's command), a workflow effect nested beneath it, a theme read, a create run's pin and

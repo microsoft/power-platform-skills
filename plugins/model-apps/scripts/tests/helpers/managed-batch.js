@@ -1,5 +1,5 @@
 'use strict';
-// The Custom API change set fixtures of lib/managed-create-batch.js: the request as the SDK frames it, the answer as the
+// The Custom API change set fixtures of host/managed-create-batch.js: the request as the SDK frames it, the answer as the
 // service sends it, a store that binds the API with an edit of it begun, and a synthetic driver classifier. Shared by
 // managed-create-batch.test.js and the create set pairs (gate-pairs-create.test.js). The shapes are live captures with
 // every id and host replaced by a placeholder.

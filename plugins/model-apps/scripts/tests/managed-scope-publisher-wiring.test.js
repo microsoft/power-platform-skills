@@ -1,5 +1,5 @@
 'use strict'; // @test area=engine-core layer=root kind=behaviour
-// The managed table publisher on the engine route (lib/managed-scope-publisher.js, its second argument). Handed the lease's
+// The managed table publisher on the engine route (host/managed-scope-publisher.js, its second argument). Handed the lease's
 // publication selector, its workspace scopes, the provision SDK and the run's own barrier, each table's publish opens ONE
 // short-lived provision workspace scope of purpose 'managed-table', registers a fresh selection in it, hands that selection's
 // producer to publishManagedScope, and sends its one PublishXml over the facet the permit hands its work, never over the parent

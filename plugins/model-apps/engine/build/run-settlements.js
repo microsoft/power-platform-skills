@@ -101,7 +101,7 @@ function createRunSettlements(host) {
     });
     const { kit, workflowEffectContext } = effectsOf();
     const workflowEffect = { withWorkflowEffectView: effectContext.withWorkflowEffectView, requestBodySha256: kit.requestBodySha256 };
-    // ONE drive for both settlements, as the Node host shares its one driver (lib/rule-settlement.js, lib/bpf-settlement.js).
+    // ONE drive for both settlements, as the Node host shares its one driver (lib/rule-settlement.js, host/bpf-settlement.js).
     const drive = driveModule.createWorkflowDrive({ contract, workflowEffect, url });
     made = Object.freeze({
       contract,

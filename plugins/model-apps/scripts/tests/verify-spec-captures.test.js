@@ -2,8 +2,8 @@
 // What host/verify-spec.js takes from the host and when, pinned from the code before the pass moved into the engine:
 //   extractNavTargets, strayPageRefs   host/pageref-resolver.js's, taken when verify-spec.js loads;
 //   webResourceContentState            host/web-resource-content.js's, taken when verify-spec.js loads;
-//   proveAppOverride                   lib/ai-app-settings.js's, taken when verify-spec.js loads;
-//   stableViewIdentityFor              lib/creates-stable-build.js's, read where a pass first needs it, every pass.
+//   proveAppOverride                   host/ai-app-settings.js's, taken when verify-spec.js loads;
+//   stableViewIdentityFor              host/creates-stable-build.js's, read where a pass first needs it, every pass.
 // A function replaced on its module BEFORE verify-spec.js loads is the one the pass calls, and it is called bare (no receiver); one
 // replaced after is never called. And the old path's export shape: its names in order, and each export's kind and arity.
 const test = require('node:test');
@@ -25,7 +25,7 @@ const CASES = [
   { module: 'host/pageref-resolver.js', name: 'extractNavTargets', rec: smallest(portCalled('pageRefs.extractNavTargets')) },
   { module: 'host/pageref-resolver.js', name: 'strayPageRefs', rec: smallest(portCalled('pageRefs.strayPageRefs')) },
   { module: 'host/web-resource-content.js', name: 'webResourceContentState', rec: smallest(portCalled('webResources.contentState')) },
-  { module: 'lib/ai-app-settings.js', name: 'proveAppOverride', rec: smallest((r) => r.calls.some((c) => c.k === 'retrieveSetting')) },
+  { module: 'host/ai-app-settings.js', name: 'proveAppOverride', rec: smallest((r) => r.calls.some((c) => c.k === 'retrieveSetting')) },
 ];
 
 function freshVerify() {
@@ -80,7 +80,7 @@ test('stableViewIdentityFor is read where each pass first needs it, and called b
   const rec = smallest((r) => r.ports.some((x) => x.p === 'stableViewIdentityFor'));
   assert.ok(rec, 'a golden pass calls stableViewIdentityFor');
   const { verifySpec } = freshVerify();
-  const stable = lib('lib/creates-stable-build.js');
+  const stable = lib('host/creates-stable-build.js');
   await withSpy(stable, 'stableViewIdentityFor', async (first) => {
     await sameReport(verifySpec, rec);
     assert.ok(first.length > 0);
@@ -94,7 +94,7 @@ test('stableViewIdentityFor is read where each pass first needs it, and called b
 });
 
 // In a process of its own, since this file's other tests load the build's module: loading the old path, and a pass over views
-// that never needs a stable identity, leave lib/creates-stable-build.js unloaded; the first pass that needs one loads it.
+// that never needs a stable identity, leave host/creates-stable-build.js unloaded; the first pass that needs one loads it.
 test('creates-stable-build.js stays unloaded until a pass needs a stable view identity', () => {
   const without = smallest((r) => !r.ports.some((x) => x.p === 'stableViewIdentityFor') && !r.opts?.appDir && r.calls.some((c) => c.k === 'queryRecords' && JSON.stringify(c.a).includes('savedquery')));
   const withIt = smallest((r) => r.ports.some((x) => x.p === 'stableViewIdentityFor') && !r.opts?.appDir);

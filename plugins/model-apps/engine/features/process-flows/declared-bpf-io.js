@@ -2,7 +2,7 @@
 // The read-only side of declared business process flows (businessProcessFlows[].reconcile "declared"): what verify and the
 // explicit managed download read about them. Nothing here writes, binds, activates or clears an effect.
 //
-// Both hold a stored flow to its group's last proof through the helper's ONE read-only projection (lib/bpf-settlement.js
+// Both hold a stored flow to its group's last proof through the helper's ONE read-only projection (host/bpf-settlement.js
 // projectBpf), never a looser copy of it. The proof's `savedSha256` is the hash of that projection together with the flow's
 // status (bpf-settlement.js savedShaOf, `intentSha256({ projection, status })`), and the projection holds the flow's name,
 // table, description, order and every stage and step in order, by id, so equal hashes mean the whole body and the state are

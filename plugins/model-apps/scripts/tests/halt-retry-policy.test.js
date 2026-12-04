@@ -136,7 +136,7 @@ const POLICY = {
   // "exact" Main forms on an app that existed before the run, without --allow-destructive (sdk-build.js appWriters.push): a removal from the app's membership that needs
   // the maker's authority. Raised before the push writes anything, and a run again has no more authority than this one, so it is never run again. Held with the real app SDK.
   'APP_MAIN_FORMS_EXACT_UNAUTHORIZED': { kinds: ['never'], via: 'app-pin-recovery-build.test.js' },
-  // The configuration kinds (lib/configuration-build.js): a spec that declares an item twice stops at preflight, before any write; a page that names a connection
+  // The configuration kinds (host/configuration-build.js): a spec that declares an item twice stops at preflight, before any write; a page that names a connection
   // reference or a Custom API the configuration step did not leave usable stops before the first page write. A run again reads the same spec and the same items.
   'configuration-intent-invalid': { kinds: ['never'], via: 'configuration-artifacts-real-bundle.test.js' },
   'configuration-prerequisite-not-applied': { kinds: ['never'], via: 'configuration-artifacts-real-bundle.test.js' },

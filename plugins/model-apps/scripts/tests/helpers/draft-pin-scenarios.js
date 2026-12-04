@@ -1,5 +1,5 @@
 'use strict';
-// The create pins of a stable create (lib/creates-stable-build.js `materialised`, the publication barrier's pinCreate) driven
+// The create pins of a stable create (host/creates-stable-build.js `materialised`, the publication barrier's pinCreate) driven
 // through the plugin's real HTTP client over the barrier's transport gate, as the CLI composes them: one create's draft
 // materialised once, twice with the same body, twice with another body, pushed with another body, and two drafts in one create;
 // each create is followed, after it ended, by a push of its row with another body (what a later, unrelated push sends). Each

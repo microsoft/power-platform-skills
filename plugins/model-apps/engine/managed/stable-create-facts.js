@@ -1,5 +1,5 @@
 'use strict';
-// The pure facts of the build's stable creates (lib/creates-stable-build.js): the kinds this release routes through the composite
+// The pure facts of the build's stable creates (host/creates-stable-build.js): the kinds this release routes through the composite
 // create port, the proof schema a view or chart group is committed under, the planner family of each kind, the catalog intents of a
 // spec's declared views and charts, and the upper bound on the bytes one view or chart change may add to the binding store. Every
 // one is a function of its arguments alone (no host API: the bound counts UTF-8 bytes as engine/support/utf8.js does, a lone

@@ -8,7 +8,7 @@
 // set the property for the duration of one test and restore it; production code never writes it.
 const DECLARED_FEATURES = {
   // forms[].reconcile: "declared" — the managed form layout (engine/features/forms/form-layout-reconcile.js reconcileDeclaredForm). On: the build, verify
-  // (verify-spec.js verifyManagedForm), the explicit managed download (lib/declared-form-io.js) and the typed approvals are wired.
+  // (verify-spec.js verifyManagedForm), the explicit managed download (host/declared-form-io.js) and the typed approvals are wired.
   forms: true,
   // dashboards[].reconcile: "declared" — a managed global Standard dashboard (lib/dashboard-reconcile.js settleDeclaredDashboard). On:
   // the build, verify (verify-spec.js verifyManagedDashboard), the explicit managed download (host/declared-dashboard-io.js) and the
@@ -20,7 +20,7 @@ const DECLARED_FEATURES = {
   // (adopt:rule:<table>/<name>) are wired.
   rules: true,
   // businessProcessFlows[].reconcile: "declared" — a business process flow managed whole as one workflow
-  // (lib/bpf-settlement.js settleDeclaredBpf): its stage and step ids come from explicit keys and stay stable on retry; a new flow
+  // (host/bpf-settlement.js settleDeclaredBpf): its stage and step ids come from explicit keys and stay stable on retry; a new flow
   // is created Draft, then activated by a conditional write; an existing flow's body or state is never edited. On: the build, verify
   // (verify-spec.js verifyManagedBpf), the explicit managed download (host/declared-bpf-io.js) and the typed approval
   // (adopt:bpf:<table>/<name>) are wired.

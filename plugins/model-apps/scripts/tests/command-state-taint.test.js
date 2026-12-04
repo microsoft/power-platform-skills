@@ -14,7 +14,7 @@
 //   listing    list-command-states.js, its output as the command line emits it
 //   verify     verifyCommandStates, each declared row's detail
 //   publish    the table publication's answer: the before-app envelope's plain PublishXml and the managed publisher's publish of a table a
-//              managed group routes (lib/managed-scope-publisher.js), both answered to the build's own Dataverse client and not the org; the
+//              managed group routes (host/managed-scope-publisher.js), both answered to the build's own Dataverse client and not the org; the
 //              SDK's refusal of the reconciled table's publication that follows a refused envelope, and of its settle after the final halt
 //              (`fallback`); the publish phase's SDK publication of a table (`phase8`); and the managed publisher's client failing before the
 //              request is dispatched (`managed-predispatch`)

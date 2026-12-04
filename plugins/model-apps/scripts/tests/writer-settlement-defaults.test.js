@@ -32,6 +32,8 @@ function inFreshProcess(body) {
     const effect = W.createWorkflowEffectContext;
     W.createWorkflowEffectContext = (...a) => { made.effectContext += 1; return effect(...a); };
     const loaded = () => Object.keys(require.cache).map((p) => p.replace(/\\\\/g, '/').replace(/^.*?\\/model-apps\\//, ''));
+    // A settlement module is in scripts/lib/ until the fold moves it beside the build in scripts/host/.
+    const modulePath = (m) => (require('node:fs').existsSync('./scripts/lib/' + m + '.js') ? 'scripts/lib/' : 'scripts/host/') + m + '.js';
     (async () => { ${body} })().then((out) => process.stdout.write(JSON.stringify(out)), (e) => { process.stderr.write(String(e && e.stack)); process.exit(1); });
   `;
   const r = spawnSync(process.execPath, ['-e', source], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } });
@@ -46,7 +48,7 @@ test('loading the writer makes one contract and one effect context, and the sett
   const out = inFreshProcess(`
     require('./scripts/host/sdk-build.js');
     const names = loaded();
-    const at = (m) => names.indexOf('scripts/lib/' + m + '.js');
+    const at = (m) => names.indexOf(modulePath(m));
     return { made, eager: ${JSON.stringify(EAGER)}.map((m) => at(m) >= 0), lazy: ${JSON.stringify(LAZY)}.map((m) => at(m) >= 0) };
   `);
   assert.deepEqual(out.made, { contract: 1, effectContext: 1 });
@@ -57,7 +59,7 @@ test('loading the writer makes one contract and one effect context, and the sett
 test('both entries keep the process\'s one contract and one effect context: loading every settlement makes no other', () => {
   const out = inFreshProcess(`
     const sdkBuild = require('./scripts/host/sdk-build.js');
-    for (const m of ${JSON.stringify(LAZY)}) require('./scripts/lib/' + m + '.js');
+    for (const m of ${JSON.stringify(LAZY)}) require('./' + modulePath(m));
     sdkBuild.createEngineEntry();
     return { made };
   `);
@@ -190,9 +192,9 @@ test('every other forwarder of the Node composition passes every argument on, as
 test('calling a settlement first loads its binding then, over the process\'s one contract', () => {
   const out = inFreshProcess(`
     const { nodeWriterDefaults } = require('./scripts/host/sdk-build.js');
-    const at = (m) => loaded().includes('scripts/lib/' + m + '.js');
+    const at = (m) => loaded().includes(modulePath(m));
     const before = ['rule-settlement', 'bpf-settlement', 'managed-scope-publisher'].map(at);
-    const rule = require('./scripts/lib/rule-settlement.js');
+    const rule = require('./' + modulePath('rule-settlement'));
     const real = rule.settleDeclaredRule;
     rule.settleDeclaredRule = () => 'answered';
     const answered = nodeWriterDefaults.workflowSettlement.settleDeclaredRule({});

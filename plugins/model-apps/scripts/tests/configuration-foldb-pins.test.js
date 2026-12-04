@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=golden
-// The protected configuration write modules (lib/configuration-protected.js, -value-entrance.js, -build.js, -create-writer.js,
+// The protected configuration write modules (host/configuration-protected.js, -value-entrance.js, -build.js, -create-writer.js,
 // -create-guard.js and declared-configuration-io.js), pinned at their old paths against answers recorded from the code before they
 // moved into the engine (fixtures/configuration-foldb-pins.json): the shape of every export, the receipt guards and the value
 // entrance called directly, every pass of the protected route (each kind created, unchanged, updated, cleared, refused and adopted,

@@ -2,7 +2,7 @@
 // The hand-off order of a managed create set's create (the adapter half of engine/tests/hand-off-order.test.js, which pins the
 // order of every other gated send on the memory host alone): the set's row sealed by the real managed binding store
 // (lib/managed-bindings.js through helpers/managed-rows.js) and the set's content kit as the command line builds it
-// (lib/managed-create-transport.js, lib/managed-create-batch.js), so this half stays with the host's own modules until the
+// (lib/managed-create-transport.js, host/managed-create-batch.js), so this half stays with the host's own modules until the
 // kit and the store have engine homes. The session is the memory host's, logged as the engine file logs it
 // (engine/tests/helpers/hand-off-session.js, required first so its wrapping is in place before the transport loads).
 

@@ -5,7 +5,7 @@
 //
 // It is its own module, with no requires, because build-model-app.js makeSdk attaches it to EVERY build's SDK, while the
 // writer and the stable-identity modules it rests on (configuration-create-plan/-state/-bindings, creates-port, creates-identity)
-// must load only for an App Spec that declares configuration (lib/configuration-build.js createUnitsFor requires them lazily).
+// must load only for an App Spec that declares configuration (host/configuration-build.js createUnitsFor requires them lazily).
 // tests/creates-port.test.js walks the default build's require graph and pins that.
 //
 // A WeakMap, so the bridge is reachable only through its table and never appears on the SDK object. The table is made by whoever

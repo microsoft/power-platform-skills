@@ -86,7 +86,7 @@ function createBindingGroupOpeners(host) {
     }
   }
 
-  // Is protected configuration (`configurationIdentity: "stable-v1"`, lib/configuration-protected.js) in play for this apply? Yes when the
+  // Is protected configuration (`configurationIdentity: "stable-v1"`, host/configuration-protected.js) in play for this apply? Yes when the
   // App Spec opts in, and also when the opt-in is gone but the workspace's binding store still holds state for a configuration family
   // (ROW_FAMILIES: a committed group, a pending attempt, or a group it cannot use): removing the opt-in keeps what the store owes, so the
   // build must still run the store's debt sweep and its opt-in-removed stop (create-identity-opt-in-required). build-model-app.js asks this

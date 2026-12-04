@@ -7,7 +7,7 @@
 //                 engine/teardown/apply-end.js leaseSettlement; null for a caller handing its own SDK, whose run ends as it always did);
 //   journal     — the workspace's durable state on this machine: the build lease (host/app-operation-lease.js), the changed-only
 //                 tombstone and its heartbeat (lib/apply-snapshot-store.js), the configuration create evidence
-//                 (lib/configuration-create-guard.js), and the folders a lease makes.
+//                 (host/configuration-create-guard.js), and the folders a lease makes.
 //
 // The caller's `deps` and `opts` are read here once, as the command line's own run read them: nothing of either before the spec is
 // validated, the SDK only when the steps start, and the caller's under-lease work only when it is due; the run's steps are scripts/host/sdk-teardown.js runTeardown, the

@@ -2498,7 +2498,7 @@ function createManagedBindings(port) {
       },
       /**
        * Stop tracking the unfinished configuration attempt `token` of (`family`, `key`), under the maker's exact approval
-       * (`--authorize retire:<family>:<key>@<token>`, lib/configuration-protected.js pendingSweep) — for an item the App
+       * (`--authorize retire:<family>:<key>@<token>`, host/configuration-protected.js pendingSweep) — for an item the App
        * Spec no longer declares, whose attempt may have been sent, so neither retire above applies (#847: a create whose
        * answer was lost, or one an earlier plugin left pending after the service refused it). Without this an attempt
        * nobody declares any more could never be settled (only its own declaration settles it) and every build of the app

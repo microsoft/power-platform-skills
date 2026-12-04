@@ -234,7 +234,7 @@ function createLeasePublication({ run, store, live, barrier = null, from, bases,
   // A dashboard scope's selection runs its permit's and receipt's work over its own workspace's facet (engine/build/dashboard-facet.js),
   // never the dispatch's child; `forkOf(child, workspace)` is the root's fork of a registered workspace over that child.
   const declared = createDeclaredDashboard({ forkOf, closed, live, active: (entry) => entry.active && !entry.scope.closed && !retired, ingress: permitIngress, refused, notComposed });
-  // A managed table scope's permit (lib/managed-scope-publisher.js) hands its work no gate child: ONE frozen {post} over that
+  // A managed table scope's permit (host/managed-scope-publisher.js) hands its work no gate child: ONE frozen {post} over that
   // child's provision Dataverse client (`provisionOf(child)`, the scope's own lineage, so its send is the permit's), which sends
   // only the codec's request (engine/codec/publish-xml.js: POST /PublishXml with a string ParameterXml) and nothing once the work
   // has settled, nor once its selection or the lease has ended. The table the request names is still the run's gate's to screen.

@@ -1,7 +1,7 @@
 'use strict';
 
 // The configuration kinds (environment variables, connection references, Custom APIs, duplicate-detection rules) and
-// solution.version, end to end: buildModelApp -> runSdkBuild -> the configuration runtime (lib/configuration-build.js)
+// solution.version, end to end: buildModelApp -> runSdkBuild -> the configuration runtime (host/configuration-build.js)
 // -> the REAL maker-SDK bundle -> the strict in-memory org (tests/helpers/fake-config-org.js), which answers only the
 // requests it models and lists every other one in `unexpected`. A spec without `configurationIdentity` creates its new
 // configuration rows through the build's create bridge (lib/configuration-create-writer.js): flat single-row POSTs at

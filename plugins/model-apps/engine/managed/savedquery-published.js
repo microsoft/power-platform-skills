@@ -4,10 +4,10 @@
 // (savedqueryvisualization) row, as the layer reader of a managed view or chart group (engine/managed/layer-readers.js).
 //
 // WHY A VIEW OR CHART IS READ AT ALL. A table publish ships the saved layer of everything on the table. A managed view or
-// chart group (a declared view or chart with `createIdentity`, lib/creates-stable-build.js) owes its table's publish of
+// chart group (a declared view or chart with `createIdentity`, host/creates-stable-build.js) owes its table's publish of
 // exactly the saved layer it proved (`publication.desiredSha256` is this reader's saved hash), and any publish of that
 // table — its own, a sibling's, or a plain publish the build routes through the managed publisher
-// (lib/managed-scope-publisher.js) — puts every covered group's saved layer live. So before that publish is sent, each
+// (host/managed-scope-publisher.js) — puts every covered group's saved layer live. So before that publish is sent, each
 // covered view's or chart's saved layer must be shown equal to what it owes, or to its published one (publishManagedScope:
 // "any other group a saved layer equal to its published one or to its desired hash").
 //

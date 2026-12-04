@@ -484,7 +484,7 @@ test('a table publish the customization lock refused names the lock in its stop;
     const s = await setup();
     committedForm(s, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
     s.wire.script((e) => /PublishXml/.test(e.path), answer);
-    // The build's own table publisher (lib/managed-scope-publisher.js), which is what sent the live publish.
+    // The build's own table publisher (host/managed-scope-publisher.js), which is what sent the live publish.
     const publisher = require('../host/managed-scope-publisher.js').createManagedTablePublisher({ store: s.store, barrier: s.barrier, client: s.sdk.dataverse, halt });
     s.barrier.route('account', 'test');
     const halted = await publisher.flush(['account']).then(() => null, (e) => e);
@@ -2316,7 +2316,7 @@ test('declaration: a replacement declaration the store refuses keeps the prepare
 });
 
 // A carried publish: the build saved something unmanaged on a table and publishes it through the barrier
-// (lib/managed-scope-publisher.js routes it here with `carry: true`). The table's managed groups owe nothing, yet the
+// (host/managed-scope-publisher.js routes it here with `carry: true`). The table's managed groups owe nothing, yet the
 // one request ships their saved layers too, so it is journaled on them, with the layers read just before it leaves.
 const carryTable = (sdk, store, barrier) => publishManagedScope({
   store, barrier, scope: ACCOUNT, groups: [], client: sdk.dataverse, path: 'table account', carry: true,

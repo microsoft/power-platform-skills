@@ -169,7 +169,7 @@ async function step(h, norm, s, extra = {}) {
   return out;
 }
 
-// One build step of the build runtime (lib/configuration-build.js) with the build's default create writer (no create port of its
+// One build step of the build runtime (host/configuration-build.js) with the build's default create writer (no create port of its
 // own): the route the default create plan and bindings modules serve.
 async function runtimeStep(h, norm, s, { bindings, workspaceDir, creates }) {
   const { createConfigurationRuntime } = require('../../host/configuration-build.js');

@@ -1,7 +1,7 @@
 'use strict'; // @test area=gates layer=unit kind=behaviour
 // The create run handle (`createRun`, engine/gates/create-run.js) on the per-run object (engine/gates/gate-run.js), loaded
 // normally and inside a bare V8 context (no AsyncLocalStorage, no URL), over fenced fake clients (helpers/gate-run-world.js).
-// The pairs against the ambient route (lib/creates-stable-build.js) are scripts/tests/gate-pairs-create.test.js; this file
+// The pairs against the ambient route (host/creates-stable-build.js) are scripts/tests/gate-pairs-create.test.js; this file
 // holds what the explicit side alone must do: the sequences the ambient route cannot reach (a pin set after its create ended)
 // and the wiring faults it refuses. The managed create set facet's own cases, which seal rows in the managed binding store and
 // read with the library's content kit, and the hand-off table, are scripts/tests/gate-managed-create.test.js.

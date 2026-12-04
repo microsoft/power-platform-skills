@@ -9,7 +9,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const LIB = (m) => require(path.join(__dirname, '..', 'lib', `${m}.js`));
+const { libOrHost } = require('./helpers/lib-or-host.js');
+const LIB = (m) => require(libOrHost(m));
 const API = 'https://contoso.crm.dynamics.com/api/data/v9.2';
 const shape = (f) => [typeof f, f.constructor.name, f.length];
 

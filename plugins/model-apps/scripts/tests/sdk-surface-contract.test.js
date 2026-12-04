@@ -122,7 +122,7 @@ const SKILL_SDK_SURFACE = [
   'listConnections',
   'listConnectorOperations',
   'moveElement',
-  // Declared business rules and business process flows (lib/rule-settlement.js, lib/bpf-settlement.js) stage the workflow row's
+  // Declared business rules and business process flows (lib/rule-settlement.js, host/bpf-settlement.js) stage the workflow row's
   // write first (preparePush sends nothing and returns exactly what will be sent), save its id and body before anything is
   // sent, then send exactly that preparation (pushPrepared, under the artifact lock; refused if the local copy changed since).
   'preparePush',

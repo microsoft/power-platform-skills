@@ -1152,7 +1152,7 @@ function publishAnswerFailure(answer, dispatched, scopeKey) {
  * that were already live has no such witness: it stays blocked, in every run, until the maker accepts the risk with
  * that dispatch's typed approval (store.acceptUncertainPublication, publicationRiskApproval). Nothing releases it by time.
  *
- * `carry: true` is a PLAIN publish of the scope that the barrier routed here (lib/managed-scope-publisher.js): the build
+ * `carry: true` is a PLAIN publish of the scope that the barrier routed here (host/managed-scope-publisher.js): the build
  * saved something on a table a managed group publishes in and wants that table published. It is sent even when no debt
  * is owed or due, under every check above — the coverage, the reads, the drift refusal, the pending and withhold rules —
  * so a plain publish can never put a covered group's unproved saved layer live. With no debt in it, the send journals

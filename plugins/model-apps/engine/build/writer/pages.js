@@ -317,7 +317,7 @@ async function pagesPhase(callInputs, attemptState) {
         haltOnPageBindingConflicts(await judgePageBindings(provision, madeUnchecked, bindingReadsOfAttempt), opts.warn, scheduledByConfiguration(spec, phases));
         runner.stopIfRefused('preflight');
       }
-      // The configuration gate (lib/configuration-build.js beforePages): a page that names a DECLARED connection reference or Custom API is written
+      // The configuration gate (host/configuration-build.js beforePages): a page that names a DECLARED connection reference or Custom API is written
       // only when this run observed the item usable (a reference with a proven connection, a Custom API with an implementation). What the data-model
       // step read back decides; an item it did not read is read now (GET only). The same pages the binding check judges, plus the targets this phase
       // makes (madeUnchecked). Nothing has been written in this phase yet. A page naming only undeclared items is untouched (warned about as before).

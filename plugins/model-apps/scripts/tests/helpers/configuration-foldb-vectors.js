@@ -1,6 +1,6 @@
 'use strict';
 
-// The protected configuration write modules (lib/configuration-protected.js, -value-entrance.js, -build.js, -create-writer.js,
+// The protected configuration write modules (host/configuration-protected.js, -value-entrance.js, -build.js, -create-writer.js,
 // -create-guard.js and declared-configuration-io.js) driven end to end against the REAL maker-SDK bundle, the strict in-memory org
 // (helpers/fake-config-org.js), the real send-once gate and a real binding store, as a build under `configurationIdentity:
 // "stable-v1"` makes them: each kind created, unchanged, updated, refused and adopted; a fault at each write in turn (an answer lost

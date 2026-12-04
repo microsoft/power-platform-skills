@@ -156,7 +156,7 @@ test('a protected lease\'s carrier selects as before: with no store latched it r
   } finally { await w.built.settle({ r: { ok: true }, thrown: null }).finally(() => w.server.close()); }
 });
 
-// The engine body over a lease's carried configuration (sdk-build.js runSdkBuildPhases, lib/configuration-build.js
+// The engine body over a lease's carried configuration (sdk-build.js runSdkBuildPhases, host/configuration-build.js
 // carriedConfiguration): the real build through an engine entry pair over the fake config org, its requests counted at the org.
 // `ops.configuration` stands for the maker's port, every entrance a spy that throws, so the terminal passthrough (`creates`) is
 // never what the body creates through (it answers as a port the configuration kinds would accept, so installing it anywhere would be

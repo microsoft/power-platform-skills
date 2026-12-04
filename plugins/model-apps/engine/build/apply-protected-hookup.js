@@ -1,6 +1,6 @@
 'use strict';
 
-// The build root's one protected configuration hookup (lib/configuration-protected.js createProtectedConfiguration), held by the
+// The build root's one protected configuration hookup (host/configuration-protected.js createProtectedConfiguration), held by the
 // root only: no lease, maker or command is handed it, only what the root derives from it.
 //
 // The store is bound to the root's run when the workflow gate accepts it, and the hookup is made over that store the first time a
@@ -45,7 +45,7 @@ function ownValue(given, name) {
 // as frozen entries keyed by lower-case name, e.g.
 //   { environmentVariables: [['contoso_apibase', { value: 'https://value.contoso.example' }]],
 //     connectionReferences: [['contoso_sp', { connectionId: '<connection id>' }]] }
-// while lib/configuration-artifacts.js and lib/configuration-protected.js read a binding with `.get` / `.has` on a Map: handed the list,
+// while lib/configuration-artifacts.js and host/configuration-protected.js read a binding with `.get` / `.has` on a Map: handed the list,
 // the first throws a TypeError and the second reads every item as unbound. So each lookup is rebuilt into its own Map here, the one
 // place the carrier reaches a lease's port; null (no deployment settings) stays null. The command refuses a duplicate or malformed
 // entry before it signs in (configuration-artifacts.js readDeploymentBindings), so one here is a composition fault: refused before the

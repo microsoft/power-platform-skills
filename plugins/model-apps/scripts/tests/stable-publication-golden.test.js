@@ -1,11 +1,11 @@
 'use strict'; // @test area=build layer=recorded kind=golden
 // The stable creates' publication side, pinned as recorded from the code before it moved into the engine: the managed table
-// publisher (lib/managed-scope-publisher.js) routing a view's table, reading both layers, sending ONE PublishXml and confirming
+// publisher (host/managed-scope-publisher.js) routing a view's table, reading both layers, sending ONE PublishXml and confirming
 // the debt; a PublishXml the service refused and the halt it makes (its finding, its cause, what `onHalt` is told) and the table
 // refused again after it; a wiring with a part missing and a publisher without its store, refused before any work; the recovery
 // of a view publish an earlier run lost (lib/view-publication-recovery.js) proved, unproved and unreadable, with every word it
 // says and the halt the publisher then throws; the catalog intents of a spec's declared views and charts and the bound on the
-// bytes one view or chart change may add to the binding store (lib/creates-stable-build.js, its pure facts in
+// bytes one view or chart change may add to the binding store (host/creates-stable-build.js, its pure facts in
 // engine/managed/stable-create-facts.js), for keys with astral characters,
 // lone surrogates and control characters (helpers/stable-publication-vectors.js). A changed answer can publish a table twice,
 // put an unproved saved layer live or drop the approval a halt names, so the record is never regenerated to make this pass: a

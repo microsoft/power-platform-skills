@@ -1,7 +1,7 @@
 'use strict';
 // A stand-in for the lease's managed table publication, for tests that seal the engine route over a carrier of their own rather
 // than the assembled root's. On the engine route the build body hands its managed table publisher the lease's publication
-// selector, its workspace scopes and the run's barrier (sdk-build.js, lib/managed-scope-publisher.js); a carrier without them is
+// selector, its workspace scopes and the run's barrier (sdk-build.js, host/managed-scope-publisher.js); a carrier without them is
 // refused `not-composed` at a table's publish. This one answers as the lease's does (engine/build/apply-lease-ports.js tablePermit), on
 // the test's own `barrier`: a 'managed-table' workspace registers a selection with the provision SDK it starts from, and the
 // selection's permit runs the publish's work under that barrier's send permit, with ONE {post} over that SDK's Dataverse client.

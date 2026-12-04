@@ -244,7 +244,7 @@ function setupFeatureState(run) {
     });
     if (!items.length && cause && typeof cause.message === 'string' && cause.message) items.push({ text: `${stopCode} — ${cause.message}`, ordered: cause.orderedSteps === true });
     const said = items.map((i) => i.text);
-    // An item flagged `orderedSteps` (a pending create's advice, lib/creates-stable-build.js pendingAdvice) lists steps in an order, and
+    // An item flagged `orderedSteps` (a pending create's advice, host/creates-stable-build.js pendingAdvice) lists steps in an order, and
     // its last step mentions an approval only for a later run that "asks for it": giving that approval now does not clear the stop
     // (create-completion-required). So its prose never counts as an approval to give, whatever flags it names, and the footer sends the
     // maker through the steps. The flag is data on the finding or cause, not a pattern in its text, so rewording the advice cannot flip it.

@@ -161,7 +161,7 @@ function setupArtifacts(run) {
         const stableKey = declaredViewKey(meta.specView);
         const planView = () => planStable(stableKey, () => planFresh(def.entityLogicalName, () => planViewReconcile(planArgs, stableCtx)));
         if (run.stable && run.stable.settle && run.stable.protects('view', stableKey)) {
-          // With a store: settled as one managed group (lib/creates-stable-build.js settle), whose membership is made before
+          // With a store: settled as one managed group (host/creates-stable-build.js settle), whose membership is made before
           // the commit, and whose table publish is paid through the managed coverage protocol.
           const out = await run.stable.settle({
             kind: 'view', key: stableKey, phase: 'views', label: `view ${stableKey}`, halt: managedStop, client: requestClientOf(provision),

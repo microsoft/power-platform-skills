@@ -326,7 +326,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     }
   };
   run.planStable = planStable;
-  // The configuration kinds' runtime (lib/configuration-build.js), or null for a spec that uses none of them; built before the first write. An engine body
+  // The configuration kinds' runtime (host/configuration-build.js), or null for a spec that uses none of them; built before the first write. An engine body
   // (`ops` given) first takes its lease's carried view and write scope once, used or not (carriedConfiguration; null on a plain lease); today's call is exact.
   const configuration = defaults.configuration;
   let cv, scope; if (ops !== undefined) ({ view: cv, scope } = configuration.carriedConfiguration(bound, ops));

@@ -171,14 +171,14 @@ function takeWriterInvocation(where, invocation) {
 //   dashboardSettlement openPlainDashboardPublication(args), withDashboardWorkspaceScope(args, fn), boundCoordinator(bound, scope),
 //                       settleDeclaredDashboard(args), publishDeclaredDashboard(args) (engine/features/dashboards: the plain
 //                       publication, the recovery workspace and the reconcile, each made once over the contract)
-//   stableCreates       createStableCreates(args, runner?, creationPort?): the stable create identities (lib/creates-stable-build.js)
+//   stableCreates       createStableCreates(args, runner?, creationPort?): the stable create identities (host/creates-stable-build.js)
 //   configuration       the configuration kinds' host half: assertCreatesClear(workspaceDir, { spec, env, languageCode, phases,
 //                       quarantineAcknowledgment }) → { quarantineIds, acknowledged, deferredUnits }, the create receipt guard an apply
 //                       runs under its build lease before the attempt sends anything (it reads the workspace's receipt files);
 //                       protectedConfigurationFor, called with (gate, store, { env, approvals, retirements }) → the protected hookup
 //                       over a deferred managed-create gate and its binding store, made with the host's not-found code and protected
 //                       maker; createConfigurationRuntime(args, view?, scope?), sweepPendingConfiguration(spec, opts) and
-//                       carriedConfiguration(bound, ops) (lib/configuration-build.js: the runtime of the configuration kinds, the
+//                       carriedConfiguration(bound, ops) (host/configuration-build.js: the runtime of the configuration kinds, the
 //                       sweep of an earlier build's unfinished attempt, and the view and scope an engine lease carries)
 //   provisioning        provisionSolution({ sdk, provision, runner, solution }): the solution step's create-or-reuse of the solution
 //                       (engine/features/tables/entity-provision.js); on Node the library binding's export as the writer loaded

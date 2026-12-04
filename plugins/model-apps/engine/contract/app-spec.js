@@ -3710,7 +3710,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
   // catch it. So every field is checked against the flow's own entity here.
   //
   // A declared flow (reconcile: "declared", while its build is switched on in engine/contract/declared-features.js) is managed whole by
-  // lib/bpf-settlement.js: it must also carry the helper's grammar (validateDeclaredBpf: a key on every stage and step, unique in
+  // host/bpf-settlement.js: it must also carry the helper's grammar (validateDeclaredBpf: a key on every stage and step, unique in
   // its level, closed key sets), because the keys are what keep a stage's and a step's id across a rename or a retry. It may omit
   // `stages` to manage only the flow's own settings (name, description, order, status) of a flow already bound; the helper refuses
   // to create or adopt one without them. Its approval is `bpf:<table>/<name>`; two flows cannot share a name (the derived unique

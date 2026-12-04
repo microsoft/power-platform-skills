@@ -211,7 +211,7 @@ describe('teardown apply over one socket', () => {
     const guard = { assertTeardownClear: () => { throw halt(); } };
     const run = await teardownOn({
       requires: {
-        './lib/configuration-create-guard.js': guard,
+        './host/configuration-create-guard.js': guard,
         './host/teardown-apply.js': { openTeardownApply: () => { throw new Error('the engine root was opened for a refused teardown'); } },
       },
     });
@@ -229,7 +229,7 @@ describe('teardown apply over one socket', () => {
       return { assertTeardownClear: () => { n += 1; if (n === 2) throw halt(); } };
     };
     // The second check is the one under the lease.
-    const run = await teardownOn({ requires: { './lib/configuration-create-guard.js': guard() } });
+    const run = await teardownOn({ requires: { './host/configuration-create-guard.js': guard() } });
     assert.equal(run.exitCode, 1);
     assert.match(run.stdout, /configuration-create-pending/);
     assert.equal(run.wire.filter((req) => req.method !== 'GET').length, 0);
@@ -391,11 +391,11 @@ describe('the entry: main() is the engine route over the process socket, whateve
 
   test('--clear-workspace is read only under the lease, twice on a clean run and never on a refusal at startup or under the lease', async () => {
     const startup = watchedFlags();
-    const refusedAtStartup = await teardownOn({ argv: ['--clear-workspace'], auth: startup.auth, requires: { './lib/configuration-create-guard.js': haltOnCheck(1) } });
+    const refusedAtStartup = await teardownOn({ argv: ['--clear-workspace'], auth: startup.auth, requires: { './host/configuration-create-guard.js': haltOnCheck(1) } });
     assert.equal(refusedAtStartup.exitCode, 1);
     assert.deepEqual(startup.traps(), STARTUP_FLAG_READS, 'a refusal at startup');
     const lease = watchedFlags();
-    const refusedUnderLease = await teardownOn({ argv: ['--clear-workspace'], auth: lease.auth, requires: { './lib/configuration-create-guard.js': haltOnCheck(2) } });
+    const refusedUnderLease = await teardownOn({ argv: ['--clear-workspace'], auth: lease.auth, requires: { './host/configuration-create-guard.js': haltOnCheck(2) } });
     assert.equal(refusedUnderLease.exitCode, 1);
     assert.match(refusedUnderLease.stdout, /configuration-create-pending/);
     assert.deepEqual(lease.traps(), STARTUP_FLAG_READS, 'a refusal under the lease');
@@ -646,7 +646,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
 
   test('a configuration refusal under the lease and an end that fails: both are kept, the end inside the lease, and no tombstone is claimed', async () => {
     const sticky = stickyCancel();
-    const run = await teardownOn({ cancel: sticky.signal, around: sticky.around, requires: { './lib/configuration-create-guard.js': haltOnCheck(2) } });
+    const run = await teardownOn({ cancel: sticky.signal, around: sticky.around, requires: { './host/configuration-create-guard.js': haltOnCheck(2) } });
     assert.equal(run.exitCode, 1);
     assert.equal(run.payload.ok, false);
     assert.match(JSON.stringify(run.payload), /configuration-create-pending/);
@@ -765,7 +765,7 @@ describe('the engine route\'s end is awaited under the lease while a request is 
   const CUT = 'a read still in flight when the write operation ended had no answer: the work it was for is not done';
   const PENDING = 'a configuration create unit is not settled (configuration-create-pending)';
   for (const [why, requires, expected] of [
-    ['the second configuration check refuses', { './lib/configuration-create-guard.js': haltOnCheck(2) }, [
+    ['the second configuration check refuses', { './host/configuration-create-guard.js': haltOnCheck(2) }, [
       `${JSON.stringify({ ok: false, errors: [PENDING, `the teardown's requests did not all end cleanly (${CUT})`], code: 'configuration-create-pending', retry: 'never', nextStep: 'Run configuration-recovery.js inspect.' })}\n`,
       `\n✗ ${PENDING} Nothing was deleted.\n\n✗ the teardown's requests did not all end cleanly (${CUT})\n\n✗ teardown finished with errors — 0 deleted, 0 not found, 0 failed (0 steps)\n▸ the publisher with prefix 'contoso' is kept: teardown never deletes a publisher, which other solutions may share — delete it in Power Apps (Solutions → Publishers) once nothing uses it\nOperation completed with 2 error(s); see stdout JSON\n`,
     ]],

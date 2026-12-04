@@ -27,7 +27,7 @@
 // no binding store, so the downloaded folder holds no bindings: a rebuild from it finds each form by name and needs adopt:form:<key>
 // (each dashboard: adopt:dashboard:<key>; each business rule: adopt:rule:<table>/<name>; each flow: adopt:bpf:<table>/<name>).
 // A declared form's handler library the spec does not declare is downloaded with the form, as an `external` web resource, when it is
-// this publisher's own unmanaged script (lib/declared-form-io.js libraryEntry; `managedForms.libraries`).
+// this publisher's own unmanaged script (host/declared-form-io.js libraryEntry; `managedForms.libraries`).
 // A persona a declared flow's securityRoles name that the downloaded spec lacks is read from its role and written into personas[] only
 // when a rebuild provably leaves that role exactly as it is (lib/persona-restore.js; `managedBpfs.personas`).
 // A declared view (views[].reconcile "declared") a stable build (createIdentity "stable-v1") created, settled and still proves is

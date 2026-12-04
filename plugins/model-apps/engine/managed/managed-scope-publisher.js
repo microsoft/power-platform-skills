@@ -12,7 +12,7 @@
 // with its family's shared reader and shown each one safe, confirming every debt the send pays in one store write.
 //
 // Which tables are routed: at the store's opening, every table scope a stored unit targets (routeStored); during the run, the
-// table of every group a declared view or chart commits (lib/creates-stable-build.js). A build with no store file routes
+// table of every group a declared view or chart commits (host/creates-stable-build.js). A build with no store file routes
 // nothing, so it sends the requests it always sent.
 //
 // A refusal stops the build (the caller's halt), and leaves the table as publishManagedScope left it: a scope that is not shown

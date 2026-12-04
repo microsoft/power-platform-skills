@@ -16,7 +16,7 @@ const OBSERVED = Object.freeze([
   'node:crypto',
   'host/app-operation-lease.js',
   'lib/apply-snapshot-store.js',
-  'lib/configuration-create-guard.js',
+  'host/configuration-create-guard.js',
   'host/deployed-baseline.js',
   'host/content-hash.js',
   'host/sdk-build.js',
