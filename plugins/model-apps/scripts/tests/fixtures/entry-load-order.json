@@ -1,5 +1,5 @@
 {
- "recordedAt": "88397c17f96b8b876bbefe1cb5227c6ae523e052",
+ "recordedAt": "bba4466af857836efee6ad08c26fcce54042e1a1",
  "orders": {
   "help": [
    "scripts/tests/helpers/loaded-modules-preload.js",
@@ -195,6 +195,7 @@
    "engine/contract/column-types.js",
    "engine/features/configuration/configuration-create-guard.js",
    "scripts/host/build-plan-ports.js",
+   "scripts/host/build-apply-ports.js",
    "engine/build/host-select.js",
    "engine/build/root-settle.js",
    "scripts/lib/configuration-transport.js",
@@ -396,6 +397,7 @@
    "engine/contract/column-types.js",
    "engine/features/configuration/configuration-create-guard.js",
    "scripts/host/build-plan-ports.js",
+   "scripts/host/build-apply-ports.js",
    "engine/build/host-select.js",
    "engine/build/root-settle.js",
    "scripts/lib/configuration-transport.js",
@@ -1293,6 +1295,7 @@
    "engine/build/apply-discovery.js",
    "scripts/lib/web-resource-reconcile.js",
    "scripts/host/build-plan-ports.js",
+   "scripts/host/build-apply-ports.js",
    "engine/build/host-select.js",
    "scripts/lib/app-spec.js",
    "engine/contract/app-spec-host.js",
@@ -1860,6 +1863,7 @@
    "engine/build/apply-discovery.js",
    "scripts/lib/web-resource-reconcile.js",
    "scripts/host/build-plan-ports.js",
+   "scripts/host/build-apply-ports.js",
    "engine/build/host-select.js",
    "scripts/lib/app-spec.js",
    "engine/contract/app-spec-host.js",

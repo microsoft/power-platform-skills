@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-666 stamped files; 488 older files carry no stamp yet.
+667 stamped files; 489 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 3 | 0 | 35 |
-| build | 127 | 41 | 8 | 19 | 23 | 218 |
+| build | 128 | 41 | 8 | 19 | 23 | 219 |
 | cli | 11 | 16 | 6 | 6 | 0 | 39 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
 | engine-core | 66 | 10 | 4 | 1 | 7 | 88 |
@@ -85,6 +85,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/app-header-bare.test.js`
     - `scripts/tests/app-spec-contract-purity.test.js`
     - `scripts/tests/apply-registry.test.js`
+    - `scripts/tests/apply-rules-bare-v8.test.js`
     - `scripts/tests/artifact-writer-ports.test.js`
     - `scripts/tests/binding-groups-bare-v8.test.js`
     - `scripts/tests/build-create-drivers-sets.test.js`
