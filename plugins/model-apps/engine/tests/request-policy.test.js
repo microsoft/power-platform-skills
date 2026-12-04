@@ -43,7 +43,7 @@ const withRule = (rule, value) => { const p = clone(PROFILES.hosting); p.rules[r
 // below), nor the solution settings template and import, whose ports are pac, an az token and the local file system. Those are the
 // only refusals, and they are the profile's. The general Web API request is on: a host that supplies its capabilities runs it
 // (pinned below).
-const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'spec.writeDoc', 'data.fix', 'data.plan', 'data.add', 'solution.settings', 'dataverseOperation.list', 'connectionReference.create', 'entities.provision', 'app.create']) });
+const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'spec.writeDoc', 'data.fix', 'data.plan', 'data.add', 'solution.settings', 'dataverseOperation.list', 'connectionReference.create', 'entities.provision', 'app.create', 'page.upload', 'page.command']) });
 
 // The general Web API request is on under hosting for a host that hands the `environment` member — its bound origin, `origin()`, and
 // its one-attempt Web API transport, `request(request, { tokens })` — and the `url` service. There is no `http` or `dataverse`

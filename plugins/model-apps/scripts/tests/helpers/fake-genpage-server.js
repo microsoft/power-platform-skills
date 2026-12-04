@@ -701,4 +701,22 @@ function appTransport(server, { publishFailures = 0, appId = APP_ID, existingPag
   return { http, state };
 }
 
-module.exports = { FakeGenPageServer, INSTANCE, API, ACCOUNT_TABLE, batchEnvelope, appTransport, APP_ID, APP_EXISTING_PAGE_ID, APP_VIEW_ID, sqlGuidOrder };
+// The page tables with `account` served, the seeded pages and, when asked, one app's navigation laid over them — the world an in-process run
+// is given (helpers/page-fault-driver.js, helpers/page-upload-pin-child.js). `world`: { pages: [{ id, ...page }], app: true | { publishFailures,
+// published: [id], savedOnly: [id], views: [id] } }; `published` pages are in both navigation layers, `savedOnly` in the saved one alone.
+function fakeWorld(world = {}) {
+  const server = new FakeGenPageServer();
+  server.serveTable(ACCOUNT_TABLE);
+  for (const { id, ...page } of world.pages || []) server.seedPage(id, page);
+  const app = world.app ? appTransport(server, world.app === true ? {} : { publishFailures: world.app.publishFailures || 0 }) : null;
+  if (app && world.app !== true) {
+    const entry = (id) => `<SubArea Id="s_${id}" GenPageId="${id}"><Titles><Title LCID="1033" Title="Page ${id.slice(0, 4)}"/></Titles></SubArea>`;
+    const into = (xml, ids) => xml.replace('</Group>', `${ids.map(entry).join('')}</Group>`);
+    app.state.publishedXml = into(app.state.publishedXml, world.app.published || []);
+    app.state.xml = into(into(app.state.xml, world.app.published || []), world.app.savedOnly || []);
+    for (const view of world.app.views || []) app.state.views.add(view);
+  }
+  return { server, app, http: app ? app.http : server.http() };
+}
+
+module.exports = { FakeGenPageServer, INSTANCE, API, ACCOUNT_TABLE, batchEnvelope, appTransport, fakeWorld, APP_ID, APP_EXISTING_PAGE_ID, APP_VIEW_ID, sqlGuidOrder };

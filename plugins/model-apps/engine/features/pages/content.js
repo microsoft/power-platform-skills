@@ -51,6 +51,13 @@ function sourceText(source) {
   throw genpageError('the page source must be text or the bytes of a file', { code: 'GENPAGE_SOURCE_INVALID' });
 }
 
+// A provenance value the caller SUPPLIED but left blank. `undefined`/`null` mean "not supplied", and a default then applies
+// legitimately. A present-but-blank value is different: the caller asked for THAT text, so substituting generated provenance
+// deploys words nobody wrote. Whitespace-, newline- and BOM-only files are the realistic ways an empty value arrives.
+function suppliedButBlank(value) {
+  return value !== undefined && value !== null && !String(value).trim();
+}
+
 // A table list as the SDK wants it: an array of logical names. A caller may hand the CSV it was typed as (`account,contact`); names
 // are trimmed and lower-cased — a logical name is always lower case, and the SDK looks the table up by it.
 function dataSourcesOf(value) {
@@ -95,4 +102,4 @@ function contentFieldsOf(args) {
 }
 const { isPlainJson } = require('../../contract/page-content.js');
 
-module.exports = { genpageError, sourceText, dataSourcesOf, bindingOf, contentFingerprint, contentFieldsOf, isPlainJson };
+module.exports = { genpageError, sourceText, suppliedButBlank, dataSourcesOf, bindingOf, contentFingerprint, contentFieldsOf, isPlainJson };

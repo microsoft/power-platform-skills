@@ -521,9 +521,12 @@ test('every command a document gives for a script that replaced a pac command us
   assert.deepEqual(Object.keys(CONTRACT).filter((name) => !seen.has(name)), [], 'every script that replaced a pac command is named in a document');
 });
 
+// A script whose flag checks are an engine rule declares its flags there: its source is the entry and that rule together.
+const DECLARED_WITH = { 'genpage-upload.js': [path.join(PLUGIN, 'engine', 'features', 'pages', 'page-upload-checks.js')] };
+
 test('the table of flags is the scripts\' own: every flag in it is one the script\'s source declares', () => {
   for (const [name, contract] of Object.entries(CONTRACT)) {
-    const source = fs.readFileSync(path.join(SCRIPTS_DIR, name), 'utf8');
+    const source = [path.join(SCRIPTS_DIR, name), ...(DECLARED_WITH[name] || [])].map((file) => fs.readFileSync(file, 'utf8')).join('\n');
     const flags = contract.flags || [...new Set(Object.values(contract.commands).flat())];
     for (const flag of flags) {
       assert.ok(source.includes(`--${flag}`) || source.includes(`'${flag}'`), `${name} no longer declares --${flag}`);

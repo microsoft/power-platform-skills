@@ -468,6 +468,41 @@ BRANCHES.push(
   },
 );
 
+// page.upload and page.command answer what scripts/genpage-upload.js and genpage.js print (engine/features/pages/page-upload.js,
+// page-commands.js), over the in-memory backend and disk of engine/tests/helpers/page-upload-memory.js.
+const pageMemory = require('../../engine/tests/helpers/page-upload-memory.js');
+const uploadInput = (extra) => ({ env: pageMemory.ENV, codeFile: pageMemory.SOURCE_FILE, ...extra });
+const draftCreate = () => ({ pageId: pageMemory.PAGE, publish: { kind: 'skipped' }, saved: true, pendingPublish: true, draftFingerprint: 'f1' });
+BRANCHES.push(
+  {
+    op: 'page.upload',
+    label: 'created, placed in an app and added to a solution',
+    input: uploadInput({ appId: pageMemory.APP, addToSitemap: true, solution: 'ContosoCore' }),
+    ports: () => pageMemory.uploadWorld().ports,
+    shows: (r) => r.ok === true && r.updated === false && r.addedToSitemap === true && r.addedToSolution === true,
+  },
+  {
+    op: 'page.upload',
+    label: 'a draft, created',
+    input: uploadInput({ draft: true }),
+    ports: () => pageMemory.uploadWorld({ environment: { create: draftCreate } }).ports,
+    shows: (r) => r.ok === true && r.draft === true && r.saved === true && r.draftFingerprint === 'f1',
+  },
+  {
+    op: 'page.command',
+    label: 'the environment\'s pages listed',
+    input: { verb: 'list', args: {} },
+    ports: () => pageMemory.commandWorld().ports,
+    shows: (r) => r.ok === true && r.scope === 'environment' && r.count === 1,
+  },
+  {
+    op: 'page.command',
+    label: 'a page deleted',
+    input: { verb: 'delete', args: { pageId: pageMemory.PAGE, allowDestructive: true } },
+    ports: () => pageMemory.commandWorld().ports,
+    shows: (r) => r.ok === true && r.deleted.pageId === pageMemory.PAGE && r.verified === true,
+  },
+);
 async function rawAnswers(branch) {
   const op = OPERATIONS.find((o) => o.id === branch.op);
   if (branch.native) {
