@@ -22,7 +22,7 @@
 // it, by the pages phase, as before: a build of an earlier release takes no build lock, so the legacy pages file is the only thing that still keeps
 // it and a build of this one apart.
 //
-// The page-publish record already compares app names without regard to case (lib/page-publish-records.js), so `Contoso_App` and `contoso_app`
+// The page-publish record already compares app names without regard to case (host/page-publish-records.js), so `Contoso_App` and `contoso_app`
 // share one record; the pages lock did not, and on a case-sensitive file system the two spellings took two locks. The hashed name fixes that. It
 // is a different name from the legacy one on every file system: a lower-cased `pages-contoso_app.lock` would be the SAME file as
 // `pages-Contoso_App.lock` on Windows and on a default macOS volume, and a build would then refuse its own lock. The legacy name is still taken,

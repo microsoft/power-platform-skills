@@ -188,7 +188,7 @@ const SCRIPT_V1 = 'var Contoso = Contoso || {}; Contoso.version = 1;';
 const SCRIPT_V2 = 'var Contoso = Contoso || {}; Contoso.version = 2;';
 // The publication of the first ordinary web resource write refused (not carried out): the SDK reports the row written but its
 // publication unconfirmed (WEB_RESOURCE_UNVERIFIED), the build keeps a durable receipt of the row's id
-// (lib/web-resource-records.js) and stops. A 400 is not transient, so the build's own re-run does not write it again in that run.
+// (host/web-resource-records.js) and stops. A 400 is not transient, so the build's own re-run does not write it again in that run.
 const PUBLISH_REFUSAL = { statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040203', message: 'the publication was refused' } }) };
 // Another maker saves the app's setting row between the build's last read of it (the saved-layer read of the one setting it
 // rewrites) and its conditional rewrite: the row's version moves on, so the rewrite's If-Match is stale and the organisation

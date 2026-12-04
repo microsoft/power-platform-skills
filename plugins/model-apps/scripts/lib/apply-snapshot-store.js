@@ -138,7 +138,7 @@ function createExclusive(file, text) {
 //   stamp    what the token holds, instead of { pid, at }: the owner record of lib/process-owner.js, which says who may
 //            be proven gone later (the token always gets a `rnd` of its own besides)
 //   rnd      that `rnd`, instead of a draw of Math.random: for a holder that cannot share the lock with another holder of
-//            its own process, and must not move the random stream (lib/app-operation-lease.js, the workspace lease at a build's start)
+//            its own process, and must not move the random stream (host/app-operation-lease.js, the workspace lease at a build's start)
 //   isStale  (held, heldRaw) => boolean, the caller's own rule for "abandoned", instead of the one above. `held` is what the
 //            lock holds as JSON (null when it is not), `heldRaw` its text. A rule that answers true only for a holder it can
 //            PROVE is gone also stops the age rule above: a lock with no readable token is never old enough.

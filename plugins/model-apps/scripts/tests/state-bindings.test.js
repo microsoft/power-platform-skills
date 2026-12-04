@@ -15,7 +15,8 @@ const { createMemoryStatePorts } = require('./helpers/memory-state-ports.js');
 const LIB = path.join(__dirname, '..', 'lib');
 // The bindings whose composing moved to the Node host modules (scripts/host/<name>.js) keep the same exports there.
 const HOST_NAMES = new Set(['build-journal', 'deployed-baseline', 'genpage-base', 'workspace-binding']);
-const bindingFile = (name) => path.join(HOST_NAMES.has(name) ? path.join(__dirname, '..', 'host') : LIB, `${name}.js`);
+// And so do the bindings that later moved, unchanged, to scripts/host/.
+const bindingFile = (name) => path.join(HOST_NAMES.has(name) || !fs.existsSync(path.join(LIB, `${name}.js`)) ? path.join(__dirname, '..', 'host') : LIB, `${name}.js`);
 const TURN = '6f1c2a4e-9b3d-47a1-b85c-0e2f7d914a63';
 const BINDINGS = [
   'apply-snapshot', 'build-journal', 'dashboard-creation-records', 'default-view-holds', 'deployed-baseline', 'genpage-base',

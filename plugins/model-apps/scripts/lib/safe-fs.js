@@ -254,7 +254,7 @@ function assertPlainFileTarget(filePath, opts) {
 // line (build-model-app.js, before it takes the lease) and the Node engine host's app.build (host/build-apply-node.js, at its lease port, before the
 // lease) call this one function, so a direct engine request is refused at the same moment, in the same words, with nothing sent and nothing written.
 // It throws the refusal; the caller says it (the command line prints it and exits 1, the engine answers it). It lives here, beside the two checks it
-// makes, rather than in lib/app-operation-lease.js: the command line's recorded captures name every member it imports from that module, and this
+// makes, rather than in host/app-operation-lease.js: the command line's recorded captures name every member it imports from that module, and this
 // rule must not add one.
 //
 // Before auth, language resolution, and SDK construction. A link planted as the workspace root is refused here so the factory is never called; a

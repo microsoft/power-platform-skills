@@ -1,7 +1,7 @@
 'use strict';
 // Two builds that share a workspace and an environment write the same recovery record: the web resources a build wrote and could not confirm
-// were published (lib/web-resource-records.js), and the dashboards a build created and has not yet seen join the app's solution
-// (lib/dashboard-creation-records.js). Each record is ONE file that holds every entry, replaced whole on each change. A run read it once and then
+// were published (host/web-resource-records.js), and the dashboards a build created and has not yet seen join the app's solution
+// (host/dashboard-creation-records.js). Each record is ONE file that holds every entry, replaced whole on each change. A run read it once and then
 // wrote its own copy: with both runs reading before either wrote, A noting `a` and then B noting `b` answered true twice and left only `b` on disk,
 // and A clearing `a` afterwards deleted the file — `b` with it, the id the next build needed to repair an unconfirmed publication, or to find a
 // dashboard outside its solution. Replacing the file atomically does not prevent that: each write is whole, and the later one still wins. Each

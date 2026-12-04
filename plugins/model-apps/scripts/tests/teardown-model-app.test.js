@@ -1104,7 +1104,7 @@ test('teardown --apply refuses to delete anything when the snapshot cannot be fe
     eligibleSnap(ws, 'app-1');
     // Another live, young writer holds the workspace lease when the teardown fences the snapshot, so the tombstone cannot be written. It is taken
     // at the fence, not before the teardown starts: the teardown's build lease takes the workspace lease at its start and would wait for it there
-    // instead (lib/app-operation-lease.js).
+    // instead (host/app-operation-lease.js).
     let held = null;
     const realTombstone = snapStore.tombstoneSnapshot;
     snapStore.tombstoneSnapshot = (...args) => {

@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=unit kind=transition
-// The page records — page ownership (lib/page-ownership-records.js), the published pages (lib/page-publish-records.js) and the
+// The page records — page ownership (lib/page-ownership-records.js), the published pages (host/page-publish-records.js) and the
 // deployed baseline (host/deployed-baseline.js) — through today's functions under today's leases and through the Node records
 // adapter (scripts/host/node/records.js) under the port's lease, the adapter's side made of the port's lease, reads and
 // unguarded writes (helpers/records-page-patterns.js). The adapter is not wired; these tests hold it to today's files first.
@@ -193,7 +193,7 @@ for (const family of ['pages', 'app']) {
 }
 
 // A build's start takes the workspace lease, then its build lock, and lets the workspace lease go before it runs
-// (lib/app-operation-lease.js withAppBuildLease): a --clear-workspace holds that lease while it checks and moves the folder, so no
+// (host/app-operation-lease.js withAppBuildLease): a --clear-workspace holds that lease while it checks and moves the folder, so no
 // build starts in a folder about to move. The adapter's app lease is that start, in that order, with that bound.
 test('LEASE the app lease takes the workspace lease first, then the build lock, and lets the workspace lease go before the callback — on both sides', async () => {
   const seen = await harness.runBoth(folder, { pattern: 'lease', arg: { family: 'app' }, outcome: 'done' });

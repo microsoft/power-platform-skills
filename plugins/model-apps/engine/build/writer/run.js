@@ -344,7 +344,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     : null;
   run.commandStateRun = commandStateRun;
   if (commandStateRun) await commandStateRun.preflight();
-  // The web resources an earlier run of this build wrote and could not confirm were published (lib/web-resource-records.js), read at first use: the
+  // The web resources an earlier run of this build wrote and could not confirm were published (host/web-resource-records.js), read at first use: the
   // spec's web resources and the generated app icon are written again by id when they are in it, and the page manifest is written again by its id where
   // its published copy is not what the run wants (kept where it is: persistPageManifest). One per run of the phases, so the
   // build's own re-run of a halt reads what the attempt before it recorded.

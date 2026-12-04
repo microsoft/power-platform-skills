@@ -21,7 +21,7 @@
 //                       copy) must not upgrade it — upgrading is a one-way change to a folder the command only reads. Its writes
 //                       stay in this process's memory while the SDK upgrades, so the command reads the folder as upgraded and the
 //                       disk keeps every byte. Any other write is refused as the caller's read-only store always refused it.
-//   announcingStorage   a build with --apply is the writer. It holds the app's build lease (lib/app-operation-lease.js) when it
+//   announcingStorage   a build with --apply is the writer. It holds the app's build lease (host/app-operation-lease.js) when it
 //                       opens the folder, so the upgrade runs under that lease, in place, and is said once. Before the first
 //                       write it checks that the folder holds nothing it cannot show to be this build's or finished: another
 //                       app's pending records, a lock this build does not hold, a record it cannot read. Such work may belong to an

@@ -43,7 +43,8 @@ function probe(moment) {
     const Module = require('node:module');
     const { spawnSync } = require('node:child_process');
     const LIBRARY = ${JSON.stringify(LIBRARY)};
-    const file = (name) => path.join(process.cwd(), ...name.split('/')) + '.js';
+    // A library module that moved, unchanged, to scripts/host/ is read there, under the name it was recorded by.
+    const file = (name) => { const at = path.join(process.cwd(), ...name.split('/')) + '.js'; return fs.existsSync(at) || !name.startsWith('scripts/lib/') ? at : path.join(process.cwd(), 'scripts', 'host', ...name.slice('scripts/lib/'.length).split('/')) + '.js'; };
     const files = new Map(LIBRARY.map((name) => [file(name), name]));
     let open = false;
     const reads = new Set();

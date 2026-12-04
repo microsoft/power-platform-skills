@@ -1,7 +1,7 @@
 'use strict';
 // The pages lease for a page edit made OUTSIDE a build: `genpage.js add-to-app` / `remove-from-app` (and their --draft forms) and the placing
 // `genpage-upload.js` write an app's navigation just as the build's pages phase does, so they take the same lease the build takes
-// (lib/app-operation-lease.js acquireAppPagesLease) for the whole edit — read, write and publish — and the build lease a whole apply takes
+// (host/app-operation-lease.js acquireAppPagesLease) for the whole edit — read, write and publish — and the build lease a whole apply takes
 // (withAppBuildLease). A build of the app, or another standalone edit of it, then refuses with `build-locked` or `pages-locked` instead of
 // interleaving its writes with this one.
 //

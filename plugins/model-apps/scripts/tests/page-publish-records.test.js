@@ -1,5 +1,5 @@
 'use strict';
-// lib/page-publish-records.js — the record a build keeps of the pages it has PUBLISHED, so that a rebuild does not publish a page that is already live. It is a cache: anything that is not a
+// host/page-publish-records.js — the record a build keeps of the pages it has PUBLISHED, so that a rebuild does not publish a page that is already live. It is a cache: anything that is not a
 // clear "yes" reads as "nothing is known to be published", which costs a publish and nothing else, so the reader never throws and the writer's failure is the caller's warning.
 //
 // What it records per page: the fingerprint of the content published and the versionnumber of EVERY row of the page — its file rows and its own row, keyed by the page's id — as read right after the publish. A page skips its

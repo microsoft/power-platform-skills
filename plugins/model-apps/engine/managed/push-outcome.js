@@ -84,7 +84,7 @@ function sdkWordsOf(error, type) {
 //     confirmed: without them a re-run can retry a duplicate create or silently reuse stale published
 //     content instead of rewriting the known row and verifying what it publishes;
 //   - dashboard-creation.*.json, the ids of the dashboards an interrupted build created and did not see join the
-//     solution (lib/dashboard-creation-records.js): without them the next build cannot find a dashboard that was
+//     solution (host/dashboard-creation-records.js): without them the next build cannot find a dashboard that was
 //     never published, creates a second one, and the first stays outside the solution — kept by teardown, left out
 //     of a solution export;
 //   - page-ownership.*.json, the receipts of the pages this app created, the records of pages a teardown is

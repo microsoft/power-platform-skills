@@ -2751,7 +2751,7 @@ test('deploy: a resumed create with another name or source adds a record — the
 // ── An unchanged rebuild publishes nothing ────────────────────────────────────────────────────────────────────────────────────────────────────
 // A page that already holds what the spec asks for is not written, but the backend published it all the same — the server cannot say whether an earlier run's publish of it finished, and a page whose
 // publish did not finish has to be published by the next run. So an unchanged rebuild of an app with ten pages made ten PublishXml calls of several seconds each (the release before pages went through the SDK
-// re-uploaded and re-published every page of a full rebuild, so it paid them too). The build now keeps what it published in its workspace (lib/page-publish-records.js): the hash of each page's CONTENT and the
+// re-uploaded and re-published every page of a full rebuild, so it paid them too). The build now keeps what it published in its workspace (host/page-publish-records.js): the hash of each page's CONTENT and the
 // version of each of its file rows, written once a publish was SEEN to take effect, and handed back to the next update — for a page whose file rows still have those versions — which publishes a page it finds
 // already holding that content only if the hash is not that content's. These tests count what a rebuild asks of the page service, through the real backend over the stateful fake of the page tables.
 const { readPublishedPages, publishedRecordPath } = require('../host/page-publish-records.js');
@@ -4338,7 +4338,7 @@ test('deploy: an unchanged rebuild records no prompt however often it runs — a
 });
 
 // The build runs itself again, from its first phase, when a failure it takes for transient comes after the pages were written: a 503 on a later write, say. That run reads every page again and finds it
-// holding what the spec asks for, so it writes none of them and gives none a second turn; the record of what was published (lib/page-publish-records.js) spares them a second publish too.
+// holding what the spec asks for, so it writes none of them and gives none a second turn; the record of what was published (host/page-publish-records.js) spares them a second publish too.
 // The build here is the real one, through its own retry loop, with the first publish of the app — after both pages are written, in the sitemap finalize — refused once with a 503. It answers what the
 // build returned, what it logged, and how many change sets the page service had received when the app's publish was refused.
 async function buildThroughTransientFailure(spec, appDir, server, genpage) {

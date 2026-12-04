@@ -6,7 +6,7 @@
 // confirm the content it throws WebResourceUnverifiedError — after the row exists, with its id, and with the failure as its non-enumerable `cause`. A
 // second create of the name is refused. Before the build handled it, the step threw before it recorded the row or added it to the solution, and every
 // run after that found the name and reused the row untouched: outside the solution, its content never confirmed. Now the build records the row (in the
-// run's result, and in the workspace: lib/web-resource-records.js), adds it to the solution, and stops with what a run again does — which is to write the
+// run's result, and in the workspace: host/web-resource-records.js), adds it to the solution, and stops with what a run again does — which is to write the
 // content again by id (the page manifest: unless its published copy already holds that content, which is kept), never to create the name again. Held here:
 //   1. the record itself;
 //   2. the build's retry policy for the error: it is judged by the failure it carries, and when it carries none — the read-back differed — it is run again;
@@ -442,7 +442,7 @@ test('the build\'s own re-run of a publish the lock refused waits for the lock, 
 // same id, since it is the same row. A's clear comes after that: it must take only the entry A verified, so that the next build writes B's content again
 // by id instead of reusing the row with A's content published.
 //
-// A build of this release can no longer run inside another of the same app and workspace: the build lease (lib/app-operation-lease.js) refuses it
+// A build of this release can no longer run inside another of the same app and workspace: the build lease (host/app-operation-lease.js) refuses it
 // before it writes anything. The record's revisions are still what guards against a writer the lease does not hold back — a build of an earlier
 // release, which takes no build lease — so B runs here with A's lease, which an apply borrows when it is handed it, and so runs beside A as such a
 // writer would.

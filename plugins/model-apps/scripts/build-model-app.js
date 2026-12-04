@@ -78,7 +78,7 @@ const { isDeclaredForm, formLayoutKey } = lazyFunctions(() => require('./lib/for
 const { isDeclaredDashboard, dashboardKey } = lazyFunctions(() => require('./lib/dashboard-reconcile.js'));
 const { isDeclaredWebResource } = require('../engine/features/web-resources/web-resource-reconcile.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
-// The lease one apply of an app holds for the whole of its work in the workspace (lib/app-operation-lease.js). The binding-group openers are handed the one writer port they read (engine/ports/writer.js leases.workspaceOf), the lease binding's own function, rather than the whole Node writer ports (host/sdk-build.js nodeWriterPorts): a sample-data run (data.plan, data.add) opens the binding store and never ran the build facade (op-closure.test.js). On these two lines so that no line after them moves.
+// The lease one apply of an app holds for the whole of its work in the workspace (host/app-operation-lease.js). The binding-group openers are handed the one writer port they read (engine/ports/writer.js leases.workspaceOf), the lease binding's own function, rather than the whole Node writer ports (host/sdk-build.js nodeWriterPorts): a sample-data run (data.plan, data.add) opens the binding store and never ran the build facade (op-closure.test.js). On these two lines so that no line after them moves.
 const { withAppBuildLease, applyWorkspaceOf } = require('./host/app-operation-lease.js'); const OPENER_PORTS = Object.freeze({ leases: Object.freeze({ workspaceOf: applyWorkspaceOf }) });
 const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('./lib/configuration-create-guard.js');
 // A member of a host this entry hands the engine: calls the entry's own binding bare, with the caller's arguments, at each call.
@@ -202,7 +202,7 @@ async function buildModelApp(spec, opts, deps) {
   if (fileErrors.length) return { ok: false, errors: fileErrors };
   // The cut between the command's two halves: a dry run is the engine's plan body, over the caller's own `deps`.
   if (!opts.apply) return planBody(spec, opts, deps, v, NODE_PLAN);
-  // An APPLY runs under the app's build lease (lib/app-operation-lease.js), from the approval record it reads at its start, through every attempt
+  // An APPLY runs under the app's build lease (host/app-operation-lease.js), from the approval record it reads at its start, through every attempt
   // of the retry loop below and its waits, the settlement of what a halted run owes, the inline verify and the journal's close: a second apply of
   // the same app in the same workspace is refused before any of that. The CLI hands its own lease in (`opts.buildLease`), and it is borrowed; a
   // caller that holds none gets one taken here, and let go when this returns or throws.
@@ -409,7 +409,7 @@ async function main() {
     // --preview-push: only when given, so the options of a run without it are what they were.
     ...(flags['preview-push'] === true ? { previewPush: true } : {}),
   };
-  // An APPLY runs under the app's build lease from here to its result (lib/app-operation-lease.js): taken after the arguments, the spec and the
+  // An APPLY runs under the app's build lease from here to its result (host/app-operation-lease.js): taken after the arguments, the spec and the
   // paths have been checked, and BEFORE the auth check, the language read, the SDK's workspace, the journal, the baseline and the snapshot — so a
   // second apply of the same app in this workspace is refused (`build-locked`: on stderr, exit 1, no stdout JSON) before it sends a request or
   // touches a file another build is using. The lease covers the build's automatic re-runs and their waits, the settlement of a halt, the inline

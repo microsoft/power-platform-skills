@@ -241,7 +241,7 @@ function deployedPageKeys(snapshot) {
 // content is read, before the snapshot and the distrust markers are read, and before the live identity is resolved (a WhoAmI). A second apply of
 // the same app in this workspace is refused there (`build-locked`), and reads nothing — it would otherwise decide fast/full/noop from a snapshot
 // the running build is about to change. Everything below runs under the lease, and the builds it starts borrow it: one lease for the whole flow,
-// let go when it returns or throws. The workspace is resolved once (lib/app-operation-lease.js applyWorkspaceOf), so the lease and the flow name
+// let go when it returns or throws. The workspace is resolved once (host/app-operation-lease.js applyWorkspaceOf), so the lease and the flow name
 // the same folder.
 async function runChangedOnlyApply(input) {
   const { lease } = take('lease', 'snapshotStore', 'generations', 'annotateContentHashes', 'assertConfigurationCreatesClear', 'clock', 'sleep');

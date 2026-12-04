@@ -22,7 +22,7 @@
 //     (its six characters chosen by the platform, not by the process's seeded streams); and a workspace a scenario's killed process
 //     left (its pid written to the transcript as `leftover`), named in a sweep's warning as `teardown-<pid>-<random> (pid <pid>)`,
 //     is `<leftover>-<random>` and `(pid <leftover>)`: each run's child makes its own, so its pid is each run's own;
-//   - in the files of workspace and temp: a `"pid":` field (a killed run's lease lock, lib/app-operation-lease.js, e.g.
+//   - in the files of workspace and temp: a `"pid":` field (a killed run's lease lock, host/app-operation-lease.js, e.g.
 //     `{"v":1,"pid":17468,"at":1735689600000,"host":"oracle-host","platform":"win32","rnd":"…"}`, its tombstone's `teardowns`
 //     entry, a temp workspace's owner file) is `"pid":<pid>`, and the Linux-only `"ns"` and `"start"` fields of such a stamp are
 //     dropped;

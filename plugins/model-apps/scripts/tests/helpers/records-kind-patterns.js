@@ -1,6 +1,6 @@
 'use strict';
-// Two record kinds driven through today's own writers — lib/dashboard-creation-records.js openDashboardCreations() and
-// lib/web-resource-records.js openUnconfirmedWebResources() — and, on the adapter's side, the same change under the record's
+// Two record kinds driven through today's own writers — host/dashboard-creation-records.js openDashboardCreations() and
+// host/web-resource-records.js openUnconfirmedWebResources() — and, on the adapter's side, the same change under the record's
 // lease (read, change, replace or remove) through the Node records adapter, for the parity tests (helpers/records-harness.js).
 // The adapter's side states the record's text itself (the dashboard record) or through today's pure codec (the web-resource
 // record's parseUnconfirmedWebResources / serializeUnconfirmedWebResources), so the folder-after comparison holds that text

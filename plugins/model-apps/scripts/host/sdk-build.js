@@ -13,7 +13,7 @@
 
 // The pages lock: two files (one keyed without regard to case, one spelled as every earlier release spells it), each taken through the snapshot
 // lease's exclusive create-and-reclaim and reclaimed only from a build that is provably gone; and the build lease an apply holds outside it
-// (lib/app-operation-lease.js).
+// (host/app-operation-lease.js).
 const { acquireAppPagesLease } = require('./app-operation-lease.js');
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { FORM_TYPE_CODE } = require('../../engine/contract/app-spec.js');
@@ -178,7 +178,7 @@ const nodeWriterDefaults = Object.freeze({
 // for each engine entry pair and once for the ambient entry, at its first call (engine/build/entry-pair.js entriesOver).
 //
 // `leases` and `stores` are the library bindings' own functions and exported objects, never copies: a build lease is recognised by
-// identity in lib/app-operation-lease.js's private capability map, and each store binding is made once per process over the Node ports,
+// identity in host/app-operation-lease.js's private capability map, and each store binding is made once per process over the Node ports,
 // so a second instance would not see the first one's lease (a build that holds its lease would read as one that does not). The clock,
 // entropy, url, hash and files ports are the shared Node ports (host/node/ports.js), each of which reads Date.now, crypto, fs and path
 // when it is called, so a test that stubs one of those still reaches the writer. The diagnostics line is keep-primary's stderr report,

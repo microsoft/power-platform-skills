@@ -10,7 +10,7 @@
 //                               kept; other bytes → conflict (today's saveRecord returns the record there, or throws for a
 //                               creation receipt with another name: the caller decides, from a read).
 //                       retire  as completePendingCreations / completePageDeletions: unlink; absent is done.
-//   'page-published'    replace  as writePublishedPages (lib/page-publish-records.js): writeFileAtomic, no read first.
+//   'page-published'    replace  as writePublishedPages (host/page-publish-records.js): writeFileAtomic, no read first.
 //   'deployed-baseline' replace  as writeBaseline (host/deployed-baseline.js): writeFileAtomic { retryLock: false } — one
 //                               rename, never retried; best-effort, as today.
 // Each commits at its rename (a retirement at its unlink); a rename that fails answers `uncertain`, any earlier failure rejects.

@@ -5,7 +5,7 @@
 //   environment — this run's side of the environment, as the caller handed it: its SDK, printer and options (the managed fence it
 //                 opened, the engine route's page-ownership readers), and the engine route's end under the lease (`ending`,
 //                 engine/teardown/apply-end.js leaseSettlement; null for a caller handing its own SDK, whose run ends as it always did);
-//   journal     — the workspace's durable state on this machine: the build lease (lib/app-operation-lease.js), the changed-only
+//   journal     — the workspace's durable state on this machine: the build lease (host/app-operation-lease.js), the changed-only
 //                 tombstone and its heartbeat (lib/apply-snapshot-store.js), the configuration create evidence
 //                 (lib/configuration-create-guard.js), and the folders a lease makes.
 //

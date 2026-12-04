@@ -71,7 +71,7 @@ function hostApplyCaptures() {
 const engineMake = (made) => require('./engine-build-host.js').engineBuildHost.make(made);
 
 /**
- * The `app.build` ports: `files` (with `appLease`, the app's build lease, lib/app-operation-lease.js withAppBuildLease) and
+ * The `app.build` ports: `files` (with `appLease`, the app's build lease, host/app-operation-lease.js withAppBuildLease) and
  * `environment`, the apply's ports as the build command makes them (host/build-apply-ports.js applyPortsOver). They are made once per
  * process, at the first call: the Node engine host (host/engine-node-host.js) hands the engine forwarders that call this only when an
  * apply first calls a member, so an engine that runs no apply never loads this module.

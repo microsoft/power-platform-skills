@@ -104,7 +104,8 @@ function child(part) {
     return ids.get(b);
   };
 
-  const lib = (m) => require(path.join(LIB, `${m}.js`));
+  // A library module that moved, unchanged, to scripts/host/ is read there.
+  const lib = (m) => require(fs.existsSync(path.join(LIB, `${m}.js`)) ? path.join(LIB, `${m}.js`) : path.join(PLUGIN, 'scripts', 'host', `${m}.js`));
   libModules['managed-bindings'] = lib('managed-bindings');
   libModules['publication-barrier'] = lib('publication-barrier');
   libModules['app-operation-lease'] = lib('app-operation-lease');

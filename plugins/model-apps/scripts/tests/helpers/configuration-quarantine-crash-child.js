@@ -1,6 +1,6 @@
 'use strict';
 // One OS process of the configuration quarantine's crash and lease tests (configuration-create-state.test.js). The process is the
-// boundary under test: it takes the real build lease (lib/app-operation-lease.js) and, inside the quarantine, the real record lease
+// boundary under test: it takes the real build lease (host/app-operation-lease.js) and, inside the quarantine, the real record lease
 // (lib/record-lease.js), exactly as the build's quarantine command does, and it can end at any file system step of the quarantine with
 // no unwinding. Its leases then stay in the workspace under its pid, and the next process takes them over through the production lease
 // code once that pid is gone (lib/process-owner.js); nothing removes a lock file by hand.

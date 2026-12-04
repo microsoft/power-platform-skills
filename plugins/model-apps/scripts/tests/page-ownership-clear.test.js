@@ -198,7 +198,7 @@ test('clear-workspace runs under the app build lease: a build of the app started
   await assert.rejects(atClear.build, (e) => e.code === 'build-locked');
 });
 
-// A build of ANOTHER app holds no lock the teardown holds. It takes the workspace's lease before its own lock (lib/app-operation-lease.js), and the
+// A build of ANOTHER app holds no lock the teardown holds. It takes the workspace's lease before its own lock (host/app-operation-lease.js), and the
 // clear holds that lease from its checks through the move of the folder, so a build of another app cannot start in a folder about to move — and one
 // already running is seen by the clear's look at the build locks, made under that lease, before anything moves. Each point of the clear is reached
 // through its own hooks (`beforeRename`, `beforeRemove`), never by timing; the build's wait between two tries is counted, and nothing waits for real.

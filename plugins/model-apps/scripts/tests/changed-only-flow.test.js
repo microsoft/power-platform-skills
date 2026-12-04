@@ -12,7 +12,7 @@ const { sha256 } = require('../../engine/support/hash.js');
 const { withAppBuildLease } = require('../host/app-operation-lease.js');
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 
-// A build that takes its own lease takes the workspace's lease first, at its start (lib/app-operation-lease.js), so a test that holds the
+// A build that takes its own lease takes the workspace's lease first, at its start (host/app-operation-lease.js), so a test that holds the
 // workspace lease to refuse a write INSIDE the run takes the build lease first and lends it to the run.
 const underBuildLease = (dir, fn) => withAppBuildLease({ workspaceDir: dir, appUniqueName: appUniqueName(baseSpec()) }, fn);
 
@@ -682,7 +682,7 @@ test('run: the no-identity fallback on a workspace with no snapshot sees a teard
 // Two no-identity builds that read the same generation, one inside the other, each saw it unchanged at the end and
 // both reported success. Each now takes a generation of its own before it builds, so the first sees the second's.
 //
-// The build lease (lib/app-operation-lease.js) now refuses a second apply of the same app in the same workspace before it
+// The build lease (host/app-operation-lease.js) now refuses a second apply of the same app in the same workspace before it
 // reads anything, so a build of this release can no longer start inside another. The snapshot's generation fence is still
 // what guards against a writer the lease does not hold back — a build of an earlier release, which takes no build lease, a
 // teardown — so the tests of that fence start their second writer with the first one's lease (`buildLease: o.buildLease`,

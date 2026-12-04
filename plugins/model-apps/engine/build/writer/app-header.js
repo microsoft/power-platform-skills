@@ -25,7 +25,7 @@ const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { BuildHalt } = require('./common.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
-// The pages lock (acquireAppPagesLease) lives in lib/app-operation-lease.js, beside the build lease that every apply holds outside it; it is
+// The pages lock (acquireAppPagesLease) lives in host/app-operation-lease.js, beside the build lease that every apply holds outside it; it is
 // still exported from this module, where the build and its callers have always found it.
 
 function appDef(spec, result, opts = {}) {

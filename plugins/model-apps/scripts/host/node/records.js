@@ -3,7 +3,7 @@
 //
 // WIRED FOR READS ONLY. ./records-reader.js makes it with no unguarded grant and calls only `read` and `list`: the teardown preview (../app-teardown-plan.js) and
 // the teardown apply's page readers (../teardown-records.js) read the page-ownership receipts through it. No production path takes a lease or writes through it (its tests, scripts/tests/host-node-records*.test.js, do): it is meant to
-// take over the record keeping of lib/apply-snapshot-store.js, lib/record-lease.js and lib/app-operation-lease.js once each caller's cut-over gates are met; until then those modules are what runs, and this adapter only reuses their helpers.
+// take over the record keeping of lib/apply-snapshot-store.js, lib/record-lease.js and host/app-operation-lease.js once each caller's cut-over gates are met; until then those modules are what runs, and this adapter only reuses their helpers.
 //
 //   const { port } = createNodeRecords({ root: '/abs/app/.maker-workspace', clock: createNodeClock() });
 //   await port.withLease('apply-snapshot.json', { family: 'snapshot' }, (lease) => port.replaceUnderLease(lease, name, bytes));
@@ -403,7 +403,7 @@ function createNodeRecords(options) {
     if (last.error) { if (isWin && last.error.code === 'EPERM') return { kind: 'busy' }; throw last.error; }
     return { kind: last.refused };
   }
-  // The app family starts as a build's start does, in its one order (lib/app-operation-lease.js startUnderWorkspaceLease): the workspace lease
+  // The app family starts as a build's start does, in its one order (host/app-operation-lease.js startUnderWorkspaceLease): the workspace lease
   // first — the same bound, its waits woken by a release here — then the build lock under it, the workspace lease let go before the callback.
   // A --clear-workspace holds that lease while it moves the folder. Every refusal of the workspace lease is busy, as it is one code today.
   async function startApp(lease, fn) {

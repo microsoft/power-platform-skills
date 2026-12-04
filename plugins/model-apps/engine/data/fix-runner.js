@@ -356,7 +356,7 @@ function createDataFixRunner(ports) {
     }
   }
 
-  // The lease scope of a write: the app whose build lease it holds (lower-cased: lib/app-operation-lease.js compares app
+  // The lease scope of a write: the app whose build lease it holds (lower-cased: host/app-operation-lease.js compares app
   // names without regard to case) and that lease's workspace folder — or neither, for a repair bound to no app. The
   // folder is compared as its resolved path, case-folded on Windows, where two spellings name one folder.
   function leaseScopeOf({ appDir, appUniqueName, workspaceDir }) {

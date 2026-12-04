@@ -19,7 +19,7 @@ const { takePorts } = require('../../support/required-ports.js');
 const { MANAGED_BINDINGS_STORE_METHODS, takePortsWithStore, takeStoreMembers } = require('../../ports/managed-bindings-store.js');
 
 // The workspace the store is kept in: the one the caller names (the lease port answers a named workspace unchanged:
-// lib/app-operation-lease.js applyWorkspaceOf), else the lease port's answer (`ports`, engine/ports/writer.js) for the app folder. The
+// host/app-operation-lease.js applyWorkspaceOf), else the lease port's answer (`ports`, engine/ports/writer.js) for the app folder. The
 // port is taken in two steps. Its shape first (storeWorkspaceOf): a caller that names no workspace and hands no lease port is refused
 // (PORT_MISSING) before any read, outside the opener's own failure handling, so it is never mistaken for an unreadable store. Then its
 // answer, inside that handling (the opener's try): a workspace the port cannot resolve (an app folder that is not a path) is the

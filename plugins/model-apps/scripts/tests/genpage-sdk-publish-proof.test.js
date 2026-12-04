@@ -1,5 +1,5 @@
 'use strict';
-// What the page backend gives the build to PROVE a publish before it is recorded (lib/page-publish-records.js, sdk-build.js `provedVersions`), beyond the versions of a page's files:
+// What the page backend gives the build to PROVE a publish before it is recorded (host/page-publish-records.js, sdk-build.js `provedVersions`), beyond the versions of a page's files:
 //   projectVersions(pageIds)                  the versionnumber of each page's OWN row — its name lives there, in none of its files, so a rename moves no file's version
 //   publishedDiffers(pageId, args, expected)  with `expected.runtimeSha256`, the published copy's COMPILED OUTPUT must be the one the draft held when it was published — the source does not say what runs
 //   create / update with `runtimeEvidence`    the hash of the compiled output the draft holds just before the publish

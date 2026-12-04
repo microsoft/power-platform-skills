@@ -45,7 +45,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -243,7 +243,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "import",
     "bare",
     1
@@ -255,7 +255,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -333,19 +333,19 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -357,7 +357,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -417,7 +417,7 @@
     5
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -459,7 +459,7 @@
     2
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -579,7 +579,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -609,13 +609,13 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
@@ -639,13 +639,13 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
@@ -669,13 +669,13 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
@@ -705,13 +705,13 @@
     2
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
@@ -723,13 +723,13 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
@@ -765,13 +765,13 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
@@ -801,13 +801,13 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
@@ -843,13 +843,13 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
@@ -873,13 +873,13 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
@@ -1096,7 +1096,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -1288,7 +1288,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "import",
     "bare",
     1
@@ -1300,7 +1300,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -1408,19 +1408,19 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -1432,7 +1432,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -1480,7 +1480,7 @@
     3
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -1510,7 +1510,7 @@
     2
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -1612,7 +1612,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -1666,13 +1666,13 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#acquireAppPagesLease",
+    "host/app-operation-lease.js#acquireAppPagesLease",
     "guard",
     "object",
     1
@@ -1889,7 +1889,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -2075,13 +2075,13 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -2232,7 +2232,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -2430,7 +2430,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "import",
     "bare",
     1
@@ -2442,7 +2442,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -2496,19 +2496,19 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -2520,7 +2520,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -2568,7 +2568,7 @@
     2
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -2616,19 +2616,19 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -2640,7 +2640,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -2688,7 +2688,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -2730,7 +2730,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -2893,7 +2893,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -3091,7 +3091,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "import",
     "bare",
     1
@@ -3103,7 +3103,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -3157,19 +3157,19 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -3181,7 +3181,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -3229,7 +3229,7 @@
     2
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -3344,7 +3344,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -3542,7 +3542,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "import",
     "bare",
     1
@@ -3554,7 +3554,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -3608,19 +3608,19 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -3632,7 +3632,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -3945,7 +3945,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -4137,7 +4137,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "import",
     "bare",
     1
@@ -4149,7 +4149,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -4215,19 +4215,19 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -4239,7 +4239,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -4269,7 +4269,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -4311,13 +4311,13 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#acquireAppPagesLease",
+    "host/app-operation-lease.js#acquireAppPagesLease",
     "guard",
     "object",
     1
@@ -4485,7 +4485,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "import",
     "bare",
     1

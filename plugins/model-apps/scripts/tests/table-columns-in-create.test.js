@@ -556,7 +556,7 @@ function oneTable(columns, primaryAttribute = { schemaName: 'new_name', displayN
   };
 }
 // A spec the engine APPLIES names its app, as every spec the build accepts does: an apply holds the app's build lease, which is keyed by the app's
-// unique name (lib/app-operation-lease.js). The phases these tests run never read it.
+// unique name (host/app-operation-lease.js). The phases these tests run never read it.
 const asApp = (spec) => ({ ...spec, app: { name: 'Tickets' } });
 
 test('a new table is created with only its primary name attribute and its ordinary columns follow in ONE change set instead of one request each, with the same results and events', async () => {

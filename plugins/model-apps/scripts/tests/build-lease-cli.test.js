@@ -1,5 +1,5 @@
 'use strict';
-// The build command (build-model-app.js main) under the build lease (lib/app-operation-lease.js): what it does BEFORE the lease, what it does under
+// The build command (build-model-app.js main) under the build lease (host/app-operation-lease.js): what it does BEFORE the lease, what it does under
 // it, and what it prints after it is let go.
 //
 // An apply takes the app's build lease after its arguments, its spec and its paths are checked and BEFORE the auth check, the language read, the

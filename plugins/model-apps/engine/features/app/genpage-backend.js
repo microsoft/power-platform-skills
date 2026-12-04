@@ -885,7 +885,7 @@ function createGenpageBackend(host) {
 
     const label = (name, id) => (name ? `"${name}" (${id})` : String(id));
     // The hash of the compiled output the page's DRAFT holds right now — read just BEFORE the publish, so it is what the publish copies — for a caller that asked (`runtimeEvidence: true`) because it keeps a record of what it
-    // published and certifies the RUNTIME in it (lib/page-publish-records.js; `publishedDiffers` compares the published copy with it). It is evidence and nothing more: a read that fails, or a page with no compiled row, answers
+    // published and certifies the RUNTIME in it (host/page-publish-records.js; `publishedDiffers` compares the published copy with it). It is evidence and nothing more: a read that fails, or a page with no compiled row, answers
     // `undefined`, and the caller then has nothing to certify with.
     async function runtimeEvidenceOf(sdk, id, args) {
       if (!args || args.runtimeEvidence !== true) return undefined;
@@ -1746,7 +1746,7 @@ function createGenpageBackend(host) {
       },
 
       // The unique name of an app, read from its SAVED layer (RetrieveUnpublishedMultiple), so an app that was never published is found too: what names the
-      // app's pages lease (lib/app-operation-lease.js) for a page edit made outside a build (host/standalone-page-lease.js). null when no app has that id.
+      // app's pages lease (host/app-operation-lease.js) for a page edit made outside a build (host/standalone-page-lease.js). null when no app has that id.
       //   GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq <id>
       //   -> { value: [{ appmoduleid: '<id>', uniquename: 'contoso_sales' }] }
       // Only the row whose id is the one asked for is read, so an answer that ignored the filter cannot name another app's lease.
@@ -1810,7 +1810,7 @@ function createGenpageBackend(host) {
         return { added: true };
       },
 
-      // The versionnumber of EVERY file row of each page — what the build's publish record compares (lib/page-publish-records.js has the measured facts and why this read is the plain one). A page is a
+      // The versionnumber of EVERY file row of each page — what the build's publish record compares (host/page-publish-records.js has the measured facts and why this read is the plain one). A page is a
       // `uxagentprojects` row and its `uxagentprojectfiles` rows; one plain query per PAGE_VERSION_CHUNK pages, followed to its last page:
       //   GET /uxagentprojectfiles?$select=uxagentprojectfileid,versionnumber,_uxagentprojectid_value&$filter=_uxagentprojectid_value eq <id> or _uxagentprojectid_value eq <id>
       //   { "value": [ { "uxagentprojectfileid": "…", "versionnumber": 1234567, "_uxagentprojectid_value": "…" }, … ] }
@@ -1853,7 +1853,7 @@ function createGenpageBackend(host) {
       //   GET /uxagentprojects?$select=uxagentprojectid,versionnumber&$filter=uxagentprojectid eq <id> or uxagentprojectid eq <id>
       //   { "value": [ { "uxagentprojectid": "…", "versionnumber": 1234500 }, … ] }
       // A file row cannot show what the page's row holds — its NAME is there, not in a file — so a page renamed and published from elsewhere moves no file's version. The build's publish record keeps this version
-      // beside the files' (lib/page-publish-records.js): a write to the row moves it as a write to a file moves that file's, and the SAME plain read must be used when it is recorded and when it is checked.
+      // beside the files' (host/page-publish-records.js): a write to the row moves it as a write to a file moves that file's, and the SAME plain read must be used when it is recorded and when it is checked.
       //   -> { ok: true, versions: Map<page id (lower case), version (digits) | null> } | { ok: false, error }
       // A page whose row cannot be taken as one known version is `null`, "not known": no row came back (a page that has no published copy has none in the plain read), a row listed twice, a version that is no whole
       // number or too large to be one exactly. A read that fails is `ok: false`, never an empty answer.
@@ -1888,7 +1888,7 @@ function createGenpageBackend(host) {
         return { ok: true, versions: new Map([...versions].map(([id, version]) => [id, unknown.has(id) ? null : version])) };
       },
 
-      // What the PUBLISHED copy of a page differs from `args` in: the content a caller that keeps a record of what it published (the build: lib/page-publish-records.js) needs to see held before it records a publish.
+      // What the PUBLISHED copy of a page differs from `args` in: the content a caller that keeps a record of what it published (the build: host/page-publish-records.js) needs to see held before it records a publish.
       //   args: what `update` takes — only the content fields count (the source, and the name, data sources, model and bindings given); an omitted one is the page's own and cannot differ. `specBindings: true`
       //   reads the binding lists as an App Spec's, as `update` does, so the published copy of a page that holds more than a spec states is not reported as differing from it
       //   expected: `{ runtimeSha256 }` — the hash of the compiled output the DRAFT held when it was published (what `create` and `update` answer with `runtimeEvidence: true`); the published copy's compiled output must hash to it

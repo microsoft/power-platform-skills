@@ -830,7 +830,7 @@ describe('the lease\'s take-over warning is said inside the engine route\'s held
     const seen = { dir: null, leased: [] };
     const cancel = { isCancelled: () => false, subscribe: () => () => { seen.leased.push(isLocked(seen.dir)); } };
     // The entry's process, whose stderr throws on the lease's take-over warning: the lease says it once the lock is ours, before
-    // the work (lib/app-operation-lease.js withAppBuildLease), and a throw there lets the lock go.
+    // the work (host/app-operation-lease.js withAppBuildLease), and a throw there lets the lock go.
     const end = {
       ...realEnd,
       applyOnEngine: (a, parts) => realEnd.applyOnEngine(a, { ...parts, proc: { stdout: parts.proc.stdout, stderr: { write: (s) => { if (String(s).includes('released the build lock')) throw new Error('planted: the take-over warning could not be written'); return parts.proc.stderr.write(s); } } } }),
@@ -923,7 +923,7 @@ describe('named cases', () => {
 
   test('a real receipt that appears between the first check and the lease: refused under the lease with the document', async () => {
     const lease = { ...realLease, withAppBuildLease: (o, fn) => { writeReceipt(o.workspaceDir); return realLease.withAppBuildLease(o, fn); } };
-    const run = await teardownOn({ requires: { './lib/app-operation-lease.js': lease } });
+    const run = await teardownOn({ requires: { './host/app-operation-lease.js': lease } });
     assert.equal(run.exitCode, 1);
     assert.match(run.stdout, /configuration-create/);
     assert.deepEqual(writesOf(run), []);

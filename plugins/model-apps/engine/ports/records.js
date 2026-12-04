@@ -53,7 +53,7 @@
 //                                                                                                                                aged: reclaimed
 //
 // The pages locks are released in reverse, and when the second is refused the first is given back before the answer.
-// * The app family starts as a build's start does (lib/app-operation-lease.js withAppBuildLease): it takes the workspace lease
+// * The app family starts as a build's start does (host/app-operation-lease.js withAppBuildLease): it takes the workspace lease
 // ('apply-snapshot.lock') first — a bounded wait, a --clear-workspace in progress refused at once, every refusal busy — then its
 // build lock, which answers at once, and lets the workspace lease go before the callback. A --clear-workspace holds that lease
 // while it moves the folder, so no app lease is taken in a folder about to move. lockNames spells the lock the lease HOLDS.

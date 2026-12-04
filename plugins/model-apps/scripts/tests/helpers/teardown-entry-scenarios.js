@@ -63,7 +63,7 @@ function noNotesResource(req, shared) {
   return base.answer(req, shared);
 }
 
-// Another machine's build holds the app's build lock (lib/app-operation-lease.js): a stamp of another host is never judged gone, so the
+// Another machine's build holds the app's build lock (host/app-operation-lease.js): a stamp of another host is never judged gone, so the
 // teardown is refused, whatever runs here. Fixed bytes, so the golden's digest of the lock is the same on every run.
 function withHeldLease({ runDir }) {
   base.setup({ runDir });

@@ -329,7 +329,7 @@ test('downloaded ownership survives rebuild and teardown planning', async () => 
     assert.deepStrictEqual(fs.readFileSync(snapshotStore.snapshotPath(workspaceDir)), before, 'approval refusal leaves eligibility untouched');
 
     // Another writer holds the workspace lease when the teardown fences the snapshot. It is taken at the fence, not before the teardown starts:
-    // the teardown's own lease takes the workspace lease first, at its start, and would wait for it there instead (lib/app-operation-lease.js).
+    // the teardown's own lease takes the workspace lease first, at its start, and would wait for it there instead (host/app-operation-lease.js).
     const realTombstone = snapshotStore.tombstoneSnapshot;
     let lease = null;
     snapshotStore.tombstoneSnapshot = (...args) => {

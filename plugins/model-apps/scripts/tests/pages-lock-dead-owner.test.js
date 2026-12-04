@@ -22,7 +22,7 @@ const workspace = (t) => {
   return dir;
 };
 const lockFile = (dir, app = APP) => path.join(dir, `pages-${app}.lock`);
-// The pages lock is two files (lib/app-operation-lease.js): the hashed one, keyed without regard to case, is taken first, so it is the one that refuses a
+// The pages lock is two files (host/app-operation-lease.js): the hashed one, keyed without regard to case, is taken first, so it is the one that refuses a
 // second build of this release; the legacy one above is the one every earlier release takes, and refuses a build of this release while one of those holds it.
 const canonicalFile = (dir, app = APP) => path.join(dir, `app-pages.${sha256(app.toLowerCase())}.lock`);
 // The refusal's words, as they have always been: a person and the skills read them, so they are pinned.

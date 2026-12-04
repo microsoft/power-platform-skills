@@ -2,7 +2,7 @@
 // The build's body behind engine/build/entry-pair.js: the build lease around an apply, and one attempt.
 // Moved from host/sdk-build.js unchanged.
 
-// The build lease an apply holds is the lease port's (engine/ports/leases.js; on the local route lib/app-operation-lease.js).
+// The build lease an apply holds is the lease port's (engine/ports/leases.js; on the local route host/app-operation-lease.js).
 const { takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults } = require('../../ports/writer.js');
 const { takeStoreMembers, storeAsksNothing } = require('../../ports/managed-bindings-store.js');
 const { PHASES } = require('../../support/stages.js');
@@ -16,7 +16,7 @@ const { runSdkBuildPhases } = require('./run.js');
 const { managesTables, reachesViews, callsConfigurationRuntime, callsProtectedHookup } = require('./when-used.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
-// The entry every caller enters by. An APPLY holds the app's build lease for the whole of it (lib/app-operation-lease.js): one taken here when the
+// The entry every caller enters by. An APPLY holds the app's build lease for the whole of it (host/app-operation-lease.js): one taken here when the
 // caller holds none, or the caller's own (`opts.buildLease`, which buildModelApp hands to each attempt), borrowed and left to the caller to let go. A
 // second apply of the same app in the same workspace is refused before anything is read or written, so two builds cannot both find the app's icon,
 // the app or a page missing and both create it. A dry run reads only, and takes no lease. Exported only behind engine/build/entry-pair.js's prologues.

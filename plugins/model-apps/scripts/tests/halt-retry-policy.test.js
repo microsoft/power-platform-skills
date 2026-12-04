@@ -71,7 +71,7 @@ const POLICY = {
   'relationship-name-taken': { kinds: ['never'], via: 'entity-provision.test.js' },
   'view-filter-label-unresolved': { kinds: ['by-failure'], via: 'view-filter-labels.test.js' },
   'pages-locked': { kinds: ['never'] },
-  // The build lease (lib/app-operation-lease.js): another build of the app holds the workspace, or a lease handed to an apply is not a live one for it.
+  // The build lease (host/app-operation-lease.js): another build of the app holds the workspace, or a lease handed to an apply is not a live one for it.
   // Running the phases again releases neither, and the refusal quotes the lock's path, which holds the maker's folder.
   'build-locked': { kinds: ['never'] },
   'build-lease-invalid': { kinds: ['never'] },

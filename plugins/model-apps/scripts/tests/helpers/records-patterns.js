@@ -8,7 +8,7 @@
 // failed some other way never reads as an expected refusal.
 //
 //   snapshot-write    { text, expected }  casWriteSnapshot(root, parse(text), expected) — the generation compare-and-set
-//   record-write      { name, text }      withRecordLease + writeFileAtomic (lib/web-resource-records.js and its siblings)
+//   record-write      { name, text }      withRecordLease + writeFileAtomic (host/web-resource-records.js and its siblings)
 //   record-remove     { name }            withRecordLease + unlinkSync (the same, for an emptied record)
 //   marker-create     { reason }          markDistrusted
 //   marker-clear      {}                  readDistrust, then clearDistrust of what it found

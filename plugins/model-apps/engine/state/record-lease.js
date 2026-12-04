@@ -2,7 +2,7 @@
 // The writer lease of a workspace record: the lock that builds sharing a workspace take, one at a time, to change one record file.
 //
 // WHY. The build keeps small recovery records in its workspace — the web resources it wrote and could not confirm were published
-// (lib/web-resource-records.js), the dashboards it created and has not yet seen join the app's solution (lib/dashboard-creation-records.js) —
+// (host/web-resource-records.js), the dashboards it created and has not yet seen join the app's solution (host/dashboard-creation-records.js) —
 // each ONE file that holds every entry of its kind, replaced whole on each change. Two builds sharing a workspace each read the file and later
 // wrote their own copy of it: with both reading before either wrote, A noting `a` and then B noting `b` both answered "recorded", and only `b`
 // was on disk; A clearing `a` afterwards deleted the file, `b` with it — the id the next build needed. Replacing the file atomically does not

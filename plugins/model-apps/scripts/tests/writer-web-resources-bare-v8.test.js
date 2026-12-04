@@ -25,7 +25,7 @@ const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;
 const memoryVectors = () => writerWebResourcesVectors(modules(), () => memoryHost(createMemoryStatePorts, createWebResourceRecords));
 
 // A real app folder and workspace for each scenario, read by the Node writer files port (scripts/host/node/state-files.js) and kept
-// by the Node records store (lib/web-resource-records.js), as the CLI's writer run takes them. Its folders are named `/memory/app`
+// by the Node records store (host/web-resource-records.js), as the CLI's writer run takes them. Its folders are named `/memory/app`
 // and `/memory/work` in the answers, as the memory host names them.
 async function nodeText() {
   const { createNodeStateFiles } = require('../host/node/state-files.js');

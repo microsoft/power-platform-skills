@@ -71,7 +71,7 @@ function pageAnswer(req, state) {
 
 // What a restart is told of the child that was interrupted: the parent awaited that child, so its process is gone — but the
 // number it ran under may already name another process (a busy machine reuses process ids), and the liveness checks are taken
-// once, when the plugin's modules load (lib/apply-snapshot-store.js, lib/app-operation-lease.js). So the probe is fixed before any
+// once, when the plugin's modules load (lib/apply-snapshot-store.js, host/app-operation-lease.js). So the probe is fixed before any
 // of them loads, and decides alone what the restart reads: `ownerAlive` false, the child is gone in every check (its lock is taken
 // over and its tombstone entry dropped); true, its lock's owner stamp still reads gone (the stamp's start identity tells a reused
 // id apart, lib/process-owner.js ownerState) while the bare id its tombstone entry carries reads alive, as a reused id does.

@@ -46,6 +46,7 @@ const BINDING_SHAPED = new Set([
 // surface as it was (dropping a name is a change of surface, made apart from a move), so each is listed here by module and name, and
 // must still be exported and still unread, so the list cannot go stale.
 const KEPT_UNREAD = new Set([
+  'scripts/host/app-operation-lease.js: canonicalAppOf',
   'scripts/host/feature-flags.js: FLAGS_PATH',
 ]);
 

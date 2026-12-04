@@ -110,7 +110,7 @@ async function dashboardsPhase(callInputs, attemptState) {
   //     views/charts already built), then push + add to the solution (systemform, component type 60).
   //     Global (no entity); placement in the app sitemap is manual for now.
   {
-    // The dashboards an earlier run of this build created and did not see join the solution (lib/dashboard-creation-records.js), read at first use. One
+    // The dashboards an earlier run of this build created and did not see join the solution (host/dashboard-creation-records.js), read at first use. One
     // per run of the phases, so the build's own re-run of a halt reads what the attempt before it recorded. Bound to this app and solution as the spec
     // names them: a new app has no id yet, and its unique name is the spec's.
     const creations = stores.dashboardCreations.openDashboardCreations({ workspaceDir: opts.workspaceDir, environment: opts.env, appUniqueName: spec.app ? appUniqueName(spec) : '', solutionUniqueName: sol && sol.uniqueName, warn: opts.warn });

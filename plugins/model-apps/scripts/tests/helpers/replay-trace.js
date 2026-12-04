@@ -312,7 +312,7 @@ function markBeforeSend(events) {
 //   still running behind it — a send, a record written — is work nobody will see the result of. After the run has answered (either way)
 //   only printed lines may follow.
 //   A lease is released when its lock file is removed (`*.lock` in the workspace: the build's, the pages', the apply snapshot's — written
-//   with an exclusive create and removed when the holder lets go; lib/apply-snapshot-store.js and lib/app-operation-lease.js). Only the
+//   with an exclusive create and removed when the holder lets go; lib/apply-snapshot-store.js and host/app-operation-lease.js). Only the
 //   last release counts: a run takes and lets go of short locks all the time (the apply snapshot's, a dashboard's creation record's),
 //   and work between two of them is legitimate; the build's own lock is held from its first step to its last. After it, only the
 //   removal of other locks may follow.

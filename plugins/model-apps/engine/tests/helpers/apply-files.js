@@ -20,7 +20,7 @@ function applyPorts({ build = () => ({ ok: true, applied: true, errors: [], warn
     appLease: async (scope, fn) => {
       note('files.appLease', scope.workspaceDir, scope.appUniqueName);
       if (workspace.has('lease')) throw Object.assign(new Error('build-locked'), { code: 'build-locked' });
-      // A lock a dead build left behind is taken over with a warning, as lib/app-operation-lease.js does.
+      // A lock a dead build left behind is taken over with a warning, as host/app-operation-lease.js does.
       if (workspace.has('staleLease')) { workspace.delete('staleLease'); scope.warn(`took over a stale build lock of ${scope.appUniqueName}`); }
       workspace.set('lease', scope.appUniqueName);
       try { return await fn(Object.freeze({ appUniqueName: scope.appUniqueName })); } finally { workspace.delete('lease'); note('files.appLease.release'); }
