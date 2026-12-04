@@ -89,6 +89,9 @@
       "fs",
       "path"
     ],
+    "scripts/host/build-apply-ports.js": [
+      "path"
+    ],
     "scripts/host/build-plan-ports.js": [
       "crypto",
       "fs",
@@ -683,6 +686,15 @@
       "vm",
       "zlib"
     ],
+    "scripts/host/build-apply-node.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
     "scripts/host/build-plan-host.js": [
       "child_process",
       "fs",
@@ -987,13 +999,6 @@
     ],
     "scripts/lib/build-writer/binding-groups.js": [
       "fs",
-      "os"
-    ],
-    "scripts/lib/build-writer/entry.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
       "os"
     ],
     "scripts/lib/build-writer/run.js": [

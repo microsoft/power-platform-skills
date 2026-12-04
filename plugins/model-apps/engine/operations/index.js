@@ -65,6 +65,8 @@ const IMPLEMENTATIONS = Object.freeze({
   },
   'app.build': () => {
     require('../build/apply-run.js');
+    require('../support/stages.js');
+    require('../state/content-hash.js');
     require('../contract/app-spec.js');
     require('../build/plan-run.js');
   },

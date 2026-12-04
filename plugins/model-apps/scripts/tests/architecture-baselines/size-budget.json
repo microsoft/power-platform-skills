@@ -32,10 +32,10 @@
       "engine/teardown/apply.js": 1607,
       "engine/transport/http-client.js": 1070,
       "engine/transport/run-transport.js": 631,
-      "scripts/build-model-app.js": 1079,
       "scripts/host/node/records.js": 619,
       "scripts/lib/apply-snapshot-store.js": 773,
       "scripts/lib/dataverse-auth.js": 911,
+      "scripts/lib/safe-fs.js": 621,
       "scripts/lib/temp-workspace.js": 968
     }
   }
