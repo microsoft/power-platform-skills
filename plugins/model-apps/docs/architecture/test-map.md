@@ -11,13 +11,13 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-643 stamped files; 488 older files carry no stamp yet.
+644 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 3 | 0 | 35 |
 | build | 121 | 36 | 8 | 18 | 22 | 205 |
-| cli | 9 | 16 | 6 | 5 | 0 | 36 |
+| cli | 10 | 16 | 6 | 5 | 0 | 37 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
 | engine-core | 60 | 10 | 4 | 1 | 7 | 82 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
@@ -285,6 +285,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - unit
   - behaviour
     - `scripts/tests/data-fix-op-hosted.test.js`
+    - `scripts/tests/run-folder.test.js`
     - `scripts/tests/sample-data-memory.test.js`
     - `scripts/tests/sample-data-op-hosted.test.js`
   - guard
