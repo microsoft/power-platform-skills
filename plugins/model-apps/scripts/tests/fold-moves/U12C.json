@@ -1,0 +1,11 @@
+{
+  "moves": [],
+  "splits": {
+    "scripts/build-model-app.js": [
+      "engine/build/apply-authorize.js",
+      "engine/build/apply-discovery.js",
+      "engine/build/apply-rules.js",
+      "scripts/build-model-app.js"
+    ]
+  }
+}

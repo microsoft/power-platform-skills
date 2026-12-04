@@ -53,8 +53,6 @@ const { annotateContentHashes, appSourceFileErrors } = lazyFunctions(() => requi
 const { baselinePath, confinedReader, writeBaseline, readBaseline, baselineForBuild } = lazyFunctions(() => require('./lib/deployed-baseline.js'));
 const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('./lib/changed-only-flow.js')); const protectedConfigurationFull = () => require('./lib/changed-only-flow.js').PROTECTED_CONFIGURATION_FULL;
 const applySnapshotStore = require('./lib/apply-snapshot-store.js');
-const { sitemapTargets } = lazyFunctions(() => require('../engine/features/app/op-diff.js'));
-const { navigationHolds } = require('../engine/contract/app-navigation.js');
 // Unattended-mode detection lives in one module so /app-builder and /genpage cannot drift apart
 // on what "unattended" means. Re-exported from here because callers and tests already import it
 // from this file.
@@ -73,18 +71,18 @@ const { createPassthroughCreates } = require('./lib/creates-passthrough.js');
 // against, read as list-connections.js reads it (the SDK first, pac when the SDK's route is refused).
 const { configurationAuthorizationKeys, readDeploymentBindings } = require('./lib/configuration-artifacts.js');
 const { readConnections } = lazyFunctions(() => require('./list-connections.js'));
-const { isDeclaredView, compileViewIntent } = require('../engine/managed/view-reconcile.js');
-const { approvalKey } = require('../engine/contract/declared-reconcile.js');
-const { isDeclaredChart, compileChartIntent } = require('../engine/managed/chart-reconcile.js');
+const { createAuthorizationKeys } = require('../engine/build/apply-authorize.js');
+const { createApplyRules, outcomeRules: { assertSnapshotInvalidated, completionFor, haltDisplay } } = require('../engine/build/apply-rules.js');
+const { createOpDiffDiscovery } = require('../engine/build/apply-discovery.js');
 const { isDeclaredForm, formLayoutKey } = lazyFunctions(() => require('./lib/form-layout-reconcile.js'));
-const { captionSharingNoteOf } = require('../engine/managed/form-caption-sharing.js');
 const { isDeclaredDashboard, dashboardKey } = lazyFunctions(() => require('./lib/dashboard-reconcile.js'));
-const { declaredFeatureOn } = require('../engine/contract/declared-features.js');
 const { isDeclaredWebResource } = require('./lib/web-resource-reconcile.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 // The lease one apply of an app holds for the whole of its work in the workspace (lib/app-operation-lease.js). The binding-group openers are handed the one writer port they read (engine/ports/writer.js leases.workspaceOf), the lease binding's own function, rather than the whole Node writer ports (lib/sdk-build.js nodeWriterPorts): a sample-data run (data.plan, data.add) opens the binding store and never ran the build facade (op-closure.test.js). On these two lines so that no line after them moves.
 const { withAppBuildLease, applyWorkspaceOf } = require('./lib/app-operation-lease.js'); const OPENER_PORTS = Object.freeze({ leases: Object.freeze({ workspaceOf: applyWorkspaceOf }) });
 const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('./lib/configuration-create-guard.js');
+// A member of a host this entry hands the engine: calls the entry's own binding bare, with the caller's arguments, at each call.
+const bare = (fn) => (...args) => fn(...args);
 // The dry run's half of this command (engine/build/plan-run.js and plan-body.js) and the Node ports it reads this machine through.
 const { planPortsOver, legacyCopiesCheck, planModuleLoader } = require('./host/build-plan-ports.js');
 const { runPlanCommand } = lazyFunctions(() => require('../engine/build/plan-run.js'));
@@ -121,11 +119,11 @@ const entryCaptures = () => ({
   assertLegacyConfigurationCopiesClean,
 });
 
-// Whether this invocation's build needs the workflow effect gate (a rule or a business process flow is declared) and the managed-create
-// gate (protected configuration is in play on an apply). The engine host is told them (engineInput).
-const gatePredicates = ({ spec, env, workspaceDir, opts }) => Object.freeze({
-  workflow: () => declaredFeatureOn('rules') || declaredFeatureOn('bpf'),
-  managed: () => opts.apply && protectedConfigurationInPlay(spec, { apply: true, env, workspaceDir, appDir: opts.appDir, ports: OPENER_PORTS }),
+// The build's rules (engine/build/apply-rules.js), made over this entry's own bindings: each member calls its binding bare, as the
+// rule called it here — a function taken at import, or in its lazy group at the first call of any.
+const { gatePredicates, validateForBuild, parseLanguageCode, persistAppliedBaseline } = createApplyRules({
+  protectedConfigurationInPlay: bare(protectedConfigurationInPlay), openerPorts: OPENER_PORTS, validateAppSpec: bare(validateAppSpec),
+  normalizeLanguageCode: bare(normalizeLanguageCode), writeBaseline: bare(writeBaseline),
 });
 
 // The build's own `--verify` reader, from everything a construction made (`made`): the same readers standalone verify gets (verify-model-app.js),
@@ -138,76 +136,11 @@ function inlineVerifyReader(made, spec, { genpage, workspaceDir, ...readers }) {
     ...(made.commandStateClient ? { commandStateClient: made.commandStateClient } : {}),
   });
 }
-// Pre-flight collision check: does an app (by deterministic unique name) or the solution already
-// exist? A match is NOT an error — the build idempotently UPDATES it — but the user should know they
-// are editing an existing app, not creating a fresh one. Best-effort (reads only). `provision` is
-// the header-less SDK client. Returns { appExists, solutionExists, appUnique, solutionName }.
-async function checkCollisions(spec, provision) {
-  const odataLit = (v) => String(v == null ? '' : v).replace(/'/g, "''");
-  const solutionName = spec.solution && spec.solution.uniqueName;
-  const appUnique = appUniqueName(spec);
-  const [sol, app] = await Promise.all([
-    solutionName
-      ? provision.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${odataLit(solutionName)}'`, top: 1 })
-      : Promise.resolve([]),
-    provision.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUnique)}'`, top: 1 }),
-  ]);
-  return {
-    appExists: !!(app && app[0] && app[0].appmoduleid),
-    solutionExists: !!(sol && sol[0] && sol[0].solutionid),
-    appUnique,
-    solutionName,
-  };
-}
-
-// Read-only discovery for the op-diff safety gate. Gathers ONLY what classifyOps needs — the collision
-// result, deployed EXPLICIT-layout forms (an auto layout never prunes, so it can't be destructive), and
-// the deployed app's sitemap targets — using read-only SDK calls (queryRecords via checkCollisions, then
-// findArtifact/fetchArtifact + getArtifact). No writes. `provision` is the header-less SDK client.
-// Returns the `discovered` shape classifyOps consumes.
-async function discoverOpDiffState(spec, provision) {
-  const collision = await checkCollisions(spec, provision);
-  // Explicit-layout forms only. compileFormIntent needs no notesClassId here — that id only affects the
-  // non-field notes cell, never the field-logical set formRemovals compares (artifact-intent.js).
-  const forms = [];
-  for (const f of spec.forms || []) {
-    // A declared form never reaches this gate: its build keeps a control it does not declare and never deletes one
-    // (engine/features/forms/form-layout-reconcile.js), and validation refuses `prune` on it, so a field found only on the deployed
-    // form is not a removal and must not be refused as one.
-    if (declaredFeatureOn('forms') && isDeclaredForm(f)) continue;
-    const def = compileFormIntent(spec, f, {});
-    if (!def.__explicitLayout || def.__prune === false) continue;
-    // Resolve by (entity, name, TYPE) — NOT name alone. A table routinely has same-named Main / Quick View
-    // / Card forms, so a name-only lookup matched multiple rows and the SDK's AmbiguousArtifactError halted
-    // this preflight (fail-closed), blocking the edit. Type-scoped resolution targets the requested form.
-    // The lookup's MetadataCache answer is also the lag of a table created moments ago (#796), so it says "no form" only when the
-    // table itself reads absent; a table that is there keeps the failure, and the gate stops rather than miss a form it would check.
-    // The table is asked about exactly as the data-model step asks (lib/entity-provision.js findExistingTable): this read runs BEFORE
-    // that step creates the table, so for a table whose labels are localized an inconclusive narrow read is read again and, if it stays
-    // inconclusive, stops the gate — never settled by the broad, label-bearing table list, which ahead of a localized create makes
-    // Dataverse keep only the base-language label. A table the spec does not declare is never created by the build, so it has no such hazard.
-    const declared = (spec.entities || []).find((e) => String(e && e.schemaName).toLowerCase() === def.entityLogicalName);
-    const hasLocalizedLabels = !!declared && entityHasLocalizedLabels(declared);
-    const tableAbsent = async () => (await findExistingTable(provision, def.entityLogicalName, { hasLocalizedLabels })) === null;
-    const id = await resolveExistingFormId(provision, def, { tableNotInCache: tableAbsent });
-    if (!id) continue; // not deployed yet → nothing to prune
-    await provision.fetchArtifact('form', id); // seed the workspace copy so getArtifact can read it
-    forms.push({ formId: id, label: `form "${f.name || f.entity}" (${String(f.entity).toLowerCase()})`, deployedForm: await provision.getArtifact('form', id) || {}, def });
-  }
-  // Sitemap removals only make sense when the app already exists (a fresh app has no deployed sitemap) and the build will write a navigation. A spec
-  // whose appShell has no `areas` array is refused by the navigation check before anything is written (engine/contract/app-navigation.js: `appDef` has nothing to
-  // build a sitemap from), so listing every live entry as dropped would ask the maker to authorize a removal the build is then going to refuse.
-  let sitemap = null;
-  if (navigationHolds(spec).declared && collision.appExists) {
-    const appId = await provision.findArtifact('app', { uniqueName: collision.appUnique });
-    if (appId) {
-      await provision.fetchArtifact('app', appId);
-      const deployed = await provision.getArtifact('app', appId) || {};
-      sitemap = { deployedTargets: sitemapTargets(deployed.siteMap || {}), wantTargets: sitemapTargets(spec.appShell) };
-    }
-  }
-  return { collision, forms, sitemap };
-}
+// The preflight's reads (engine/build/apply-discovery.js) over this entry's own bindings; `provision` is the header-less SDK client.
+const { checkCollisions, discoverOpDiffState } = createOpDiffDiscovery({
+  appUniqueName: bare(appUniqueName), compileFormIntent: bare(compileFormIntent), resolveExistingFormId: bare(resolveExistingFormId),
+  isDeclaredForm: bare(isDeclaredForm), findExistingTable: bare(findExistingTable), entityHasLocalizedLabels: bare(entityHasLocalizedLabels),
+});
 
 function destructiveApprovalPath(workspaceDir) {
   return workspaceDir ? path.join(workspaceDir, require('../engine/build/apply-approvals.js').DESTRUCTIVE_APPROVAL_FILE) : null;
@@ -258,18 +191,6 @@ function deleteApprovalRecord(workspaceDir) {
   if (!file) return;
   try { fs.unlinkSync(file); } catch (err) { if (!err || err.code !== 'ENOENT') throw err; }
 }
-
-// The validation every build runs on load, with the profile its caller asked for. An APPLY never validates under the structural profile: that profile
-// is for reading a spec (teardown, preview), and it takes the findings an earlier release accepted — an unknown key on a view, which the build drops —
-// as warnings, so a build under it would write the view without that part. The same gate runs before a --changed-only apply may report a success
-// without building (see main), so a spec a build refuses is never certified by a no-op.
-function validateForBuild(spec, opts) {
-  if (opts.apply && opts.profile === 'structural') {
-    return { ok: false, errors: ["a build that applies cannot validate under the 'structural' profile, which reads a spec to tear it down or preview it and lets findings through that a build must refuse: use 'plan' or 'deploy'"] };
-  }
-  return validateAppSpec(spec, { profile: opts.profile || 'deploy' });
-}
-
 async function buildModelApp(spec, opts, deps) {
   const v = validateForBuild(spec, opts);
   if (!v.ok) {
@@ -308,7 +229,6 @@ const NODE_PLAN = Object.freeze({
 // any, called bare; the apply-snapshot store's lease through the module object, read at the call. `wait`, `clock` and `random` are
 // what the body took where `deps` has none: a timer wait, the clock function itself (called bare, as Date.now was) and the draw
 // function itself (handed to a retry's backoff at each wait).
-const bare = (fn) => (...args) => fn(...args);
 const APPLY_HOST = Object.freeze({
   readApprovalRecord: bare(readApprovalRecord), approvalFingerprint: bare(approvalFingerprint), writeApprovalRecord: bare(writeApprovalRecord), deleteApprovalRecord: bare(deleteApprovalRecord),
   applySnapshotStore: Object.freeze({ acquireLease: (...args) => applySnapshotStore.acquireLease(...args), releaseLease: (...args) => applySnapshotStore.releaseLease(...args) }),
@@ -363,425 +283,13 @@ function list(v) {
 // preferring one.
 const readLanguageFlag = (flags) => readAliasedFlag(flags, 'language-code', 'languageCode');
 
-// `--authorize <key>`, repeatable, consents to ONE destructive schema change the spec declares, and to nothing else:
-//   dateTimeBehavior:<table>.<column>   a one-way Date and Time behaviour change of a column the table already has
-//   isSecured:<table>.<column>          unsecuring a secured column, which deletes every permission any profile holds on it
-//   tableFlags:<table>                  turning duplicate detection off, which unpublishes the table's duplicate rules
-// and to ONE approval a declared view, chart or Quick Find view asks for, named by the artifact's family and id:
-//   adopt:view:<table>/<name>           taking over an existing view of that name the spec (reconcile: "declared") has not managed
-//   adopt:chart:<table>/<name>          the same for a declared chart (engine/managed/view-reconcile.js, engine/managed/chart-reconcile.js)
-//   overwrite:view:<table>/<name>       replacing the changes made on the server since the build last wrote it, or a local copy
-//   overwrite:chart:<table>/<name>      that differs from the server's (sdk-build.js, refuseUnsentCopy)
-//   overwrite:quickfind:<table>         replacing a local copy of a table's Quick Find view (entities[].quickFind) that differs
-//                                       from the server's; a Quick Find view is never adopted and has no server drift
-//   overwrite:<kind>:<declared key>     replacing a protected configuration item's local copy (configurationIdentity "stable-v1";
-//                                       kind customApi, environmentVariable, connectionReference or duplicateRule) that differs
-//                                       from the server's (lib/configuration-protected.js; read by configurationAuthorizationKeys)
-//   adopt:<kind>:<declared key>         binding the row of a protected configuration item that an earlier, unfinished build may have
-//   adopt:<child kind>:<key>/<child>    created and whose answer was lost (child kind environmentVariableValue, customApiRequestParameter,
-//                                       customApiResponseProperty or duplicateRuleCondition; both parts percent-encoded), exactly as
-//                                       the stop printed it; one row each, a root's never covers its children (configurationApprovals)
-//   adopt:<kind>:<key>@<row id>[+<digest>]  binding a protected configuration item's namesake, a row a maker made before the
-//   adopt:<child kind>:<key>/<child>@<row id>  opt-in at an id the plugin did not derive, at its own id, sending nothing; exactly
-//                                       as the create-identity-conflict stop printed them, one per row (the digest pins the
-//                                       fields the build would then change; lib/configuration-protected.js adoptionOf). Kept as
-//                                       adopt-row:..., apart from every plain approval; a token whose two readings both name a
-//                                       declared item is refused (CONFIGURATION_ADOPT_AMBIGUOUS). Environment variables,
-//                                       connection references and Custom APIs only: a duplicate rule is never adopted, so its
-//                                       and its conditions' tokens keep only the plain reading above, as in 2.24.0
-//   retire:<kind>:<key>@<attempt token>  letting the binding store stop tracking ONE unfinished protected configuration attempt of an
-//                                       item the spec no longer declares, which may have been sent, exactly as the managed-settlement-
-//                                       pending stop printed it (lib/configuration-protected.js pendingSweep); rows it may have created
-//                                       stay in the environment, unmanaged, and nothing is deleted. Read with or without the opt-in;
-//                                       a key the spec declares is refused (CONFIGURATION_RETIRE_DECLARED) (configurationRetirements)
-// The family is part of the key because ids collide across families: a view and a chart may share <table>/<name>, and a view
-// may be named "quickFind". Each approval is stored under its family-typed id (reconcile-common.js approvalKey, the flag minus
-// its verb) and each guard asks only for its own family, so consent to one artifact never reaches another. The untyped form
-// adopt:<table>/<name> / overwrite:<table>/<name> is still read when it names exactly one declared artifact — a view, a chart, or
-// (overwrite:<table>/quickFind) a table's Quick Find view; one that could mean several, such as a view and a chart of one name or a
-// view named "quickFind" on a table that declares quickFind, is refused, before any write, with the typed keys it could mean. Every refusal prints its artifact's typed key.
-// The two approvals are separate Sets (opts.authorizedAdoption, opts.authorizedOverwrite), so consent to one is never consent to the
-// other or to a destructive schema change.
-// A declared business rule (businessRules[].reconcile "declared", lib/rule-settlement.js) takes adopt only, by its table and name:
-//   adopt:rule:<table>/<name>           binding an existing rule of that name whole, or re-adopting one changed outside the spec
-// (the untyped adopt:<table>/<name> reads it too when it names nothing else). A rule is never overwritten by an approval.
-// A declared business process flow (businessProcessFlows[].reconcile "declared", lib/bpf-settlement.js) likewise, adopt only:
-//   adopt:bpf:<table>/<name>            binding an existing flow of that name whole, or re-adopting one changed outside the spec
-// and to ONE approval a declared web resource (reconcile: "declared", engine/features/web-resources/web-resource-reconcile.js) asks for, by its whole name:
-//   adopt:webresource:<name>            writing the spec's content to an existing web resource the spec has not managed before
-//   overwrite:webresource:<name>        replacing content changed on the server since the build last wrote it
-// A web resource's approvals are typed too and kept in Sets of their own (opts.authorizedWebResourceAdoption,
-// opts.authorizedWebResourceOverwrite): its name may hold '/', so `contoso_case/script` can be both a view's id and a web resource's
-// name, and no view, chart or untyped key ever approves a web resource.
-// and to the maker's acceptance of ONE managed publish whose answer was lost and that no fresh read can settle:
-//   publication-risk:table:<table>/<dispatch>    accepting that the lost publish <dispatch> of the table may still complete
-//   publication-risk:dashboard:<id>/<dispatch>  (managed-bindings.js acceptUncertainPublication); the same for a dashboard
-// The dispatch is part of the key, exactly as the stop printed it, so a key printed for one lost publish never accepts a later
-// one of the same scope. It is recorded only as the run's store opens, before any write, for the unconfirmed publication the
-// store then holds under exactly that scope and dispatch (acceptPublicationRiskAtStart); that run still stops, and the next run
-// publishes after the usual checks. A key that matches none is reported unused and grants nothing later in the run (a stop of
-// the same run only prints the key for the next one, offerPublicationRisk). No other key implies it.
-// It is deliberately not implied by --allow-destructive: that flag approves the form and sitemap removals the build lists, and a
-// consent to delete security or to convert stored dates must name the column it is for. The build's refusal of such a change names
-// the exact key, so the maker reads what will happen, then runs the build again with it. A key is refused unless the spec declares
-// the change it consents to, so a stale or mistyped key cannot authorize something else later. Table and column names are matched
-// case-insensitively, as the build matches them; a view or chart name is matched exactly, as the reconcile keys it.
-// parseArgs keeps only the last value of a repeated flag, so the keys are read from argv.
-function authorizationKeys(argv, spec) {
-  const raw = [];
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (a === '--authorize') { raw.push(argv[i + 1]); i += 1; } else if (typeof a === 'string' && a.startsWith('--authorize=')) raw.push(a.slice('--authorize='.length));
-  }
-  const lower = (s) => String(s || '').toLowerCase();
-  // The configuration kinds' tokens, <kind>:<declared key>:<field> (e.g. connectionReference:contoso_sp:connectionId, environmentVariableValue:contoso_ApiKey:value),
-  // are claimed first and checked against the spec by their own grammar (lib/configuration-artifacts.js); every other token is read below exactly as before.
-  // No operating system can pass NUL in a process argument (Node's spawnSync throws ERR_INVALID_ARG_VALUE), so a key holding one can never be pasted
-  // back as the one argument a hint asks for; it is refused by name here rather than read as a view or chart name by the patterns below.
-  const hasNul = (k) => typeof k === 'string' && k.includes('\u0000');
-  const nulKeys = raw.filter(hasNul);
-  // commandStates' tokens (overwrite:command-state:..., publish:command-state-table:...) are claimed before them, and a token in either
-  // family that names no declared row or table is refused (lib/command-state-contract.js); the rest go on exactly as before.
-  const commandStates = commandStateAuthorizationKeys(raw.filter((k) => !hasNul(k)), spec);
-  const configuration = configurationAuthorizationKeys(commandStates.rest, spec);
-  const keys = new Set(configuration.keys);
-  const adopt = new Set();
-  // overwrite:<configuration kind>:<declared key> (a protected item's local copy, lib/configuration-protected.js) is claimed and checked
-  // there and stored as <kind>:<key>, a family no view, chart or other approval spells.
-  const overwrite = new Set(configuration.overwrite || []);
-  const problems = nulKeys.map((key) => `'${key.replace(/\u0000/g, '\\u0000')}' holds a NUL character (U+0000), which a command-line argument cannot carry; give the item a name without it`).concat(configuration.problems.map(({ token, code }) => (code === 'CONFIGURATION_AUTHORIZATION_UNKNOWN_ITEM'
-    ? `'${token}' names a configuration item the spec does not declare`
-    : code === 'CONFIGURATION_OVERWRITE_UNPROTECTED'
-      ? `'${token}' replaces a protected configuration item's local copy, and the spec does not set configurationIdentity "stable-v1", so there is no such copy to replace`
-      : code === 'CONFIGURATION_ADOPT_UNPROTECTED'
-        ? `'${token}' binds a row of a protected configuration item, and the spec does not set configurationIdentity "stable-v1", so there is no such row to bind`
-        : code === 'CONFIGURATION_ADOPT_INVALID'
-          ? `'${token}' is not adopt:<kind>:<declared key> or adopt:<child kind>:<declared key>/<declared child>, as a configuration stop prints it (ending @<row id> when it adopts a namesake)`
-          : code === 'CONFIGURATION_ADOPT_AMBIGUOUS'
-            ? `'${token}' reads both as the approval of one declared configuration item and, ending @<row id>, as the adoption of another's namesake; it approves neither. Rename one of the two keys`
-            : code === 'CONFIGURATION_RETIRE_DECLARED'
-              ? `'${token}' stops tracking a configuration item the spec still declares; a build of its declaration settles it instead. Remove the declaration first, or drop the approval`
-              : code === 'CONFIGURATION_RETIRE_INVALID'
-                ? `'${token}' is not retire:<kind>:<key>@<attempt token>, as the managed-settlement-pending stop prints it`
-                : `'${token}' is not <kind>:<declared key>:<field> for a field a configuration change can consent to`)));
-  problems.push(...commandStates.problems);
-  // The ids each approval family's artifacts carry in this spec. A view's or chart's is the reconcile's intent key, `<table>/<name>`
-  // with the table in lower case (a spec whose declared artifact does not compile fails validation before any key is used); a Quick
-  // Find view's (entities[].quickFind, engine/features/views/quick-find.js) is its table, in lower case.
-  // A declared form's (forms[].reconcile "declared", engine/features/forms/form-layout-reconcile.js) is its layout key, `<table>/<form type>/<name>`,
-  // all in lower case (formLayoutKey); only while the declared form build is on (engine/contract/declared-features.js), as validation allows it.
-  const declared = { view: new Set(), chart: new Set(), quickfind: new Set(), form: new Set() };
-  if (declaredFeatureOn('forms')) {
-    for (const f of (spec && Array.isArray(spec.forms) ? spec.forms : [])) if (isDeclaredForm(f)) declared.form.add(formLayoutKey(f));
-  }
-  // A declared dashboard's (dashboards[].reconcile "declared", lib/dashboard-reconcile.js) is its key as the helper spells it
-  // (dashboardKey: its `key`, or its name in lower case), and each of its tiles' is `<key>/<tile key>`; only while the declared
-  // dashboard build is on. The helper matches approvals exactly, so a key typed in any case is mapped back to that spelling here
-  // (validation refuses two declared dashboards whose keys differ only in case, and two tiles of one dashboard alike).
-  //   dashboards: Map(lower key -> { key, tiles: Map(lower tile key -> '<key>/<tile key>') })
-  const dashboards = new Map();
-  if (declaredFeatureOn('dashboards')) {
-    for (const d of (spec && Array.isArray(spec.dashboards) ? spec.dashboards : [])) {
-      if (!isDeclaredDashboard(d)) continue;
-      const key = dashboardKey(d);
-      const tiles = new Map();
-      for (const t of (Array.isArray(d.tiles) ? d.tiles : [])) if (t && typeof t.key === 'string' && t.key) tiles.set(lower(t.key), `${key}/${t.key}`);
-      if (key) dashboards.set(lower(key), { key, tiles });
-    }
-  }
-  // The declared dashboard or tile `text` names: { root: true, id } for a dashboard, { root: false, id } for one tile, or null.
-  // A dashboard key never holds '/' (validation), so only the last '/' can split a tile key off; both readings are still tried,
-  // and a text that could be either is refused by the caller as ambiguous.
-  const dashboardTargets = (text) => {
-    const out = [];
-    const root = dashboards.get(lower(text));
-    if (root) out.push({ root: true, id: root.key });
-    const cut = String(text).lastIndexOf('/');
-    if (cut > 0) {
-      const owner = dashboards.get(lower(String(text).slice(0, cut)));
-      const tile = owner && owner.tiles.get(lower(String(text).slice(cut + 1)));
-      if (tile) out.push({ root: false, id: tile });
-    }
-    return out;
-  };
-  // A declared business rule's (businessRules[].reconcile "declared", lib/rule-settlement.js) and a declared business process flow's
-  // (businessProcessFlows[].reconcile "declared", lib/bpf-settlement.js bpfKey) approval id is `<table>/<name>`, the
-  // table in lower case and the name as written: the helper's approval id, whatever `key` the rule or flow has. Only while that
-  // feature's declared build is on. The helpers match approvals exactly, so a key typed in any case is mapped back to that spelling here
-  // (validation refuses two declared rules, or two flows, on one table whose names differ only in case). A rule or flow is adopted whole
-  // and never overwritten by an approval, so it takes adopt only. `reconcile === 'declared'` is isDeclaredRule / isDeclaredBpf, inlined:
-  // those helpers load the creates catalog, which a default build must not reach (tests/creates-port.test.js).
-  //   workflows.rule, workflows.bpf: Map(lower id -> id)
-  const workflows = { rule: new Map(), bpf: new Map() };
-  const workflowNoun = { rule: 'business rule', bpf: 'business process flow' };
-  if (declaredFeatureOn('rules')) {
-    for (const r of (spec && Array.isArray(spec.businessRules) ? spec.businessRules : [])) {
-      if (r && r.reconcile === 'declared' && typeof r.entity === 'string' && typeof r.name === 'string') workflows.rule.set(lower(`${r.entity}/${r.name}`), `${lower(r.entity)}/${r.name}`);
-    }
-  }
-  if (declaredFeatureOn('bpf')) {
-    for (const f of (spec && Array.isArray(spec.businessProcessFlows) ? spec.businessProcessFlows : [])) {
-      if (f && f.reconcile === 'declared' && typeof f.entity === 'string' && typeof f.name === 'string') workflows.bpf.set(lower(`${f.entity}/${f.name}`), `${lower(f.entity)}/${f.name}`);
-    }
-  }
-  // Why `verb` cannot approve the declared workflow `id` of `family`, or null when it can: only adopt binds one.
-  const workflowVerbProblem = (key, verb, family, id) => (verb === 'adopt' ? null
-    : `'${key}' is not an approval a declared ${workflowNoun[family]} takes: it is adopted whole, never overwritten by an approval (use adopt:${approvalKey(family, id)} with a declaration that names its whole current body)`);
-  for (const v of (spec && Array.isArray(spec.views) ? spec.views : [])) {
-    if (isDeclaredView(v)) { const { intent } = compileViewIntent(v); if (intent) declared.view.add(intent.key); }
-  }
-  for (const ch of (spec && Array.isArray(spec.charts) ? spec.charts : [])) {
-    if (isDeclaredChart(ch)) { const { intent } = compileChartIntent(ch); if (intent) declared.chart.add(intent.key); }
-  }
-  for (const e of (spec && Array.isArray(spec.entities) ? spec.entities : [])) {
-    if (e && e.quickFind && typeof e.schemaName === 'string') declared.quickfind.add(lower(e.schemaName));
-  }
-  // A declared web resource's key is its name, lower-cased, as engine/features/web-resources/web-resource-reconcile.js keys it. Validation refuses a declared
-  // web resource whose name another entry shares, letter case aside (app-spec.js); each key still counts the declared resources it
-  // would name, so this parser is safe on its own.
-  const webResourceAdopt = new Set();
-  const webResourceOverwrite = new Set();
-  const declaredWebResources = new Map();
-  for (const wr of (spec && Array.isArray(spec.webResources) ? spec.webResources : [])) {
-    if (isDeclaredWebResource(wr) && typeof wr.name === 'string') declaredWebResources.set(lower(wr.name), (declaredWebResources.get(lower(wr.name)) || 0) + 1);
-  }
-  // An untyped key that spells a declared web resource's name is not that resource's approval. Its own branch below refuses it or
-  // keeps it for the view or chart it names; when it is refused, the refusal also says which typed key the maker meant.
-  const webResourceHints = [];
-  // One entry per approval family: the verbs it takes, how its id is read from the key (null: not an id of this family), and what
-  // the spec must declare for the key to approve anything. A new family is one more entry (a web resource's approvals are read in the
-  // loop first, into Sets of their own).
-  // <table>/<name>: the name may hold spaces, ':' and '/', so only the first '/' splits.
-  const tableAndName = (text) => { const m = /^([A-Za-z0-9_]+)\/(.+)$/.exec(text); return m ? `${lower(m[1])}/${m[2]}` : null; };
-  const families = {
-    view: { verbs: ['adopt', 'overwrite'], id: tableAndName, needs: 'a view with reconcile: "declared"' },
-    chart: { verbs: ['adopt', 'overwrite'], id: tableAndName, needs: 'a chart with reconcile: "declared"' },
-    quickfind: { verbs: ['overwrite'], id: (text) => (/^[A-Za-z0-9_]+$/.test(text) ? lower(text) : null), needs: 'a table that declares quickFind' },
-    // <table>/<form type>/<name>, matched in any case: the form's key is lower case throughout (formLayoutKey), as the build matches forms.
-    form: { verbs: ['adopt', 'overwrite'], id: (text) => (/^[A-Za-z0-9_]+\/[A-Za-z]+\/.+$/.test(text) ? lower(text) : null), needs: 'a form with reconcile: "declared"' },
-  };
-  const approve = (verb, family, id) => (verb === 'adopt' ? adopt : overwrite).add(approvalKey(family, id));
-  // publication-risk:table:<table>/<dispatch> | publication-risk:dashboard:<id>/<dispatch> — the maker accepts the risk of the managed publish whose
-  // answer was lost and that no fresh read can settle (managed-bindings.js acceptUncertainPublication). Kept in a Set of its
-  // own, in the store's spelling (publicationRiskApproval), and never implied by any other key: the build accepts only the
-  // approval an unconfirmed publication the store holds as the run starts carries, with its own scope and dispatch token
-  // (acceptPublicationRiskAtStart). The scope is matched in any case, as the build names tables and dashboards; the dispatch
-  // token is taken exactly as the stop printed it (a UUID; no white space, no '/'). A key with no dispatch is refused: a
-  // decision about a scope alone could reach a publish of it the maker never saw.
-  const publicationRisk = new Set();
-  for (const key of configuration.unclaimed) {
-    const risk = /^publication-risk:(table|dashboard):(.+)$/.exec(String(key));
-    if (risk) {
-      const parts = /^([^/]+)\/([^\s/]{1,128})$/.exec(risk[2]);
-      const scope = !parts ? null : risk[1] === 'table' ? { type: 'table', table: lower(parts[1]) } : { type: 'dashboard', id: lower(parts[1]).replace(/^\{|\}$/g, '') };
-      const ok = !!scope && (scope.type === 'table' ? /^[a-z0-9_]+$/.test(scope.table) : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(scope.id));
-      if (ok) publicationRisk.add(publicationRiskApproval(scope, parts[2]));
-      else problems.push(`'${key}' is not publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch> (give the whole approval the stop printed: it names the lost publish it accepts)`);
-      continue;
-    }
-    // adopt:webresource:new_/scripts/case.js | overwrite:webresource:new_casebanner — a declared web resource, by its whole name (any case).
-    const resource = /^(adopt|overwrite):webresource:(.+)$/.exec(String(key));
-    if (resource) {
-      const named = declaredWebResources.get(lower(resource[2])) || 0;
-      if (named === 1) (resource[1] === 'adopt' ? webResourceAdopt : webResourceOverwrite).add(lower(resource[2]));
-      else if (named > 1) problems.push(`'${key}' names ${named} declared web resources that differ only in case, so it cannot say which one it approves (rename one of them)`);
-      else problems.push(`'${key}' approves a web resource the spec does not declare with reconcile: "declared" (${lower(resource[2])})`);
-      continue;
-    }
-    const spelled = /^(adopt|overwrite):(.+)$/.exec(String(key));
-    if (spelled && declaredWebResources.has(lower(spelled[2]))) webResourceHints.push({ key: String(key), hint: `use ${spelled[1]}:webresource:${spelled[2]} for the declared web resource of that name` });
-    const text = String(key);
-    // adopt:dashboard:operations | overwrite:dashboard:operations | overwrite:dashboard:operations/open-orders — a declared
-    // dashboard by its key, or one of its tiles by `<key>/<tile key>`, in any case. Only the dashboard takes adopt: the
-    // dashboard is bound whole, so a tile has nothing to adopt on its own.
-    const typedDashboard = /^(adopt|overwrite):dashboard:(.+)$/.exec(text);
-    if (typedDashboard) {
-      const [, verb, idText] = typedDashboard;
-      const targets = dashboardTargets(idText);
-      if (targets.length > 1) problems.push(`'${key}' could name the declared dashboard ${targets[0].id} or the tile ${targets[1].id}; give that dashboard a key without '/'`);
-      else if (!targets.length) problems.push(`'${key}' approves an artifact the spec does not declare (it would need a dashboard with reconcile: "declared" keyed ${idText}, or a tile <key>/<tile key> of one)`);
-      else if (verb === 'adopt' && !targets[0].root) problems.push(`'${key}' is not an approval a dashboard tile takes (a tile takes only overwrite:dashboard:<key>/<tile key>; adopt:dashboard:<key> binds the whole dashboard)`);
-      else approve(verb, 'dashboard', targets[0].id);
-      continue;
-    }
-    // adopt:rule:account/Require Email | adopt:bpf:account/Onboarding — a declared business rule or process flow by its table and
-    // name, in any case.
-    const typedWorkflow = /^(adopt|overwrite):(rule|bpf):(.+)$/.exec(text);
-    if (typedWorkflow) {
-      const [, verb, family, idText] = typedWorkflow;
-      const id = workflows[family].get(lower(idText));
-      if (!id) problems.push(`'${key}' approves an artifact the spec does not declare (it would need a ${workflowNoun[family]} with reconcile: "declared" named ${idText}, as <table>/<name>)`);
-      else if (workflowVerbProblem(key, verb, family, id)) problems.push(workflowVerbProblem(key, verb, family, id));
-      else approve(verb, family, id);
-      continue;
-    }
-    // overwrite:quickfind:contoso_item | adopt:view:account/My Accounts | overwrite:chart:new_ticket/By Status
-    const typed = /^(adopt|overwrite):([a-z]+):(.*)$/.exec(text);
-    if (typed && Object.prototype.hasOwnProperty.call(families, typed[2])) {
-      const [, verb, family, idText] = typed;
-      const fam = families[family];
-      const id = fam.id(idText);
-      if (!fam.verbs.includes(verb)) problems.push(`'${key}' is not an approval a ${family} takes (it takes only ${fam.verbs.map((v) => `${v}:${family}:<id>`).join(' or ')})`);
-      else if (id === null || !declared[family].has(id)) problems.push(`'${key}' approves an artifact the spec does not declare (it would need ${fam.needs}${id === null ? '' : ` with the id ${id}`})`);
-      else approve(verb, family, id);
-      continue;
-    }
-    // The untyped form, adopt:account/My Accounts | overwrite:new_ticket/Open Tickets: whichever single declared view, chart or form it
-    // names. Candidates are found case-folded on both table and name, so two artifacts whose names differ only in case are both
-    // candidates and the key is refused as ambiguous; a single view or chart candidate is still approved only on an exact name match,
-    // as before (a form's key is lower case throughout, so it has no other spelling to match exactly).
-    const untyped = /^(adopt|overwrite):([A-Za-z0-9_]+)\/(.+)$/.exec(text);
-    if (untyped) {
-      const verb = untyped[1];
-      const wanted = `${lower(untyped[2])}/${untyped[3]}`;
-      const candidates = [];
-      for (const family of ['view', 'chart']) {
-        for (const id of declared[family]) if (lower(id) === lower(wanted)) candidates.push({ family, id });
-      }
-      // A declared form's key has the same <table>/... shape (`<table>/<form type>/<name>`), so an untyped key may name one; its
-      // key is lower case, so it matches in any case. It is one more candidate: a key that could also be a view or chart is refused.
-      for (const id of declared.form) if (id === lower(wanted)) candidates.push({ family: 'form', id });
-      // A declared dashboard's tile key, `<key>/<tile key>`, has the same shape too (a dashboard key may be a bare word): one more
-      // candidate, matched in any case and approved in the helper's own spelling.
-      for (const t of dashboardTargets(`${untyped[2]}/${untyped[3]}`)) candidates.push({ family: 'dashboard', id: t.id, root: t.root });
-      // A declared business rule's or process flow's id is `<table>/<name>` too: one more candidate each, matched in any case and approved
-    // in the helper's spelling.
-      for (const family of Object.keys(workflows)) {
-        const id = workflows[family].get(lower(`${untyped[2]}/${untyped[3]}`));
-        if (id) candidates.push({ family, id });
-      }
-      // A table's Quick Find view is a view too, and takes an overwrite: an overwrite whose name is "quickFind" on a table that
-      // declares quickFind might mean it. It is one more candidate: alone, overwrite:<table>/quickFind (that exact name) means it.
-      const table = lower(untyped[2]);
-      const quickFindToo = verb === 'overwrite' && lower(untyped[3]) === 'quickfind' && declared.quickfind.has(table);
-      if (candidates.length + (quickFindToo ? 1 : 0) > 1) {
-        const typedKeys = candidates.map((c) => `${verb}:${approvalKey(c.family, c.id)}`);
-        if (quickFindToo) typedKeys.push(`overwrite:${approvalKey('quickfind', table)}`);
-        problems.push(`'${key}' could approve more than one declared artifact; name the one you mean with its typed key: ${typedKeys.join(' or ')}`);
-      } else if (candidates.length === 1 && candidates[0].family === 'dashboard' && !candidates[0].root && verb === 'adopt') {
-        problems.push(`'${key}' names the tile ${candidates[0].id} of a declared dashboard, which takes only overwrite:dashboard:${candidates[0].id} (adopt:dashboard:<key> binds the whole dashboard)`);
-      } else if (candidates.length === 1 && workflows[candidates[0].family] && workflowVerbProblem(key, verb, candidates[0].family, candidates[0].id)) {
-        problems.push(workflowVerbProblem(key, verb, candidates[0].family, candidates[0].id));
-      } else if (candidates.length === 1 && (candidates[0].family === 'form' || candidates[0].family === 'dashboard' || workflows[candidates[0].family] || candidates[0].id === wanted)) {
-        approve(verb, candidates[0].family, candidates[0].id);
-      } else if (quickFindToo && candidates.length === 0 && untyped[3] === 'quickFind') {
-        approve(verb, 'quickfind', table);
-      } else if (quickFindToo) {
-        problems.push(`'${key}' does not name a declared view or chart; to replace the local copy of ${table}'s Quick Find view use overwrite:${approvalKey('quickfind', table)}`);
-      } else {
-        const others = [declared.form.size ? 'a form' : '', dashboards.size ? 'a dashboard tile' : '', ...Object.keys(workflows).map((f) => (workflows[f].size ? `a ${workflowNoun[f]}` : ''))].filter(Boolean);
-        problems.push(`'${key}' approves an artifact the spec does not declare (it would need a view or chart${others.length ? `, or ${others.join(' or ')},` : ''} with reconcile: "declared" keyed ${wanted})`);
-      }
-      continue;
-    }
-    // The untyped dashboard, adopt:operations | overwrite:operations | overwrite:ops-board/map: a declared dashboard's key alone, or
-    // a tile key the branch above could not read (a dashboard key may hold '.' or '-'), in any case. A declared web resource of the
-    // same name makes it ambiguous.
-    const bareDashboard = /^(adopt|overwrite):(.+)$/.exec(text);
-    const bareTargets = bareDashboard ? dashboardTargets(bareDashboard[2]) : [];
-    if (bareTargets.length) {
-      const [, verb, idText] = bareDashboard;
-      if (bareTargets.length > 1) problems.push(`'${key}' could name the declared dashboard ${bareTargets[0].id} or the tile ${bareTargets[1].id}; give that dashboard a key without '/'`);
-      else if (declaredWebResources.has(lower(idText))) problems.push(`'${key}' could approve more than one declared artifact; name the one you mean with its typed key: ${verb}:dashboard:${bareTargets[0].id} or ${verb}:webresource:${idText}`);
-      else if (verb === 'adopt' && !bareTargets[0].root) problems.push(`'${key}' names the tile ${bareTargets[0].id} of a declared dashboard, which takes only overwrite:dashboard:${bareTargets[0].id} (adopt:dashboard:<key> binds the whole dashboard)`);
-      else approve(verb, 'dashboard', bareTargets[0].id);
-      continue;
-    }
-    // dateTimeBehavior:new_ticket.new_due | isSecured:new_ticket.new_salary | tableFlags:new_ticket
-    const m = /^(dateTimeBehavior|isSecured):([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)$|^(tableFlags):([A-Za-z0-9_]+)$/.exec(String(key));
-    if (!m) { problems.push(`'${key}' is not dateTimeBehavior:<table>.<column>, isSecured:<table>.<column> or tableFlags:<table> (nor adopt:view:<table>/<name>, overwrite:view:<table>/<name>, the same for chart:, adopt:form:<table>/<form type>/<name>, overwrite:form:<table>/<form type>/<name>, adopt:dashboard:<key>, overwrite:dashboard:<key>, overwrite:dashboard:<key>/<tile>, adopt:rule:<table>/<name>, adopt:bpf:<table>/<name>, overwrite:quickfind:<table>, adopt:webresource:<name>, overwrite:webresource:<name>, publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch>)`); continue; }
-    const kind = m[1] || m[4];
-    const table = lower(m[2] || m[5]);
-    const entity = ((spec && spec.entities) || []).find((e) => lower(e && e.schemaName) === table);
-    const column = m[3] ? (((entity && entity.columns) || []).find((c) => lower(c && c.schemaName) === lower(m[3]))) : null;
-    const declares = kind === 'tableFlags' ? !!entity && entity.duplicateDetectionEnabled === false
-      : kind === 'isSecured' ? !!column && column.isSecured === false
-        : !!column && column.type === 'DateTime' && column.dateTimeBehavior !== undefined;
-    if (!declares) {
-      const what = kind === 'tableFlags' ? `duplicateDetectionEnabled: false on table ${table}` : kind === 'isSecured' ? `isSecured: false on column ${table}.${lower(m[3])}` : `a dateTimeBehavior on the DateTime column ${table}.${lower(m[3])}`;
-      problems.push(`'${key}' consents to a change the spec does not declare (it would need ${what})`);
-      continue;
-    }
-    keys.add(kind === 'tableFlags' ? `tableFlags:${table}` : `${kind}:${table}.${lower(m[3])}`);
-  }
-  for (const { key, hint } of webResourceHints) {
-    const i = problems.findIndex((p) => p.startsWith(`'${key}' `));
-    if (i >= 0) problems[i] += ` — ${hint}`;
-  }
-  return { keys, adopt, overwrite, webResourceAdopt, webResourceOverwrite, publicationRisk, configurationApprovals: configuration.rowApprovals || new Set(), configurationRetirements: configuration.retire || new Set(), commandStateRows: commandStates.rows, commandStateTables: commandStates.tables, error: problems.length ? `--authorize: ${problems.join('; ')}` : null };
-}
-
-function parseLanguageCode(value) {
-  if (value === undefined) return undefined;
-  // Shares app-spec's normalizer so the CLI flag, the App Spec field and the resolver can never
-  // disagree about which LCIDs are valid.
-  const lc = normalizeLanguageCode(value);
-  if (lc === null) {
-    throw new Error(`--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got '${value}')`);
-  }
-  return lc;
-}
-
-// Refuse to mutate unless the changed-only snapshot was demonstrably invalidated (#587 item 3).
-//
-// Extracted from main() so it can be tested by BEHAVIOUR. The first version of this guard was
-// covered only by a source-level test, which proved worthless: both
-// `if (false && …)` and a catch that manufactures `{ ok: true }` passed the whole file. A guard
-// whose test survives its own removal is not a guard.
-//
-// Throws on anything that is not a definite success — `{ ok: false }`, a thrown error, and a
-// missing/malformed return alike. A MISSING snapshot is not one of those: invalidateSnapshot
-// reports `{ ok: true, reason: 'no snapshot to invalidate' }`, so an ordinary first build is
-// unaffected. Halting costs a retry; continuing costs a silently incomplete deployment.
-function assertSnapshotInvalidated(store, workspaceDir) {
-  let inv;
-  try {
-    inv = store.invalidateSnapshot(workspaceDir);
-  } catch (e) {
-    inv = { ok: false, reason: e && e.message ? e.message : String(e) };
-  }
-  if (!inv || inv.ok !== true) {
-    throw new Error(
-      `refusing to apply: the changed-only snapshot in ${workspaceDir} could not be invalidated `
-      + `(${(inv && inv.reason) || 'unknown reason'}). A later --changed-only run would trust it and `
-      + 'skip work this apply is about to make necessary. Retry once any concurrent run has finished, '
-      + 'or delete the snapshot to re-baseline.'
-    );
-  }
-  return inv;
-}
-
-// #3: after a clean apply, persist the applied spec so the NEXT dry-run can diff against it and show
-// what changed. Only on a real, successful, FULL apply, OR a changed-only fast apply (whose deployed
-// state matches the spec: unchanged artifacts persist idempotently and the changed pages were just
-// re-uploaded). A partial --stage data apply is NOT the whole desired state, so it must not overwrite
-// the snapshot. Gated on EFFECTIVE success (verify passed) — a build that applied but whose auto-verify
-// found a silent partial must NOT record its spec as the deployed baseline. Best-effort:
-// returns whether the baseline was written, and never throws.
-//
-// The spec is persisted ANNOTATED with on-disk content hashes (#2) so the next dry-run's diff can
-// detect a .tsx / contentPath byte edit, not just a spec-JSON change. It records the content that was
-// actually deployed by THIS apply, stamped with the environment and app it was deployed to, and the
-// dashboard/page ids this apply resolved there (AB#6726727: the sitemap baseline lines entries up by
-// them, and a spec downloaded elsewhere carries another environment's). A page's hash is the one of the
-// source the pages phase read and sent (`created.pageSourceShas`), not of the file as it is when the build
-// ends: a page saved while the build ran must read as changed next time, and the build's Griffel check
-// judges a page against this record (deployed-baseline.js annotateForBaseline). `write` is a test seam.
-function persistAppliedBaseline(r, { spec, opts, workspaceDir, appDirAbs, baselineIdentity }, write = writeBaseline) {
-  const fullPhaseApply = (opts.phases || PHASES).length === PHASES.length;
-  const changedOnlyApplied = !!(r && r.changedOnly && (r.changedOnly.decision === 'fast' || r.changedOnly.decision === 'full'));
-  const effectiveSuccess = !!(r && r.ok && (!r.verify || r.verify.ok));
-  if (!(effectiveSuccess && opts.apply && !r.dryRun && (fullPhaseApply || changedOnlyApplied))) return false;
-  try {
-    // A changed-only run that found nothing to apply (`noop`, with no `created`) sent nothing, so it has no source to record: every page keeps the record it had.
-    const created = r.created || (r.noop === true ? { pageSourceShas: {} } : r.created);
-    write(workspaceDir, spec, { appDir: appDirAbs, ...baselineIdentity, created, previous: opts.baselineSpec });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
+// `--authorize <key>`, repeatable: its grammar (engine/build/apply-authorize.js) over this entry's own bindings. parseArgs keeps only
+// the last value of a repeated flag, so main() hands it the whole argv.
+const authorizationKeys = createAuthorizationKeys({
+  commandStateAuthorizationKeys: bare(commandStateAuthorizationKeys), configurationAuthorizationKeys: bare(configurationAuthorizationKeys),
+  isDeclaredForm: bare(isDeclaredForm), formLayoutKey: bare(formLayoutKey), isDeclaredDashboard: bare(isDeclaredDashboard), dashboardKey: bare(dashboardKey),
+  isDeclaredWebResource: bare(isDeclaredWebResource), publicationRiskApproval: bare(publicationRiskApproval),
+});
 async function main() {
   const startedAt = Date.now();
   const argv = process.argv.slice(2);
@@ -992,50 +500,6 @@ function planThroughEngine({ env, spec, languageCode, changedOnly, workspaceDir,
     .run({ op: 'app.plan', input: { spec, env, workspaceDir, languageCode, changedOnly, acknowledgeQuarantined, options: opts } })
     .then((envelope) => (envelope.ok ? envelope.result : rethrow(envelope)));
 }
-
-// What an apply's result says, in the closed vocabulary of lib/telemetry/skill-completed.js — never its messages.
-//   ok                                   → success
-//   thrown build-locked/pages-locked     → locked          (another build holds the app; nothing was sent)
-//   thrown BuildHalt with a phase        → halted, haltPhase
-//   { ok: false, error }                 → auth            (the identity preflight refused; runBuildCommand)
-//   { ok: true, verify.ok: false }       → verify-failed   (applied, but the auto-verify found it incomplete)
-//   { ok: false, errors } after a step failed → deploy-failed; before any step → halted at preflight (spec checks, approvals)
-function completionFor(run, { ok, payload, error }) {
-  const steps = run.tally.snapshot();
-  const stepErrors = Object.values(steps).some((row) => row.error > 0);
-  const eventInfo = {
-    operation: 'app-build',
-    scope: run.changedOnly ? 'changed-only' : run.staged ? 'staged' : 'full',
-    publish: !!run.opts.publish,
-    steps,
-  };
-  const verify = payload && payload.verify;
-  if (verify) eventInfo.verify = verify.ok ? 'passed' : 'failed';
-  else if (payload && !error) eventInfo.verify = 'not-run';
-  if (ok) return { outcome: 'success', eventInfo };
-  if (error) {
-    const code = error && error.code;
-    if (code === 'build-locked' || code === 'pages-locked' || code === 'build-lease-invalid' || code === 'workspace-busy') return { outcome: 'failure', errorClass: 'locked', eventInfo };
-    const phase = error && typeof error.phase === 'string' ? error.phase : undefined;
-    return phase
-      ? { outcome: 'failure', errorClass: 'halted', eventInfo: { ...eventInfo, haltPhase: phase } }
-      : { outcome: 'failure', errorClass: 'unexpected', eventInfo };
-  }
-  if (payload && payload.ok && verify && !verify.ok) return { outcome: 'failure', errorClass: 'verify-failed', eventInfo };
-  if (payload && typeof payload.error === 'string' && !Array.isArray(payload.errors)) return { outcome: 'failure', errorClass: 'auth', eventInfo: { ...eventInfo, haltPhase: 'preflight' } };
-  if (stepErrors) return { outcome: 'failure', errorClass: 'deploy-failed', eventInfo };
-  return { outcome: 'failure', errorClass: 'halted', eventInfo: { ...eventInfo, haltPhase: 'preflight' } };
-}
-
-// What the CLI prints for a failure: the error's message and then, for a halt that carries one, the display-only caption-sharing note
-// (engine/managed/form-caption-sharing.js; a non-enumerable property on the halt or an error it wraps). The note may quote maker form names and
-// captions, so it is never part of the message — the message is what buildModelApp's journal persists (build-log.jsonl and
-// build-status.json) — and is joined to it here, for the console only, after everything the message says.
-function haltDisplay(err) {
-  const note = captionSharingNoteOf(err);
-  return note && err instanceof Error ? new Error(`${err.message}\n${note}`) : err;
-}
-
 // main()'s failure: skill_completed telemetry for an apply that ran, then the error printed (haltDisplay) and exit 1 (emitResult).
 async function reportMainFailure(err, { emit = emitResult } = {}) {
   await reportCompletion(completionRun, { ok: false, error: err });
