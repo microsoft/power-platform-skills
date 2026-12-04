@@ -25,7 +25,7 @@ const stubSdk = () => ({
   findColumns: async () => [],
 });
 
-// Stands in for the page backend (lib/genpage-sdk.js): `read(id)` answers the page's source, throws what the backend throws for a page it
+// Stands in for the page backend (host/genpage-sdk.js): `read(id)` answers the page's source, throws what the backend throws for a page it
 // cannot read, and records every read and how many were in flight at once.
 // `hold`, a promise, keeps every read open until it settles — for a test that must prove an order without a clock.
 function fakeGenpage({ failIds = new Set(), rawIds = new Set(), delayMs = 0, hold } = {}) {

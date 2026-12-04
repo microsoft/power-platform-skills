@@ -1,7 +1,7 @@
 'use strict';
 // lib/prepare-genpage.js — preparing a page without deploying it — and the compiler a caller hands in, threaded through every parse a page write makes:
 // the structure gate (host/page-structure.js, through host/typescript-views.js, which keeps its views apart per compiler), the preparation's own parse check, and
-// the SDK the page backend makes (lib/genpage-sdk.js). Run against the REAL vendored SDK bundle for the write, so a caller's compiler is proven to be the one
+// the SDK the page backend makes (host/genpage-sdk.js). Run against the REAL vendored SDK bundle for the write, so a caller's compiler is proven to be the one
 // the SDK compiles with, and the preparation's content hash to be the one the write answers.
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
@@ -134,7 +134,7 @@ test('prepare with a caller\'s compiler needs no file system: nothing it loads o
   const out = JSON.parse(run.stdout);
   const fileSystem = (request) => /^(node:)?fs(\/promises)?$/.test(request) || /typescript-compiler\.js$/.test(request);
   assert.deepStrictEqual(out.withInjected.filter(fileSystem), [], `asked for: ${out.withInjected.join(', ')}`);
-  assert.ok(out.withInjected.includes('../host/typescript-views.js'), 'the watch saw the preparation load its parser');
+  assert.ok(out.withInjected.includes('./typescript-views.js'), 'the watch saw the preparation load its parser');
   assert.strictEqual(out.ok, true);
   assert.strictEqual(out.same, true);
   // The control: with no compiler handed in, the vendored one is required where it is first needed — the watch would have seen it.

@@ -103,7 +103,7 @@ const managedBindingsStore = managedBindingsPort();
 // The makers of an attempt's publication barrier and command states' observer when its options hand none (engine/ports/writer.js
 // WRITER_DEFAULTS), handed to the body by both entries (engine/build/entry-pair.js entriesOver), which calls one where it made its own before.
 // Both modules are loaded already (above), in the order the build always loaded them. The genpage SDK maker and the
-// ambient theme run look lib/genpage-sdk.js makeGenpageSdk and lib/app-theme-reads.js ambientThemeRunFor up when they are called (each
+// ambient theme run look host/genpage-sdk.js makeGenpageSdk and lib/app-theme-reads.js ambientThemeRunFor up when they are called (each
 // module loaded then, as the pages and theme parts loaded them before), so a test that stubs one reaches it.
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createCommandStatePublicationObserver } = require('./command-state-run.js');

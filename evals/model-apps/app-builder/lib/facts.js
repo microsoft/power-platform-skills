@@ -37,7 +37,7 @@ const { hydrateSpec: hydrateWith } = pluginEngine('features/app/hydrate-spec.js'
 const { entityFromMetadata, parseDownloadedPages, assignPageKeys, nodeReadServices } = pluginLib2('download-model-app.js');
 // hydrateSpec takes the URL parser a read is handed and has no default: this grades it handed the one a command-line download is.
 const hydrateSpec = (read) => hydrateWith(read, nodeReadServices());
-const { unescapePacName } = pluginLib('genpage-sdk.js');
+const { unescapePacName } = pluginHost('genpage-sdk.js');
 const { classifyChanges } = pluginEngine('build/changed-only/classify.js');
 const { annotateContentHashes, pageSourceFileErrors } = pluginHost('content-hash.js');
 const { makeEnvelope, markEligible, parseEnvelope, serializeEnvelope, isFastPathEligible } = pluginLib('apply-snapshot.js');

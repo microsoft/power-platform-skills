@@ -7,7 +7,7 @@
 //        once the module is loaded, waits for <gateFile> to exist when one is given (so several of these can start together), then says
 //        `held` and waits to be killed — or says `refused <code>` and ends. A warning the function gives is said as `warn <text>`.
 //   node kill-target.js pages <envUrl>
-//        starts the page backend (lib/genpage-sdk.js) on requests that never answer, which makes its throwaway workspace and leaves the run
+//        starts the page backend (host/genpage-sdk.js) on requests that never answer, which makes its throwaway workspace and leaves the run
 //        waiting in the first of them. Says `workspace <folder>` once the folder exists, and waits to be killed.
 //   node kill-target.js pages-run <envUrl>
 //        runs the page backend to the end over the in-memory page service: lists the pages, disposes the backend and says `done <answer>`.

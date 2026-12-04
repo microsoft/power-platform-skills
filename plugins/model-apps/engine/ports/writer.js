@@ -65,7 +65,7 @@
 // (scripts/host/sdk-build.js nodeWriterDefaults: lib/publication-barrier.js createPublicationBarrier and host/command-state-run.js
 // createCommandStatePublicationObserver), and the attempt calls one exactly where it made its own before — so the object is the same
 // and is made at the same moment — and the writer requires neither module. Two more are handed the same way and called only where
-// they are used: the genpage SDK of a pages part handed none (`opts.genpage`: lib/genpage-sdk.js makeGenpageSdk, called by the pages
+// they are used: the genpage SDK of a pages part handed none (`opts.genpage`: host/genpage-sdk.js makeGenpageSdk, called by the pages
 // phase with the part's arguments) and the ambient route's theme run (lib/app-theme-reads.js ambientThemeRunFor, called by run-notes).
 
 const { takePorts, PORT_MISSING } = require('../support/required-ports.js');
@@ -152,7 +152,7 @@ function takeWriterInvocation(where, invocation) {
 
 // Each a function that makes a new one: publicationBarrier() → the attempt's publication barrier, commandStateObserver() → the command
 // states' publication observer of an attempt that applies command states, genpageSdk(...args) → the genpage SDK of a pages part, made
-// from the arguments lib/genpage-sdk.js makeGenpageSdk takes. themeRun(sdk) answers the ambient route's theme run of that SDK (on Node
+// from the arguments host/genpage-sdk.js makeGenpageSdk takes. themeRun(sdk) answers the ambient route's theme run of that SDK (on Node
 // lib/app-theme-reads.js ambientThemeRunFor: one run per SDK, so a whole-build retry with the same SDK keeps what the theme proved); the
 // engine route asks its lease's theme port instead, and never this.
 // A member is a function (null here) or a group of functions (the list of the methods the writer calls on it, as WRITER_PORTS names a

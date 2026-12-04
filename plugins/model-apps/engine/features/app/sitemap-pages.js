@@ -484,7 +484,7 @@ const UNREADABLE_RESCAN_WAITS_MS = Object.freeze([5000, 10000, 20000]);
 //     caller's halt asks for. A scan whose every unreadable app is malformed is answered as it came. A failed read, an empty or missing sitemap, or an ambiguous layer is waited for.
 // A first scan that failed as a whole, or with nothing unreadable, is answered as it came: no wait and no request beyond it.
 // `sleep(ms)` is the caller's to give: this module has no timer, so it runs where there is none. The build writer's shared-page scan hands it a
-// wait on the run's clock port (build/writer/pages-shared-scan.js), and the command line's page backend hands it Node's (lib/genpage-sdk.js). Without one the call is refused before any request, rather than finding out at the first wait.
+// wait on the run's clock port (build/writer/pages-shared-scan.js), and the command line's page backend hands it Node's (host/genpage-sdk.js). Without one the call is refused before any request, rather than finding out at the first wait.
 async function rescanWhileUnreadable(sdk, pageIds, opts, { waits = UNREADABLE_RESCAN_WAITS_MS, sleep } = {}) {
   if (typeof sleep !== 'function') throw new TypeError('rescanWhileUnreadable: options.sleep(ms) is required');
   let scan = await fetchAppsForPages(sdk, pageIds, opts);

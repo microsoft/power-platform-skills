@@ -1,7 +1,7 @@
 'use strict';
 // The Node binding of page-turn-intent: its logic is engine/features/pages/page-turn-intent.js, where the two readers of an
 // environment URL take the host's `url` port; this file hands them Node's (scripts/host/node/ports.js) so every caller keeps the API it
-// had (the page backend's Node binding, lib/genpage-sdk.js, hands its members to engine/features/app/genpage-backend.js). What the module does, and why, is said there.
+// had (the page backend's Node binding, host/genpage-sdk.js, hands its members to engine/features/app/genpage-backend.js). What the module does, and why, is said there.
 const { nodePorts } = require('../host/node/ports.js');
 const {
   createTurnIntent, TURN_RECORD_FORMAT, TURN_REQUEST_DOMAIN, TURN_INTENT_DOMAIN, MIGRATION_ADVICE, normalizeTurnId, hashTurnRequest, incompleteRecord,

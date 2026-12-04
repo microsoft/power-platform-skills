@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // One publication authority per build: the run's publication barrier (lib/publication-barrier.js) decides every send of the build,
-// the page backend's included. A page backend gates its HTTP client only when it is handed the barrier (lib/genpage-sdk.js,
+// the page backend's included. A page backend gates its HTTP client only when it is handed the barrier (host/genpage-sdk.js,
 // `publicationBarrier`), so these tests drive the real page backend over the fake environment, and the engine route's hand-over of the
 // lease's backend, and look at what reached the socket. The command line's own run over the page backend is the route oracle's (build/page-new).
 require('./helpers/own-temp-folder.js');

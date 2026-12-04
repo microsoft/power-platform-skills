@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=unit kind=pin
 // When the pages phase makes its own page backend (no `opts.genpage`: the command-line route), and when it disposes it, relative to the
-// pages lease and the first request. Pinned from the code that makes it with lib/genpage-sdk.js makeGenpageSdk, before the backend's maker
+// pages lease and the first request. Pinned from the code that makes it with host/genpage-sdk.js makeGenpageSdk, before the backend's maker
 // is handed to the phase through the composition instead: the backend holds a throwaway workspace with every page's source in it, so a
 // change in when it is made, which arguments make it, or who disposes it and when — before the lease is released, after the last request —
 // is a behaviour change to explain, not a test to update. Whoever changes where the maker comes from changes only `withMaker` below.
@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
 const { pagesPhase: phaseOfDefaults } = require('../../engine/build/writer/pages.js');
 
 // The pages phase over a stand-in for the backend's maker: the phase makes its backend with the composition's maker, handed in the call
-// inputs (`callInputs.defaults.genpageSdk`, engine/ports/writer.js WRITER_DEFAULTS), which on Node is lib/genpage-sdk.js makeGenpageSdk.
+// inputs (`callInputs.defaults.genpageSdk`, engine/ports/writer.js WRITER_DEFAULTS), which on Node is host/genpage-sdk.js makeGenpageSdk.
 function withMaker(maker) {
   const defaults = Object.freeze({ genpageSdk: maker });
   return (callInputs, attemptState) => phaseOfDefaults({ ...callInputs, defaults }, attemptState);

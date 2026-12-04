@@ -25,7 +25,7 @@ const OBSERVED = Object.freeze([
   'host/entity-provision.js',
   'host/build-journal.js',
   'lib/publication-barrier.js',
-  'lib/genpage-sdk.js',
+  'host/genpage-sdk.js',
   'host/verify-spec.js',
   'host/engine-build-deps.js',
   'host/changed-only-flow.js',

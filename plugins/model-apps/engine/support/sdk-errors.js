@@ -5,7 +5,7 @@
 //   sdkErrorsOf(loadCore)   `loadCore()` answers the SDK core: an object (or a function with properties) whose `SdkError` is the class
 //
 // `loadCore` is called at each `make` / `isSdkError`, not here, so a host can keep the bundle unparsed until the first error is made or
-// classified (lib/genpage-sdk.js isSdkError, lib/app-component-scope.js refusal load it then), and a test that replaces the class on
+// classified (host/genpage-sdk.js isSdkError, lib/app-component-scope.js refusal load it then), and a test that replaces the class on
 // the module object it loads is seen. A core without the class is the host's mistake, met at that call as a TypeError whose code is
 // PORT_MISSING (engine/support/required-ports.js), not as an `instanceof` against undefined. Every other way the host's class cannot
 // be had or used is the same refusal, so a caller that classifies a failure never meets a stray TypeError or the host's own raw

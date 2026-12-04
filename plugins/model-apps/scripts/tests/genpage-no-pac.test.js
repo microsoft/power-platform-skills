@@ -1,5 +1,5 @@
 'use strict';
-// Every generative-page operation goes through the bundled SDK, by way of lib/genpage-sdk.js: the plugin has no `pac model genpage` page
+// Every generative-page operation goes through the bundled SDK, by way of host/genpage-sdk.js: the plugin has no `pac model genpage` page
 // wrapper any more. These scans fail when one comes back — a script that composes a page command (as an argument list, or as text in code),
 // the retired wrapper module or a require of it, or a second place that builds the sub-area a page is in an app's navigation. They read CODE,
 // not comments (helpers/production-scripts.js), so a sentence that says what pac used to do stays free to say it.
@@ -53,7 +53,7 @@ test('scripts/genpage.js has the page verbs pac used to run, asks the page backe
   const { VERBS } = require('../genpage.js');
   assert.deepStrictEqual(Object.keys(VERBS), ['list', 'download', 'types', 'add-to-app', 'remove-from-app', 'delete', 'prepare-compiler-refresh']);
   const code = withoutComments(fs.readFileSync(script, 'utf8'));
-  assert.match(code, /require\('\.\/lib\/genpage-sdk\.js'\)/, 'it goes through the page backend');
+  assert.match(code, /require\('\.\/host\/genpage-sdk\.js'\)/, 'it goes through the page backend');
   assert.doesNotMatch(code, /child_process|\bspawn(?:Sync)?\b|\bexec(?:File)?(?:Sync)?\b|\bpac\b/, 'no process, and no pac, in its code');
   assert.deepStrictEqual(scriptsMatching(/child_process/).filter((rel) => /^(?:lib\/)?genpage(?:-sdk)?\.js$/.test(rel)), [], 'nor in the page backend it asks');
 });

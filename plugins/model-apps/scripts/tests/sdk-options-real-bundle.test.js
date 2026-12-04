@@ -190,7 +190,7 @@ test('SDK options: fetchArtifact, enrichDefaultViews, queryRecords and findTable
     return { read, value, sent: org.since(mark) };
   };
 
-  // host/sdk-build.js, lib/genpage-sdk.js: a fetch that takes the environment's copy over the workspace's (workspace-projection-real-bundle.test.js pins the effect).
+  // host/sdk-build.js, host/genpage-sdk.js: a fetch that takes the environment's copy over the workspace's (workspace-projection-real-bundle.test.js pins the effect).
   const fetched = await call((o) => sdk.fetchArtifact('app', FOREIGN.app, o), { overwrite: true });
   assert.ok(fetched.read.has('overwrite'), 'fetchArtifact reads `overwrite`');
 
@@ -220,7 +220,7 @@ test('SDK options: fetchArtifact, enrichDefaultViews, queryRecords and findTable
 // ignores it, passes every read check. Each option below is asserted by what it changes in the requests or the result, with and without
 // it where the difference is the point. The options whose effect another test already owns are named in SKILL_FACTORY_OPTIONS.
 
-// What lib/genpage-sdk.js passes it for: a page's file downloads overlap (four at a time). The page backend is made as the scripts make
+// What host/genpage-sdk.js passes it for: a page's file downloads overlap (four at a time). The page backend is made as the scripts make
 // it, and its four file downloads are held at a gate that opens when all four are in flight at once — or after a second, so an SDK that
 // sends them one by one is measured (as one in flight at a time) instead of hanging.
 test('SDK option effects: the page backend\'s readConcurrency overlaps a page\'s file downloads (four in flight at once)', async () => {
@@ -278,7 +278,7 @@ test('SDK option effects: enrichDefaultViews leaves an excluded view untouched, 
   assert.deepEqual(both.patched, [active, inactive].map((id) => id.toLowerCase()).sort(), 'without the option the pair is written');
 });
 
-// What lib/genpage-sdk.js and host/sdk-build.js pass it for: fetching takes the environment's copy over the workspace's. A copy edited in
+// What host/genpage-sdk.js and host/sdk-build.js pass it for: fetching takes the environment's copy over the workspace's. A copy edited in
 // the workspace is handed back as it is without the option, and replaced by the environment's with it.
 test('SDK option effects: fetchArtifact with overwrite replaces an edited workspace copy; without it the edit is handed back', async () => {
   const org = createLifecycleOrg();

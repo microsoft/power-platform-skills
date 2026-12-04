@@ -14,6 +14,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+
+// A library binding that moved, unchanged, to scripts/host/ is read there.
+const libOrHost = (file) => (fs.existsSync(path.join(__dirname, '..', 'lib', `${file}.js`)) ? `../lib/${file}.js` : `../host/${file}.js`);
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
@@ -116,7 +120,7 @@ test('each settlement the Node composition hands is the library binding\'s expor
   for (const [group, methods] of Object.entries(SUPPLIED)) {
     assert.deepEqual(Object.keys(methods), [...WRITER_DEFAULTS[group]], group);
     for (const [method, file] of Object.entries(methods)) {
-      const binding = require(`../lib/${file}.js`);
+      const binding = require(libOrHost(file));
       const real = binding[method];
       if (TAKEN_AT_LOAD.has(method)) {
         binding[method] = () => 'replaced';
@@ -159,7 +163,7 @@ test('every other forwarder of the Node composition passes every argument on, as
   const { nodeWriterDefaults, nodeWriterPorts } = require('../host/sdk-build.js');
   const of = { defaults: nodeWriterDefaults, ports: nodeWriterPorts() };
   for (const [where, at, file, name] of FORWARDERS) {
-    const binding = require(`../lib/${file}.js`);
+    const binding = require(libOrHost(file));
     const real = binding[name];
     const seen = [];
     binding[name] = function recorder(...args) { seen.push({ self: this, args }); return 'answered'; };

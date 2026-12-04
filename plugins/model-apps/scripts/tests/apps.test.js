@@ -154,9 +154,9 @@ async function run(argv, w = world(), hooks = {}, deps = {}) {
     return sdk;
   };
   const requires = {
-    // The page backend (lib/genpage-sdk.js), which the create asks for the tables each page reads and the default public view of each: a stand-in that answers from the world and records its reads
+    // The page backend (host/genpage-sdk.js), which the create asks for the tables each page reads and the default public view of each: a stand-in that answers from the world and records its reads
     // in order with the rest. `disposals` counts how often it was disposed, and `backends` how often one was made, with the options it was made with.
-    './lib/genpage-sdk.js': {
+    './host/genpage-sdk.js': {
       // A pure function of a stored name, not part of the backend: the real one.
       unescapePacName: require('../host/genpage-sdk.js').unescapePacName,
       makeGenpageSdk: (env, backendDeps) => {

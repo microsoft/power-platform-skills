@@ -40,7 +40,7 @@ const { GUID_RE, READ_ONLY_WRITE_REFUSED, readOnlyHttpClient, findingOf, publicE
 const { takePorts } = require('../support/required-ports.js');
 
 // The artifact types the SDK's push (and therefore its preview) covers. `genPage` is left out on purpose: a page's
-// local copy is made by the page backend (lib/genpage-sdk.js), not by pointer edits, so a prepared page edit here
+// local copy is made by the page backend (host/genpage-sdk.js), not by pointer edits, so a prepared page edit here
 // would not be the edit the build sends.
 const PREVIEW_TYPES = Object.freeze([
   'form', 'view', 'businessRule', 'app', 'command', 'chart', 'dashboard', 'bpf',

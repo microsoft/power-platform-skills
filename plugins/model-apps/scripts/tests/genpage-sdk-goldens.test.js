@@ -1,5 +1,5 @@
 'use strict'; // @test area=genpage layer=unit kind=golden
-// The pure helpers of lib/genpage-sdk.js that the build writer uses are given an engine home with their answers unchanged: the same
+// The pure helpers of host/genpage-sdk.js that the build writer uses are given an engine home with their answers unchanged: the same
 // words, the same tables, and the same verdict on a page's source hash (a create records the SHA-256 of what it sent and a later
 // build compares it, so a digest that moved would refuse a page this plugin wrote). The vectors (helpers/genpage-sdk-vectors.js)
 // were run on the code as it was before, and fixtures/genpage-sdk-goldens.json is what it answered. Here they run again over the

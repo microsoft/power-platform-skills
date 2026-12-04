@@ -7,7 +7,7 @@
 // saved and never live. These are the rules the skills rely on, each asserted on the requests the SDK sends to the stateful fake
 // environment (helpers/fake-lifecycle-org.js) through the plugin's own HTTP client:
 //
-//   - a generative page push — create or update — publishes NOTHING. The page backend (lib/genpage-sdk.js) publishes the page itself
+//   - a generative page push — create or update — publishes NOTHING. The page backend (host/genpage-sdk.js) publishes the page itself
 //     after it has checked what was written (`publish`, `publishArtifact('genPage', id, { verify: true })`), and the build publishes the
 //     app after the page is in its navigation; a push that published would put an unchecked draft live.
 //   - publishArtifact('genPage') sends exactly one PublishXml, naming the page, and the published copy is then what was pushed.

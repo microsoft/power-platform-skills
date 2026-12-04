@@ -3,7 +3,7 @@
 // the navigation it declares, and the RuntimeTypes the caller supplies — check it as the write would, and answer exact hashes of each with what the checks found.
 // Nothing is read from or written to a service or the disk, nothing is approved and nothing is deployed: the answer is the input to a later, separate write.
 //
-// WHY. The page backend (lib/genpage-sdk.js) checks and hashes a page inside its create and update, with the vendored compiler, after it has made a workspace on
+// WHY. The page backend (host/genpage-sdk.js) checks and hashes a page inside its create and update, with the vendored compiler, after it has made a workspace on
 // disk. A host that only wants to know "is this page ready, and which exact content is it" — the standalone page flow and the app builder alike, before they
 // ask anyone to approve a write — had to run a write to find out. This is that preparation, alone, and it is the same preparation: the content hash is the one
 // create and update answer for the same fields (engine/features/pages/content.js, contentFingerprint), so an approval recorded against it names the content a later write

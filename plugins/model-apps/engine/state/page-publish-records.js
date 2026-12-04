@@ -1,7 +1,7 @@
 'use strict';
 // Which pages a build has PUBLISHED — with what content, and in what state their files were — kept in the build's workspace so that a rebuild does not publish a page that is already live.
 //
-// A full rebuild sends every page, and a page that already holds what the spec asks for is not written (lib/genpage-sdk.js `update`). It used to be PUBLISHED all the same, because the
+// A full rebuild sends every page, and a page that already holds what the spec asks for is not written (host/genpage-sdk.js `update`). It used to be PUBLISHED all the same, because the
 // server holds nothing that says whether an earlier run's publish of a page finished: a page saved by a run whose publish failed, or was never seen to take effect, has to be published
 // by the next one. Each of those is one PublishXml of several seconds, so an unchanged app paid one per page on every rebuild. The question cannot be asked of the server cheaply — the
 // SDK can read a page's published copy, but only by reading the page's row and every one of its files, twice, to prove the read is one state — so the build keeps the answer itself.

@@ -398,7 +398,7 @@ test('the connection inventory\'s refusal brand tells an error it marked from a 
 // What a command loads at start, and in what order, is what it loaded before: every module a help, a dry run and an apply on each route
 // load (helpers/entry-load-order.js, each command in an OS process of its own) is loaded in the order the reference checkout loaded it
 // (fixtures/entry-load-order.json, recorded from that checkout by record-entry-load-order.js), counting every module both load. Two are
-// exempt, by name: the pages part and the first module it requires. The part loaded the page backend's module (lib/genpage-sdk.js)
+// exempt, by name: the pages part and the first module it requires. The part loaded the page backend's module (host/genpage-sdk.js)
 // itself while it was a library module; the engine's part loads no Node module, so the command loads that module just before the part
 // (host/build-writer/steps.js), and the part, with its first require, now comes after the backend's module rather than before it. Every
 // other module keeps its place: the publication barrier before the command states and the backend's module before both, the refusal
@@ -451,7 +451,7 @@ test('a help, a dry run and an apply load every module they loaded before, in th
   // it. They were loaded later, by other modules; the limit's binding, the backend and every other module keep their places.
   const LOADED_BY_THE_APP_LIMIT = new Set(['scripts/host/node/ports/hostBytes.js', 'scripts/host/node/url.js', 'engine/support/required-ports.js',
     'engine/support/utf8.js', 'engine/support/errors.js', 'engine/support/bytes.js']);
-  // Exempt too, by name, since the page backend's logic moved out of its module (lib/genpage-sdk.js, now its Node binding) into
+  // Exempt too, by name, since the page backend's logic moved out of its module (host/genpage-sdk.js, now its Node binding) into
   // engine/features/app/genpage-backend.js: the binding takes the library bindings it hands the backend first and then loads the backend, so the engine
   // modules the backend requires itself, which the module loaded at its top, now load after those bindings, and the Node ports the
   // page turn binding loads come before them. Every other module, the binding and the backend's place before the barrier keep theirs.

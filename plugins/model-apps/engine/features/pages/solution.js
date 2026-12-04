@@ -1,7 +1,7 @@
 'use strict';
 // A generative page in a solution: the one definition of how a page joins one, shared by every path that makes pages —
 // add-page-to-solution.js (an app and its pages, packaged), apps.js create (an app made around its pages), genpage-upload.js
-// --solution (through the page backend, lib/genpage-sdk.js) and the build's pages phase (host/sdk-build.js).
+// --solution (through the page backend, host/genpage-sdk.js) and the build's pages phase (host/sdk-build.js).
 //
 // A page is a `uxagentproject` row, and a solution holds it as a component of that table. It is a custom table, so its component
 // type is the table's ObjectTypeCode, which Dataverse allocates per environment: it is read, never written down as a constant.

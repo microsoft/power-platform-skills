@@ -283,7 +283,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         // dashboard write that creates a tile (each new tile is sent with its caption in every one of these languages).
         provisionedLanguages: deps.provisionedLanguages,
         warn: deps.warn,
-        genpage: deps.genpage, // injectable seam for tests (lib/genpage-sdk.js's shape); else made from env
+        genpage: deps.genpage, // injectable seam for tests (host/genpage-sdk.js's shape); else made from env
         transport: deps.transport, // the socket that page backend sends on (host/node-transport.js); absent, lib/dataverse-auth.js makeRequest
         typescript: deps.typescript, // the caller's TypeScript provider (engine/features/pages/typescript-provider.js); absent → the vendored compiler, loaded lazily
         workspaceDir: opts.workspaceDir, // lease/staging live under the real workspace dir

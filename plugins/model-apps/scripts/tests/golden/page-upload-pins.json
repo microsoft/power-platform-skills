@@ -14,14 +14,14 @@
   "host/genpage-base.js:readMarker | run | module | 1",
   "host/genpage-base.js:readPlainText | run | module | 1",
   "host/genpage-base.js:writeMarker | run | module | 2",
+  "host/genpage-sdk.js:makeGenpageSdk | import | bare | 2",
+  "host/genpage-sdk.js:readTurnRecord | import | bare | 2",
   "host/managed-standalone-fence.js:openStandaloneAppWriteFence | import | bare | 1",
   "host/node-transport.js:nodeTransport | import | bare | 1",
   "host/standalone-page-lease.js:withStandalonePagesLease | import | bare | 2",
   "lib/dataverse-auth.js:emitResult | import | bare | 2",
   "lib/dataverse-auth.js:parseArgs | import | bare | 1",
   "lib/dataverse-auth.js:validateFlags | import | bare | 2",
-  "lib/genpage-sdk.js:makeGenpageSdk | import | bare | 2",
-  "lib/genpage-sdk.js:readTurnRecord | import | bare | 2",
   "lib/output-redaction.js:makeWritesBlocking | run | module | 2",
   "lib/page-turn-store.js:appTurnStore | import | bare | 1",
   "lib/safe-fs.js:writeFileSafe | import | bare | 3",
@@ -380,7 +380,7 @@
     ],
     [
      "call",
-     "lib/genpage-sdk.js:makeGenpageSdk",
+     "host/genpage-sdk.js:makeGenpageSdk",
      "import",
      "bare",
      2
@@ -865,7 +865,7 @@
     ],
     [
      "call",
-     "lib/genpage-sdk.js:makeGenpageSdk",
+     "host/genpage-sdk.js:makeGenpageSdk",
      "import",
      "bare",
      2
@@ -1467,7 +1467,7 @@
     ],
     [
      "call",
-     "lib/genpage-sdk.js:makeGenpageSdk",
+     "host/genpage-sdk.js:makeGenpageSdk",
      "import",
      "bare",
      2
@@ -2711,7 +2711,7 @@
     ],
     [
      "call",
-     "lib/genpage-sdk.js:makeGenpageSdk",
+     "host/genpage-sdk.js:makeGenpageSdk",
      "import",
      "bare",
      2
@@ -3388,7 +3388,7 @@
     ],
     [
      "call",
-     "lib/genpage-sdk.js:makeGenpageSdk",
+     "host/genpage-sdk.js:makeGenpageSdk",
      "import",
      "bare",
      2
@@ -4144,7 +4144,7 @@
     ],
     [
      "call",
-     "lib/genpage-sdk.js:readTurnRecord",
+     "host/genpage-sdk.js:readTurnRecord",
      "import",
      "bare",
      2
@@ -4227,7 +4227,7 @@
     ],
     [
      "call",
-     "lib/genpage-sdk.js:makeGenpageSdk",
+     "host/genpage-sdk.js:makeGenpageSdk",
      "import",
      "bare",
      2
@@ -4350,7 +4350,7 @@
     ],
     [
      "call",
-     "lib/genpage-sdk.js:readTurnRecord",
+     "host/genpage-sdk.js:readTurnRecord",
      "import",
      "bare",
      2
@@ -5234,7 +5234,7 @@
     ],
     [
      "call",
-     "lib/genpage-sdk.js:makeGenpageSdk",
+     "host/genpage-sdk.js:makeGenpageSdk",
      "import",
      "bare",
      2
@@ -6248,7 +6248,7 @@
     ],
     [
      "call",
-     "lib/genpage-sdk.js:makeGenpageSdk",
+     "host/genpage-sdk.js:makeGenpageSdk",
      "import",
      "bare",
      2
@@ -6780,7 +6780,7 @@
     ],
     [
      "call",
-     "lib/genpage-sdk.js:makeGenpageSdk",
+     "host/genpage-sdk.js:makeGenpageSdk",
      "import",
      "bare",
      2
@@ -7738,7 +7738,7 @@
     ],
     [
      "call",
-     "lib/genpage-sdk.js:makeGenpageSdk",
+     "host/genpage-sdk.js:makeGenpageSdk",
      "import",
      "bare",
      2
@@ -8236,7 +8236,7 @@
     ],
     [
      "call",
-     "lib/genpage-sdk.js:makeGenpageSdk",
+     "host/genpage-sdk.js:makeGenpageSdk",
      "import",
      "bare",
      2
@@ -8434,7 +8434,7 @@
     ],
     [
      "call",
-     "lib/genpage-sdk.js:makeGenpageSdk",
+     "host/genpage-sdk.js:makeGenpageSdk",
      "import",
      "bare",
      2

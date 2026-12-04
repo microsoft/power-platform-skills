@@ -1,5 +1,5 @@
 'use strict';
-// Logic tests of lib/genpage-sdk.js — the plugin's one page backend — against an in-memory stand-in for the SDK
+// Logic tests of host/genpage-sdk.js — the plugin's one page backend — against an in-memory stand-in for the SDK
 // (helpers/fake-genpage-sdk.js) that answers exactly as scripted, so every answer the SDK can give is exercised: the pure helpers, CREATE
 // (the minted id, one push, the three ways an unknown outcome is settled) and UPDATE (only what differs, and the #722 guarantee that an update
 // which MAY have landed is never sent again blindly). The reads and the app placement are in genpage-sdk-app.test.js, and the same module
@@ -680,7 +680,7 @@ test('watchThrottles: a COMPLETE refusal inside an HTTP 200 — every part a 400
   assert.strictEqual((await watched.postRaw(URL, 'body', {})).status, 200);
 });
 
-// The transport the page backend gives the SDK is the app-component scope's limit over this watch (lib/genpage-sdk.js), and the SDK factory puts the table-list and app header guards over that
+// The transport the page backend gives the SDK is the app-component scope's limit over this watch (host/genpage-sdk.js), and the SDK factory puts the table-list and app header guards over that
 // (lib/maker-sdk.js). Every layer but the watch delegates to the client it is given — reads each member from it and runs a method ON it — so a client whose methods keep private state (`#fields`)
 // and a frozen client work through them. The watch must do the same: it listens to `postRaw` and to nothing else, and it neither runs another member with itself as the receiver ("Cannot read
 // private member") nor writes `postRaw` over the client's own ("Cannot assign to read only property"). Called detached from their receiver, as the SDK may hold them.

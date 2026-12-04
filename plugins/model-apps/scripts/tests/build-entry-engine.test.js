@@ -590,7 +590,7 @@ function worldOn(t, route, spec) {
       const out = await mainRun(t, spec, { folder, orgOf, argv });
       return { exit: out.settled.exitCode, payload: out.run.printed.payload, stderr: out.run.cli.stderrText() };
     }
-    // Today's page backend makes an HTTP client of its own (lib/genpage-sdk.js), whose token is the Azure CLI's: answered for this run only.
+    // Today's page backend makes an HTTP client of its own (host/genpage-sdk.js), whose token is the Azure CLI's: answered for this run only.
     const client = t.mock.method(httpClient, 'createAzHttpClient', (env, opts = {}) => makeClient(env, { ...opts, getToken: () => TOKEN, sleep: async () => {} }));
     try {
       const out = await todayRun(spec, { folder, orgOf, argv });
@@ -927,7 +927,7 @@ test('on the engine route a journal that cannot be opened ends the root once and
 });
 
 // ---- The page source is removed where the pages phase ends ----------------------------------------------------------------------------
-// The attempt's page backend is its lease's, and its throwaway workspace (lib/genpage-sdk.js: `genpage-<pid>-<random>` in the plugin's temp
+// The attempt's page backend is its lease's, and its throwaway workspace (host/genpage-sdk.js: `genpage-<pid>-<random>` in the plugin's temp
 // folder, holding every page's source) is removed by the pages phase as it ends, before it releases the app's pages lock, as today's route
 // removes the backend it makes itself: a failure in a later phase must find no page source left behind.
 const makerSdk = require('../lib/maker-sdk.js');
@@ -948,7 +948,7 @@ async function until(done, what) {
 }
 
 // One page apply from main() on the engine route whose page work is watched; `result` settles with the run:
-//   made       each page workspace this process made, in order (lib/genpage-sdk.js takes its storage from lib/maker-sdk.js);
+//   made       each page workspace this process made, in order (host/genpage-sdk.js takes its storage from lib/maker-sdk.js);
 //   storage    `storage(name, args, call)` answers each of their storage calls (`call()` makes the real one);
 //   seen       at each request the run sends: whether the pages lock is held, which page workspaces are on disk and hold the page, and stderr by then;
 //   face       ace(genpage): operations that stand in for the backend's own in the body's view of it;

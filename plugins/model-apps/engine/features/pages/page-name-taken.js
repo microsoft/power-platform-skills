@@ -40,7 +40,7 @@ function unfinishedCreateOf(base, codeFile, pageId) {
  * Whether a create may place a page titled `title` in app `appId`: `{ refusal }`, the payload of the refusal when it may not, or `{ languageCode }` when the title
  * is free — the base language the titles were read in, which the caller titles the new entry in, so the environment is asked for it once.
  * @param {object} args
- * @param {object} args.genpage - the page backend (lib/genpage-sdk.js); only `baseLanguage` and `enumeratePages` are called
+ * @param {object} args.genpage - the page backend (host/genpage-sdk.js); only `baseLanguage` and `enumeratePages` are called
  * @param {object} args.base - the base-marker store (host/genpage-base.js); only `readMarker` is called
  * @param {string} args.appId - the app the page is placed in
  * @param {string} args.title - the title the new entry would carry: the page's name

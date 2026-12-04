@@ -4,7 +4,7 @@
 // page — through the bundled SDK, with the Azure CLI token every other script reads with. Writing a page (create and update) is genpage-upload.js's; pulling
 // a whole app into an editable spec is download-model-app.js's; this is for one page, or the pages of one app, at a time.
 //
-// WHY. The SDK reads, writes and deletes a page itself, and lib/genpage-sdk.js is the plugin's one page backend over it. What the skills still ran
+// WHY. The SDK reads, writes and deletes a page itself, and host/genpage-sdk.js is the plugin's one page backend over it. What the skills still ran
 // through pac were the listing, the download, the type generator and the placement of a page in an app. Doing them here means no page operation needs the
 // Power Platform CLI — its sign-in, its time limits, an output to parse — and that the bytes of a page are the ones the environment stores.
 //
@@ -73,7 +73,7 @@
 // existence list, which is what the "look for the page before creating it again" step of an unknown create needs), so `--include-unpublished` changes nothing there and is accepted for the
 // commands that still carry it. With --app-id it is the app's navigation, in the layer above.
 //
-// download. Writes <output-directory>/<page id>/{page.tsx, config.json, prompt.txt}, the layout pac used and edit-flow.md reads, from the page as the SDK reads it (lib/genpage-sdk.js
+// download. Writes <output-directory>/<page id>/{page.tsx, config.json, prompt.txt}, the layout pac used and edit-flow.md reads, from the page as the SDK reads it (host/genpage-sdk.js
 // `pageFolderFiles`; prompt.txt is left out for a page with no prompt, which a rebuild reads as "no prompt supplied"). The BYTES differ from pac's: pac wrote every file with a UTF-8 byte order
 // mark and appended a final CRLF; the SDK keeps the stored text exactly (a BOM or a final CRLF in the page, if it has one, is the page's), and the base marker hashes a page with those
 // stripped (host/genpage-base.js), so a page downloaded here and one downloaded by pac hash alike. pac also wrote `page.js`, the compiled output, which nothing reads: the SDK compiles
@@ -92,10 +92,10 @@
 //   - the TableRegistrations and EnumRegistrations entries, the row types and the `const enum`s are those of pac's file for the columns both type;
 //   - it is LF with no byte order mark (pac wrote a BOM and CRLF) and starts with a blank line.
 // `--detail colors|descriptions` adds the SDK's comments (option colours and maximum lengths, then table and column descriptions); the default `none` is the text a compiled page is made from.
-// A table the environment does not have is `GENPAGE_TABLE_NOT_FOUND`, naming it in `table` — the SDK's 404 of that table's own metadata read, told from any other 404 by the request it names (lib/genpage-sdk.js
+// A table the environment does not have is `GENPAGE_TABLE_NOT_FOUND`, naming it in `table` — the SDK's 404 of that table's own metadata read, told from any other 404 by the request it names (host/genpage-sdk.js
 // `missingTableOf`) — and no file is made. The output name is checked before the environment is asked: a link at it, or a linked folder (a dangling one too), is refused.
 //
-// add-to-app. lib/genpage-sdk.js `placeInApp`: the page becomes a GenPage sub-area of the app's navigation (titled with the name the page was given, or --title as typed), and the default public view of each table the
+// add-to-app. host/genpage-sdk.js `placeInApp`: the page becomes a GenPage sub-area of the app's navigation (titled with the name the page was given, or --title as typed), and the default public view of each table the
 // page reads joins the app's components, so the maker's "/" picker lists the table (pac's upload pinned those views; the SDK's page write does not). The app is then published and the page proven to show in
 // the published navigation. A page the navigation already names is left alone — its entry is not touched — with two exceptions, which are the one app edit and the one publish this makes: a view of a table the page
 // reads that the app lacks is pinned, and a placement that was saved and never published is published (the rule genpage-upload.js follows for a page it created and could not finish: the page is shown, in the

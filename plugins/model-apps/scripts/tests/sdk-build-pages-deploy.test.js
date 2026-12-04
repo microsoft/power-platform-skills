@@ -16,7 +16,7 @@ const { runSdkBuild: runBuild, appUniqueName } = require('../host/sdk-build.js')
 const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { FakeSdk, connectionError, sdkError } = require('./helpers/fake-genpage-sdk.js');
 // The page backend double these tests hand the build is named `genpageCli` throughout — what it stood in for until pages went through the SDK
-// (lib/genpage-sdk.js) — and the build takes it as `genpage`.
+// (host/genpage-sdk.js) — and the build takes it as `genpage`.
 const runSdkBuild = (spec, opts) => runBuild(spec, { ...opts, ...(opts.genpageCli ? { genpage: opts.genpageCli } : {}) });
 const { writeBaseline, readBaseline } = require('../host/deployed-baseline.js');
 const { sha256 } = require('../../engine/support/hash.js');
@@ -1529,7 +1529,7 @@ test('deploy: the backend the pages phase makes for itself is disposed when the 
       return backend;
     },
   };
-  // The build makes its backend with the composition's maker, which looks lib/genpage-sdk.js makeGenpageSdk up each time it makes one
+  // The build makes its backend with the composition's maker, which looks host/genpage-sdk.js makeGenpageSdk up each time it makes one
   // (sdk-build.js nodeWriterDefaults.genpageSdk), so the stand-in is put on that module for this test.
   t.mock.method(require('../host/genpage-sdk.js'), 'makeGenpageSdk', genpageModule.makeGenpageSdk);
   const engine = { runSdkBuild: runBuild };
@@ -1560,7 +1560,7 @@ test('deploy: a workspace the build\'s own page backend could not remove is a wa
     ...require('../host/genpage-sdk.js'),
     makeGenpageSdk: () => ({ ...mockGenpageCli(), dispose: async () => ({ left: leftOver }) }),
   };
-  // The build makes its backend with the composition's maker, which looks lib/genpage-sdk.js makeGenpageSdk up each time it makes one
+  // The build makes its backend with the composition's maker, which looks host/genpage-sdk.js makeGenpageSdk up each time it makes one
   // (sdk-build.js nodeWriterDefaults.genpageSdk), so the stand-in is put on that module for this test.
   t.mock.method(require('../host/genpage-sdk.js'), 'makeGenpageSdk', genpageModule.makeGenpageSdk);
   const engine = { runSdkBuild: runBuild };
@@ -3934,7 +3934,7 @@ test('deploy: the pin carries the request to send before the app is written — 
     assert.strictEqual(genpageCli.hooks.length, 1);
     assert.strictEqual(typeof genpageCli.hooks[0], 'function');
     const before = calls.length;
-    // The backend tells the hook what the push it is about to make sends (lib/genpage-sdk.js placeInApp); without --publish none of it is looked at, and a backend that tells nothing is no reason to fail.
+    // The backend tells the hook what the push it is about to make sends (host/genpage-sdk.js placeInApp); without --publish none of it is looked at, and a backend that tells nothing is no reason to fail.
     await genpageCli.hooks[0]({ pushes: true, entityTables: ['contoso_item', 'contoso_other'], mainFormsByTable: undefined });
     await genpageCli.hooks[0]();
     assert.deepStrictEqual(calls.slice(before), [], 'without --publish the placement is not preceded by a read or a publish of anything');
@@ -4300,7 +4300,7 @@ test('deploy: a refused publish is run again when the service says to try later 
 
 // ── What a rebuild records in a page's history ───────────────────────────────────────────────────────────────────────────────────────────────
 // A page's conversation holds the prompt of each change made to it. The release before pages went through the SDK sent every page again on every run, so the history grew by one prompt per page per build — and
-// by one more for each automatic re-run after a transient failure later in the same run. A page is written now only when what the spec asks for differs from what the page holds (`update`, lib/genpage-sdk.js:
+// by one more for each automatic re-run after a transient failure later in the same run. A page is written now only when what the spec asks for differs from what the page holds (`update`, host/genpage-sdk.js:
 // the source, and the name, data sources, model and bindings the spec gives), so the history grows by one turn per CHANGE, and a page nothing changed is neither written nor given a turn. These tests count the
 // messages the page service holds and the writes it receives across rebuilds, through the real backend over the stateful fake of the page tables; the publish is covered by the tests above them.
 test('deploy: an unchanged rebuild records no prompt however often it runs — and a change records one turn, on the page that changed, whatever kind of change it is', async () => {

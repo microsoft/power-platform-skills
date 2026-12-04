@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // Run in a process of its own: `node probe-genpage-backend-hand-ins.js <plugin root>` prints, as JSON, what the page backend at
-// `<plugin root>/scripts/lib/genpage-sdk.js` did with what the Node host hands it — the plugin this file is in, or a checkout of the code
+// `<plugin root>/scripts/host/genpage-sdk.js` (scripts/lib/genpage-sdk.js before it moved there unchanged) did with what the Node host hands it — the plugin this file is in, or a checkout of the code
 // before the backend moved into the engine (the recorder of fixtures/genpage-backend-captures.json runs it on that, so the fixture is
 // the base's own answer). A fresh process, because what it probes is taken when the binding LOADS.
 //
@@ -28,7 +28,7 @@ const util = require('node:util');
 
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', '..'));
 const LIB = path.join(ROOT, 'scripts', 'lib');
-const BINDING = path.join(LIB, 'genpage-sdk.js');
+const BINDING = fs.existsSync(path.join(LIB, 'genpage-sdk.js')) ? path.join(LIB, 'genpage-sdk.js') : path.join(ROOT, 'scripts', 'host', 'genpage-sdk.js');
 const TABLE = require('../fixtures/genpage-backend-captures.json');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE: accountTable } = require('./fake-genpage-server.js');
 
@@ -75,7 +75,7 @@ for (const row of TABLE.rows) {
 
 // The modules an operation loads, each member an accessor that records a read made from the binding's file.
 // The base read them in its own file; the engine reads what the binding hands it (a module, or the binding's forwarding accessors).
-const READERS = [path.join('scripts', 'lib', 'genpage-sdk.js'), path.join('engine', 'features', 'app', 'genpage-backend.js')].map((file) => `${path.sep}${file}`);
+const READERS = [path.join('scripts', 'lib', 'genpage-sdk.js'), path.join('scripts', 'host', 'genpage-sdk.js'), path.join('engine', 'features', 'app', 'genpage-backend.js')].map((file) => `${path.sep}${file}`);
 const fromBinding = () => {
   const stack = new Error().stack.split('\n');
   // [0] "Error", [1] this function, [2] the accessor, [3] the frame that read the member.

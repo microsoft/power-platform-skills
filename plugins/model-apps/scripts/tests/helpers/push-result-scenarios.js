@@ -161,7 +161,7 @@ async function publishedThenMoved(bundle) {
   return { sdk, org };
 }
 
-// The plugin's page backend (lib/genpage-sdk.js) on `bundle`, over the stateful fake page server (helpers/fake-genpage-server.js).
+// The plugin's page backend (host/genpage-sdk.js) on `bundle`, over the stateful fake page server (helpers/fake-genpage-server.js).
 // `server` takes the faults: `afterCommit` runs once a change set has committed (throw from it and the answer is lost),
 // `strandBatch(n)` keeps the n-th change set from arriving (it fails as a timed-out connect), `failBatch(n)` answers it with a
 // status. `fault()` is the SDK's workspace store fault (push-result-bundles.js faultyStore), armed by a scenario after a commit to

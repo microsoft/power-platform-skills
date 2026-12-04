@@ -1,5 +1,5 @@
 'use strict';
-// The pure half of lib/genpage-sdk.js: the helpers the build writer and the page scripts read a page, a navigation and an SDK failure
+// The pure half of host/genpage-sdk.js: the helpers the build writer and the page scripts read a page, a navigation and an SDK failure
 // with, which need nothing of the host. makeGenpageSdk itself stays in the library (it opens an SDK on a throwaway workspace folder, waits
 // on the host's clock and reads the vendored files), and is handed to the writer by the lease that holds it (`opts.genpage`).
 //

@@ -272,7 +272,7 @@ test('on the engine route a page naming a connection reference is written once t
         assert.strictEqual(r.fixture.log.roots.length, 1, 'the run went through the production root');
         return decided({ exit: r.settled.exitCode, stderr: r.run.cli.stderrText(), wire: r.route.wire }, r.run.printed.payload);
       }
-      // Today's page backend makes an HTTP client of its own (lib/genpage-sdk.js), whose token is the Azure CLI's: answered for this run only.
+      // Today's page backend makes an HTTP client of its own (host/genpage-sdk.js), whose token is the Azure CLI's: answered for this run only.
       const client = t.mock.method(sdkHttp, 'createAzHttpClient', (env, opts = {}) => makeClient(env, { ...opts, getToken: () => TOKEN, sleep: async () => {} }));
       try { const r = await ROUTES.today(t, app, { folder, orgOf, argv, answer: platform, inventory: true }); return decided(r, r.payload); } finally { client.mock.restore(); }
     };

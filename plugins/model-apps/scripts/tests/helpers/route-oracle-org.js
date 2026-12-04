@@ -549,7 +549,7 @@ function priorStubs() {
   return {
     './host/changed-only-flow.js': { ...require(path.join(__dirname, '..', '..', 'host', 'changed-only-flow.js')), resolveLiveIdentity: async () => null },
     './host/entity-provision.js': { ...require(path.join(__dirname, '..', '..', 'host', 'entity-provision.js')), resolveAuthoringLanguage: async () => 1033 },
-    './lib/genpage-sdk.js': { ...require(lib('genpage-sdk.js')), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
+    './host/genpage-sdk.js': { ...require(path.join(__dirname, '..', '..', 'host', 'genpage-sdk.js')), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
     './lib/telemetry/skill-completed.js': { ...require(lib(path.join('telemetry', 'skill-completed.js'))), emitSkillCompleted: async () => {} },
   };
 }
@@ -586,7 +586,7 @@ const REACH_WITNESS = Object.freeze({
 });
 
 // The page scenarios' witnesses: REACH_WITNESS's, and the page backend's own producers — the create, update and read of what
-// lib/genpage-sdk.js makeGenpageSdk returns and its environment-wide page list, each entered synchronously by its caller (the build's
+// host/genpage-sdk.js makeGenpageSdk returns and its environment-wide page list, each entered synchronously by its caller (the build's
 // createPage, its pages phase, the inline verify's existence read), so the scope names both — and the SDK's page publishes and reads, which the backend makes through the same
 // factory. Apart from REACH_WITNESS, so the recordings that opt into that one record exactly as before.
 const PAGE_WITNESS = Object.freeze({

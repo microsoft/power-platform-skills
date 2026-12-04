@@ -614,7 +614,7 @@ test('REAL BUNDLE: the default view a page edit pins is added when the SDK would
 
 test('REAL BUNDLE: the same state reaches the SDK\'s guarded pin — through a transport no page edit limits, the bundle sends guard, action and echo in one change set', async () => {
   await inBuiltApp(async ({ org, harness, appId }) => {
-    // A lent SDK keeps its lender's transport, so the edit through it is not limited (lib/genpage-sdk.js `deps.sdk`).
+    // A lent SDK keeps its lender's transport, so the edit through it is not limited (host/genpage-sdk.js `deps.sdk`).
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(tmp()), instanceUrl: org.origin, httpClient: harness.client });
     await sdk.initWorkspace();
     const genpage = makeGenpageSdk(org.origin, { sdk });

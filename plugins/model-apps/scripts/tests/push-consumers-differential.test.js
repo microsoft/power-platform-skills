@@ -5,7 +5,7 @@
 // scripted service answer and local fault on the vendored bundle. This file runs the code that READS those answers over the same scenarios
 // (helpers/push-result-scenarios.js): the build's halt for a failed push (host/push-outcome.js), the create port's reading of a
 // push (lib/creates-port.js), the declared reconcile's checked push (engine/contract/declared-reconcile.js pushChecked), the page
-// backend (lib/genpage-sdk.js), and the publish the build and the teardown owe for a deferred default-view enrichment.
+// backend (host/genpage-sdk.js), and the publish the build and the teardown owe for a deferred default-view enrichment.
 //
 // Each consumer reads the facts: a write that may stand unknown to the workspace is never sent again and is reconciled by reading
 // that artifact back; an adopted or unchanged row is never a create; what a partial push committed is said. Until 2.30.0 the same
@@ -226,7 +226,7 @@ S.both('creates-port: deliberate change — a batch item saved and not recorded 
   assert.deepEqual(portReads(rows[1], S.B, NATIVE), { thrown: 'PUSH_SAVED_NOT_RECORDED', evidence: 'saved-not-recorded' });
 });
 
-// --- the page backend (lib/genpage-sdk.js create and update) ------------------------------------------------------------------
+// --- the page backend (host/genpage-sdk.js create and update) ------------------------------------------------------------------
 // The backend settles a page write whose answer it could not use by READING the page, and sends it once more when the read finds
 // it absent or as it was. On the newer SDK, a write the adapter marks never to be sent again is not read for, not sent again and not
 // published: the backend stops with the instruction to reconcile that page.

@@ -32,7 +32,7 @@ function isStackOverflow(error) {
 // The bundled SDK refuses the same page itself: every stage of its compile — TypeScript's parse, emit and checker, and its own walks over the tree — sits behind one
 // boundary that turns a stack overflow into an SdkError with this code, before any write. The guard below fires first wherever the overflow is in one of the compiler's
 // entry points (measured: deep elements, and chains of operators, calls, brackets and parentheses all overflow in the parse), so the SDK's code reaches a caller only
-// from a stage the guard does not wrap. It is the same refusal, so the page backend reports it as this module's (lib/genpage-sdk.js): one code and one instruction for the
+// from a stage the guard does not wrap. It is the same refusal, so the page backend reports it as this module's (host/genpage-sdk.js): one code and one instruction for the
 // maker, whichever layer fired.
 const SDK_COMPILE_DEPTH_EXCEEDED = 'GENPAGE_COMPILE_DEPTH_EXCEEDED';
 

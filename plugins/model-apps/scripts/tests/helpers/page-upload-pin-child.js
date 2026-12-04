@@ -111,7 +111,7 @@ function instrument(rel, names, { record = () => [], callThrough = true } = {}) 
   }
 }
 instrument('lib/dataverse-auth.js', ['parseArgs', 'validateFlags', 'emitResult'], { record: (n, a) => (n === 'emitResult' ? [a[0], sanitize(a[1])] : []) });
-instrument('lib/genpage-sdk.js', ['makeGenpageSdk', 'readTurnRecord']);
+instrument('host/genpage-sdk.js', ['makeGenpageSdk', 'readTurnRecord']);
 instrument('host/node-transport.js', ['nodeTransport']);
 instrument('lib/page-turn-store.js', ['appTurnStore']);
 instrument('host/standalone-page-lease.js', ['withStandalonePagesLease']);

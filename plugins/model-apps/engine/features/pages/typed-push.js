@@ -1,7 +1,7 @@
 'use strict';
 // What a page write's answer says when the SDK answers typed outcomes — read from the push facts the push-result adapter
 // (engine/compat/push-result.js) carries, through engine/support/push-facts.js. The vendored bundle answers no typed outcome,
-// so for it every function here answers "nothing to add" and the page backend (lib/genpage-sdk.js pushOnce) sorts the answer
+// so for it every function here answers "nothing to add" and the page backend (host/genpage-sdk.js pushOnce) sorts the answer
 // exactly as it always did.
 //
 // Two marks:

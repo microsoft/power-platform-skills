@@ -5,7 +5,7 @@
 //   { id: 'sub_0_0_1', title: 'Overview', type: 'GenPage', genPageId: '<page id>', vectorIcon?: '…', icon?: '…' }
 //
 // The build writes it for every page of an App Spec (host/sdk-build.js `appDef`), and placing ONE page into an app that already
-// exists (lib/genpage-sdk.js `placeInApp`, and apps.js when it creates an app around a first page) writes it too. Both go through
+// exists (host/genpage-sdk.js `placeInApp`, and apps.js when it creates an app around a first page) writes it too. Both go through
 // this, so a page is a sub-area of exactly one shape wherever it was placed: the SDK's adapter serializes `genPageId` as the
 // `GenPageId` attribute of a `<SubArea>` and adds the designer defaults (the page icon, `Client`, `AvailableOffline`,
 // `PassParams`) itself, so nothing besides the target is spelled out here.

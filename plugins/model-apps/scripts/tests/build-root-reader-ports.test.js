@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=behaviour
-// The build root's two reader ports, driven over a real root, the real page backend (lib/genpage-sdk.js `makeGenpageSdk` over the
+// The build root's two reader ports, driven over a real root, the real page backend (host/genpage-sdk.js `makeGenpageSdk` over the
 // real bundle) and the real SDK, on a loopback Dataverse that answers as the fake page service does; the physical port is the
 // loopback server's record of what reached it, and the run's own evidence names each attempt it sent.
 //   page backend     LEASE-lived: made over the lease's own session, it keeps working after its acquisition task settled, its

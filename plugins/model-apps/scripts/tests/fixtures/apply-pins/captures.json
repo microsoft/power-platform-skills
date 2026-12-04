@@ -327,7 +327,7 @@
     2
    ],
    [
-    "lib/genpage-sdk.js#makeGenpageSdk",
+    "host/genpage-sdk.js#makeGenpageSdk",
     "guard",
     "module",
     1
@@ -1402,7 +1402,7 @@
     2
    ],
    [
-    "lib/genpage-sdk.js#makeGenpageSdk",
+    "host/genpage-sdk.js#makeGenpageSdk",
     "guard",
     "module",
     1
@@ -2490,7 +2490,7 @@
     2
    ],
    [
-    "lib/genpage-sdk.js#makeGenpageSdk",
+    "host/genpage-sdk.js#makeGenpageSdk",
     "guard",
     "module",
     1
@@ -2610,7 +2610,7 @@
     1
    ],
    [
-    "lib/genpage-sdk.js#makeGenpageSdk",
+    "host/genpage-sdk.js#makeGenpageSdk",
     "guard",
     "module",
     1
@@ -3151,7 +3151,7 @@
     2
    ],
    [
-    "lib/genpage-sdk.js#makeGenpageSdk",
+    "host/genpage-sdk.js#makeGenpageSdk",
     "guard",
     "module",
     1
@@ -3602,7 +3602,7 @@
     2
    ],
    [
-    "lib/genpage-sdk.js#makeGenpageSdk",
+    "host/genpage-sdk.js#makeGenpageSdk",
     "guard",
     "module",
     1
@@ -4209,7 +4209,7 @@
     2
    ],
    [
-    "lib/genpage-sdk.js#makeGenpageSdk",
+    "host/genpage-sdk.js#makeGenpageSdk",
     "guard",
     "module",
     1
@@ -4503,7 +4503,7 @@
     1
    ],
    [
-    "lib/genpage-sdk.js#makeGenpageSdk",
+    "host/genpage-sdk.js#makeGenpageSdk",
     "guard",
     "module",
     1

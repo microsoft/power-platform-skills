@@ -166,7 +166,7 @@ function readDeploymentBindings(settings, spec = {}) {
 // and ANY failure in a composite write (environment variable definition + value, duplicate rule save +
 // publish, Custom API root + children), because an earlier request of the same push may already have
 // committed. The SDK's own *_NOT_ATOMIC and *_UNSETTLED codes say exactly that.
-// Same rule as lib/genpage-sdk.js writeOutcome, plus the send record.
+// Same rule as host/genpage-sdk.js writeOutcome, plus the send record.
 const PRE_WRITE_CODES = new Set([
   'VALIDATION_ERROR', 'INVALID_ARGUMENT', 'INVALID_JSON_POINTER', 'ARTIFACT_NOT_FOUND', 'ARTIFACT_ALREADY_EXISTS',
   'ARTIFACT_LANGUAGE_MISMATCH', 'ARTIFACT_PROJECTION_STALE', 'CUSTOM_API_LABELS_UNSUPPORTED',

@@ -41,7 +41,7 @@ async function withBackend(server, fn) {
   }
 }
 
-// What a download makes of a page the backend read: the folder it writes (lib/genpage-sdk.js pageFolderFiles), read back as the spec's page entry.
+// What a download makes of a page the backend read: the folder it writes (host/genpage-sdk.js pageFolderFiles), read back as the spec's page entry.
 function downloaded(page, unkept = []) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'page-bindings-real-'));
   tempDirs.push(root);

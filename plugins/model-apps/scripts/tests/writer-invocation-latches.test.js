@@ -238,8 +238,8 @@ test('an attempt\'s default barrier is made by the maker its composition hands, 
 
 // The genpage SDK of a pages part handed none (opts.genpage) is made by the composition too: a maker in the defaults, handed
 // to the body with the others and called by the pages phase where it made its own before (pages-backend-lifetime.test.js). On the local route it is
-// lib/genpage-sdk.js makeGenpageSdk, looked up when called, with the part's arguments and its answer as they are.
-test('the composition hands a genpage SDK maker that forwards to lib/genpage-sdk.js makeGenpageSdk at each call', (t) => {
+// host/genpage-sdk.js makeGenpageSdk, looked up when called, with the part's arguments and its answer as they are.
+test('the composition hands a genpage SDK maker that forwards to host/genpage-sdk.js makeGenpageSdk at each call', (t) => {
   assert.ok(Object.hasOwn(WRITER_DEFAULTS, 'genpageSdk'));
   const genpage = require('../host/genpage-sdk.js');
   const made = Object.freeze({ made: true });

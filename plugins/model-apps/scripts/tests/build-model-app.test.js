@@ -1322,7 +1322,7 @@ test('retry loop: a lock-refused publish whose next run is not proven to write o
 });
 
 // A generative page saved and not published (the halt `pages-publish-failed`) is not one of the publishes the lock's wait is for: its next run reads the page by id and
-// compares the source, but not the compiled runtime the service publishes (lib/genpage-sdk.js, planEdits), so a page whose compiled row an import replaced during a
+// compares the source, but not the compiled runtime the service publishes (host/genpage-sdk.js, planEdits), so a page whose compiled row an import replaced during a
 // longer wait would be published as it is. It keeps the 2.27.0 waits exactly — even with a lock code and a Retry-After on the answer.
 test('retry loop: a generative page whose publish the customization lock refused keeps the ordinary 3, 6, 12 s and the same four runs, as in 2.27.0', async () => {
   const all = await throttleDriver({ failures: () => pageRefused({ code: '0x80071151' }) });

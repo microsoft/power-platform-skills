@@ -184,7 +184,7 @@ function beginUpload(flags, ports) {
       return refuse({ error: `--${required} is required\n${USAGE}` });
     }
   }
-  // A caller-held page turn id (lib/genpage-sdk.js, "A turn id the CALLER holds"): one id per complete intended upload, kept before the first send and given again, with
+  // A caller-held page turn id (host/genpage-sdk.js, "A turn id the CALLER holds"): one id per complete intended upload, kept before the first send and given again, with
   // the same files and flags, when that upload is retried; its record lives in the app folder's turn store (lib/page-turn-store.js), and it says what this run is
   // (classifyRun). Without --turn-id nothing here runs.
   // `--app-dir` alone is the folder of the app's pages lease (see the header), and it needs no turn; a turn id needs it, because the turn's record lives there.

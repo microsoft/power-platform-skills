@@ -1,7 +1,7 @@
 'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The bare-V8 proof of the page backend (engine/features/app/genpage-backend.js). The backend and the engine modules it requires are
 // loaded into a vm context with no Node global (engine/tests/helpers/bare-vm.js: no Buffer, timers, TextDecoder, crypto or require of
-// a built-in), and made over the very host the Node binding (lib/genpage-sdk.js) hands its own backend — taken by wrapping the engine's
+// a built-in), and made over the very host the Node binding (host/genpage-sdk.js) hands its own backend — taken by wrapping the engine's
 // factory while a fresh copy of the binding loads. A page is then created and updated through it, for page sources of every byte shape
 // the body golden pins (genpage-backend-body-golden.test.js, helpers/genpage-body-cases.js), against the fake page server and the REAL vendored SDK, and every request
 // (method, path, headers, the kind, length and SHA-256 of its body, in order) and every answer must be the one the Node binding gives and

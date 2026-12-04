@@ -16,7 +16,7 @@ const { RETRY } = require('../host/retry-policy.js');
 //
 // The page backend a test hands the build (`genpageCli`) is written as a double of the CLI wrapper the pages phase used before pages
 // went through the SDK: `{ enumerateEnv, upload(o) }`, `upload` answering a create (no `pageId`) or an update (the page it is sent
-// to) with `{ pageId }`. The build takes a backend of lib/genpage-sdk.js's shape (`genpage`: enumerateEnv, create, update), so the
+// to) with `{ pageId }`. The build takes a backend of host/genpage-sdk.js's shape (`genpage`: enumerateEnv, create, update), so the
 // double is adapted here: each write reaches `upload` as `{ name, pageId?, model, dataSources, prompt, agentMessage, source }` and is
 // answered as a page that was written and published.
 function pageBackend(double) {
@@ -3430,7 +3430,7 @@ test('app-shell: a page subarea resolves to a GenPage subarea with the built gen
   assert.strictEqual(sub.genPageId, 'gp-1');
 });
 
-// A page placed on its own (lib/genpage-sdk.js placeInApp, and apps.js around a first page) is a sub-area of the same shape the build writes for a page of an App Spec: both come from
+// A page placed on its own (host/genpage-sdk.js placeInApp, and apps.js around a first page) is a sub-area of the same shape the build writes for a page of an App Spec: both come from
 // genPageSubArea (engine/features/app/genpage-subarea.js), so a navigation holds one shape of GenPage entry whoever put the page there.
 test('app-shell: the GenPage subarea the build writes is the one genPageSubArea builds — a page placed on its own has the same shape', () => {
   const { genPageSubArea, genPageSubAreaId } = require('../../engine/features/app/genpage-subarea.js');

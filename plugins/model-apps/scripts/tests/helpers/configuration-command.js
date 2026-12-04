@@ -88,7 +88,7 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
       },
       './lib/maker-sdk.js': makerSdk,
 
-      './lib/genpage-sdk.js': { ...require('../../host/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
+      './host/genpage-sdk.js': { ...require('../../host/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
       './lib/telemetry/skill-completed.js': { ...require('../../lib/telemetry/skill-completed.js'), emitSkillCompleted: async () => {} },
       ...engine.host().modules,
     },
