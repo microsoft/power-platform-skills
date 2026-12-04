@@ -10,7 +10,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 49 | ~8,200 |
-| Library | `scripts/lib/**` | 165 | ~14,100 |
+| Library | `scripts/lib/**` | 135 | ~13,300 |
 | Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 687 | ~170,000 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
@@ -22,18 +22,18 @@ orchestration still lives in entry scripts rather than in the library.
 
 | Responsibility | Modules | Lines |
 |---|---:|---:|
-| App Spec contract: validate, lint, shape, input checks | 3 | ~70 |
-| Intent compile and pure layout rules | 3 | ~60 |
-| Build orchestration and data model | 9 | ~660 |
-| Declared and managed reconcile, stable creates | 37 | ~1,500 |
-| Verify, download, teardown and read-only operations | 5 | ~130 |
-| Transport: HTTP, retry, throttling, auth, compiler | 12 | ~1,500 |
-| Local state: workspace records, leases, file safety | 24 | ~4,700 |
-| Generative page backend and page analysis | 7 | ~430 |
+| App Spec contract: validate, lint, shape, input checks | 0 | ~0 |
+| Intent compile and pure layout rules | 1 | ~20 |
+| Build orchestration and data model | 6 | ~540 |
+| Declared and managed reconcile, stable creates | 36 | ~1,500 |
+| Verify, download, teardown and read-only operations | 3 | ~90 |
+| Transport: HTTP, retry, throttling, auth, compiler | 7 | ~1,400 |
+| Local state: workspace records, leases, file safety | 18 | ~4,500 |
+| Generative page backend and page analysis | 3 | ~350 |
 | Previews and document rendering | 0 | ~0 |
 | CLI, process and host plumbing | 7 | ~1,400 |
 | Telemetry (scripts/lib/telemetry/, a copy of the repository's shared library plus routing) | 19 | ~2,300 |
-| Not yet classified | 39 | ~1,300 |
+| Not yet classified | 35 | ~1,300 |
 
 Buckets are assigned by module name in the generator; a module that matches none is listed as not yet
 classified.
@@ -91,12 +91,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/lib/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 58 of 1002
+- Modules whose require closure reaches the SDK: 58 of 1000
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 778 of 1002.
+- Modules whose require closure reaches no hard I/O built-in: 776 of 1000.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 
@@ -105,9 +105,9 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 | Location | What it holds | Owner |
 |---|---|---|
 | `<app folder>/.maker-workspace/` | the SDK workspace of one app (its `manifest.json` proves it is one) | `scripts/lib/workspace-paths.js` |
-| `.maker-workspace/last-applied.json` | the spec last applied or downloaded, stamped with its environment and app | `scripts/lib/deployed-baseline.js` (MISSING: the module no longer mentions it) |
+| `.maker-workspace/last-applied.json` | the spec last applied or downloaded, stamped with its environment and app | `scripts/host/deployed-baseline.js` (MISSING: the module no longer mentions it) |
 | `.maker-workspace/apply-snapshot.json` | the identity-bound snapshot a `--changed-only` apply is gated on, written under `apply-snapshot.lock` | `scripts/lib/apply-snapshot-store.js` |
-| `<dir>/build-status.json` | a best-effort snapshot of the running build, overwritten each step | `scripts/lib/build-journal.js` (MISSING: the module no longer mentions it) |
+| `<dir>/build-status.json` | a best-effort snapshot of the running build, overwritten each step | `scripts/host/build-journal.js` (MISSING: the module no longer mentions it) |
 | `<workspace>/default-view-holds.json` | per environment, the default views that may hold a write the workspace did not record (newer SDK bundle only); their table is neither enriched nor published, and a teardown stops, until the maker fetches each view with overwrite, reviews it, and removes its entry by hand | `scripts/lib/default-view-holds.js` (MISSING: the module no longer mentions it) |
 | lease files in the workspace folder | keep two builds of one app from writing at the same time | `scripts/lib/app-operation-lease.js` |
 | `~/.power-platform-skills/` | per-user telemetry choice, region cache and local diagnostic mirror | `scripts/lib/telemetry/region/region-cache.js` |
