@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=pin
 // The Node engine host serves app.build (host/engine-node-host.js createNodeEngine with its default ports, host/build-apply-node.js):
 // the build command run whole with its apply sent through the engine instead (helpers/engine-app-build-preload.js) gives what the
 // command gives on its own — every request with its body and in order, every file in order, the printed text and the exit — for:
