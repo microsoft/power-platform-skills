@@ -98,7 +98,7 @@
     },
     "scripts/configuration-recovery.js": {
       "mode": "W",
-      "site": "method: 'POST', entitySet: KT[m.kind].entitySet",
+      "site": "createConfigurationRecoveryRun(host)",
       "reachesWriteRoot": false
     },
     "scripts/connector.js": {
