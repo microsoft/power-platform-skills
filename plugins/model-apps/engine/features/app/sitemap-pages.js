@@ -16,6 +16,7 @@ const { appComponentRows, currentAppLayer, collectionRows, currentLayerRows } = 
 const { subAreaTargetKey } = require('./sitemap-merge.js');
 const { readXmlElements, XML_PREDEFINED } = require('../../codec/strict-xml.js');
 const { withCause } = require('../../support/with-cause.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // Match a <SubArea …> START TAG carrying a GenPageId, capturing the id and (optionally) the Title.
 // Attributes are order-independent, so scan each start tag and pull GenPageId + Title separately.
@@ -238,7 +239,7 @@ async function fetchSitemap(sdk, appUnique, { currentLayer, includeSitemapId } =
     if (currentLayer !== undefined) {
       const id = String(smId).replace(/[{}]/g, '');
       if (!GUID_36.test(id)) throw new Error(`current sitemap component '${smId}' has no valid GUID`);
-      const response = await sdk.dataverse.get(
+      const response = await requestClientOf(sdk).get(
         `/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid eq ${id}`);
       if (!response || response.status < 200 || response.status >= 300) throw new Error(`current sitemap read returned HTTP ${response && response.status}`);
       const rows = response.body && response.body.value;
@@ -505,10 +506,10 @@ async function rescanWhileUnreadable(sdk, pageIds, opts, { waits = UNREADABLE_RE
 // FAIL-CLOSED: a list that cannot be read, or a row with no id, is { ok:false } — what the rows leave out cannot be known; a draft app whose layer cannot be told is named in `unreadable`.
 //   -> { ok:true, apps:[{ name, layerKey, appId }], unreadable:[name] } | { ok:false, reason, cause? }
 async function draftOnlyApps(sdk, published, self) {
-  if (!sdk || !sdk.dataverse || typeof sdk.dataverse.get !== 'function') return { ok: false, reason: 'no Dataverse client to read it' };
+  if (!sdk || !requestClientOf(sdk) || typeof requestClientOf(sdk).get !== 'function') return { ok: false, reason: 'no Dataverse client to read it' };
   let rows;
   try {
-    rows = await collectionRows(sdk.dataverse, '/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,uniquename,componentstate', 'apps that have never been published');
+    rows = await collectionRows(requestClientOf(sdk), '/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,uniquename,componentstate', 'apps that have never been published');
   } catch (e) {
     return withCause({ ok: false, reason: String((e && e.message) || e) }, e);
   }
@@ -543,10 +544,10 @@ async function draftOnlyApps(sdk, published, self) {
 // The read pages with @odata.nextLink like every other collection read in app-components.js (collectionRows): a repeated link, a failed page or a
 // body that is no result set is a failure, never a shorter list.
 async function savedSitemaps(sdk) {
-  if (!sdk || !sdk.dataverse || typeof sdk.dataverse.get !== 'function') return { ok: false, reason: 'no Dataverse client to read it' };
+  if (!sdk || !requestClientOf(sdk) || typeof requestClientOf(sdk).get !== 'function') return { ok: false, reason: 'no Dataverse client to read it' };
   let rows;
   try {
-    rows = await collectionRows(sdk.dataverse, '/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapxml,componentstate,sitemapnameunique', 'saved sitemaps');
+    rows = await collectionRows(requestClientOf(sdk), '/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapxml,componentstate,sitemapnameunique', 'saved sitemaps');
   } catch (e) {
     return withCause({ ok: false, reason: String((e && e.message) || e) }, e);
   }
@@ -651,7 +652,7 @@ async function navigationProof(sdk, appUnique, published, candidateIds = []) {
 // app id; RetrieveUnpublishedMultiple gives its current layer (currentAppLayer); fetchSitemap reads that
 // layer's sitemap, exactly as download does, and the ids are those of its navigation entries (navigationOf).
 async function currentNavigation(sdk, appUnique) {
-  if (!sdk || !sdk.dataverse || typeof sdk.dataverse.get !== 'function') return { ok: false, reason: 'no Dataverse client to read it' };
+  if (!sdk || !requestClientOf(sdk) || typeof requestClientOf(sdk).get !== 'function') return { ok: false, reason: 'no Dataverse client to read it' };
   let appId;
   try {
     const rows = await sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUnique)}'`, top: 1 });
@@ -660,7 +661,7 @@ async function currentNavigation(sdk, appUnique) {
     return { ok: false, reason: `appmodule-query-failed: ${(e && e.message) || e}` };
   }
   if (!appId) return { ok: false, reason: 'app-not-found' };
-  const layer = await currentAppLayer(sdk.dataverse, String(appId).replace(/[{}]/g, ''));
+  const layer = await currentAppLayer(requestClientOf(sdk), String(appId).replace(/[{}]/g, ''));
   const r = navigationOf(await fetchSitemap(sdk, appUnique, { currentLayer: layer }));
   return r.ok ? { ok: true, ids: r.ids } : { ok: false, reason: `${r.reason}${r.detail ? `: ${r.detail}` : ''}` };
 }
@@ -676,7 +677,7 @@ async function currentNavigation(sdk, appUnique) {
 //   3. An app whose layer has no sitemap component can still hold a sitemap that only its NAME links to it (sitemapLinkedByName).
 // A lookup that fails, a layer that is not one, and a sitemap that cannot be read are each { ok:false }: nothing here is read as "the app has no pages" that was not read.
 async function neverPublishedNavigation(sdk, appUnique) {
-  if (!sdk || !sdk.dataverse || typeof sdk.dataverse.get !== 'function') return { ok: false, reason: 'no Dataverse client to read it' };
+  if (!sdk || !requestClientOf(sdk) || typeof requestClientOf(sdk).get !== 'function') return { ok: false, reason: 'no Dataverse client to read it' };
   if (typeof sdk.resolveArtifact !== 'function') return { ok: false, reason: 'appmodule-query-failed', detail: 'the SDK has no lookup of an app in its saved layer' };
   let apps;
   try {
@@ -687,7 +688,7 @@ async function neverPublishedNavigation(sdk, appUnique) {
   const app = apps && apps[0];
   if (!app) return { absent: true };
   // From here the app is known to be in the saved layer and not in the published one, so a navigation that cannot be read is that of an app that was never published.
-  const layer = await currentAppLayer(sdk.dataverse, String(app.id).replace(/[{}]/g, ''));
+  const layer = await currentAppLayer(requestClientOf(sdk), String(app.id).replace(/[{}]/g, ''));
   let r = await fetchSitemap(sdk, appUnique, { currentLayer: layer });
   if (r.ok) r = navigationOf(r);
   else if (r.reason === 'sitemap-component-not-found') r = await sitemapWithoutComponent(sdk, appUnique, layer);

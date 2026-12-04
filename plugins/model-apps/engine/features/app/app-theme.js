@@ -35,14 +35,14 @@
 // in as the theme reads port of a run (createAppThemeRun): `guarded(sdk)` says the SDK's reads are under the policy, and
 // `open(sdk, { appId }, work)` runs `work(scope, sdk)` with an open theme read scope and the SDK to send through — the command
 // line route (lib/app-theme-reads.js ambientThemeReads, the build's and verify's) and the explicit one (the download's,
-// engine/gates/theme-read-session.js) each hand a view of it that carries the scope. Pure and free of
-// Node: what one run has learned (an unknown set, the setting component type, a proven membership, the proven row key) lives
-// on that run, never in this module, so two builds or downloads in one process share nothing.
+// engine/gates/theme-read-session.js) each hand a view of it that carries the scope. Pure and free of Node: what a run learned (an
+// unknown set, the setting type, a proven membership or row key) lives on that run, so two builds or downloads share nothing.
 
 const { READ_INCOMPLETE, THEME_SETTING } = require('../../gates/theme-read.js');
 const { isReadIncomplete, assertThemeIdentityConstraint, readThemeSettingIdentity, IDENTITY_UNPROVEN } = require('./app-theme-identity.js');
 const { RETRY } = require('../../support/retry.js');
 const { COLOR, HEADER_FIELDS, THEME_FIELDS, KEY, isObject, validateAppTheme } = require('../../contract/app-theme.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Web resource types a header logo can be: PNG 5, JPG 6, GIF 7, ICO 10, SVG 11.
 // https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/webresource#webresourcetype-choicesoptions
@@ -158,7 +158,7 @@ const solutionNameOf = (solution) => (typeof solution === 'string' ? solution : 
 //   { "value": [ { "solutioncomponenttype": 10051, "primaryentityname": "appsetting" } ] }
 async function appSettingType(run, sdk) {
   if (run && run.settingType !== undefined) return run.settingType;
-  const rows = await rowsOf(sdk.dataverse, `/solutioncomponentdefinitions${query([['$select', 'solutioncomponenttype,primaryentityname'], ['$filter', "primaryentityname eq 'appsetting'"]])}`, 'setting component type');
+  const rows = await rowsOf(requestClientOf(sdk), `/solutioncomponentdefinitions${query([['$select', 'solutioncomponenttype,primaryentityname'], ['$filter', "primaryentityname eq 'appsetting'"]])}`, 'setting component type');
   if (rows.length !== 1) throw themeError(READ_INCOMPLETE, 'app.theme: the setting component type did not read back as one type; nothing is concluded.');
   if (run) run.settingType = rows[0].solutioncomponenttype;
   return rows[0].solutioncomponenttype;
@@ -198,7 +198,7 @@ async function proveStoredTheme(client, appId, versionName) {
  */
 async function ensureAppThemeMembership(ctx, appId, versionName, { add = false, stored } = {}) {
   const sdk = ctx.sdk;
-  const client = sdk.dataverse;
+  const client = requestClientOf(sdk);
   const solution = solutionNameOf(ctx.solution);
   if (!solution) throw themeError('APP_THEME_PREREQUISITE_UNRESOLVED', 'app.theme: no solution to prove the theme\'s membership in.');
   const { version, settingId } = stored || await proveStoredTheme(client, appId, versionName);
@@ -242,12 +242,12 @@ async function planAppTheme(spec, ctx = {}) {
     let current;
     let definitionId;
     try {
-      await assertThemeIdentityConstraint(sdk.dataverse, themeError, run);
+      await assertThemeIdentityConstraint(requestClientOf(sdk), themeError, run);
       current = await sdk.getAppTheme(appId);
       definitionId = scope.definitions.get(THEME_SETTING);
       if (scope.incomplete || !isGuid(definitionId) || !current || !current.row) return unknownPlan(READ_INCOMPLETE);
       if (declared !== null) {
-        const logo = await logoProblem(sdk.dataverse, declared);
+        const logo = await logoProblem(requestClientOf(sdk), declared);
         if (logo) return refusedPlan(logo);
       }
     } catch (error) {
@@ -386,7 +386,7 @@ async function applyAppTheme(plan, ctx = {}) {
       // null or changed theme in this run must not remove or replace a row nobody can name.
       let stored;
       try {
-        stored = await proveStoredTheme(sdk.dataverse, appId, written.webResource.name);
+        stored = await proveStoredTheme(requestClientOf(sdk), appId, written.webResource.name);
       } catch (error) {
         if (isCreateStop(error)) throw stopped(error);
         result.unknown.push({ key: KEY, code: scope.incomplete ? READ_INCOMPLETE : codeOf(error), afterWrite: true });
@@ -429,7 +429,7 @@ async function verifyAppTheme(spec, ctx = {}) {
     let logo = null;
     try {
       info = await sdk.getAppTheme(appId);
-      if (declared !== null) logo = await logoProblem(sdk.dataverse, declared);
+      if (declared !== null) logo = await logoProblem(requestClientOf(sdk), declared);
     } catch (error) {
       return unknown(scope.incomplete ? READ_INCOMPLETE : codeOf(error));
     }
@@ -514,7 +514,7 @@ async function downloadAppTheme(ctx = {}) {
     // warning, so it is looked up here, strictly, and named for the download to export as an external binary.
     let found;
     try {
-      found = await webResourceByName(sdk.dataverse, name);
+      found = await webResourceByName(requestClientOf(sdk), name);
     } catch (error) {
       const was = scope.incomplete;
       return scope.seal().then(() => refusal(was, codeOf(error)));
