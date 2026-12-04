@@ -37,6 +37,7 @@ const { hasMoreOf } = require('../../support/query-completeness.js');
 // The persona's role spec the build creates, and the role business-unit scoping verify and teardown use.
 const { personaRoleSpecFor } = require('./persona-role-spec.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../security/role-lookup.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // The one job a persona read from a role carries: the role says what it may do, not which job each privilege serves.
 const JOB_NAME = 'Privileges read from the environment';
@@ -81,8 +82,8 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName }) {
     return rows;
   });
   const privilegeTables = () => memo('tables', async () => {
-    if (!sdk.dataverse || typeof sdk.dataverse.get !== 'function') throw new Error('the SDK has no metadata reader');
-    const res = await sdk.dataverse.get(TABLES_PATH);
+    if (!requestClientOf(sdk) || typeof requestClientOf(sdk).get !== 'function') throw new Error('the SDK has no metadata reader');
+    const res = await requestClientOf(sdk).get(TABLES_PATH);
     if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
     const body = res.body || {};
     if (!Array.isArray(body.value)) throw new Error('the answer carries no list of tables');

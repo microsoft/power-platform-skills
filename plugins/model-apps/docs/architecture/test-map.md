@@ -11,15 +11,15 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-670 stamped files; 488 older files carry no stamp yet.
+673 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 3 | 0 | 35 |
-| build | 128 | 41 | 8 | 22 | 23 | 222 |
+| build | 128 | 41 | 8 | 24 | 23 | 224 |
 | cli | 11 | 16 | 6 | 6 | 0 | 39 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
-| engine-core | 66 | 10 | 4 | 1 | 7 | 88 |
+| engine-core | 66 | 10 | 4 | 1 | 8 | 89 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 20 | 3 | 1 | 5 | 9 | 38 |
 | genpage | 19 | 3 | 0 | 5 | 0 | 27 |
@@ -273,6 +273,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/plan-entry-pins.test.js`
     - `scripts/tests/plan-identity-refusal.test.js`
     - `scripts/tests/plan-node-captures.test.js`
+    - `scripts/tests/request-seam-continuations.test.js`
+    - `scripts/tests/request-seam-refused-names.test.js`
 - recorded
   - behaviour
     - `scripts/tests/route-oracle-reach-frames.test.js`
@@ -845,6 +847,8 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
   - `scripts/tests/url-service-parity.test.js`
 - root
   - `scripts/tests/managed-checked-set.test.js`
+- recorded
+  - `engine/tests/dataverse-request-wire.test.js`
 
 ### features
 

@@ -9,6 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { API, configSpec, configHarness, withContext, configPass, savedUnpublishedRule, shapeOf } = require('./helpers/protected-config-harness.js');
+const { writesOnce } = require('../../engine/transport/answer-evidence.js');
 
 // A port that runs each set through the context's own run, handing the send a child whose only members are dataverse.post and
 // dataverse.patch (over a client of its own on the same org); any other read of the child fails the set. `sets`: each set's
@@ -31,17 +32,31 @@ function portOver() {
   }, ['post', 'patch']);
   const child = only({ dataverse }, ['dataverse']);
   return { sets, sent, make: (ctx, h) => {
-    own.post = h.sdk.dataverse.post.bind(h.sdk.dataverse);
-    own.patch = h.sdk.dataverse.patch.bind(h.sdk.dataverse);
+    own.post = inChild(h.sdk.dataverse.post.bind(h.sdk.dataverse));
+    own.patch = inChild(h.sdk.dataverse.patch.bind(h.sdk.dataverse));
     return { set: (args, send) => { sets.push([args.label, Object.keys(args).sort().join(',')]); return ctx.run(args, () => send(child)); } };
   } };
 }
-// The writes made on the SDK connection the configuration step holds (the hookup's own `dataverse`).
+// The writes made on the SDK connection the configuration step holds (the hookup's own `dataverse`): the SDK's request client,
+// watched on the transport the SDK sends through (`h.httpClient`). Two other senders share that transport and are told apart:
+//   - the port's child, whose client is the SDK's own raw client: by a flag it holds while it hands its request over. A request
+//     reaches the transport in the caller's own turn, so the flag is set exactly while the child's own write is dispatched;
+//   - the SDK session's own pushes (an artifact create): the session marks every write it sends as sent once
+//     (engine/transport/answer-evidence.js writesOnce), which the request client never does.
+let childSending = 0;
+const inChild = (send) => (...args) => { childSending += 1; try { return send(...args); } finally { childSending -= 1; } };
 function watchConnection(h) {
   const writes = [];
+  const transport = h.httpClient;
   for (const m of ['post', 'patch', 'delete']) {
-    const real = h.sdk.dataverse[m].bind(h.sdk.dataverse);
-    h.sdk.dataverse[m] = (p, ...rest) => { writes.push(`${m.toUpperCase()} ${String(p).split('?')[0]}`); return real(p, ...rest); };
+    const real = transport[m];
+    // The transport is handed the absolute URL (`<origin>/api/data/v9.0/duplicaterules(...)/...?$select=...`); the path after the
+    // API root is what the client was asked for. Its options are the last argument: after the body, or after the URL for a DELETE.
+    transport[m] = function watched(url, ...rest) {
+      const options = m === 'delete' ? rest[0] : rest[1];
+      if (childSending === 0 && !writesOnce(options)) writes.push(`${m.toUpperCase()} ${String(url).split('?')[0].replace(/^https?:\/\/[^/]+\/api\/data\/v[0-9.]+/, '')}`);
+      return real.call(this, url, ...rest);
+    };
   }
   return writes;
 }

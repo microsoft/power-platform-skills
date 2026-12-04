@@ -19,6 +19,7 @@ const { unescapePacName } = require('../pages/page-folder.js');
 const { odataLit } = require('../../contract/odata.js');
 const { genPageSubArea } = require('./genpage-subarea.js');
 const { GUID, lower, readSavedApps, readPublishedIds, describeApp, deletedBetweenReads } = require('./app-list.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // The limits of the appmodule columns (https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodule).
 const NAME_MAX = 100;
@@ -64,7 +65,7 @@ function uniqueNameOf(name, hex) {
 
 // A plain read of the platform's own collections through the SDK's Dataverse client, for what the SDK has no method for (each caller says why).
 // A failed read is reported with the code the SDK reports its own reads under, CONNECTION_ERROR, whichever way it fails.
-const readRows = (sdk, firstPath, what) => collectionRows(sdk.dataverse, firstPath, what, { code: 'CONNECTION_ERROR' });
+const readRows = (sdk, firstPath, what) => collectionRows(requestClientOf(sdk), firstPath, what, { code: 'CONNECTION_ERROR' });
 
 /** The refusals that need no environment: a Refusal, or null when the input is acceptable. */
 function inputRefusal(args) {
@@ -103,7 +104,7 @@ function inputRefusal(args) {
 // and only the authored one (componentstate 1) is current.
 async function readPages(sdk, ids) {
   const wanted = ids.map((id) => id.toLowerCase());
-  const rowsById = await savedPageRows(sdk.dataverse, wanted, { code: 'CONNECTION_ERROR' });
+  const rowsById = await savedPageRows(requestClientOf(sdk), wanted, { code: 'CONNECTION_ERROR' });
   const missing = wanted.filter((id) => !rowsById.has(id));
   if (missing.length) {
     throw new Refusal('PAGE_NOT_FOUND',
@@ -202,8 +203,8 @@ async function readLeftovers(sdk, { uniqueName, sitemapId, appId, stage }) {
   let sitemapIds;
   let readBackError;
   try {
-    saved = await readSavedApps(sdk.dataverse, { uniqueName });
-    published = await readPublishedIds(sdk.dataverse, { uniqueName });
+    saved = await readSavedApps(requestClientOf(sdk), { uniqueName });
+    published = await readPublishedIds(requestClientOf(sdk), { uniqueName });
     const sitemaps = await sitemapsNamed(sdk, uniqueName);
     if (sitemaps.some((row) => !GUID.test(lower(row && row.sitemapid)))) throw new Error('the platform answered a site map with no id, so what is left cannot be told');
     sitemapIds = sitemaps.map((row) => lower(row.sitemapid));
@@ -334,7 +335,7 @@ function appCreateRun(ports) {
       const solution = await readTargetSolution(readSdk, args.solution);
       // The pages join the solution with the app (writeApp), as components of the page table's own type, which the environment allocates: read here, with the
       // checks, so an environment that cannot say it refuses the create before anything is written. A system solution takes no add, so it needs no type.
-      const pageComponentType = isRestrictedSolution(solution.uniqueName) ? null : await readPageComponentType(readSdk.dataverse);
+      const pageComponentType = isRestrictedSolution(solution.uniqueName) ? null : await readPageComponentType(requestClientOf(readSdk));
       const pages = await readPages(readSdk, args.pageIds);
       const uniqueName = args.uniqueName !== undefined ? args.uniqueName : uniqueNameOf(args.name, environment.randomHex());
       await assertUniqueNameFree(readSdk, uniqueName);

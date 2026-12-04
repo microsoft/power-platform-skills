@@ -15,7 +15,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { withPageType } = require('./helpers/page-component-type.js');
+const { PAGE_TYPE_PATH, withPageType } = require('./helpers/page-component-type.js');
 const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
 const { membershipSpec, FORM_A, FORM_B, META } = require('./helpers/app-membership-sdk.js');
@@ -214,7 +214,9 @@ async function placementBuild(t, { exact = false, drift = false, held = false } 
   server.sdk.queryRecords = async (type, options = {}) => (type === 'webresource' && /_pagemanifest/.test(options.filter || '') ? [] : query(type, options));
   server.sdk.createWebResource = async () => ({ id: '88888888-0000-4000-8000-000000000022' });
   server.sdk.updateWebResource = async () => ({});
-  server.sdk.dataverse.get = withPageType(server.sdk.dataverse.get.bind(server.sdk.dataverse));
+  // The page table's component type, answered on the fake's transport: the build reads it through the SDK's request call, which sends there.
+  const transportGet = server.httpClient.get, typed = withPageType(transportGet);
+  server.httpClient.get = async (url, ...rest) => (decodeURIComponent(url).endsWith(PAGE_TYPE_PATH) ? typed(PAGE_TYPE_PATH) : transportGet(url, ...rest));
   const ownerPublishes = [];
   if (held) {
     const publishArtifact = server.sdk.publishArtifact.bind(server.sdk);

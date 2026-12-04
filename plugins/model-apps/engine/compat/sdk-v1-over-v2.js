@@ -15,6 +15,7 @@
 // the caller, so this file can be loaded in any host the SDK itself runs in.
 const { createPushResultAdapter, markGuardedDeletes, sendsWritesOnce } = require('./push-result.js');
 const { transferRequestScope } = require('../context/request-scope.js'); // each copy of a request's options keeps its scope: a private stamp a spread drops
+const { REQUEST_PORT, createRequestPort, sameOriginCheck, missingVerb, rawApiUrl, HTTP_VERBS } = require('./request-port.js'); // the raw client's URL, origin check and words, shared with its request port
 
 // Where each v1 method the plugin calls lives in v2, as the SDK's migration map places it (every one keeps its name).
 const PLACEMENT = {
@@ -140,7 +141,6 @@ function settledPush(settle, adapter, live, args) {
 //     `deadlockResend: false` for the same reason — one layer, the host's, owns the re-send of a deadlock victim);
 //   - an absolute GET (an @odata.nextLink) must be same-origin, because the transport attaches the bearer token to every request;
 //   - a transport rejection becomes the SDK's ConnectionError (status 0), an SdkError passes through unchanged.
-const API_PATH = 'api/data/v9.0';
 const METADATA_COLLECTIONS = new Set(['entitydefinitions', 'relationshipdefinitions', 'globaloptionsetdefinitions']);
 
 // Whether a Web API path's first resource segment is a metadata collection: `/EntityDefinitions(…)` or, from an absolute URL,
@@ -220,7 +220,6 @@ function gateRefusal(v2, err) {
 // failure, so a host that reads through a client with `get` alone (a throwaway reader, a test double) is made as it was on v1. The
 // connectivity family's service clients (Power Apps, Power Platform API, connector runtime) are worded the same way, with only the
 // verbs they have: v2 asks nothing more of them, and v1 quoted their transport's text as it did the Dataverse client's.
-const HTTP_VERBS = ['get', 'post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw'];
 const REQUIRED_HTTP_VERBS = new Set(['get', 'post', 'patch', 'delete']);
 function v1WordedClient(v2, httpClient, { fillRequired = true } = {}) {
   if (!httpClient || typeof httpClient !== 'object') return httpClient;
@@ -249,7 +248,7 @@ function v1WordedClient(v2, httpClient, { fillRequired = true } = {}) {
 }
 
 function createDataverseShim(v2, { instanceUrl, httpClient, solutionUniqueName, readConcurrency, parseUrl, callEntryOf }) {
-  const apiUrl = (relativePath) => `${instanceUrl.replace(/\/+$/, '')}/${API_PATH}${relativePath.startsWith('/') ? relativePath : `/${relativePath}`}`;
+  const apiUrl = rawApiUrl(instanceUrl);
   const withSolutionHeader = (options) => (solutionUniqueName
     ? transferRequestScope(options, { ...options, headers: { ...(options && options.headers), 'MSCRM.SolutionUniqueName': solutionUniqueName } })
     : options);
@@ -261,20 +260,8 @@ function createDataverseShim(v2, { instanceUrl, httpClient, solutionUniqueName, 
       throw gateRefusal(v2, err) || transportFailure(v2, url, err);
     }
   };
-  const assertSameOrigin = (absoluteUrl) => {
-    let target;
-    let base;
-    try {
-      target = parseUrl(absoluteUrl);
-      base = parseUrl(instanceUrl);
-    } catch {
-      throw new v2.InvalidArgumentError(`Refusing to follow a malformed absolute URL: '${absoluteUrl}'`);
-    }
-    if (target.protocol !== base.protocol || target.host !== base.host) {
-      throw new v2.InvalidArgumentError(`Refusing to follow a cross-origin link ('${target.origin}' is not the configured instance '${base.origin}'); server-driven pagination must stay on-instance.`);
-    }
-  };
-  const missing = (method, why) => new v2.InvalidArgumentError(`The injected HttpClient does not implement ${method}(), required ${why}`);
+  const assertSameOrigin = sameOriginCheck(v2, parseUrl, instanceUrl);
+  const missing = missingVerb(v2);
   const shim = {
     // v1's DataverseClient kept both as public fields; the plugin reads them to rebuild a dry-run SDK on the same connection.
     instanceUrl,
@@ -527,11 +514,13 @@ function createCompatMakerSdkFactory(v2, { parseUrl } = {}) {
     });
     const facade = (sessionLike, over, client, clients) => {
       const families = { session: sessionLike, ...familiesOver(over, clients) };
+      const dataverse = createDataverseShim(v2, { instanceUrl, httpClient: client, solutionUniqueName, readConcurrency: settings.readConcurrency, parseUrl, callEntryOf });
       const sdk = {
         ...settings,
-        dataverse: createDataverseShim(v2, { instanceUrl, httpClient: client, solutionUniqueName, readConcurrency: settings.readConcurrency, parseUrl, callEntryOf }),
+        dataverse,
         withTransport: (wrap) => transportView(sessionLike, over, client, clients, wrap),
       };
+      Object.defineProperty(sdk, REQUEST_PORT, { value: createRequestPort(v2, { instanceUrl, httpClient: client, solutionUniqueName, readConcurrency: settings.readConcurrency, callEntryOf, kept: dataverse, worded: (transport) => v1WordedClient(v2, transport) }) });
       for (const [family, members] of Object.entries(PLACEMENT)) {
         const api = families[family];
         for (const member of members) {

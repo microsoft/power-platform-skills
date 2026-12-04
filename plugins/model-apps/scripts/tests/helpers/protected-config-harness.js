@@ -40,7 +40,7 @@ async function configHarness({ managed, intercept } = {}) {
   attachConfigurationCreateBridge(sdk, { httpClient, apiUrl: (p) => sdk.dataverse.apiUrl(p), workspaceDir: storeDir });
   const store = openManagedBindings({ workspaceDir: storeDir, environment: org.origin, appUniqueName: 'contoso_configured', solutionUniqueName: SOL });
   gate.bind(store);
-  return withContext({ org, sdk, store, gate }, managed);
+  return withContext({ org, sdk, store, gate, httpClient }, managed);
 }
 // A fresh managed create context over the same store (a later process), with the port `managed(ctx, h)` makes, if any.
 function withContext(h, managed) {

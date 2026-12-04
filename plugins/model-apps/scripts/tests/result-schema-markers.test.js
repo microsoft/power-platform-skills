@@ -85,7 +85,8 @@ const services = { url: createNodeUrl(), facts: { pluginVersion: pluginVersion()
 // An SDK whose every read rejects with a marked message: what a failed environment read looks like to the dry run.
 const failingSdk = () => new Proxy({}, {
   get(target, key) {
-    if (key === 'then') return undefined;
+    // A double without the SDK's request port: the engine sends its requests through its `dataverse`, as a facade's raw client.
+    if (key === 'then' || key === Symbol.for('power-platform-skills.model-apps.dataverse-request-port')) return undefined;
     if (key === 'dataverse') return failingSdk();
     return async () => { throw new Error(`${mark('read')} the read failed`); };
   },

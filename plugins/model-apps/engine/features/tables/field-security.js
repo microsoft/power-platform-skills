@@ -29,6 +29,7 @@ const { pushFailed } = require('../../managed/push-outcome.js');
 // teardown preview name the same profiles in the same words.
 const { fieldSecurityTeardownNotes } = require('../../contract/field-security-notes.js');
 const { SYSTEM_ADMIN_PROFILE_ID, SYSTEM_ADMIN_PROFILE_NAME, isAuthorized, emptyFeatureResult } = require('./schema-feature-contract.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 const lower = (v) => String(v == null ? '' : v).toLowerCase();
 const KIND = 'fieldSecurityProfile';
@@ -54,7 +55,7 @@ function columnSecurityPath(table) {
 }
 
 async function readColumnSecurity(provision, table) {
-  const raw = provision && provision.dataverse;
+  const raw = provision && requestClientOf(provision);
   if (!raw || typeof raw.get !== 'function') return { complete: false, reason: 'no metadata reader is available' };
   let res;
   try { res = await raw.get(columnSecurityPath(lower(table))); } catch (e) { return { complete: false, reason: `the read failed${e && e.statusCode ? ` (HTTP ${e.statusCode})` : ''}` }; }
@@ -195,7 +196,7 @@ const isGuid = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f
 // (getAbsolute); a repeated or unusable link, a failed page, a malformed row or a column named twice leaves the read incomplete,
 // and an incomplete read is reported, never compared.
 async function readProfile(reader, profileId) {
-  const raw = reader && reader.dataverse;
+  const raw = reader && requestClientOf(reader);
   if (!raw || typeof raw.get !== 'function') return { complete: false, reason: 'no reader is available' };
   if (!isGuid(profileId)) return { complete: false, reason: 'the profile id is not a GUID' };
   const id = lower(profileId);
@@ -372,7 +373,7 @@ function associationPath(profileId, which, principalId) {
 
 // Whether the principal already holds the profile: true / false, or null when the read does not say. One read per assignment.
 async function holdsProfile(provision, profileId, which, principalId) {
-  const raw = provision && provision.dataverse;
+  const raw = provision && requestClientOf(provision);
   if (!raw || typeof raw.get !== 'function') return null;
   try {
     const res = await raw.get(associationPath(profileId, which, principalId));

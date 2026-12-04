@@ -17,6 +17,7 @@ const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = requ
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { isDeclaredDashboardOn, storeIncarnations } = require('./common.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 // Dashboard tile control class ids (DashboardAdapter TILE_CLASS_ID). chart and list share the grid
 // control id; ChartGridMode (Chart vs Grid) disambiguates them.
 const TILE_CLASS_ID = {
@@ -115,7 +116,7 @@ async function dashboardsPhase(callInputs, attemptState) {
     const creations = stores.dashboardCreations.openDashboardCreations({ workspaceDir: opts.workspaceDir, environment: opts.env, appUniqueName: spec.app ? appUniqueName(spec) : '', solutionUniqueName: sol && sol.uniqueName, warn: opts.warn });
     // The create, publication and solution add of the plain dashboards this build creates, licensed only by the record entry its create pin writes
     // and reads back before the create leaves, under the build lease (lib/dashboard-plain-publication.js, lib/dashboard-create-journal.js).
-    const plainPub = openPlainDashboardPublication({ workspaceDir: leases.workspaceOf(opts), environment: opts.env, appUniqueName: spec.app ? appUniqueName(spec) : '', solutionUniqueName: sol && sol.uniqueName, barrier: owed.barrier, dataverse: provision.dataverse, warn: opts.warn, markIncomplete, settle: opts.publicationSettle, buildLease: owed.buildLease, leaseOk: () => leases.isBuildActive(owed.buildLease, leases.workspaceOf(opts), appUniqueName(spec)), creations, members: (ids) => dashboardsInSolution(provision, sol.uniqueName, ids), add: (id) => provision.addSolutionComponent({ componentId: id, componentType: COMPONENT_TYPE.dashboard, solutionUniqueName: sol.uniqueName }), ...(callInputs.bound ? { ordinary: callInputs.bound.ordinary ? callInputs.bound.ordinary() : null, retained: (id, name) => (spec.dashboards || []).some((d) => isDeclaredDashboardOn(d) && dashboardNameKey(d.name) === dashboardNameKey(name)) || (bindingGroups && bindingGroups.store ? bindingGroups.store.snapshot().units() : []).some((u) => u.family === 'dashboard' && ([u.group && u.group.root && u.group.root.id, u.attempt && u.attempt.root && u.attempt.root.id, u.attempt && u.attempt.expected && u.attempt.expected.rootId].some((x) => x && String(x).replace(/[{}]/g, '').toLowerCase() === String(id).toLowerCase()) || [u.group && u.group.originalDeclaration && u.group.originalDeclaration.name, u.attempt && u.attempt.declaration && u.attempt.declaration.name].some((n) => typeof n === 'string' && n && dashboardNameKey(n) === dashboardNameKey(name)))) } : {}) });
+    const plainPub = openPlainDashboardPublication({ workspaceDir: leases.workspaceOf(opts), environment: opts.env, appUniqueName: spec.app ? appUniqueName(spec) : '', solutionUniqueName: sol && sol.uniqueName, barrier: owed.barrier, dataverse: requestClientOf(provision), warn: opts.warn, markIncomplete, settle: opts.publicationSettle, buildLease: owed.buildLease, leaseOk: () => leases.isBuildActive(owed.buildLease, leases.workspaceOf(opts), appUniqueName(spec)), creations, members: (ids) => dashboardsInSolution(provision, sol.uniqueName, ids), add: (id) => provision.addSolutionComponent({ componentId: id, componentType: COMPONENT_TYPE.dashboard, solutionUniqueName: sol.uniqueName }), ...(callInputs.bound ? { ordinary: callInputs.bound.ordinary ? callInputs.bound.ordinary() : null, retained: (id, name) => (spec.dashboards || []).some((d) => isDeclaredDashboardOn(d) && dashboardNameKey(d.name) === dashboardNameKey(name)) || (bindingGroups && bindingGroups.store ? bindingGroups.store.snapshot().units() : []).some((u) => u.family === 'dashboard' && ([u.group && u.group.root && u.group.root.id, u.attempt && u.attempt.root && u.attempt.root.id, u.attempt && u.attempt.expected && u.attempt.expected.rootId].some((x) => x && String(x).replace(/[{}]/g, '').toLowerCase() === String(id).toLowerCase()) || [u.group && u.group.originalDeclaration && u.group.originalDeclaration.name, u.attempt && u.attempt.declaration && u.attempt.declaration.name].some((n) => typeof n === 'string' && n && dashboardNameKey(n) === dashboardNameKey(name)))) } : {}) });
     // A declared dashboard (dashboards[].reconcile "declared", its flag on) is one managed group, settled and then published through
     // its own scope (lib/dashboard-reconcile.js) on every run, a run that changes nothing included: the publish step is also where
     // an earlier run's owed or uncertain publication of it is paid or confirmed. One create catalog for the run's declared
@@ -278,9 +279,9 @@ async function dashboardsPhase(callInputs, attemptState) {
         let stop;
         if (state === 'uncertain') {
           let unconfirmed = [publication];
-          if (provision.dataverse) {
+          if (requestClientOf(provision)) {
             const { confirmUncertainPublication } = managedContract;
-            unconfirmed = await runner.run('dashboards', `${label} (its last publish, by a fresh read)`, async () => (await confirmUncertainPublication({ store: dashboardStore, barrier: owed.barrier, scope: publication.scope, client: provision.dataverse })).unconfirmed);
+            unconfirmed = await runner.run('dashboards', `${label} (its last publish, by a fresh read)`, async () => (await confirmUncertainPublication({ store: dashboardStore, barrier: owed.barrier, scope: publication.scope, client: requestClientOf(provision) })).unconfirmed);
             if (!unconfirmed.length) continue;
           }
           const { blockedPublication } = require('../../managed/binding-facts.js');
@@ -291,7 +292,7 @@ async function dashboardsPhase(callInputs, attemptState) {
             const cause = refusal(message, { code: 'managed-publication-unconfirmed', ...(uncertain(pub) && typeof pub.dispatchToken === 'string' ? { ...blockedPublication(pub.scope, pub.dispatchToken), sent: pub.state === 'unconfirmed' } : {}) });
             return managedStop('dashboards', label, cause.code, { cause, findings: [{ key: unit.key, code: cause.code, message }] });
           };
-          if (provision.dataverse) removedDashboardStops.push({ label, stop });
+          if (requestClientOf(provision)) removedDashboardStops.push({ label, stop });
         } else {
           const why = state === 'owed' ? 'its last change is saved and its publish is still owed' : 'a change an earlier build started on it is not finished';
           stop = (dash) => {

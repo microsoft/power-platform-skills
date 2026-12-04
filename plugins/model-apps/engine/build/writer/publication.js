@@ -7,6 +7,7 @@ const { publishTablesXml, readSavedNotPublished, describeSavedNotPublished } = r
 const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, lockRefusalText } = require('../../transport/retry-policy.js');
 const { serviceAnswerText, withCheckedDisplay } = require('../../contract/command-state-contract.js');
 const { BuildHalt } = require('./common.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // Publish `entityTargets` (one artifact per table, `[type, id]`) and then the app, in ONE PublishXml
 // envelope when the SDK offers `publishArtifacts`. MEASURED by the SDK: a PublishXml costs ~2-2.5 s
@@ -306,7 +307,7 @@ async function settleOwedPublishes(provision, owed, warn, { tables, checked = fa
     }
   }
   // An SDK with no raw client to read with is a test double: the real one always has it, so there is nothing to say about its absence.
-  const client = provision && provision.dataverse;
+  const client = provision && requestClientOf(provision);
   if (typeof warn !== 'function' || !Array.isArray(tables) || !tables.length || !client || typeof client.get !== 'function') return;
   try {
     const text = checked

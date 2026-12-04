@@ -46,6 +46,7 @@ const { createManagedLifecycle } = require('./managed-lifecycle.js');
 const { decodeBase64 } = require('../support/base64.js');
 const { portsOnUse } = require('../support/required-ports.js');
 const { createTerminalOpener, createPlainFacet, createLeasePublication, createLeaseThemes, createLeaseWorkflow, readerClient, createPageAcquirer, createIsolatedReader } = require('./apply-lease-ports.js');
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 const FAMILIES = Object.freeze(['configuration', 'managed', 'workflow', 'publication', 'theme', 'plain']);
 // Each family's column: an object column names exactly its members, `FN` is a function. Every surface (the port and each object
@@ -234,7 +235,7 @@ function createRootLeases(parts) {
         ordinary(sel, claim);
       },
       publication: (sel) => producer(sel),
-      dataverseOf: (child) => provisionOf(child).dataverse,
+      dataverseOf: (child) => requestClientOf(provisionOf(child)),
     });
     record.retire = lifecycle.retire;
     const seenBase = (child, base) => made.fence(child[SDKS][BASE_KEYS[base]]);
@@ -251,7 +252,7 @@ function createRootLeases(parts) {
       pin: dry.pinFor({ run: root.run, provisionOf, localDraft: readers ? readers.localDraft : null, sdk: provisionSdk }) });
     // The lease's protected configuration port is selected through the root's hookup over this lease's own solution SDK and a reader
     // of it (GET only: the port's sends go through the lease's bindings), read when it is selected, never at the mint.
-    const solutionRead = (name) => (...args) => { const dataverse = sdk.dataverse; return Reflect.apply(dataverse[name], dataverse, args); };
+    const solutionRead = (name) => (...args) => { const dataverse = requestClientOf(sdk); return Reflect.apply(dataverse[name], dataverse, args); };
     const select = (leaseBindings) => {
       const spec = input.spec;
       const args = { spec, dataverse: Object.freeze({ get: solutionRead('get'), getAbsolute: solutionRead('getAbsolute') }), solution: spec && spec.solution && spec.solution.uniqueName, sdk };
@@ -319,7 +320,7 @@ function createRootLeases(parts) {
     // lib/translation-labels.js reaches through that SDK's `dataverse.post`, so the two routes cannot drift to different versions.
     // `apiUrl` only composes the url and sends nothing. It is asked here, while the lease is made, of the view's SDK: the lease's
     // fenced one refuses until the lease is ready, and the export itself never goes through either.
-    const exportUrl = exportClient && view[SDKS].provisionSdk.dataverse.apiUrl('/solutions/Microsoft.Dynamics.CRM.ExportTranslation');
+    const exportUrl = exportClient && requestClientOf(view[SDKS].provisionSdk).apiUrl('/solutions/Microsoft.Dynamics.CRM.ExportTranslation');
     const translationExport = exportClient && Object.freeze(async (solutionName) => {
       const answer = await exportClient.post(exportUrl, { SolutionName: solutionName });
       const file = answer.body && answer.body.ExportTranslationFile;

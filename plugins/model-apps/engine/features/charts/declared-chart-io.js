@@ -26,6 +26,7 @@ const { solutionMembershipCheck } = require('../../managed/managed-restore-repor
 const chartReconcile = require('../../managed/chart-reconcile.js');
 const { chartContentChecks } = require('./verify.js');
 const { compareVersions, isPluginVersion, CREATE_IDENTITY_MIN_VERSION } = require('../../contract/app-spec.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 const FAMILY = 'chart';
 // A chart's solution component type (Saved Query Visualization).
@@ -121,7 +122,7 @@ function createDeclaredChartIo(ports) {
       if (observed !== record.intentSha256 || (baseline && baseline.intentSha256 !== observed)) { left('changed', name); continue; }
       let layers;
       try {
-        layers = await readSavedQueryLayerRows(FAMILY, sdk.dataverse, group);
+        layers = await readSavedQueryLayerRows(FAMILY, requestClientOf(sdk), group);
       } catch {
         left('unread', name);
         continue;

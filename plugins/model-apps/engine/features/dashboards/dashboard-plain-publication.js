@@ -37,6 +37,7 @@ const { readSystemFormPublication, readSystemFormRootPresence } = require('../..
 const { sentDashboardDigest, savedDashboardDigest, missingSavedField } = require('../forms/dashboard-create-projection.js');
 const { postPublishXml } = require('../../codec/publish-xml.js');
 const { scopedClient } = require('../../context/request-scope.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // One systemform row read by its id in the SAVED layer, through the SDK's own client:
 //   GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,type
@@ -51,7 +52,7 @@ const { scopedClient } = require('../../context/request-scope.js');
 // Answers { state: 'present', id, name, type } | { state: 'absent', id } | { state: 'unreadable', id, why, status?, answered?, error? }.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveunpublished
 async function readSavedSystemForm(provision, id) {
-  const client = provision && provision.dataverse;
+  const client = provision && requestClientOf(provision);
   if (!client || typeof client.get !== 'function') return { state: 'unreadable', id, why: 'the SDK has no reader of the saved layer' };
   let response;
   try {

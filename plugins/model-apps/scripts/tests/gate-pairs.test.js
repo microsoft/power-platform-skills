@@ -209,7 +209,7 @@ test('gate pairs: a planted fault on the explicit side is seen — a scope hande
 
 test('gate pairs: the explicit side is the engine\'s own code — its whole closure is in engine/, bundled and scanned clean, run in a realm that has no process, require or module', () => {
   assert.deepEqual(G.explicitClosure(), [
-    'codec/batch.js', 'codec/strict-xml.js', 'compat/push-result-reading.js', 'compat/push-result.js', 'compat/sdk-v1-over-v2.js', 'context/configuration-scope.js', 'context/gate-view.js', 'context/mark-join.js', 'context/request-scope.js',
+    'codec/batch.js', 'codec/strict-xml.js', 'compat/push-result-reading.js', 'compat/push-result.js', 'compat/request-port.js', 'compat/sdk-v1-over-v2.js', 'context/configuration-scope.js', 'context/gate-view.js', 'context/mark-join.js', 'context/request-scope.js',
     'context/scope-lineage.js', 'context/settled-once.js', 'context/workflow-effect-gate.js',     'contract/canonical.js', 'contract/typed-outcomes.js', 'gates/claim.js', 'gates/cleanup.js', 'gates/create-facets.js', 'gates/create-run.js',
     'gates/dispatch-facets.js', 'gates/effect-handle.js', 'gates/epoch-grants.js', 'gates/epoch-hold.js', 'gates/final-leave.js', 'gates/gate-run.js', 'gates/leave-loop.js', 'gates/managed-create-set.js', 'gates/publication-answers.js', 'gates/publish-request.js', 'gates/publish-trim.js', 'gates/receipt-evidence.js', 'gates/refusal-count.js', 'gates/request-snapshot.js', 'gates/theme-facets.js', 'gates/theme-read.js', 'ports/shape.js',
         'ports/url.js', 'support/bytes.js', 'support/continuation-link.js', 'support/errors.js', 'support/hash-blocks.js', 'support/sha256.js', 'support/teardown.js', 'support/token-scrub.js', 'support/url-facts.js', 'support/utf8.js',

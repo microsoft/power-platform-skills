@@ -17,6 +17,7 @@
 
 const { odataLit } = require('../../contract/odata.js');
 const { SCHEMA_FEATURES_MIN_VERSION, COLUMN_FEATURE_KEYS, ENTITY_FEATURE_KEYS, CHOICE_OPTION_KEYS, FIELD_SECURITY_PROFILE_KEYS, FIELD_PERMISSION_KEYS, ASSIGN_TO_KEYS, DATE_TIME_BEHAVIORS, CHOICE_VALUE_BASE, CHOICE_VALUE_MAX, SYSTEM_ADMIN_PROFILE_NAME, GUID_RE, has, isPlainObject, lower, compareVersions, isChoiceOptionObject, normalizeChoiceOptions, hasExplicitChoiceValues, choiceOptionErrors, usesSchemaFeatures, validateSchemaFeatures } = require('../../contract/schema-feature-contract.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const SPEC_FEATURE_KEYS = Object.freeze(['fieldSecurityProfiles']);
 
 // The id Dataverse gives the built-in "System Administrator" field-security profile in every organization. That profile is
@@ -149,7 +150,7 @@ function declaredTableFlags(entity) {
 // Scalars only — no labels — so it cannot strip a localized label from a create that follows it. Any property the answer does
 // not state as a boolean is `undefined` (unknown), never false: a plan must not treat "could not read" as "off".
 async function readTableFlags(provision, logical) {
-  const raw = provision && provision.dataverse;
+  const raw = provision && requestClientOf(provision);
   if (!raw || typeof raw.get !== 'function') return null;
   let res;
   try {

@@ -315,14 +315,14 @@
 314 a1 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 1 #- o3
 315 a1 GET /roles?$select=roleid,description,ismanaged&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq <id>&$top=5 #- o1
 316 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId #- o1
-317 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId #- o1
-318 a1 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #- o4
-319 a1 GET /roles?$select=roleid,name&$filter=name eq 'Basic User' and _businessunitid_value eq <id>&$top=5 #- o1
-320 a1 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=MetadataId #- o1
-321 a1 GET /appmodules(<id>)/appmoduleroles_association?$select=roleid #- o1
+317 a1 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #- o4
+318 a1 GET /roles?$select=roleid,name&$filter=name eq 'Basic User' and _businessunitid_value eq <id>&$top=5 #- o1
+319 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId #- o1
+320 a1 GET /appmodules(<id>)/appmoduleroles_association?$select=roleid #- o1
+321 a1 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=MetadataId #- o1
 322 a1 GET /EntityDefinitions(LogicalName='roleprivileges')?$select=EntitySetName #- o1
-323 a1 GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId #- o1
-324 a1 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq <id> #- o1
+323 a1 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq <id> #- o1
+324 a1 GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId #- o1
 325 a1 GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId #- o1
 326 a1 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq <id> #- o2
 327 a1 GET /systemforms?$select=formid,formxml&$filter=formid eq <id>&$top=1 #- o2
