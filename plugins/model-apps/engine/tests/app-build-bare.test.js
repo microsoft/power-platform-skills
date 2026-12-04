@@ -227,6 +227,78 @@ test('app.build hands the request\'s env, workspaceDir and languageCode to the a
   assert.equal(alone.error && alone.error.code, 'INVALID_INPUT', JSON.stringify(alone.error));
 });
 
+// A request member whose command-line flag requires a value (--env, --workspace, --language-code, --acknowledge-quarantined-configuration)
+// given explicitly empty or blank is refused at admission, as the command refuses `--<flag> ''`: INVALID_INPUT with nothing done, no
+// token read and no port reached. Left out keeps its meaning (the default workspace, no acknowledgment), and a real value is admitted.
+test('app.build refuses an empty or blank value where the command line requires one, before any token, lease or port', async () => {
+  const run = async (top) => {
+    const ports = applyPorts();
+    const tokenCalls = [];
+    const tokens = { identity: () => { tokenCalls.push('identity'); return 'maker'; }, read: () => { tokenCalls.push('read'); return { token: 'inert-token-0123456789abcdef', expiresOn: null, identity: 'maker' }; }, now: () => 0 };
+    const engine = nodeEngine.createEngine({ files: ports.files, environment: ports.environment, tokens, redact: (text) => text }, { profile: 'local', capabilities: ['files', 'environment'], services: SERVICES });
+    const envelope = await engine.run({ op: 'app.build', input: { spec: planSpec(), env: ENV, workspaceDir: 'w', options: { apply: true }, ...top } });
+    return { envelope, reached: [...tokenCalls, ...ports.trace.map(([name]) => name)] };
+  };
+  for (const name of ['env', 'workspaceDir', 'languageCode', 'acknowledgeQuarantined']) {
+    for (const value of ['', '   ']) {
+      const { envelope, reached } = await run({ [name]: value });
+      const label = `${name}: ${JSON.stringify(value)}`;
+      assert.equal(envelope.error && envelope.error.code, 'INVALID_INPUT', `${label}: ${JSON.stringify(envelope.error)}`);
+      assert.equal(envelope.error.outcome, 'nothing', label);
+      assert.ok(envelope.error.details.findings.some((f) => f.path.join('.') === name && f.code === 'required'), `${label}: ${JSON.stringify(envelope.error)}`);
+      assert.deepEqual(reached, [], `${label}: no token, lease or port`);
+    }
+  }
+  for (const top of [{}, { acknowledgeQuarantined: 'q1' }, { languageCode: '1033' }]) {
+    const { envelope, reached } = await run(top);
+    assert.notEqual(envelope.error && envelope.error.code, 'INVALID_INPUT', `${JSON.stringify(top)}: ${JSON.stringify(envelope.error)}`);
+    assert.ok(reached.includes('files.appLease'), JSON.stringify(top));
+  }
+});
+
+// A spec that names page or web resource source files needs the folder they are read from: the command line reads them beside --spec,
+// a request carries the spec with no folder, so one without options.appDir is refused at admission (the refusal names appDir) rather
+// than finding them missing after the apply has changed the environment. A spec with only inline content, or the same spec with an
+// appDir, is admitted.
+test('app.build refuses a spec naming source files without options.appDir, before the lease, and names appDir', async () => {
+  const withSources = [
+    { ...planSpec(), pages: [{ name: 'home', source: { kind: 'tsx', codeFile: 'src/Home.tsx' } }] },
+    { ...planSpec(), pages: [{ name: 'home', codeFile: 'src/Home.tsx' }] },
+    { ...planSpec(), webResources: [{ name: 'contoso_/x.js', contentPath: 'web/x.js' }] },
+  ];
+  for (const spec of withSources) {
+    const { envelope, reached } = await refusedBeforeLease(spec, { apply: true });
+    const label = JSON.stringify(spec.pages || spec.webResources);
+    assert.equal(envelope.error && envelope.error.code, 'INVALID_INPUT', `${label}: ${JSON.stringify(envelope.error)}`);
+    assert.equal(envelope.error.outcome, 'nothing', label);
+    assert.ok(envelope.error.details.findings.some((f) => f.path.join('.') === 'options.appDir' && f.code === 'required'), label);
+    assert.match(envelope.error.message, /options\/appDir/, label);
+    assert.deepEqual(reached, [], label);
+    const { envelope: admitted, reached: went } = await refusedBeforeLease(spec, { apply: true, appDir: 'app' });
+    assert.notEqual(admitted.error && admitted.error.code, 'INVALID_INPUT', `${label}: ${JSON.stringify(admitted.error)}`);
+    assert.deepEqual(went.slice(0, 1), ['files.appLease'], label);
+  }
+  const inline = { ...planSpec(), webResources: [{ name: 'contoso_/x.js', contentPath: 'web/x.js', content: 'x' }] };
+  const { envelope, reached } = await refusedBeforeLease(inline, { apply: true });
+  assert.notEqual(envelope.error && envelope.error.code, 'INVALID_INPUT', JSON.stringify(envelope.error));
+  assert.deepEqual(reached.slice(0, 1), ['files.appLease']);
+});
+
+// A direct apply with no phases selected runs the command line's default list (the one stagePhasesOrResolve answers with no selector),
+// so its journal and status file record the phases the command's would; a list the caller selected is kept as given.
+test('app.build without options.phases hands the apply the command line\'s default phase list', async () => {
+  const { stagePhasesOrResolve } = require('../support/stages.js');
+  for (const [options, want] of [[{ apply: true }, stagePhasesOrResolve({})], [{ apply: true, phases: null }, stagePhasesOrResolve({})], [{ apply: true, phases: ['solution'] }, ['solution']]]) {
+    const seen = [];
+    const ports = applyPorts({ build: (spec, opts) => { seen.push(opts.phases); return { ok: true, applied: true, errors: [], warnings: [] }; } });
+    const engine = nodeEngine.createEngine({ files: ports.files, environment: ports.environment }, { profile: 'local', capabilities: ['files', 'environment'], services: SERVICES });
+    const envelope = await engine.run({ op: 'app.build', input: { spec: planSpec(), env: ENV, workspaceDir: 'w', options } });
+    assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
+    assert.deepEqual(seen, [want], JSON.stringify(options));
+  }
+  assert.ok(stagePhasesOrResolve({}).length > 1);
+});
+
 test('app.build hands its lease a warning writer: a stale lock taken over is a report line of the run', async () => {
   const workspace = new Map([['staleLease', true]]);
   const ports = applyPorts({ workspace });

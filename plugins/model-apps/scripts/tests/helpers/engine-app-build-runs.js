@@ -50,6 +50,10 @@ async function runBuild(work, { argv, direct, prepare, preloads = [] }) {
     marks: run.events.filter((e) => e.ev === 'mark' && typeof e.path === 'string' && rel(e.path) !== null)
       .map((e) => `${e.op} ${rel(e.path).replace(/\.\d+(?:\.[0-9a-z]+)+\.tmp\b/g, '.<tmp>')}`).sort(),
     tree: recorder.listTree(run.dirs.run).map((e) => e.rel),
+    // The bytes of every file the run left (the workspace's journal, status file, baseline and the rest), with the run's folder spelled
+    // the same way: the recorder's fixed clock and seeded ids make them a function of the build alone, so two runs of one build match. A
+    // link (a workspace laid out as one) is not followed: what it points at is not a file the run left.
+    files: Object.fromEntries(recorder.listTree(run.dirs.run).filter((e) => !e.dir && fs.lstatSync(e.abs).isFile()).map((e) => [e.rel, norm(fs.readFileSync(e.abs, 'utf8'))])),
     stdout: norm(read(run.dirs.stdout)),
     stderr: norm(read(run.dirs.stderr)),
   };

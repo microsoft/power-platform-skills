@@ -22,6 +22,10 @@ const { APPLY_PORTS } = require('../contract/app-apply-ports.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
 const { runApplyCommand } = lazyFunctions(() => require('../build/apply-run.js'));
+// The build's default phase list, from the one function the command line resolves it with (scripts/build-model-app.js), and the app-folder
+// files a spec names (state/content-hash.js, the list the source-file checks go through), each read only when a request needs it.
+const { stagePhasesOrResolve } = lazyFunctions(() => require('../support/stages.js'));
+const { appSourcePaths } = lazyFunctions(() => require('../state/content-hash.js'));
 const { R } = require('../contract/result-schema.js');
 
 const BUILD_OPTIONS = Object.freeze({ ...PLAN_OPTIONS, apply: { check: (v) => v === true } });
@@ -39,6 +43,11 @@ const PLAN_ONLY = Object.freeze({
 
 // The members of the request the options also name (the command line's options repeat them): the request's are the apply's.
 const TOP_LEVEL = Object.freeze(['env', 'workspaceDir', 'languageCode']);
+
+// The members of the request whose command-line flag requires a value (scripts/build-model-app.js validateFlags needValue: --env,
+// --workspace, --language-code, --acknowledge-quarantined-configuration): the command refuses an empty or blank one ("--<flag> requires
+// a value") before it does anything, so a request that gives one explicitly is refused at admission too. Left out keeps its meaning.
+const NEEDS_VALUE = Object.freeze(['env', 'workspaceDir', 'languageCode', 'acknowledgeQuarantined']);
 
 // The lease is the operation's, not the apply run's: runApplyCommand is handed the lease the operation holds, as the command line
 // hands it the one it took.
@@ -113,6 +122,17 @@ module.exports = {
         findings.push({ code: 'not-in-enum', path: ['options', name], problem: `options.${name} must be the request's own ${name} (or left out): the apply runs with the request's` });
       }
     }
+    for (const name of NEEDS_VALUE) {
+      if (typeof input[name] === 'string' && !input[name].trim()) {
+        findings.push({ code: 'required', path: [name], problem: `${name} requires a value, as its command-line flag does: give one, or leave it out` });
+      }
+    }
+    // The command line reads the files a spec names from the spec's own folder (--spec's directory). A request carries the spec as an
+    // object, with no folder, so one that names such files must say where they are (options.appDir): left to the working folder, an apply
+    // would find them missing only in its pages or web-resources phase, after it had already changed the environment.
+    if (input.options.appDir === undefined && isMap(input.spec) && appSourcePaths(input.spec).length) {
+      findings.push({ code: 'required', path: ['options', 'appDir'], problem: 'options.appDir is required: the spec names page or web resource source files, which are read from it' });
+    }
     return findings;
   },
   // The answer of an apply: whether it applied and whether its verify passed, and — under safe diagnostics — only how many errors,
@@ -141,6 +161,9 @@ module.exports = {
     // the workspace and the explicit language from the options (as the command line hands them, both places), so an option a caller
     // left out would otherwise send the body to the working folder's workspace while the lease guards the request's.
     for (const name of TOP_LEVEL) if (input[name] !== undefined) opts[name] = input[name];
+    // The phases the command line runs when none are selected (its stagePhasesOrResolve with no selector), not their absence: the journal
+    // and the status file record the list a run was given, so an apply without one would write other bytes than the command's.
+    if (opts.phases === undefined || opts.phases === null) opts.phases = stagePhasesOrResolve({});
     // Each method of a port is reached by its own call (the engine pinned each once, at admission), with the caller's arguments.
     const files = {
       report: (...args) => ports.files.report(...args),

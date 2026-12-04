@@ -33,6 +33,37 @@ const { normalizePageSource } = require('../contract/app-spec.js');
 const { isAppSourcePath } = require('../contract/app-source-path.js');
 const { requirePorts } = require('../support/required-ports.js');
 
+// Resolve the on-disk source path a page's content lives at, or null for an intent (design-only) page
+// that has nothing on disk to hash. Delegates to the canonical page-source normalizer so the legacy
+// top-level `codeFile`, the `source:{kind:'tsx',codeFile}` shape, and whitespace-trimming rules are
+// resolved identically to the build engine (app-spec.js normalizePageSource) — a second copy of that
+// logic here could drift and hash the wrong path.
+function pageContentPath(page) {
+  const src = normalizePageSource(page);
+  if (src && src.kind === 'tsx' && typeof src.codeFile === 'string' && src.codeFile) return src.codeFile;
+  return null;
+}
+
+// The app-folder file a web resource's bytes are read from, or null. Same precedence as sdk-build.js webResourceOpts: inline
+// `contentBase64`, then inline `content`, and only then `contentPath`, so a file the build will never read is not named. An unconfined
+// path is a schema error from validateAppSpec, so it is not named here either.
+function webResourceContentPath(wr) {
+  if (!wr || typeof wr !== 'object') return null;
+  if (wr.contentBase64 !== undefined || wr.content !== undefined) return null;
+  const rel = wr.contentPath;
+  return typeof rel === 'string' && isAppSourcePath(rel) ? rel : null;
+}
+
+// Every file in the app folder the spec names for the build to read (page code files, web resource contentPath files), as the spec
+// spells them. It reads the spec only, never the disk, so an operation can ask it at admission whether the request needs an app folder
+// (app-build.js): the checks below name the same files, because they go through the same two functions.
+function appSourcePaths(spec) {
+  if (!spec || typeof spec !== 'object') return [];
+  const pages = Array.isArray(spec.pages) ? spec.pages.filter((p) => p && typeof p === 'object').map(pageContentPath) : [];
+  const webResources = Array.isArray(spec.webResources) ? spec.webResources.map(webResourceContentPath) : [];
+  return [...pages, ...webResources].filter((rel) => rel !== null);
+}
+
 /**
  * @param {{ sha256: (data: string|Uint8Array) => string, resolveAppSource: (appDir: string, rel: string, deps: object) => string }} ports
  */
@@ -42,17 +73,6 @@ function createContentHash(ports) {
   // readFile had already been called.
   const { sha256, resolveAppSource } = ports || {};
   requirePorts('createContentHash', { sha256, resolveAppSource }, { sha256: null, resolveAppSource: null });
-
-  // Resolve the on-disk source path a page's content lives at, or null for an intent (design-only) page
-  // that has nothing on disk to hash. Delegates to the canonical page-source normalizer so the legacy
-  // top-level `codeFile`, the `source:{kind:'tsx',codeFile}` shape, and whitespace-trimming rules are
-  // resolved identically to the build engine (app-spec.js normalizePageSource) — a second copy of that
-  // logic here could drift and hash the wrong path.
-  function pageContentPath(page) {
-    const src = normalizePageSource(page);
-    if (src && src.kind === 'tsx' && typeof src.codeFile === 'string' && src.codeFile) return src.codeFile;
-    return null;
-  }
 
   // Return a shallow clone of `spec` with `__contentSha` folded into every implemented page and every
   // contentPath web resource. `readFile` performs the actual I/O (see module header). Inline-content web
@@ -129,14 +149,9 @@ function createContentHash(ports) {
     const sourceDeps = typeof deps === 'function' ? { isFile: deps, realpath: (p) => p } : deps;
     const errors = [];
     for (const wr of spec.webResources) {
-      if (!wr || typeof wr !== 'object') continue;
-      // Same precedence as sdk-build.js webResourceOpts: inline `contentBase64`, then inline `content`, and only
-      // then `contentPath`. A file the build will never read is not this check's to refuse.
-      if (wr.contentBase64 !== undefined || wr.content !== undefined) continue;
-      const rel = wr.contentPath;
-      // An unconfined path is already a schema error from validateAppSpec, so it is not reported a
-      // second time here.
-      if (typeof rel !== 'string' || !isAppSourcePath(rel)) continue;
+      // A file the build will never read (inline content) or an unconfined path (a schema error already) is not this check's to refuse.
+      const rel = webResourceContentPath(wr);
+      if (rel === null) continue;
       try {
         resolveAppSource(appDir, rel, sourceDeps);
       } catch (e) {
@@ -154,4 +169,4 @@ function createContentHash(ports) {
   return { annotateContentHashes, recordedContentSha, pageContentPath, pageSourceFileErrors, webResourceSourceFileErrors, appSourceFileErrors };
 }
 
-module.exports = { createContentHash };
+module.exports = { createContentHash, appSourcePaths };

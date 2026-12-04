@@ -50,6 +50,10 @@ for (const [label, command, direct, workspace] of [['a workspace beside the spec
     assert.deepEqual(got.sends, want.sends);
     assert.deepEqual(got.marks, want.marks);
     assert.deepEqual(got.tree, want.tree);
+    // Byte for byte: the journal and the status file record the phases the run was given, so a direct request with none must run the
+    // command's default list, not an absent one.
+    for (const file of ['build-log.jsonl', 'build-status.json']) assert.equal(got.files[`${workspace}/${file}`], want.files[`${workspace}/${file}`], file);
+    assert.deepEqual(got.files, want.files);
     assert.ok(got.tree.includes(`${workspace}/last-applied.json`), 'the applied baseline is written');
     assert.deepEqual(resultOf(got.stdout, true), resultOf(want.stdout, false));
     assert.deepEqual(summaryOf(got.stderr), ['✓ build complete — 11 created, 1 skipped, 0 failed (12 steps)']);
