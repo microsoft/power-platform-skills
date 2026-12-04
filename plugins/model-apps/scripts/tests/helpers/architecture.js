@@ -2066,7 +2066,7 @@ function lowerBaselines({ root = PLUGIN_ROOT, baselineDir = BASELINE_DIR } = {})
 // merged: an extra occurrence (even on the same line), another importer, a `module.require`, an equivalent spelling of the
 // specifier or a require hoisted out of its callback or method is reported.
 //
-// A load these sites cannot name is refused too, so the three edges stay the only ones: a production string naming a target's file
+// A load these sites cannot name is refused too, so these edges stay the only ones: a production string naming a target's file
 // outside its site, `require` kept as a value (an alias), `require.resolve` / `require.cache` / any other member but `main`,
 // `createRequire` and the loader's internals (also as a computed member, or from getBuiltinModule('module')), a `.require` of any
 // module but the file's own, `eval` and the Function constructor over text that could load, and an `import()` of anything but a plain
@@ -2084,6 +2084,10 @@ const BUILD_ROUTE_SITES = Object.freeze([
   Object.freeze({ site: 'selection', ...BUILD_ROUTE_SELECTION, spec: './host/engine-build-host.js' }),
   Object.freeze({ site: 'parts', importer: ENGINE_HOST, target: 'scripts/host/engine-build-parts.js', spec: './engine-build-parts.js' }),
   Object.freeze({ site: 'root', importer: ENGINE_HOST, target: 'scripts/host/build-root.js', spec: './build-root.js' }),
+  // The Node engine host's apply (scripts/host/build-apply-node.js): app.build is an apply without a push preview, the one input
+  // buildHostOf answers with the engine host, so its make is the engine host's, loaded at the first make. Today's route never loads
+  // this file: only the Node engine host's forwarders do, when an app.build operation calls a member.
+  Object.freeze({ site: 'node-apply', importer: 'scripts/host/build-apply-node.js', target: ENGINE_HOST, spec: './engine-build-host.js' }),
 ]);
 
 const isTok = (tok, type, value) => !!tok && tok.type === type && tok.value === value;
@@ -2119,6 +2123,14 @@ function atSelection(tokens, k, spec) {
   if (!spells(tokens, object - 4, ['buildHostOf', '(', 'input', ',', '{']) || isTok(tokens[object - 5], 'punct', '.')) return false;
   if (!isTok(tokens[closerOf(tokens, object) + 1], 'punct', ')')) return false;
   return within(tokens, k, ['async', 'function', 'runBuildCommand', '(', 'input', ')', '{']);
+}
+
+// The Node engine host's apply site, as build-apply-node.js writes it, a top-level arrow that loads the host only when it is called:
+//   const engineMake = (made) => require('./engine-build-host.js').engineBuildHost.make(made);
+function atNodeApply(tokens, k, spec) {
+  const site = ['const', 'engineMake', '=', '(', 'made', ')', '=', '>', 'require', '(', { string: spec }, ')', '.', 'engineBuildHost', '.', 'make', '(', 'made', ')', ';'];
+  const start = k - 8;
+  return spells(tokens, start, site) && tokens[start].depth === 0;
 }
 
 // The parts and the root, as engine-build-host.js writes them: statements of the frozen host's `async make(...args)` body, after
@@ -2390,7 +2402,7 @@ function checkBuildRouteEdges(pluginRoot = PLUGIN_ROOT) {
         if (!targets.has(target)) return;
         counted.add(k + 2);
         const sanctioned = BUILD_ROUTE_SITES.find((s) => s.importer === importer && s.target === target && s.spec === arg.value && arg.type === 'string'
-          && !afterDot && (s.site === 'selection' ? atSelection(tokens, k, s.spec) : inMake(tokens, k, s.spec)));
+          && !afterDot && (s.site === 'selection' ? atSelection(tokens, k, s.spec) : s.site === 'node-apply' ? atNodeApply(tokens, k, s.spec) : inMake(tokens, k, s.spec)));
         occurrences.push({ site: sanctioned ? sanctioned.site : null, importer, target, spec: arg.value, line: t.line });
       });
       indirect.push(...indirectRouteFailures(tokens, importer, abs, pluginRoot, counted));

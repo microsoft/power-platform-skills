@@ -21,7 +21,7 @@ const { PLUGIN, TARGETS, edgeProblems } = require('./helpers/engine-edges.js');
 
 const ENTRY = 'scripts/build-model-app.js';
 const SELECTOR = 'engine/build/host-select.js';
-const COPIED = [ENTRY, SELECTOR, TARGETS.host, TARGETS.parts, TARGETS.root];
+const COPIED = [ENTRY, SELECTOR, TARGETS.host, TARGETS.parts, TARGETS.root, 'scripts/host/build-apply-node.js'];
 const SEL = '  const host = buildHostOf(input, {';
 // Where runBuildCommand hands an apply to the engine (engine/build/apply-run.js): the plants of a use of the host go just above it.
 const APPLY = '  return runApplyCommand(';
@@ -86,6 +86,7 @@ const STATIC_PLANTS = [
   ['a path built from the target\'s name', { 'scripts/plant.js': `const path = require('node:path');\nmodule.exports = () => require(path.join(__dirname, 'host', 'engine-build-host.js'));\n` }, /scripts\/plant\.js:2 .*names scripts\/host\/engine-build-host\.js/],
   ['a template naming the root', { 'scripts/plant.js': 'module.exports = (dir) => require(`${dir}/build-root.js`);\n' }, /scripts\/plant\.js:1 .*names scripts\/host\/build-root\.js/],
   ['an eager require of the host', { [ENTRY]: (text) => once(text, '#!/usr/bin/env node', "#!/usr/bin/env node\nconst eager = require('./host/engine-build-host.js');") }, /scripts\/build-model-app\.js:\d+ requires scripts\/host\/engine-build-host\.js .* outside its one sanctioned site/],
+  ['the Node engine host\'s apply loading the host eagerly', { 'scripts/host/build-apply-node.js': (text) => once(text, "const engineMake = (made) => require('./engine-build-host.js').engineBuildHost.make(made);", "const { engineBuildHost } = require('./engine-build-host.js');\nconst engineMake = (made) => engineBuildHost.make(made);") }, /scripts\/host\/build-apply-node\.js:\d+ requires scripts\/host\/engine-build-host\.js .* outside its one sanctioned site/],
   ['a read of a build-route variable', { 'scripts/plant.js': 'module.exports = () => process.env.POWER_PLATFORM_SKILLS_MODEL_APPS_BUILD_ROUTE;\n' }, /scripts\/plant\.js:1 .*build-route variable/],
   ['a build-route variable by its quoted name', { 'scripts/plant.js': "module.exports = () => process.env['POWER_PLATFORM_SKILLS_MODEL_APPS_BUILD_ROUTE'];\n" }, /scripts\/plant\.js:1 .*build-route variable/],
   ['a knob read by the selector', { [SELECTOR]: (text) => once(text, "  if (Object.prototype.hasOwnProperty.call(input, 'host'))", "  if (process.env.LEGACY) return plan();\n  if (Object.prototype.hasOwnProperty.call(input, 'host'))") }, /engine\/build\/host-select\.js:\d+ buildHostOf reads process/],
