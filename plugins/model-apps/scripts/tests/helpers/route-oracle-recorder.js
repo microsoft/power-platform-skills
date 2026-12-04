@@ -76,8 +76,10 @@ const SCOPE = deepFreeze({
     'dir, file, temp-left, home-left: the run folder after the process ended (each file digested), and what it left in its temporary folder and home — listed once every subprocess it started outside the runner (a detached one, such as the telemetry dispatcher, included) has ended too',
     'settlement: no mark under the run folder after the last stdout write (a recording or check that sees one fails)',
     'barrier: what the run did to the publication barrier (scripts/lib/publication-barrier.js), from a test-side wrapper of each barrier createPublicationBarrier returned — hold, quarantine, block, blockScope and route with their arguments; release with what it released; the verdict of allow, allowTables, allowTarget, allowScope and checkAppWrite with their arguments (only the outermost of nested calls); pin and unpin of a create (pinCreate and its release, with checked and refused); permit (withSendPermit: token and scope) and permit-dispatch, permit-withheld, permit-refused as its callbacks are called',
-    'gate: the verdict of each gate on a request of another method than GET or HEAD, emitted where it is decided, so before that request\'s send — publication (the barrier\'s gateRequest: pass, cut when it hands on another request, answered with the local status and code, refused), pin (pinScreen), publish and publish-permit (publishScreen, for a publish request), workflow-effect (createDeferredWorkflowGate of scripts/lib/deferred-workflow-gate.js) and managed-create (createDeferredManagedCreateGate of scripts/host/managed-create-transport.js): pass, answered, handle, refused — and, for a handle (a send-once request), its dispatching() before the send and its answered() with the status and code it was handed (handle: dispatching, answered); gate-bind: a deferred gate bound to its run',
-    'window: the lifecycle of each attempt send window of createAttemptSendObserver (scripts/host/managed-feature-contract.js) — open (token, epoch), count (the store noted a dispatch), not-started, close and end',
+    // These two lines are carried by every recording's header as they were recorded: lib/managed-create-transport.js and
+    // lib/managed-feature-contract.js have since moved to scripts/host/, where BOUNDARY_MODULES below names them.
+    'gate: the verdict of each gate on a request of another method than GET or HEAD, emitted where it is decided, so before that request\'s send — publication (the barrier\'s gateRequest: pass, cut when it hands on another request, answered with the local status and code, refused), pin (pinScreen), publish and publish-permit (publishScreen, for a publish request), workflow-effect (createDeferredWorkflowGate of scripts/lib/deferred-workflow-gate.js) and managed-create (createDeferredManagedCreateGate of scripts/lib/managed-create-transport.js): pass, answered, handle, refused — and, for a handle (a send-once request), its dispatching() before the send and its answered() with the status and code it was handed (handle: dispatching, answered); gate-bind: a deferred gate bound to its run',
+    'window: the lifecycle of each attempt send window of createAttemptSendObserver (scripts/lib/managed-feature-contract.js) — open (token, epoch), count (the store noted a dispatch), not-started, close and end',
     'receipt: each dashboard create receipt of that observer (withDashboardCreateReceipt) — open (token, send epoch, root), dispatch (the store noted its create sent), deliver (the create\'s answer handed back to the client: status and code), acknowledge (the store noted the answer), close (returned or threw)',
   ],
   doesNotSee: [
@@ -655,11 +657,15 @@ function installReach({ emit, pluginDir, fold, Module, spec }) {
   // A transport file the fold cut in two (a split recorded in scripts/tests/fold-moves, e.g. scripts/host/managed-feature-contract.js:
   // its old file is now a binding, its code lives in engine/managed/managed-feature-contract.js) is still the transport: the part's
   // frames are the cut file's own code, so they are skipped as its frames were. Read whatever the strict switch says — which code
-  // carries a send is a fact of the tree, not a relaxation of a check.
-  const splits = require('./fold-switch.js').readSplits();
+  // carries a send is a fact of the tree, not a relaxation of a check. A split's origin recorded before its binding moved
+  // (scripts/lib/ -> scripts/host/, a recorded move) is that binding at its path now, so it is read through the moves too.
+  const { readSplits, readMoves } = require('./fold-switch.js');
+  const splits = readSplits();
+  const moves = readMoves();
   const isTransport = (rel) => {
     const origin = splits.get(rel);
-    return transport.some((prefix) => rel.startsWith(prefix) || (origin !== undefined && origin.startsWith(prefix)));
+    const now = origin !== undefined ? moves.get(origin) || origin : undefined;
+    return transport.some((prefix) => rel.startsWith(prefix) || (origin !== undefined && (origin.startsWith(prefix) || now.startsWith(prefix))));
   };
   const depth = spec.depth || 12;
   // A port function taken by engine/support/required-ports.js takePorts is called through ONE arrow of that module (boundTo's

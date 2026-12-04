@@ -449,7 +449,7 @@ test('backslash paths: a doubled separator is read past its whole width in text,
 test('on the real tree, moving apply-snapshot-store leaves the output-token-writers tables as written and lists them', () => {
   const L = mover.layout(path.join(__dirname, '..', '..'));
   const abs = (rel) => path.resolve(L.pluginRoot, rel);
-  const plan = mover.planRewrites(L, new Map([[abs('scripts/lib/apply-snapshot-store.js'), abs('engine/state/apply-snapshot-store.js')]]));
+  const plan = mover.planRewrites(L, new Map([[abs('scripts/host/apply-snapshot-store.js'), abs('engine/state/apply-snapshot-store.js')]]));
   const file = plan.files.find((f) => f.abs === abs('scripts/tests/output-token-writers.test.js'));
   assert.ok(file, 'its require is rewritten');
   const before = file.before.split('\n');
@@ -457,7 +457,7 @@ test('on the real tree, moving apply-snapshot-store leaves the output-token-writ
   const changed = before.map((line, i) => (line === after[i] ? null : after[i].trim())).filter(Boolean);
   assert.deepEqual(changed, ["const { writeFileAtomic } = require('../../engine/state/apply-snapshot-store.js');"]);
   const listed = plan.residue.filter((x) => x.file === 'scripts/tests/output-token-writers.test.js').map((x) => before[x.line - 1]);
-  assert.ok(listed.some((line) => /const WRITERS = /.test(line)) && listed.some((line) => /'lib\/apply-snapshot-store\.js': \//.test(line)), 'both tables are listed');
+  assert.ok(listed.some((line) => /const WRITERS = /.test(line)) && listed.some((line) => /'host\/apply-snapshot-store\.js': \//.test(line)), 'both tables are listed');
 });
 
 test('a reference the tool cannot resolve in product code refuses the move unless --force, and nothing changes', () => {
