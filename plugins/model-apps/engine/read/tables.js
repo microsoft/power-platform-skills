@@ -394,8 +394,8 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
   // so handing it a metadata path produces a nested nonsense URL and a 404:
   //   .../EntityDefinitions(LogicalName='EntityDefinitions(LogicalName=''contoso_workitem'')')?$select=EntitySetName
   // Combined with the best-effort catch below, that failed silently for EVERY table — the download
-  // reported success and dropped every table and column description. `sdk.dataverse` is the raw
-  // client and takes an API-relative path verbatim.
+  // reported success and dropped every table and column description. The request client
+  // (`requestClientOf(sdk)`) takes an API-relative path verbatim, as the raw client does.
   //
   // NOTE `dataverse.get` RESOLVES with `{ status, headers, body }` on a non-2xx rather than throwing
   // (a 404 returns status 404), so the status MUST be checked explicitly. A try/catch alone would
