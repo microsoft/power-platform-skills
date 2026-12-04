@@ -456,7 +456,6 @@ test("under 'safe', every failure envelope is newly built plain data, whatever t
 
 const { createEngineWithProfile } = require('../create-with-profile.js');
 const { createSafeProjector } = require('../safe-envelope.js');
-const { POLICY_ONLY_OPERATIONS } = require('../contract/request-policy.js');
 const { RULE_CODES, KIND_CODE, NOTICE_MESSAGES, REFUSAL_MESSAGES } = require('../contract/request-policy.js');
 const { OPERATIONS } = require('../operations/registry.js');
 const PROFILES = require('../profiles/index.js');
@@ -479,6 +478,7 @@ const localEngine = (ports, options = {}) => createEngine(ports, { services: SER
 
 const MARKED_CASES = {
   'error:UNKNOWN_OPERATION': () => hostingEngine().run({ op: 'zqmark.op', input: { spec: markedSpec() } }),
+  'error:OPERATION_NOT_CALLABLE': () => hostingEngine().run({ op: 'app.build', input: { spec: markedSpec(), zqmark: 'zqmark' } }),
   'error:INVALID_INPUT': () => hostingEngine().run({ op: 'spec.validate', input: { spec: markedSpec(), zqmark: 'zqmark' } }),
   // Verification judges the spec in the engine, so its refusal is of a marked spec it finds invalid (a column of a marked type),
   // with a judged warning beside it (an AutoNumber column with no format). Crafted Error objects in a list are the plan's case below.
@@ -542,9 +542,7 @@ function kindsOf(envelope) {
 test('no caller text anywhere in a safe envelope: every kind of answer, its refusals, details, notices and warnings', async () => {
   const projector = createSafeProjector({ profile: PROFILES.hosting, capabilities: [...CAPABILITIES], services: require('../services.js').SERVICES, operations: OPERATIONS });
   const derived = [
-    // OPERATION_NOT_CALLABLE answers a name the policy decides and no engine registers (POLICY_ONLY_OPERATIONS): there is none now, so
-    // no request can produce it.
-    ...projector.codes.filter((c) => c !== CODES.POLICY_REFUSED && c !== CODES.NOT_ENABLED_IN_PROFILE && !(c === CODES.OPERATION_NOT_CALLABLE && POLICY_ONLY_OPERATIONS.length === 0)).map((c) => `error:${c}`),
+    ...projector.codes.filter((c) => c !== CODES.POLICY_REFUSED && c !== CODES.NOT_ENABLED_IN_PROFILE).map((c) => `error:${c}`),
     ...['operation', 'variant', 'feature'].map((k) => `error:${CODES.NOT_ENABLED_IN_PROFILE}:${k}`),
     ...Object.values(RULE_CODES).flatMap((code) => (typeof REFUSAL_MESSAGES[code] === 'string' ? [`refusal:${code}`]
       : Object.keys(REFUSAL_MESSAGES[code]).map((aspect) => `refusal:${code}:${aspect}`))),

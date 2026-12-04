@@ -11,7 +11,8 @@
 // refused before it sends anything.
 //
 // The command line does not call this operation: it runs the same apply (runApplyCommand) under the lease it took itself, and the
-// one-process dispatcher (scripts/modelapps.js) offers no `app.build` line. A host that calls it supplies every member below.
+// one-process dispatcher (scripts/modelapps.js) offers no `app.build` line. A host that calls it supplies every member below. Under the
+// 'hosting' profile it is policy only (contract/request-policy.js policyOnlyIn): a call is refused OPERATION_NOT_CALLABLE.
 
 const { PLAN_OPTIONS } = require('./app-plan.js');
 const { APPLY_PORTS } = require('../contract/app-apply-ports.js');
@@ -36,9 +37,13 @@ module.exports = {
   conditionalCapabilities: [],
   features: 'spec',
   calls: BUILD_CALLS,
+  // An apply sends to the environment, so its run's tokens go to the environment's port (bindings.js usesTokens), as app.plan's do.
+  tokens: 'environment',
   services: [],
   conditionalServices: [],
-  variants: [],
+  // The changed-only fast path is decided by the profile beside the operation itself, as app.plan's is (contract/request-policy.js
+  // OPERATION_VARIANTS): it reads the snapshot the workspace keeps, which a sandboxed engine does not have.
+  variants: [{ id: 'app.build.changedOnly', when: 'changedOnly is true', applies: (input) => input.changedOnly === true }],
   input: {
     type: 'object',
     required: ['spec', 'env', 'workspaceDir', 'options'],
@@ -55,6 +60,16 @@ module.exports = {
   admitTokens: ADMIT_TOKENS,
   admit(input) {
     const findings = [];
+    // The spec is read for its app's name before the lease is taken (appUniqueName names the lease), so a spec that is not an App Spec
+    // object with an app and a solution is refused here, with nothing done, rather than throwing out of that read.
+    const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+    if (!isMap(input.spec)) findings.push({ code: 'not-an-object', path: ['spec'], problem: 'spec must be an App Spec object' });
+    else {
+      for (const part of ['app', 'solution']) {
+        if (input.spec[part] === undefined) findings.push({ code: 'required', path: ['spec', part], problem: `spec.${part} is required` });
+        else if (!isMap(input.spec[part])) findings.push({ code: 'not-an-object', path: ['spec', part], problem: `spec.${part} must be an object` });
+      }
+    }
     for (const [name, value] of Object.entries(input.options)) {
       const option = Object.prototype.hasOwnProperty.call(BUILD_OPTIONS, name) ? BUILD_OPTIONS[name] : null;
       if (!option) findings.push({ code: 'unknown-property', path: ['options', name], problem: `options.${name} is not a build option` });
@@ -63,6 +78,16 @@ module.exports = {
           ? { code: 'not-in-enum', path: ['options', 'apply'], problem: 'app.build always applies: options.apply must be true (a dry run is app.plan)' }
           : { code: 'wrong-type', path: ['options', name], problem: `options.${name} has the wrong type` });
       }
+    }
+    // The plan's options that an apply refuses, as the command line refuses them before it builds: the 'structural' profile reads a spec
+    // to tear it down or preview it, and lets through findings a build must refuse (scripts/build-model-app.js validateForBuild); a push
+    // preview runs on a dry run only (its --preview-push refuses --apply). An apply's livePlan is accepted, as the command line accepts
+    // --no-live-plan beside --apply: an apply reads the environment whatever it says.
+    if (input.options.profile === 'structural') {
+      findings.push({ code: 'not-in-enum', path: ['options', 'profile'], problem: "app.build cannot validate under the 'structural' profile, which lets through findings a build must refuse: use 'plan' or 'deploy'" });
+    }
+    if (input.options.previewPush === true) {
+      findings.push({ code: 'not-applicable', path: ['options', 'previewPush'], problem: 'a push preview runs on a dry run with the live plan (app.plan), never on an apply' });
     }
     if (!Object.prototype.hasOwnProperty.call(input.options, 'apply')) {
       findings.push({ code: 'missing-property', path: ['options', 'apply'], problem: 'app.build always applies: options.apply must be true (a dry run is app.plan)' });
@@ -129,7 +154,10 @@ module.exports = {
       buildModelApp: (...args) => ports.environment.buildModelApp(...args),
       discoverOpDiffState: (...args) => ports.environment.discoverOpDiffState(...args),
     };
-    return ports.files.appLease({ workspaceDir, appUniqueName: appUniqueName(spec) }, (buildLease) => runApplyCommand(
+    // The lease's own warnings (a stale lock taken over, a release that failed) are the run's report lines, as the command line hands
+    // its lease a writer to stderr.
+    const warn = (m) => files.report(() => `⚠ ${m}\n`);
+    return ports.files.appLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn }, (buildLease) => runApplyCommand(
       { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts: { ...opts, buildLease } },
       { files, environment },
     ));

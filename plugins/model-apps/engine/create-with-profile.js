@@ -68,7 +68,7 @@ const { inputIssues } = require('./input-shape.js');
 const { assertProfileComplete, gate, capabilityRefusal, capabilityUnavailable, LEGACY, BY_PRESENCE, alwaysNeeded, declare, policyOnlyListing, notCallable } = require('./policy.js');
 const { OPERATIONS, findOperation, loadImplementation } = require('./operations/registry.js');
 const { SPEC_FEATURES } = require('./contract/spec-features.js');
-const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, decideOperation, decideVariants } = require('./contract/request-policy.js');
+const { REQUEST_OPERATIONS, policyOnlyIn, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, decideOperation, decideVariants } = require('./contract/request-policy.js');
 const { createTokenCache, tokensForCall, IDENTITY_CHANGED_MESSAGE } = require('./tokens.js');
 const { createRedactionScope } = require('./redaction.js');
 const { snapshot, copyWithoutSnapshot, readOwnedInputs, takeOwned, runFacts, handOver, requestShell } = require('./snapshot.js');
@@ -201,7 +201,12 @@ function createEngineWithProfile(ports, profile, options) {
   const { diagnostics, sdk, ownedInputs, capabilities, declared, services } = readOptions(options || {}, profile);
   const full = diagnostics === 'full';
   // The projector names a missing capability or service from the closed list, which the host's own list by definition lacks.
-  const projector = createSafeProjector({ profile, capabilities: [...new Set([...CAPABILITIES, LEGACY, ...NATIVE_CAPABILITY_NAMES])], services: SERVICES, operations: OPERATIONS });
+  // What this profile can call: the registry less the names it decides as policy only (request-policy.js policyOnlyIn). A registered
+  // operation that a profile keeps policy only is, under it, what it was before it was registered: not described, refused as not
+  // callable, and not among the names an answer lists as known.
+  const policyOnly = policyOnlyIn(profile.name);
+  const callable = OPERATIONS.filter((op) => !policyOnly.includes(op.id));
+  const projector = createSafeProjector({ profile, capabilities: [...new Set([...CAPABILITIES, LEGACY, ...NATIVE_CAPABILITY_NAMES])], services: SERVICES, operations: callable });
 
   // One token cache per engine instance, made on the first admitted run when the host supplies a token source (`ports.tokens.now` is
   // the host's clock). Deferred so that construction, describe() and every refusal read no port. The source, the cache and the mark
@@ -235,7 +240,7 @@ function createEngineWithProfile(ports, profile, options) {
     return {
       profile: { name: profile.name, summary: profile.summary },
       capabilities: [...capabilities],
-      operations: OPERATIONS
+      operations: callable
         .filter((op) => profile.operations[op.id] === 'on' && alwaysNeeded(op).every((c) => declared.includes(c)) && describeServices(op, services.available))
         .map((op) => ({
           id: op.id,
@@ -276,10 +281,10 @@ function createEngineWithProfile(ports, profile, options) {
     // The operation's name first: the request's own data property `op` (read without running a getter or a trap), resolved against
     // the registry. A policy-only (policy.js notCallable) or unknown name is the answer whatever the input holds: none of its input is read.
     const opId = request !== null && typeof request === 'object' ? ownData(request, 'op') : undefined;
+    if (policyOnly.includes(opId)) return { refusal: refuse({ id: opId }, notCallable(opId, profile, callable.map((o) => o.id))) };
     const op = typeof opId === 'string' ? findOperation(opId) : undefined;
-    if (!op && POLICY_ONLY_OPERATIONS.includes(opId)) return { refusal: refuse({ id: opId }, notCallable(opId, profile, OPERATIONS.map((o) => o.id))) };
     if (!op) {
-      const known = OPERATIONS.map((o) => o.id).join(', ');
+      const known = callable.map((o) => o.id).join(', ');
       const message = typeof opId === 'string' || opId === undefined ? `unknown operation ${JSON.stringify(opId)} (known: ${known})`
         : `unknown operation (an op that is not a string; known: ${known})`;
       return { refusal: refuse(null, engineError(CODES.UNKNOWN_OPERATION, message), { fullOp: typeof opId === 'string' ? opId : null }) };

@@ -18,7 +18,7 @@ const path = require('node:path');
 const PLUGIN = path.resolve(__dirname, '..', '..');
 const { createEngine, CAPABILITIES, CODES, PROFILES } = require('../../engine/index.js');
 const { assertProfileComplete } = require('../../engine/policy.js');
-const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, OPERATION_VARIANTS, RULES } = require('../../engine/contract/request-policy.js');
+const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, policyOnlyIn, OPERATION_VARIANTS, RULES } = require('../../engine/contract/request-policy.js');
 const { OPERATIONS } = require('../../engine/operations/registry.js');
 const { SPEC_FEATURES, TOP_LEVEL_KEYS, featuresUsedBy } = require('../../engine/contract/spec-features.js');
 const { renderCatalog } = require('../../engine/render-catalog.js');
@@ -375,22 +375,42 @@ test('describe() shows a variant of an offered operation that the profile refuse
   for (const op of hosted.operations.filter((o) => !['app.plan', 'spec.lint', 'spec.render'].includes(o.id))) assert.ok(!('refusedVariants' in op), op.id);
 });
 
-// Every name the request policy decides is an operation the engine runs: the build's apply (app.build), the last name only the policy
-// decided, now runs in the engine. The policy-only half of the catalogue is empty, so describe() lists nothing apart, and app.build is
-// offered as callable wherever its cell is on (both shipped profiles: hosting's finer rules decide what a hosted build may hold).
-test('every name the policy decides is an operation the engine runs: none is listed apart, and app.build is callable', () => {
+// The request policy decides some names that a host's own writer runs, not the engine: under 'hosting', app.build — the command line's
+// build runs it in the engine under 'local'. A caller must be able to tell such a name from an operation it can call, in the
+// catalogue, in the profile and in the answer to a call; under the profile that runs it, it is an operation like any other.
+test('a name the policy decides but the engine cannot run is listed apart, explained in the profile, and refused by a code of its own', async () => {
   const registered = OPERATIONS.map((o) => o.id);
   assert.deepStrictEqual([...POLICY_ONLY_OPERATIONS], REQUEST_OPERATIONS.filter((id) => !registered.includes(id)));
-  assert.deepStrictEqual([...POLICY_ONLY_OPERATIONS], []);
+  assert.deepStrictEqual(Object.fromEntries(Object.keys(PROFILES).map((name) => [name, [...policyOnlyIn(name)]])), { local: [], hosting: ['app.build'] });
   for (const [name, profile] of Object.entries(PROFILES)) {
-    assert.strictEqual(profile.operations['app.build'], 'on', name);
-    assert.strictEqual(profile.reasons['app.build'], undefined, `${name} gives no policy-only reason for app.build`);
+    for (const id of policyOnlyIn(name)) assert.match(profile.reasons[id] || '', /\S/, `${name} says why ${id} is not callable here`);
+    // 'full' is the local host's choice only (the command line); a hosted engine always answers safe projections.
     for (const diagnostics of name === 'local' ? ['safe', 'full'] : ['safe']) {
-      const described = createEngine(allCapabilities(), every({ profile: name, rollout: rolloutFlags({}), diagnostics })).describe();
-      assert.deepStrictEqual(described.policyOnly, []);
-      assert.strictEqual(described.operations.some((o) => o.id === 'app.build'), profile.operations['app.build'] === 'on', `${name}: app.build is offered where its cell is on`);
+      const engine = createEngine(allCapabilities(), every({ profile: name, rollout: rolloutFlags({}), diagnostics }));
+      const described = engine.describe();
+      assert.deepStrictEqual(described.policyOnly, policyOnlyIn(name).map((id) => ({ id, cell: profile.operations[id], reason: profile.reasons[id] })));
+      for (const id of policyOnlyIn(name)) {
+        assert.ok(!described.operations.some((o) => o.id === id), `${name}: ${id} is not offered as callable`);
+        const envelope = await engine.run({ op: id, input: { spec: sample() } });
+        assert.strictEqual(envelope.ok, false);
+        assert.strictEqual(envelope.op, id);
+        assert.strictEqual(envelope.error.code, CODES.OPERATION_NOT_CALLABLE, `${name}/${diagnostics} ${id}: ${JSON.stringify(envelope.error)}`);
+        assert.match(envelope.error.message, new RegExp(`'${id.replace('.', '\\.')}' .*not an operation this engine runs`));
+        assert.deepStrictEqual(envelope.error.details, { operation: id, profile: name, cell: profile.operations[id] });
+        assert.strictEqual(envelope.error.outcome, 'nothing');
+        assert.strictEqual(envelope.error.retry, false);
+      }
+      if (name === 'local') assert.ok(described.operations.some((o) => o.id === 'app.build'), 'local: app.build is offered as callable');
     }
   }
+  // Refused before any port is read: the hosted engine's ports throw on the first read.
+  const untouched = createEngine(new Proxy({}, { get(_, key) { throw new Error(`port ${String(key)} read`); } }), every({ profile: 'hosting', rollout: rolloutFlags({}) }));
+  const refused = await untouched.run({ op: 'app.build', input: { spec: sample(), env: 'https://contoso.crm.dynamics.com', workspaceDir: '/w', options: { apply: true } } });
+  assert.strictEqual(refused.error.code, CODES.OPERATION_NOT_CALLABLE);
+  // A profile with such a name on and no reason saying it is policy only is incomplete: the cell alone would read as callable.
+  const unexplained = clone(PROFILES.hosting);
+  delete unexplained.reasons['app.build'];
+  assert.throws(() => assertProfileComplete(unexplained, KNOWN), /operations 'app\.build' is "on" .*policy only/);
 });
 
 test('describe() lists only what the capabilities supplied allow', () => {

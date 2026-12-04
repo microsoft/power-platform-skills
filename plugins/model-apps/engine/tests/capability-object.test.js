@@ -16,6 +16,7 @@ const assert = require('node:assert/strict');
 const { createEngine, CAPABILITIES, CODES } = require('../index.js');
 const { OPERATIONS } = require('../operations/registry.js');
 const PROFILES = require('../profiles/index.js');
+const { policyOnlyIn } = require('../contract/request-policy.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -115,8 +116,9 @@ const refusalOf = (member) => (member === 'url' || member === 'pluginVersion'
   : { code: CODES.CAPABILITY_UNAVAILABLE, key: 'capability', name: member });
 
 const ROWS = [];
-// A profile offers an input only when the operation's cell, and the cell of every variant the input takes, is on.
-const offered = (profile, op, input) => [op.id, ...(op.variants || []).filter((v) => v.applies(input)).map((v) => v.id)]
+// A profile offers an input only when the operation's cell, and the cell of every variant the input takes, is on, and the profile does
+// not keep the operation policy only (app.build under 'hosting': engine-profiles.test.js holds its refusal).
+const offered = (profile, op, input) => !policyOnlyIn(profile).includes(op.id) && [op.id, ...(op.variants || []).filter((v) => v.applies(input)).map((v) => v.id)]
   .every((id) => PROFILES[profile].operations[id] === 'on');
 for (const op of OPERATIONS) {
   for (const input of INPUTS[op.id]) {

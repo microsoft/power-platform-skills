@@ -28,8 +28,7 @@
 //                   teardownStaleMs(), how long a teardown that stopped being seen still counts as running.
 //   lease           withAppBuildLease and applyWorkspaceOf, the app's build lease and the workspace it names (scripts/lib/app-operation-lease.js).
 //   generations     the envelope's members that mint a generation from entropy (scripts/lib/apply-snapshot.js); its others are pure.
-//                   makeEnvelope(identity) takes the identity as a producer: the host chooses its maker before `identity()` reads the
-//                   live identity, as `snap.makeEnvelope({ … })` read the maker before it built its argument.
+//                   makeEnvelope(identity) takes a producer, so the host picks its maker before the identity is read, as before.
 //   annotateContentHashes            the spec's content hashes, over the app's source files (scripts/lib/content-hash.js).
 //   assertConfigurationCreatesClear  the configuration create receipt guard, over the workspace's receipts (scripts/lib/configuration-create-guard.js).
 //   clock()         now, in milliseconds since the epoch: how long ago a running teardown was last seen.

@@ -58,3 +58,47 @@ test('app.build in a bare V8 context: an apply that reaches a Node global fails 
   assert.match(JSON.stringify(there.envelopes[0].error), /process is not defined/);
   assert.notDeepEqual(there, onNode);
 });
+
+// What an apply refuses before it takes the lease or checks the sign-in: a spec it cannot name the app of, and the plan's options a
+// build never runs with. Each is INVALID_INPUT with nothing done; the ports record that neither the lease nor the sign-in was reached.
+async function refusedBeforeLease(spec, options) {
+  const ports = applyPorts();
+  const engine = nodeEngine.createEngine({ files: ports.files, environment: ports.environment }, { profile: 'local', capabilities: ['files', 'environment'], services: SERVICES });
+  const envelope = await engine.run({ op: 'app.build', input: { spec, env: ENV, workspaceDir: 'w', options } });
+  return { envelope, reached: ports.trace.map(([name]) => name) };
+}
+
+test('app.build refuses a spec it cannot name the app of before the lease: INVALID_INPUT, nothing done, never a raw TypeError', async () => {
+  const { solution, app } = planSpec();
+  for (const spec of [{}, null, [], { solution }, { app }, { app: 'x', solution }, { app, solution: null }]) {
+    const { envelope, reached } = await refusedBeforeLease(spec, { apply: true });
+    assert.equal(envelope.ok, false, JSON.stringify(spec));
+    assert.equal(envelope.error.code, 'INVALID_INPUT', `${JSON.stringify(spec)}: ${JSON.stringify(envelope.error)}`);
+    assert.equal(envelope.error.outcome, 'nothing');
+    assert.deepEqual(reached, [], JSON.stringify(spec));
+  }
+});
+
+test('app.build refuses the plan options an apply never runs with at admission: the structural profile and a push preview', async () => {
+  for (const options of [{ apply: true, profile: 'structural' }, { apply: true, previewPush: true }, { apply: true, livePlan: false, previewPush: true }]) {
+    const { envelope, reached } = await refusedBeforeLease(planSpec(), options);
+    assert.equal(envelope.error && envelope.error.code, 'INVALID_INPUT', JSON.stringify(options));
+    assert.equal(envelope.error.outcome, 'nothing');
+    assert.deepEqual(reached, [], `${JSON.stringify(options)}: neither the lease nor the sign-in check is reached`);
+  }
+  // What the command line accepts beside --apply is admitted: --no-live-plan, a plan or deploy profile, previewPush false.
+  for (const options of [{ apply: true, livePlan: false }, { apply: true, profile: 'deploy' }, { apply: true, profile: 'plan', previewPush: false }]) {
+    const { envelope, reached } = await refusedBeforeLease(planSpec(), options);
+    assert.equal(envelope.ok, true, `${JSON.stringify(options)}: ${JSON.stringify(envelope.error)}`);
+    assert.ok(reached.includes('environment.preflightAuth'));
+  }
+});
+
+test('app.build hands its lease a warning writer: a stale lock taken over is a report line of the run', async () => {
+  const workspace = new Map([['staleLease', true]]);
+  const ports = applyPorts({ workspace });
+  const engine = nodeEngine.createEngine({ files: ports.files, environment: ports.environment }, { profile: 'local', capabilities: ['files', 'environment'], services: SERVICES });
+  const envelope = await engine.run(request(planSpec()));
+  assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
+  assert.match(ports.text.join(''), /^⚠ took over a stale build lock of \S+\n/m);
+});
