@@ -162,6 +162,14 @@ async function startService(org, certificate) {
       }
     });
   });
+  // Keep idle connections open far longer than any run, so only the client (the measured process's agent, which keeps an idle
+  // socket about 4-5 s) ever closes one. Node's default keepAliveTimeout (5 s, plus 1 s of keepAliveTimeoutBuffer on recent releases) is
+  // barely above the client's: on a loaded runner this process — it hosts every parallel run's fake and serves payloads of tens
+  // of MiB — or the child can stall past it, and the server then closes a socket the client has just written a request on. The
+  // client sees ECONNRESET with no answer, which a build rightly reports as a write whose outcome is unknown and stops. That is
+  // a race of this fake's idle timer, not of what the test measures.
+  // See https://nodejs.org/api/http.html#serverkeepalivetimeout
+  server.keepAliveTimeout = 10 * 60 * 1000;
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   return { port: server.address().port, received, close: () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }) };
 }
