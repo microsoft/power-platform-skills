@@ -7,7 +7,7 @@
 // the scope registers nothing.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { withDashboardWorkspaceScope } = require('../lib/dashboard-recovery-workspace.js');
+const { withDashboardWorkspaceScope } = require('../host/dashboard-recovery-workspace.js');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { inLeasePublication } = require('./helpers/lease-publication-host.js');
 

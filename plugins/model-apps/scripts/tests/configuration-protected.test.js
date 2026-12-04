@@ -27,7 +27,7 @@ const { STAGES } = require('../../engine/support/stages.js');
 const { RETRY } = require('../host/retry-policy.js');
 const B = require('../lib/configuration-create-bindings.js');
 const P = require('../host/configuration-protected.js');
-const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
+const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
 
 const SOL = 'ContosoSol';
 function baseSpec(extra = {}) {

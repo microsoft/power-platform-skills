@@ -36,7 +36,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { assertSafeOutputDir, assertPlainFileTarget, assertFileReplaceable, writeFileSafe } = require('../../lib/safe-fs.js');
+const { assertSafeOutputDir, assertPlainFileTarget, assertFileReplaceable, writeFileSafe } = require('../safe-fs.js');
 const { redactFileData } = require('../../lib/output-redaction.js');
 const { writeBaseline: writeDeployedBaseline } = require('../deployed-baseline.js');
 const { writePageTree, assertPageTreeReplaceable, makePageStage, removePageStage, stagedReadbackRefused } = require('./page-tree-swap.js');

@@ -76,7 +76,7 @@
 //   sdkErrors   make(code, message), the bundle's SdkError (engine/support/sdk-errors.js), made when a refusal is
 //   addressText (address) the text of an address as the host's transport takes it (on Node a URL is its `href`, anything else String())
 //   uuid        () a random UUID, for the boundaries of an answer to a guarded pin that was not sent
-// The Node binding at scripts/lib/app-component-scope.js hands Node's in. Bytes are read with the engine's own decoder (engine/support/utf8.js),
+// The Node binding at scripts/host/app-component-scope.js hands Node's in. Bytes are read with the engine's own decoder (engine/support/utf8.js),
 // which refuses what Node's `isUtf8` refuses — a sequence that is not UTF-8 — and keeps a byte order mark as U+FEFF, as Buffer#toString does.
 const { takePorts } = require('../../support/required-ports.js');
 const { decodeUtf8, utf8ByteLength, UTF8_MODES } = require('../../support/utf8.js');

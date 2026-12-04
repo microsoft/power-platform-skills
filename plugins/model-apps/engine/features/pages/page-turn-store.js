@@ -10,7 +10,7 @@
 // shape, so an adapter cannot widen what a record means.
 //   get(turnId)          -> record | null (null ONLY when no record exists)
 //   bind(turnId, record) -> the record now held for the id (the caller's, or one that was there first)
-// The store's logic takes its files as a port (`files`: the host's path math, reads and its exclusive write); scripts/lib/page-turn-store.js
+// The store's logic takes its files as a port (`files`: the host's path math, reads and its exclusive write); scripts/host/page-turn-store.js
 // binds it to Node's.
 const { normalizeTurnId, validateTurnRecord, incompleteRecord } = require('./page-turn-intent.js');
 

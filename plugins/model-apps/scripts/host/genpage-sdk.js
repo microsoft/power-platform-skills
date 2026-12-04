@@ -18,14 +18,14 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
-const { makeAppComponentScope } = require('../lib/app-component-scope.js');
+const { makeAppComponentScope } = require('./app-component-scope.js');
 const { makeTempWorkspace } = require('../lib/temp-workspace.js');
 const { withCause } = require('./retry-policy.js');
 const { mergeBindings } = require('./page-bindings.js');
 // A caller-held page turn id: the complete request it is bound to (lib/page-turn-intent.js) and the caller's store of those bindings (lib/page-turn-store.js).
-const { normalizeTurnId, normalizeTurnRequest, hashEffectiveInputs, makeTurnRecord, validateTurnRecord, turnDifference } = require('../lib/page-turn-intent.js');
-const { makeTurnBindingStore } = require('../lib/page-turn-store.js');
-const { retiredCompilerRecord } = require('../lib/genpage-compiler-identity.js');
+const { normalizeTurnId, normalizeTurnRequest, hashEffectiveInputs, makeTurnRecord, validateTurnRecord, turnDifference } = require('./page-turn-intent.js');
+const { makeTurnBindingStore } = require('./page-turn-store.js');
+const { retiredCompilerRecord } = require('./genpage-compiler-identity.js');
 const { GUID_RE, enumerateGenPages, readServerPage, presentServerPage, readGenPage } = require('../../engine/read/genpage-view.js');
 const { createGenpageBackend } = require('../../engine/features/app/genpage-backend.js');
 const { genpageError, sourceText, dataSourcesOf, contentFingerprint } = require('../../engine/features/pages/content.js');
@@ -57,7 +57,7 @@ const backend = createGenpageBackend({
     retiredCompilerRecord: bare(retiredCompilerRecord), isDeepStrictEqual: bare(isDeepStrictEqual),
   },
   pageView: { enumerateGenPages: bare(enumerateGenPages), readServerPage: bare(readServerPage), presentServerPage: bare(presentServerPage), readGenPage: bare(readGenPage) },
-  compiler: { vendoredCompiler: () => require('../lib/genpage-compiler-identity.js').vendoredCompiler(readVendorJson) },
+  compiler: { vendoredCompiler: () => require('./genpage-compiler-identity.js').vendoredCompiler(readVendorJson) },
   modules: {
     makerSdk: () => require('../lib/maker-sdk.js'),
     // These two answer an object of accessors, each reading its member of the module when the engine reads it: the engine destructures

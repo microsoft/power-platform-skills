@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Records, from the page backend (scripts/host/genpage-sdk.js) and the app component limit (scripts/lib/app-component-scope.js) as they
+// Records, from the page backend (scripts/host/genpage-sdk.js) and the app component limit (scripts/host/app-component-scope.js) as they
 // stood before they moved into the engine (BASE below), every library function, Node built-in and ambient global they reached, WHEN it was
 // taken and HOW it was called. genpage-backend-captures.test.js reads the table and probes the moments a later change could move:
 //   moment   load   taken when the file loaded (a statement at column 0)
@@ -30,7 +30,7 @@ const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 
 const BASE = '1988ceab6';
-const FILES = ['scripts/host/genpage-sdk.js', 'scripts/lib/app-component-scope.js'];
+const FILES = ['scripts/host/genpage-sdk.js', 'scripts/host/app-component-scope.js'];
 const FIXTURE = path.join(__dirname, '..', 'fixtures', 'genpage-backend-captures.json');
 const REPO = path.resolve(__dirname, '..', '..', '..', '..', '..');
 const PROBE = path.join(__dirname, 'probe-genpage-backend-hand-ins.js');

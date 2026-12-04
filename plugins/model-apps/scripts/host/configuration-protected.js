@@ -16,7 +16,7 @@
 // Each handed function is called as the module called it: with no receiver and the caller's arguments.
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
 const B = require('../lib/configuration-create-bindings.js');
-const E = require('../lib/configuration-value-entrance.js');
+const E = require('./configuration-value-entrance.js');
 const A = require('../lib/configuration-artifacts.js');
 const { defaultApprovalToken } = require('../lib/managed-create-context.js');
 const { attemptProvenUnsent } = require('../lib/managed-bindings.js');
@@ -24,7 +24,7 @@ const { withConfigurationWriteView } = require('../lib/configuration-transport.j
 const pendingCode = require('../lib/managed-bindings.js').CODES.pending;
 const {
   setThroughPort, portSetRefusal, sealOperationSeam, leaseBindingsOf, sealLeasePorts, portValuePair, portCheckedAnswer,
-} = require('../lib/configuration-protected-sets.js');
+} = require('./configuration-protected-sets.js');
 const { waitPort } = require('./node/ports/wait.js');
 const { createConfigurationProtected } = require('../../engine/features/configuration/configuration-protected.js');
 

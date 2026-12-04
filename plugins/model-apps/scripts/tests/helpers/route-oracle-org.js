@@ -572,7 +572,7 @@ function spec(extra = {}) {
 // plugin frames of every write. A scenario that does not opt in records exactly as before.
 const REACH_WITNESS = Object.freeze({
   modules: [
-    { file: 'scripts/lib/configuration-create-writer.js', exports: [{ name: 'createDefaultConfigurationWriter', returns: ['executeCreateUnit', 'publishNewRuleOnce'] }] },
+    { file: 'scripts/host/configuration-create-writer.js', exports: [{ name: 'createDefaultConfigurationWriter', returns: ['executeCreateUnit', 'publishNewRuleOnce'] }] },
     { file: 'scripts/lib/configuration-create-bindings.js', exports: ['postPlannedVariableValue'] },
     { file: 'engine/features/web-resources/web-resource-reconcile.js', exports: ['applyWebResourceUpdate'] },
     { file: 'scripts/host/dashboard-reconcile.js', exports: ['settleDeclaredDashboard', 'publishDeclaredDashboard'] },

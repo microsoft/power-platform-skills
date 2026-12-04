@@ -14,10 +14,10 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const nodeBuffer = require('node:buffer');
 const { FIXTURE, PROBE } = require('./helpers/record-genpage-backend-captures.js');
-const pageTurnIntent = require('../lib/page-turn-intent.js');
+const pageTurnIntent = require('../host/page-turn-intent.js');
 const makerSdk = require('../lib/maker-sdk.js');
 const genpageSdk = require('../host/genpage-sdk.js');
-const { makeAppComponentScope } = require('../lib/app-component-scope.js');
+const { makeAppComponentScope } = require('../host/app-component-scope.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE: accountTable } = require('./helpers/fake-genpage-server.js');
 
 const SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Hello</div>; }\n";

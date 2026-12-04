@@ -29,7 +29,7 @@ const RELEASED = {
   'scripts/lib/workflow-effect-context.js': ['MISMATCH', 'WORKFLOW_STATES', 'apiPath', 'batchParts', 'classifyWorkflowRequest', 'createRunWorkflowEffectGate', 'createWorkflowEffectGate',
     'currentWorkflowContext', 'currentWorkflowEffect', 'headerValue', 'parseBatch', 'requestBodySha256', 'runWithWorkflowEffect', 'withWorkflowEffectView', 'workflowEffectFacets'],
   'engine/features/dashboards/dashboard-create-reopen.js': ['provenRefusedCreate', 'rateLimitedWords', 'reopenedDraft'],
-  'scripts/lib/dashboard-recovery-workspace.js': ['boundCoordinator', 'boundRunner', 'createWiring', 'declaredScope', 'permitFacet', 'publisherOf', 'readRetainedCopy', 'requestRetainedDigest',
+  'scripts/host/dashboard-recovery-workspace.js': ['boundCoordinator', 'boundRunner', 'createWiring', 'declaredScope', 'permitFacet', 'publisherOf', 'readRetainedCopy', 'requestRetainedDigest',
     'requireRetainedPresent', 'retainedAdoption', 'runnerOf', 'unknownWrite', 'unknownWriteMessage', 'unknownWriteStop', 'unsentCopyMessage', 'withDashboardWorkspaceScope'],
   'scripts/host/dashboard-reconcile.js': ['KIND', 'OWNED_PARAMS', 'PROOF_SCHEMA', 'TILE_KIND', 'canonicalDeclaration', 'committedDeclaration', 'committedProjectionInput', 'dashboardKey',
     'isDeclaredDashboard', 'layoutOf', 'liveTile', 'preservationMatches', 'projectDashboard', 'publishDeclaredDashboard', 'seedInPlace', 'settleDeclaredDashboard', 'validateDeclaredDashboard'],
@@ -37,7 +37,7 @@ const RELEASED = {
   'scripts/host/form-layout-reconcile.js': ['FAMILY', 'PROOF_SCHEMA', 'declaredHostsOf', 'declaredLayoutOf', 'declaredOptions', 'declaredSlotRows', 'formCatalogIntent', 'formLayoutKey',
     'formProjection', 'hydrateDeclaredForm', 'isDeclaredForm', 'packDeclaredLayout', 'planDeclaredFormLayout', 'projectFormComposite', 'proveFormComposite', 'publishDeclaredFormTable',
     'reconcileDeclaredForm', 'verifyDeclaredForm'],
-  'scripts/lib/workflow-drive.js': ['ACTIVE', 'COMPLETION_TOO_LARGE', 'DRAFT', 'HASH_BOUND', 'NAME_BOUND', 'STATE_BODY', 'activationDraftAt', 'answeredRefusal',
+  'scripts/host/workflow-drive.js': ['ACTIVE', 'COMPLETION_TOO_LARGE', 'DRAFT', 'HASH_BOUND', 'NAME_BOUND', 'STATE_BODY', 'activationDraftAt', 'answeredRefusal',
     'bindWorkflowPort', 'causeChain', 'coded', 'completionBytesFor', 'completionWithin', 'createCopyGuard', 'createWorkflowDriver', 'isTypedFinal', 'leavesOutcomeOpen',
     'workflowLifecycleRunner', 'workflowPortBound'],
   'scripts/host/rule-settlement.js': ['EDIT_REFUSED_REMEDY', 'PROOF_SCHEMA', 'compileRuleIntent', 'editsOf', 'isAvailabilityRefusal', 'isDeclaredRule', 'projectRule',
@@ -55,7 +55,7 @@ const RELEASED = {
     'protectedConfigurationFor'],
   'scripts/lib/creates-port.js': ['ALREADY_EXISTS', 'createCompositeCreatesPort', 'createCompositePortForSpec', 'createCreatesPort', 'createCreatesPortForSpec', 'createIntentCatalog',
     'interpretCompositePush', 'interpretPushResult', 'markPreSend', 'primaryDispatchEvidence'],
-  'scripts/lib/stable-view-refusal.js': ['acceptRefusal', 'fileOf', 'heldPlan', 'heldRefusal', 'heldStop', 'keptDraft', 'keptRefusedDraft', 'pendingAdvice', 'placeOf', 'readAt',
+  'scripts/host/stable-view-refusal.js': ['acceptRefusal', 'fileOf', 'heldPlan', 'heldRefusal', 'heldStop', 'keptDraft', 'keptRefusedDraft', 'pendingAdvice', 'placeOf', 'readAt',
     'refusedStop', 'resumeReader', 'retireRefusal', 'underLease', 'unproved'],
   'scripts/lib/managed-checked-run.js': ['answeredBy', 'checkedRunOf', 'sealCheckedRun'],
   'scripts/lib/connection-inventory-refusals.js': ['inventoryRefusal', 'isInventoryRefusal'],
@@ -64,8 +64,8 @@ const RELEASED = {
   'scripts/host/genpage-sdk.js': ['GUID_RE', 'PRE_WRITE_REFUSALS', 'configJson', 'contentFingerprint', 'dataSourcesOf', 'describeDivergence', 'draftOf', 'entityTablesOfSiteMap',
     'genPagesOfSiteMap', 'genpageError', 'holdsWhatWasSent', 'makeGenpageSdk', 'makeTurnBindingStore', 'missingTableOf', 'normalizeTurnId', 'pageFolderFiles', 'promptTranscript',
     'readTurnRecord', 'sourceText', 'suppliedButBlank', 'unescapePacName', 'watchThrottles', 'writeOutcome'],
-  'scripts/lib/app-component-scope.js': ['makeAppComponentScope'],
-  'scripts/lib/page-turn-intent.js': ['MIGRATION_ADVICE', 'TURN_INTENT_DOMAIN', 'TURN_RECORD_FORMAT', 'TURN_REQUEST_DOMAIN', 'canonicalJson', 'environmentFingerprint', 'finalTurnIntent',
+  'scripts/host/app-component-scope.js': ['makeAppComponentScope'],
+  'scripts/host/page-turn-intent.js': ['MIGRATION_ADVICE', 'TURN_INTENT_DOMAIN', 'TURN_RECORD_FORMAT', 'TURN_REQUEST_DOMAIN', 'canonicalJson', 'environmentFingerprint', 'finalTurnIntent',
     'hashEffectiveInputs', 'hashTurnRequest', 'incompleteRecord', 'makeTurnRecord', 'normalizeTurnId', 'normalizeTurnRequest', 'strictJsonCopy', 'turnDifference', 'validateTurnRecord'],
   'scripts/lib/configuration-transport.js': ['configurationSendOnce', 'configurationWriteFacets', 'inConfigurationWrite', 'withConfigurationWrite', 'withConfigurationWriteView'],
   'scripts/lib/app-theme-reads.js': ['HEADER_SETTING', 'IDENTITY_UNPROVEN', 'KEY_ATTRIBUTES', 'MAX_PAGES', 'READ_INCOMPLETE', 'THEME_BASES', 'THEME_SETTING', 'ambientThemeReads',
@@ -111,7 +111,7 @@ const RELEASED = {
     'acceptResultFor', 'artifactFor', 'classifyConstituent', 'createClassifier', 'createSetClassifier', 'declarationSha256Of', 'decodeConfigurationRow',
     'decodeSelectedRow', 'editShapeOf', 'observe', 'pinApiLabels', 'planOf', 'postPlannedVariableValue', 'projectionOf', 'readAllPages', 'readComponentTypes',
     'readConfigurationConflicts', 'readConfigurationRow', 'readDefaultConfigurationRow', 'readMembers', 'ruleStateOf', 'semanticOf'],
-  'scripts/lib/configuration-protected-sets.js': [
+  'scripts/host/configuration-protected-sets.js': [
     'leaseBindingsOf', 'portCheckedAnswer', 'portSetRefusal', 'portValuePair', 'protectedLeasePort', 'protectedOperationSeam', 'sealLeasePorts',
     'sealOperationSeam', 'setThroughPort'],
   'scripts/lib/configuration-body-creates.js': [
@@ -120,10 +120,10 @@ const RELEASED = {
     'attachConfigurationCreateBridge', 'configurationCreateBridgeOf'],
   'scripts/host/managed-standalone-fence.js': ['APP_WRITE_WITHHELD', 'assertStandaloneAppWrite', 'createUnreadableStoreBarrier', 'openStandaloneAppWriteFence',
     'openStandaloneManagedFence', 'rereadManagedFence'],
-  'scripts/lib/configuration-value-entrance.js': [
+  'scripts/host/configuration-value-entrance.js': [
     'acceptValueResult', 'classifierFor',
   ],
-  'scripts/lib/configuration-create-writer.js': [
+  'scripts/host/configuration-create-writer.js': [
     'attachConfigurationCreateBridge', 'classifyCreateAcknowledgment', 'classifyNewRulePublicationAcknowledgment', 'configurationCreateBridgeOf',
     'createDefaultConfigurationWriter',
   ],
@@ -188,7 +188,7 @@ const ORDER = {
     'decodeConfigurationRow', 'pinApiLabels', 'EV_TYPES', 'API_BINDINGS', 'API_STEPS', 'PARAM_TYPES', 'MATCH_CODES', 'readConfigurationConflicts', 'readAllPages',
     'readComponentTypes', 'observe', 'editShapeOf', 'projectionOf', 'semanticOf', 'readMembers', 'ruleStateOf',
   ],
-  'scripts/lib/configuration-protected-sets.js': [
+  'scripts/host/configuration-protected-sets.js': [
     'setThroughPort', 'portSetRefusal', 'sealOperationSeam', 'protectedOperationSeam', 'leaseBindingsOf', 'sealLeasePorts', 'protectedLeasePort', 'portValuePair',
     'portCheckedAnswer',
   ],
@@ -200,10 +200,10 @@ const ORDER = {
   ],
   'scripts/host/managed-standalone-fence.js': ['openStandaloneManagedFence', 'assertStandaloneAppWrite', 'openStandaloneAppWriteFence', 'rereadManagedFence',
     'createUnreadableStoreBarrier', 'APP_WRITE_WITHHELD'],
-  'scripts/lib/configuration-value-entrance.js': [
+  'scripts/host/configuration-value-entrance.js': [
     'classifierFor', 'acceptValueResult',
   ],
-  'scripts/lib/configuration-create-writer.js': [
+  'scripts/host/configuration-create-writer.js': [
     'attachConfigurationCreateBridge', 'configurationCreateBridgeOf', 'createDefaultConfigurationWriter', 'classifyCreateAcknowledgment',
     'classifyNewRulePublicationAcknowledgment',
   ],
@@ -243,7 +243,7 @@ for (const [file, names] of Object.entries(RELEASED)) {
 // `length/kind/name`, the kind `new` where Reflect.construct accepts it as a constructor (an ordinary function) and `call` where it
 // does not (an arrow, a method or an async function). A caller that constructs, reads `.length` or `.name` finds what it found.
 const SHAPES = {
-  'scripts/lib/workflow-drive.js': {
+  'scripts/host/workflow-drive.js': {
     ACTIVE: 'string', COMPLETION_TOO_LARGE: 'string', DRAFT: 'string', HASH_BOUND: 'string', NAME_BOUND: 'string', STATE_BODY: 'object',
     activationDraftAt: '3/call/activationDraftAt', answeredRefusal: '1/new/answeredRefusal', bindWorkflowPort: '1/new/bindWorkflowPort',
     causeChain: '1/new/causeChain', coded: '2/new/coded', completionBytesFor: '1/new/completionBytesFor', completionWithin: '4/new/completionWithin',
@@ -280,7 +280,7 @@ const SHAPES = {
     readTurnRecord: '2/call/readTurnRecord', sourceText: '1/new/sourceText', suppliedButBlank: '1/new/suppliedButBlank', unescapePacName: '1/new/unescapePacName',
     watchThrottles: '2/new/watchThrottles', writeOutcome: '1/new/writeOutcome',
   },
-  'scripts/lib/app-component-scope.js': { makeAppComponentScope: '0/new/makeAppComponentScope' },
+  'scripts/host/app-component-scope.js': { makeAppComponentScope: '0/new/makeAppComponentScope' },
   'scripts/lib/configuration-transport.js': {
     configurationSendOnce: '3/new/configurationSendOnce', configurationWriteFacets: '0/new/configurationWriteFacets', inConfigurationWrite: '0/call/inConfigurationWrite',
     withConfigurationWrite: '1/new/withConfigurationWrite', withConfigurationWriteView: '1/new/withConfigurationWriteView',
@@ -357,7 +357,7 @@ const SHAPES = {
     readConfigurationRow: '3/call/readConfigurationRow', readDefaultConfigurationRow: '3/call/readDefaultConfigurationRow', readMembers: '2/call/readMembers',
     ruleStateOf: '2/new/ruleStateOf', semanticOf: '2/new/semanticOf',
   },
-  'scripts/lib/configuration-protected-sets.js': {
+  'scripts/host/configuration-protected-sets.js': {
     leaseBindingsOf: '1/new/leaseBindingsOf', portCheckedAnswer: '3/new/portCheckedAnswer', portSetRefusal: '3/call/portSetRefusal',
     portValuePair: '2/new/portValuePair', protectedLeasePort: '3/new/protectedLeasePort', protectedOperationSeam: '1/new/protectedOperationSeam',
     sealLeasePorts: '2/new/sealLeasePorts', sealOperationSeam: '5/new/sealOperationSeam', setThroughPort: '3/new/setThroughPort',
@@ -377,7 +377,7 @@ const ASYNC = {
   'scripts/host/build-writer/steps.js': ['driveBuildSteps'],
   'scripts/lib/build-writer/run-feature-state.js': [],
   'scripts/host/genpage-sdk.js': ['readTurnRecord'],
-  'scripts/lib/app-component-scope.js': [],
+  'scripts/host/app-component-scope.js': [],
   'scripts/lib/configuration-transport.js': [],
   'scripts/lib/app-theme-reads.js': ['assertThemeIdentityConstraint', 'readThemeSettingIdentity'],
   'scripts/lib/managed-bindings.js': [],
@@ -395,7 +395,7 @@ const ASYNC = {
     'editShapeOf', 'observe', 'postPlannedVariableValue', 'readAllPages', 'readComponentTypes', 'readConfigurationConflicts', 'readConfigurationRow',
     'readDefaultConfigurationRow', 'readMembers'
   ],
-  'scripts/lib/configuration-protected-sets.js': [],
+  'scripts/host/configuration-protected-sets.js': [],
   'scripts/lib/configuration-body-creates.js': [],
   'scripts/lib/configuration-create-bridge.js': [],
 };

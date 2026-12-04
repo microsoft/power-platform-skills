@@ -66,7 +66,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { assertSafeOutputDir, assertPlainFileTarget } = require('./lib/safe-fs.js');
+const { assertSafeOutputDir, assertPlainFileTarget } = require('./host/safe-fs.js');
 const { generatedFolders } = require('./host/node/page-tree-swap.js');
 const { parseArgs, validateFlags, emitResult, preflightAuth, readLanguageCodeFlag } = require('./lib/dataverse-auth.js');
 const { nodeTransport } = require('./host/node-transport.js');

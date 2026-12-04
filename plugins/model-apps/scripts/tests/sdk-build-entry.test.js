@@ -439,11 +439,11 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     'engine/contract/phase-diff.js', 'engine/features/pages/solution.js']);
   const HANDED_SETTLEMENT_BINDINGS = new Set(['scripts/host/form-layout-reconcile.js', 'engine/managed/bound-runner.js', 'writer/dashboards.js']);
   const MOVED_WITH_THE_TAIL = new Set(['writer/entry.js', 'writer/command-states.js', 'writer/run.js', 'scripts/host/genpage-sdk.js',
-    'engine/transport/workspace-storage-guard.js', 'scripts/lib/app-component-scope.js', 'scripts/host/page-bindings.js',
+    'engine/transport/workspace-storage-guard.js', 'scripts/host/app-component-scope.js', 'scripts/host/page-bindings.js',
     'engine/support/page-nesting.js', 'engine/features/pages/typed-push.js', 'engine/features/forms/page-reference-guard.js',
-    'engine/managed/systemform-inventory.js', 'scripts/lib/page-turn-intent.js', 'engine/features/pages/page-turn-intent.js',
-    'scripts/lib/page-turn-store.js', 'engine/features/pages/page-turn-store.js', 'engine/read/genpage-view.js',
-    'scripts/lib/genpage-compiler-identity.js', 'engine/features/pages/compiler-identity.js', 'engine/ports/writer.js',
+    'engine/managed/systemform-inventory.js', 'scripts/host/page-turn-intent.js', 'engine/features/pages/page-turn-intent.js',
+    'scripts/host/page-turn-store.js', 'engine/features/pages/page-turn-store.js', 'engine/read/genpage-view.js',
+    'scripts/host/genpage-compiler-identity.js', 'engine/features/pages/compiler-identity.js', 'engine/ports/writer.js',
     'engine/ports/leases.js', 'engine/features/commands/command-state-transport.js', 'scripts/lib/creates-passthrough.js',
     'engine/contract/operation-inputs.js']);
   // Exempt too, by name, since the app component limit's logic moved into the engine (engine/features/app/app-component-scope.js): the

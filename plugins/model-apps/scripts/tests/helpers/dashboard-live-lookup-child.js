@@ -5,7 +5,7 @@
 // an unconfirmed create. Prints the words of each case as JSON. A process of its own because the replacements are process-wide.
 const path = require('node:path');
 const lib = path.join(__dirname, '..', '..', 'lib');
-const recovery = require(path.join(lib, 'dashboard-recovery-workspace.js'));
+const recovery = require(path.join(lib, '..', 'host', 'dashboard-recovery-workspace.js'));
 const reopen = require(path.join(lib, '..', '..', 'engine', 'features', 'dashboards', 'dashboard-create-reopen.js'));
 const flags = require(path.join(lib, 'cli-failure.js'));
 const facts = require(path.join(lib, 'managed-bindings.js'));

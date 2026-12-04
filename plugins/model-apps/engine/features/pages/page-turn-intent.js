@@ -321,7 +321,7 @@ function turnDifference(held, mine) {
   return held.intentSha256 === mine.intentSha256 ? '' : 'its intent differs';
 }
 
-// The two readers of an environment URL, bound to a host's `url` port; scripts/lib/page-turn-intent.js binds them to Node's.
+// The two readers of an environment URL, bound to a host's `url` port; scripts/host/page-turn-intent.js binds them to Node's.
 function createTurnIntent({ url }) {
   return {
     environmentFingerprint: (environment) => environmentFingerprint(environment, url),

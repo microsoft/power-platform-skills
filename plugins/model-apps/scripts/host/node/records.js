@@ -88,7 +88,7 @@ const { ownerStamp, ownerState, processAlive } = require('../../lib/process-owne
 // The lease's bounds are the engine lease's own constants: the library binding (lib/record-lease.js) only re-exports them, and makes a
 // Node lease this adapter does not use.
 const { LEASE_ATTEMPTS, LEASE_WAIT_MS } = require('../../../engine/state/record-lease.js');
-const { assertSafeOutputDir, writeFileSafe } = require('../../lib/safe-fs.js');
+const { assertSafeOutputDir, writeFileSafe } = require('../safe-fs.js');
 const { redactFileData, redactOutput } = require('../../lib/output-redaction.js');
 const { physicalOf, entryClassifier } = require('./records-names.js');
 const { createNodeOwner } = require('./records-owner.js');

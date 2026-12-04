@@ -41,11 +41,11 @@ function readAt(at) {
 // Run `change(current)` under the companion's lease against the companion as it is now: what it answers is written (false: removed) and
 // read back. Throws when the lease is not taken, `change` refuses or the file is not as asked, so a failed write is never taken for one made.
 function underLease(at, change) {
-  const leased = require('./record-lease.js').withRecordLease(at.root, at.name, () => {
+  const leased = require('../lib/record-lease.js').withRecordLease(at.root, at.name, () => {
     const next = change(readAt(at));
     if (next === null) return;
     if (next === false) fs.unlinkSync(path.join(at.root, at.name));
-    else require('./apply-snapshot-store.js').writeFileAtomic(path.join(at.root, at.name), `${JSON.stringify(next)}\n`);
+    else require('../lib/apply-snapshot-store.js').writeFileAtomic(path.join(at.root, at.name), `${JSON.stringify(next)}\n`);
     if (canonicalJson(readAt(at)) !== canonicalJson(next || null)) throw new Error('it did not read back as it was written');
   });
   if (!leased.ok) throw new Error(leased.reason);
@@ -57,7 +57,7 @@ const fileOf = (at) => path.join(at.root, at.name);
 const { pendingAdvice, keptDraft, unproved, heldStop, heldPlan, resumeReader, keptRefusedDraft } = rules;
 const { refusedStop, heldRefusal, acceptRefusal, retireRefusal } = rules.createStableViewRefusal({
   refusedViewCreates: { placeOf, readAt, underLease, fileOf },
-  expectedCreateBody: (sdk, family, id, draft) => require('./create-request-body.js').expectedCreateBody(sdk, family, id, draft),
+  expectedCreateBody: (sdk, family, id, draft) => require('../lib/create-request-body.js').expectedCreateBody(sdk, family, id, draft),
 });
 
 // One object literal of names, as before the split: Node finds a CommonJS module's named exports for an ESM `import { name }` only

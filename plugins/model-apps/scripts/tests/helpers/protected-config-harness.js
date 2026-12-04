@@ -13,7 +13,7 @@ const { createDeferredManagedCreateGate } = require('../../lib/managed-create-tr
 const { createManagedCreateContext } = require('../../lib/managed-create-context.js');
 const { openManagedBindings } = require('../../lib/managed-bindings.js');
 const { createConfigurationRuntime } = require('../../host/configuration-build.js');
-const { attachConfigurationCreateBridge } = require('../../lib/configuration-create-writer.js');
+const { attachConfigurationCreateBridge } = require('../../host/configuration-create-writer.js');
 const B = require('../../lib/configuration-create-bindings.js');
 const P = require('../../host/configuration-protected.js');
 

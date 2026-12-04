@@ -48,7 +48,7 @@ const { commandStateAuthorizationKeys } = require('./host/command-state-contract
 const { workspaceBindingError, probeWorkspaceBindingError } = require('./host/workspace-binding.js');
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./lib/dataverse-auth.js');
 const { openJournal } = lazyFunctions(() => require('./host/build-journal.js'));
-const { assertSafeOutputDir, writeFileSafe, assertBuildWorkspace } = require('./lib/safe-fs.js');
+const { assertSafeOutputDir, writeFileSafe, assertBuildWorkspace } = require('./host/safe-fs.js');
 const { annotateContentHashes, appSourceFileErrors } = lazyFunctions(() => require('./host/content-hash.js'));
 const { baselinePath, confinedReader, writeBaseline, readBaseline, baselineForBuild } = lazyFunctions(() => require('./host/deployed-baseline.js'));
 const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('./host/changed-only-flow.js')); const protectedConfigurationFull = () => require('./host/changed-only-flow.js').PROTECTED_CONFIGURATION_FULL;

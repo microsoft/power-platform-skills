@@ -38,11 +38,11 @@ test('every binding gives an ESM import each name its require gives', async () =
 });
 
 test('a caller\'s fs given as null fails as it did before the split, and makes no folder on the real disk', () => {
-  const { makeTurnBindingStore } = require('../lib/page-turn-store.js');
+  const { makeTurnBindingStore } = require('../host/page-turn-store.js');
   const folder = path.join(makeTempDir('state-null-fs-'), 'turns');
   const store = makeTurnBindingStore(folder, { fs: null });
   assert.throws(() => store.get(TURN), TypeError);
-  const { makeTurnRecord } = require('../lib/page-turn-intent.js');
+  const { makeTurnRecord } = require('../host/page-turn-intent.js');
   const record = makeTurnRecord({ turnId: TURN, operation: 'update', environmentFingerprint: 'e'.repeat(64), pageId: '77777777-7777-4777-8777-777777777777', requestSha256: 'a'.repeat(64), effectiveInputsSha256: 'f'.repeat(64) });
   assert.throws(() => store.bind(TURN, record), TypeError);
   assert.equal(fs.existsSync(folder), false);
@@ -122,7 +122,7 @@ test('a record lease is released by the helper taken at load, even if the module
 });
 
 test('an environment whose conversion throws is the turn\'s argument error, as one that is no URL', () => {
-  const { environmentFingerprint } = require('../lib/page-turn-intent.js');
+  const { environmentFingerprint } = require('../host/page-turn-intent.js');
   let conversions = 0;
   const environment = {
     [Symbol.toPrimitive]() {

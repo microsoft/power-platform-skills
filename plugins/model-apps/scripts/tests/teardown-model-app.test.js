@@ -457,7 +457,7 @@ function loadTeardownCli({
     if (id === './host/teardown-app-run.js') return require('../host/teardown-app-run.js');
     if (id === './host/engine-node-core.js') return require('../host/engine-node-core.js');
     if (id === './host/teardown-records.js') return require('../host/teardown-records.js');
-    if (id === './lib/dashboard-create-journal.js') return require('../lib/dashboard-create-journal.js');
+    if (id === './host/dashboard-create-journal.js') return require('../host/dashboard-create-journal.js');
     if (id === './host/ordinary-view-continuation.js') return require('../host/ordinary-view-continuation.js');
     if (id === './host/teardown-arguments.js') return require('../host/teardown-arguments.js');
     if (id === '../engine/features/tables/field-security.js') return require('../../engine/features/tables/field-security.js');

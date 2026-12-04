@@ -57,10 +57,10 @@ function createNodeStateFiles({ fs: customFs } = {}) {
     unlink: (file) => fs().unlinkSync(file),
     mkdirp: (dir) => fs().mkdirSync(dir, { recursive: true }),
     writeAtomic: own ? refuse('writeAtomic') : (file, text, options) => require('../../lib/apply-snapshot-store.js').writeFileAtomic(file, text, options),
-    appendSafe: (file, text) => require('../../lib/safe-fs.js').appendFileSafe(file, text, ...(own ? [withFs(undefined)] : [])),
-    removeSafe: (file) => require('../../lib/safe-fs.js').removeFileSafe(file, ...(own ? [withFs(undefined)] : [])),
-    writeSafe: (file, text, options) => require('../../lib/safe-fs.js').writeFileSafe(file, text, withFs(options)),
-    safeDir: (dir, options) => require('../../lib/safe-fs.js').assertSafeOutputDir(dir, withFs(options)),
+    appendSafe: (file, text) => require('../safe-fs.js').appendFileSafe(file, text, ...(own ? [withFs(undefined)] : [])),
+    removeSafe: (file) => require('../safe-fs.js').removeFileSafe(file, ...(own ? [withFs(undefined)] : [])),
+    writeSafe: (file, text, options) => require('../safe-fs.js').writeFileSafe(file, text, withFs(options)),
+    safeDir: (dir, options) => require('../safe-fs.js').assertSafeOutputDir(dir, withFs(options)),
     // An exclusive create that never writes over a name holding anything (lib/exclusive-file.js says what it answers, and why it looks
     // before and after the open); written through the output guard, as writeSafe writes.
     createNew: (file, text) => require('../../lib/exclusive-file.js').createExclusiveFile(fs(), file, text, (data) => require('../../lib/output-redaction.js').redactFileData(data)),

@@ -26,7 +26,7 @@ const { createStableCreates, stableViewIdentityFor } = rules.createStableBuild({
   compositePortForSpec: (...args) => createCompositePortForSpec(...args),
   markPreSend: (...args) => markPreSend(...args),
   expectedCreateBody: (...args) => expectedCreateBody(...args),
-  refusal: () => require('../lib/stable-view-refusal.js'),
+  refusal: () => require('./stable-view-refusal.js'),
   bindings: () => require('../lib/managed-bindings.js'),
   featureContract: () => require('../lib/managed-feature-contract.js'),
 });

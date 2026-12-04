@@ -25,7 +25,7 @@ const { settleDeclaredRule, compileRuleIntent, validateDeclaredRule } = require(
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { largestRule } = require('./helpers/workflow-largest.js');
 const { carryToViews } = require('./helpers/sdk-views.js');
-const { createWorkflowDriver } = require('../lib/workflow-drive.js');
+const { createWorkflowDriver } = require('../host/workflow-drive.js');
 
 const APP = 'contoso_app';
 const SOL = 'contoso_solution';
@@ -1380,7 +1380,7 @@ test('an activation another process records as made while this one replays it is
 // carries that code or that status. Inert on today's bundle, whose errors carry no facts.
 test('a typed final error is never an availability refusal, nor an answered refusal, whatever its chain also says', () => {
   const { isAvailabilityRefusal } = require('../host/rule-settlement.js');
-  const { answeredRefusal } = require('../lib/workflow-drive.js');
+  const { answeredRefusal } = require('../host/workflow-drive.js');
   const unavailable = { code: 'BUSINESS_RULE_API_UNAVAILABLE' };
   const refused = { code: 'CONNECTION_ERROR', statusCode: 403 };
   assert.deepEqual([isAvailabilityRefusal(Object.assign(new Error('x'), unavailable)), !!answeredRefusal(Object.assign(new Error('x'), refused))], [true, true], 'control: without facts, both are refusals');

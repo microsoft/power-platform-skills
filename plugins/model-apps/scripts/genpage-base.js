@@ -28,7 +28,7 @@ const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.j
 const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { makeGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js'));
 const { nodeTransport } = require('./host/node-transport.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
-const { writeFileSafe } = require('./lib/safe-fs.js');
+const { writeFileSafe } = require('./host/safe-fs.js');
 const {
   pageHash,
   writeMarker,

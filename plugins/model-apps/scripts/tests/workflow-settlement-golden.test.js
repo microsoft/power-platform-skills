@@ -281,7 +281,7 @@ const SCENARIOS = {
 const V = require('../../engine/tests/helpers/process-flow-vectors.js');
 const { HTTP_SEND_HISTORY } = require('../lib/sdk-http-client.js');
 function vectors() {
-  const { completionBytesFor } = require('../lib/workflow-drive.js');
+  const { completionBytesFor } = require('../host/workflow-drive.js');
   const { isAvailabilityRefusal } = require('../host/rule-settlement.js');
   return V.pureAnswers({ completionBytesFor, isAvailabilityRefusal, HTTP_SEND_HISTORY });
 }

@@ -618,56 +618,56 @@
       "receiver": "bare"
     },
     {
-      "from": "scripts/lib/app-component-scope.js",
+      "from": "scripts/host/app-component-scope.js",
       "module": "node:buffer",
       "name": "isUtf8",
       "moment": "load",
       "receiver": "bare"
     },
     {
-      "from": "scripts/lib/app-component-scope.js",
+      "from": "scripts/host/app-component-scope.js",
       "module": "(ambient)",
       "name": "URL",
       "moment": "call",
       "receiver": "instanceof"
     },
     {
-      "from": "scripts/lib/app-component-scope.js",
+      "from": "scripts/host/app-component-scope.js",
       "module": "(ambient)",
       "name": "URL",
       "moment": "call",
       "receiver": "new"
     },
     {
-      "from": "scripts/lib/app-component-scope.js",
+      "from": "scripts/host/app-component-scope.js",
       "module": "./maker-sdk.js",
       "name": "SdkError",
       "moment": "call",
       "receiver": "bare"
     },
     {
-      "from": "scripts/lib/app-component-scope.js",
+      "from": "scripts/host/app-component-scope.js",
       "module": "(ambient)",
       "name": "Buffer.from",
       "moment": "call",
       "receiver": "module"
     },
     {
-      "from": "scripts/lib/app-component-scope.js",
+      "from": "scripts/host/app-component-scope.js",
       "module": "(ambient)",
       "name": "Buffer.isBuffer",
       "moment": "call",
       "receiver": "module"
     },
     {
-      "from": "scripts/lib/app-component-scope.js",
+      "from": "scripts/host/app-component-scope.js",
       "module": "(ambient)",
       "name": "Buffer.byteLength",
       "moment": "call",
       "receiver": "module"
     },
     {
-      "from": "scripts/lib/app-component-scope.js",
+      "from": "scripts/host/app-component-scope.js",
       "module": "node:crypto",
       "name": "randomUUID",
       "moment": "call",

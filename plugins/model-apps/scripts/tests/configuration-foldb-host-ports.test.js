@@ -63,7 +63,7 @@ const MODULES = {
   'configuration-protected': {
     make: createConfigurationProtected,
     made: () => ({
-      bindings: require('../lib/configuration-create-bindings.js'), entrance: require('../lib/configuration-value-entrance.js'), artifacts: require('../lib/configuration-artifacts.js'),
+      bindings: require('../lib/configuration-create-bindings.js'), entrance: require('../host/configuration-value-entrance.js'), artifacts: require('../lib/configuration-artifacts.js'),
       defaultApprovalToken: fn(), attemptProvenUnsent: fn(), withConfigurationWriteView: fn(),
       setThroughPort: fn(), portSetRefusal: fn(), sealOperationSeam: fn(), leaseBindingsOf: fn(), sealLeasePorts: fn(), portValuePair: fn(), portCheckedAnswer: fn(),
       // A value, read once when the module is made: refused last, with the rest, when absent.

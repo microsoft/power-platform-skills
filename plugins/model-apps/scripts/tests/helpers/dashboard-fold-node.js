@@ -21,7 +21,7 @@ async function main() {
   };
   Object.assign(require(path.join(lib, 'maker-sdk.js')), world.maker);
   const answers = await V.dashboardAnswers({
-    recovery: require(path.join(lib, 'dashboard-recovery-workspace.js')),
+    recovery: require(path.join(lib, '..', 'host', 'dashboard-recovery-workspace.js')),
     reopen: require(path.join(lib, '..', '..', 'engine', 'features', 'dashboards', 'dashboard-create-reopen.js')),
     plain: require(path.join(lib, '..', 'host', 'dashboard-plain-publication.js')),
     reconcile: require(path.join(lib, '..', 'host', 'dashboard-reconcile.js')),

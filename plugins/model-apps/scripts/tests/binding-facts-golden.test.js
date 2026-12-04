@@ -28,12 +28,12 @@ test('whether a publish answer proves its publication is exactly as recorded', (
 });
 
 test('a carrier\'s bound runner, and what each refusing runner throws, are exactly as recorded', async () => {
-  const { boundRunner } = require('../lib/dashboard-recovery-workspace.js');
+  const { boundRunner } = require('../host/dashboard-recovery-workspace.js');
   assert.deepStrictEqual(await V.boundRunnerAnswers(boundRunner), GOLDEN.boundRunner);
 });
 
 test('the workflow port\'s bind and its check are exactly as recorded', () => {
-  assert.deepStrictEqual(V.workflowPortAnswers(require('../lib/workflow-drive.js')), GOLDEN.workflowPort);
+  assert.deepStrictEqual(V.workflowPortAnswers(require('../host/workflow-drive.js')), GOLDEN.workflowPort);
 });
 
 test('the shared-form-cells note counts its budget in UTF-8 bytes exactly as recorded', () => {

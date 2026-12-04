@@ -187,7 +187,7 @@ async function runtimeStep(h, norm, s, { bindings, workspaceDir, creates }) {
 }
 
 function bridge(h) {
-  const { attachConfigurationCreateBridge } = require('../../lib/configuration-create-writer.js');
+  const { attachConfigurationCreateBridge } = require('../../host/configuration-create-writer.js');
   attachConfigurationCreateBridge(h.sdk, { httpClient: h.httpClient, apiUrl: (p) => h.sdk.dataverse.apiUrl(p), sleep: async () => {} });
 }
 

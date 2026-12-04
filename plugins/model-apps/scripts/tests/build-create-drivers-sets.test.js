@@ -21,12 +21,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const G = require('./helpers/gate-pairs.js');
 const B = require('../lib/configuration-create-bindings.js');
-const E = require('../lib/configuration-value-entrance.js');
+const E = require('../host/configuration-value-entrance.js');
 const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
 const { configSpec, configHarness, withContext, configPass } = require('./helpers/protected-config-harness.js');
 const { createTerminalAuthority, TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createConfigurationOpener, createSetDrivers, familyAnswer } = require('../host/build-create-drivers.js');
-const { sealOperationSeam } = require('../lib/configuration-protected-sets.js');
+const { sealOperationSeam } = require('../host/configuration-protected-sets.js');
 const { mintOperation, enterOperation, leaseParent, isLeaseParent } = require('../../engine/gates/build-operations.js');
 const { checkedRunOf } = require('../lib/managed-checked-run.js');
 

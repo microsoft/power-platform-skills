@@ -10,7 +10,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { sha256 } = require('../../engine/support/hash.js');
 const S = require('../lib/configuration-create-state.js');
-const R = require('../lib/configuration-create-recovery.js');
+const R = require('../host/configuration-create-recovery.js');
 
 const KIND_TABLE = {
   'env-definition': { root: true, parentKinds: [], publicFields: { schemaname: 'string', displayname: 'string', type: 'integer', description: 'nullable-string' }, privateFields: ['defaultValue', 'valueSchema'] },

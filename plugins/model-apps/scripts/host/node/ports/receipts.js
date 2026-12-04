@@ -12,7 +12,7 @@
 const fs = require('node:fs');
 
 function receiptsPort() {
-  const { assertPlainFileTarget, unlinkWithRetry } = require('../../../lib/safe-fs.js');
+  const { assertPlainFileTarget, unlinkWithRetry } = require('../../safe-fs.js');
   const { invalidateSnapshot } = require('../../../lib/apply-snapshot-store.js');
   return Object.freeze({
     // The device and file id with `bigint`: a Windows file id is 64 bits and does not fit a double.

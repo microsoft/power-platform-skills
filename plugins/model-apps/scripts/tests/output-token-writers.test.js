@@ -11,7 +11,7 @@ const { spawnSync } = require('node:child_process');
 const bundle = require('../lib/sdk-bundle.js');
 const { createMakerSdk } = require('../lib/maker-sdk.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { writeFileSafe, appendFileSafe } = require('../lib/safe-fs.js');
+const { writeFileSafe, appendFileSafe } = require('../host/safe-fs.js');
 const { writeFileAtomic } = require('../lib/apply-snapshot-store.js');
 const { noteToken } = require('../lib/output-redaction.js');
 const ai = require('../../engine/features/forms/artifact-intent.js');
@@ -95,7 +95,7 @@ test('lib/apply-snapshot-store.js writes the snapshot, the baseline and the reco
   assert.strictEqual(JSON.parse(dashboards).dashboards['Clean Overview'].id, id, 'ordinary dashboard names are unchanged');
   // The record of a plain dashboard's create (lib/dashboard-create-journal.js) holds the maker's name too, so it is written by the same writer.
   // A name the writer had to change does not read back as the entry meant, so it is not relied on: that create is not sent.
-  const { openDashboardJournal, PREFIX } = require('../lib/dashboard-create-journal.js');
+  const { openDashboardJournal, PREFIX } = require('../host/dashboard-create-journal.js');
   const journal = openDashboardJournal({ workspaceDir: dir, environment, appUniqueName: 'contoso_app', solutionUniqueName: 'ContosoSolution', leaseOk: () => true });
   const digest = { sha256: 'a'.repeat(64), tablet: false };
   assert.strictEqual(journal.cas('Clean Overview', undefined, journal.draft('Clean Overview', id, digest, { name: 'Clean Overview' })).ok, true);

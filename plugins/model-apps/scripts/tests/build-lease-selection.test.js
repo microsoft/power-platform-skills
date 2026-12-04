@@ -337,7 +337,7 @@ test('a workspace scope the build body opens names a declared create target only
   assert.ok(scopes.some((m) => m[1]), 'the dashboard scope names its declared create target');
   assert.match(body, /publication: publication \? publisherOf\(publication\(workspaceScope\.selection\)\) : undefined/, 'the publisher is handed the four members; move the pin with the hand-off');
   assert.doesNotMatch(body, /publication: publication \? publication\(workspaceScope\.selection\) :/, 'never the whole face');
-  const { publisherOf } = require('../lib/dashboard-recovery-workspace.js');
+  const { publisherOf } = require('../host/dashboard-recovery-workspace.js');
   const face = Object.freeze({ ready: () => 1, receiptReady: () => 2, receipt: () => 3, permit: () => 4, dry: () => 5 });
   const handed = publisherOf(face);
   assert.deepEqual([Reflect.ownKeys(handed).sort(), Object.isFrozen(handed)], [['permit', 'ready', 'receipt', 'receiptReady'], true]);

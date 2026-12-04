@@ -81,7 +81,7 @@ function nodeApplyPorts() {
   if (nodePorts) return nodePorts;
   const made = require('./build-apply-ports.js').applyPortsOver(hostApplyCaptures, stderrReport, engineMake);
   const { withAppBuildLease } = require('./app-operation-lease.js');
-  const { assertBuildWorkspace } = require('../lib/safe-fs.js');
+  const { assertBuildWorkspace } = require('./safe-fs.js');
   // The workspace checks the command line makes before its lease (a link at the workspace's name or at its journal's), made here before
   // this lease too: the operation calls its lease port first, so a direct request is refused before it reads, signs in or writes.
   const appLease = (scope, operation) => {

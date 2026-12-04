@@ -38,7 +38,7 @@ const { leaveLocksOfKilledBuild } = require('./helpers/killed-build-locks.js');
 
 // Loaded where it is used, so that every test below fails on its own assertion when the module is not there.
 const records = () => require('../host/dashboard-creation-records.js');
-const { applyDashboardDecision, parseDashboardDecision } = require('../lib/dashboard-create-journal.js');
+const { applyDashboardDecision, parseDashboardDecision } = require('../host/dashboard-create-journal.js');
 
 const keyIn = (text, action) => { const m = new RegExp(`${action}:dashboard-create:[0-9a-f-]{36}/[0-9a-f]{32}`).exec(text); assert.ok(m, `a ${action} key in: ${text}`); return m[0]; };
 const decide = (env, token) => applyDashboardDecision({ workspaceDir: env.harness.workspaceDir, environment: env.org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION, leaseOk: () => true }, parseDashboardDecision([token]));

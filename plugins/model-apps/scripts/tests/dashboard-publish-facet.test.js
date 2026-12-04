@@ -18,7 +18,7 @@ const realScopePublish = contract.publishManagedScope;
 let scopePublish = null;
 contract.publishManagedScope = (o) => (scopePublish ? scopePublish(o) : realScopePublish(o));
 const { publishDeclaredDashboard } = require('../host/dashboard-reconcile.js');
-const { withDashboardWorkspaceScope } = require('../lib/dashboard-recovery-workspace.js');
+const { withDashboardWorkspaceScope } = require('../host/dashboard-recovery-workspace.js');
 const { sendPermitOf } = require('../../engine/managed/managed-send-ports.js');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const D = require('./helpers/gate-pairs-dispatch.js');

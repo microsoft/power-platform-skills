@@ -215,6 +215,58 @@
     [
       "scripts/lib/view-publication-recovery.js",
       "scripts/host/view-publication-recovery.js"
+    ],
+    [
+      "scripts/lib/app-component-scope.js",
+      "scripts/host/app-component-scope.js"
+    ],
+    [
+      "scripts/lib/configuration-create-recovery.js",
+      "scripts/host/configuration-create-recovery.js"
+    ],
+    [
+      "scripts/lib/configuration-create-writer.js",
+      "scripts/host/configuration-create-writer.js"
+    ],
+    [
+      "scripts/lib/configuration-protected-sets.js",
+      "scripts/host/configuration-protected-sets.js"
+    ],
+    [
+      "scripts/lib/configuration-value-entrance.js",
+      "scripts/host/configuration-value-entrance.js"
+    ],
+    [
+      "scripts/lib/dashboard-create-journal.js",
+      "scripts/host/dashboard-create-journal.js"
+    ],
+    [
+      "scripts/lib/dashboard-recovery-workspace.js",
+      "scripts/host/dashboard-recovery-workspace.js"
+    ],
+    [
+      "scripts/lib/genpage-compiler-identity.js",
+      "scripts/host/genpage-compiler-identity.js"
+    ],
+    [
+      "scripts/lib/page-turn-intent.js",
+      "scripts/host/page-turn-intent.js"
+    ],
+    [
+      "scripts/lib/page-turn-store.js",
+      "scripts/host/page-turn-store.js"
+    ],
+    [
+      "scripts/lib/safe-fs.js",
+      "scripts/host/safe-fs.js"
+    ],
+    [
+      "scripts/lib/stable-view-refusal.js",
+      "scripts/host/stable-view-refusal.js"
+    ],
+    [
+      "scripts/lib/workflow-drive.js",
+      "scripts/host/workflow-drive.js"
     ]
   ]
 }

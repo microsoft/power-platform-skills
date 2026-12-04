@@ -22,7 +22,7 @@ const { parseUrlFacts } = require('../lib/contract-host.js');
 const { settleDeclaredRule, isAvailabilityRefusal } = createRuleSettlement({
   contract: require('../lib/managed-feature-contract.js'),
   workflowEffect: require('../lib/workflow-effect-context.js'),
-  drive: require('../lib/workflow-drive.js'),
+  drive: require('./workflow-drive.js'),
   url: Object.freeze({ parse: parseUrlFacts }),
 });
 

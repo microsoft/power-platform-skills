@@ -22,7 +22,7 @@ const FIXTURE = path.join(__dirname, 'fixtures', 'configuration-create-recovery-
 
 const nodeAnswers = () => withNodeEntropy((entropy) => createRecoveryVectors({
   S: require('../lib/configuration-create-state.js'),
-  R: require('../lib/configuration-create-recovery.js'),
+  R: require('../host/configuration-create-recovery.js'),
   host: nodeHost(),
   entropy,
 }));

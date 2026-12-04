@@ -16,8 +16,8 @@ const { configurationSendOnce } = require('../lib/configuration-transport.js');
 const A = require('../lib/configuration-artifacts.js');
 const P = require('../lib/configuration-create-plan.js');
 const S = require('../lib/configuration-create-state.js');
-const R = require('../lib/configuration-create-recovery.js');
-const W = require('../lib/configuration-create-writer.js');
+const R = require('../host/configuration-create-recovery.js');
+const W = require('../host/configuration-create-writer.js');
 
 const SOL = 'ContosoSol';
 const APP = 'contoso_app';

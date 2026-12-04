@@ -13,7 +13,7 @@ const path = require('node:path');
 const { API, configSpec, configHarness, withContext, configPass, shapeOf, savedUnpublishedRule } = require('./helpers/protected-config-harness.js');
 const { withManagedCreateSetView } = require('../lib/managed-create-transport.js');
 const { sendingIn } = require('./helpers/sdk-views.js');
-const { protectedOperationSeam, protectedLeasePort } = require('../lib/configuration-protected-sets.js');
+const { protectedOperationSeam, protectedLeasePort } = require('../host/configuration-protected-sets.js');
 const { createEngineConfigurationRuntime } = require('../host/configuration-build.js');
 const { checkedRunOf } = require('../lib/managed-checked-run.js');
 
@@ -234,7 +234,7 @@ test('the entry the opener is handed runs once, only while that opener is pendin
 });
 
 test('an operation\'s opener is spent once: a second opening is refused and only one push runs', async () => {
-  const { sealOperationSeam } = require('../lib/configuration-protected-sets.js');
+  const { sealOperationSeam } = require('../host/configuration-protected-sets.js');
   const port = {};
   let current = null;
   const opened = [];
@@ -632,7 +632,7 @@ test('only the protected configuration step and the root\'s create drivers name 
   };
   for (const dir of ['scripts', 'engine', 'hooks']) if (fs.existsSync(path.join(root, dir))) walk(path.join(root, dir));
   // The seam's rules (where the accessor and the sealer are defined) and its Node binding at the path the plugin always loaded.
-  const seam = 'scripts/lib/configuration-protected-sets.js';
+  const seam = 'scripts/host/configuration-protected-sets.js';
   const rules = 'engine/features/configuration/configuration-protected-sets.js';
   // The create drivers' rules, the hookup cell's and the leases' are each made over a host by the Node binding at the path the plugin
   // always loaded (named here beside it): the rules name what they are handed, and require none of it.
@@ -700,7 +700,7 @@ test('only the protected configuration step requires the seam\'s and the checked
   };
   for (const dir of ['scripts', 'engine', 'hooks']) if (fs.existsSync(path.join(root, dir))) walk(path.join(root, dir));
   const sealer = 'scripts/lib/managed-create-context.js';
-  const seam = 'scripts/lib/configuration-protected-sets.js';
+  const seam = 'scripts/host/configuration-protected-sets.js';
   // The seam's rules name the checked run in their prose only: they require nothing of it, and are handed the answer check.
   const rules = 'engine/features/configuration/configuration-protected-sets.js';
   const home = 'scripts/lib/managed-checked-run.js';

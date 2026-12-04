@@ -142,7 +142,7 @@
       true
     ]
   },
-  "scripts/lib/dashboard-recovery-workspace.js": {
+  "scripts/host/dashboard-recovery-workspace.js": {
     "boundCoordinator": [
       "function",
       3,

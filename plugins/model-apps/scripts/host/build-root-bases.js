@@ -15,7 +15,7 @@ const { makeTempWorkspace, sdkWorkspace } = require('../lib/temp-workspace.js');
 const { workspaceBindingError } = require('./workspace-binding.js');
 const { usesConfiguration } = require('../lib/configuration-artifacts.js');
 const { callEntryOf } = require('../../engine/context/scope-lineage.js');
-const { assertWorkspaceDir } = require('../lib/safe-fs.js');
+const { assertWorkspaceDir } = require('./safe-fs.js');
 const workspaceUpgrade = require('./node/workspace-upgrade.js');
 
 /**

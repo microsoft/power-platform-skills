@@ -10,7 +10,7 @@
 
 require('./helpers/own-temp-folder.js');
 const checkedRuns = require('../lib/managed-checked-run.js');
-const protectedSets = require('../lib/configuration-protected-sets.js');
+const protectedSets = require('../host/configuration-protected-sets.js');
 
 const contexts = [];
 const realCheckedRunOf = checkedRuns.checkedRunOf;

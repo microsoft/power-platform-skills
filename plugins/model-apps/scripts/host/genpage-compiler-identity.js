@@ -2,7 +2,7 @@
 // The Node binding of the vendored compiler's identity: its logic is engine/features/pages/compiler-identity.js, where the turn
 // request is normalized through the host's `url` port; this file hands it Node's (scripts/host/node/ports.js) so its caller
 // (host/genpage-sdk.js, the page backend's Node binding, which hands it to engine/features/app/genpage-backend.js) keeps the API it had. What the module does, and why, is said there.
-const { nodePorts } = require('../host/node/ports.js');
+const { nodePorts } = require('./node/ports.js');
 const engine = require('../../engine/features/pages/compiler-identity.js');
 
 // The SDK core's and its Node adapters' entries in the committed scripts/vendor/PROVENANCE.v2.json `files`. Named here, by the

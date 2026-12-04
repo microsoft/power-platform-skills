@@ -269,7 +269,7 @@ test('a reclaim names its observation as the reclaim fingerprints it; a resume t
 // and 'draft-at-version' only for a Draft at exactly the ETag the refused activation holds (a string, compared verbatim: the
 // same number in another spelling is another version) whose body the family proves to be the one this attempt created.
 test('the Draft read a reclaim is decided on answers draft-at-version only for a Draft at the held ETag whose body is proved', async () => {
-  const { activationDraftAt } = require('../lib/workflow-drive.js');
+  const { activationDraftAt } = require('../host/workflow-drive.js');
   const at = Object.freeze({ rowId: MAIN, expectedVersion: VERSION, expected: expected('rule') });
   const draft = { version: VERSION, view: { status: 'Draft', body: 'proved' } };
   const answer = async (live, { held = at, proved = (v) => v.body === 'proved' } = {}) => {

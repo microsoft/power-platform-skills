@@ -43,7 +43,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { sha256 } = require('../../engine/support/hash.js');
-const { assertSafeOutputDir, assertPlainFileTarget } = require('../lib/safe-fs.js');
+const { assertSafeOutputDir, assertPlainFileTarget } = require('./safe-fs.js');
 // The workspace lease's path comes through the store's function (leasePath), not its LEASE_FILE constant: a call is what the operations'
 // closure measurement sees (tests/op-closure.test.js), and data taken from a module outside engine/ would widen their reach unseen.
 const { acquireLease, releaseLease, leasePath } = require('../lib/apply-snapshot-store.js');

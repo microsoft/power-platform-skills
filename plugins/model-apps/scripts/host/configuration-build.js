@@ -22,11 +22,11 @@ const {
   artifacts: C,
   BuildHalt,
   RETRY,
-  createWriter: () => require('../lib/configuration-create-writer.js'),
+  createWriter: () => require('./configuration-create-writer.js'),
   createState: () => require('../lib/configuration-create-state.js'),
   createPlan: () => require('../lib/configuration-create-plan.js'),
   bodyCreates: () => require('../lib/configuration-body-creates.js'),
-  createRecovery: () => require('../lib/configuration-create-recovery.js'),
+  createRecovery: () => require('./configuration-create-recovery.js'),
   parseUrl: (produce) => new URL(produce()),
 });
 

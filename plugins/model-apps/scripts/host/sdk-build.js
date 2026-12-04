@@ -50,7 +50,7 @@ const { businessRuleDef } = require('../../engine/build/writer/business-rules.js
 // one managed feature contract when it loads, so the command still makes each here, as the writer loads, before any request. The parts
 // took these functions when they loaded, so they are taken here, as the writer loads: a library export replaced after that does not
 // reach a build, as it did not before (nodeWriterDefaults below hands them to the parts).
-const { withDashboardWorkspaceScope, boundCoordinator } = require('../lib/dashboard-recovery-workspace.js');
+const { withDashboardWorkspaceScope, boundCoordinator } = require('./dashboard-recovery-workspace.js');
 const { applyBpfStages, inspectBpfStages } = require('../../engine/build/writer/business-process-flows.js');
 const { COMMAND_DEFAULT_PARAMETERS, commandDef } = require('../../engine/build/writer/commands.js');
 // The dashboards part's two are loaded just BEFORE it, so every module they load (the contract and its engine modules among them)
@@ -171,7 +171,7 @@ const nodeWriterDefaults = Object.freeze({
   // The dry run's push preview and the engine route's workflow drive, each looked up where the run uses it, as the run required each
   // there: the preview's two functions as they stand then, called bare; the drive's bindWorkflowPort called as a method of its module.
   pushPreview: () => require('./push-preview.js'),
-  workflowDrive: () => require('../lib/workflow-drive.js'),
+  workflowDrive: () => require('./workflow-drive.js'),
 });
 
 // The writer's ports on the local route (engine/ports/writer.js says what each is): the ONE place they are composed for Node. Called once
@@ -197,7 +197,7 @@ function nodeWriterPorts() {
   const files = node.files;
   const viewHolds = () => require('./default-view-holds.js');
   const continuations = () => require('./ordinary-view-continuation.js');
-  const refusals = () => require('../lib/stable-view-refusal.js');
+  const refusals = () => require('./stable-view-refusal.js');
   const scratch = () => require('./node/ports/scratch.js').scratchPort();
   return Object.freeze({
     clock: node.clock,

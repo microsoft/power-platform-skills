@@ -123,7 +123,7 @@ const sameFrame = (recorded, wanted, source) => recorded === wanted
   || (recorded.slice(recorded.indexOf('#')) === wanted.slice(wanted.indexOf('#')) && sameFile(fileOf(recorded), fileOf(wanted))
     && (!source || declares(source, fileOf(wanted), wanted.slice(wanted.indexOf('#') + 1))));
 // `want` (frame strings, innermost first) appears in `frames` in that order, not necessarily adjacent: e.g.
-// ['scripts/lib/configuration-create-writer.js#sendCompiledRow', 'scripts/lib/configuration-create-writer.js#publishNewRuleOnce'].
+// ['scripts/host/configuration-create-writer.js#sendCompiledRow', 'scripts/host/configuration-create-writer.js#publishNewRuleOnce'].
 function framesInclude(frames, want, source) {
   let i = 0;
   for (const f of (frames || []).map(frameOf)) if (i < want.length && sameFrame(f, want[i], source)) i += 1;

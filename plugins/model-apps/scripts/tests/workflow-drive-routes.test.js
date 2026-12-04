@@ -23,7 +23,7 @@ context.withWorkflowEffectView = (record, fn) => (explicitOpen ? explicitOpen(re
 
 const { ORIGIN, createManagedWire, sdkOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createWorkflowDriver } = require('../lib/workflow-drive.js');
+const { createWorkflowDriver } = require('../host/workflow-drive.js');
 const { openManagedBindings } = require('../lib/managed-bindings.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');

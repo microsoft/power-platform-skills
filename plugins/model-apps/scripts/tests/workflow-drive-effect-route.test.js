@@ -42,7 +42,7 @@ const { BuildHalt } = require('../host/entity-provision.js');
 const { RETRY } = require('../host/retry-policy.js');
 const { settleDeclaredRule } = require('../host/rule-settlement.js');
 const { settleDeclaredBpf } = require('../host/bpf-settlement.js');
-const { createWorkflowDriver } = require('../lib/workflow-drive.js');
+const { createWorkflowDriver } = require('../host/workflow-drive.js');
 
 const RULE = {
   name: 'Hide fax', entity: 'account', reconcile: 'declared',

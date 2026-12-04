@@ -23,7 +23,7 @@ const {
   RETRY,
   files: filesPort(),
   parseUrl: (produce) => new URL(produce()),
-  createRecovery: () => require('../lib/configuration-create-recovery.js'),
+  createRecovery: () => require('./configuration-create-recovery.js'),
   createState: () => require('../lib/configuration-create-state.js'),
   createPlan: () => require('../lib/configuration-create-plan.js'),
   configurationArtifacts: () => require('../lib/configuration-artifacts.js'),

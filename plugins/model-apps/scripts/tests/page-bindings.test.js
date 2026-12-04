@@ -1313,7 +1313,7 @@ const configurationRouted = (() => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
   const { configurationSendOnce } = require('../lib/configuration-transport.js');
   const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
-  const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
+  const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
   const CONFIG_KIND = /^(environmentVariable|connectionReference|customApi|duplicateRule)/;
   const CONFIG_PATH = /^\/(duplicaterules|EntityDefinitions\(LogicalName='(connectionreference|customapi|duplicaterule)'\))/;
   return async function routed(mock, spec) {

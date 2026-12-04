@@ -188,7 +188,7 @@ test('the Node makerSdk, scratch, view continuation records and refused view cre
   assert.equal(stores.viewContinuations.holdsDraftFile('/ws', 'id'), 'holdsDraftFile');
   assert.deepEqual(seen, [['make', 'writer-'], ['remove', '/made'], ['readRecord', '/ws', 'f.json'], ['amendRecord', '/ws', 'f.json', change], ['holdsDraftFile', '/ws', 'id']]);
 
-  const refusals = require('../lib/stable-view-refusal.js');
+  const refusals = require('../host/stable-view-refusal.js');
   const at = { root: '/ws', name: 'f.json' };
   seen.length = 0;
   for (const name of ['placeOf', 'readAt', 'underLease', 'fileOf']) t.mock.method(refusals, name, (...args) => { seen.push([name, ...args]); return name; });
@@ -218,7 +218,7 @@ test('making and taking the Node writer ports loads none of the SDK bundle, the 
     "const sdkBuild = require('./scripts/host/sdk-build.js')",
     "require('./engine/ports/writer.js').takeWriterPorts('probe', sdkBuild.nodeWriterPorts())",
   ]);
-  for (const gated of ['scripts/lib/maker-sdk.js', 'scripts/lib/sdk-bundle.js', 'scripts/host/node/ports/scratch.js', 'scripts/host/node/scratch.js', 'scripts/host/ordinary-view-continuation.js', 'scripts/host/default-view-holds.js', 'scripts/lib/stable-view-refusal.js']) {
+  for (const gated of ['scripts/lib/maker-sdk.js', 'scripts/lib/sdk-bundle.js', 'scripts/host/node/ports/scratch.js', 'scripts/host/node/scratch.js', 'scripts/host/ordinary-view-continuation.js', 'scripts/host/default-view-holds.js', 'scripts/host/stable-view-refusal.js']) {
     assert.equal(facade.includes(gated) || taken.includes(gated), false, gated);
   }
 });

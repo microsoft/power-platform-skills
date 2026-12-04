@@ -11,11 +11,11 @@
 // build without configuration never loads this one: lib/configuration-create-bridge.js. Its two functions are re-exported
 // as themselves, taken after the rules have read the plan's tables, as the module took them.
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
-const P = require('./configuration-create-plan.js');
-const B = require('./configuration-create-bindings.js');
-const S = require('./configuration-create-state.js');
-const { withConfigurationWriteView } = require('./configuration-transport.js');
-const { waitPort } = require('../host/node/ports/wait.js');
+const P = require('../lib/configuration-create-plan.js');
+const B = require('../lib/configuration-create-bindings.js');
+const S = require('../lib/configuration-create-state.js');
+const { withConfigurationWriteView } = require('../lib/configuration-transport.js');
+const { waitPort } = require('./node/ports/wait.js');
 const { createConfigurationCreateWriter } = require('../../engine/features/configuration/configuration-create-writer.js');
 
 const { createDefaultConfigurationWriter, classifyCreateAcknowledgment, classifyNewRulePublicationAcknowledgment } = createConfigurationCreateWriter({
@@ -25,7 +25,7 @@ const { createDefaultConfigurationWriter, classifyCreateAcknowledgment, classify
   withConfigurationWriteView: (...args) => withConfigurationWriteView(...args),
   ...waitPort(),
 });
-const { attachConfigurationCreateBridge, configurationCreateBridgeOf } = require('./configuration-create-bridge.js');
+const { attachConfigurationCreateBridge, configurationCreateBridgeOf } = require('../lib/configuration-create-bridge.js');
 
 module.exports = {
   attachConfigurationCreateBridge,

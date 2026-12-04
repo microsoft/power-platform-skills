@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { types } = require('node:util');
 
-const PATHS = ['scripts/host/dashboard-reconcile.js', 'scripts/host/dashboard-plain-publication.js', 'scripts/lib/dashboard-recovery-workspace.js', 'engine/features/dashboards/dashboard-create-reopen.js'];
+const PATHS = ['scripts/host/dashboard-reconcile.js', 'scripts/host/dashboard-plain-publication.js', 'scripts/host/dashboard-recovery-workspace.js', 'engine/features/dashboards/dashboard-create-reopen.js'];
 const constructible = (f) => { try { Reflect.construct(String, [], f); return true; } catch { return false; } };
 const shapeOf = (value) => (typeof value === 'function'
   ? ['function', value.length, value.name, constructible(value), types.isAsyncFunction(value)]

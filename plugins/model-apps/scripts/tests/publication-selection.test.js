@@ -9,12 +9,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 // Every dashboard workspace scope opened, as the code that opens it receives it. sdk-build.js takes the function once, when
 // it is loaded, so the module's export is wrapped here, before anything below loads it.
-const workspaceModule = require('../lib/dashboard-recovery-workspace.js');
+const workspaceModule = require('../host/dashboard-recovery-workspace.js');
 const scopesOpened = [];
 const openScope = workspaceModule.withDashboardWorkspaceScope;
 workspaceModule.withDashboardWorkspaceScope = (options, fn) => openScope(options, (scope) => { scopesOpened.push(scope); return fn(scope); });
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { withDashboardWorkspaceScope } = require('../lib/dashboard-recovery-workspace.js');
+const { withDashboardWorkspaceScope } = require('../host/dashboard-recovery-workspace.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { inLeasePublication } = require('./helpers/lease-publication-host.js');
 const D = require('./helpers/gate-pairs-dispatch.js');

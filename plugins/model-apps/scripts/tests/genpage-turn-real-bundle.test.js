@@ -472,7 +472,7 @@ function retiredV1Identity() {
 }
 
 test('REAL BUNDLE: a turn binds the v2 SDK that compiles its page — and a record bound under the retired v1 SDK is refused with nothing written and advice to look first, never retried as the same request', async () => {
-  const { normalizeTurnRequest, makeTurnRecord } = require('../lib/page-turn-intent.js');
+  const { normalizeTurnRequest, makeTurnRecord } = require('../host/page-turn-intent.js');
   await inWorld(async ({ server, genpage, open, turnsDir }) => {
     const args = { source: SOURCE, prompt: 'change', turnId: TURN };
     loseTheAnswer(server);

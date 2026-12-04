@@ -2,7 +2,7 @@
 
 The build publishes, or adds to the solution, a plain dashboard (one the spec does not declare under `reconcile: "declared"`) only when
 THIS build created it, and its only licence is a record entry written and read back before the create was sent.
-Code: `scripts/lib/dashboard-create-journal.js` (the record and the maker's decisions), `scripts/host/dashboard-plain-publication.js`
+Code: `scripts/host/dashboard-create-journal.js` (the record and the maker's decisions), `scripts/host/dashboard-plain-publication.js`
 (create, settlement, recovery), `scripts/host/dashboard-decision-command.js` (the decision invocation), `scripts/lib/publication-barrier.js`
 (the create pin and its `onAnswer`).
 

@@ -29,7 +29,7 @@ const { leaveLocksOfKilledBuild } = require('./helpers/killed-build-locks.js');
 const { sha256 } = require('../../engine/support/hash.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
 const { dashboardNameKey } = require('../host/app-spec.js');
-const { parseDashboardDecision, applyDashboardDecision, BOUND } = require('../lib/dashboard-create-journal.js');
+const { parseDashboardDecision, applyDashboardDecision, BOUND } = require('../host/dashboard-create-journal.js');
 const { sentDashboardDigest, savedDashboardDigest, missingSavedField, withoutInsertedContainerCaptions } = require('../../engine/features/forms/dashboard-create-projection.js');
 
 const BOARD = 'Ops Overview';
@@ -692,7 +692,7 @@ test('a window seen closed at the settlement read and open again afterwards: no 
 // --- the invocation, retried: what one attempt lost or decided holds for every later attempt of the same build command ---------------------------------
 
 const { openPlainDashboardPublication } = require('../host/dashboard-plain-publication.js');
-const { openDashboardJournal } = require('../lib/dashboard-create-journal.js');
+const { openDashboardJournal } = require('../host/dashboard-create-journal.js');
 const TABS = '<form><tabs><tab id="{1}" name="General" showlabel="true"><columns><column width="100%"><sections><section id="{2}" name="S" showlabel="false"><labels><label description="Status" languagecode="1033" /></labels><rows /></section></sections></column></columns></tab></tabs></form>';
 const declared = () => ({ name: BOARD, tiles: [{ type: 'iframe', url: 'https://contoso.example/status', name: 'Status' }] });
 const createBody = (formid) => ({ formid, name: BOARD, description: '', formxml: TABS, istabletenabled: false, type: '0' });

@@ -10,7 +10,7 @@
 //             dashboardCreateAcknowledged, each looked up on its module at the call, as this module did before (a replacement of
 //             one of those exports after this module loaded is the one called)
 const fs = require('node:fs');
-const { makeTempWorkspace } = require('./temp-workspace.js');
+const { makeTempWorkspace } = require('../lib/temp-workspace.js');
 const { createDashboardRecoveryWorkspace } = require('../../engine/features/dashboards/dashboard-recovery-workspace.js');
 
 const {
@@ -18,10 +18,10 @@ const {
   retainedAdoption, unsentCopyMessage, requestRetainedDigest, requireRetainedPresent, unknownWriteMessage, unknownWrite, unknownWriteStop,
 } = createDashboardRecoveryWorkspace({
   scratch: { make: (prefix) => makeTempWorkspace(prefix), remove: (dir) => fs.rmSync(dir, { recursive: true, force: true }) },
-  makerSdk: { load: () => require('./maker-sdk.js') },
-  flags: { authorizeFlag(...args) { return require('./cli-failure.js').authorizeFlag(...args); } },
+  makerSdk: { load: () => require('../lib/maker-sdk.js') },
+  flags: { authorizeFlag(...args) { return require('../lib/cli-failure.js').authorizeFlag(...args); } },
   reopen: { rateLimitedWords(...args) { return require('../../engine/features/dashboards/dashboard-create-reopen.js').rateLimitedWords(...args); } },
-  facts: { dashboardCreateAcknowledged(...args) { return require('./managed-bindings.js').dashboardCreateAcknowledged(...args); } },
+  facts: { dashboardCreateAcknowledged(...args) { return require('../lib/managed-bindings.js').dashboardCreateAcknowledged(...args); } },
 });
 
 module.exports = {

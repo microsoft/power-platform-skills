@@ -36,7 +36,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { buildLockName } = require('../app-operation-lease.js');
-const { PREFIX: DASHBOARD_JOURNAL } = require('../../lib/dashboard-create-journal.js');
+const { PREFIX: DASHBOARD_JOURNAL } = require('../dashboard-create-journal.js');
 const { PREFIX: DASHBOARD_RECORD } = require('../dashboard-creation-records.js');
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
 

@@ -7,7 +7,7 @@
 // fails the download entry if it makes an SDK or a client of its own.
 const fs = require('node:fs');
 const path = require('node:path');
-const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe } = require('../../lib/safe-fs.js');
+const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe } = require('../../host/safe-fs.js');
 const {
   writePageTree, assertPageTreeReplaceable, makePageStage, removePageStage, stagedReadbackRefused,
 } = require('../../host/node/page-tree-swap.js');

@@ -13,7 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { settleDeclaredDashboard, dashboardKey } = require('../host/dashboard-reconcile.js');
-const { withDashboardWorkspaceScope, runnerOf } = require('../lib/dashboard-recovery-workspace.js');
+const { withDashboardWorkspaceScope, runnerOf } = require('../host/dashboard-recovery-workspace.js');
 const { lease: leaseOf, parts, halt, errorOf, codesOf, H, ID, APP, FP, SOURCE } = require('./helpers/bound-runner-lease.js');
 
 const DASH = Object.freeze({ name: 'Ops', key: 'ops', reconcile: 'declared', description: 'Daily', tiles: [{ key: 'map', type: 'iframe', url: 'https://contoso.example/map', name: 'Map' }] });

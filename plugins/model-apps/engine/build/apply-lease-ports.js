@@ -469,7 +469,7 @@ function createLeaseThemes({ run, client } = {}) {
  * the provision SDK that scope derives, so each request carries that effect:
  *   - `provision.pushPrepared(prep)`, the SDK's prepared push (a rule's or process flow's create or body);
  *   - `raw.patchIfMatch(url, body, etag)`, a state change as a PATCH carrying the row version (`If-Match`), sent through the client
- *     that SDK sends through, as scripts/lib/workflow-drive.js sends it today.
+ *     that SDK sends through, as scripts/host/workflow-drive.js sends it today.
  * A member that SDK lacks is left out of the child rather than made to fail when called, so the driver's check of the child
  * (`workflow-port-incomplete`) refuses the write before anything is sent. `bindLatchedWorkflow()` binds the build's workflow gate to
  * the store its owner latched (engine/gates/write-root.js `workflow.bind`): no store is ever handed in. Both refuse once the lease

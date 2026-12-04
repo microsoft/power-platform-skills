@@ -283,7 +283,7 @@ test('the SDK never pushes, creates, edits or publishes a configuration artifact
   }
   const workspaceDir = makeTempDir('cfg-create-int-ws-');
   // Required here, not at the top, so the rest of this file depends on the build's requests alone, not on this module.
-  const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
+  const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
   attachConfigurationCreateBridge(sdk, { httpClient, apiUrl: (p) => sdk.dataverse.apiUrl(p), sleep: async () => {} });
   const build = (spec) => buildModelApp(spec, { apply: true, env: org.origin, phases: STAGES.data, workspaceDir, retryDelayMs: 0 }, { sdk, log: () => {}, warn: () => {} });
   const first = await build(makeSpec());
