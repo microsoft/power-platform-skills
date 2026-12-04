@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const libPath = path.join(__dirname, '..', 'host', 'feature-flags.js');
-// The command line the skills and agents run; lib/feature-flags.js is the module code requires.
+// The command line the skills and agents run; host/feature-flags.js is the module code requires.
 const cliPath = path.join(__dirname, '..', 'feature-flags.js');
 const lib = require(libPath);
 const {
@@ -192,7 +192,7 @@ test('the custom-api flag scan finds a caller planted in any root — a pcf scri
   const probe = {
     cli: `node "\${PLUGIN_ROOT}/scripts/feature-flags.js" ${FLAG}\n`,
     library: `'use strict';\nmodule.exports = (flags) => flags.isEnabled('${FLAG}');\n`,
-    helper: `const { exitIf${'CustomApi'}Disabled } = require('./lib/feature-flags.js');\n`,
+    helper: `const { exitIf${'CustomApi'}Disabled } = require('./host/feature-flags.js');\n`,
     variable: `if (process.env.${VARIABLE} === '0') process.exit(3);\n`,
     shell: `if ($env:${VARIABLE} -eq '0') { exit 3 }\n`,
     prose: `\`${VARIABLE}\` is ignored.\n`,

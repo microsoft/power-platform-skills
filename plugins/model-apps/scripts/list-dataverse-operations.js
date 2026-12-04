@@ -13,7 +13,7 @@
 //
 // Exit status, stdout and stderr — checked in this order:
 //   3  feature flag "dataverse-operations" is OFF (also when an argument was given): stdout empty; stderr the one gate line
-//      (lib/feature-flags.js dataverseOperationsDisabledMessage).
+//      (host/feature-flags.js dataverseOperationsDisabledMessage).
 //   1  an argument was given: stdout empty; stderr "Usage: node scripts/list-dataverse-operations.js".
 //   1  the catalogue could not be read, or is not exactly the reviewed pair: stdout empty; stderr
 //      "The built-in operation catalogue could not be read. No built-in operations were offered."

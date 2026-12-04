@@ -112,7 +112,7 @@ function parseJsonConnections(raw) {
 }
 
 // PAC's auth banner (`Connected as maker@contoso.onmicrosoft.com`, `Connected as [maker001]`) is recognised by the one definition every pac fallback shares —
-// PAC_BANNER, with the line splitting that goes with it, in lib/pac-fallback.js: the exact shape of a WHOLE line, so that a diagnostic joined to it is not swallowed.
+// PAC_BANNER, with the line splitting that goes with it, in host/pac-fallback.js: the exact shape of a WHOLE line, so that a diagnostic joined to it is not swallowed.
 //
 // There is NO "nothing to list" sentence in this parser, on purpose. `pac connection list` says an environment has no connections by printing the grid's header with
 // no rows under it (see PAC_GRID_HEADER), never a sentence. PAC's resources do hold one — `ConnectionNotFound`, "No connections were found in the passed
@@ -312,7 +312,7 @@ function pacFailureMessage(pac) {
   // a missing PAC install produces an actionable message instead of "exit null", and a
   // slow or stalled pac is never reported as a missing one.
   if (pac.error && pac.error.code === 'ETIMEDOUT') {
-    // What the call may claim about pac is what the runner confirmed (lib/pac-fallback.js stopClaim): a process pac started that still holds its output is not "stopped".
+    // What the call may claim about pac is what the runner confirmed (host/pac-fallback.js stopClaim): a process pac started that still holds its output is not "stopped".
     const { stopped, claim } = stopClaim(pac.error);
     return `pac connection list did not finish within ${PAC_READ_TIMEOUT_MS / 1000} s; ${claim}.${stopped ? '' : LEFTOVER_ADVICE} A stalled call is usually transient, or pac is waiting for a sign-in (\`pac auth list\` shows the profile it uses): run it again.`;
   }
@@ -339,7 +339,7 @@ async function listConnectionsWithPac(env, refusal = null) {
     const pac = await spawnResultTree('pac', ['connection', 'list', '--environment', env], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
-      // Bounded like every other pac fallback (lib/pac-fallback.js): a pac that is stalled, or waiting for a sign-in, would otherwise hold discovery
+      // Bounded like every other pac fallback (host/pac-fallback.js): a pac that is stalled, or waiting for a sign-in, would otherwise hold discovery
       // for ever — and one that runs out of time has its whole process tree ended (on Windows `pac.cmd` can be cmd.exe running pac).
       timeout: PAC_READ_TIMEOUT_MS,
     });

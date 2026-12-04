@@ -73,7 +73,7 @@ const digest = (data) => crypto.createHash('sha256').update(data).digest('hex').
  *     generate-page-manifest.js, promote-intent-pages.js, lib/apply-snapshot-store.js, lib/configuration-create-state.js,
  *     lib/temp-workspace.js), and `<file>.tmp.<pid>.<n>` (the telemetry region cache);
  *   - a run's own folder `<prefix><pid>-<6 characters>` (lib/temp-workspace.js workspaces and holds), and the `cleared-<pid>-`,
- *     `access-list-<pid>-`, `access-list-probe-<pid>-` and `skills-acl-<pid>-` names (lib/apply-snapshot-store.js, lib/private-folder.js,
+ *     `access-list-<pid>-`, `access-list-probe-<pid>-` and `skills-acl-<pid>-` names (lib/apply-snapshot-store.js, host/private-folder.js,
  *     lib/windows-folder-acl.js).
  */
 function pidSites(pid) {

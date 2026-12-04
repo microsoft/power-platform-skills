@@ -42,6 +42,13 @@ const BINDING_SHAPED = new Set([
   'scripts/host/workspace-configuration-memory.js',
 ]);
 
+// Names that modules moved here from scripts/lib unchanged still export although nothing else reads them. Moving a module keeps its
+// surface as it was (dropping a name is a change of surface, made apart from a move), so each is listed here by module and name, and
+// must still be exported and still unread, so the list cannot go stale.
+const KEPT_UNREAD = new Set([
+  'scripts/host/feature-flags.js: FLAGS_PATH',
+]);
+
 // The listed modules the walk of scripts/host did not meet. An exemption outliving its module (deleted, renamed or moved back) would
 // silently exempt whatever later takes that path, so each must name a module that is there.
 function staleExemptions(listed, seen) {
@@ -154,5 +161,6 @@ test('every name a scripts/host module exports is read by another file of the pl
   for (const [name, owners] of exported) {
     for (const [owner, read] of owners) if (!read) unread.push(`${path.relative(PLUGIN_ROOT, owner).split(path.sep).join('/')}: ${name}`);
   }
-  assert.deepEqual(unread.sort(), [], 'stop exporting a name only its own module reads (or delete it, if nothing reads it at all)');
+  assert.deepEqual([...KEPT_UNREAD].filter((entry) => !unread.includes(entry)).sort(), [], 'take a name that is read now, or no longer exported, off KEPT_UNREAD');
+  assert.deepEqual(unread.filter((entry) => !KEPT_UNREAD.has(entry)).sort(), [], 'stop exporting a name only its own module reads (or delete it, if nothing reads it at all)');
 });

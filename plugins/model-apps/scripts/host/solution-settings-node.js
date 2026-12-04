@@ -250,7 +250,7 @@ async function templateThroughPac({ packagePath, packageBytes }, refusal, deps =
 // deployment saves in that time is a file the sanitizer was not built from and `applied` does not describe: read by its path, its values would reach pac — and pac's own words about them, which are
 // printed — with nothing that knows them. So pac gets a private copy of the BYTES already read (`settingsBytes`: byte order mark and line ends as they were) in a folder of the run's own.
 // PRIVATE: the copy holds the values the maker filled in, and the folder is in the temp directory, whose permissions everything inside it inherits. So the folder is restricted to its owner before a byte is
-// written, and what was set is read back, or the copy is not made (lib/private-folder.js: on Windows an access list with the current user's SID as its one entry — whatever the temp folder grants other
+// written, and what was set is read back, or the copy is not made (host/private-folder.js: on Windows an access list with the current user's SID as its one entry — whatever the temp folder grants other
 // accounts — on POSIX the modes 0700 and 0600; the file is created exclusively, `wx`, and empty, and checked before its bytes are written). Anything that cannot be established is PAC_SETTINGS_COPY_FAILED and pac is
 // not run: the folder is made, restricted and filled in ONE guarded step (inWorkFolder's `prepare`), and a failure of any part of it is that failure, with the reason pac was asked and a message that names the
 // system's code or the step that failed and never a value. A copy was chosen over refusing a file that changed: the import still happens, of what the run checked, and an edit made meanwhile is neither applied

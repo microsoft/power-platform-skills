@@ -3,7 +3,7 @@
 // modules, and the page readers, each as the command line (scripts/genpage-worker-output.js) captured it when it was loaded and handed it
 // here — so a module or reader replaced after start-up is not the one the gate uses, as it never was. Each member looks its method up on
 // the module at the call, with the module as the receiver (`fs.lstatSync(…)`, `path.resolve(…)`), and the folder's case rule
-// (`process.platform`) at the comparison. The page readers are the library's own object (lib/host-page-views.js), handed to the gate
+// (`process.platform`) at the comparison. The page readers are the library's own object (host/host-page-views.js), handed to the gate
 // whole, so the gate calls each reader on it.
 const engine = require('../../engine/features/pages/worker-output.js');
 

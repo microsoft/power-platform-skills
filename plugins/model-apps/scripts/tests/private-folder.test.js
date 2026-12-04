@@ -1,5 +1,5 @@
 'use strict';
-// A folder, and a file in it, that only the current user can use (lib/private-folder.js): the settings copy the pac import fallback is given holds values the maker has not shared, and a temporary folder is
+// A folder, and a file in it, that only the current user can use (host/private-folder.js): the settings copy the pac import fallback is given holds values the maker has not shared, and a temporary folder is
 // the least private place there is — what it grants is inherited by everything made inside it. The Windows route runs `whoami` and `icacls` through the process runner, so it is tested here with a stand-in for
 // the runner that answers as those two programs do (their real output, as measured: the SDDL `icacls /save` writes, the CSV line `whoami /user` prints), on every platform; the POSIX route with a stand-in for
 // the file system, for the cases a real one will not give on demand; and the real thing, where the platform has it, in solution-settings-snapshot.test.js (Windows access lists) and below (permission bits).

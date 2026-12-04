@@ -598,7 +598,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
     // A workspace the teardown makes itself (none was there): the clear is deferred, and its outcome is checked only when written.
     const fresh = (env, go) => { fs.rmSync(env.workspaceDir, { recursive: true, force: true }); return go(); };
     const paths = { ...require('../host/workspace-paths.js'), checkWorkspaceClearable: () => { throw new Error('planted: the workspace could not be checked'); } };
-    const options = { argv: ['--clear-workspace'], around: fresh, requires: { './lib/workspace-paths.js': paths } };
+    const options = { argv: ['--clear-workspace'], around: fresh, requires: { './host/workspace-paths.js': paths } };
     const engine = await teardownOn(options);
     assert.equal(engine.exitCode, 1);
     assert.deepEqual({ ok: engine.payload.ok, errors: engine.payload.errors, cleanupError: engine.payload.cleanupError }, { ok: false, errors: [], cleanupError: 'planted: the workspace could not be checked' });

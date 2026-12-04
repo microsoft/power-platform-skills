@@ -228,7 +228,7 @@ async function runCli(argv, { sdkFirst, runPac } = {}) {
       },
     },
     './host/sdk-first.js': { connectivity, sdkFirst: sdkFirst || (async () => { throw new Error('unexpected SDK read'); }) },
-    './lib/pac-fallback.js': { ...realPac, runPac: runPac || (() => { throw new Error('unexpected pac run'); }) },
+    './host/pac-fallback.js': { ...realPac, runPac: runPac || (() => { throw new Error('unexpected pac run'); }) },
   };
   const cli = loadCli(SCRIPT, { requires, argv });
   let exitCode = 0;

@@ -37,10 +37,11 @@ function stagePlugin() {
   const root = mkTemp();
   fs.mkdirSync(path.join(root, "hooks"), { recursive: true });
   fs.mkdirSync(path.join(root, "scripts", "lib"), { recursive: true });
+  fs.mkdirSync(path.join(root, "scripts", "host"), { recursive: true });
   copy(REAL_HOOK, path.join(root, "hooks", "run-skill-posttool-validation.js"));
   copy(
     path.join(PLUGIN_ROOT, "scripts", "host", "modelapps-hook-utils.js"),
-    path.join(root, "scripts", "lib", "modelapps-hook-utils.js")
+    path.join(root, "scripts", "host", "modelapps-hook-utils.js")
   );
   copy(
     path.join(PLUGIN_ROOT, "scripts", "lib", "output-redaction.js"),

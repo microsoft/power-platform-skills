@@ -35,7 +35,7 @@ function productionScripts(roots = CODE_ROOTS) {
   return files;
 }
 
-// A file as the tests name it: relative to scripts/ with forward slashes (`lib/pac-fallback.js`), `hooks/…` for a hook and `engine/…` for
+// A file as the tests name it: relative to scripts/ with forward slashes (`host/pac-fallback.js`), `hooks/…` for a hook and `engine/…` for
 // the engine.
 function scriptLabel(file) {
   const inScripts = path.relative(SCRIPTS_DIR, file);

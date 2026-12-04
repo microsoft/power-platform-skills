@@ -28,13 +28,13 @@ test('the contract closure requires only contract modules and keeps no state a s
   for (const name of ['app-spec.js', 'spec-lint.js']) assert.ok(modules.has(name), name);
 });
 
-// The Node wrapper host/app-spec.js still reads the manifest, through lib/plugin-version.js (node:fs, __dirname): the wrapper is refused for
-// requiring that module, and the module for those reads. The wrapper no longer keeps the version
+// The Node wrapper host/app-spec.js still reads the manifest, through host/plugin-version.js (node:fs, __dirname): that module sits beside
+// the wrapper, so the check reads it as part of the wrapper's closure and refuses the wrapper for its reads, and the module for the same. The wrapper no longer keeps the version
 // it read in a top-level `let` (that cache is a closure of engine/contract/app-spec-host.js now), so the module-state rules are shown to bite
 // on a planted module of the same shape as the wrapper had: a top-level `let` cache assigned from inside a function.
 test('the static check bites: the Node wrapper that reads the manifest is refused, and so is a module that caches in a top-level let', () => {
   const wrapper = analyze(path.join(__dirname, '..', 'host', 'app-spec.js')).findings.join('\n');
-  assert.match(wrapper, /require\('\.\.\/lib\/plugin-version\.js'\) is not a module of the contract/);
+  assert.match(wrapper, /^plugin-version\.js:\d+ require\('node:fs'\) is not a module of the contract$/m);
   const reader = analyze(path.join(__dirname, '..', 'host', 'plugin-version.js')).findings.join('\n');
   for (const expected of [/require\('node:fs'\)/, /host global '__dirname'/]) assert.match(reader, expected);
   const dir = makeTempDir('contract-purity-state-');

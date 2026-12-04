@@ -138,7 +138,7 @@ const STRAY_STAGING = new RegExp(`^(.+)${REMOVING_SUFFIX.replace(/\./g, '\\.')}\
 const isOwnStagedRecord = (fsx, dir, entry, named) => { const m = STAGED_RECORD.exec(entry); try { const st = m && Number(m[1]) === named && fsx.lstatSync(path.join(dir, entry)); return !!st && st.isFile() && st.size <= OWNER_FILE_MAX_BYTES; } catch { return false; } };
 const unlessGone = (remove) => { try { remove(); } catch (e) { if (!(e && e.code === 'ENOENT')) throw e; } };
 // How old a LENT workspace must be before a sweep takes it (and only then, and only if its maker is gone): seven days without anything written in the folder or to its record. pac is given an
-// hour for an import (lib/pac-fallback.js PAC_IMPORT_TIMEOUT_MS) and three minutes for a read, so this is two orders of magnitude past the longest program of ours — the one place a time
+// hour for an import (host/pac-fallback.js PAC_IMPORT_TIMEOUT_MS) and three minutes for a read, so this is two orders of magnitude past the longest program of ours — the one place a time
 // decides anything here, and it errs long on purpose: a folder that stays costs a few kilobytes, a folder taken from a program that still writes in it costs its work.
 const LENT_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 // The most one sweep looks at, and removes: a plugin's folder that has somehow collected thousands of entries is worked off over several runs, not in

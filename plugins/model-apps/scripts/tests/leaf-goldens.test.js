@@ -68,9 +68,9 @@ async function nodeAnswers() {
     commandState: V.commandStateVectors(host('command-state-contract')),
     aiProof: await nodeProof(),
     cultures: V.cultureVectors(host('lcid-cultures')),
-    featureFlags: V.featureFlagVectors(lib('feature-flags')),
+    featureFlags: V.featureFlagVectors(host('feature-flags')),
     node: V.nodeVectors({
-      hash: require('../../engine/support/hash.js'), contentHash: host('content-hash'), appSpec: host('app-spec'), commandState: host('command-state-contract'), featureFlags: lib('feature-flags'),
+      hash: require('../../engine/support/hash.js'), contentHash: host('content-hash'), appSpec: host('app-spec'), commandState: host('command-state-contract'), featureFlags: host('feature-flags'),
       appComponents: host('app-components'), aiAppSettings: lib('ai-app-settings'), lcidCultures: host('lcid-cultures'),
     }),
   };

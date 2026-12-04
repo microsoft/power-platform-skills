@@ -135,7 +135,7 @@ test('a folder bound to another environment is named on the dry run, which still
 });
 
 // The plugin's version is ONE fact per process: the Node engine host and the App Spec binding (host/app-spec.js) read the manifest
-// through the same cache (lib/plugin-version.js), so a run reads it at most once. When the engine host kept a cache of its own, a dry
+// through the same cache (host/plugin-version.js), so a run reads it at most once. When the engine host kept a cache of its own, a dry
 // run read the manifest twice — once for the engine, once when the spec's minimum version was judged — and a manifest replaced in
 // between (a plugin refresh overlapping the run) turned a stock plan from success into "the running plugin is 1.0.0". The preload
 // answers the first read as the file is, and every later read as the same manifest at version 1.0.0, saying on stderr that it was

@@ -420,7 +420,7 @@ const GUARDED_WRITERS = {
 // The writers that are not guarded, and why none of them can write a token: each writes what the plugin made itself, or what a person gave it, never a word of a service's, or runs in a process that obtains no token.
 const OTHER_WRITERS = {
   'host/solution-settings-node.js': 'the Node ports of solution.settings (scripts/solution-settings.js): its template goes through `files.writeOut` → `writeFileSafe`, handed `leaving(text)` by the operation\'s rules (engine/features/solution/settings-run.js), and both streams through its own `guardOutput`; the copy of the settings and the package it hands pac are data for another program, never altered',
-  'lib/private-folder.js': 'the copy of the settings file the person gave, made private for pac: their own bytes',
+  'host/private-folder.js': 'the copy of the settings file the person gave, made private for pac: their own bytes',
   'lib/temp-workspace.js': 'the owner record of a temporary folder: a process id, a host and a time',
   'host/node/records-install.js': 'the quarantine archive of an unreadable configuration create receipt, for the records adapter (not wired yet): copied unaltered as host/node/ports/receipts.js copies it; the marker it installs is masked by host/node/records.js onDisk first',
   'host/node/ports/receipts.js': 'the quarantine archive of an unreadable configuration create receipt (engine/features/configuration/configuration-create-state.js): its own bytes, which this plugin wrote through `writeFileAtomic`, copied unaltered so a person can compare them; the receipt and its markers go through `files.writeAtomic`',
@@ -467,12 +467,12 @@ test('every write of file content in the plugin is a guarded writer or one of a 
   assert.match(records, /createUnguarded\(grant, \{[^}]*\bonDisk\b/, 'and hands that mask to its page writers');
   assert.match(records, /archive \? Buffer\.from\(ownedCopy\(bytes\)\) : onDisk\(bytes\)/, 'and to the quarantine marker');
   // The listed writers that hand data on unaltered stay so: the settings a person gave and the package handed to pac are not masked.
-  for (const label of ['host/solution-settings-node.js', 'lib/private-folder.js']) {
+  for (const label of ['host/solution-settings-node.js', 'host/private-folder.js']) {
     const file = productionScripts().find((candidate) => scriptLabel(candidate) === label);
     assert.doesNotMatch(withoutComments(fs.readFileSync(file, 'utf8')), /redactFileData/, `${label} writes its data as it is`);
   }
   // The page writers' command lines, as well as the hosts they hand their writes to, obtain no token.
-  for (const label of ['capture-fixture.js', 'generate-page-manifest.js', 'genpage-worker-output.js', 'promote-intent-pages.js', 'write-page-plan.js', 'host/page-manifest-node.js', 'host/worker-output-node.js', 'host/intent-promotion-node.js', 'regenerate-verified-icons.js', 'smoke-eval.js', 'host/page-plan-write-node.js', 'lib/temp-workspace.js', 'lib/private-folder.js', 'host/bundle-engine.js']) {
+  for (const label of ['capture-fixture.js', 'generate-page-manifest.js', 'genpage-worker-output.js', 'promote-intent-pages.js', 'write-page-plan.js', 'host/page-manifest-node.js', 'host/worker-output-node.js', 'host/intent-promotion-node.js', 'regenerate-verified-icons.js', 'smoke-eval.js', 'host/page-plan-write-node.js', 'lib/temp-workspace.js', 'host/private-folder.js', 'host/bundle-engine.js']) {
     assertObtainsNoToken(label);
   }
 });
