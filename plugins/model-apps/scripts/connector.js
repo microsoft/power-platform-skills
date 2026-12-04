@@ -43,7 +43,7 @@
 // Exit codes: 0 answered; 1 usage error (stderr names the flag, stdout stays empty) or a failure — stdout then holds
 //   { "ok": false, "error": "<message>", "code": "<the SDK's or the PAC step's code, when it has one>", "fallback": { … } } and stderr the message.
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { sdkFirst, connectivity } = require('./lib/sdk-first.js');
+const { sdkFirst, connectivity } = require('./host/sdk-first.js');
 const { runPac, pacPayload } = require('./lib/pac-fallback.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { nodeTransport } = require('./host/node-transport.js');

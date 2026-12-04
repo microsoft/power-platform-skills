@@ -18,7 +18,7 @@ const theme = require('../../engine/features/app/app-theme.js');
 const { classifyAppShell } = require('../../engine/build/changed-only/classify.js');
 const { verifySpec } = require('../lib/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
-const { planTeardown } = require('../lib/sdk-teardown.js');
+const { planTeardown } = require('../host/sdk-teardown.js');
 const { appMembershipWarnings, validateAppSpec } = require('../lib/app-spec.js');
 const { setAppThemeFloor } = require('../../engine/managed/app-components.js');
 

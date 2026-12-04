@@ -17,7 +17,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { runTeardown, KIND_HANDLERS } = require('../lib/sdk-teardown.js');
+const { runTeardown, KIND_HANDLERS } = require('../host/sdk-teardown.js');
 const { teardownModelApp } = require('../teardown-model-app.js');
 const { previewTeardown } = require('../../engine/teardown/preview.js');
 const { checkedRecords, pageNamesOf, createPageReaders } = require('../../engine/teardown/page-readers.js');
@@ -591,7 +591,7 @@ test('only the engine apply passes pageReaders', () => {
     'pageResolutions.set(step, { error: pageReaders ? presentFailure(error) : error });',
     ...Array(3).fill('let pending = pageTeardownRecords(guard, pageReaders, opts, step);'),
   ]);
-  const runner = ['scripts/lib/sdk-teardown.js', 'engine/teardown/run.js', 'engine/teardown/apply.js'].map((file) => fs.readFileSync(path.join(root, file), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
+  const runner = ['scripts/host/sdk-teardown.js', 'engine/teardown/run.js', 'engine/teardown/apply.js'].map((file) => fs.readFileSync(path.join(root, file), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
   assert.deepEqual(runner.split(/\r?\n/).filter((line) => /\brunTeardown\b/.test(line)).map((line) => line.trim()), [
     'const { runTeardown, teardownHandlers } = createTeardownRun({',
     'module.exports = { planTeardown, runTeardown, deleteStep, odataStr, KIND_HANDLERS, teardownHandlers };',

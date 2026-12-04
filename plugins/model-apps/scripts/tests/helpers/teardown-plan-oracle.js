@@ -307,7 +307,7 @@ async function deleteMembership(def, record, org, { app, work, env }) {
   if (record.exit !== 0 || !answer || answer.ok !== true || !Array.isArray(answer.plan)) return null;
   const deletes = new RegExp(`^${PAGES_STEP}: ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}) .* \\(would delete\\)$`);
   const preview = answer.plan.map((label) => deletes.exec(label)).filter(Boolean).map((m) => m[1].toLowerCase()).sort();
-  const { planTeardown, KIND_HANDLERS } = require('../../lib/sdk-teardown.js');
+  const { planTeardown, KIND_HANDLERS } = require('../../host/sdk-teardown.js');
   const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-sdk.js');
   const { migrateAppSpec } = require('../../lib/app-spec.js');

@@ -7,7 +7,7 @@ const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const realAuth = require('../lib/dataverse-auth.js');
 const realPac = require('../lib/pac-fallback.js');
-const { connectivity, connectivityRefusal } = require('../lib/sdk-first.js');
+const { connectivity, connectivityRefusal } = require('../host/sdk-first.js');
 
 const SCRIPT = path.resolve(__dirname, '..', 'connector.js');
 const { readRequest, pacArgs, answer, describeFailure, connectorShortName } = require(SCRIPT);

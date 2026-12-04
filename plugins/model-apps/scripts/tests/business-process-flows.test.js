@@ -25,7 +25,7 @@ const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { bpfDef, bpfFilter, runSdkBuild: runSdkBuildInPlace, planFor, PHASES } = require('../lib/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { verifySpec } = require('../lib/verify-spec.js');
-const { planTeardown, KIND_HANDLERS } = require('../lib/sdk-teardown.js');
+const { planTeardown, KIND_HANDLERS } = require('../host/sdk-teardown.js');
 const { PHASES: STAGE_PHASES, STAGES } = require('../../engine/support/stages.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');

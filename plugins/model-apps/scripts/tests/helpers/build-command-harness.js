@@ -13,7 +13,7 @@ const { engineAnswer, engineBody } = require('./engine-answer.js');
 const { sha256 } = require('../../../engine/support/hash.js');
 const realEntityProvision = require('../../lib/entity-provision.js');
 const realSdkBuild = require('../../lib/sdk-build.js');
-const realBaseline = require('../../lib/deployed-baseline.js');
+const realBaseline = require('../../host/deployed-baseline.js');
 
 const SCRIPTS = path.join(__dirname, '..', '..');
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -109,7 +109,7 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
     requires['./lib/changed-only-flow.js'] = { ...require('../../lib/changed-only-flow.js'), resolveLiveIdentity: async () => live };
   }
   if (openJournal) {
-    const realJournal = require('../../lib/build-journal.js');
+    const realJournal = require('../../host/build-journal.js');
     requires['./lib/build-journal.js'] = { ...realJournal, openJournal: (...a) => { note('journal'); openJournal(held); return realJournal.openJournal(...a); } };
   }
   if (answered) Object.assign(requires, answered.host().modules, engineBody(requires));

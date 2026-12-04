@@ -21,7 +21,7 @@ const READ = `${ENV}/api/data/v9.2/WhoAmI`;
 // Patched before the host is loaded: it takes these by destructuring at load.
 const nodeTransport = require('../host/node-transport.js');
 const bases = require('../host/build-root-bases.js');
-const binding = require('../lib/workspace-binding.js');
+const binding = require('../host/workspace-binding.js');
 const runTransport = require('../../engine/transport/run-transport.js');
 const auth = require('../lib/dataverse-auth.js');
 const { createEngineEntry } = require('../lib/sdk-build.js');

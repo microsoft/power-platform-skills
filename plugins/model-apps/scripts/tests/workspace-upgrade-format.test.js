@@ -29,7 +29,7 @@ const { kitchenSinkSpec, createLifecycleHarness, seedForeignWork, appUniqueName 
 const loadedSdk = require('../lib/maker-sdk.js');
 const { buildLockName } = require('../lib/app-operation-lease.js');
 const { pluginVersion } = require('../lib/app-spec.js');
-const { readOnlyWorkspaceStorage, WORKSPACE_PROBE_READ_ONLY } = require('../lib/workspace-binding.js');
+const { readOnlyWorkspaceStorage, WORKSPACE_PROBE_READ_ONLY } = require('../host/workspace-binding.js');
 const { overlayStorage, announcingStorage, FIRST_FORMAT_2_PLUGIN_VERSION } = require('../host/node/workspace-upgrade.js');
 
 const OWN = appUniqueName(kitchenSinkSpec());

@@ -20,7 +20,7 @@ const fs = require('node:fs');
 const { appDef } = require('../lib/sdk-build.js');
 const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('../../engine/features/app/sitemap-merge.js');
 const { subareaDashboardHasLauncher, subareaHasDashboard } = require('../lib/verify-spec.js');
-const { deployedIdsFor } = require('../lib/deployed-baseline.js');
+const { deployedIdsFor } = require('../host/deployed-baseline.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const APP_ID = '11111111-1111-1111-1111-111111111111';

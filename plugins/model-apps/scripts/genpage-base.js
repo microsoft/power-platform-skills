@@ -34,7 +34,7 @@ const {
   writeMarker,
   readPlainText,
   markerPath,
-} = require('./lib/genpage-base.js');
+} = require('./host/genpage-base.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { nodePorts } = require('./host/node/ports.js');

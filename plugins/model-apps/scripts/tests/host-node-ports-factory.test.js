@@ -63,7 +63,7 @@ test('beside a caller\'s own fs the files port reads through it and the locks po
 
 test('the bindings that make a throwaway folder keep their exports, in order', () => {
   assert.deepEqual(Object.keys(require('../lib/throwaway-sdk.js')), ['withThrowawaySdk']);
-  assert.deepEqual(Object.keys(require('../lib/sdk-first.js')), ['sdkFirst', 'connectivity', 'connectivityRefusal', 'connectivityCloudOf',
+  assert.deepEqual(Object.keys(require('../host/sdk-first.js')), ['sdkFirst', 'connectivity', 'connectivityRefusal', 'connectivityCloudOf',
     'connectivityRouteRefusal', 'connectivityPreflight', 'powerAppsPreflight', 'CONNECTIVITY_REFUSALS']);
 });
 

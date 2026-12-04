@@ -26,7 +26,7 @@ const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { pushFailed, requireSuccessfulPush, reportPartialPush } = require('../lib/entity-provision.js');
 const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
-const { unansweredCreateHalt } = require('../lib/push-outcome.js');
+const { unansweredCreateHalt } = require('../host/push-outcome.js');
 
 const scriptsDir = path.join(__dirname, '..');
 const BUNDLE = path.join(scriptsDir, 'lib', 'sdk-bundle.js');

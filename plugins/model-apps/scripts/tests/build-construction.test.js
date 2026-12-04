@@ -40,7 +40,7 @@ const rows = {
   'scripts/lib/app-theme-reads.js': [],
   'scripts/lib/genpage-sdk.js': [],
   'scripts/lib/command-state-run.js': [],
-  'scripts/lib/sdk-first.js': [],
+  'scripts/host/sdk-first.js': [],
   'engine/features/app/app-theme.js': [],
 };
 

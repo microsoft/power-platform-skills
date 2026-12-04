@@ -75,7 +75,7 @@ function hostCaptures() {
   const { createEngineEntry } = lazyFunctions(() => require('../lib/sdk-build.js'));
   const { createPublicationBarrier } = lazyFunctions(() => require('../lib/publication-barrier.js'));
   const { annotateContentHashes } = lazyFunctions(() => require('../lib/content-hash.js'));
-  const { baselinePath, confinedReader } = lazyFunctions(() => require('../lib/deployed-baseline.js'));
+  const { baselinePath, confinedReader } = lazyFunctions(() => require('./deployed-baseline.js'));
   const { readConnections } = lazyFunctions(() => require('../list-connections.js'));
   hostBindings = Object.freeze({
     randomUUID, nodeTransport, dataverseRequest, readProvisionedLanguages, assertConfigurationCreatesClear, acknowledgeQuarantines,

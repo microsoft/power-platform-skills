@@ -3,7 +3,7 @@
 // clock and warning line as ports; this file hands it Node's (scripts/host/node/ports.js), so every caller keeps the API it had.
 // The warning goes to the process's stderr, written at the time of the warning so a test that replaces the stream still sees it.
 // What the journal is, and why, is said there.
-const { nodePorts } = require('../host/node/ports.js');
+const { nodePorts } = require('./node/ports.js');
 const { createBuildJournal } = require('../../engine/state/build-journal.js');
 
 const warn = (text) => process.stderr.write(text);

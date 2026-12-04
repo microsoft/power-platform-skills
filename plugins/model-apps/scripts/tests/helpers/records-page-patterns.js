@@ -25,7 +25,7 @@ const { sha256 } = require('../../../engine/support/hash.js');
 const { acquireAppPagesLease, withAppBuildLease } = require('../../lib/app-operation-lease.js');
 const ownership = require('../../lib/page-ownership-records.js');
 const { writePublishedPages, publishedRecordPath } = require('../../lib/page-publish-records.js');
-const { writeBaseline } = require('../../lib/deployed-baseline.js');
+const { writeBaseline } = require('../../host/deployed-baseline.js');
 const { because } = require('./records-reasons.js');
 
 const APP = 'Contoso_App';

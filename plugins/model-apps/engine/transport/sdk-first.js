@@ -18,7 +18,7 @@
 //   createAzHttpClient  the az-token client for an origin
 //   scratch             { make(prefix) → a fresh folder, remove(dir) it and all it holds, a folder already gone included }
 //   loadMakerSdk()      the module that makes the SDK and knows its errors — loaded only when it is needed: the bundle is large
-// scripts/lib/sdk-first.js binds them to Node (lib/dataverse-auth.js, lib/sdk-http-client.js, lib/temp-workspace.js, fs.rmSync,
+// scripts/host/sdk-first.js binds them to Node (lib/dataverse-auth.js, lib/sdk-http-client.js, lib/temp-workspace.js, fs.rmSync,
 // lib/maker-sdk.js), so its callers keep the functions they had.
 const { disposeSdk } = require('./sdk-lifetime.js');
 const { TOKEN_UNAVAILABLE, PowerAppsClientError } = require('./power-apps-service-client.js');

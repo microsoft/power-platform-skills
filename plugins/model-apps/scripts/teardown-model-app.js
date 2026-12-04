@@ -19,7 +19,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, usablePluginVersion, comparablePluginVersion } = lazyFunctions(() => require('./lib/app-spec.js'));
-const { runTeardown } = lazyFunctions(() => require('./lib/sdk-teardown.js'));
+const { runTeardown } = lazyFunctions(() => require('./host/sdk-teardown.js'));
 const { checkWorkspaceClearable } = require('./lib/workspace-paths.js');
 const { processSocket } = require('./host/node-transport.js');
 const { openStandaloneManagedFence, rereadManagedFence } = lazyFunctions(() => require('./lib/managed-standalone-fence.js'));

@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createNodeStaging } = require('../host/node/staging.js');
-const { baselinePath } = require('../lib/deployed-baseline.js');
+const { baselinePath } = require('../host/deployed-baseline.js');
 const { registerStagingConformance } = require('../../engine/tests/port-conformance/staging.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -85,7 +85,7 @@ async function nodeFixture({ limits } = {}) {
     fs: fault.fs,
     writeBaseline: (...args) => {
       if (fault.armedAt() === 'baseline') { fault.arm(null); throw ioError('EIO'); }
-      return require('../lib/deployed-baseline.js').writeBaseline(...args);
+      return require('../host/deployed-baseline.js').writeBaseline(...args);
     },
   });
   return {

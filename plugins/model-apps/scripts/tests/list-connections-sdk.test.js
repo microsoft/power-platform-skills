@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const realAuth = require('../lib/dataverse-auth.js');
-const { connectivity, connectivityRefusal } = require('../lib/sdk-first.js');
+const { connectivity, connectivityRefusal } = require('../host/sdk-first.js');
 
 const scriptPath = path.join(__dirname, '..', 'list-connections.js');
 const { connectionRowFromSdk, parsePacConnectionList, pacFailureMessage } = require(scriptPath);

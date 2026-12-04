@@ -341,7 +341,7 @@ test('CONTRACT: vendored deleteAppCascade returns a structured { success, delete
   // The app (and its sitemap) delete atomically. A generative page referenced by the sitemap is
   // deliberately NOT deleted: a `uxagentproject` is REFERENCED by an app, not owned by one — another
   // app's sitemap, or a form's UxAgentControl `RefId`, can point at the same row — so the SDK reports
-  // it in `retained[]` and leaves the decision to the caller. `scripts/lib/sdk-teardown.js` is that
+  // it in `retained[]` and leaves the decision to the caller. `scripts/host/sdk-teardown.js` is that
   // caller: it deletes only the pages the build's own page manifest records as authored here, and
   // lets Dataverse's dependency graph reject anything still referenced.
   //

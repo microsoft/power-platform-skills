@@ -13,7 +13,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { planTeardown, runTeardown, deleteStep, KIND_HANDLERS, teardownHandlers } = require('../lib/sdk-teardown.js');
+const { planTeardown, runTeardown, deleteStep, KIND_HANDLERS, teardownHandlers } = require('../host/sdk-teardown.js');
 const { answersTypedOutcomes, guardedDeletesOf, markGuardedDeletes } = require('../../engine/compat/push-result.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 const {

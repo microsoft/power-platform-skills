@@ -7,7 +7,7 @@ const path = require('node:path');
 const { runDownload } = require('./helpers/handed-sdk-download.js');
 const { migrateAppSpec, validateAppSpec } = require('../lib/app-spec.js');
 const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
-const { planTeardown } = require('../lib/sdk-teardown.js');
+const { planTeardown } = require('../host/sdk-teardown.js');
 const { teardownModelApp: engineTeardownModelApp } = require('../teardown-model-app.js');
 const teardownModelApp = (spec, opts, deps) => engineTeardownModelApp(spec, { env: ENV, ...opts }, deps);
 const snapshot = require('../lib/apply-snapshot.js');

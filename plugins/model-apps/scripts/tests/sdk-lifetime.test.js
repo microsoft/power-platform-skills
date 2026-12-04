@@ -11,7 +11,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
 const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
-const { sdkFirst } = require('../lib/sdk-first.js');
+const { sdkFirst } = require('../host/sdk-first.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 

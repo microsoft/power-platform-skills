@@ -1248,7 +1248,7 @@ its ceiling of 0; its negative control plants an unlisted gap and shows it caugh
 
 ## Teardown stops at the first survivor
 
-A teardown step whose deletes are conditional (a handler marked `guarded: true` in `lib/sdk-teardown.js`; none is yet,
+A teardown step whose deletes are conditional (a handler marked `guarded: true` in `host/sdk-teardown.js`; none is yet,
 so today's results are unchanged) reads each answer through `engine/teardown/delete-outcomes.js` as one of five classes:
 deleted, absent (only on a confirming read of that exact row), foreign (kept on purpose, never inferred from a 5xx's or a
 transport failure's text), protected (an owned row that changed) or unresolved (an owned row whose fate could not be read:

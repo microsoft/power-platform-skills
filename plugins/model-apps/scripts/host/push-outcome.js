@@ -2,7 +2,7 @@
 // The Node binding of push-outcome: its logic is engine/managed/push-outcome.js, which reads URLs through a `url` port; this file makes
 // its readers of a lost create over Node's (scripts/host/node/ports.js `url`, Node's WHATWG URL: the parse `new URL` gave them before
 // the split), so every caller keeps the API it had. What the module does, and why, is said there.
-const { nodePorts } = require('../host/node/ports.js');
+const { nodePorts } = require('./node/ports.js');
 const engine = require('../../engine/managed/push-outcome.js');
 
 const { unansweredCreateHalt, lostViewAnswer, viewCreatesIn } = engine.createPushOutcomeReaders({ url: nodePorts().url });

@@ -99,7 +99,7 @@ test('the check bites: a lazy require, a direct one, an aliased one beside an al
 const READERS = [
   'scripts/lib/verify-spec.js',
   'scripts/verify-model-app.js',
-  'scripts/lib/sdk-teardown.js',
+  'scripts/host/sdk-teardown.js',
   'scripts/lib/rule-settlement.js',
   'scripts/lib/bpf-settlement.js',
   'engine/features/app/persona-restore.js',

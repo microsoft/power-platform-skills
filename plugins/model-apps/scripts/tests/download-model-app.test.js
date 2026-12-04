@@ -4538,7 +4538,7 @@ test('runDownload emits ONLY referenced globalChoices (drives the real wiring, n
     assert.deepStrictEqual(((res.spec.descriptionInventory || {}).globalChoices || []).map((g) => g.name).sort(), ['bound_set', 'orphan_set']);
     // And tearing down this downloaded spec RETAINS the set it declares, as it retains the tables —
     // an org-wide option set this download cannot prove the app created (#587 item 6).
-    const { planTeardown } = require('../lib/sdk-teardown.js');
+    const { planTeardown } = require('../host/sdk-teardown.js');
     const gcSteps = planTeardown(res.spec).filter((s) => s.kind === 'globalChoice');
     assert.deepStrictEqual(gcSteps.map((s) => [s.target.name, s.target.existing]), [['bound_set', true]]);
     // And the emitted spec must still validate.

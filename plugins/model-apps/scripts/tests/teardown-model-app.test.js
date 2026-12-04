@@ -461,7 +461,7 @@ function loadTeardownCli({
     if (id === './lib/ordinary-view-continuation.js') return require('../lib/ordinary-view-continuation.js');
     if (id === './host/teardown-arguments.js') return require('../host/teardown-arguments.js');
     if (id === '../engine/features/tables/field-security.js') return require('../../engine/features/tables/field-security.js');
-    if (id === './lib/sdk-teardown.js') {
+    if (id === './host/sdk-teardown.js') {
       return {
         runTeardown: async (spec, opts, deps) => {
           events.push({ type: 'runTeardown', spec, opts });

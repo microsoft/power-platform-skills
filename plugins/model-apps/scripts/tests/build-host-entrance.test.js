@@ -12,7 +12,7 @@ const { declaredFeatureOn } = require('../../engine/contract/declared-features.j
 const { entriesOver, ROOT_OWNED_OPTS } = require('../../engine/build/entry-pair.js');
 const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const { engineHostOver, refusingSocket } = require('./helpers/engine-host-fixture.js');
-const { baselinePath } = require('../lib/deployed-baseline.js');
+const { baselinePath } = require('../host/deployed-baseline.js');
 const fs = require('node:fs');
 
 const SPEC = {
@@ -493,7 +493,7 @@ test('on the engine route a final halt ends a real root once, after its leases\'
   const { host, ends, server } = await realRootHost(log);
   try {
     const closed = [];
-    const { run, input } = engineCommand(log, SPEC, { host, fails: true, modules: { ...identityOverLeases(log), './lib/build-journal.js': { ...require('../lib/build-journal.js'), openJournal: loggedJournal(log, closed) } } });
+    const { run, input } = engineCommand(log, SPEC, { host, fails: true, modules: { ...identityOverLeases(log), './lib/build-journal.js': { ...require('../host/build-journal.js'), openJournal: loggedJournal(log, closed) } } });
     // As the command line makes them: the options name the environment, so the build's binding groups are opened for it and latched on the root.
     input.opts.env = input.env;
     await assert.rejects(run.cli.exports.runBuildCommand(input), (e) => e.message === 'refused', 'the body\'s halt is what the command throws');
@@ -775,7 +775,7 @@ test('on the engine route the journal closes once, after the run\'s root has end
   for (const [what, extraOpts, options, entry, thrown] of cases) {
     const log = [];
     const closed = [];
-    const { run, input } = engineCommand(log, SPEC, { ...options, modules: { './lib/build-journal.js': { ...require('../lib/build-journal.js'), openJournal: loggedJournal(log, closed) } } });
+    const { run, input } = engineCommand(log, SPEC, { ...options, modules: { './lib/build-journal.js': { ...require('../host/build-journal.js'), openJournal: loggedJournal(log, closed) } } });
     Object.assign(input.opts, extraOpts);
     const out = await run.cli.exports.runBuildCommand(input).then((r) => r, (e) => e);
     if (thrown) assert.match(out.message, new RegExp(thrown), what);

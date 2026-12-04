@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runTeardown } = require('../lib/sdk-teardown.js');
+const { runTeardown } = require('../host/sdk-teardown.js');
 const { recordPageCreation } = require('../lib/page-ownership-records.js');
 const { isFormScan, noFormRows } = require('./helpers/form-scan.js');
 

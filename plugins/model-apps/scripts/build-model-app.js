@@ -45,12 +45,12 @@ const { isTransientHalt } = require('../engine/build/build-halts.js'); const { r
 const { nodeTransport } = require('./host/node-transport.js');
 const { createPublicationBarrier, describeWithheld } = lazyFunctions(() => require('./lib/publication-barrier.js'));
 const { commandStateAuthorizationKeys } = require('./host/command-state-contract.js');
-const { workspaceBindingError, probeWorkspaceBindingError } = require('./lib/workspace-binding.js');
+const { workspaceBindingError, probeWorkspaceBindingError } = require('./host/workspace-binding.js');
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./lib/dataverse-auth.js');
-const { openJournal } = lazyFunctions(() => require('./lib/build-journal.js'));
+const { openJournal } = lazyFunctions(() => require('./host/build-journal.js'));
 const { assertSafeOutputDir, writeFileSafe, assertBuildWorkspace } = require('./lib/safe-fs.js');
 const { annotateContentHashes, appSourceFileErrors } = lazyFunctions(() => require('./lib/content-hash.js'));
-const { baselinePath, confinedReader, writeBaseline, readBaseline, baselineForBuild } = lazyFunctions(() => require('./lib/deployed-baseline.js'));
+const { baselinePath, confinedReader, writeBaseline, readBaseline, baselineForBuild } = lazyFunctions(() => require('./host/deployed-baseline.js'));
 const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('./lib/changed-only-flow.js')); const protectedConfigurationFull = () => require('./lib/changed-only-flow.js').PROTECTED_CONFIGURATION_FULL;
 const applySnapshotStore = require('./lib/apply-snapshot-store.js');
 // Unattended-mode detection lives in one module so /app-builder and /genpage cannot drift apart
@@ -94,7 +94,7 @@ const { readVerifyManifest } = lazyFunctions(() => require('./lib/declared-form-
 const { emitSkillCompleted, createStepTally } = lazyFunctions(() => require('./lib/telemetry/skill-completed.js'));
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
 const { buildHostOf } = require('../engine/build/host-select.js');
-const { isTranslationExport } = lazyFunctions(() => require('./lib/translation-labels.js'));
+const { isTranslationExport } = lazyFunctions(() => require('./host/translation-labels.js'));
 const { configurationSendOnce } = require('./lib/configuration-transport.js');
 // The destructive-approval record's rules (engine/build/apply-approvals.js); its file I/O is below (readApprovalRecord, writeApprovalRecord).
 const { normalizeApprovalRecord } = lazyFunctions(() => require('../engine/build/apply-approvals.js').createApplyApprovals({ normalizeFormId: (...args) => normalizeFormId(...args) }));

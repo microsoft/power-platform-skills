@@ -76,7 +76,7 @@ test('a changed-only run that applied nothing keeps the page records it had, and
   const fs = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');
-  const { writeBaseline, readBaseline } = require('../lib/deployed-baseline.js');
+  const { writeBaseline, readBaseline } = require('../host/deployed-baseline.js');
   const { sha256 } = require('../../engine/support/hash.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'noop-baseline-'));
   try {

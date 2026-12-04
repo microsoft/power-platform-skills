@@ -19,7 +19,7 @@ const fs = require('node:fs');
 
 const uploadMod = require('../genpage-upload.js');
 const { notPlainFile } = uploadMod;
-const realBase = require('../lib/genpage-base.js');
+const realBase = require('../host/genpage-base.js');
 const { pageHash, writeMarker, readMarker, markerPath, deployedCopyPath } = realBase;
 // How a path appears in a command a message suggests: bare when plain, single-quoted otherwise (a Windows temp path has backslashes).
 const { commandArg } = require('../lib/cli-failure.js');

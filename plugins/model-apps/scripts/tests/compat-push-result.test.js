@@ -19,7 +19,7 @@ const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
 const { WorkspaceManifestNotRecordedError: _typedOnly, ...LEGACY } = V2;
 const { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES } = require('../../engine/compat/push-result.js');
 const { retryPolicyFor, RETRY } = require('../lib/retry-policy.js');
-const { pushFailed, requireSuccessfulPush } = require('../lib/push-outcome.js');
+const { pushFailed, requireSuccessfulPush } = require('../host/push-outcome.js');
 const { partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
 const { writeOutcome } = require('../lib/genpage-sdk.js');
 

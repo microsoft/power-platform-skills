@@ -118,7 +118,7 @@ function genpageUpload() {
     fake('fake/create', base, { pages: [] }),
     fake('fake/update', [...base, '--app-id', APP_ID, '--page-id', P2], { pages: PAGES, app: { published: [P2] } }, (ctx) => {
       // An update goes ahead only on a base: the marker a download left beside the file, naming the page as the fake deploys it.
-      const { writeMarker, pageHash } = require('../../lib/genpage-base.js');
+      const { writeMarker, pageHash } = require('../../host/genpage-base.js');
       const code = path.join(ctx.run, 'page.tsx');
       writeMarker(code, { pageId: P2, appId: APP_ID, deployedSha256: pageHash(SEEDED_SOURCE), localSha256: pageHash(fs.readFileSync(code, 'utf8')), source: 'download' });
     }),

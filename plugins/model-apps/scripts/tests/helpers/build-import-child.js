@@ -14,7 +14,7 @@ const constructors = {
   'scripts/lib/managed-create-transport.js': ['createDeferredManagedCreateGate', 'composeWriteGates'],
   'scripts/lib/managed-feature-contract.js': ['createAttemptSendObserver'],
   'scripts/lib/managed-bindings.js': ['openManagedBindings'],
-  'scripts/lib/build-journal.js': ['openJournal'],
+  'scripts/host/build-journal.js': ['openJournal'],
   'scripts/lib/configuration-build.js': ['createConfigurationRuntime'],
   'scripts/lib/configuration-create-writer.js': ['createDefaultConfigurationWriter'],
   'scripts/lib/configuration-protected.js': ['createProtectedConfiguration'],

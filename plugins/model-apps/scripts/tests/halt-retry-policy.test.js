@@ -426,8 +426,8 @@ const ROWS = {
     return buildHalt(bpfSpec(LABEL), bpfDouble({ queryRecords: async (entity) => { if (entity === 'workflow') { asked += 1; return asked === 1 ? [] : [{ workflowid: ROLE, name: 'Another flow', primaryentity: 'contoso_other' }]; } return entity === 'businessunit' ? [{ businessunitid: BU }] : []; } }), ['business-process-flows']);
   },
   'already-exists': () => haltOf(() => requireSuccessfulPush({ saved: false, error: Object.assign(new Error('permanent refusal'), { code: 'ARTIFACT_ALREADY_EXISTS' }) }, `view ${LABEL}`)),
-  'ARTIFACT_CREATE_OUTCOME_UNKNOWN': () => haltOf(async () => { throw require('../lib/push-outcome.js').unansweredCreateHalt(new ConnectionError(`${ENV}/api/data/v9.0/savedqueries?$select=savedqueryid`, 503, 'Service Unavailable', 'Service Unavailable'), { type: 'view', id: ROLE, name: LABEL }); }),
-  'view-continuation-refused': () => haltOf(async () => { throw require('../lib/push-outcome.js').viewContinuationRefused(LABEL, ROLE, 'its record of that create cannot be read'); }),
+  'ARTIFACT_CREATE_OUTCOME_UNKNOWN': () => haltOf(async () => { throw require('../host/push-outcome.js').unansweredCreateHalt(new ConnectionError(`${ENV}/api/data/v9.0/savedqueries?$select=savedqueryid`, 503, 'Service Unavailable', 'Service Unavailable'), { type: 'view', id: ROLE, name: LABEL }); }),
+  'view-continuation-refused': () => haltOf(async () => { throw require('../host/push-outcome.js').viewContinuationRefused(LABEL, ROLE, 'its record of that create cannot be read'); }),
   'version-conflict': () => haltOf(() => requireSuccessfulPush({ saved: false, error: Object.assign(new Error('permanent refusal'), { code: 'VERSION_CONFLICT' }) }, `view ${LABEL}`)),
   'app-header-unpublished': () => haltOf(() => haltOnUnpublishedAppHeader({ fetchArtifact: async () => ({}) }, APP, { saved: false, error: Object.assign(new Error('publish first'), { code: 'APP_DRAFT_HEADER_NOT_WRITABLE' }) }, LABEL)),
   'app-copy-unpushed-edits': () => haltOf(() => refuseUnpushedAppCopy({ listArtifacts: async () => [{ id: APP, isDirty: true }] }, APP, LABEL)),

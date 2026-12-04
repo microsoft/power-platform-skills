@@ -1900,7 +1900,7 @@ test('the shared-cell note is printed after the halt\'s message and never persis
     const control = await sharedCellStop({ shared: false });
     const note = noteOf(run.err);
     assert.ok(note, 'the real final halt carries a sharing observation');
-    const { openJournal } = require('../lib/build-journal.js');
+    const { openJournal } = require('../host/build-journal.js');
     const halted = {};
     for (const [name, r] of [['run', run], ['control', control]]) {
       const dir = newDir();

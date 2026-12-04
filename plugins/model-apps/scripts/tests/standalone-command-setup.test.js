@@ -12,7 +12,7 @@ const verify = require('../lib/verify-spec.js');
 const barrier = require('../lib/publication-barrier.js');
 const observer = require('../lib/managed-feature-contract.js');
 const configuration = require('../lib/configuration-transport.js');
-const { isTranslationExport } = require('../lib/translation-labels.js');
+const { isTranslationExport } = require('../host/translation-labels.js');
 
 function kit(t) {
   const trace = [];

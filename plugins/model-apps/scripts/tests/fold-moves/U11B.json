@@ -39,6 +39,42 @@
     [
       "scripts/lib/web-resource-reconcile.js",
       "engine/features/web-resources/web-resource-reconcile.js"
+    ],
+    [
+      "scripts/lib/build-journal.js",
+      "scripts/host/build-journal.js"
+    ],
+    [
+      "scripts/lib/deployed-baseline.js",
+      "scripts/host/deployed-baseline.js"
+    ],
+    [
+      "scripts/lib/genpage-base.js",
+      "scripts/host/genpage-base.js"
+    ],
+    [
+      "scripts/lib/workspace-binding.js",
+      "scripts/host/workspace-binding.js"
+    ],
+    [
+      "scripts/lib/translation-labels.js",
+      "scripts/host/translation-labels.js"
+    ],
+    [
+      "scripts/lib/push-outcome.js",
+      "scripts/host/push-outcome.js"
+    ],
+    [
+      "scripts/lib/sdk-first.js",
+      "scripts/host/sdk-first.js"
+    ],
+    [
+      "scripts/lib/standalone-page-lease.js",
+      "scripts/host/standalone-page-lease.js"
+    ],
+    [
+      "scripts/lib/sdk-teardown.js",
+      "scripts/host/sdk-teardown.js"
     ]
   ]
 }

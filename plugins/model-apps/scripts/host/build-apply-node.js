@@ -28,12 +28,12 @@ function hostApplyCaptures() {
   const { createEngineEntry, protectedConfigurationInPlay, appUniqueName } = lazyFunctions(() => require('../lib/sdk-build.js'));
   const { validateAppSpec, normalizeLanguageCode } = lazyFunctions(() => require('../lib/app-spec.js'));
   const { resolveAuthoringLanguage } = lazyFunctions(() => require('../lib/entity-provision.js'));
-  const { openJournal } = lazyFunctions(() => require('../lib/build-journal.js'));
-  const { readBaseline, baselineForBuild, writeBaseline } = lazyFunctions(() => require('../lib/deployed-baseline.js'));
+  const { openJournal } = lazyFunctions(() => require('./build-journal.js'));
+  const { readBaseline, baselineForBuild, writeBaseline } = lazyFunctions(() => require('./deployed-baseline.js'));
   const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('../lib/changed-only-flow.js'));
   const { makeGenpageSdk } = lazyFunctions(() => require('../lib/genpage-sdk.js'));
   const { verifySpec } = lazyFunctions(() => require('../lib/verify-spec.js'));
-  const { probeWorkspaceBindingError } = require('../lib/workspace-binding.js');
+  const { probeWorkspaceBindingError } = require('./workspace-binding.js');
   const { engineBuildDeps } = require('./engine-build-deps.js');
   const { applyWorkspaceOf } = require('../lib/app-operation-lease.js');
   const applySnapshotStore = require('../lib/apply-snapshot-store.js');

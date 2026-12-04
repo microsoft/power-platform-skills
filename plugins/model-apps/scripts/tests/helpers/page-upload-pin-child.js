@@ -121,7 +121,7 @@ instrument('../engine/support/left-on-disk.js', ['leftOnDiskWarning']);
 instrument('lib/safe-fs.js', ['writeFileSafe']);
 instrument('lib/output-redaction.js', ['makeWritesBlocking']);
 instrument('lib/telemetry/skill-completed.js', ['emitSkillCompleted'], { record: (n, a) => [sanitize(a[0])], callThrough: ['emitSkillCompleted'] });
-const base = require(path.join(SCRIPTS, 'lib', 'genpage-base.js'));
+const base = require(path.join(SCRIPTS, 'host', 'genpage-base.js'));
 instrument('lib/genpage-base.js', Object.keys(base).filter((k) => typeof base[k] === 'function').sort());
 
 // fs reads of the case's own files: the getter is not replaced (every module in the process reads fs), the call is. A path is recorded

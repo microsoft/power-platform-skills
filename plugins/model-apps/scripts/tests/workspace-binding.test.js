@@ -41,7 +41,7 @@ const { engineAnswer } = require('./helpers/engine-answer.js');
 const { withPlanHostMakerSdk, withPlanHostSocket } = require('./helpers/plan-host-maker-sdk.js');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 const { pastTransientRefusal } = require('./helpers/transient-fs.js');
-const { isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote } = require('../lib/workspace-binding.js');
+const { isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote } = require('../host/workspace-binding.js');
 const { recordPageCreation } = require('../lib/page-ownership-records.js');
 const { workspaceParent } = require('../lib/temp-workspace.js');
 
@@ -375,12 +375,12 @@ for (const [what, add] of Object.entries(SOMETHING_SAVED)) {
 // written, which the plugin asks for its manifest and nothing else.
 function probeFor(dir, instanceUrl) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { readOnlyWorkspaceStorage } = require('../lib/workspace-binding.js');
+  const { readOnlyWorkspaceStorage } = require('../host/workspace-binding.js');
   return createMakerSdk({ workspaceStorage: readOnlyWorkspaceStorage(createNodeWorkspaceStorage(dir)), instanceUrl, httpClient: inertClient() });
 }
 
 test('the dry run\'s probe is made read-only, disposed once asked, and gives no note when it cannot even be made', async () => {
-  const { probeWorkspaceBindingNote } = require('../lib/workspace-binding.js');
+  const { probeWorkspaceBindingNote } = require('../host/workspace-binding.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const empty = tempDir('binding-probe-');
   const disposed = [];
@@ -398,7 +398,7 @@ test('the dry run\'s probe is made read-only, disposed once asked, and gives no 
 });
 
 test('an apply that stops before it opens the app folder asks the folder for the halt it would meet there, writing nothing and sending nothing', async () => {
-  const { probeWorkspaceBindingError } = require('../lib/workspace-binding.js');
+  const { probeWorkspaceBindingError } = require('../host/workspace-binding.js');
   const real = require(FACTORY);
   const requests = [];
   const disposed = [];
@@ -832,7 +832,7 @@ test('a dry run from a folder that belongs to its own environment says nothing a
 });
 
 test('a dry run still reports what changed since the last apply, from the folder\u2019s baseline, without opening the folder', async () => {
-  const { writeBaseline } = require('../lib/deployed-baseline.js');
+  const { writeBaseline } = require('../host/deployed-baseline.js');
   const { migrateAppSpec } = require('../lib/app-spec.js');
   const { appUniqueName } = require('../lib/sdk-build.js');
   const app = appFolder();
@@ -1125,7 +1125,7 @@ test('verify does not bind a folder that has no workspace yet to the environment
 });
 
 test('verify still reads the build\u2019s baseline from the folder, for the environment it describes', async () => {
-  const { writeBaseline } = require('../lib/deployed-baseline.js');
+  const { writeBaseline } = require('../host/deployed-baseline.js');
   const { migrateAppSpec } = require('../lib/app-spec.js');
   const { appUniqueName } = require('../lib/sdk-build.js');
   const app = appFolder();

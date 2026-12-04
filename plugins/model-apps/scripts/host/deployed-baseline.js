@@ -2,8 +2,8 @@
 // The Node binding of deployed-baseline: its logic is engine/state/deployed-baseline.js, which takes its files as a
 // port; this file hands it Node's (scripts/host/node/ports.js), so every caller keeps the API it had. What the baseline is, and why,
 // is said there.
-const { nodePorts } = require('../host/node/ports.js');
-const { annotateContentHashes, recordedContentSha } = require('./content-hash.js');
+const { nodePorts } = require('./node/ports.js');
+const { annotateContentHashes, recordedContentSha } = require('../lib/content-hash.js');
 const pure = require('../../engine/state/deployed-baseline.js');
 
 const { deployedIdsFor, baselineForBuild } = pure;

@@ -154,7 +154,7 @@ const { nodeTransport } = require('./host/node-transport.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, removeFileSafe, sameFile } = require('./lib/safe-fs.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { withStandalonePagesLease } = require('./lib/standalone-page-lease.js');
+const { withStandalonePagesLease } = require('./host/standalone-page-lease.js');
 const { openStandaloneAppWriteFence } = require('./lib/managed-standalone-fence.js');
 const { prepareCompilerRefresh } = require('./host/compiler-refresh.js');
 

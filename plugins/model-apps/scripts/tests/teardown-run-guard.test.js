@@ -11,7 +11,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { planTeardown, runTeardown, KIND_HANDLERS } = require('../lib/sdk-teardown.js');
+const { planTeardown, runTeardown, KIND_HANDLERS } = require('../host/sdk-teardown.js');
 const runGuard = require('../../engine/teardown/run-guard.js');
 const { CAUSES } = require('../../engine/teardown/delete-outcomes.js');
 const records = require('../lib/page-ownership-records.js');
@@ -260,7 +260,7 @@ const source = (file) => fs.readFileSync(path.join(PLUGIN, file), 'utf8');
 const [BINDING, APPLY, RUN] = RUNNERS;
 
 test('every effectful call of the runner stands inside the run guard: the source scan finds none outside it', () => {
-  assert.deepStrictEqual(RUNNERS, ['scripts/lib/sdk-teardown.js', 'engine/teardown/apply.js', 'engine/teardown/run.js']);
+  assert.deepStrictEqual(RUNNERS, ['scripts/host/sdk-teardown.js', 'engine/teardown/apply.js', 'engine/teardown/run.js']);
   for (const file of RUNNERS) assert.deepStrictEqual(unguardedEffects(source(file), file), [], file);
 });
 

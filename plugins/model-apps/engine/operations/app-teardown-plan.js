@@ -1,6 +1,6 @@
 'use strict';
 // app.teardown.plan — what a teardown of an App Spec WOULD remove, read from the environment and never changed: the command line's
-// teardown without --apply (scripts/teardown-model-app.js, scripts/lib/sdk-teardown.js runTeardown), as an engine operation.
+// teardown without --apply (scripts/teardown-model-app.js, scripts/host/sdk-teardown.js runTeardown), as an engine operation.
 //
 // A NATIVE operation (`native: true`): its work runs here, over the host's invocation ports (native-views.js), and all it is handed
 // is its declared views — a read session bound to the host's app selection, and a READ-ONLY view of the page-ownership records the

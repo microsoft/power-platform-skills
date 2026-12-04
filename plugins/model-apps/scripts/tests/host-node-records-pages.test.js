@@ -30,7 +30,7 @@ const { LEASE_FILE } = store;
 const { ownerStamp } = require('../lib/process-owner.js');
 const { readPageOwnership, readPendingCreations } = require('../lib/page-ownership-records.js');
 const { readPublishedPages } = require('../lib/page-publish-records.js');
-const { readBaseline } = require('../lib/deployed-baseline.js');
+const { readBaseline } = require('../host/deployed-baseline.js');
 const { createNodeRecords } = require('../host/node/records.js');
 const { createNodeClock } = require('../host/node/clock.js');
 

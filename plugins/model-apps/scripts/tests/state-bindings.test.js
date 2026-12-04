@@ -45,7 +45,7 @@ test('a caller\'s fs given as null fails as it did before the split, and makes n
 });
 
 test('a caller\'s fs is used for the whole journal — its folder check, its appends and its status — never the real disk for one step', () => {
-  const { openJournal } = require('../lib/build-journal.js');
+  const { openJournal } = require('../host/build-journal.js');
   const dir = path.join(makeTempDir('state-one-fs-'), 'journal');
   const calls = new Set();
   const counting = new Proxy(fs, {

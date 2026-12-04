@@ -8,7 +8,7 @@ const { validateAppSpec } = require('../lib/app-spec.js');
 const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { webResourceOpts, runSdkBuild } = require('../lib/sdk-build.js');
 const { pageSourceFileErrors, webResourceSourceFileErrors, appSourceFileErrors } = require('../lib/content-hash.js');
-const { confinedReader } = require('../lib/deployed-baseline.js');
+const { confinedReader } = require('../host/deployed-baseline.js');
 const { resolveAppSource } = require('../lib/app-source-path.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 

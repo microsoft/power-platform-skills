@@ -32,7 +32,7 @@ const { readOnlyHttpClient } = require('../../engine/support/readonly-operations
 const auth = require('../lib/dataverse-auth.js');
 // The SDK and its store are made through the host's one factory (node/maker-ports.js), never constructed here.
 const makerPorts = require('./node/maker-ports.js').nodeMakerPorts(() => require('../lib/maker-sdk.js'));
-const { probeWorkspaceBindingNote } = require('../lib/workspace-binding.js');
+const { probeWorkspaceBindingNote } = require('./workspace-binding.js');
 const { usesCommandStates } = require('./command-state-contract.js');
 
 // The host's rules — the read-only send policy, the unsigned tokens port, the refusing create port and the settle of a construction with

@@ -41,7 +41,7 @@ const EFFECT_MODULES = [
 ];
 
 // The files of the runner, by their path in the plugin: the binding first, then the pure halves it binds.
-const RUNNERS = ['scripts/lib/sdk-teardown.js', 'engine/teardown/apply.js', 'engine/teardown/run.js'];
+const RUNNERS = ['scripts/host/sdk-teardown.js', 'engine/teardown/apply.js', 'engine/teardown/run.js'];
 // The pure halves' factories: the functions declared directly in a factory's body are the module's own, and what it returns is its surface.
 const FACTORY = Object.freeze(['createTeardownApply', 'createTeardownRun']);
 // The run's ports that read the workspace (engine/teardown/run.js): each call is an effect. Its `apply` port is the steps, whose own

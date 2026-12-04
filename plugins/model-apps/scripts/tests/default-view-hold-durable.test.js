@@ -10,7 +10,7 @@ const path = require('node:path');
 const { enrichTableDefaultViews } = require('../../engine/features/views/default-view-enrich-step.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { defaultViewHolds, holdPersistedDefaultViews, readDefaultViewHolds } = require('../lib/default-view-holds.js');
-const { runTeardown } = require('../lib/sdk-teardown.js');
+const { runTeardown } = require('../host/sdk-teardown.js');
 const { markGuardedDeletes } = require('../../engine/compat/push-result.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

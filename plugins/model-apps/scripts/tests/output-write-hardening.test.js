@@ -10,7 +10,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const { openJournal } = require('../lib/build-journal.js');
+const { openJournal } = require('../host/build-journal.js');
 const { assertPlainFileTarget } = require('../lib/safe-fs.js');
 const { main: downloadMain } = require('../download-model-app.js');
 const { runDownload } = require('./helpers/handed-sdk-download.js');

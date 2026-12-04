@@ -1,7 +1,7 @@
 'use strict';
 // The teardown plan: the ordered steps that reverse a build of an App Spec, read from the spec alone (no I/O). Each step names one
-// artifact target that the runner (scripts/lib/sdk-teardown.js runTeardown) or the engine's preview (engine/operations/app-teardown-plan.js)
-// resolves live. Moved from scripts/lib/sdk-teardown.js, which re-exports planTeardown unchanged; the order and its reasons are documented
+// artifact target that the runner (scripts/host/sdk-teardown.js runTeardown) or the engine's preview (engine/operations/app-teardown-plan.js)
+// resolves live. Moved from scripts/host/sdk-teardown.js, which re-exports planTeardown unchanged; the order and its reasons are documented
 // at the top of that module.
 const { topoOrderEntities } = require('../contract/_graph.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
@@ -90,7 +90,7 @@ function planTeardown(spec) {
   // table's delete — is still satisfied, because forms are themselves deleted well before tables.
   for (const d of spec.dashboards || []) {
     // The solution travels with the step so the resolver can tell this app's dashboards from other
-    // apps' that share the name (see KIND_HANDLERS.dashboard in scripts/lib/sdk-teardown.js).
+    // apps' that share the name (see KIND_HANDLERS.dashboard in scripts/host/sdk-teardown.js).
     steps.push({ kind: 'dashboard', phase: 'dashboards', label: `dashboard "${d.name}"`, target: { name: d.name, solutionUniqueName: spec.solution && spec.solution.uniqueName, ...(d.dashboardId ? { dashboardId: d.dashboardId } : {}) } });
   }
   // Command bars: FAIL-CLOSED (data-loss guard, PR #229 review). Only tear down the bar for a table

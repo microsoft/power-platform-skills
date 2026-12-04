@@ -577,7 +577,7 @@ const REACH_WITNESS = Object.freeze({
     { file: 'engine/features/web-resources/web-resource-reconcile.js', exports: ['applyWebResourceUpdate'] },
     { file: 'scripts/lib/dashboard-reconcile.js', exports: ['settleDeclaredDashboard', 'publishDeclaredDashboard'] },
     { file: 'scripts/lib/managed-scope-publisher.js', exports: [{ name: 'createManagedTablePublisher', returns: ['flush'] }] },
-    { file: 'scripts/lib/translation-labels.js', exports: ['readTranslationLabels'] },
+    { file: 'scripts/host/translation-labels.js', exports: ['readTranslationLabels'] },
     { file: 'engine/managed/membership.js', exports: ['ensureSolutionComponent'] },
   ],
   sdk: ['pushArtifact', 'setSolutionVersion', 'addSolutionComponent', 'setAppTheme', 'createWebResource', 'updateWebResource'],

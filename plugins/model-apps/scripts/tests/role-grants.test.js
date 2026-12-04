@@ -504,7 +504,7 @@ test('teardown plans NOTHING for a roleGrant — a grant is one-way by design', 
   // does not record WHO added a privilege, so a revoke could not distinguish a privilege this spec
   // granted from one the role already held — and stripping the latter is the outcome being guarded
   // against. This test exists so that adding a revoke step later is a deliberate, visible decision.
-  const { planTeardown } = require('../lib/sdk-teardown.js');
+  const { planTeardown } = require('../host/sdk-teardown.js');
   const s = base();
   s.roleGrants = [grant()];
   const steps = planTeardown(s, { allowDestructive: true });
