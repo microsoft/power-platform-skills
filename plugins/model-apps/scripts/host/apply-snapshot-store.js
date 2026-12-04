@@ -22,15 +22,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
   parseEnvelope, serializeEnvelope, makeEnvelope, markIneligible, tombstone, generationMatches, newGeneration, bumpGeneration,
-} = require('../lib/apply-snapshot.js');
+} = require('./apply-snapshot.js');
 // The one liveness check, shared with the pages lock and the temporary workspaces (lib/process-owner.js); re-exported below as it always was.
-const { processAlive } = require('../lib/process-owner.js');
+const { processAlive } = require('./process-owner.js');
 // The one writer of the snapshot, the baseline (`last-applied.json`) and the page ownership and publish records is `writeFileAtomic`, and the text it writes has the access tokens the process obtained taken out first
 // (lib/output-redaction.js: a text cleaned as a text, bytes masked as the bytes the file gets). The leases, claims and markers this module writes hold process ids, times and random ids, and a reason built from a file
 // system's own words.
 const { redactFileData } = require('../lib/output-redaction.js');
 // The one rename that outlasts a brief Windows file lock (lib/rename-retry.js).
-const { renameWithRetry } = require('../lib/rename-retry.js');
+const { renameWithRetry } = require('./rename-retry.js');
 
 const SNAPSHOT_FILE = 'apply-snapshot.json';
 const LEASE_FILE = 'apply-snapshot.lock';

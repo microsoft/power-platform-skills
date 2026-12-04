@@ -184,7 +184,7 @@ test('the create bindings hand the URL parser the arguments the module always pa
 
 test('the create plan takes its members when made', () => {
   const lib = require('../host/configuration-create-plan.js');
-  const host = { artifacts: require('../lib/configuration-artifacts.js'), bindings: require('../lib/configuration-create-bindings.js'), createIntentCatalog: () => ({}) };
+  const host = { artifacts: require('../lib/configuration-artifacts.js'), bindings: require('../host/configuration-create-bindings.js'), createIntentCatalog: () => ({}) };
   for (const name of Object.keys(host)) {
     const partial = { ...host };
     delete partial[name];

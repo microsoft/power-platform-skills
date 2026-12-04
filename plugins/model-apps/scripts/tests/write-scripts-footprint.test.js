@@ -173,7 +173,7 @@ test('the engine route of apps.js create loads little more than the create itsel
       'scripts/apps.js',
       'scripts/host/app-create-node.js',
       'scripts/host/node-transport.js',
-      'scripts/lib/throwaway-sdk.js',
+      'scripts/host/throwaway-sdk.js',
       'scripts/lib/maker-sdk.js',
       'scripts/host/temp-workspace.js',
       'engine/features/app/app-create.js',

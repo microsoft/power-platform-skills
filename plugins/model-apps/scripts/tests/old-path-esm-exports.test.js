@@ -106,7 +106,7 @@ const RELEASED = {
     'CODES', 'CONFIGURATION_CREATE_KIND_TABLE', 'CONFIGURATION_CREATE_RECEIPT_KIND_TABLE', 'captureConfigurationBaseline', 'classifyConfigurationMutation',
     'compileConfigurationCreateUnit', 'compiledPublicationRequest', 'compiledRowRequest', 'compiledUnitOf', 'deriveConfigurationCreateIds',
     'publicIntentSha256', 'publicPlanSha256', 'publicProjectionFromObserved', 'publicProjectionFromPost', 'validatePublicRow', 'validateRecordedCreateUnit'],
-  'scripts/lib/configuration-create-bindings.js': [
+  'scripts/host/configuration-create-bindings.js': [
     'API_BINDINGS', 'API_STEPS', 'DEFAULT_READ_COLUMNS', 'DELETE_CODE', 'EV_TYPES', 'KINDS', 'MATCH_CODES', 'NOT_FOUND_CODE', 'PARAM_TYPES', 'PRIVATE_MISMATCH',
     'acceptResultFor', 'artifactFor', 'classifyConstituent', 'createClassifier', 'createSetClassifier', 'declarationSha256Of', 'decodeConfigurationRow',
     'decodeSelectedRow', 'editShapeOf', 'observe', 'pinApiLabels', 'planOf', 'postPlannedVariableValue', 'projectionOf', 'readAllPages', 'readComponentTypes',
@@ -182,7 +182,7 @@ const ORDER = {
     'classifyConfigurationMutation', 'deriveConfigurationCreateIds', 'captureConfigurationBaseline', 'compileConfigurationCreateUnit', 'compiledRowRequest',
     'compiledPublicationRequest', 'compiledUnitOf', 'publicProjectionFromPost', 'publicProjectionFromObserved', 'validateRecordedCreateUnit',
   ],
-  'scripts/lib/configuration-create-bindings.js': [
+  'scripts/host/configuration-create-bindings.js': [
     'NOT_FOUND_CODE', 'DELETE_CODE', 'PRIVATE_MISMATCH', 'KINDS', 'planOf', 'declarationSha256Of', 'artifactFor', 'acceptResultFor', 'postPlannedVariableValue',
     'createClassifier', 'classifyConstituent', 'createSetClassifier', 'readConfigurationRow', 'readDefaultConfigurationRow', 'DEFAULT_READ_COLUMNS', 'decodeSelectedRow',
     'decodeConfigurationRow', 'pinApiLabels', 'EV_TYPES', 'API_BINDINGS', 'API_STEPS', 'PARAM_TYPES', 'MATCH_CODES', 'readConfigurationConflicts', 'readAllPages',
@@ -346,7 +346,7 @@ const SHAPES = {
     publicProjectionFromPost: '2/new/publicProjectionFromPost', validatePublicRow: '2/new/validatePublicRow',
     validateRecordedCreateUnit: '1/new/validateRecordedCreateUnit',
   },
-  'scripts/lib/configuration-create-bindings.js': {
+  'scripts/host/configuration-create-bindings.js': {
     API_BINDINGS: 'object', API_STEPS: 'object', DEFAULT_READ_COLUMNS: 'object', DELETE_CODE: 'string', EV_TYPES: 'object', KINDS: 'object', MATCH_CODES: 'object',
     NOT_FOUND_CODE: 'string', PARAM_TYPES: 'object', PRIVATE_MISMATCH: 'string', acceptResultFor: '1/new/acceptResultFor', artifactFor: '1/new/artifactFor',
     classifyConstituent: '2/new/classifyConstituent', createClassifier: '1/new/createClassifier', createSetClassifier: '1/new/createSetClassifier',
@@ -391,7 +391,7 @@ const ASYNC = {
     'planSolutionVersion', 'readConfigurationForDownload', 'runConfigurationStep', 'verifyConfiguration', 'verifySolutionVersion'
   ],
   'scripts/host/configuration-create-plan.js': ['captureConfigurationBaseline'],
-  'scripts/lib/configuration-create-bindings.js': [
+  'scripts/host/configuration-create-bindings.js': [
     'editShapeOf', 'observe', 'postPlannedVariableValue', 'readAllPages', 'readComponentTypes', 'readConfigurationConflicts', 'readConfigurationRow',
     'readDefaultConfigurationRow', 'readMembers'
   ],

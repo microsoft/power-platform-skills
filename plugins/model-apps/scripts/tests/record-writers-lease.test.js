@@ -25,7 +25,7 @@ const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { acquireLease, releaseLease } = require('../host/apply-snapshot-store.js');
-const { ownerStamp, ownerState } = require('../lib/process-owner.js');
+const { ownerStamp, ownerState } = require('../host/process-owner.js');
 const webResources = require('../host/web-resource-records.js');
 const dashboards = require('../host/dashboard-creation-records.js');
 

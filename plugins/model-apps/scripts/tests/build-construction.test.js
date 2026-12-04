@@ -17,7 +17,7 @@ const rows = {
   'scripts/host/configuration-create-bridge.js': [],
   'scripts/host/configuration-create-writer.js': [],
   'scripts/host/configuration-protected.js': [],
-  'scripts/lib/configuration-create-bindings.js': [],
+  'scripts/host/configuration-create-bindings.js': [],
   'scripts/lib/configuration-artifacts.js': [],
   'scripts/lib/configuration-transport.js': [],
   'scripts/lib/deferred-workflow-gate.js': [],

@@ -9,7 +9,7 @@
 // the locks say what a real kill leaves: each lock this process holds in the workspace is handed to a process that has ended. Nothing else changes.
 const fs = require('node:fs');
 const path = require('node:path');
-const { ownerStamp } = require('../../lib/process-owner.js');
+const { ownerStamp } = require('../../host/process-owner.js');
 const { deadPid } = require('./kill-target-client.js');
 
 const LOCK = /^(?:app-build\.[0-9a-f]{64}|app-pages\.[0-9a-f]{64}|pages-.+)\.lock$/;

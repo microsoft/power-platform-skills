@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, removeTreeWithRetry } = require('../safe-fs.js');
-const { renameWithRetry } = require('../../lib/rename-retry.js');
+const { renameWithRetry } = require('../rename-retry.js');
 
 // A link already under pages/ must be refused before the tree is replaced. rm of a real
 // parent drops the link name; that is not the same as leaving the other name untouched.

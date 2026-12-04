@@ -112,7 +112,7 @@ test('the view recovery and the protected hookup are looked up when the run asks
   // reaches a store or a service. The receivers are the table's.
   const recovery = require('../host/view-publication-recovery.js');
   const context = require('../lib/managed-create-context.js');
-  const codes = require('../lib/configuration-create-bindings.js');
+  const codes = require('../host/configuration-create-bindings.js');
   const protectedMaker = require('../host/configuration-protected.js');
   const real = [recovery.visit, context.protectedConfigurationFor, codes.NOT_FOUND_CODE, protectedMaker.createProtectedConfiguration];
   const receivers = {};

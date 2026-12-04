@@ -47,7 +47,7 @@ const { assertSafeOutputDir, assertPlainFileTarget } = require('./safe-fs.js');
 // The workspace lease's path comes through the store's function (leasePath), not its LEASE_FILE constant: a call is what the operations'
 // closure measurement sees (tests/op-closure.test.js), and data taken from a module outside engine/ would widen their reach unseen.
 const { acquireLease, releaseLease, leasePath } = require('./apply-snapshot-store.js');
-const { ownerStamp, ownerState, describeOwner, processAlive } = require('../lib/process-owner.js');
+const { ownerStamp, ownerState, describeOwner, processAlive } = require('./process-owner.js');
 const { BuildHalt } = require('../../engine/transport/halt.js');
 const { RETRY } = require('./retry-policy.js');
 

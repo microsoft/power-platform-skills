@@ -20,7 +20,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const G = require('./helpers/gate-pairs.js');
-const B = require('../lib/configuration-create-bindings.js');
+const B = require('../host/configuration-create-bindings.js');
 const E = require('../host/configuration-value-entrance.js');
 const { configSpec, configHarness, withContext, configPass } = require('./helpers/protected-config-harness.js');
 const { createTerminalAuthority, TERMINAL_CODES } = require('../../engine/gates/build-ports.js');

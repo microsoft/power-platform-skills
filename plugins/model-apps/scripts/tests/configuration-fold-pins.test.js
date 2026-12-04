@@ -95,7 +95,7 @@ const settledSync = (fn) => {
 const AWKWARD = ['plain', 'Ünïcödé', 'emoji \u{1F600}', 'lone \uD800 high', 'lone \uDC00 low', 'nul \u0000 byte', 'quote " back \\ slash'];
 
 test('the hashes over awkward text answer the same', () => {
-  const B = require('../lib/configuration-create-bindings.js');
+  const B = require('../host/configuration-create-bindings.js');
   const out = {};
   out.canonical = AWKWARD.map((s) => settledSync(() => C.canonicalConfigurationJson({ b: [s, 1, true, null], a: { z: s, y: -0.5 } })));
   out.canonicalRefused = [undefined, NaN, Infinity, { __proto__: null, constructor: 1 }, () => 1, 1n].map((v) => settledSync(() => C.canonicalConfigurationJson({ v })));

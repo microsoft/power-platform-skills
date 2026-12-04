@@ -345,7 +345,7 @@ test('node staging: a second download into the same folder cannot publish while 
 });
 
 test('node staging: a publication lock left by a download proven gone does not block the next one', async () => {
-  const { ownerStamp } = require('../lib/process-owner.js');
+  const { ownerStamp } = require('../host/process-owner.js');
   const owner = { probe: () => 'gone' };
   const { outDir, host, done } = nodeHost({ leaseDeps: { attempts: 1, owner } });
   try {

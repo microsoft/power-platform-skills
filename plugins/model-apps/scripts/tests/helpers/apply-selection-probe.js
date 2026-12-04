@@ -37,7 +37,7 @@ require('../../host/deployed-baseline.js').confinedReader = (dir) => { out.confi
 
 const entry = require('../../build-model-app.js');
 const flow = require('../../host/changed-only-flow.js');
-const snap = require('../../lib/apply-snapshot.js');
+const snap = require('../../host/apply-snapshot.js');
 
 async function writerAndResolve() {
   const realResolve = path.resolve;

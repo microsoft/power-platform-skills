@@ -25,7 +25,7 @@ const C = require('../lib/configuration-artifacts.js');
 const { runSdkBuild } = require('../host/sdk-build.js');
 const { STAGES } = require('../../engine/support/stages.js');
 const { RETRY } = require('../host/retry-policy.js');
-const B = require('../lib/configuration-create-bindings.js');
+const B = require('../host/configuration-create-bindings.js');
 const P = require('../host/configuration-protected.js');
 const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
 

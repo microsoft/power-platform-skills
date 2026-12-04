@@ -8,7 +8,7 @@ const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { windowsFolderIsPrivate, makeWindowsFolderPrivate, parseDacl, foreignWriters, WRITE_RIGHTS } = require('../lib/windows-folder-acl.js');
+const { windowsFolderIsPrivate, makeWindowsFolderPrivate, parseDacl, foreignWriters, WRITE_RIGHTS } = require('../host/windows-folder-acl.js');
 const { systemTool, sddlNamesOf, ADMINISTRATORS_SID } = require('./helpers/windows-system-tools.js');
 
 const USER = 'S-1-5-21-1111111111-2222222222-3333333333-1001';

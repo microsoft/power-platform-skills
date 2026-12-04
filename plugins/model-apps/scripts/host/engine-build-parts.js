@@ -14,7 +14,7 @@ const { fallbackUnlessCancelled } = require('../../engine/gates/build-ports.js')
 // if it happened to load this file, and every later test would keep the first test's replacement.
 const genpage = require('./genpage-sdk.js');
 const { isolatedReaderFor } = require('../verify-model-app.js');
-const { postPlannedVariableValue, DELETE_CODE, NOT_FOUND_CODE, readDefaultConfigurationRow: defaultRowRead } = require('../lib/configuration-create-bindings.js');
+const { postPlannedVariableValue, DELETE_CODE, NOT_FOUND_CODE, readDefaultConfigurationRow: defaultRowRead } = require('./configuration-create-bindings.js');
 const { readLocalCreateState: localCreateState } = require('../../engine/managed/creates-local.js');
 const { intentSha256 } = require('../../engine/contract/declared-reconcile.js');
 const { EDIT_CODES } = require('../../engine/gates/edit-writer.js');
@@ -23,7 +23,7 @@ const managedCreateContext = require('../lib/managed-create-context.js');
 const configurationProtected = require('./configuration-protected.js');
 const { classifierFor, acceptValueResult } = require('./configuration-value-entrance.js');
 // Called through the module at each call, not destructured, so a test watching the throwaway opener sees each one.
-const throwaway = require('../lib/throwaway-sdk.js');
+const throwaway = require('./throwaway-sdk.js');
 // The reclaim workspace's factories, called through their modules at each call for the same reason; its SDK is made through the
 // host's one factory (node/maker-ports.js), which reads lib/maker-sdk.js at each call too, through the loader handed in here. `maker` is that module object, also kept for its error class.
 const maker = require('../lib/maker-sdk.js');

@@ -20,7 +20,7 @@ const { openManagedBindings } = require('../lib/managed-bindings.js');
 const { createConfigurationRuntime } = require('../host/configuration-build.js');
 const { readDeploymentBindings, classifyFailure } = require('../lib/configuration-artifacts.js');
 const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
-const B = require('../lib/configuration-create-bindings.js');
+const B = require('../host/configuration-create-bindings.js');
 const P = require('../host/configuration-protected.js');
 
 const SOL = 'ContosoSol';

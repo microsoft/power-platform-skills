@@ -27,7 +27,7 @@
 //   snapshotStore   the workspace's apply-snapshot store (scripts/host/apply-snapshot-store.js on Node: files under a snapshot lease), and
 //                   teardownStaleMs(), how long a teardown that stopped being seen still counts as running.
 //   lease           withAppBuildLease and applyWorkspaceOf, the app's build lease and the workspace it names (scripts/host/app-operation-lease.js).
-//   generations     the envelope's members that mint a generation from entropy (scripts/lib/apply-snapshot.js); its others are pure.
+//   generations     the envelope's members that mint a generation from entropy (scripts/host/apply-snapshot.js); its others are pure.
 //                   makeEnvelope(identity) takes a producer, so the host picks its maker before the identity is read, as before.
 //   annotateContentHashes            the spec's content hashes, over the app's source files (scripts/host/content-hash.js).
 //   assertConfigurationCreatesClear  the configuration create receipt guard, over the workspace's receipts (scripts/host/configuration-create-guard.js).

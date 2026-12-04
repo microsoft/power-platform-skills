@@ -3,7 +3,7 @@
 // process). A test that keeps a rename failing for good, to see what the caller does with a lock that stays, uses this to wait a
 // moment instead. It starts the test from a fresh process total and puts both the budget and the total back when the test ends, so
 // no test leaves a spent or shortened budget to the next. Elsewhere there is no wait, so it changes nothing.
-const { setDefaultBudgetMs, setProcessWaitedMs } = require('../../lib/rename-retry.js');
+const { setDefaultBudgetMs, setProcessWaitedMs } = require('../../host/rename-retry.js');
 
 function shortRenameWait(t, ms = 40) {
   const previousBudget = setDefaultBudgetMs(ms);

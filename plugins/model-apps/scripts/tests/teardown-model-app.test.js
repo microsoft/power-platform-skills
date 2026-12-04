@@ -989,7 +989,7 @@ test('teardown CLI entrypoint reports SDK startup failures after removing the th
 
 // ---- #changed-only snapshot lifecycle: tombstone-before-delete + delete-after-clean-teardown ----------
 const os = require('node:os');
-const snap = require('../lib/apply-snapshot.js');
+const snap = require('../host/apply-snapshot.js');
 const snapStore = require('../host/apply-snapshot-store.js');
 
 function eligibleSnap(ws, appId) {

@@ -12,7 +12,7 @@
 //   pagesStatingBindings          engine/features/pages/page-binding-targets.js's
 // Each handed function is called as the module called it: with no receiver and the caller's arguments.
 const { readManagedFormFile } = require('./declared-form-io.js');
-const B = require('../lib/configuration-create-bindings.js');
+const B = require('./configuration-create-bindings.js');
 const P = require('./configuration-protected.js');
 const { omission } = require('./managed-restore-report.js');
 const { compareVersions, isPluginVersion } = require('./app-spec.js');

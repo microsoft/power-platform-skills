@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const https = require('node:https');
-const throwaway = require('../lib/throwaway-sdk.js');
+const throwaway = require('../host/throwaway-sdk.js');
 
 const ORIGINAL = throwaway.withThrowawaySdk;
 const makerSdk = require('../lib/maker-sdk.js');

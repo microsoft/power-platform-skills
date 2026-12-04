@@ -27,7 +27,7 @@ const { APP, ENV, ownershipFile, publishedName, publishedText, baselineBytes, la
 const { acquireAppPagesLease, withAppBuildLease, buildLockName, canonicalPagesLockName, legacyPagesLockName, WORKSPACE_TAKE_ATTEMPTS } = require('../host/app-operation-lease.js');
 const store = require('../host/apply-snapshot-store.js');
 const { LEASE_FILE } = store;
-const { ownerStamp } = require('../lib/process-owner.js');
+const { ownerStamp } = require('../host/process-owner.js');
 const { readPageOwnership, readPendingCreations } = require('../lib/page-ownership-records.js');
 const { readPublishedPages } = require('../host/page-publish-records.js');
 const { readBaseline } = require('../host/deployed-baseline.js');
@@ -105,7 +105,7 @@ const RENAMES = [
 ];
 for (const [title, pattern, arg, target, attempts, expected] of RENAMES) {
   test(`PARITY ${title}: a rename refused once by a sharing lock is tried as today — the attempts, the answer and the folder`, async () => {
-    const { setProcessWaitedMs } = require('../lib/rename-retry.js');
+    const { setProcessWaitedMs } = require('../host/rename-retry.js');
     const seen = {};
     for (const side of ['legacy', 'adapter']) {
       const root = folder(`rename-${side}`);

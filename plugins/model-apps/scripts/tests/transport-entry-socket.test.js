@@ -254,7 +254,7 @@ const HEADER_NAMED_KEYS = Object.freeze({
   'scripts/host/node/url.js': ['host'],
   'scripts/lib/contract-host.js': ['host'],
   'engine/managed/managed-bindings.js': ['expect'],
-  'scripts/lib/process-owner.js': ['host'],
+  'scripts/host/process-owner.js': ['host'],
 });
 
 test('no source writes a request header the port refuses but the pinned sites, and each Authorization it writes is one bearer value', () => {

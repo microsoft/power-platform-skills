@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { masker } = require('./helpers/replay-trace.js');
-const { ownerStamp } = require('../lib/process-owner.js');
+const { ownerStamp } = require('../host/process-owner.js');
 const { recordingsSkip } = require('./helpers/recordings-dir.js');
 
 const skip = recordingsSkip('schedule-replay');

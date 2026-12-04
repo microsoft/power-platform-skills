@@ -11,7 +11,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const G = require('./helpers/gate-pairs.js');
-const B = require('../lib/configuration-create-bindings.js');
+const B = require('../host/configuration-create-bindings.js');
 const E = require('../host/configuration-value-entrance.js');
 const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
 const { SOL, configSpec, configHarness, withContext, configPass, savedUnpublishedRule } = require('./helpers/protected-config-harness.js');

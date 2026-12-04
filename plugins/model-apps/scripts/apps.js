@@ -158,7 +158,7 @@
 const { randomBytes, randomUUID } = require('node:crypto');
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
+const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { lazyFunctions } = require('../engine/support/lazy-functions.js');
 // The engine and the page backend load at the point of use: `--help` and a usage error load neither. The page backend is required here,

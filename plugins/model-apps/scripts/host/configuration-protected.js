@@ -15,7 +15,7 @@
 //   copyMemory                      workspace-configuration-memory.js, required when a preflight first reaches for it
 // Each handed function is called as the module called it: with no receiver and the caller's arguments.
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
-const B = require('../lib/configuration-create-bindings.js');
+const B = require('./configuration-create-bindings.js');
 const E = require('./configuration-value-entrance.js');
 const A = require('../lib/configuration-artifacts.js');
 const { defaultApprovalToken } = require('../lib/managed-create-context.js');

@@ -22,7 +22,7 @@ const {
   casWriteSnapshot, writeFileAtomic, markDistrusted, readDistrust, clearDistrust, releaseTombstone, teardownsInFlight,
   RELEASE_ATTEMPTS, DISTRUST_PREFIX,
 } = require('../../host/apply-snapshot-store.js');
-const { parseEnvelope, serializeEnvelope, makeEnvelope, generationMatches, tombstone, bumpGeneration, newGeneration } = require('../../lib/apply-snapshot.js');
+const { parseEnvelope, serializeEnvelope, makeEnvelope, generationMatches, tombstone, bumpGeneration, newGeneration } = require('../../host/apply-snapshot.js');
 const { withRecordLease } = require('../../host/record-lease.js');
 
 const SNAPSHOT = 'apply-snapshot.json';

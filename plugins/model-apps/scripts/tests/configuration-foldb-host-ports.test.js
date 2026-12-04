@@ -38,12 +38,12 @@ const fn = () => () => {};
 const MODULES = {
   'configuration-value-entrance': {
     make: createConfigurationValueEntrance,
-    made: () => ({ bindings: require('../lib/configuration-create-bindings.js') }),
+    made: () => ({ bindings: require('../host/configuration-create-bindings.js') }),
     onUse: [],
   },
   'configuration-create-writer': {
     make: createConfigurationCreateWriter,
-    made: () => ({ plan: require('../host/configuration-create-plan.js'), bindings: require('../lib/configuration-create-bindings.js'), state: require('../lib/configuration-create-state.js'), withConfigurationWriteView: fn() }),
+    made: () => ({ plan: require('../host/configuration-create-plan.js'), bindings: require('../host/configuration-create-bindings.js'), state: require('../lib/configuration-create-state.js'), withConfigurationWriteView: fn() }),
     onUse: ['wait'],
     // The create bridge has a module of its own with no requires; the old path re-exports it beside the writer.
     alongside: ['attachConfigurationCreateBridge', 'configurationCreateBridgeOf'],
@@ -63,7 +63,7 @@ const MODULES = {
   'configuration-protected': {
     make: createConfigurationProtected,
     made: () => ({
-      bindings: require('../lib/configuration-create-bindings.js'), entrance: require('../host/configuration-value-entrance.js'), artifacts: require('../lib/configuration-artifacts.js'),
+      bindings: require('../host/configuration-create-bindings.js'), entrance: require('../host/configuration-value-entrance.js'), artifacts: require('../lib/configuration-artifacts.js'),
       defaultApprovalToken: fn(), attemptProvenUnsent: fn(), withConfigurationWriteView: fn(),
       setThroughPort: fn(), portSetRefusal: fn(), sealOperationSeam: fn(), leaseBindingsOf: fn(), sealLeasePorts: fn(), portValuePair: fn(), portCheckedAnswer: fn(),
       // A value, read once when the module is made: refused last, with the rest, when absent.
@@ -74,7 +74,7 @@ const MODULES = {
   'declared-configuration-io': {
     make: createDeclaredConfigurationIo,
     made: () => ({
-      readManagedFormFile: fn(), bindings: require('../lib/configuration-create-bindings.js'), protectedConfiguration: require('../host/configuration-protected.js'),
+      readManagedFormFile: fn(), bindings: require('../host/configuration-create-bindings.js'), protectedConfiguration: require('../host/configuration-protected.js'),
       omission: fn(), compareVersions: fn(), isPluginVersion: fn(), namedByPages: fn(), connectionInventory: fn(), pagesStatingBindings: fn(),
     }),
     onUse: [],

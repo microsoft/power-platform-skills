@@ -23,7 +23,7 @@
 // in the build/teardown wiring (deliverable #3 part 2), so this decision logic stays fully unit-testable.
 
 // The one draw of entropy (a generation) comes from the caller's `mint` here, and from the `entropy` port through createApplySnapshot;
-// scripts/lib/apply-snapshot.js binds that to Node's, so every caller keeps the API it had.
+// scripts/host/apply-snapshot.js binds that to Node's, so every caller keeps the API it had.
 
 // Bump this whenever the envelope SHAPE changes. parseEnvelope() rejects any other schema as UNUSABLE
 // (→ caller does a full build): silently reading an old/newer shape could mis-bind ids or eligibility.

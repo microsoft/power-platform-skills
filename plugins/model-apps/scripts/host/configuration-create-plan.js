@@ -12,7 +12,7 @@
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
 const { createIntentCatalog } = require('../lib/creates-port.js');
 const A = require('../lib/configuration-artifacts.js');
-const B = require('../lib/configuration-create-bindings.js');
+const B = require('./configuration-create-bindings.js');
 const { createConfigurationCreatePlan } = require('../../engine/features/configuration/configuration-create-plan.js');
 
 const {

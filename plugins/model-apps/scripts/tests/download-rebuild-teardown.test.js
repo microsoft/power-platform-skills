@@ -10,7 +10,7 @@ const { runSdkBuild, appUniqueName } = require('../host/sdk-build.js');
 const { planTeardown } = require('../host/sdk-teardown.js');
 const { teardownModelApp: engineTeardownModelApp } = require('../teardown-model-app.js');
 const teardownModelApp = (spec, opts, deps) => engineTeardownModelApp(spec, { env: ENV, ...opts }, deps);
-const snapshot = require('../lib/apply-snapshot.js');
+const snapshot = require('../host/apply-snapshot.js');
 const snapshotStore = require('../host/apply-snapshot-store.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');

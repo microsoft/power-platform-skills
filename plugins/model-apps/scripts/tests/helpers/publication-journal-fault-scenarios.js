@@ -19,7 +19,7 @@ const { publishTablesXml, tablesPublishXml } = require('../../../engine/managed/
 const { systemFormLayerSha256 } = require('../../../engine/managed/systemform-published.js');
 const { environmentFingerprint } = require('../../lib/page-ownership-records.js');
 const { acquireLease, releaseLease } = require('../../host/apply-snapshot-store.js');
-const { ownerStamp } = require('../../lib/process-owner.js');
+const { ownerStamp } = require('../../host/process-owner.js');
 const { createTablePublication } = require('../../host/sdk-build.js');
 const { createManagedTablePublisher } = require('../../host/managed-scope-publisher.js');
 

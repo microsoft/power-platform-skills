@@ -45,7 +45,7 @@ const { parseArgs, validateFlags, emitResult, ensureOk, requireDataverseOrigin }
 // What the run's Node side calls — the throwaway SDK workspace, the default client's factories and the configuration helper — is
 // destructured here, when the entry is required, as the script always did: an export replaced afterwards is not the one a run uses, and
 // each is called bare (scripts/tests/fixtures/write-scripts-captures.json). The engine loads at the point of use.
-const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
+const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { standaloneClient } = require('./host/standalone-read.js');

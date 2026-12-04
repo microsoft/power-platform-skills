@@ -5,7 +5,7 @@
 // changed), so the tests meet the protocol an old build really follows rather than a reading of it.
 const path = require('node:path');
 const { acquireLease, releaseLease } = require('../../host/apply-snapshot-store.js');
-const { ownerStamp, ownerState, describeOwner } = require('../../lib/process-owner.js');
+const { ownerStamp, ownerState, describeOwner } = require('../../host/process-owner.js');
 const { BuildHalt } = require('../../host/entity-provision.js');
 const { RETRY } = require('../../host/retry-policy.js');
 

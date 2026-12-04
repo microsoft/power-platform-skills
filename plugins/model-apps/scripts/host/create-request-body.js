@@ -6,7 +6,7 @@
 const { nodePorts } = require('./node/ports.js');
 const { createRequestBodies } = require('../../engine/managed/create-request-body.js');
 
-const { expectedCreateBody, captureCreateBody } = createRequestBodies({ url: nodePorts().url, throwawaySdk: () => require('../lib/throwaway-sdk.js') });
+const { expectedCreateBody, captureCreateBody } = createRequestBodies({ url: nodePorts().url, throwawaySdk: () => require('./throwaway-sdk.js') });
 
 // A plain object of names, as before: callers and tests replace `expectedCreateBody` on it before the modules that take it load.
 module.exports = { expectedCreateBody, captureCreateBody };

@@ -12,7 +12,7 @@ const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { configurationSendOnce } = require('../lib/configuration-transport.js');
 const A = require('../lib/configuration-artifacts.js');
-const B = require('../lib/configuration-create-bindings.js');
+const B = require('../host/configuration-create-bindings.js');
 const P = require('../host/configuration-create-plan.js');
 
 const SOL = 'ContosoSol';

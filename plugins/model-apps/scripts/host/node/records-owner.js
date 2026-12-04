@@ -12,7 +12,7 @@
 
 const { ownerExpired, RECORD_NAMESPACE } = require('../../../engine/ports/records.js');
 const { plainDataCopy } = require('../../../engine/ports/shape.js');
-const { ownerStamp, isOwnerStamp, ownerState, probeProcess } = require('../../lib/process-owner.js');
+const { ownerStamp, isOwnerStamp, ownerState, probeProcess } = require('../process-owner.js');
 
 const DISTRUST_ROW = RECORD_NAMESPACE.find((row) => row.kind === 'distrust-marker');
 // lib/process-owner.js ownerStamp adds `ns` and `start` only on Linux, so only there are they fields of a shape this host writes.

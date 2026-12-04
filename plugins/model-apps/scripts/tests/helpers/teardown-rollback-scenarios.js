@@ -79,7 +79,7 @@ function preload(ownerAlive) {
   return ({ plugin }) => {
     const { exited } = readOrg(path.join(process.cwd(), ORG_FILE));
     if (exited === undefined) return;
-    const owner = plugin('scripts/lib/process-owner.js');
+    const owner = plugin('scripts/host/process-owner.js');
     if (require.cache[owner]) throw new Error('teardown-rollback-scenarios: the liveness check loaded before the restart\'s probe was fixed');
     const checks = require(owner);
     const { ownerState, processAlive } = checks;

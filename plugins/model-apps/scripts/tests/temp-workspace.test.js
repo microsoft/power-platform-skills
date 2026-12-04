@@ -11,7 +11,7 @@ const path = require('node:path');
 const {
   PARENT_NAME, OWNER_FILE, REMOVING_SUFFIX, CURSOR_FILE, HOLD_PREFIX, LENT_KEEP_MS, LIMITS,   workspaceParent, makeTempWorkspace, removeTempWorkspace, removePartialWorkspace, isRegisteredWorkspace, sweepDeadWorkspaces, sweepWarning, pruneWorkspaceParents,
 } = require('../host/temp-workspace.js');
-const { ownerStamp, isOwnerStamp } = require('../lib/process-owner.js');
+const { ownerStamp, isOwnerStamp } = require('../host/process-owner.js');
 const { privateTempRoot, tempEnv, startTarget, deadPid, pause, waitUntil } = require('./helpers/kill-target-client.js');
 const { systemTool, sddlNamesOf } = require('./helpers/windows-system-tools.js');
 
@@ -1043,7 +1043,7 @@ test('Windows: an existing plugin\'s folder that others can write to is neither 
   const cleanParent = workspaceParent(clean.deps);
   fs.mkdirSync(cleanParent);
   runWindows('icacls', [cleanParent, '/inheritance:r', '/grant:r', `*${currentSid()}:(OI)(CI)F`]);
-  const { windowsFolderIsPrivate } = require('../lib/windows-folder-acl.js');
+  const { windowsFolderIsPrivate } = require('../host/windows-folder-acl.js');
   const verdict = windowsFolderIsPrivate(cleanParent);
   assert.strictEqual(verdict.ok, true, verdict.reason);
   assert.strictEqual(path.dirname(makeTempWorkspace('genpage-', clean.deps)), cleanParent, 'an existing folder only this user can change is used');
@@ -1677,7 +1677,7 @@ test('Windows: a folder this process makes in a temp folder that EVERYONE can wr
   assert.ok(sddlNamesOf(sid).some((name) => list.includes(`;;;${name})`)) && list.includes(';;;SY)') && list.includes(';;;BA)'), `this user, the system and the administrators: ${list}`);
   assert.doesNotMatch(savedList(dir), /;;;WD\)/, 'the workspace made inside it inherits nothing for Everyone');
   assert.doesNotMatch(savedList(path.join(dir, OWNER_FILE)), /;;;WD\)/, 'nor does its record, which a sweep believes');
-  const { windowsFolderIsPrivate } = require('../lib/windows-folder-acl.js');
+  const { windowsFolderIsPrivate } = require('../host/windows-folder-acl.js');
   const verdict = windowsFolderIsPrivate(parent);
   assert.strictEqual(verdict.ok, true, verdict.reason);
   assert.strictEqual(sweepDeadWorkspaces(deps).removed.length, 0, 'and a sweep of it (by this process, which made it) works');
@@ -1698,7 +1698,7 @@ test('Windows: an existing plugin\'s folder that grants Everyone modify ONLY to 
   assert.ok(fs.existsSync(planted));
   // The control: without that one entry the same folder is used.
   runWindows('icacls', [parent, '/remove:g', '*S-1-1-0']);
-  const { windowsFolderIsPrivate } = require('../lib/windows-folder-acl.js');
+  const { windowsFolderIsPrivate } = require('../host/windows-folder-acl.js');
   assert.strictEqual(windowsFolderIsPrivate(parent).ok, true);
 });
 

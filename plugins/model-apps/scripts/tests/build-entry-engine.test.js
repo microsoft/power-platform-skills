@@ -500,7 +500,7 @@ test('on the engine route a protected build whose environment variable and conne
 // defect of the code itself. `writesAfter` is every request that is not a read sent once the lookup has thrown.
 const RESOLVE_FRAME = /at (async )?Object\.resolve \([^)]*configuration-protected\.js/;
 async function resolveThrowing(t, thrown) {
-  const bindings = require('../lib/configuration-create-bindings.js');
+  const bindings = require('../host/configuration-create-bindings.js');
   const spec = boundSpec();
   const world = boundWorld(spec);
   const read = bindings.readConfigurationRow;

@@ -10,7 +10,7 @@
 // (sdk-build-entry.test.js): the engine modules required bare here are the rules' own, loaded first only for their place.
 const { annotateContentHashes } = require('./content-hash.js');
 require('../../engine/build/changed-only/classify.js');
-const snap = require('../lib/apply-snapshot.js');
+const snap = require('./apply-snapshot.js');
 const store = require('./apply-snapshot-store.js');
 require('../../engine/build/changed-only/snapshot-index.js');
 require('../../engine/support/own-keys.js');

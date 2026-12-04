@@ -16,7 +16,7 @@
 // The oracle is the bundle's own xmldom, not a copy: the SDK installs it as `globalThis.DOMParser` when its XML code runs (`installDomShim`; the same xmldom module its sitemap reader uses), and Node has none of its own. Nothing in production code depends on that.
 const test = require('node:test');
 const assert = require('node:assert');
-const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
+const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
 const { navigationGenPageIds } = require('../../engine/features/app/sitemap-pages.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';

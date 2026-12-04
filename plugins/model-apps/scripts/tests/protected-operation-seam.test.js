@@ -461,7 +461,7 @@ test('an edit\'s proof sink is called once after each exact read of its bound ro
 });
 
 test('the seam\'s read is the port\'s own exact-id reader over the solution reader the port was made with, its answer unchanged', async () => {
-  const B = require('../lib/configuration-create-bindings.js');
+  const B = require('../host/configuration-create-bindings.js');
   const h = await configHarness();
   await configPass(h, configSpec());
   const later = withContext(h, null);

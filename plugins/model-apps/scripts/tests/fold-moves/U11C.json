@@ -291,6 +291,30 @@
     [
       "scripts/lib/temp-workspace.js",
       "scripts/host/temp-workspace.js"
+    ],
+    [
+      "scripts/lib/apply-snapshot.js",
+      "scripts/host/apply-snapshot.js"
+    ],
+    [
+      "scripts/lib/configuration-create-bindings.js",
+      "scripts/host/configuration-create-bindings.js"
+    ],
+    [
+      "scripts/lib/process-owner.js",
+      "scripts/host/process-owner.js"
+    ],
+    [
+      "scripts/lib/rename-retry.js",
+      "scripts/host/rename-retry.js"
+    ],
+    [
+      "scripts/lib/throwaway-sdk.js",
+      "scripts/host/throwaway-sdk.js"
+    ],
+    [
+      "scripts/lib/windows-folder-acl.js",
+      "scripts/host/windows-folder-acl.js"
     ]
   ]
 }

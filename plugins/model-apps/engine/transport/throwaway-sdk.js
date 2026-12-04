@@ -21,7 +21,7 @@
 //
 // This is the lifecycle alone: it needs no Node. What it touches is handed in as ports —
 // `scratch` (make(prefix) a fresh folder, remove(dir) it and all it holds, a folder already gone included), `loadMakerSdk()` (the module that
-// makes the SDK, loaded only inside the guarded block) and `createAzHttpClient` (the az-token client for an origin). scripts/lib/throwaway-sdk.js
+// makes the SDK, loaded only inside the guarded block) and `createAzHttpClient` (the az-token client for an origin). scripts/host/throwaway-sdk.js
 // binds them to lib/temp-workspace.js, fs.rmSync, lib/maker-sdk.js and lib/sdk-http-client.js, so its callers keep the two-argument call they had.
 const { disposeSdk } = require('./sdk-lifetime.js');
 const { requirePorts } = require('../support/required-ports.js');

@@ -15,7 +15,7 @@
 //                 over once: the first call takes it, and nothing here keeps it after, so the rows are free once the plan has read
 //                 them (engine/data/fix-runner.js planDataFix).
 const { createNodeEngine, rethrow } = require('./engine-node-core.js');
-const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
+const { withThrowawaySdk } = require('./throwaway-sdk.js');
 const { filesPort } = require('./node/ports/files.js');
 const { clockPort } = require('./node/ports/clock.js');
 const { operationsPort } = require('./node/ports/operations.js');

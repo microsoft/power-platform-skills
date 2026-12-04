@@ -31,7 +31,7 @@ const { readableBytes } = require('../../../engine/ports/shape.js');
 const { ownedCopy } = require('../../../engine/support/bytes.js');
 const fs = require('node:fs');
 const { writeFileAtomic } = require('../apply-snapshot-store.js');
-const { renameWithRetry } = require('../../lib/rename-retry.js');
+const { renameWithRetry } = require('../rename-retry.js');
 
 // Every unguarded action the adapter can serve, per kind: the namespace's rows, all of them.
 const FULL_GRANT = Object.freeze({

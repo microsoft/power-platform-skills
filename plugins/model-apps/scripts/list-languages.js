@@ -40,7 +40,7 @@
 //   { "ok": false, "error": "<message>", "code": "<SDK error code, when it has one>" } and stderr the message.
 
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
+const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { languageName } = require('./host/lcid-cultures.js');
 const { runReadOperation } = require('./host/read-operation.js');

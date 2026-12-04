@@ -3744,7 +3744,7 @@ and stop-code table: [`docs/configuration-create-recovery.md`](docs/configuratio
 
 **Protected configuration** (`configurationIdentity: "stable-v1"`, `minimumPluginVersion: "2.23.0"`, a lint
 warning below it). Declared environment variables, connection references, Custom APIs (with their children)
-and duplicate rules (with their conditions) get exact ids (`lib/configuration-create-bindings.js` plans,
+and duplicate rules (with their conditions) get exact ids (`host/configuration-create-bindings.js` plans,
 observes and classifies them) and are bound in the managed binding store. `host/configuration-protected.js`
 is the one hookup: `createProtectedConfiguration({ store, gate, ctx, apiBase })` answers `preflight` (the
 whole-plan, read-only check `configuration-build.js` runs before the build's first service change, the
@@ -3941,7 +3941,7 @@ spec first stops on the immutable-intent check ("declared differently since its 
 and keeps the attempt. That rebuild proves the row from the server (or resends the same create when the
 send window proves nothing left). The create itself is pinned at the transport: between `createArtifact`
 and the push the stable port's `materialised` serialises the body that draft must produce (a throwaway
-SDK, `lib/throwaway-sdk.js`) and pins it on the run's publication barrier (`pinCreate`). While the pin
+SDK, `host/throwaway-sdk.js`) and pins it on the run's publication barrier (`pinCreate`). While the pin
 is held the row's whole write boundary is closed but for that create: the POST at that id passes only
 with every field equal; a PATCH, PUT or DELETE of the row (the native SDK pushes a PATCH once another
 process has saved the draft), any write that names it, and a `$batch` with a part that touches it (read
@@ -4528,7 +4528,7 @@ engine/                        ← the engine: the modules that run without Node
   transport/sensitive-configuration.js ← `keepSensitiveConfigurationInMemory(storage, { prototype, refuse })`: the SDK's copies of environment variables and connection references stay in the session's memory, never in the storage; a copy an earlier version left is used never, left in place when the SDK's metadata proves it clean, and refused otherwise (`WORKSPACE_LEGACY_CONFIGURATION_COPY`); `legacyCopyWarning`. The fs listers stay in `scripts/host/workspace-configuration-memory.js`
   transport/stored-text-scrub.js ← `scrubStoredText(storage, redact)`: every text the storage is asked to write (`writeTextAtomic`) passes through the host's `redact` first; the storage is the wrapper's prototype. Copied verbatim into `plugins/pcf`
   transport/throttle-budget.js ← the budget a run allows itself for the waiting it does when a service throttles — five minutes, shared by the HTTP client's waits before it sends a throttled read, publish, delete or column create again (`deps.throttle` of `lib/sdk-http-client.js`), the page backend's waits between the sends of a page write (a `$batch` the HTTP client never re-sends) and the build's own waits before it runs a phase again (the upload script makes one for its run) (`makeThrottleBudget({ totalMs, warn })`: `fits(ms, at)` and `spend(ms, at)`, which answers what the wait added — a wait the client PLACES on the clock (`at`) adds only what runs past the waits placed before it, because requests sent together are throttled together and wake together, while the backend's and the build's, which wait one at a time, place nothing and add whole; `announce` for a wait longer than five seconds, on the `warn` seam the build wires to stderr; `decline` / `declined`, where the client says that a wait did not fit — in the words of `refusedWait`: what the service asked and that the request was not sent again, with no advice on what to run, because a refused request can follow a write that committed — and the build's retry loop and the engine's runner read it (the loop to stop with the halt, the runner so that no step starts after it), since the answer the client hands back carries nothing of what the service asked; `note`; `waitDoesNotFit`, the sentence of the `throttle-budget-exhausted` halt: what the service asked, how much is spent, that a later run of the same command continues); it only counts, each layer waits with its own seam. What is not drawn from it is a wait that is not for a throttle — a 5xx, a reset connection, a deadlock victim's re-send — and the waits of a client given no budget
-  transport/throwaway-sdk.js   ← an SDK in a throwaway folder that is removed after use, over the scratch and SDK ports its caller hands in (`lib/throwaway-sdk.js` hands Node's)
+  transport/throwaway-sdk.js   ← an SDK in a throwaway folder that is removed after use, over the scratch and SDK ports its caller hands in (`host/throwaway-sdk.js` hands Node's)
   transport/unanswered-create.js ← the answer of a create sent once, read from the SDK's ConnectionError: `unansweredCreateOf` (an answer that says nothing of whether the create ran, which `host/push-outcome.js` makes final) and `createProvedUnsent` (positive proof the request never left, the only ground on which `insert-outcome.js` sends a bulk insert again)
   transport/workspace-configuration-memory.js ← re-exports `sensitive-configuration.js` and lists a file-backed storage's folders (names only, never content) through the `files` port its caller hands in (`host/workspace-configuration-memory.js` hands Node's)
   transport/workspace-storage-guard.js ← wraps the SDK's workspace storage so it can be CLOSED: once closed every call rejects, and the calls under way can be waited for (`guardWorkspaceStorage`) — what lets `genpage-sdk.js` remove a folder only after the storage calls that were writing into it have settled
@@ -6259,7 +6259,7 @@ build its SDK behind a `try` whose own `catch` or `finally` removes it (`cleanup
 first `try` after the call that makes the directory (`makeTempWorkspace`, or `fs.mkdtempSync`), in the same
 function — so a cleanup elsewhere in the file neither
 satisfies the check nor breaks it by changing shape. The read-mostly scripts (`apps.js`, `list-tables.js`,
-`list-languages.js`) do not write that out: they share `lib/throwaway-sdk.js` (`withThrowawaySdk`), which
+`list-languages.js`) do not write that out: they share `host/throwaway-sdk.js` (`withThrowawaySdk`), which
 `tests/throwaway-sdk.test.js` holds to the same rule by making each thing fail — a constructor, a storage, a
 module, a client, a run — and looking for the folder; the scripts' own stub tests run that helper for real
 and stub only the SDK and the client it builds (its `deps` seam).
@@ -6271,7 +6271,7 @@ makes its folder with `fs.mkdtempSync(path.join(os.tmpdir(), …))`: each calls 
 (`host/temp-workspace.js`; `tests/throwaway-sdk.test.js` and `tests/temp-workspace.test.js` scan for a script
 that does not). It puts the folder, named for the process that made it and holding an owner record, in a folder of the plugin's own in the temp
 directory, and the first workspace a process makes removes the workspaces of runs that are PROVABLY gone
-(`lib/process-owner.js`), saying so on stderr; a run that may still be going (its folder is not even opened), another machine's, and a
+(`host/process-owner.js`), saying so on stderr; a run that may still be going (its folder is not even opened), another machine's, and a
 folder with no readable record are left alone. A run that is cut short by `process.exit` or an error nothing catches removes its own workspaces — not a lent one —
 in its `exit` event, before the plugin's folder when that is empty, so only a killed or signalled run leaves one for a sweep (a POSIX signal runs no JavaScript, and a listener for it
 would replace its default action in every script: `host/temp-workspace.js` says why that is not done; `tests/temp-workspace.test.js` ends real children each way,

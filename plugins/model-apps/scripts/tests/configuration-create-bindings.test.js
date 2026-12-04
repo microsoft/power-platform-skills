@@ -15,7 +15,7 @@ const { createDeferredManagedCreateGate } = require('../lib/managed-create-trans
 const { CODES, createManagedCreateContext } = require('../lib/managed-create-context.js');
 const { openManagedBindings } = require('../lib/managed-bindings.js');
 const A = require('../lib/configuration-artifacts.js');
-const B = require('../lib/configuration-create-bindings.js');
+const B = require('../host/configuration-create-bindings.js');
 const { parseCustomApiChangeset, batchConfig } = require('../host/managed-create-batch.js');
 
 const SOL = 'ContosoSol';

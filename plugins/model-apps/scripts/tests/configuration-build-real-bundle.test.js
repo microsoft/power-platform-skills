@@ -881,7 +881,7 @@ test('protected configuration through the build command: an App Spec that droppe
 // protected configuration this is the flow's no-op, which sends nothing and calls no engine. `calls.n` counts the flow's identity lookups.
 const liveIdentityOf = (org) => ({ orgId: '11111111-2222-4333-8444-555555555555', envUrl: org.origin, appUniqueName: 'contoso_configprobe', appId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee' });
 function seedEligibleSnapshot(appDir, spec, live) {
-  const snap = require('../lib/apply-snapshot.js');
+  const snap = require('../host/apply-snapshot.js');
   const baseline = snap.makeEnvelope(live);
   baseline.priorSpec = require('../host/content-hash.js').annotateContentHashes(spec, () => null);
   snap.markEligible(baseline);

@@ -16,7 +16,7 @@
 
 function loadLeaseHelpers() {
   const { acquireLease, releaseLease } = require('../apply-snapshot-store.js');
-  const { ownerStamp, ownerState } = require('../../lib/process-owner.js');
+  const { ownerStamp, ownerState } = require('../process-owner.js');
   return { acquireLease, releaseLease, ownerStamp, ownerState };
 }
 

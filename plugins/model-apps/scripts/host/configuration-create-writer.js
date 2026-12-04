@@ -12,7 +12,7 @@
 // as themselves, taken after the rules have read the plan's tables, as the module took them.
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
 const P = require('./configuration-create-plan.js');
-const B = require('../lib/configuration-create-bindings.js');
+const B = require('./configuration-create-bindings.js');
 const S = require('../lib/configuration-create-state.js');
 const { withConfigurationWriteView } = require('../lib/configuration-transport.js');
 const { waitPort } = require('./node/ports/wait.js');

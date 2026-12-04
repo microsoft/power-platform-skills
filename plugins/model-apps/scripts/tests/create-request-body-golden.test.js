@@ -12,7 +12,7 @@ const crb = require('../host/create-request-body.js');
 
 // Today's route reaches the throwaway opener through lib/throwaway-sdk.js, required when it is called: a stand-in in the require
 // cache is what it finds, so the scripted workspace is used without making a folder or loading the SDK bundle.
-const TW = require.resolve('../lib/throwaway-sdk.js');
+const TW = require.resolve('../host/throwaway-sdk.js');
 function withStandIn(fn) {
   const before = require.cache[TW];
   const expectedWith = (withThrowawaySdk) => {

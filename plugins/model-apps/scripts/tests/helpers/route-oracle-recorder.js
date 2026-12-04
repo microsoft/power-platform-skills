@@ -89,7 +89,7 @@ const SCOPE = deepFreeze({
     'the form a body was handed over in (string or bytes): only its bytes',
     // Every recording's header carries this text as it was recorded, so it keeps the paths the two modules had then; a module
     // since moved to scripts/host/ is named where it is now by PLATFORM_CODE below.
-    'code that runs on one platform only (scripts/lib/windows-folder-acl.js, and holdParent, releaseHold, protectNewParent and removeUnprotectedParent of scripts/lib/temp-workspace.js: the access list, whoami, icacls, the file a list is saved to, and the hold file of the plugin\'s temporary folder on Windows): a call made under it is not recorded, and its randomness is drawn from a stream of its own; its own tests pin it',
+    'code that runs on one platform only (scripts/host/windows-folder-acl.js, and holdParent, releaseHold, protectNewParent and removeUnprotectedParent of scripts/lib/temp-workspace.js: the access list, whoami, icacls, the file a list is saved to, and the hold file of the plugin\'s temporary folder on Windows): a call made under it is not recorded, and its randomness is drawn from a stream of its own; its own tests pin it',
     'which of several overlapping async fs calls completed first: see normalized',
     'non-enumerable request options (the request scope a request carries)',
     'the cancel port beyond isCancelled(): the fake port never subscribes to it, as the real adapter would to stop a send in flight',
@@ -169,7 +169,7 @@ const callerOf = (fn) => (framesOf(fn, 1)[0] || { file: '' }).file;
 // a file the list is saved to — all naming the machine's user) and is held by a file while it is judged; elsewhere its mode
 // does both, with no call of these.
 const PLATFORM_CODE = deepFreeze([
-  { file: 'scripts/lib/windows-folder-acl.js' },
+  { file: 'scripts/host/windows-folder-acl.js' },
   { file: 'scripts/host/temp-workspace.js', functions: ['holdParent', 'releaseHold', 'protectNewParent', 'removeUnprotectedParent'] },
 ]);
 const PLATFORM_DEPTH = 12;
@@ -1659,7 +1659,7 @@ function goneHolderOf(text) {
   return { at: value.at, ...rest };
 }
 function goneHolderText({ at, ...rest }) {
-  const { ownerStamp } = require(path.join(PLUGIN_DIR, 'scripts', 'lib', 'process-owner.js'));
+  const { ownerStamp } = require(path.join(PLUGIN_DIR, 'scripts', 'host', 'process-owner.js'));
   return JSON.stringify({ ...ownerStamp({ pid: GONE_PID, hostname: () => FIXED.hostname, now: () => at }), ...rest });
 }
 
