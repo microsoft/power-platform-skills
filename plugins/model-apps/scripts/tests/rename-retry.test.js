@@ -14,7 +14,7 @@ const { writeFileSafe } = require('../host/safe-fs.js');
 const { openJournal } = require('../host/build-journal.js');
 const records = require('../lib/page-ownership-records.js');
 const baseline = require('../host/deployed-baseline.js');
-const store = require('../lib/apply-snapshot-store.js');
+const store = require('../host/apply-snapshot-store.js');
 const S = require('../lib/apply-snapshot.js');
 const { openManagedBindings, CODES } = require('../lib/managed-bindings.js');
 

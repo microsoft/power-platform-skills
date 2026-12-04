@@ -52,7 +52,7 @@ const { assertSafeOutputDir, writeFileSafe, assertBuildWorkspace } = require('./
 const { annotateContentHashes, appSourceFileErrors } = lazyFunctions(() => require('./host/content-hash.js'));
 const { baselinePath, confinedReader, writeBaseline, readBaseline, baselineForBuild } = lazyFunctions(() => require('./host/deployed-baseline.js'));
 const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('./host/changed-only-flow.js')); const protectedConfigurationFull = () => require('./host/changed-only-flow.js').PROTECTED_CONFIGURATION_FULL;
-const applySnapshotStore = require('./lib/apply-snapshot-store.js');
+const applySnapshotStore = require('./host/apply-snapshot-store.js');
 // Unattended-mode detection lives in one module so /app-builder and /genpage cannot drift apart
 // on what "unattended" means. Re-exported from here because callers and tests already import it
 // from this file.

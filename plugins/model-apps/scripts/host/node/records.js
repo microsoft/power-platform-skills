@@ -82,7 +82,7 @@ const {
 } = require('../../../engine/ports/records.js');
 const { readableBytes } = require('../../../engine/ports/shape.js');
 const { ownedCopy } = require('../../../engine/support/bytes.js');
-const { acquireLease, releaseLease, writeFileAtomic, LEASE_STALE_MS, LEASE_FILE } = require('../../lib/apply-snapshot-store.js');
+const { acquireLease, releaseLease, writeFileAtomic, LEASE_STALE_MS, LEASE_FILE } = require('../apply-snapshot-store.js');
 const { takeLockFile, releaseLockFile, startUnderWorkspaceLease } = require('../app-operation-lease.js');
 const { ownerStamp, ownerState, processAlive } = require('../../lib/process-owner.js');
 // The lease's bounds are the engine lease's own constants: the library binding (lib/record-lease.js) only re-exports them, and makes a

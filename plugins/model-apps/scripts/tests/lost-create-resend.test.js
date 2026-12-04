@@ -578,7 +578,7 @@ test('a rerun that stops again — at the kept create, or after it before the so
 
 // The record cannot be written — its lock held by another build of the workspace — so the stop promises no rerun and keeps nothing.
 test('a stop whose record cannot be kept says not to rerun: no record, no promise of the same id', async (t) => {
-  const { acquireLease, releaseLease } = require('../lib/apply-snapshot-store.js');
+  const { acquireLease, releaseLease } = require('../host/apply-snapshot-store.js');
   const probe = await stopView(t, 'engine', 'a gateway 502', false);
   const file = LOCATORS(probe.folder)[0];
   for (const route of Object.keys(ROUTES)) {

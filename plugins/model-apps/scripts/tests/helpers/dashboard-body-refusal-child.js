@@ -4,7 +4,7 @@
 // once at load, so it is replaced here BEFORE the path loads, in a process of its own.
 //   node dashboard-body-refusal-child.js <vector>     vector: undefined | symbol | function | throwing-toJSON
 // Writes one JSON line: the error the settle threw, whether the attempt holds a create receipt, and the requests that reached the wire.
-const bodies = require('../../lib/create-request-body.js');
+const bodies = require('../../host/create-request-body.js');
 
 const VECTORS = {
   undefined: () => undefined,

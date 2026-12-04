@@ -578,7 +578,7 @@ test('publication risk: an acceptance whose store replacement lost its answer ha
   await withForms(true, async () => {
     const { org, dir, token } = await lostDispatch();
     let fault = true;
-    const atomic = require('../lib/apply-snapshot-store.js');
+    const atomic = require('../host/apply-snapshot-store.js');
     const store = openManagedBindings({
       workspaceDir: dir, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION,
       deps: { writeFileAtomic(file, text) {

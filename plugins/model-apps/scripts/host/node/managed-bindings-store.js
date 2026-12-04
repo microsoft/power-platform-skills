@@ -16,11 +16,11 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { environmentFingerprint, workspaceRoot } = require('../../lib/page-ownership-records.js');
-const { writeFileAtomic } = require('../../lib/apply-snapshot-store.js');
+const { writeFileAtomic } = require('../apply-snapshot-store.js');
 const { redactOutput } = require('../../lib/output-redaction.js');
 // The lease is the one lib/record-lease.js made when it loaded (its release helper taken then), not a second one: a lease wrapper an
 // embedder installed on that module's export before this module loaded is the lease every record change runs under.
-const { withRecordLease } = require('../../lib/record-lease.js');
+const { withRecordLease } = require('../record-lease.js');
 
 // What lstat says of the entry itself (a link is never followed). Absent (ENOENT) is null; any other failure of the lstat is the host's
 // error, whose `code` the rule quotes in its refusal ("could not be inspected (EACCES)"). Each fact is a getter that asks the stats when

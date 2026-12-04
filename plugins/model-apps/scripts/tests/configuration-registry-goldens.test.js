@@ -22,11 +22,11 @@ async function nodeAnswers() {
   const { exactEditOf } = require('../../engine/features/configuration/configuration-exact-edit.js');
   return {
     bodyCreates: await V.bodyCreatesVectors(require('../lib/configuration-body-creates.js')),
-    bridge: V.bridgeVectors(require('../lib/configuration-create-bridge.js')),
+    bridge: V.bridgeVectors(require('../host/configuration-create-bridge.js')),
     // The edge groups were recorded later, from the same modules as they were before their logic moved (the two registries before
     // their split, the child SDK and the exact edit before their move), and appended to the fixture.
     bodyCreatesEdges: await V.bodyCreatesEdgeVectors(require('../lib/configuration-body-creates.js')),
-    bridgeEdges: V.bridgeEdgeVectors(require('../lib/configuration-create-bridge.js')),
+    bridgeEdges: V.bridgeEdgeVectors(require('../host/configuration-create-bridge.js')),
     childAndEdit: await V.childAndEditVectors(childSdk, exactEditOf),
   };
 }

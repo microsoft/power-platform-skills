@@ -100,10 +100,10 @@ function loadPreflightCli({ parseResult, readiness, sdkThrows = null }) {
     // The throwaway workspace is made by the plugin's one maker of them (lib/temp-workspace.js), which works on the real file system: the harness stands
     // in for it with the very call the script made before it existed, so what this test pins — where the workspace is, and that it is removed — is as it was.
     // Its removal (sdkWorkspace) is the real one, removing through the fake fs.
-    if (id === './lib/temp-workspace.js') {
+    if (id === './host/temp-workspace.js') {
       return {
         makeTempWorkspace: (prefix) => fakeFs.mkdtempSync(path.join('D:\\Projects\\power-platform-skills-sdk\\.test-workspace', prefix)),
-        sdkWorkspace: (dirs) => require('../lib/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
+        sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
       };
     }
     if (id === 'node:os') return { tmpdir: () => 'D:\\Projects\\power-platform-skills-sdk\\.test-workspace' };

@@ -24,7 +24,7 @@ const {
   RETRY,
   createWriter: () => require('./configuration-create-writer.js'),
   createState: () => require('../lib/configuration-create-state.js'),
-  createPlan: () => require('../lib/configuration-create-plan.js'),
+  createPlan: () => require('./configuration-create-plan.js'),
   bodyCreates: () => require('../lib/configuration-body-creates.js'),
   createRecovery: () => require('./configuration-create-recovery.js'),
   parseUrl: (produce) => new URL(produce()),

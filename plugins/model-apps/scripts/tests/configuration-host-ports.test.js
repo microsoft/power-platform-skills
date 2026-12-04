@@ -31,7 +31,7 @@ const missing = (fn) => {
 
 // The artifacts' suppliers as the old path hands them: each answers the library module it names.
 const SUPPLIERS = {
-  createPlan: () => require('../lib/configuration-create-plan.js'),
+  createPlan: () => require('../host/configuration-create-plan.js'),
   createState: () => require('../lib/configuration-create-state.js'),
   writeTransport: () => require('../lib/configuration-transport.js'),
   bodyCreates: () => require('../lib/configuration-body-creates.js'),
@@ -183,7 +183,7 @@ test('the create bindings hand the URL parser the arguments the module always pa
 });
 
 test('the create plan takes its members when made', () => {
-  const lib = require('../lib/configuration-create-plan.js');
+  const lib = require('../host/configuration-create-plan.js');
   const host = { artifacts: require('../lib/configuration-artifacts.js'), bindings: require('../lib/configuration-create-bindings.js'), createIntentCatalog: () => ({}) };
   for (const name of Object.keys(host)) {
     const partial = { ...host };

@@ -105,8 +105,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { ownerStamp, ownerState, isOwnerStamp, probeProcess } = require('./process-owner.js');
-const { windowsFolderIsPrivate, makeWindowsFolderPrivate } = require('./windows-folder-acl.js');
+const { ownerStamp, ownerState, isOwnerStamp, probeProcess } = require('../lib/process-owner.js');
+const { windowsFolderIsPrivate, makeWindowsFolderPrivate } = require('../lib/windows-folder-acl.js');
 const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
 
 const PARENT_NAME = 'power-platform-skills-model-apps';

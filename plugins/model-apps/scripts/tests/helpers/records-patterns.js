@@ -21,9 +21,9 @@ const { because } = require('./records-reasons.js');
 const {
   casWriteSnapshot, writeFileAtomic, markDistrusted, readDistrust, clearDistrust, releaseTombstone, teardownsInFlight,
   RELEASE_ATTEMPTS, DISTRUST_PREFIX,
-} = require('../../lib/apply-snapshot-store.js');
+} = require('../../host/apply-snapshot-store.js');
 const { parseEnvelope, serializeEnvelope, makeEnvelope, generationMatches, tombstone, bumpGeneration, newGeneration } = require('../../lib/apply-snapshot.js');
-const { withRecordLease } = require('../../lib/record-lease.js');
+const { withRecordLease } = require('../../host/record-lease.js');
 
 const SNAPSHOT = 'apply-snapshot.json';
 const RELEASE_WAIT_MS = 200;

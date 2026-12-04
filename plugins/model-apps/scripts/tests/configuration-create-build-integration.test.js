@@ -18,7 +18,7 @@ const { scopeOf } = require('../../engine/context/request-scope.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const { STAGES } = require('../../engine/support/stages.js');
 const { STATE_FILE } = require('../lib/configuration-create-state.js');
-const { CONFIGURATION_CREATE_KIND_TABLE } = require('../lib/configuration-create-plan.js');
+const { CONFIGURATION_CREATE_KIND_TABLE } = require('../host/configuration-create-plan.js');
 
 const SOL = 'ContosoSol';
 const CONFIG_SET = /^\/(environmentvariabledefinitions|environmentvariablevalues|connectionreferences|customapis|customapirequestparameters|customapiresponseproperties|duplicaterules|duplicateruleconditions)\b/;

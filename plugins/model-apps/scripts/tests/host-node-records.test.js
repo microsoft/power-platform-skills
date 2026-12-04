@@ -17,8 +17,8 @@ const { createNodeRecords, RECORD_WAIT_MS } = require('../host/node/records.js')
 const { physicalOf, logicalOf, isStaged, mayAlias, MAX_PHYSICAL } = require('../host/node/records-names.js');
 const { ownerStamp } = require('../lib/process-owner.js');
 const { buildLockName, canonicalPagesLockName, legacyPagesLockName } = require('../host/app-operation-lease.js');
-const { acquireLease, releaseLease, writeFileAtomic } = require('../lib/apply-snapshot-store.js');
-const { withRecordLease } = require('../lib/record-lease.js');
+const { acquireLease, releaseLease, writeFileAtomic } = require('../host/apply-snapshot-store.js');
+const { withRecordLease } = require('../host/record-lease.js');
 const { noteToken } = require('../lib/output-redaction.js');
 const { deletedWhileOpen, deletedNamesLinger } = require('./helpers/delete-pending.js');
 

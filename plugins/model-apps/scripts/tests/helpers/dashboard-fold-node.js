@@ -11,7 +11,7 @@ const V = require('../../../engine/tests/helpers/dashboard-vectors.js');
 async function main() {
   const world = V.dashboardWorld();
   const lib = path.join(__dirname, '..', '..', 'lib');
-  require(path.join(lib, 'temp-workspace.js')).makeTempWorkspace = (prefix) => world.make(prefix);
+  require(path.join(lib, '..', 'host', 'temp-workspace.js')).makeTempWorkspace = (prefix) => world.make(prefix);
   const rmSync = fs.rmSync;
   fs.rmSync = (dir, options) => {
     if (!/^scratch-\d+$/.test(String(dir))) return rmSync(dir, options);

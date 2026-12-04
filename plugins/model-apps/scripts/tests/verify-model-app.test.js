@@ -331,10 +331,10 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
     // The throwaway workspaces are made by the plugin's one maker of them (lib/temp-workspace.js), which works on the real file system: the harness stands
     // in for it with the very call the script made before it existed, so what this test pins — each is made under the OS temp folder, by name, and removed — is as it was.
     // Their removal (sdkWorkspace) is the real one, removing through the fake fs.
-    if (id === './lib/temp-workspace.js') {
+    if (id === './host/temp-workspace.js') {
       return {
         makeTempWorkspace: (prefix) => fakeFs.mkdtempSync(path.join(os.tmpdir(), prefix)),
-        sdkWorkspace: (dirs) => require('../lib/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
+        sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
       };
     }
     if (id === './lib/dataverse-auth.js') {

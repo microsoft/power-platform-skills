@@ -24,13 +24,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { acquireLease, releaseLease } = require('../lib/apply-snapshot-store.js');
+const { acquireLease, releaseLease } = require('../host/apply-snapshot-store.js');
 const { ownerStamp, ownerState } = require('../lib/process-owner.js');
 const webResources = require('../host/web-resource-records.js');
 const dashboards = require('../host/dashboard-creation-records.js');
 
 // Loaded where it is used, so that a test fails on its own assertion when the module is not there.
-const recordLease = () => require('../lib/record-lease.js');
+const recordLease = () => require('../host/record-lease.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';

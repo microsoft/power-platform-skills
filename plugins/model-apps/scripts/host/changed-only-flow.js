@@ -11,7 +11,7 @@
 const { annotateContentHashes } = require('./content-hash.js');
 require('../../engine/build/changed-only/classify.js');
 const snap = require('../lib/apply-snapshot.js');
-const store = require('../lib/apply-snapshot-store.js');
+const store = require('./apply-snapshot-store.js');
 require('../../engine/build/changed-only/snapshot-index.js');
 require('../../engine/support/own-keys.js');
 require('../../engine/contract/odata.js');

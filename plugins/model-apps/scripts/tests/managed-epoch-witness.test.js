@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { openManagedBindings, CODES } = require('../lib/managed-bindings.js');
-const { withRecordLease } = require('../lib/record-lease.js');
+const { withRecordLease } = require('../host/record-lease.js');
 const R = require('./helpers/managed-rows.js');
 const { holdThrough } = require('../../engine/gates/epoch-hold.js');
 

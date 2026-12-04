@@ -15,7 +15,7 @@ const { createManagedWire } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
-const { expectedCreateBody } = require('../lib/create-request-body.js');
+const { expectedCreateBody } = require('../host/create-request-body.js');
 const { withDashboardWorkspaceScope, boundCoordinator, declaredScope } = require('../host/dashboard-recovery-workspace.js');
 const { catalogFor, declared, settle } = require('./helpers/dashboard-maker-run.js');
 

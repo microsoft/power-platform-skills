@@ -625,7 +625,7 @@ test('on the engine route a changed-only apply reads the live app in a pre lease
     'settle returned, baseline absent',
   ]);
   assert.deepStrictEqual(leases.map((l) => l.kind), ['pre', 'attempt', 'attempt', 'post']);
-  const snapshot = require('../lib/apply-snapshot-store.js').readSnapshot(folder.workspaceDir);
+  const snapshot = require('../host/apply-snapshot-store.js').readSnapshot(folder.workspaceDir);
   assert.strictEqual(snapshot.appId, 'app-made', 'the baseline records the identity read before the end, and none is read after it');
   assert.strictEqual(snapshot.eligible, true);
 });
@@ -643,7 +643,7 @@ test('on the engine route a root that fails to end turns a build that applied in
       assert.deepStrictEqual(log.filter((l) => l.startsWith('end') || l.startsWith('settle')), ['end returned', 'settle returned, baseline absent'], `${what}: ended once`);
       assert.strictEqual(fs.existsSync(approvalFile(folder)), endFails, `${what}: the consent is consumed only after an end that succeeded`);
       assert.strictEqual(fs.existsSync(baselinePath(folder.workspaceDir)), !endFails, `${what}: the deployed baseline likewise`);
-      if (changedOnly) assert.strictEqual(require('../lib/apply-snapshot-store.js').readSnapshot(folder.workspaceDir).eligible, !endFails, `${what}: the changed-only baseline likewise`);
+      if (changedOnly) assert.strictEqual(require('../host/apply-snapshot-store.js').readSnapshot(folder.workspaceDir).eligible, !endFails, `${what}: the changed-only baseline likewise`);
       if (changedOnly) assert.strictEqual((out.payload.changedOnly || {}).decision, 'full', `${what}: the changed-only decision is reported`);
       if (endFails) assert.strictEqual(out.payload.rootEnd, failed, `${what}: the failed end is reported beside the result`);
     }
@@ -668,7 +668,7 @@ test('on the engine route a changed-only apply whose page verify failed reports 
   assert.ok(!log.includes('post reads appmodule'), 'no Before runs for a failed verify');
   assert.strictEqual(fs.existsSync(approvalFile(folder)), true, 'the consent is kept');
   assert.strictEqual(fs.existsSync(baselinePath(folder.workspaceDir)), false, 'no deployed baseline');
-  assert.notStrictEqual((require('../lib/apply-snapshot-store.js').readSnapshot(folder.workspaceDir) || {}).eligible, true, 'nothing blessed');
+  assert.notStrictEqual((require('../host/apply-snapshot-store.js').readSnapshot(folder.workspaceDir) || {}).eligible, true, 'nothing blessed');
 });
 
 test('on the engine route the collision discovery reads only through an attempt lease, on a plain apply and on a changed-only full build alike, and the command makes no SDK of its own', async () => {

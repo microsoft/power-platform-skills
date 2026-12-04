@@ -11,7 +11,7 @@ const fs = require('node:fs');
 
 function createNodeScratch() {
   return Object.freeze({
-    make: (prefix) => require('../../lib/temp-workspace.js').makeTempWorkspace(prefix),
+    make: (prefix) => require('../temp-workspace.js').makeTempWorkspace(prefix),
     remove: (dir) => fs.rmSync(dir, { recursive: true, force: true }),
   });
 }

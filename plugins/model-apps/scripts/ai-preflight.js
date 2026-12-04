@@ -15,7 +15,7 @@ const { nodeTransport } = require('./host/node-transport.js');
 // featureLine stay exported from here for the callers that require them by this path.
 const { runPreflight, featureLine } = require('../engine/features/app/ai-preflight.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
-const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
+const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 async function main() {

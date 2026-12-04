@@ -885,7 +885,7 @@ function seedEligibleSnapshot(appDir, spec, live) {
   const baseline = snap.makeEnvelope(live);
   baseline.priorSpec = require('../host/content-hash.js').annotateContentHashes(spec, () => null);
   snap.markEligible(baseline);
-  require('../lib/apply-snapshot-store.js').writeSnapshotAtomic(path.join(appDir, '.maker-workspace'), baseline);
+  require('../host/apply-snapshot-store.js').writeSnapshotAtomic(path.join(appDir, '.maker-workspace'), baseline);
 }
 const CHANGED_ONLY = ['--changed-only', '--allow-destructive'];
 function changedOnlyAgain(spec, base, { argv = CHANGED_ONLY, calls } = {}) {

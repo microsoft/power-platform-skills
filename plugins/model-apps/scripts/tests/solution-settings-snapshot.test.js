@@ -19,7 +19,7 @@ const ss = require('../solution-settings.js');
 const { createCloud, ORG } = require('./helpers/fake-power-platform.js');
 const { runInConsoles, controlProblem } = require('./helpers/console-event.js');
 const { untilPidGone, onceOwnerGone, reuseNote } = require('./helpers/pid-gone.js');
-const { sweepDeadWorkspaces, LENT_KEEP_MS } = require('../lib/temp-workspace.js');
+const { sweepDeadWorkspaces, LENT_KEEP_MS } = require('../host/temp-workspace.js');
 const { createPrivateFile } = require('../host/private-folder.js');
 const { pluginFolderOf, workFoldersIn, filesUnder, ownerRecordOf, assertMadeByTheMaker } = require('./helpers/solution-settings-work-folder.js');
 

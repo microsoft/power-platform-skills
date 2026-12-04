@@ -116,24 +116,24 @@ async function main() {
     const disposed = await genpage.dispose();
     say(`done ${JSON.stringify({ ok: listed.ok, left: disposed.left })}`);
   } else if (mode === 'workspace') {
-    const { makeTempWorkspace } = require('../../lib/temp-workspace.js');
+    const { makeTempWorkspace } = require('../../host/temp-workspace.js');
     const folder = makeTempWorkspace(args[0]);
     fs.writeFileSync(path.join(folder, 'page.tsx'), 'export default function Page() { return null; }\n');
     say(`workspace ${folder}`);
     wait();
   } else if (mode === 'workspace-exit') {
-    const { makeTempWorkspace } = require('../../lib/temp-workspace.js');
+    const { makeTempWorkspace } = require('../../host/temp-workspace.js');
     const folder = makeTempWorkspace(args[0]);
     fs.writeFileSync(path.join(folder, 'page.tsx'), 'x');
     fs.rmSync(folder, { recursive: true, force: true });
     say('done');
   } else if (mode === 'workspace-keep') {
-    const { makeTempWorkspace } = require('../../lib/temp-workspace.js');
+    const { makeTempWorkspace } = require('../../host/temp-workspace.js');
     const folder = makeTempWorkspace(args[0]);
     fs.writeFileSync(path.join(folder, 'page.tsx'), 'x');
     say(`workspace ${folder}`);
   } else if (mode === 'workspace-abort') {
-    const { makeTempWorkspace } = require('../../lib/temp-workspace.js');
+    const { makeTempWorkspace } = require('../../host/temp-workspace.js');
     const [prefix, how, option] = args;
     const folder = makeTempWorkspace(prefix, option === 'lent' ? { lent: true } : {});
     fs.writeFileSync(path.join(folder, 'page.tsx'), 'x');
@@ -143,14 +143,14 @@ async function main() {
     // From a timer, so that nothing in this file catches it: the process ends as it does for any error that nothing catches.
     if (how === 'throw') setImmediate(() => { throw new Error('an error nothing catches'); });
   } else if (mode === 'workspace-listeners') {
-    const { makeTempWorkspace } = require('../../lib/temp-workspace.js');
+    const { makeTempWorkspace } = require('../../host/temp-workspace.js');
     const folder = makeTempWorkspace(args[0]);
     const listeners = Object.fromEntries(['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'].map((signal) => [signal, process.listenerCount(signal)]));
     say(`listeners ${JSON.stringify(listeners)}`);
     fs.rmSync(folder, { recursive: true, force: true });
     say('done');
   } else if (mode === 'workspace-refused') {
-    const { makeTempWorkspace, workspaceParent } = require('../../lib/temp-workspace.js');
+    const { makeTempWorkspace, workspaceParent } = require('../../host/temp-workspace.js');
     const parent = workspaceParent();
     const folder = makeTempWorkspace(args[0], {
       mkdtempSync: (start) => {
@@ -162,7 +162,7 @@ async function main() {
     fs.rmSync(folder, { recursive: true, force: true });
     say('done');
   } else if (mode === 'workspace-hold-release') {
-    const { makeTempWorkspace, workspaceParent, HOLD_PREFIX } = require('../../lib/temp-workspace.js');
+    const { makeTempWorkspace, workspaceParent, HOLD_PREFIX } = require('../../host/temp-workspace.js');
     const [prefix] = args;
     const deps = { uid: null, folderPrivacy: () => ({ ok: true, reason: 'stood in for' }), folderProtect: () => ({ ok: true, reason: 'stood in for' }) };
     let refused = false;
@@ -184,7 +184,7 @@ async function main() {
     makeTempWorkspace(prefix, deps);
     say('returned');
   } else if (mode === 'workspace-loop') {
-    const { makeTempWorkspace, sweepDeadWorkspaces, workspaceParent } = require('../../lib/temp-workspace.js');
+    const { makeTempWorkspace, sweepDeadWorkspaces, workspaceParent } = require('../../host/temp-workspace.js');
     const [prefix, iterations, ms, gate] = args;
     say('ready');
     if (gate) while (!fs.existsSync(gate)) pause(1);
@@ -253,7 +253,7 @@ async function main() {
     await runTemplate({ command: 'template', packagePath, outPath: path.join(workDir, 'settings-out.json'), force: false }, { pac: { spawn } });
   } else if (mode === 'lent-worker') {
     const [workDir] = args;
-    const { makeTempWorkspace } = require('../../lib/temp-workspace.js');
+    const { makeTempWorkspace } = require('../../host/temp-workspace.js');
     const { spawn: start } = require('node:child_process');
     // What solution-settings.js does for pac, and nothing more: the workspace is made lent, once; then a program is given a path in it.
     const folder = makeTempWorkspace('solution-settings-', { lent: true });
@@ -264,7 +264,7 @@ async function main() {
     say(`worker ${worker.pid}`);
     wait();
   } else if (mode === 'sweep-pause') {
-    const { sweepDeadWorkspaces } = require('../../lib/temp-workspace.js');
+    const { sweepDeadWorkspaces } = require('../../host/temp-workspace.js');
     const [root] = args;
     sweepDeadWorkspaces({
       os: { tmpdir: () => root },
@@ -272,7 +272,7 @@ async function main() {
     });
     say('swept');
   } else if (mode === 'sweep') {
-    const { sweepDeadWorkspaces } = require('../../lib/temp-workspace.js');
+    const { sweepDeadWorkspaces } = require('../../host/temp-workspace.js');
     const [root] = args;
     const swept = sweepDeadWorkspaces({ os: { tmpdir: () => root }, folderPrivacy: () => ({ ok: true, reason: 'stood in for' }) });
     say(`swept ${JSON.stringify({ removed: swept.removed.map((r) => r.name), failed: swept.failed.length, kept: swept.kept })}`);

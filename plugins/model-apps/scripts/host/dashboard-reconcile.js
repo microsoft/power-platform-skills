@@ -10,7 +10,7 @@
 //                       of its export after this module loaded is the one called)
 //   makerSdk            maker-sdk.js, required when a dashboard row is read or written, as before
 const recovery = require('./dashboard-recovery-workspace.js');
-const { expectedCreateBody } = require('../lib/create-request-body.js');
+const { expectedCreateBody } = require('./create-request-body.js');
 const contract = require('../lib/managed-feature-contract.js');
 const { createDashboardReconcile } = require('../../engine/features/dashboards/dashboard-reconcile.js');
 

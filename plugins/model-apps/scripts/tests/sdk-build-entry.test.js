@@ -461,7 +461,7 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     'scripts/host/node/ports.js', 'scripts/host/node/ports/url.js']);
   const AMBIENT_CARRIER = new Set(['scripts/host/ambient-context.js', 'engine/context/run-scope-gates.js']);
   const CUT_WITH_THE_BINDING_STORE = new Set(['engine/managed/binding-facts.js', 'engine/contract/declared-reconcile.js',
-    'engine/support/unsynced-edits.js', 'scripts/lib/record-lease.js', 'scripts/lib/managed-bindings.js']);
+    'engine/support/unsynced-edits.js', 'scripts/host/record-lease.js', 'scripts/lib/managed-bindings.js']);
   // Exempt too, by name, since the verify pass moved into the engine (engine/verify/, its library module now its Node binding): the
   // library bindings the pass loaded at its top and its engine modules do not (the App Spec binding, with the host and the version
   // module it loads first), which now come where their next requirer loads them; the page-reference binding, which the binding takes

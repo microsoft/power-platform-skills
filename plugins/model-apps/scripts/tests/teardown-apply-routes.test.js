@@ -26,10 +26,10 @@ const { runEntry } = require('./helpers/reach-cli.js');
 const { seededNames, named } = require('./helpers/reach-ids.js');
 const { engineRoute, removeAz } = require('./helpers/teardown-engine-route.js');
 const { createNodeCancel } = require('../host/node/cancel.js');
-const realTempWorkspace = require('../lib/temp-workspace.js');
+const realTempWorkspace = require('../host/temp-workspace.js');
 const realSdk = require('../lib/maker-sdk.js');
 const { withAppBuildLease } = require('../host/app-operation-lease.js');
-const snapStore = require('../lib/apply-snapshot-store.js');
+const snapStore = require('../host/apply-snapshot-store.js');
 const { getAuthToken } = require('../lib/dataverse-auth.js');
 const { teardownBarrier, openTeardownApply } = require('../host/teardown-apply.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
@@ -858,7 +858,7 @@ describe('the lease\'s take-over warning is said inside the engine route\'s held
 });
 
 // ---- Named cases ---------------------------------------------------------------------------------------------------------------
-const P = require('../lib/configuration-create-plan.js');
+const P = require('../host/configuration-create-plan.js');
 const S = require('../lib/configuration-create-state.js');
 const A = require('../lib/configuration-artifacts.js');
 const realLease = require('../host/app-operation-lease.js');

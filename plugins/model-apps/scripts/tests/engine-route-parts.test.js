@@ -295,7 +295,7 @@ test('the engine reads the new app\'s id once inside the build\'s end, blesses n
   const { spawn } = require('node:child_process');
   const FLOW = path.join(__dirname, '..', 'host', 'changed-only-flow.js');
   const flow = require(FLOW);
-  const store = require('../lib/apply-snapshot-store.js');
+  const store = require('../host/apply-snapshot-store.js');
   const root = tempDir(t, 'parity-certify');
   const spec = () => ({
     solution: { uniqueName: 'S', publisherPrefix: 'new' }, app: { name: 'App', icon: 'i1' },

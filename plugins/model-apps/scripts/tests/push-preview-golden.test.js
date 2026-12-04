@@ -28,7 +28,7 @@ const vectorText = (v) => `${[
 // before the module is loaded (it may take it at load), and fs.rmSync is replaced for the case's own folder only.
 function nodeObserver() {
   const observe = { trace: [] };
-  const temp = require('../lib/temp-workspace.js');
+  const temp = require('../host/temp-workspace.js');
   let n = 0;
   temp.makeTempWorkspace = (prefix) => {
     n += 1;

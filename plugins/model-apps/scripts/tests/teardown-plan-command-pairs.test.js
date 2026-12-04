@@ -367,7 +367,7 @@ const DECLARED = {
 // Windows, SIGKILL elsewhere), so no exit listener removes it. Answers its path.
 let planted = null;
 function plantKilledWorkspace(tmp) {
-  const maker = path.join(__dirname, '..', 'lib', 'temp-workspace.js');
+  const maker = path.join(__dirname, '..', 'host', 'temp-workspace.js');
   const script = `process.stdout.write(require(${JSON.stringify(maker)}).makeTempWorkspace('genpage-')); process.kill(process.pid, 'SIGKILL');`;
   const ran = spawnSync(process.execPath, ['-e', script], { env: { ...process.env, TEMP: tmp, TMP: tmp, TMPDIR: tmp }, encoding: 'utf8' });
   assert.ok(ran.stdout && fs.existsSync(ran.stdout), `a killed run's workspace was left: ${ran.stdout} ${ran.stderr}`);

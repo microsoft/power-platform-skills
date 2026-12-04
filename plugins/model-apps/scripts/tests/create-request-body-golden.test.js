@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const GOLDEN = require('./fixtures/create-request-body-golden.json');
 const V = require('../../engine/tests/helpers/create-request-body-vectors.js');
-const crb = require('../lib/create-request-body.js');
+const crb = require('../host/create-request-body.js');
 
 // Today's route reaches the throwaway opener through lib/throwaway-sdk.js, required when it is called: a stand-in in the require
 // cache is what it finds, so the scripted workspace is used without making a folder or loading the SDK bundle.

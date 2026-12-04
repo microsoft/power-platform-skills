@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
-const { workspaceParent } = require('../lib/temp-workspace.js');
+const { workspaceParent } = require('../host/temp-workspace.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

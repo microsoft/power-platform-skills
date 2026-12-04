@@ -11,7 +11,7 @@ const { planTeardown } = require('../host/sdk-teardown.js');
 const { teardownModelApp: engineTeardownModelApp } = require('../teardown-model-app.js');
 const teardownModelApp = (spec, opts, deps) => engineTeardownModelApp(spec, { env: ENV, ...opts }, deps);
 const snapshot = require('../lib/apply-snapshot.js');
-const snapshotStore = require('../lib/apply-snapshot-store.js');
+const snapshotStore = require('../host/apply-snapshot-store.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');

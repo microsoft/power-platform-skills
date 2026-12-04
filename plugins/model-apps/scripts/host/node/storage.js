@@ -96,7 +96,7 @@ const path = require('node:path');
 const { STORAGE_PURPOSES, takeStorage, takeStorageRequest, takeStorageOpened } = require('../../../engine/ports/storage.js');
 const { takeCancel } = require('../../../engine/ports/cancel.js');
 const { guardWorkspaceStorage } = require('../../../engine/transport/workspace-storage-guard.js');
-const { makeTempWorkspace, removeTempWorkspace, removePartialWorkspace, workspaceParent } = require('../../lib/temp-workspace.js');
+const { makeTempWorkspace, removeTempWorkspace, removePartialWorkspace, workspaceParent } = require('../temp-workspace.js');
 // How a session is ended when the caller names no `dispose`: the SDK's own dispose(), called so that a refusal THROWS. (The
 // plugin's engine/transport/sdk-lifetime.js disposeSdk swallows a refusal by design, for clean-ups that must not fail a finished run; here a
 // refused disposal is a failure the caller is told of — see endAll.) An object without dispose() has nothing to end.

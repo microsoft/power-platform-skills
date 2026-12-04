@@ -87,7 +87,7 @@ const SCOPE = deepFreeze({
     'native import(): the deny list covers CommonJS require only',
     'file reads, opens for reading, metadata changes (chmod, utimes), the fs calls Node makes inside one public call, and the bytes written through a write stream (its creation is a mark; teardown opens none)',
     'the form a body was handed over in (string or bytes): only its bytes',
-    'code that runs on one platform only (scripts/lib/windows-folder-acl.js, and holdParent, releaseHold, protectNewParent and removeUnprotectedParent of scripts/lib/temp-workspace.js: the access list, whoami, icacls, the file a list is saved to, and the hold file of the plugin\'s temporary folder on Windows): a call made under it is not recorded, and its randomness is drawn from a stream of its own; its own tests pin it',
+    'code that runs on one platform only (scripts/lib/windows-folder-acl.js, and holdParent, releaseHold, protectNewParent and removeUnprotectedParent of scripts/host/temp-workspace.js: the access list, whoami, icacls, the file a list is saved to, and the hold file of the plugin\'s temporary folder on Windows): a call made under it is not recorded, and its randomness is drawn from a stream of its own; its own tests pin it',
     'which of several overlapping async fs calls completed first: see normalized',
     'non-enumerable request options (the request scope a request carries)',
     'the cancel port beyond isCancelled(): the fake port never subscribes to it, as the real adapter would to stop a send in flight',
@@ -168,10 +168,10 @@ const callerOf = (fn) => (framesOf(fn, 1)[0] || { file: '' }).file;
 // does both, with no call of these.
 const PLATFORM_CODE = deepFreeze([
   { file: 'scripts/lib/windows-folder-acl.js' },
-  { file: 'scripts/lib/temp-workspace.js', functions: ['holdParent', 'releaseHold', 'protectNewParent', 'removeUnprotectedParent'] },
+  { file: 'scripts/host/temp-workspace.js', functions: ['holdParent', 'releaseHold', 'protectNewParent', 'removeUnprotectedParent'] },
 ]);
 const PLATFORM_DEPTH = 12;
-// The plugin's own temporary folder (scripts/lib/temp-workspace.js PARENT_NAME): `-<uid>` follows it where the system has
+// The plugin's own temporary folder (scripts/host/temp-workspace.js PARENT_NAME): `-<uid>` follows it where the system has
 // owners, so it is a path root of its own.
 const PRIVATE_TEMP_NAME = 'power-platform-skills-model-apps';
 

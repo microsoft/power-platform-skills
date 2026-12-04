@@ -3411,7 +3411,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   applies unchanged: a GET answers the PUBLISHED row's ETag and `If-Match` does not protect the saved
   layer. The SDK re-reads the saved layer just before its PATCH; an edit landing between that read and
   the write cannot be detected, and nothing here claims a stale saved-layer write is rejected.
-  **An acknowledged create** (`lib/create-request-body.js`, `host/dashboard-recovery-workspace.js`): when the
+  **An acknowledged create** (`host/create-request-body.js`, `host/dashboard-recovery-workspace.js`): when the
   run's send observer is installed and the barrier gates the transport, a new dashboard's create is receipted
   before it is sent; without them no receipt is made and recovery stays manual as before. `intendedDashboard`
   keeps the complete build-owned **create draft** (the reseeded bag, tiles and captions). After `applyDashboard`
@@ -3718,7 +3718,7 @@ refused while a page still calls the root and a build stops on a page that calls
 exactly as a built-in Dataverse operation (`isBuiltInOperation`) depends on nothing.
 The receipt, its quarantine markers and archives are owned by the plugin: while a build or recovery runs, no
 other process may change, rename, create, sync or restore files in that workspace folder. The plugin's own
-entries coordinate through the app build lease and the receipt's record lease (`lib/record-lease.js`); an
+entries coordinate through the app build lease and the receipt's record lease (`host/record-lease.js`); an
 outside change during a run is not protected against, and the documented remedy is to stop, preserve the
 workspace as it is and run `inspect`.
 
@@ -4477,7 +4477,7 @@ engine/                        ← the engine: the modules that run without Node
   managed/membership.js ← one read of a solution's components (the types the build adds, plus its tables: a table held with all its subcomponents vouches for its views, forms and charts, which have no rows of their own), so a rebuild adds just what the solution is not PROVEN to hold; every doubt reads as "add"
   managed/system-solutions.js ← built-in system solutions (Active/Default/Basic) — shared by download recovery + teardown skip, and by every path that adds pages to a solution (none adds to one of these)
   managed/managed-restore-report.js ← `solutionMembershipCheck({ sdk, solutionUniqueName, componentTypes })`: a check `(componentId, componentType, table)` answering null when the solution is proven to hold the stored row (or its whole table), else `not-in-solution` or `membership-unknown`; `host/managed-restore-report.js` re-exports it beside the store fingerprint
-  managed/create-request-body.js ← `createRequestBodies({ url, throwawaySdk })`: the create body a stable view / chart create or a declared dashboard receipt pins its one POST to, worked out over a throwaway SDK whose every write is refused and kept (today's route and an opener's `captureCreateBody`); each port read once, up front; `lib/create-request-body.js` binds it on Node
+  managed/create-request-body.js ← `createRequestBodies({ url, throwawaySdk })`: the create body a stable view / chart create or a declared dashboard receipt pins its one POST to, worked out over a throwaway SDK whose every write is refused and kept (today's route and an opener's `captureCreateBody`); each port read once, up front; `host/create-request-body.js` binds it on Node
   features/tables/lookup-labels.js ← a lookup column's default label, environment-facing half: the parent table's label read, the old-default repair's column-label read (one per child table) (the pure rule is `lookupLabelFor`, app-spec.js); `lookup-cell-labels.js` repairs the form cell
   features/tables/provision-input.js ← Input validation for entity provisioning (the entry gate of `/genpage` and `/app-builder`; it applies `app-spec.js`'s own `primaryNameLengthProblem`, `autoNumberFormatProblem` and `requiredValueProblem`, so a name-column length, an AutoNumber column with no format and a `required` that is not `true`, `false` or `"recommended"` are refused here exactly as in `validateAppSpec`)
   features/tables/schema-facts.js ← pure data-model provisioning fact extractor for evals
@@ -5863,7 +5863,7 @@ client sends it) out of everything the process writes, and changes nothing else 
 | stdout and stderr — every `console.*` call, every script's result printer and warning printer, the progress lines, a library's own output, the SDK bundle's | `process.stdout.write` and `process.stderr.write` are wrapped when the first token is noted (a process that has none is untouched); a text is cleaned as a string, bytes are masked byte for byte in a copy (as many `*`, so a frame keeps its length). `emitResult` cleans its own text too, so a result is clean where a caller has replaced `write` |
 | what Node itself prints when an error ends the process (an uncaught exception, an unhandled rejection) — it never passes through `write` | a handler prints it, cleaned, with the same exit status, when nothing else handles the error (a test runner has its own listener and is left alone) |
 | the build's journal and status file, a download's spec and pages, a page's file and its deployed copy, a plan, the settings template | `writeFileSafe` and `appendFileSafe` (`host/safe-fs.js`) clean the text they write and mask every ArrayBuffer view they are given (a Buffer, any typed array, a DataView: the bytes it covers, with as many `*`, in a copy); a string written as `hex`, `base64` or `base64url` is masked as the bytes that encoding produces (`redactFileData`). An append is read on its own |
-| the apply snapshot, the baseline `last-applied.json`, the page ownership and publish records | `writeFileAtomic` (`lib/apply-snapshot-store.js`) cleans the text it writes, and masks a view it is given the same way |
+| the apply snapshot, the baseline `last-applied.json`, the page ownership and publish records | `writeFileAtomic` (`host/apply-snapshot-store.js`) cleans the text it writes, and masks a view it is given the same way |
 | every file of the SDK's workspace — artifacts, their metadata, the manifest | the SDK writes them through `writeTextAtomic` and through nothing else; `lib/maker-sdk.js`, the one factory, wraps the storage it is given |
 
 `output-token-writers.test.js` lists every other write of file content in the plugin and says why none of them can carry a token (each writes what the plugin made itself or a person gave it, or runs in a process that obtains
@@ -5936,9 +5936,9 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   FAILS when a test leaves a file or folder in it, naming what was left: a test removes everything it
   makes. `scripts/tests/helpers/temp-dirs.js` (`makeTempDir`) is the shared way — require it at the top
   of the test file, and the folders it makes are removed after the file's last test. Every test file of the
-  run shares that folder, and so the folder `lib/temp-workspace.js` makes the throwaway workspaces in, which
+  run shares that folder, and so the folder `host/temp-workspace.js` makes the throwaway workspaces in, which
   each process removes when it ends with nothing left in it. On Windows judging that folder takes about a
-  second, and a run holds it meanwhile (`lib/temp-workspace.js`, A RUN HOLDS THE FOLDER): before it did, the
+  second, and a run holds it meanwhile (`host/temp-workspace.js`, A RUN HOLDS THE FOLDER): before it did, the
   ends of other test processes kept removing it under the judgement, and the workspace went to the plain
   temporary folder, as the code allows. A test file that checks WHERE a workspace is made still requires
   `scripts/tests/helpers/own-temp-folder.js` first, so that nothing another process does in that folder is part
@@ -6268,13 +6268,13 @@ and stub only the SDK and the client it builds (its `deps` seam).
 what it leaves holds the source of every page it read and the environment's address (the `pac` work folder of
 `solution-settings.js`: a settings template, an exported package or a copy of the settings file) — so no entry point
 makes its folder with `fs.mkdtempSync(path.join(os.tmpdir(), …))`: each calls `makeTempWorkspace(prefix)`
-(`lib/temp-workspace.js`; `tests/throwaway-sdk.test.js` and `tests/temp-workspace.test.js` scan for a script
+(`host/temp-workspace.js`; `tests/throwaway-sdk.test.js` and `tests/temp-workspace.test.js` scan for a script
 that does not). It puts the folder, named for the process that made it and holding an owner record, in a folder of the plugin's own in the temp
 directory, and the first workspace a process makes removes the workspaces of runs that are PROVABLY gone
 (`lib/process-owner.js`), saying so on stderr; a run that may still be going (its folder is not even opened), another machine's, and a
 folder with no readable record are left alone. A run that is cut short by `process.exit` or an error nothing catches removes its own workspaces — not a lent one —
 in its `exit` event, before the plugin's folder when that is empty, so only a killed or signalled run leaves one for a sweep (a POSIX signal runs no JavaScript, and a listener for it
-would replace its default action in every script: `lib/temp-workspace.js` says why that is not done; `tests/temp-workspace.test.js` ends real children each way,
+would replace its default action in every script: `host/temp-workspace.js` says why that is not done; `tests/temp-workspace.test.js` ends real children each way,
 beside another run's workspace and among runs that make and remove workspaces). A sweep looks at no more than 500 entries and removes no more than 100, and the entries it looks at
 move on from one sweep to the next — a cursor, one small file in the plugin's folder, written whole and there only while the folder holds more than a
 sweep looks at — so that a folder whose first 500 entries must be kept does not hide a dead run's workspace, or a removal a kill left half done,
@@ -7062,7 +7062,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   - **The folder a `pac` fallback works in is removed, and said when it stays** (`inWorkFolder`, `host/safe-fs.js`
     `removeTreeWithRetry`). `pac solution create-settings` writes into a work folder of the run's own, which holds the
     package the SDK exported and pac's template — defaults that can be values — and `pac solution import` is given its
-    copy of the settings in one (above). The folder is made by `lib/temp-workspace.js` (`makeTempWorkspace(prefix,
+    copy of the settings in one (above). The folder is made by `host/temp-workspace.js` (`makeTempWorkspace(prefix,
     { lent: true })`): `solution-settings-<pid>-<random>` in the plugin's own folder of the temp directory, with the
     maker's owner record `.owner.json` in it (the process, the host, the time — no value of the run, so it is not among
     the files that are emptied below) and LENT to `pac`, which is another process and may outlive a run that is killed;
@@ -7097,7 +7097,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
     is gone is taken off — and ours is put back even when a notification throws. A process that is
     KILLED (SIGKILL, TerminateProcess)
     runs nothing, and the folder it made stays — recorded and lent, in the plugin's own folder, so that a later run's
-    sweep (`sweepDeadWorkspaces`, `lib/temp-workspace.js`) removes it, the copy of the settings with it, once its run is
+    sweep (`sweepDeadWorkspaces`, `host/temp-workspace.js`) removes it, the copy of the settings with it, once its run is
     gone AND the folder is old (a lent folder is kept for a week: `pac` may still be using it). A folder that was made
     in the temp directory itself, where the plugin's own folder could not be used, has no record and is never swept.
   - **A failure to install the template keeps what the run knew.** `writeTemplate` is the last step of `template`, after the

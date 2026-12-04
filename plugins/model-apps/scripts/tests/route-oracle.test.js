@@ -310,7 +310,7 @@ for (const [name, omission] of Object.entries(OMITTED)) {
   });
 }
 
-// Platform-only code (SCOPE.doesNotSee): a write made inside holdParent of scripts/lib/temp-workspace.js is not recorded.
+// Platform-only code (SCOPE.doesNotSee): a write made inside holdParent of scripts/host/temp-workspace.js is not recorded.
 test('a declared omission passes the check: a write made under platform-only code', { skip }, (t) => {
   const { root, copy, runnerPath } = copyPlugin(t);
   const file = path.join(copy, 'scripts', 'lib', 'temp-workspace.js');

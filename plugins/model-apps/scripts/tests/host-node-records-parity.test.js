@@ -21,9 +21,9 @@ const { createNodeRecords } = require('../host/node/records.js');
 const { createNodeClock } = require('../host/node/clock.js');
 const {
   writeFileAtomic, markDistrusted, readDistrust, readSnapshot, acquireLease, releaseLease, casWriteSnapshot,
-} = require('../lib/apply-snapshot-store.js');
+} = require('../host/apply-snapshot-store.js');
 const { makeEnvelope, serializeEnvelope, tombstone } = require('../lib/apply-snapshot.js');
-const { withRecordLease } = require('../lib/record-lease.js');
+const { withRecordLease } = require('../host/record-lease.js');
 const { ownerStamp } = require('../lib/process-owner.js');
 
 const BASE = makeTempDir('node-records-parity-');

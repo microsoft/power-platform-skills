@@ -7,7 +7,7 @@ const { describe, test } = require('node:test');
 const { ENVIRONMENT, runOn } = require('./helpers/teardown-socket-run.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { APP_ROW, PAGE_ROW, FIRST_RELATIONSHIP, NEXT_RELATIONSHIP, cuts, paths, readOrg, scenarios } = require('./helpers/teardown-rollback-scenarios.js');
-const { SNAPSHOT_FILE } = require('../lib/apply-snapshot-store.js');
+const { SNAPSHOT_FILE } = require('../host/apply-snapshot-store.js');
 
 const suite = require.resolve('./helpers/teardown-rollback-scenarios.js');
 const MILESTONE = "/EntityDefinitions(LogicalName='contoso_milestone')";

@@ -10,9 +10,9 @@
 // ever require this one at top level (configuration-create-bindings.js requires configuration-artifacts.js at top level, so
 // a require back into this module from there would see a half-built exports object).
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
-const { createIntentCatalog } = require('./creates-port.js');
-const A = require('./configuration-artifacts.js');
-const B = require('./configuration-create-bindings.js');
+const { createIntentCatalog } = require('../lib/creates-port.js');
+const A = require('../lib/configuration-artifacts.js');
+const B = require('../lib/configuration-create-bindings.js');
 const { createConfigurationCreatePlan } = require('../../engine/features/configuration/configuration-create-plan.js');
 
 const {

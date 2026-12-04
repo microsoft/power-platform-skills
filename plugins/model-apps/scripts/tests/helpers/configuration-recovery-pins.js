@@ -364,7 +364,7 @@ function rawTexts(records) {
 const UNSENT_API = 'contoso_Unsent';
 async function unsentState(tmpRoot, secrets = null) {
   const A = require('../../lib/configuration-artifacts.js');
-  const P = require('../../lib/configuration-create-plan.js');
+  const P = require('../../host/configuration-create-plan.js');
   const S = require('../../lib/configuration-create-state.js');
   const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
   const state = await faultedState(tmpRoot, 'lost', 2, secrets);

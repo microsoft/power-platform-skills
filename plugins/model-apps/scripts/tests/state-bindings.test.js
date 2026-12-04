@@ -104,8 +104,8 @@ test('what a state module writes is scrubbed of an obtained token before the fil
 // The lease's release runs in a `finally`, after the change ran: it must be the helper the module took when it loaded, as before the
 // split, so nothing the change did (a test's stub, a module reloaded under it) decides whether the lock is freed.
 test('a record lease is released by the helper taken at load, even if the module\'s export is replaced during the change', () => {
-  const store = require('../lib/apply-snapshot-store.js');
-  const { withRecordLease } = require('../lib/record-lease.js');
+  const store = require('../host/apply-snapshot-store.js');
+  const { withRecordLease } = require('../host/record-lease.js');
   const root = makeTempDir('state-lock-capture-');
   const original = store.releaseLease;
   let result;

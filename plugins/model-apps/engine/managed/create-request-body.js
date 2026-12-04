@@ -7,7 +7,7 @@
 // Host-free: URLs are read through a `url` port (engine/ports/url.js: the WHATWG parse, null where parsing fails), and today's route
 // reaches the throwaway opener through `throwawaySdk`, a function answering lib/throwaway-sdk.js's exports, asked only when that
 // route first needs it (as the module was required then before), so loading this never loads the SDK bundle.
-// scripts/lib/create-request-body.js composes both over Node and keeps the API callers had.
+// scripts/host/create-request-body.js composes both over Node and keeps the API callers had.
 
 const { normalizeGuid, canonicalJson } = require('../contract/declared-reconcile.js');
 const { requirePorts } = require('../support/required-ports.js');

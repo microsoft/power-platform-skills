@@ -18,7 +18,7 @@ const lostDashboard = require('./helpers/dashboard-lost-create.js');
 const { createWorkflowWire } = require('./helpers/workflow-wire.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { runRecoveryCommand } = require('../configuration-recovery.js');
-const createPlan = require('../lib/configuration-create-plan.js');
+const createPlan = require('../host/configuration-create-plan.js');
 const createState = require('../lib/configuration-create-state.js');
 
 async function engineRun(t, spec, { folder, orgOf, answer, argv = RESUME_ARGV }) {

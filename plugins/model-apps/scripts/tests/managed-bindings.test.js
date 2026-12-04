@@ -17,7 +17,7 @@ const {
 } = require('../lib/managed-bindings.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { noteToken } = require('../lib/output-redaction.js');
-const { withRecordLease } = require('../lib/record-lease.js');
+const { withRecordLease } = require('../host/record-lease.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 

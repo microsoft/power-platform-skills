@@ -8,7 +8,7 @@
 // In a module of its own so the store's file stays within its size budget; it reads the file the way the store does.
 
 const path = require('node:path');
-const { withRecordLease } = require('../lib/record-lease.js');
+const { withRecordLease } = require('./record-lease.js');
 
 // The store files this process holds the lease of right now (their full paths). One request can be marked for two attempts
 // of one store (a create set's row inside another attempt's send window), and the lease is not re-entrant: a nested hold of

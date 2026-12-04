@@ -28,7 +28,7 @@ const {
   canonicalConfigurationJson, configurationManagedRecords, readConfigurationForDownload, MEMBERSHIP_TABLES, CHILD_MEMBERSHIP_TABLES,
   CLASSIC_MEMBERSHIP_TYPES, buildArtifact, describes, normalCondition, portableIntent, portKeyOf, ruleStatus,
 } = createConfigurationArtifacts({
-  createPlan: () => require('./configuration-create-plan.js'),
+  createPlan: () => require('../host/configuration-create-plan.js'),
   createState: () => require('./configuration-create-state.js'),
   writeTransport: () => require('./configuration-transport.js'),
   bodyCreates: () => require('./configuration-body-creates.js'),

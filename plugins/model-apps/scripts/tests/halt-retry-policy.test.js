@@ -34,7 +34,7 @@ const { BuildHalt, makeRunner, requireSuccessfulPush, findExistingTable, resolve
 const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
 const { SdkError, ConnectionError, createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { serviceFailure } = require('../host/retry-policy.js');
-const { acquireLease } = require('../lib/apply-snapshot-store.js');
+const { acquireLease } = require('../host/apply-snapshot-store.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 
 const SCRIPTS = path.join(__dirname, '..');

@@ -14,7 +14,7 @@ const path = require('node:path');
 const { makeBuildBases } = require('../host/build-root-bases.js');
 const { composeBuildHost, COMMAND_CONSTRUCTION } = require('../host/build-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { workspaceParent } = require('../lib/temp-workspace.js');
+const { workspaceParent } = require('../host/temp-workspace.js');
 const { witness, RESULTS, FAMILIES, failure, reads, reachable } = require('./helpers/build-root-witness.js');
 
 test('each lease\'s SDKs are derived from the bases over that lease\'s own view: each base hands one transport wrap per lease, and each read goes out once, through the run', async () => {

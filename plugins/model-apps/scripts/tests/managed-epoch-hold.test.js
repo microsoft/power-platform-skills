@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { openManagedBindings, CODES } = require('../lib/managed-bindings.js');
-const { withRecordLease } = require('../lib/record-lease.js');
+const { withRecordLease } = require('../host/record-lease.js');
 const path = require('node:path');
 const R = require('./helpers/managed-rows.js');
 

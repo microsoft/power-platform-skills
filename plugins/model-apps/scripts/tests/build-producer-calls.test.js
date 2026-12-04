@@ -37,7 +37,7 @@ test('configuration write scope over a view forwards the exact synchronous answe
 });
 
 test('the compiled configuration writer keeps its load-time write scope without a receiver', async (t) => {
-  const { compileConfigurationCreateUnit } = require('../lib/configuration-create-plan.js');
+  const { compileConfigurationCreateUnit } = require('../host/configuration-create-plan.js');
   const { createStateContext, sealCreateRow } = require('../lib/configuration-create-state.js');
   const state = require('../lib/configuration-create-state.js');
   const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');

@@ -21,7 +21,7 @@ const { openManagedContext } = require('../lib/managed-bindings.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createAttemptSendObserver, runManagedFeature } = require('../lib/managed-feature-contract.js');
 const { withDashboardWorkspaceScope, boundCoordinator, declaredScope } = require('../host/dashboard-recovery-workspace.js');
-const { expectedCreateBody } = require('../lib/create-request-body.js');
+const { expectedCreateBody } = require('../host/create-request-body.js');
 const { receiptStandIn } = require('./helpers/dashboard-receipt-stand-in.js');
 const { ENV, APP, SOL, catalogFor, declared, settle } = require('./helpers/dashboard-maker-run.js');
 

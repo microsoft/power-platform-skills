@@ -13,8 +13,8 @@ function operationsPort() {
     // Not recursive: a plan folder that is there already is an EEXIST, as a plan id must name a fresh folder.
     mkdirNew: (dir) => require('node:fs').mkdirSync(dir),
     createPrivate: (dir, name, text) => require('../../private-folder.js').createPrivateFile(dir, name, text),
-    acquireLease: (root, options) => require('../../../lib/apply-snapshot-store.js').acquireLease(root, options),
-    releaseLease: (lease) => require('../../../lib/apply-snapshot-store.js').releaseLease(lease),
+    acquireLease: (root, options) => require('../../apply-snapshot-store.js').acquireLease(root, options),
+    releaseLease: (lease) => require('../../apply-snapshot-store.js').releaseLease(lease),
     withAppBuildLease: (args, operation) => require('../../app-operation-lease.js').withAppBuildLease(args, operation),
     applyWorkspaceOf: (args) => require('../../app-operation-lease.js').applyWorkspaceOf(args),
     platform: () => process.platform,

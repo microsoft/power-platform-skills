@@ -13,7 +13,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk
 const { configurationSendOnce } = require('../lib/configuration-transport.js');
 const A = require('../lib/configuration-artifacts.js');
 const B = require('../lib/configuration-create-bindings.js');
-const P = require('../lib/configuration-create-plan.js');
+const P = require('../host/configuration-create-plan.js');
 
 const SOL = 'ContosoSol';
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
@@ -221,7 +221,7 @@ test('ids are the stable create identity: the same in another process, independe
   const lib = path.join(__dirname, '..', 'lib');
   const script = [
     `const A = require(${JSON.stringify(path.join(lib, 'configuration-artifacts.js'))});`,
-    `const P = require(${JSON.stringify(path.join(lib, 'configuration-create-plan.js'))});`,
+    `const P = require(${JSON.stringify(path.join(lib, '..', 'host', 'configuration-create-plan.js'))});`,
     'const [s, dep, roots, sol] = JSON.parse(process.argv[1]);',
     'process.stdout.write(JSON.stringify(roots.map(([kind, key]) => P.deriveConfigurationCreateIds(s, { kind, key, bindings: A.readDeploymentBindings(dep, s), solution: sol }))));',
   ].join('\n');

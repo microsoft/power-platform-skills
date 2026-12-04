@@ -190,7 +190,7 @@ for (const family of Object.keys(FAMILIES)) {
     assert.equal(codeOf(() => c.s.store.markEffectDispatching(create.token, 'dispatch-create', c.K1, c.claim)), CODES.pending, 'a create in state-pending');
     assert.equal(bytes(c.s), recorded, 'a create in state-pending: nothing written');
     // Busy stays busy: the lease held elsewhere refuses the mark before anything is read or written.
-    const { withRecordLease } = require('../lib/record-lease.js');
+    const { withRecordLease } = require('../host/record-lease.js');
     const path = require('node:path');
     const busy = withRecordLease(path.dirname(c.s.store.file), path.basename(c.s.store.file), () => mark(c.K1, c.claim), { attempts: 1, sleep() {} });
     assert.deepEqual([busy.ok, busy.value], [true, CODES.busy]);

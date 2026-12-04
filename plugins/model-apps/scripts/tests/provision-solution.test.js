@@ -341,7 +341,7 @@ function solutionHarness({ argv, sdkFactoryThrows = null, initThrows = null, rmT
       // Its removal (sdkWorkspace) is the real one, removing through this stub.
       './lib/temp-workspace.js': {
         makeTempWorkspace: (prefix) => fsStub.mkdtempSync(path.join(require('node:os').tmpdir(), prefix)),
-        sdkWorkspace: (dirs) => require('../lib/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fsStub.rmSync }),
+        sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fsStub.rmSync }),
       },
       './lib/dataverse-auth': {
         parseArgs: real.parseArgs,

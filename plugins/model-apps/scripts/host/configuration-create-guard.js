@@ -25,7 +25,7 @@ const {
   parseUrl: (produce) => new URL(produce()),
   createRecovery: () => require('./configuration-create-recovery.js'),
   createState: () => require('../lib/configuration-create-state.js'),
-  createPlan: () => require('../lib/configuration-create-plan.js'),
+  createPlan: () => require('./configuration-create-plan.js'),
   configurationArtifacts: () => require('../lib/configuration-artifacts.js'),
   pageBindingTargets: () => require('../../engine/features/pages/page-binding-targets.js'),
   // The table this path's page-bindings.js exports, read off it at each call as the module read it (a caller that replaces that

@@ -9,7 +9,7 @@
 // draft's push must carry (lib/create-request-body.js expectedCreateBody) is replaced before the stable creates load, by the
 // fake workspace's own answer: a draft { id, name } becomes { name, <idField>: id }.
 
-const crb = require('../lib/create-request-body.js');
+const crb = require('../host/create-request-body.js');
 
 crb.expectedCreateBody = async (sdk, family, id, artifact) => ({ name: artifact.name, [family.idField]: id });
 

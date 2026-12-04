@@ -16,7 +16,7 @@ const path = require('node:path');
 const { provisionSolution, provisionDataModel, provisionSampleData, checkLocalizedLabelLanguages } = require('./host/entity-provision.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
+const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, readProvisionedLanguages, dataverseRequest } = require('./lib/dataverse-auth.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 

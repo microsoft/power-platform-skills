@@ -34,8 +34,8 @@ const { seedManagedDebt } = require('./helpers/managed-debt.js');
 const { getAuthToken } = require('../lib/dataverse-auth.js');
 const { readPageOwnership, recordPageCreation, recordPagePending, recordPageTeardown } = require('../lib/page-ownership-records.js');
 const nodeCommandRun = require('../host/node-command-run.js');
-const snapStore = require('../lib/apply-snapshot-store.js');
-const realTempWorkspace = require('../lib/temp-workspace.js');
+const snapStore = require('../host/apply-snapshot-store.js');
+const realTempWorkspace = require('../host/temp-workspace.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { answersTypedOutcomes } = require('../../engine/compat/push-result.js');
 

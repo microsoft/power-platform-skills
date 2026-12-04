@@ -22,7 +22,7 @@ const { nodeTransport } = require('./host/node-transport');
 const { odataLit } = require('../engine/contract/odata.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { findPublisher: findPublisherWith } = require('../engine/features/solution/provision.js');
-const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
+const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 /**

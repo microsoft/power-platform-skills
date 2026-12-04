@@ -18,7 +18,7 @@
 // applied to it.
 const fs = require('node:fs');
 const path = require('node:path');
-const { writeFileAtomic } = require('../../lib/apply-snapshot-store.js');
+const { writeFileAtomic } = require('../apply-snapshot-store.js');
 const { unlinkWithRetry } = require('../safe-fs.js');
 
 // lib/configuration-create-state.js stagedName: `<file>.<pid>.<ms>.<base36 random>.tmp`.

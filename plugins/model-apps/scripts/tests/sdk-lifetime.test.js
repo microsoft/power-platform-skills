@@ -43,7 +43,7 @@ test('disposeSdk ends an instance once, leaves a double without dispose alone, a
 // The entries' own folders (lib/temp-workspace.js sdkWorkspace): what an entry holds is ended before the folder goes, and the removal either
 // fails as the remove call it replaced did, or — a quiet cleanup, for one that must not hide the run's own failure — never throws.
 test('sdkWorkspace ends every held instance once, before its folders go, and removes the folders strictly or quietly', () => {
-  const { sdkWorkspace } = require('../lib/temp-workspace.js');
+  const { sdkWorkspace } = require('../host/temp-workspace.js');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lifetime-ws-'));
   try {
     const dirs = ['a', 'b'].map((name) => fs.mkdirSync(path.join(root, name), { recursive: true }) || path.join(root, name));

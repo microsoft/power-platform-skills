@@ -12,10 +12,10 @@ const path = require('node:path');
 const { runNestedTestRun } = require('./helpers/nested-test-run.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { withTempDir } = require('../run-tests.js');
-const { workspaceParent } = require('../lib/temp-workspace.js');
+const { workspaceParent } = require('../host/temp-workspace.js');
 
 const HELPER = path.join(__dirname, 'helpers', 'own-temp-folder.js');
-const TEMP_WORKSPACE = path.join(__dirname, '..', 'lib', 'temp-workspace.js');
+const TEMP_WORKSPACE = path.join(__dirname, '..', 'host', 'temp-workspace.js');
 // What the folder of a test file called `name` starts with: `own-`, the first letter of each word of the name before `.test.js` (at most six), four
 // hex digits of a hash of the whole name — `solution-settings-real-bundle.test.js` is `own-ssrb-<4 hex>-` — and mkdtemp adds six characters.
 function ownTempStart(name) {

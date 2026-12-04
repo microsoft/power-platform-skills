@@ -16,7 +16,7 @@ require('../../engine/managed/create-pin-scope.js');
 const { createCompositePortForSpec, markPreSend } = require('../lib/creates-port.js');
 require('../../engine/contract/creates-identity.js');
 require('../../engine/managed/creates-local.js');
-const { expectedCreateBody } = require('../lib/create-request-body.js');
+const { expectedCreateBody } = require('./create-request-body.js');
 const rules = require('../../engine/managed/creates-stable-build.js');
 
 const { stableIntents, SHIPPED_KINDS, PROOF_SCHEMA } = rules;

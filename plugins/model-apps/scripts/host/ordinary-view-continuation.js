@@ -10,9 +10,9 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { canonicalJson } = require('../../engine/contract/canonical.js');
 const { nodePorts } = require('./node/ports.js');
-const { writeFileAtomic } = require('../lib/apply-snapshot-store.js');
+const { writeFileAtomic } = require('./apply-snapshot-store.js');
 const { workspaceRoot } = require('../lib/page-ownership-records.js');
-const { withRecordLease } = require('../lib/record-lease.js');
+const { withRecordLease } = require('./record-lease.js');
 const { createViewContinuations, isViewCreateRecord, PREFIX, RECORD_FILE, MAX_BYTES } = require('../../engine/features/views/ordinary-view-continuation.js');
 
 // The record named `name` in `root`, or null when there is none. A plain, unlinked file of a sane size holding exactly the fields the

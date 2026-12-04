@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 
-const crb = require('../lib/create-request-body.js');
+const crb = require('../host/create-request-body.js');
 const throwaway = require('../lib/throwaway-sdk.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');

@@ -42,7 +42,7 @@ const { writeBaseline: writeDeployedBaseline } = require('../deployed-baseline.j
 const { writePageTree, assertPageTreeReplaceable, makePageStage, removePageStage, stagedReadbackRefused } = require('./page-tree-swap.js');
 const { stagingKeyOf, stagingOverLimit } = require('../../../engine/ports/staging.js');
 const { confinePortableName } = require('../../../engine/support/logical-path.js');
-const { withRecordLease } = require('../../lib/record-lease.js');
+const { withRecordLease } = require('../record-lease.js');
 
 // The publication lock of one output folder: `<out>/.download-publish.lock`. Two downloads into the same folder each held the
 // earlier spec to what they read and then replaced pages/ and the spec in turn; one could pass that check after the other had

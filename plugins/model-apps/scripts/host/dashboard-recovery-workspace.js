@@ -10,7 +10,7 @@
 //             dashboardCreateAcknowledged, each looked up on its module at the call, as this module did before (a replacement of
 //             one of those exports after this module loaded is the one called)
 const fs = require('node:fs');
-const { makeTempWorkspace } = require('../lib/temp-workspace.js');
+const { makeTempWorkspace } = require('./temp-workspace.js');
 const { createDashboardRecoveryWorkspace } = require('../../engine/features/dashboards/dashboard-recovery-workspace.js');
 
 const {

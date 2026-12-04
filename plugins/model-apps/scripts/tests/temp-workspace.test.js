@@ -10,7 +10,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {
   PARENT_NAME, OWNER_FILE, REMOVING_SUFFIX, CURSOR_FILE, HOLD_PREFIX, LENT_KEEP_MS, LIMITS,   workspaceParent, makeTempWorkspace, removeTempWorkspace, removePartialWorkspace, isRegisteredWorkspace, sweepDeadWorkspaces, sweepWarning, pruneWorkspaceParents,
-} = require('../lib/temp-workspace.js');
+} = require('../host/temp-workspace.js');
 const { ownerStamp, isOwnerStamp } = require('../lib/process-owner.js');
 const { privateTempRoot, tempEnv, startTarget, deadPid, pause, waitUntil } = require('./helpers/kill-target-client.js');
 const { systemTool, sddlNamesOf } = require('./helpers/windows-system-tools.js');
@@ -1437,11 +1437,11 @@ test('(Windows) a folder that cannot be made private is not used and not left: i
 
 // A run, as another process has it: what a process remembers (its verdicts, the folders it refuses) is its own.
 function anotherRun() {
-  const file = require.resolve('../lib/temp-workspace.js');
+  const file = require.resolve('../host/temp-workspace.js');
   const mine = require.cache[file];
   delete require.cache[file];
   try {
-    return require('../lib/temp-workspace.js');
+    return require('../host/temp-workspace.js');
   } finally {
     require.cache[file] = mine;
   }
@@ -1867,7 +1867,7 @@ test('a workspace that is lent keeps the record it was made with, for as long as
   // off, beside the whole one that a removal moved out of the folder, leaves neither that removal nor the next sweep able to finish it. The one `writeFileSync` in the module writes a file WHOLE — to a name
   // of its own that nothing else reads, then renamed into place — and is called four times: for the record, by the maker and by the strict maker; for the copy of it a strict maker puts beside the folder
   // first; and for the sweep's cursor.
-  const source = fs.readFileSync(path.join(SCRIPTS_DIR, 'lib', 'temp-workspace.js'), 'utf8');
+  const source = fs.readFileSync(path.join(SCRIPTS_DIR, 'host', 'temp-workspace.js'), 'utf8');
   const lines = (pattern) => source.split('\n').filter((line) => pattern.test(line) && !/^\s*\/\//.test(line));
   const writers = lines(/writeFileSync\(/);
   assert.strictEqual(writers.length, 1, writers.join('\n'));
@@ -2630,7 +2630,7 @@ test('strict: the plugin\'s folder removed by another process just before the re
 
 // Make a strict workspace in a child process that is killed — SIGKILL, so nothing of its own runs — just after `step`.
 function killedAt(root, step) {
-  const lib = path.join(__dirname, '..', 'lib', 'temp-workspace.js');
+  const lib = path.join(__dirname, '..', 'host', 'temp-workspace.js');
   const script = `
     const fs = require('node:fs'); const path = require('node:path');
     const { makeTempWorkspace, OWNER_FILE, REMOVING_SUFFIX } = require(${JSON.stringify(lib)});
@@ -2721,7 +2721,7 @@ test('REAL KILL: strict: a run whose owner record could not be installed and who
   for (const variant of ['empty', 'staged']) {
     const { deps } = tempRoot(t);
     const root = deps.os.tmpdir();
-    const lib = path.join(__dirname, '..', 'lib', 'temp-workspace.js');
+    const lib = path.join(__dirname, '..', 'host', 'temp-workspace.js');
     const script = `
       const fs = require('node:fs'); const path = require('node:path');
       const { makeTempWorkspace, OWNER_FILE } = require(${JSON.stringify(lib)});

@@ -34,7 +34,7 @@ const path = require('node:path');
 const privateTemp = fs.mkdtempSync(path.join(os.tmpdir(), 'op-closure-tmp-'));
 for (const name of ['TEMP', 'TMP', 'TMPDIR']) process.env[name] = privateTemp;
 // Made once outside every operation, so the parent and its privacy verdict exist before the first step: no operation is charged with them.
-require('../../lib/temp-workspace.js').makeTempWorkspace('op-closure-warm-');
+require('../../host/temp-workspace.js').makeTempWorkspace('op-closure-warm-');
 // After temp-workspace.js's own end-of-process cleanup, which the call above registered.
 process.once('exit', () => { try { fs.rmSync(privateTemp, { recursive: true, force: true }); } catch { /* the next run makes its own */ } });
 

@@ -54,7 +54,7 @@ test('a case neither sweeps nor names a workspace a killed run left in the temp 
   // and before the command line starts: a real run killed outright after making its workspace, whose owner record names a pid that is gone.
   const plant = () => {
     left = spawnSync(process.execPath, ['-e', [
-      `const ws = require(${JSON.stringify(require.resolve('../lib/temp-workspace.js'))}).makeTempWorkspace('model-app-download-');`,
+      `const ws = require(${JSON.stringify(require.resolve('../host/temp-workspace.js'))}).makeTempWorkspace('model-app-download-');`,
       "require('node:fs').writeSync(1, ws); process.kill(process.pid, 'SIGKILL');",
     ].join('\n')], { env: childEnv, encoding: 'utf8' }).stdout.trim();
     assert.ok(left && fs.existsSync(left), `the killed run left its workspace: ${left}`);

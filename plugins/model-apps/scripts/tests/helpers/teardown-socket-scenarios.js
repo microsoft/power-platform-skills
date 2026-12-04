@@ -23,7 +23,7 @@ const crypto = require('node:crypto');
 const { seedManagedDebt } = require('./managed-debt.js');
 const { openManagedBindings } = require('../../lib/managed-bindings.js');
 const { FIXED } = require('./route-oracle-recorder.js');
-const { workspaceParent } = require('../../lib/temp-workspace.js');
+const { workspaceParent } = require('../../host/temp-workspace.js');
 
 const recorded = require('../fixtures/route-oracle/teardown/scenarios.js').scenarios;
 const ENVIRONMENT = 'https://contoso.crm.dynamics.com';
@@ -223,7 +223,7 @@ const scenarios = {
       const { spawnSync } = require('node:child_process');
       const made = [
         `require('node:os').hostname = () => ${JSON.stringify(os.hostname())};`,
-        `const dir = require(${JSON.stringify(plugin('scripts/lib/temp-workspace.js'))}).makeTempWorkspace('teardown-');`,
+        `const dir = require(${JSON.stringify(plugin('scripts/host/temp-workspace.js'))}).makeTempWorkspace('teardown-');`,
         "require('node:fs').writeFileSync(require('node:path').join(dir, 'page.json'), 'the page source');",
         "process.kill(process.pid, 'SIGKILL');",
       ].join('\n');

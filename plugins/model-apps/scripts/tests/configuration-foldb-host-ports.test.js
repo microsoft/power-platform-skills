@@ -43,7 +43,7 @@ const MODULES = {
   },
   'configuration-create-writer': {
     make: createConfigurationCreateWriter,
-    made: () => ({ plan: require('../lib/configuration-create-plan.js'), bindings: require('../lib/configuration-create-bindings.js'), state: require('../lib/configuration-create-state.js'), withConfigurationWriteView: fn() }),
+    made: () => ({ plan: require('../host/configuration-create-plan.js'), bindings: require('../lib/configuration-create-bindings.js'), state: require('../lib/configuration-create-state.js'), withConfigurationWriteView: fn() }),
     onUse: ['wait'],
     // The create bridge has a module of its own with no requires; the old path re-exports it beside the writer.
     alongside: ['attachConfigurationCreateBridge', 'configurationCreateBridgeOf'],

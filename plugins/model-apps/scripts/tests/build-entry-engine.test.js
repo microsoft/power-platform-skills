@@ -35,7 +35,7 @@ const { openBuildBindingGroups } = realSdkBuild;
 const { describeWithheld } = barrierModule;
 const { appFolder } = require('./helpers/build-command-harness.js');
 const { engineHostOver } = require('./helpers/engine-host-fixture.js');
-const { workspaceParent } = require('../lib/temp-workspace.js');
+const { workspaceParent } = require('../host/temp-workspace.js');
 const realJournal = require('../host/build-journal.js');
 const entry = require('./helpers/engine-entry-route.js');
 const { engineEntryOver, tokenFor, ENVIRONMENT, POWER_APPS, PUBLISH, RESUME_ARGV, mainRun, todayRun, ok, bindingStore, ruleSpec, workflowsOn, PROJECT, plainDashboardSpec, dashboardCreates, dashboardJournal } = entry;
@@ -574,7 +574,7 @@ const CHANGED_ONLY = [...RESUME_ARGV, '--changed-only'];
 const httpClient = require('../lib/sdk-http-client.js');
 const makeClient = httpClient.createAzHttpClient;
 const { TOKEN } = require('./helpers/reach-cli.js');
-const snapshots = require('../lib/apply-snapshot-store.js');
+const snapshots = require('../host/apply-snapshot-store.js');
 
 // One world per route: its own app folder and organisation. `step(argv)` runs one apply there and answers how it ended, what it decided
 // and the deployed baseline it left. The organisation mints each page's id at random, so an id is named by the order it was first seen in

@@ -36,7 +36,7 @@ function hostApplyCaptures() {
   const { probeWorkspaceBindingError } = require('./workspace-binding.js');
   const { engineBuildDeps } = require('./engine-build-deps.js');
   const { applyWorkspaceOf } = require('./app-operation-lease.js');
-  const applySnapshotStore = require('../lib/apply-snapshot-store.js');
+  const applySnapshotStore = require('./apply-snapshot-store.js');
   // The gates and the build's spec check are the engine's rules (engine/build/apply-rules.js) over the same functions the entry's are.
   const { gatePredicates, validateForBuild } = createApplyRules({
     protectedConfigurationInPlay: (...args) => protectedConfigurationInPlay(...args),

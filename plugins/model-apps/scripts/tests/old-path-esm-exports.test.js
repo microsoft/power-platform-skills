@@ -76,7 +76,7 @@ const RELEASED = {
     'blockedPublication', 'checkCompletionBytes', 'checkDeclaration', 'classifyPersisted', 'dashboardCreateAcknowledged', 'dashboardCreateResumable', 'discoverManagedStore',
     'isStoreEnvironment', 'managedManifestView', 'openManagedBindings', 'openManagedContext', 'parseEnvelope', 'publicationRemedy', 'publicationRiskApproval', 'readManagedManifest',
     'readOnlyCapture', 'resumableCreate', 'rootCreateAcknowledged', 'storeFileName'],
-  'scripts/lib/record-lease.js': ['LEASE_ATTEMPTS', 'LEASE_WAIT_MS', 'withRecordLease'],
+  'scripts/host/record-lease.js': ['LEASE_ATTEMPTS', 'LEASE_WAIT_MS', 'withRecordLease'],
   'scripts/lib/publication-barrier.js': ['createPublicationBarrier', 'createWithholdAllBarrier', 'describeWithheld', 'describeWithheldApp'],
   'scripts/lib/publication-permits.js': ['permitFacets', 'permitFor', 'permitRecord'],
   'scripts/lib/persona-restore.js': ['JOB_NAME', 'createPersonaProver'],
@@ -102,7 +102,7 @@ const RELEASED = {
     'planConnectionReferences', 'planCustomApis', 'planDuplicateRules', 'planEnvironmentVariables', 'planSolutionVersion', 'portKeyOf', 'portableIntent',
     'readConfigurationForDownload', 'readDeploymentBindings', 'referenceBinding', 'ruleStatus', 'runConfigurationStep', 'usesConfiguration',
     'validateConfiguration', 'valueRefusedHint', 'verifyConfiguration', 'verifySolutionVersion'],
-  'scripts/lib/configuration-create-plan.js': [
+  'scripts/host/configuration-create-plan.js': [
     'CODES', 'CONFIGURATION_CREATE_KIND_TABLE', 'CONFIGURATION_CREATE_RECEIPT_KIND_TABLE', 'captureConfigurationBaseline', 'classifyConfigurationMutation',
     'compileConfigurationCreateUnit', 'compiledPublicationRequest', 'compiledRowRequest', 'compiledUnitOf', 'deriveConfigurationCreateIds',
     'publicIntentSha256', 'publicPlanSha256', 'publicProjectionFromObserved', 'publicProjectionFromPost', 'validatePublicRow', 'validateRecordedCreateUnit'],
@@ -116,7 +116,7 @@ const RELEASED = {
     'sealOperationSeam', 'setThroughPort'],
   'scripts/lib/configuration-body-creates.js': [
     'bindBodyCreates', 'bodyCreatesOf', 'familyAnswer'],
-  'scripts/lib/configuration-create-bridge.js': [
+  'scripts/host/configuration-create-bridge.js': [
     'attachConfigurationCreateBridge', 'configurationCreateBridgeOf'],
   'scripts/host/managed-standalone-fence.js': ['APP_WRITE_WITHHELD', 'assertStandaloneAppWrite', 'createUnreadableStoreBarrier', 'openStandaloneAppWriteFence',
     'openStandaloneManagedFence', 'rereadManagedFence'],
@@ -177,7 +177,7 @@ const ORDER = {
     'configurationPlanItems', 'configurationIntentOf', 'canonicalConfigurationJson', 'configurationManagedRecords', 'readConfigurationForDownload', 'MEMBERSHIP_TABLES',
     'CHILD_MEMBERSHIP_TABLES', 'CLASSIC_MEMBERSHIP_TYPES', 'buildArtifact', 'describes', 'normalCondition', 'portableIntent', 'portKeyOf', 'ruleStatus',
   ],
-  'scripts/lib/configuration-create-plan.js': [
+  'scripts/host/configuration-create-plan.js': [
     'CODES', 'CONFIGURATION_CREATE_KIND_TABLE', 'CONFIGURATION_CREATE_RECEIPT_KIND_TABLE', 'validatePublicRow', 'publicIntentSha256', 'publicPlanSha256',
     'classifyConfigurationMutation', 'deriveConfigurationCreateIds', 'captureConfigurationBaseline', 'compileConfigurationCreateUnit', 'compiledRowRequest',
     'compiledPublicationRequest', 'compiledUnitOf', 'publicProjectionFromPost', 'publicProjectionFromObserved', 'validateRecordedCreateUnit',
@@ -195,7 +195,7 @@ const ORDER = {
   'scripts/lib/configuration-body-creates.js': [
     'familyAnswer', 'bindBodyCreates', 'bodyCreatesOf',
   ],
-  'scripts/lib/configuration-create-bridge.js': [
+  'scripts/host/configuration-create-bridge.js': [
     'attachConfigurationCreateBridge', 'configurationCreateBridgeOf',
   ],
   'scripts/host/managed-standalone-fence.js': ['openStandaloneManagedFence', 'assertStandaloneAppWrite', 'openStandaloneAppWriteFence', 'rereadManagedFence',
@@ -303,7 +303,7 @@ const SHAPES = {
     publicationRiskApproval: '2/call/publicationRiskApproval', readManagedManifest: '1/new/readManagedManifest', readOnlyCapture: '2/new/readOnlyCapture',
     resumableCreate: '3/new/resumableCreate', rootCreateAcknowledged: '1/new/rootCreateAcknowledged', storeFileName: '3/new/storeFileName',
   },
-  'scripts/lib/record-lease.js': { LEASE_ATTEMPTS: 'number', LEASE_WAIT_MS: 'number', withRecordLease: '3/new/withRecordLease' },
+  'scripts/host/record-lease.js': { LEASE_ATTEMPTS: 'number', LEASE_WAIT_MS: 'number', withRecordLease: '3/new/withRecordLease' },
   'scripts/lib/publication-barrier.js': {
     createPublicationBarrier: '0/call/createPublicationBarrier', createWithholdAllBarrier: '1/call/createWithholdAllBarrier',
     describeWithheld: '1/new/describeWithheld', describeWithheldApp: '1/new/describeWithheldApp',
@@ -337,7 +337,7 @@ const SHAPES = {
     usesConfiguration: '1/new/usesConfiguration', validateConfiguration: '1/new/validateConfiguration', valueRefusedHint: '1/new/valueRefusedHint',
     verifyConfiguration: '2/call/verifyConfiguration', verifySolutionVersion: '2/call/verifySolutionVersion',
   },
-  'scripts/lib/configuration-create-plan.js': {
+  'scripts/host/configuration-create-plan.js': {
     CODES: 'object', CONFIGURATION_CREATE_KIND_TABLE: 'object', CONFIGURATION_CREATE_RECEIPT_KIND_TABLE: 'object',
     captureConfigurationBaseline: '1/call/captureConfigurationBaseline', classifyConfigurationMutation: '1/new/classifyConfigurationMutation',
     compileConfigurationCreateUnit: '1/new/compileConfigurationCreateUnit', compiledPublicationRequest: '1/new/compiledPublicationRequest',
@@ -365,7 +365,7 @@ const SHAPES = {
   'scripts/lib/configuration-body-creates.js': {
     bindBodyCreates: '2/new/bindBodyCreates', bodyCreatesOf: '1/call/bodyCreatesOf', familyAnswer: '1/new/familyAnswer',
   },
-  'scripts/lib/configuration-create-bridge.js': {
+  'scripts/host/configuration-create-bridge.js': {
     attachConfigurationCreateBridge: '1/new/attachConfigurationCreateBridge', configurationCreateBridgeOf: '1/new/configurationCreateBridgeOf',
   },
 };
@@ -381,7 +381,7 @@ const ASYNC = {
   'scripts/lib/configuration-transport.js': [],
   'scripts/lib/app-theme-reads.js': ['assertThemeIdentityConstraint', 'readThemeSettingIdentity'],
   'scripts/lib/managed-bindings.js': [],
-  'scripts/lib/record-lease.js': [],
+  'scripts/host/record-lease.js': [],
   'scripts/lib/publication-barrier.js': [],
   'scripts/lib/publication-permits.js': [],
   'scripts/host/verify-spec.js': ['verifySpec'],
@@ -390,14 +390,14 @@ const ASYNC = {
     'configurationBlocking', 'observeConfiguration', 'planConfiguration', 'planConnectionReferences', 'planCustomApis', 'planDuplicateRules', 'planEnvironmentVariables',
     'planSolutionVersion', 'readConfigurationForDownload', 'runConfigurationStep', 'verifyConfiguration', 'verifySolutionVersion'
   ],
-  'scripts/lib/configuration-create-plan.js': ['captureConfigurationBaseline'],
+  'scripts/host/configuration-create-plan.js': ['captureConfigurationBaseline'],
   'scripts/lib/configuration-create-bindings.js': [
     'editShapeOf', 'observe', 'postPlannedVariableValue', 'readAllPages', 'readComponentTypes', 'readConfigurationConflicts', 'readConfigurationRow',
     'readDefaultConfigurationRow', 'readMembers'
   ],
   'scripts/host/configuration-protected-sets.js': [],
   'scripts/lib/configuration-body-creates.js': [],
-  'scripts/lib/configuration-create-bridge.js': [],
+  'scripts/host/configuration-create-bridge.js': [],
 };
 for (const [file, names] of Object.entries(ASYNC)) {
   test(`the async functions of ${file} are still native async functions`, () => {

@@ -401,10 +401,10 @@ function loadTeardownCli({
     // The throwaway workspace is made by the plugin's one maker of them (lib/temp-workspace.js), which works on the real file system: the harness stands
     // in for it with the very call the script made before it existed, so what this test pins — where the workspace is, and that it is removed — is as it was.
     // Its removal (sdkWorkspace) is the real one, removing through the fake fs.
-    if (id === './lib/temp-workspace.js') {
+    if (id === './host/temp-workspace.js') {
       return {
         makeTempWorkspace: (prefix) => fakeFs.mkdtempSync(path.join('D:\\Projects\\power-platform-skills-sdk\\.test-workspace', prefix)),
-        sdkWorkspace: (dirs) => require('../lib/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
+        sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
       };
     }
     if (id === 'node:os') return { tmpdir: () => 'D:\\Projects\\power-platform-skills-sdk\\.test-workspace' };
@@ -537,7 +537,7 @@ function loadTeardownCli({
         },
       };
     }
-    if (id === './lib/apply-snapshot-store.js') {
+    if (id === './host/apply-snapshot-store.js') {
       return {
         tombstoneSnapshot: (workspaceDir) => { events.push({ type: 'tombstoneSnapshot', workspaceDir }); return { ok: true, generation: 'g-tomb', teardownId: 'td-1' }; },
         deleteSnapshot: (workspaceDir) => events.push({ type: 'deleteSnapshot', workspaceDir }),
@@ -990,7 +990,7 @@ test('teardown CLI entrypoint reports SDK startup failures after removing the th
 // ---- #changed-only snapshot lifecycle: tombstone-before-delete + delete-after-clean-teardown ----------
 const os = require('node:os');
 const snap = require('../lib/apply-snapshot.js');
-const snapStore = require('../lib/apply-snapshot-store.js');
+const snapStore = require('../host/apply-snapshot-store.js');
 
 function eligibleSnap(ws, appId) {
   const env = snap.makeEnvelope({ orgId: 'o', envUrl: 'https://e', appUniqueName: 'a', appId }, { generation: 'g' });

@@ -28,7 +28,7 @@ const LEASE_WAIT_MS = 100;
 // the host's `locks.pauseSync`.
 
 // The lease's logic over the host's lock files (`locks`: take, release, a synchronous pause) and its paths (`files`, for the message);
-// scripts/lib/record-lease.js binds it to Node.
+// scripts/host/record-lease.js binds it to Node.
 function createRecordLease(ports) {
   const { files, locks } = ports;
   /**

@@ -14,7 +14,7 @@ const { migrateAppSpec } = require('../host/app-spec.js');
 const { appUniqueName } = require('../host/sdk-build.js');
 const { annotateContentHashes } = require('../host/content-hash.js');
 const flow = require('../host/changed-only-flow.js');
-const store = require('../lib/apply-snapshot-store.js');
+const store = require('../host/apply-snapshot-store.js');
 
 const viewSpec = (key) => ({
   schemaVersion: 2,

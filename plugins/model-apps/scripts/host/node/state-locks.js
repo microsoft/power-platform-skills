@@ -15,7 +15,7 @@
 // is released, so a release never looks a helper up later than its take did.
 
 function loadLeaseHelpers() {
-  const { acquireLease, releaseLease } = require('../../lib/apply-snapshot-store.js');
+  const { acquireLease, releaseLease } = require('../apply-snapshot-store.js');
   const { ownerStamp, ownerState } = require('../../lib/process-owner.js');
   return { acquireLease, releaseLease, ownerStamp, ownerState };
 }

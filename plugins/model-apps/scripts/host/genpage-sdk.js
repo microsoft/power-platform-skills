@@ -19,7 +19,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const { makeAppComponentScope } = require('./app-component-scope.js');
-const { makeTempWorkspace } = require('../lib/temp-workspace.js');
+const { makeTempWorkspace } = require('./temp-workspace.js');
 const { withCause } = require('./retry-policy.js');
 const { mergeBindings } = require('./page-bindings.js');
 // A caller-held page turn id: the complete request it is bound to (host/page-turn-intent.js) and the caller's store of those bindings (host/page-turn-store.js).
