@@ -132,7 +132,7 @@ async function downloadSdk(org) {
   return sdk;
 }
 // `connections` is the environment's connection inventory reader (main's `connections` seam); none by default.
-const restoreDirect = async (org, store, spec, connections) => require('../lib/declared-configuration-io.js').restoreManagedConfiguration({
+const restoreDirect = async (org, store, spec, connections) => require('../host/declared-configuration-io.js').restoreManagedConfiguration({
   sdk: await downloadSdk(org), spec, file: store, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION, validate: () => ({ ok: true }),
   ...(connections ? { connections } : {}),
 });

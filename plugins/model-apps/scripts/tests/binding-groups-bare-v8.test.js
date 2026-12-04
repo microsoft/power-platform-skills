@@ -14,7 +14,7 @@ const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { storeFileName } = require('../lib/managed-bindings.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
-const node = require('../lib/build-writer/binding-groups.js');
+const node = require('../host/build-writer/binding-groups.js');
 const { MANAGED_BINDINGS_STORE_METHODS } = require('../../engine/ports/managed-bindings-store.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

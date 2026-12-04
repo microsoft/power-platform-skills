@@ -6,9 +6,9 @@
 // the opener's contract on the workspace and lease port included. What the openers do, and why, is said there.
 // Made here, before the url port and the openers are required, where the store module loaded before the cut: its helpers load in
 // the same order as they did.
-const { managedBindingsPort } = require('../../host/node/ports/managedBindings.js');
+const { managedBindingsPort } = require('../node/ports/managedBindings.js');
 const managedBindingsStore = managedBindingsPort();
-const { nodePorts } = require('../../host/node/ports.js');
+const { nodePorts } = require('../node/ports.js');
 const { createBindingGroupOpeners } = require('../../../engine/build/writer/binding-groups.js');
 
 const { openBuildBindingGroups, protectedConfigurationInPlay } = createBindingGroupOpeners({

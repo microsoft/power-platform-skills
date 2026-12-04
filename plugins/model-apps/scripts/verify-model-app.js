@@ -53,9 +53,9 @@ const { readTranslationLabels, isTranslationExport } = require('./host/translati
 require('./lib/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { verifySpec } = lazyFunctions(() => require('./lib/verify-spec.js'));
 const { readBaseline } = lazyFunctions(() => require('./host/deployed-baseline.js'));
 const { readVerifyManifest, readLiveForm } = lazyFunctions(() => require('./lib/declared-form-io.js'));
-const { readLiveDashboard } = lazyFunctions(() => require('./lib/declared-dashboard-io.js'));
-const { readLiveRule } = lazyFunctions(() => require('./lib/declared-rule-io.js'));
-const { readLiveBpf } = lazyFunctions(() => require('./lib/declared-bpf-io.js'));
+const { readLiveDashboard } = lazyFunctions(() => require('./host/declared-dashboard-io.js'));
+const { readLiveRule } = lazyFunctions(() => require('./host/declared-rule-io.js'));
+const { readLiveBpf } = lazyFunctions(() => require('./host/declared-bpf-io.js'));
 const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { enginePluginVersion, ownVersionWords } = lazyFunctions(() => require('./host/app-spec.js'));
 const { createNodeVerifyEngine, ownVerifyCheck, rethrow } = require('./host/engine-node-core.js'); const { heldRequest } = require('./host/engine-node-core.js'); /* this command's check, handed to the host once as this entry is first evaluated; the host calls that binding, never the export (ownVerifyCheck) */ const ownCheck = ownVerifyCheck(module, verifyDeployment);

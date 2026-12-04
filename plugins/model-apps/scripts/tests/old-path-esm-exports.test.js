@@ -15,9 +15,9 @@ const RELEASED = {
   'scripts/host/translation-labels.js': ['CAPTION_COLUMN', 'LABELS_SHEET', 'WORKBOOK_ENTRY', 'isTranslationExport', 'parseTranslationWorkbook', 'readTranslationLabels', 'settleCaption'],
   'scripts/lib/push-preview.js': ['DISCLAIMER', 'PREVIEW_TYPES', 'preparePushPreview', 'previewItemsFromPlan', 'previewPreparedArtifacts', 'runPushPreview', 'summarizePreview', 'validatePreviewItems'],
   'scripts/lib/ordinary-view-continuation.js': ['PREFIX', 'amendRecord', 'assertClear', 'forBuild', 'holdsDraftFile', 'readRecord'],
-  'scripts/lib/build-writer/binding-groups.js': ['openBuildBindingGroups', 'protectedConfigurationInPlay'],
-  'scripts/lib/build-writer/run.js': ['runSdkBuildPhases'],
-  'scripts/lib/build-writer/steps.js': ['BUILD_STEPS', 'driveBuildSteps'],
+  'scripts/host/build-writer/binding-groups.js': ['openBuildBindingGroups', 'protectedConfigurationInPlay'],
+  'scripts/host/build-writer/run.js': ['runSdkBuildPhases'],
+  'scripts/host/build-writer/steps.js': ['BUILD_STEPS', 'driveBuildSteps'],
   'scripts/lib/build-writer/run-feature-state.js': ['setupFeatureState'],
   'scripts/lib/managed-feature-contract.js': ['CREATION_RECORD_UNSETTLED', 'LAYER_READER_MISSING', 'PUBLICATION_REFUSED', 'PUBLICATION_SETTLE_DELAYS_MS', 'PUBLICATION_UNCONFIRMED', 'PUBLICATION_UNVERIFIED',
     'WORKFLOW_EDIT_REFUSED', 'WORKFLOW_EFFECT_FULFILLED', 'attemptProvenUnsent', 'confirmUncertainPublication', 'createAnswered', 'createAttemptSendObserver', 'dataverseErrorCode',
@@ -82,11 +82,11 @@ const RELEASED = {
   'scripts/lib/persona-restore.js': ['JOB_NAME', 'createPersonaProver'],
   'scripts/lib/managed-fragments.js': ['FRAGMENTS_FORMAT', 'FRAGMENTS_KIND', 'fragmentsText', 'settleFragments', 'stubPersona', 'stubWebResource'],
   'scripts/lib/declared-form-io.js': ['committedUnits', 'readLiveForm', 'readManagedFormFile', 'readVerifyManifest', 'restoreManagedForms'],
-  'scripts/lib/declared-view-io.js': ['restoreManagedViews', 'viewDeclarationFromLive'],
-  'scripts/lib/declared-chart-io.js': ['chartDeclarationFromLive', 'restoreManagedCharts'],
-  'scripts/lib/declared-dashboard-io.js': ['dashboardProofIssues', 'readLiveDashboard', 'restoreManagedDashboards', 'verifyDeclaredDashboard'],
-  'scripts/lib/declared-rule-io.js': ['declaredRulesByKey', 'readLiveRule', 'restoreManagedRules', 'ruleProofIssues', 'verifyDeclaredRule'],
-  'scripts/lib/declared-bpf-io.js': ['bpfProofIssues', 'declaredBpfsByKey', 'readLiveBpf', 'restoreManagedBpfs', 'verifyDeclaredBpf'],
+  'scripts/host/declared-view-io.js': ['restoreManagedViews', 'viewDeclarationFromLive'],
+  'scripts/host/declared-chart-io.js': ['chartDeclarationFromLive', 'restoreManagedCharts'],
+  'scripts/host/declared-dashboard-io.js': ['dashboardProofIssues', 'readLiveDashboard', 'restoreManagedDashboards', 'verifyDeclaredDashboard'],
+  'scripts/host/declared-rule-io.js': ['declaredRulesByKey', 'readLiveRule', 'restoreManagedRules', 'ruleProofIssues', 'verifyDeclaredRule'],
+  'scripts/host/declared-bpf-io.js': ['bpfProofIssues', 'declaredBpfsByKey', 'readLiveBpf', 'restoreManagedBpfs', 'verifyDeclaredBpf'],
   'scripts/lib/verify-spec.js': ['appShellReferencesPage', 'hasElement', 'layoutColumnNames', 'liveNavEntries', 'notesHostInspector', 'parseFetchXml', 'subareaDashboardHasLauncher', 'subareaHasDashboard', 'subareaHasGenPage', 'verifySpec'],
   // Released, Node saw only the first 25 of these here (the export list turns to an inline function after them); the binding now writes all
   // of them out, so an importer finds those and the rest. Released, Node saw only familyAnswer of the body creates and nothing of the
@@ -137,7 +137,7 @@ const RELEASED = {
     'API_EDIT_MESSAGE', 'EDIT_CODE', 'OPT_IN_CODE', 'RULE_EDIT_MESSAGE', 'configurationIdentityOf', 'createProtectedConfiguration', 'editVerdict',
     'optInObligations', 'pendingSweep', 'preflightProtectedConfiguration', 'protectedConfigurationPort', 'protectedVerifyPort', 'restoreProofOf', 'slotOf',
   ],
-  'scripts/lib/declared-configuration-io.js': [
+  'scripts/host/declared-configuration-io.js': [
     'CONFIGURATION_RESTORE_MIN_VERSION', 'restoreManagedConfiguration',
   ],
   'scripts/host/build-lease-ports.js': [
@@ -217,7 +217,7 @@ const ORDER = {
     'EDIT_CODE', 'OPT_IN_CODE', 'RULE_EDIT_MESSAGE', 'API_EDIT_MESSAGE', 'configurationIdentityOf', 'editVerdict', 'optInObligations', 'pendingSweep',
     'preflightProtectedConfiguration', 'protectedConfigurationPort', 'protectedVerifyPort', 'restoreProofOf', 'slotOf', 'createProtectedConfiguration',
   ],
-  'scripts/lib/declared-configuration-io.js': [
+  'scripts/host/declared-configuration-io.js': [
     'restoreManagedConfiguration', 'CONFIGURATION_RESTORE_MIN_VERSION',
   ],
   'scripts/host/build-lease-ports.js': [
@@ -269,8 +269,8 @@ const SHAPES = {
   'scripts/lib/withhold-all-batch.js': {
     MAX_BATCH_PARTS: 'number', MAX_BATCH_TEXT: 'number', MAX_XML_ELEMENTS: 'number', screenWithheldAll: '4/new/screenWithheldAll',
   },
-  'scripts/lib/build-writer/run.js': { runSdkBuildPhases: '8/call/runSdkBuildPhases' },
-  'scripts/lib/build-writer/steps.js': { BUILD_STEPS: 'object', driveBuildSteps: '3/call/driveBuildSteps' },
+  'scripts/host/build-writer/run.js': { runSdkBuildPhases: '8/call/runSdkBuildPhases' },
+  'scripts/host/build-writer/steps.js': { BUILD_STEPS: 'object', driveBuildSteps: '3/call/driveBuildSteps' },
   'scripts/lib/build-writer/run-feature-state.js': { setupFeatureState: '1/new/setupFeatureState' },
   'scripts/lib/genpage-sdk.js': {
     GUID_RE: 'object', PRE_WRITE_REFUSALS: 'object', configJson: '1/new/configJson', contentFingerprint: '1/new/contentFingerprint', dataSourcesOf: '1/new/dataSourcesOf',
@@ -373,8 +373,8 @@ const SHAPES = {
 // The functions of an old path that were native async functions before the move: a caller that tells one by its constructor (or that
 // relies on a synchronous throw becoming a rejection) finds what it found.
 const ASYNC = {
-  'scripts/lib/build-writer/run.js': ['runSdkBuildPhases'],
-  'scripts/lib/build-writer/steps.js': ['driveBuildSteps'],
+  'scripts/host/build-writer/run.js': ['runSdkBuildPhases'],
+  'scripts/host/build-writer/steps.js': ['driveBuildSteps'],
   'scripts/lib/build-writer/run-feature-state.js': [],
   'scripts/lib/genpage-sdk.js': ['readTurnRecord'],
   'scripts/lib/app-component-scope.js': [],

@@ -149,7 +149,7 @@ test('a store rewritten while the managed download reads it stops the download b
 
 // --- managed views -----------------------------------------------------------------------------------------------------------------
 
-const { viewDeclarationFromLive } = require('../lib/declared-view-io.js');
+const { viewDeclarationFromLive } = require('../host/declared-view-io.js');
 const VIEW_KEY = 'contoso_item/Declared Items';
 // A declared view using every part a declaration can say: widths, a joined-table column, sort on the join and the base table, the
 // default active filter, an `in` list written partly as a label, a condition with no value, one on the join, and the join's own filter.
@@ -333,7 +333,7 @@ test('viewDeclarationFromLive refuses a view whose query a declaration cannot sa
 });
 // --- managed charts ----------------------------------------------------------------------------------------------------------------
 
-const { chartDeclarationFromLive } = require('../lib/declared-chart-io.js');
+const { chartDeclarationFromLive } = require('../host/declared-chart-io.js');
 const { readSavedQueryLayerRows } = require('../../engine/managed/savedquery-published.js');
 const CHART_KEY = 'contoso_item/By Kind';
 const chartWrites = (calls) => nonGet(calls).filter((c) => /savedqueryvisualization/i.test(c.path));

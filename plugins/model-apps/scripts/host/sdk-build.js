@@ -41,7 +41,7 @@ const { existingAppSitemapIsWritten, pagesFirstRule } = require('../../engine/bu
 const { appDef, applyAppAiDescription, applyAppHeader, applyAppHeaderText, haltOnUnpublishedAppHeader, pushAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('../../engine/build/writer/app-header.js');
 const { assertAuthorizedSitemapRewrite } = require('../../engine/build/writer/sitemap-fence.js');
 const { collectOwedPublishes, createTablePublication, publishTargets, reconciledPublishHalt, settleOwedPublishes } = require('../../engine/build/writer/publication.js');
-const { openBuildBindingGroups, protectedConfigurationInPlay } = require('../lib/build-writer/binding-groups.js');
+const { openBuildBindingGroups, protectedConfigurationInPlay } = require('./build-writer/binding-groups.js');
 const { resolveRoleGrantTarget, roleGrantLabel } = require('../../engine/build/writer/security.js');
 const { annotateLivePlan, planFor, previewItemsForPlan, previewTargetOf } = require('../../engine/build/writer/plan.js');
 const { businessRuleDef } = require('../../engine/build/writer/business-rules.js');
@@ -69,7 +69,7 @@ const { createCallInputs } = require('../../engine/build/writer/call-inputs.js')
 const { reconcileDeclaredForm } = require('../lib/form-layout-reconcile.js');
 require('../lib/genpage-sdk.js');
 // Taken where the writer's retained paths take them too (build-writer/taken-at-load.js): the first to load decides for the process.
-const { takeAtLoad } = require('../lib/build-writer/taken-at-load.js');
+const { takeAtLoad } = require('./build-writer/taken-at-load.js');
 const assertConfigurationCreatesClear = takeAtLoad('assertConfigurationCreatesClear', require('../lib/configuration-create-guard.js').assertConfigurationCreatesClear);
 require('../lib/publication-barrier.js');
 require('./command-state-run.js');

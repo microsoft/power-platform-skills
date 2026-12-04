@@ -3,6 +3,46 @@
     [
       "scripts/lib/sdk-build.js",
       "scripts/host/sdk-build.js"
+    ],
+    [
+      "scripts/lib/build-writer/run.js",
+      "scripts/host/build-writer/run.js"
+    ],
+    [
+      "scripts/lib/build-writer/steps.js",
+      "scripts/host/build-writer/steps.js"
+    ],
+    [
+      "scripts/lib/build-writer/taken-at-load.js",
+      "scripts/host/build-writer/taken-at-load.js"
+    ],
+    [
+      "scripts/lib/build-writer/binding-groups.js",
+      "scripts/host/build-writer/binding-groups.js"
+    ],
+    [
+      "scripts/lib/declared-bpf-io.js",
+      "scripts/host/declared-bpf-io.js"
+    ],
+    [
+      "scripts/lib/declared-chart-io.js",
+      "scripts/host/declared-chart-io.js"
+    ],
+    [
+      "scripts/lib/declared-configuration-io.js",
+      "scripts/host/declared-configuration-io.js"
+    ],
+    [
+      "scripts/lib/declared-dashboard-io.js",
+      "scripts/host/declared-dashboard-io.js"
+    ],
+    [
+      "scripts/lib/declared-rule-io.js",
+      "scripts/host/declared-rule-io.js"
+    ],
+    [
+      "scripts/lib/declared-view-io.js",
+      "scripts/host/declared-view-io.js"
     ]
   ]
 }

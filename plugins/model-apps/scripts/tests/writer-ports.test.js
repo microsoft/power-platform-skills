@@ -173,7 +173,7 @@ test('in a bare V8 context too, the writer\'s ports and latches are taken once',
   assertTakenOnce(exports.writer.takeWriterPorts, exports.writer.takeWriterInvocation, createMemoryWriterPorts().ports, exports.store.takeStoreMembers);
 });
 
-// The binding-group openers (scripts/lib/build-writer/binding-groups.js) ask the lease port for the workspace when the caller names
+// The binding-group openers (scripts/host/build-writer/binding-groups.js) ask the lease port for the workspace when the caller names
 // none. A workspace the port cannot resolve (an app folder that is not a path) is read as before: the opener stops on an unreadable
 // store, and the protected-configuration question answers yes (fail closed). Only a caller that names no workspace and hands no lease
 // port is refused, as a missing port, before anything is read.

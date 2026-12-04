@@ -1853,7 +1853,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   fixed reason), never a service's own text. The source store is read, never written; its bytes are fingerprinted
   before the first family reads it and again before `stagedPages.check`, and a store rewritten in between (a build
   ran) stops the download with `managed-manifest-changed` before anything is written.
-  **The managed download restores the declared views a stable build created** (`lib/declared-view-io.js`,
+  **The managed download restores the declared views a stable build created** (`host/declared-view-io.js`,
   `restoreManagedViews`). A view group exists only under `createIdentity: "stable-v1"`, so a restored view is
   itself proof of that regime, and the download writes `createIdentity: "stable-v1"` and the floor with it. A
   view comes back only when every check holds, in order: the group is settled and valid, its build created
@@ -1878,7 +1878,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   download never adds or repairs one. The same holds for a chart.
   Anything else is an omission with a fixed code
   (`managedViews.omitted`), a WARNING, and the view stays in the not-round-tripped report.
-  **It restores the declared charts a stable build created the same way** (`lib/declared-chart-io.js`,
+  **It restores the declared charts a stable build created the same way** (`host/declared-chart-io.js`,
   `restoreManagedCharts`), with two differences. A chart declaration has no id and no key field, so the
   restored chart carries neither: the rebuild finds the row through the store's key (`<table>/<name>`),
   which makes the restore an edit snapshot for that build folder (the store selects the exact row; a
@@ -1891,7 +1891,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   `reconcile: "declared"`, `chartType`, `groupBy`, the `measure` stated explicitly, and its description
   and title when they hold text. Styling (palette, colours, axes, legend) is not the spec's: a rebuild
   that writes nothing to the chart keeps it byte for byte. Omissions are `managedCharts.omitted`, each with a WARNING.
-  **It restores protected configuration** (`configurationIdentity: "stable-v1"`; `lib/declared-configuration-io.js`,
+  **It restores protected configuration** (`configurationIdentity: "stable-v1"`; `host/declared-configuration-io.js`,
   `restoreManagedConfiguration`). A configuration group keeps no declaration, so each one is rebuilt from the bound
   rows as they are now, read IN MEMORY at their exact ids (`readConfigurationRow`), never through the SDK's cached
   `fetchArtifact` (whose copy holds current values, defaults and connection ids, kept in the SDK's memory). It is accepted
@@ -3450,7 +3450,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   without the observer or gated transport. The pending declaration is kept as before. Tests: "dashboard create
   receipt" and "created dashboard root" in `tests/managed-bindings.test.js`; the receipt and recovery tests in
   `tests/dashboard-settlement-real-bundle.test.js`.
-  **Verify and download** (`lib/declared-dashboard-io.js`): verify reads each bound declared dashboard fresh
+  **Verify and download** (`host/declared-dashboard-io.js`): verify reads each bound declared dashboard fresh
   by its recorded id through the isolated reader (`readerFor(...).declaredDashboard`, which answers the
   artifact and the reading SDK's language) and runs `verifyDeclaredDashboard` (`managed-dashboard` check):
   the helper's one read-only `projectDashboard` over `committedProjectionInput(group)`, certified only when
@@ -3527,7 +3527,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   invocation (`holdUnconfirmed`), the run ends incomplete (`managed-not-settled`, "its retirement could not be
   confirmed"), and the next invocation rereads the durable result. Validation refuses a declared and an undeclared rule with one `<table>/<name>`, and two declared
   rules with one key. Nothing is published: a rule's activation is its state write.
-  **Verify and download** (`lib/declared-rule-io.js`): verify reads each bound declared rule fresh by its
+  **Verify and download** (`host/declared-rule-io.js`): verify reads each bound declared rule fresh by its
   recorded id through the isolated reader (`readerFor(...).declaredRule`) and runs `verifyDeclaredRule`
   (`managed-rule` check): the helper's one read-only `projectRule`, certified only when the hash of that
   projection and the rule's status equals the proof's `savedSha256` (the projection holds every node in
@@ -3601,7 +3601,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   the flow out, its reason naming each persona and why; the flow goes to the fragments file
   (`noteBpfFragment`) when it validates with a stub persona per missing name. A written persona is in
   `managedBpfs.personas: [{ name, flows }]` and a NOTE says a build owns its role from then on.
-  **Verify and download** (`lib/declared-bpf-io.js`): verify reads each bound declared flow fresh by its
+  **Verify and download** (`host/declared-bpf-io.js`): verify reads each bound declared flow fresh by its
   recorded id through the isolated reader (`readerFor(...).declaredBpf`) and runs `verifyDeclaredBpf`
   (`managed-bpf` check): the helper's one read-only `projectBpf`, certified only when it is a shape the
   helper manages, answers the bound id and table, and the hash of that projection and the flow's status

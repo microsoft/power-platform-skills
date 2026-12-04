@@ -103,11 +103,11 @@ const realReader = formIo.readManagedFormFile;
 formIo.readManagedFormFile = function fakeReader(...args) {
   return store.reader.apply(this, args);
 };
-const viewIo = require('../lib/declared-view-io.js');
-const chartIo = require('../lib/declared-chart-io.js');
-const dashboardIo = require('../lib/declared-dashboard-io.js');
-const ruleIo = require('../lib/declared-rule-io.js');
-const bpfIo = require('../lib/declared-bpf-io.js');
+const viewIo = require('../host/declared-view-io.js');
+const chartIo = require('../host/declared-chart-io.js');
+const dashboardIo = require('../host/declared-dashboard-io.js');
+const ruleIo = require('../host/declared-rule-io.js');
+const bpfIo = require('../host/declared-bpf-io.js');
 const fragments = require('../lib/managed-fragments.js');
 const personaRestore = require('../lib/persona-restore.js');
 formIo.readManagedFormFile = realReader;
