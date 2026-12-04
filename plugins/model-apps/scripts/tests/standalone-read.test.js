@@ -11,6 +11,9 @@ const { scanSource } = require('./helpers/architecture.js');
 
 const SCRIPTS = path.join(__dirname, '..');
 const ENTRIES = ['verify-model-app.js', 'create-connection-reference.js'];
+// verify-model-app.js requires the read session and hands it, with the factory and transport it required, to the Node verify
+// environment (host/verify-node.js), which is where the one client is made.
+const MADE_IN = { 'verify-model-app.js': path.join('host', 'verify-node.js') };
 
 test('the standalone read session requires nothing and builds with the factory, transport and token source it is handed', () => {
   const src = fs.readFileSync(path.join(SCRIPTS, 'host', 'standalone-read.js'), 'utf8');
@@ -34,9 +37,12 @@ test('the standalone read session requires nothing and builds with the factory, 
 test('each standalone entry makes its client through the read session from its own factories, and names no old route', () => {
   for (const entry of ENTRIES) {
     const text = fs.readFileSync(path.join(SCRIPTS, entry), 'utf8');
-    assert.match(text, /standaloneClient\(\{ createAzHttpClient, nodeTransport \}, env, /, entry);
+    const maker = MADE_IN[entry] ? fs.readFileSync(path.join(SCRIPTS, MADE_IN[entry]), 'utf8') : text;
+    assert.match(maker, /standaloneClient\(\{ createAzHttpClient, nodeTransport \}, env, /, entry);
     assert.ok(scanSource(text).requires.some((r) => r.spec === './host/standalone-read.js'), `${entry} requires the read session`);
-    assert.doesNotMatch(text, /ambient-ports|ambientPorts/, `${entry} names no old route`);
-    assert.doesNotMatch(text, /createAzHttpClient\(env, \{ \.\.\.nodeTransport/, `${entry} makes no client of its own beside the session`);
+    for (const source of new Set([text, maker])) {
+      assert.doesNotMatch(source, /ambient-ports|ambientPorts/, `${entry} names no old route`);
+      assert.doesNotMatch(source, /createAzHttpClient\(env, \{ \.\.\.nodeTransport/, `${entry} makes no client of its own beside the session`);
+    }
   }
 });

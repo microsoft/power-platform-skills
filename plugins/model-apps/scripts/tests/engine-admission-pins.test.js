@@ -17,6 +17,7 @@ const { createNodeEngine } = require('../host/engine-node-host.js');
 const { legacyTokenGetter } = require('../host/node/engine-node-tokens.js');
 const { planFiles } = require('../../engine/tests/helpers/plan-files.js');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
+const { memoryVerifyEnvironment } = require('../../engine/tests/helpers/verify-environment.js');
 const { CASES_SOURCE, describeValue } = require('./helpers/admission-cases.js');
 
 const sample = () => JSON.parse(fs.readFileSync(path.join(PLUGIN, 'samples', 'app-spec.project-tracker.json'), 'utf8'));
@@ -290,8 +291,15 @@ test('the Node host: what the caller changes after the call, synchronously or la
 // behaviour the run was bound to.
 const STARTS = Object.freeze([
   { op: 'spec.lint', input: (spec) => ({ spec, appDir: 'w' }), port: 'files', method: 'appSourceFileErrors', seen: (spec) => [spec], synchronous: true },
-  { op: 'app.verify', input: (spec) => ({ spec, env: ENV, specPath: 's.json', workspaceDir: 'w' }), port: 'environment', method: 'verifyDeployment',
-    seen: (args, options) => [args.spec, options.tokens] },
+  // A verification reaches its environment first through openClient, within the call, handed the run's tokens; the spec reaches the
+  // environment only once the session is open (its snapshot is pinned in engine/tests/admission.test.js), so this row names no spec, and its
+  // second caller's port rejects from openSession, the other member called within the call.
+  { op: 'app.verify', input: (spec) => ({ spec, env: ENV, specPath: 's.json', workspaceDir: 'w' }), port: 'environment',
+    seen: (env, auth) => [null, auth.tokens],
+    members: (method, host) => memoryVerifyEnvironment({
+      openClient: (env, auth) => { const answer = method(env, auth); if (answer && typeof answer.catch === 'function') answer.catch(() => {}); return {}; },
+      openSession: () => Promise.reject(new Error(`rejected port, ${host.phase}`)),
+    }) },
   { op: 'spec.render', input: (spec) => ({ spec, view: 'doc', envUrl: ENV }), port: 'environment', method: 'readAppAccess',
     seen: (env, spec, options) => [spec, options.tokens] },
   // A plan starts the build's host at once and makes it after it awaited the workspace's own checks (engine/build/plan-run.js), so
@@ -316,11 +324,11 @@ test('every operation starts within the call: its input, identity and ports are 
     const method = (...args) => {
       const [spec, tokenView] = start.seen(...args);
       const token = tokenView ? legacyTokenGetter(tokenView)(ENV) : null;
-      seen.push(`${start.op} ${spec.app.displayName} ${spec.probe.z} ${token} ${host.phase}`);
-      if (spec.probe.mode === 'throw') throw new Error(`immediate port, ${host.phase}`);
+      seen.push(spec ? `${start.op} ${spec.app.displayName} ${spec.probe.z} ${token} ${host.phase}` : `${start.op} ${token} ${host.phase}`);
+      if (spec ? spec.probe.mode === 'throw' : String(token).includes('caller-A')) throw new Error(`immediate port, ${host.phase}`);
       return start.synchronous ? [] : Promise.reject(new Error(`rejected port, ${host.phase}`));
     };
-    const options = { env: {}, defaults: true, tokens, startAfterCall: true, [start.port]: { [start.method]: start.wrap ? start.wrap(method) : method } };
+    const options = { env: {}, defaults: true, tokens, startAfterCall: true, [start.port]: start.members ? start.members(method, host) : { [start.method]: start.wrap ? start.wrap(method) : method } };
     Object.defineProperty(options, 'startAfterLater', { enumerable: true, get() { throw new Error('an option this host does not name was read'); } });
     const engine = createNodeEngine(options);
     const specs = ['A', 'B'].map((caller) => {
@@ -341,7 +349,8 @@ test('every operation starts within the call: its input, identity and ports are 
     const envelopes = await Promise.all(runs);
     const credentialed = start.op !== 'spec.lint';
     const reached = start.reached || 'during the call';
-    assert.deepStrictEqual(seen, ['A', 'B'].map((caller) => `${start.op} ${caller} 1 ${credentialed ? `synthetic.caller-${caller}.not-a-credential` : null} ${reached}`), start.op);
+    const token = (caller) => (credentialed ? `synthetic.caller-${caller}.not-a-credential` : null);
+    assert.deepStrictEqual(seen, ['A', 'B'].map((caller) => (start.members ? `${start.op} ${token(caller)} ${reached}` : `${start.op} ${caller} 1 ${token(caller)} ${reached}`)), start.op);
     assert.deepStrictEqual(envelopes.map((envelope) => envelope.ok ? 'ok' : envelope.error.message),
       [`immediate port, ${reached}`, start.synchronous ? 'ok' : `rejected port, ${reached}`], start.op);
   }

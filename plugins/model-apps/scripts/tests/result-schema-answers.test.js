@@ -29,7 +29,8 @@ const { facts, pluginVersion } = require('../lib/app-spec.js');
 const { createNodeUrl } = require('../host/node/url.js');
 const { runPushPreview, DISCLAIMER } = require('../lib/push-preview.js');
 const { verifySpec } = require('../lib/verify-spec.js');
-const { readerFor, inspectComponents } = require('../verify-model-app.js');
+const { readerFor } = require('../verify-model-app.js');
+const { memoryVerifyEnvironment } = require('../../engine/tests/helpers/verify-environment.js');
 const { membershipSpec } = require('./helpers/app-membership-sdk.js');
 const { planFiles } = require('../../engine/tests/helpers/plan-files.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -57,15 +58,17 @@ const refusingClient = { get: async () => { throw new Error('nothing is read for
 // The authoring operations run in the engine and take nothing from a port; the engine is given the services the Node host gives it.
 const services = { url: createNodeUrl(), facts: { pluginVersion: pluginVersion() } };
 const dryRun = (spec, opts) => runSdkBuild(spec, { sdk: failingSdk(), apply: false, phases: ['data-model', 'app-shell'], emit: () => {}, warn: () => {}, ...opts });
-const withCommand = (location) => ({ ...membershipSpec(), commands: [{ entity: 'contoso_item', label: 'Approve', ...(location ? { location } : {}) }] });
-const verifyPorts = (inspected) => ({
+// A spec verification accepts, with one command control to inspect.
+const validCommand = () => ({ ...membershipSpec(), webResources: [{ name: 'contoso_/approve.js', type: 'js', content: 'function approve() {}' }], commands: [{ entity: 'contoso_item', label: 'Approve', location: 'MainTab', library: 'contoso_/approve.js', function: 'approve' }] });
+// The run is the engine's own (engine/verify/verify-run.js) over memory members: the comparison is the real pass over an environment that holds
+// nothing, and the inspection, when asked for, runs with the session's SDK: sdk, or one whose inspection answers nothing it can read, so a
+// spec with a command control cannot be inspected at all.
+const verifyPorts = (sdk = { inspectArtifact: async () => null }) => ({
   files: {},
-  environment: {
-    verifyDeployment: async ({ spec }) => ({
-      report: await verifySpec(spec, readerFor(emptySdk(), appUniqueName(spec))),
-      components: inspected === undefined ? undefined : await inspectComponents({}, inspected),
-    }),
-  },
+  environment: memoryVerifyEnvironment({
+    openSession: async () => ({ sdk, dispose() {} }),
+    verifySpec: async (spec) => verifySpec(spec, readerFor(emptySdk(), appUniqueName(spec))),
+  }),
 });
 
 // Each branch: the operation, the request input, the ports, and what the branch must show of the answer (so a case cannot pass by
@@ -118,21 +121,21 @@ const BRANCHES = [
     op: 'app.verify',
     label: 'a report over an environment that holds nothing',
     input: { spec: membershipSpec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' },
-    ports: () => verifyPorts(undefined),
+    ports: () => verifyPorts(),
     shows: (r) => r.report.ok === false && r.report.checks.length > 0 && r.components === undefined,
   },
   {
     op: 'app.verify',
     label: 'a component inspection with no controls to inspect',
     input: { spec: membershipSpec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w', inspectComponents: true },
-    ports: () => verifyPorts(membershipSpec()),
+    ports: () => verifyPorts(),
     shows: (r) => r.components.ok === true && typeof r.components.note === 'string',
   },
   {
     op: 'app.verify',
     label: 'a component inspection that could not run',
-    input: { spec: membershipSpec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w', inspectComponents: true },
-    ports: () => verifyPorts(withCommand('Nowhere')),
+    input: { spec: validCommand(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w', inspectComponents: true },
+    ports: () => verifyPorts(),
     shows: (r) => r.components.ok === false && r.components.summary === null && r.components.problems.length === 1,
   },
 ];

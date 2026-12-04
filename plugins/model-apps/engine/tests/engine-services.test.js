@@ -12,6 +12,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEngine, CAPABILITIES, CODES } = require('../index.js');
+const { memoryVerifyEnvironment } = require('./helpers/verify-environment.js');
 const { OPERATIONS } = require('../operations/registry.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 const { planFiles } = require('./helpers/plan-files.js');
@@ -147,7 +148,7 @@ test('an operation is handed a frozen context that holds only what its descripto
     return () => { op.run = run; };
   });
   try {
-    const environment = { verifyDeployment: async () => ({ ok: true, checks: [] }), readAppAccess: async () => ({ roles: [] }) };
+    const environment = { ...memoryVerifyEnvironment(), readAppAccess: async () => ({ roles: [] }) };
     const tokens = { read: () => ({ token: null }), now: () => 0, identity: () => 'maker' };
     const engine = createEngine({ files: planFiles(), environment, tokens }, { profile: 'local', capabilities: [...CAPABILITIES], services: SERVICES, diagnostics: 'full' });
     await engine.run({ op: 'spec.validate', input: { spec: spec() } });
@@ -190,7 +191,7 @@ test('app.verify judges the spec in the engine with verification\'s leniency, ne
   const refusal = strict.errors.filter((e) => /unknown key 'filter'/.test(e));
   assert.equal(refusal.length, 1, JSON.stringify(strict.errors));
   const handed = [];
-  const environment = { verifyDeployment: async (given) => { handed.push(given.spec); return { report: { ok: true, checks: [], missing: [] } }; } };
+  const environment = memoryVerifyEnvironment({ verifySpec: async (given) => { handed.push(given); return { ok: true, checks: [], missing: [] }; } });
   const engine = createEngine({ files: {}, environment }, { profile: 'local', capabilities: ['environment', 'files'], services: SERVICES, diagnostics: 'full' });
   const streamed = [];
   const passed = await engine.run({ op: 'app.verify', input: input(lenient) }, { onWarning: (w) => streamed.push(w) });

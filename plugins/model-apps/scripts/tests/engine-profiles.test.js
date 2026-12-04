@@ -26,6 +26,7 @@ const { rolloutFlags } = require('../host/engine-node-host.js');
 const { createNodeUrl } = require('../host/node/url.js');
 const { committedSpecs, mutations } = require('./helpers/cli-characterization.js');
 const { planFiles, planSpec } = require('../../engine/tests/helpers/plan-files.js');
+const { memoryVerifyEnvironment } = require('../../engine/tests/helpers/verify-environment.js');
 
 const GOLDEN_DIR = path.join(__dirname, 'golden');
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -296,7 +297,7 @@ test('the local profile with every capability refuses nothing, for every operati
   const ports = {
     ...allCapabilities(), legacy,
     files: { ...planFiles(), appSourceFileErrors: (...args) => { stub('appSourceFileErrors')(...args); return []; } },
-    environment: { readAppAccess: (...args) => { stub('readAppAccess')(...args); return { state: 'unreadable', appUnique: '', reason: 'a stub' }; }, verifyDeployment: stub('verifyDeployment') },
+    environment: { ...memoryVerifyEnvironment(), readAppAccess: (...args) => { stub('readAppAccess')(...args); return { state: 'unreadable', appUnique: '', reason: 'a stub' }; } },
   };
   const engine = createEngine(ports, every({ profile: 'local', rollout: rolloutFlags({}) }));
   const corpus = [

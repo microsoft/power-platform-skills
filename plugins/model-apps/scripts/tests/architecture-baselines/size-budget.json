@@ -37,8 +37,7 @@
       "scripts/host/node/records.js": 619,
       "scripts/lib/apply-snapshot-store.js": 773,
       "scripts/lib/dataverse-auth.js": 911,
-      "scripts/lib/temp-workspace.js": 968,
-      "scripts/verify-model-app.js": 908
+      "scripts/lib/temp-workspace.js": 968
     }
   }
 }

@@ -109,13 +109,15 @@ const sameFile = (recorded, wanted) => {
 const foldedAt = (at) => (at.includes('/') && at.includes('#') ? at.replace(/^[^#]+/, (file) => fold.foldPath(file)) : at);
 // A frame matched only through the fold names a file other than the recorded one, so the function name alone would let the wrong part
 // pass (any writer part that happens to hold a function of that name). With the marker's `source` reader, the file the marker names must
-// itself declare the function, as `function fn(` / `async function fn(` or `const|let|var fn =`. An anonymous frame ('file#', e.g. the
-// callback engine/features/web-resources/web-resource-reconcile.js hands runManagedCreate) declares no name; the producer's own
-// file:line, which must be that witness's file and match its code (exchangeOf), is what pins it.
+// itself declare the function, as `function fn(` / `async function fn(` or `const|let|var fn =`, or make it a member as `obj.fn =`
+// or `fn: async (` / `fn: (` (V8 names such a frame after the member: engine/verify/verify-reader.js builds the reader's
+// `base.existenceIds` and `findColumns: async (logical) =>` that way). An
+// anonymous frame ('file#', e.g. the callback engine/features/web-resources/web-resource-reconcile.js hands runManagedCreate)
+// declares no name; the producer's own file:line, which must be that witness's file and match its code (exchangeOf), is what pins it.
 const declares = (source, file, fn) => {
   if (fn === '') return true;
   const name = fn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`\\b(?:function\\s+${name}\\s*\\(|(?:const|let|var)\\s+${name}\\s*=)`).test(source(file));
+  return new RegExp(`(?:\\bfunction\\s+${name}\\s*\\(|\\b(?:const|let|var)\\s+${name}\\s*=|\\.${name}\\s*=(?!=)|\\b${name}\\s*:\\s*(?:async\\b|function\\b|\\())`).test(source(file));
 };
 const sameFrame = (recorded, wanted, source) => recorded === wanted
   || (recorded.slice(recorded.indexOf('#')) === wanted.slice(wanted.indexOf('#')) && sameFile(fileOf(recorded), fileOf(wanted))

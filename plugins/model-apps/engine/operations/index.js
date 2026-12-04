@@ -63,6 +63,7 @@ const IMPLEMENTATIONS = Object.freeze({
   },
   'app.verify': () => {
     require('../contract/app-spec.js');
+    require('../verify/verify-run.js');
   },
   'app.read': () => {
     require('../contract/app-spec.js');

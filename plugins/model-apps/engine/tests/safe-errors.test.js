@@ -11,6 +11,8 @@ const path = require('node:path');
 const { createEngine, CODES } = require('../index.js');
 const { planFiles, planSpec } = require('./helpers/plan-files.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
+const { memoryVerifyEnvironment, untouchedVerifyEnvironment, withVerifyRun } = require('./helpers/verify-environment.js');
+const { leftOnDiskWarning } = require('../support/left-on-disk.js');
 const { projectFailure } = require('../create-with-profile.js');
 
 const SDK = require(path.join(__dirname, '..', '..', 'scripts', 'lib', 'sdk-bundle.js'));
@@ -205,7 +207,7 @@ test("under 'safe', an invalid spec's findings are bounded structured findings �
   // spec.render and app.verify judge the spec in the engine: the real validator's messages name the caller's tables, and under
   // 'safe' they are findings too. There is no delegate to hand them crafted text, so the caller's own values carry the private text.
   const invalid = { entities: [{ schemaName: PRIVATE }, ...Array.from({ length: 30 }, () => ({ displayName: PRIVATE }))] };
-  const verifyPorts = { files: {}, environment: { verifyDeployment: () => assert.fail('an invalid spec is refused before the environment is asked') } };
+  const verifyPorts = { files: {}, environment: untouchedVerifyEnvironment(assert.fail) };
   for (const [request, ports, options] of [
     [{ op: 'spec.render', input: { view: 'form', spec: invalid } }, { legacy: {} }, {}],
     [{ op: 'app.verify', input: { spec: invalid, env: 'https://contoso.crm.dynamics.com', specPath: 's', workspaceDir: 'w' } }, verifyPorts, { capabilities: [...CAPABILITIES] }],
@@ -252,10 +254,12 @@ test("under 'safe', a refusal never echoes a caller's value in its message: unkn
 
 test("under 'safe', a warning given before a failure carries no raw text out: the failed envelope holds one fixed note", async () => {
   const delivered = [];
-  // Verification's own port warns, then fails: the warning is raw text the engine did not write.
+  // The verification warns, then fails: the page backend could not remove a folder it made (the warning names it — raw text the engine
+  // did not write), and the comparison throws.
+  const leftBehind = { dispose: async () => ({ left: [PRIVATE] }) };
   const ports = {
     files: {},
-    environment: { verifyDeployment: (input, { warn }) => { warn(PRIVATE); throw new Error(PRIVATE); } },
+    environment: memoryVerifyEnvironment({ openPageBackend: () => leftBehind, verifySpec: async () => { throw new Error(PRIVATE); } }),
   };
   const request = { op: 'app.verify', input: { spec: VALID_SPEC, env: 'https://contoso.crm.dynamics.com', specPath: 's', workspaceDir: 'w' } };
   const envelope = await createEngine(ports, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES] }).run(request, { onWarning: (m) => delivered.push(m) });
@@ -265,7 +269,7 @@ test("under 'safe', a warning given before a failure carries no raw text out: th
   assert.match(envelope.warnings[0], /warnings? .*dropped/);
   assert.deepEqual(delivered, [], 'nothing was delivered before the failure was known');
   // An answer that succeeds carries no warning text either: one fixed note, delivered once the answer is known.
-  ports.environment.verifyDeployment = (input, { warn }) => { warn(PRIVATE); return { report: { ok: true, checks: [], missing: [] } }; };
+  ports.environment.verifySpec = async () => ({ ok: true, checks: [], missing: [] });
   const ok = await createEngine(ports, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES] }).run(request, { onWarning: (m) => delivered.push(m) });
   assert.equal(ok.ok, true);
   assert.deepEqual(ok.warnings, [WITHHELD_WARNINGS]);
@@ -276,7 +280,8 @@ test("under 'safe', a warning given before a failure carries no raw text out: th
   const judged = [];
   const warningSpec = JSON.parse(JSON.stringify(VALID_SPEC));
   warningSpec.entities[0].columns.push({ schemaName: 'contoso_ref', displayName: 'Ref', type: 'AutoNumber' });
-  ports.environment.verifyDeployment = () => { throw new Error(PRIVATE); };
+  ports.environment.openPageBackend = () => ({});
+  ports.environment.verifySpec = async () => { throw new Error(PRIVATE); };
   const judgedThenFailed = await createEngine(ports, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES] })
     .run({ ...request, input: { ...request.input, spec: warningSpec } }, { onWarning: (m) => judged.push(m) });
   assert.equal(judgedThenFailed.error.code, CODES.OPERATION_FAILED);
@@ -286,10 +291,11 @@ test("under 'safe', a warning given before a failure carries no raw text out: th
   assert.deepEqual(judged, []);
   // Under 'full' (the command line) a warning is delivered as it is given, and kept on a failure, as before.
   const live = [];
-  ports.environment.verifyDeployment = (input, { warn }) => { warn(PRIVATE); throw new Error(PRIVATE); };
+  ports.environment.openPageBackend = () => leftBehind;
   const full = await createEngine(ports, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES], diagnostics: 'full' }).run(request, { onWarning: (m) => live.push(m) });
-  assert.deepEqual(full.warnings, [PRIVATE]);
-  assert.deepEqual(live, [PRIVATE]);
+  const said = leftOnDiskWarning({ left: [PRIVATE] });
+  assert.deepEqual(full.warnings, [said]);
+  assert.deepEqual(live, [said]);
 });
 
 // A domain answer that reports a failure — an invalid spec judged by spec.validate, a lint report, a verify report with missing
@@ -342,13 +348,13 @@ test("under 'safe', a verify report that failed, and the warnings beside it, car
     unverified: [{ kind: 'label', reason: DIAGNOSTIC }],
   };
   const components = { ok: false, summary: { pass: 1, fail: 1, unverified: 0 }, problems: [DIAGNOSTIC], note: DIAGNOSTIC };
-  const ports = {
-    files: {},
-    environment: { verifyDeployment: (input, { warn }) => { warn(DIAGNOSTIC); return { report, components }; } },
-  };
+  // The operation's answer, { report, components }, and a warning beside it, as a run gives them: the run is stood in (an inspection's
+  // problems and note are the inspection's own text, which no memory environment gives), so the engine's projection is what is tested.
+  const ports = { files: {}, environment: {} };
+  const answering = ({ warn }) => { warn(DIAGNOSTIC); return { report, components }; };
   const request = { op: 'app.verify', input: { spec: VALID_SPEC, env: 'https://contoso.crm.dynamics.com', specPath: 's', workspaceDir: 'w' } };
   const delivered = [];
-  const envelope = await createEngine(ports, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES] }).run(request, { onWarning: (m) => delivered.push(m) });
+  const envelope = await withVerifyRun(answering, () => createEngine(ports, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES] }).run(request, { onWarning: (m) => delivered.push(m) }));
   assert.equal(envelope.ok, true);
   assertNoDiagnostic(envelope, 'app.verify');
   assert.deepEqual(delivered, [WITHHELD_WARNINGS]);
@@ -366,7 +372,7 @@ test("under 'safe', a verify report that failed, and the warnings beside it, car
   });
   // Under 'full' (the command line) the report and the warning are handed back exactly as before.
   const live = [];
-  const full = await createEngine(ports, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES], diagnostics: 'full' }).run(request, { onWarning: (m) => live.push(m) });
+  const full = await withVerifyRun(answering, () => createEngine(ports, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES], diagnostics: 'full' }).run(request, { onWarning: (m) => live.push(m) }));
   assert.deepEqual(full.result, { report, components });
   assert.deepEqual(full.warnings, [DIAGNOSTIC]);
   assert.deepEqual(live, [DIAGNOSTIC]);
@@ -483,7 +489,7 @@ const MARKED_CASES = {
   // Verification judges the spec in the engine, so its refusal is of a marked spec it finds invalid (a column of a marked type),
   // with a judged warning beside it (an AutoNumber column with no format). Crafted Error objects in a list are the plan's case below.
   'error:SPEC_INVALID': () => localEngine({
-    files: {}, environment: { verifyDeployment: () => assert.fail('an invalid spec is refused before the environment is asked') },
+    files: {}, environment: untouchedVerifyEnvironment(assert.fail),
   }).run({ op: 'app.verify', input: { spec: markedSpec({ entities: [{ ...markedSpec().entities[0], columns: [
     { schemaName: 'zqmark_bad', displayName: 'zqmark', type: 'zqmark' }, { schemaName: 'zqmark_ref', displayName: 'zqmark', type: 'AutoNumber' },
   ] }] }), env: MARKED_ENV, specPath: 'zqmark', workspaceDir: 'zqmark' } }),
@@ -501,7 +507,7 @@ const MARKED_CASES = {
   'error:SERVICE_UNAVAILABLE': () => createEngine({}, { profile: 'hosting' }).run({ op: 'spec.validate', input: { spec: markedSpec(), profile: 'deploy' } }),
   'error:IDENTITY_CHANGED': () => localEngine({
     files: {},
-    environment: { verifyDeployment: async (input, { tokens }) => { tokens.get(input.env); return { zqmark: 'zqmark' }; } },
+    environment: memoryVerifyEnvironment({ openClient: (env, auth) => { auth.tokens.get(env); return {}; } }),
     tokens: { identity: () => 'zqmark-maker', read: () => ({ token: 'zqmark-token-0123456789abcdef', expiresOn: null, identity: 'zqmark-other' }), now: () => 0 },
   }).run({ op: 'app.verify', input: { spec: markedSpec(), env: MARKED_ENV, specPath: 'zqmark', workspaceDir: 'zqmark' } }),
   'error:NOT_PLAIN_DATA': () => localEngine(planning(Object.assign(new Map([['zqmark', 'zqmark']]), { ok: true }))).run(markedPlan(markedSpec())),
@@ -575,7 +581,7 @@ test('a finding count is the real number of findings, however many there are, an
     assert.equal(validated.result.errors.findings.length, MAX_FINDINGS);
     assert.equal(validated.result.errors.truncated, true);
     // app.verify judges the spec in the engine too, so it refuses the same spec; its count is the length of its validator's own list.
-    const verifyPorts = { environment: { verifyDeployment: () => assert.fail('an invalid spec is refused before the environment is asked') }, files: {} };
+    const verifyPorts = { environment: untouchedVerifyEnvironment(assert.fail), files: {} };
     const verifyRequest = { op: 'app.verify', input: { spec, env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: 'w' } };
     const verified = await createEngine(verifyPorts, { services: SERVICES, profile: 'local', capabilities: ['environment', 'files'] }).run(verifyRequest);
     const fullVerified = await createEngine(verifyPorts, { services: SERVICES, profile: 'local', capabilities: ['environment', 'files'], diagnostics: 'full' }).run(verifyRequest);

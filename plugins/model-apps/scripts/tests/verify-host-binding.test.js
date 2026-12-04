@@ -1,6 +1,7 @@
 'use strict'; // @test area=hosts layer=entry kind=behaviour
 // The verify command line hands the verify host its own deployment check once, as it composes the engine
-// (scripts/verify-model-app.js), and the host calls that check from where it holds it: it never reads verify-model-app.js's
+// (scripts/verify-model-app.js), and the host recognises that check from where it holds it (by it, the host names the command's own
+// environment read-only; the run itself is the engine's, engine/verify/verify-run.js): it never reads verify-model-app.js's
 // public export `verifyDeployment`, neither to recognise the command's check nor to call it. So what the export holds, or
 // whether it is there at all, changes nothing a verify does — as before the host had a copy-free path, when the export was
 // never read — and a function of anyone else's, however it is handed to the host, is handed a writable copy of the spec, never

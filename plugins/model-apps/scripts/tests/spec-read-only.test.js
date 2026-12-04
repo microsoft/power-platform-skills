@@ -13,6 +13,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
 const { specReadOnlyVectors } = require('../../engine/tests/helpers/spec-read-only-vectors.js');
+const { memoryVerifyEnvironment } = require('../../engine/tests/helpers/verify-environment.js');
 const { specs } = require('./fixtures/route-oracle/build/scenarios.js');
 
 const urlText = (text, base) => JSON.stringify(nodeUrlFacts(text, base));
@@ -71,7 +72,7 @@ test('each spec operation reads the spec it is handed and changes nothing in it,
     // delegate was handed it whole, so its members share that copy, and only the first is handed it unwritten.
     v.handed.forEach(([port, frozen, clean], index) => {
       const plan = v.op === 'app.plan';
-      const shared = !plan && v.trusted && (port === 'files.appSourceFileErrors' || port === 'environment.verifyDeployment') && !v.name.startsWith('legacy');
+      const shared = !plan && v.trusted && (port === 'files.appSourceFileErrors' || port === 'environment.verifySpec') && !v.name.startsWith('legacy');
       assert.equal(frozen, shared, `${v.name}: ${port} was handed ${shared ? 'the deeply frozen snapshot' : 'a copy of its own'}`);
       if (!plan || index === 0) assert.equal(clean, true, `${v.name}: ${port} saw no earlier call's write`);
     });
@@ -83,7 +84,7 @@ test('each spec operation reads the spec it is handed and changes nothing in it,
   }
   // Every port that takes a spec was reached somewhere, frozen; and the engine answered every family that is not native.
   const reached = new Set(vectors.flatMap((v) => v.handed.map(([port]) => port)));
-  assert.deepEqual([...reached].sort(), ['environment.readAppAccess', 'environment.verifyDeployment', 'files.appSourceFileErrors', 'files.openPlanHost', 'files.runBuild']);
+  assert.deepEqual([...reached].sort(), ['environment.readAppAccess', 'environment.verifySpec', 'files.appSourceFileErrors', 'files.openPlanHost', 'files.runBuild']);
   assert.ok(vectors.some((v) => v.handed.some(([, frozen]) => frozen)), 'a named read-only port was handed the snapshot itself');
   assert.ok(vectors.filter((v) => v.op === 'app.teardown.plan').some((v) => JSON.parse(v.frozen).answer.lines), 'a teardown preview was drawn');
   assert.ok(vectors.filter((v) => v.op === 'spec.render').some((v) => /"text"/.test(v.frozen)), 'a view was drawn');
@@ -107,8 +108,9 @@ test('the command line host hands a port a caller injects a copy of its own, and
   const { createNodeEngine, NODE_CAPABILITIES } = require('../host/engine-node-core.js');
   const spec = { ...CORPUS.find((c) => c.name === 'page files').spec };
   const handed = [];
-  const writer = (port) => (s) => { handed.push([port, Object.isFrozen(s)]); s.wrote = port; return port === 'files' ? [] : { ok: true, report: { app: s.app } }; };
-  const injected = createNodeEngine({ env: {}, files: { appSourceFileErrors: writer('files') }, environment: { verifyDeployment: (input) => writer('verify')(input.spec) } });
+  const writer = (port) => (s) => { handed.push([port, Object.isFrozen(s)]); s.wrote = port; return port === 'files' ? [] : { ok: true, app: s.app }; };
+  // The comparison pass is the member a verification hands the spec (engine/verify/verify-run.js); the rest of the members open nothing.
+  const injected = createNodeEngine({ env: {}, files: { appSourceFileErrors: writer('files') }, environment: memoryVerifyEnvironment({ verifySpec: writer('verify') }) });
   const lint = await injected.run({ op: 'spec.lint', input: { spec, appDir: path.join(__dirname, 'fixtures', 'no-such-app-folder') } });
   assert.equal(lint.ok, true, JSON.stringify(lint.error));
   const verify = await injected.run({ op: 'app.verify', input: { spec, env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: 'w' } });
@@ -126,13 +128,15 @@ test('a caller cannot make its own port a stock read-only one: however it is pas
   const deepFreeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) deepFreeze(v); } return o; };
   const spec = deepFreeze(structuredClone(CORPUS.find((c) => c.name === 'page files').spec));
   const handed = [];
-  const verifyDeployment = ({ spec: s }) => { handed.push(['verify', Object.isFrozen(s)]); s.app.name = 'edited by host'; return { ok: true, report: { app: s.app } }; };
+  // A caller's deployment check, handed where the command line hands its own, and the member a verification hands the spec, which writes.
+  const verifyDeployment = () => { throw new Error('a deployment check is not called: the run is the engine\'s own'); };
+  const verifySpec = (s) => { handed.push(['verify', Object.isFrozen(s)]); s.app.name = 'edited by host'; return { ok: true, app: s.app }; };
   const appSourceFileErrors = (s) => { handed.push(['files', Object.isFrozen(s)]); s.app.name = 'edited by host'; return []; };
-  const ports = { env: {}, environment: { verifyDeployment }, files: { appSourceFileErrors } };
+  const ports = { env: {}, environment: memoryVerifyEnvironment({ verifyDeployment, verifySpec }), files: { appSourceFileErrors } };
   // Every way the host's exports offer: each exported function is handed the delegates, alone and as ports (whatever it does with them).
   for (const [name, value] of Object.entries(core)) {
     if (typeof value !== 'function') continue;
-    for (const arg of [verifyDeployment, appSourceFileErrors, ports, ports.environment, ports.files]) {
+    for (const arg of [verifyDeployment, verifySpec, appSourceFileErrors, ports, ports.environment, ports.files]) {
       // Alone, and after this module or the process's main module as the module that hands it (ownVerifyCheck's form).
       for (const args of [[arg], [module, arg], [require.main, arg]]) {
         try { value(...args); } catch { /* an export that refuses the argument enrols nothing either */ }
@@ -142,12 +146,12 @@ test('a caller cannot make its own port a stock read-only one: however it is pas
   }
   const makers = [core.createNodeEngine, core.createNodeVerifyEngine].filter((make) => typeof make === 'function');
   // ...and the verify host's own channel for the command's check: a caller's function handed there is not the command line's.
-  if (typeof core.createNodeVerifyEngine === 'function') makers.push((p) => core.createNodeVerifyEngine({ env: p.env, files: p.files }, p.environment.verifyDeployment));
+  if (typeof core.createNodeVerifyEngine === 'function') makers.push((p) => core.createNodeVerifyEngine({ env: p.env, files: p.files, environment: p.environment }, p.environment.verifyDeployment));
   // ...and through the hand-over the command line makes as it loads, in a process whose main module is not verify-model-app.js.
   if (typeof core.ownVerifyCheck === 'function') {
     for (const owner of [module, require.main]) {
       assert.equal(core.ownVerifyCheck(owner, verifyDeployment), verifyDeployment, 'handed back as it is, unwrapped');
-      makers.push((p) => core.createNodeVerifyEngine({ env: p.env, files: p.files }, core.ownVerifyCheck(owner, p.environment.verifyDeployment)));
+      makers.push((p) => core.createNodeVerifyEngine({ env: p.env, files: p.files, environment: p.environment }, core.ownVerifyCheck(owner, p.environment.verifyDeployment)));
     }
   }
   for (const make of makers) {
@@ -173,18 +177,19 @@ test("the command line's verify host reaches its own deployment check only as ve
   const exported = source.indexOf('module.exports = {');
   assert.ok(exported > 0 && exported < source.indexOf('if (require.main === module)'), 'module.exports precedes the main() call');
   assert.match(source, /\nconst \{ createNodeVerifyEngine, ownVerifyCheck, rethrow \} = require\('\.\/host\/engine-node-core\.js'\);[^\n]* const ownCheck = ownVerifyCheck\(module, verifyDeployment\);\r?\n/, 'the command line hands the host exactly the check it exports, as it loads');
-  assert.match(source, /createNodeVerifyEngine\(\{ env: process\.env, pluginVersion: enginePluginVersion\(\) \}, ownCheck\)/, 'and composes its engine with what it got back');
+  assert.match(source, /createNodeVerifyEngine\(\{ env: process\.env, pluginVersion: enginePluginVersion\(\), environment: verifyEnvironment \}, ownCheck\)/, 'and composes its engine with what it got back');
   assert.match(source, /\nasync function verifyDeployment\(/, 'that check is the module\'s own declaration, the function module.exports names');
   const { createNodeVerifyEngine } = require('../host/engine-node-core.js');
   const spec = CORPUS.find((c) => c.name === 'page files').spec;
   const verify = await createNodeVerifyEngine({ env: {} }).run({ op: 'app.verify', input: { spec, env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: 'w' } });
   assert.equal(verify.ok, false);
-  assert.match(verify.error.message, /runs only in verify-model-app\.js/);
+  assert.equal(verify.error.code, 'CAPABILITY_UNAVAILABLE', 'a host with no verification members is refused before anything is asked of it');
   // The command's own check, evaluated where it is not the process's main module (as an in-process harness runs the script), is
-  // installed as it is and handed a copy of its own: it runs, and what it writes stays in its copy.
+  // installed as it is, so it names nothing read-only: the comparison pass is handed a copy of its own, and what it writes stays there.
   const handed = [];
-  const check = ({ spec: s }) => { handed.push(Object.isFrozen(s)); s.app.name = 'edited by check'; return { ok: true, report: { app: s.app } }; };
-  const own = await createNodeVerifyEngine({ env: {} }, check).run({ op: 'app.verify', input: { spec, env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: 'w' } });
+  const check = () => { throw new Error('a deployment check is not called: the run is the engine\'s own'); };
+  const verifySpec = (s) => { handed.push(Object.isFrozen(s)); s.app.name = 'edited by check'; return { ok: true, app: s.app }; };
+  const own = await createNodeVerifyEngine({ env: {}, environment: memoryVerifyEnvironment({ verifySpec }) }, check).run({ op: 'app.verify', input: { spec, env: 'https://contoso.crm.dynamics.com', specPath: 'app-spec.json', workspaceDir: 'w' } });
   assert.equal(own.ok, true, JSON.stringify(own.error));
   assert.equal(own.result.report.app.name, 'edited by check');
   assert.deepEqual(handed, [false]);

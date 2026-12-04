@@ -667,8 +667,9 @@ function installReach({ emit, pluginDir, fold, Module, spec }) {
   // other. The arrow is found by its text, not by a line number written here, so an edit above it does not lose it; the module must
   // hold it exactly once (route-oracle-reach-frames.test.js). The same holds for the arrow the page backend's Node binding hands each
   // library function and page read through (scripts/lib/genpage-sdk.js `bare`: `(...args) => fn(...args)`, so the function is called
-  // with no receiver and nothing of it is read): it hands on the call, as the base's direct call did, with no frame of its own.
-  const FORWARDING = [['engine/support/required-ports.js', '=> invoke(fn, receiver, args)'], ['scripts/lib/genpage-sdk.js', '=> (...args) => fn(...args)']];
+  // with no receiver and nothing of it is read): it hands on the call, as the base's direct call did, with no frame of its own. And for
+  // the arrow verify's Node host hands the reader's artifact reads and translation export through (scripts/host/verify-node.js `bare`).
+  const FORWARDING = [['engine/support/required-ports.js', '=> invoke(fn, receiver, args)'], ['scripts/lib/genpage-sdk.js', '=> (...args) => fn(...args)'], ['scripts/host/verify-node.js', '=> (...args) => fn(...args)']];
   const forwarding = new Map(FORWARDING.map(([file, arrow]) => {
     const lines = fs.readFileSync(path.join(pluginDir, ...file.split('/')), 'utf8').split('\n');
     const at = lines.flatMap((text, i) => (text.includes(arrow) ? [i + 1] : []));

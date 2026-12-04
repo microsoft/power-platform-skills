@@ -1024,7 +1024,8 @@ test('every CLI that mints a throwaway workspace constructs the SDK INSIDE its c
   // throwaway workspace today, named below as well as counted, so that none can drop out of the scan while the count still holds.
   // The download is not one: its read runs on app.read over the process's own transport and makes no SDK or workspace
   // (helpers/one-route.js NO_OWN_CONSTRUCTION holds it to that).
-  const entryPoints = ['ai-preflight.js', 'provision-entities.js', 'provision-solution.js', 'teardown-model-app.js', 'verify-model-app.js'];
+  // verify-model-app.js hands its workspace and SDK to the Node verify environment, so its guard is scanned where it now lives.
+  const entryPoints = ['ai-preflight.js', 'provision-entities.js', 'provision-solution.js', 'teardown-model-app.js', 'host/verify-node.js'];
   for (const entry of entryPoints) assert.ok(checked.includes(entry), `${entry} was not scanned; scanned ${checked.join(', ')}`);
   assert.ok(checked.length >= entryPoints.length, `expected to scan at least ${entryPoints.length} entry points, scanned ${checked.length}: ${checked.join(', ')}`);
 });
