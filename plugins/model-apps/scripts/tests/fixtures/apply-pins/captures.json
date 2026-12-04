@@ -2069,7 +2069,7 @@
     1
    ],
    [
-    "lib/changed-only-flow.js#runChangedOnlyApply",
+    "host/changed-only-flow.js#runChangedOnlyApply",
     "guard",
     "bare",
     1
@@ -2123,7 +2123,7 @@
     1
    ],
    [
-    "lib/changed-only-flow.js#resolveLiveIdentity",
+    "host/changed-only-flow.js#resolveLiveIdentity",
     "guard",
     "bare",
     1
@@ -2179,7 +2179,7 @@
     2
    ],
    [
-    "lib/changed-only-flow.js#runChangedOnlyApply",
+    "host/changed-only-flow.js#runChangedOnlyApply",
     "buildModelApp",
     true,
     3
@@ -4515,7 +4515,7 @@
     1
    ],
    [
-    "lib/verify-spec.js#verifySpec",
+    "host/verify-spec.js#verifySpec",
     "guard",
     "bare",
     1

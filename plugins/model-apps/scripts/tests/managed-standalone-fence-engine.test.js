@@ -3,7 +3,7 @@
 // members its path uses, before it fills a barrier or asks the workspace, each group read once and each member once (a host that hands
 // one wrongly is refused PORT_MISSING, by `<group>.<member>`, with nothing of that read done); and, in a bare V8 context
 // (engine/tests/helpers/bare-vm.js: no Node built-in, no require outside engine/), the fence made over the engine's own binding store
-// rules and barriers, over memory ports, answers what its Node binding (lib/managed-standalone-fence.js) answers over the same store on
+// rules and barriers, over memory ports, answers what its Node binding (host/managed-standalone-fence.js) answers over the same store on
 // disk. A planted mutant that reaches a Node global fails that proof. Results cross realms, so they are compared as JSON text.
 const test = require('node:test');
 const assert = require('node:assert/strict');

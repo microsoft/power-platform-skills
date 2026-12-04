@@ -96,7 +96,7 @@ const scenarios = {
     // verify-spec.js holds every declared artifact whatever phases ran ("verify is spec-complete regardless of --phases"; only business
     // rules, commands and web resources are phase-skipped), so the stage's verify reports the app's site map entry and table component,
     // which only the whole build makes, as missing: by design, and a failing exit after a stage that applied. The answers are not
-    // short of anything — the exit is the product's (lib/verify-spec.js:208-219). Recorded as an OBSERVED LIMITATION, not as
+    // short of anything — the exit is the product's (host/verify-spec.js:208-219). Recorded as an OBSERVED LIMITATION, not as
     // behaviour a later route must keep: the same file phase-skips business rules (:220), commands (:1893) and web resources
     // (:1925) for a run that did not apply them, but not the app shell a data stage never builds.
     summary: 'the data stage with sample rows and its verify (--verify), cold: verify reads what the stage deployed and, spec-complete by design, reports the app shell the stage does not build as missing, and the run fails',

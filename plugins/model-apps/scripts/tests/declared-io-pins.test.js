@@ -1,6 +1,6 @@
 'use strict'; // @test area=download layer=unit kind=pin
 // The declared read and write-back modules (lib/declared-{form,view,chart,dashboard,rule,bpf}-io.js, lib/persona-restore.js,
-// lib/managed-fragments.js, lib/managed-restore-report.js), pinned at their old paths against answers recorded from the code
+// host/managed-fragments.js, lib/managed-restore-report.js), pinned at their old paths against answers recorded from the code
 // before it moved into the engine (fixtures/declared-io-pins.json): what each old path exports and the shape of each export, the
 // pure answers over malformed inputs, every restore over a scripted SDK (its calls, its answer and the spec it leaves), the store
 // file's refusals, and the fragments file (its name, its bytes, the order of its file calls, the default clock and random suffix).

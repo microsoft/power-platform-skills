@@ -790,7 +790,7 @@ function editByBomOnly(p) {
   return { prior, classification: classifyChanges(annotateContentHashes(p.spec, read), prior) };
 }
 
-// What the CLI runs for that change (lib/changed-only-flow.js): the pages phase alone, with the app's id, and without the sitemap finalizer.
+// What the CLI runs for that change (host/changed-only-flow.js): the pages phase alone, with the app's id, and without the sitemap finalizer.
 const fastRun = (p, prior, { publish = true, ...extra } = {}) => p.build(p.spec, {
   publish,
   phases: ['pages'],

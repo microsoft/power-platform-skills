@@ -132,7 +132,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
   // than a few seconds is announced on stderr — stdout carries the JSON result — so that a command that is silent for minutes is not mistaken for a hung one.
   const warn = (message) => process.stderr.write(`WARNING: ${message}\n`);
   // An upload that names an app writes in it and publishes it, which puts live the saved forms the app holds. So the managed debt of the app's workspace
-  // (lib/managed-standalone-fence.js) is read as a build reads it: while a build's managed change is unproved, or may have been sent and is not
+  // (host/managed-standalone-fence.js) is read as a build reads it: while a build's managed change is unproved, or may have been sent and is not
   // confirmed, the upload is refused with nothing written. It is read now, so an upload that cannot run builds no backend, and again under the app's
   // leases before the deploy reads or writes anything (`underLease`, in `run` below) — the read that decides, and the one that fills the barrier the
   // backend's transport is gated by. No store changes nothing.

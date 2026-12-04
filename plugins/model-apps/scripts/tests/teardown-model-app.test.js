@@ -420,7 +420,7 @@ function loadTeardownCli({
         },
       };
     }
-    // The managed fence of the app's workspace (lib/managed-standalone-fence.js) reads the real file system: the harness answers that no build left a
+    // The managed fence of the app's workspace (host/managed-standalone-fence.js) reads the real file system: the harness answers that no build left a
     // store there, which is what every case here is about, and records the workspace it was asked about.
     if (id === './host/managed-standalone-fence.js') {
       const { createPublicationBarrier } = require('../lib/publication-barrier.js');

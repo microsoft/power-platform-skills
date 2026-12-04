@@ -753,7 +753,7 @@ test('every business-rule query constrains workflow type intentionally', () => {
   const path = require('node:path');
   for (const file of ['sdk-build.js', 'verify-spec.js']) {
     // sdk-build.js is the writer's facade; its code is in the parts it was cut into (lib/build-writer/), so it is read whole. The
-    // verify's queries are in its pass under engine/verify/ (lib/verify-spec.js only binds it), read whole too.
+    // verify's queries are in its pass under engine/verify/ (host/verify-spec.js only binds it), read whole too.
     const src = file === 'sdk-build.js' ? require('./helpers/fresh-writer.js').writerSource().text : require('./helpers/verify-pass-source.js').verifyPassSource().text;
     const raw = src.match(/category eq 2(?! and type eq 1)/g) || [];
     // The only permitted mention of `category eq 2` without `type eq 1` is inside businessRuleFilter

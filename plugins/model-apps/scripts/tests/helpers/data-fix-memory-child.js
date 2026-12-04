@@ -1,6 +1,6 @@
 'use strict';
 // The reference path of the data fix's memory check (data-fix-memory.test.js): one verb of `scripts/data-fix.js` as the command line ran
-// it before the data fix was an engine operation — the runner (lib/data-fix-runner.js) called directly inside the throwaway SDK
+// it before the data fix was an engine operation — the runner (host/data-fix-runner.js) called directly inside the throwaway SDK
 // workspace, with the request read and checked as the entry reads it. The engine is not loaded: this is the path the entry replaced.
 // Run under `--require helpers/data-fix-org-preload.js`, so the az client it makes talks to the fake environment.
 //

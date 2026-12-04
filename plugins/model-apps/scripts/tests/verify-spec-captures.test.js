@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=pin
-// What lib/verify-spec.js takes from the host and when, pinned from the code before the pass moved into the engine:
+// What host/verify-spec.js takes from the host and when, pinned from the code before the pass moved into the engine:
 //   extractNavTargets, strayPageRefs   host/pageref-resolver.js's, taken when verify-spec.js loads;
 //   webResourceContentState            host/web-resource-content.js's, taken when verify-spec.js loads;
 //   proveAppOverride                   lib/ai-app-settings.js's, taken when verify-spec.js loads;

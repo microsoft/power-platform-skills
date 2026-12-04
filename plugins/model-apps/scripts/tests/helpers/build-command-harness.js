@@ -102,11 +102,11 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
     },
     './host/sdk-build.js': { ...realSdkBuild, runSdkBuild: async (s, o) => { note('engine'); return engine ? engine(held, o) : { ok: true, dryRun: false, created: {} }; } },
     './lib/genpage-sdk.js': { ...require('../../lib/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
-    './lib/verify-spec.js': { ...require('../../host/verify-spec.js'), verifySpec: async () => { note('verify'); return verify ? verify(held) : { ok: true, checks: [], missing: [] }; } },
+    './host/verify-spec.js': { ...require('../../host/verify-spec.js'), verifySpec: async () => { note('verify'); return verify ? verify(held) : { ok: true, checks: [], missing: [] }; } },
     './host/deployed-baseline.js': { ...realBaseline, writeBaseline: (...a) => { note('baseline'); if (writeBaseline) writeBaseline(held); return realBaseline.writeBaseline(...a); } },
   };
   if (live) {
-    requires['./lib/changed-only-flow.js'] = { ...require('../../host/changed-only-flow.js'), resolveLiveIdentity: async () => live };
+    requires['./host/changed-only-flow.js'] = { ...require('../../host/changed-only-flow.js'), resolveLiveIdentity: async () => live };
   }
   if (openJournal) {
     const realJournal = require('../../host/build-journal.js');

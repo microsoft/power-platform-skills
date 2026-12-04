@@ -49,7 +49,7 @@ async function withStandalonePagesLease(opts, fn) {
   };
   const ws = applyWorkspaceOf({ workspaceDir: opts.workspaceDir, appDir: opts.appDir });
   // The build lease too, in the order a build takes them (build, then pages): a build holds the pages lease only in its pages phase, and its views
-  // and charts phases — which leave managed debt in this workspace's binding store (lib/managed-standalone-fence.js) — run outside it. Holding the
+  // and charts phases — which leave managed debt in this workspace's binding store (host/managed-standalone-fence.js) — run outside it. Holding the
   // build lease for the whole edit keeps every build of this app in this workspace out, so the store the edit reads under the leases (`fn`'s
   // managed fence) stays the store until the edit has written and published.
   let entered = false;

@@ -48,7 +48,7 @@ const journalOf = ({ topmostMissingDir, snapStore, assertTeardownClear, withAppB
 });
 
 // The environment port of one run. `held` is the caller's options, replaced by the managed fence's reread under the lease
-// (lib/managed-standalone-fence.js rereadManagedFence); the run's steps read the barrier, the fence's failure and the page readers from it.
+// (host/managed-standalone-fence.js rereadManagedFence); the run's steps read the barrier, the fence's failure and the page readers from it.
 // The steps are handed the caller's own spec object (the operation's is the engine's copy of it), as they always were.
 function environmentOf(spec, opts, deps, ending, { runTeardown, openStandaloneManagedFence, rereadManagedFence }) {
   // In the order the command line's run read them: its printer first. The SDK and the under-lease work are read when they are used, so a

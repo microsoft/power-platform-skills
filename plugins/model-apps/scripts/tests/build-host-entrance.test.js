@@ -280,7 +280,7 @@ test('on the engine route the collision discovery and each attempt run in attemp
     const verified = [];
     const { run, input, bodies, folder } = engineCommand(log, spec, { fails, leases, modules: {
       './verify-model-app.js': { ...realVerify, readerFor: (provision, app, o) => { const reader = Object.freeze({ reader: 'for verify' }); readers.push({ provision, o, reader }); return reader; } },
-      './lib/verify-spec.js': { ...verifySpecModule, verifySpec: async (s, reader) => { verified.push(reader); return { ok: true, checks: [], missing: [] }; } },
+      './host/verify-spec.js': { ...verifySpecModule, verifySpec: async (s, reader) => { verified.push(reader); return { ok: true, checks: [], missing: [] }; } },
     } });
     if (fails) await assert.rejects(run.cli.exports.runBuildCommand(input), /refused/, what);
     else { const out = await run.cli.exports.runBuildCommand(input); assert.strictEqual(out.ok, true, `${what}: ${String(JSON.stringify(out.payload)).slice(0, 600)} ${JSON.stringify(log)}`); }
@@ -657,7 +657,7 @@ test('on the engine route a changed-only apply whose page verify failed reports 
   const { run, input, folder } = engineCommand(log, PAGE_SPEC, { changedOnly: true, modules: {
     ...identityOverLeases(log),
     './verify-model-app.js': { ...realVerify, readerFor: () => Object.freeze({ reader: 'for verify' }) },
-    './lib/verify-spec.js': { ...verifySpecModule, verifySpec: async () => ({ ok: false, checks: [{ kind: 'page', name: 'overview' }], missing: [{ kind: 'page', name: 'overview' }] }) },
+    './host/verify-spec.js': { ...verifySpecModule, verifySpec: async () => ({ ok: false, checks: [{ kind: 'page', name: 'overview' }], missing: [{ kind: 'page', name: 'overview' }] }) },
   } });
   approve(folder);
   const out = await run.cli.exports.runBuildCommand(input);
@@ -725,7 +725,7 @@ test('over no root the build reads none of the engine route\'s end: no root-end 
     for (const hook of ['settle', 'settleHalt']) assert.ok(!read.includes(hook), `${what}: ${hook} is not read`);
     assert.ok(read.filter((k) => k === 'complete').length <= 1, `${what}: the end is looked for once, to see the build has none`);
   }
-  // The changed-only full apply (lib/changed-only-flow.js; a resolved identity and no snapshot) over the same build: the flow reads the build's deps once (to hand them on
+  // The changed-only full apply (host/changed-only-flow.js; a resolved identity and no snapshot) over the same build: the flow reads the build's deps once (to hand them on
   // with the Before that reads a fresh app's identity at the build's end) and then the build once. The deps are recorded as the build gets them, the flow's copy:
   // over no root the build reads none of the engine route's end, so it never calls that Before and the identity is looked up once, by the flow, before the build.
   const { runChangedOnlyApply } = require('../host/changed-only-flow.js');
@@ -1034,7 +1034,7 @@ test('on the engine route the inline verify reads a dashboard\'s tiles only thro
   const verified = [];
   const { run, input } = engineCommand(log, PAGE_SPEC, { host: fixtureEngineHost(log, { isolate: false }), modules: {
     './verify-model-app.js': { ...realVerify, readerFor: () => ({ dashboardComponents: async () => { throw new Error('the shared SDK was read'); } }) },
-    './lib/verify-spec.js': { ...verifySpecModule, verifySpec: async (s, reader) => { verified.push(reader); return { ok: true, checks: [], missing: [] }; } },
+    './host/verify-spec.js': { ...verifySpecModule, verifySpec: async (s, reader) => { verified.push(reader); return { ok: true, checks: [], missing: [] }; } },
   } });
   assert.strictEqual((await run.cli.exports.runBuildCommand(input)).ok, true, JSON.stringify(log));
   assert.strictEqual(verified.length, 1, 'the page verify ran once');
@@ -1289,7 +1289,7 @@ test('on the engine route an advisory verify that cannot run is a warning: the b
   const calls = [];
   const { run, input } = engineCommand(log, SPEC, { host: tracedHost(log, calls), modules: {
     './verify-model-app.js': { ...realVerify, readerFor: () => Object.freeze({}) },
-    './lib/verify-spec.js': { ...verifySpecModule, verifySpec: async () => { throw new Error('the verify read failed'); } },
+    './host/verify-spec.js': { ...verifySpecModule, verifySpec: async () => { throw new Error('the verify read failed'); } },
   } });
   input.opts.verify = true;
   const out = await run.cli.exports.runBuildCommand(input);

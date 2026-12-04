@@ -535,7 +535,7 @@ Object.assign(APPS, {
   'managed-persona': { spec: personaSpec, workflows: true, backingTables: true, buildOptions: WORKFLOW_GATE, prepare: () => {} },
 });
 const MANAGED = ['--include-managed', '--managed-manifest', '<store>'];
-// The fragments file's name carries the time and random digits (lib/managed-fragments.js): this pins both in the command line's process.
+// The fragments file's name carries the time and random digits (host/managed-fragments.js): this pins both in the command line's process.
 const FRAGMENTS_NAME = path.join(__dirname, 'fragments-name-preload.js');
 add('managed-views-charts', { app: 'managed-views', managed: {}, extra: MANAGED });
 add('managed-form', { app: 'managed-form', managed: {}, extra: MANAGED });

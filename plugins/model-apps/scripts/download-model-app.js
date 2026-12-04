@@ -40,7 +40,7 @@
 // A declared form or flow that is proved but left out only for what the download cannot bring (the script library a form handler
 // calls, the persona a flow's securityRoles name) is written ready to paste, with what it still needs, to
 // a NEW file `<out>/.maker-workspace/managed-fragments-<UTC time>-<random>.json` (`managedFragments.file` in the result;
-// lib/managed-fragments.js). It is created exclusively, so it never replaces, moves or removes a file, and with nothing to write
+// host/managed-fragments.js). It is created exclusively, so it never replaces, moves or removes a file, and with nothing to write
 // nothing is written. So that a failure to write it leaves the folder as it was, the download (every CLI download) writes the
 // page tree to a staging folder inside <out> and publishes it only after the restore, the validation and the fragments file have succeeded.
 // Off by default, so a download without them makes the reads it always made.

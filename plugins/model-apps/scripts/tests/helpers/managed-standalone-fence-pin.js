@@ -1,5 +1,5 @@
 'use strict';
-// What the standalone managed fence (lib/managed-standalone-fence.js) does, read from it as it stands, over a real workspace with real
+// What the standalone managed fence (host/managed-standalone-fence.js) does, read from it as it stands, over a real workspace with real
 // managed debt (helpers/managed-debt.js): for each export and each route its callers take — the page add / remove (genpage.js,
 // genpage-upload.js: the early read, the read under the leases, the barrier their transport is gated by), the teardown apply's entry
 // read (teardown-model-app.js) with its barrier (host/teardown-apply.js teardownBarrier) and the read under the build lease

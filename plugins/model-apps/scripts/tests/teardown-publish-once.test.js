@@ -360,7 +360,7 @@ test('the real vendored bundle turns three per-table PublishXml requests into on
   assert.match(afterPublishes[0].body.ParameterXml, /<entity>p5_alpha<\/entity>.*<entity>p5_beta<\/entity>.*<entity>p5_gamma<\/entity>/);
 });
 
-// The managed fence (lib/managed-standalone-fence.js): a build of the app left a managed change of one table unproved (pending) or a publish of it sent
+// The managed fence (host/managed-standalone-fence.js): a build of the app left a managed change of one table unproved (pending) or a publish of it sent
 // and not confirmed (uncertain). The resets' batched publish must not put that table's saved state live — whether the caller passed the barrier it
 // filled (the CLI does) or the engine discovers the debt itself — and the other tables still publish. A workspace with no store changes nothing (above).
 const { seedManagedDebt } = require('./helpers/managed-debt.js');

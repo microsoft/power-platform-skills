@@ -113,7 +113,7 @@ function createDeclaredBpfIo(ports) {
    * `personas` only when one was written; a store file that cannot be used
    * throws `managed-manifest-unusable`. `fragments`, when given, is an array a stale flow is pushed onto (noteBpfFragment) when its
    * declaration is proved and left out only for the personas it names; the caller writes them to the fragments file
-   * (lib/managed-fragments.js).
+   * (host/managed-fragments.js).
    */
   async function restoreManagedBpfs({ sdk, spec, file, environment, appUniqueName, solutionUniqueName, validate, fragments }) {
     const { groups, pending, invalid } = portsNow().store.readManagedFormFile({ file, environment, appUniqueName, solutionUniqueName }, 'bpf');
@@ -213,7 +213,7 @@ function sortByKey(list) {
   return list.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
-// A proved flow left out only for the personas its securityRoles name goes to the fragments file (lib/managed-fragments.js),
+// A proved flow left out only for the personas its securityRoles name goes to the fragments file (host/managed-fragments.js),
 // ready to paste. "Only" is checked, not assumed: the spec must validate with the flow (`next`, the flows it would hold) and a
 // stub for each missing persona. The stubs are never written. Without a collector nothing is noted.
 function noteBpfFragment(fragments, { key, reason, spec, declaration, next, missing, validate }) {

@@ -408,7 +408,7 @@ const WRITES = /\.(?:writeFileSync|writeFile|appendFileSync|appendFile|createWri
 const GUARDED_WRITERS = {
   'lib/safe-fs.js': /redactFileData\(data, opts\)/,
   'lib/apply-snapshot-store.js': /fs\.writeFileSync\(fd, redactFileData\(text\)\)/,
-  // The exclusive create the managed download's fragments file is made with: the caller hands the output guard as `redact` (lib/managed-fragments.js
+  // The exclusive create the managed download's fragments file is made with: the caller hands the output guard as `redact` (host/managed-fragments.js
   // and host/node/state-files.js both hand redactFileData, checked for every caller below), and the text is written only through it.
   'lib/exclusive-file.js': /fs\.writeFileSync\(fd, redact\(text\)\)/,
   // The records adapter masks the bytes once, before any write (and its version is of what the file holds): redacted as the text they
@@ -480,8 +480,8 @@ test('every write of file content in the plugin is a guarded writer or one of a 
 // lib/exclusive-file.js writes only through the `redact` its caller hands it, so it is as strong as the weakest caller: every
 // production script that loads it is found here, and each mention of createExclusiveFile in it is either the load itself or a call
 // whose fourth argument hands on the output guard, lib/output-redaction.js redactFileData — the one function lib/safe-fs.js writes through.
-const EXCLUSIVE_LOAD = /(?:const \{ createExclusiveFile \} = require\('(?:\.\/|\.\.\/\.\.\/lib\/)exclusive-file\.js'\);|require\('(?:\.\/|\.\.\/\.\.\/lib\/)exclusive-file\.js'\)\.createExclusiveFile\()/g;
-const EXCLUSIVE_GUARDED_CALL = /createExclusiveFile\([^(),]+(?:\(\))?, [^(),]+, [^(),]+, \(data\) => (?:require\('(?:\.\/|\.\.\/\.\.\/lib\/)output-redaction\.js'\)\.)?redactFileData\(data\)\)/g;
+const EXCLUSIVE_LOAD = /(?:const \{ createExclusiveFile \} = require\('(?:\.\/|(?:\.\.\/)+lib\/)exclusive-file\.js'\);|require\('(?:\.\/|(?:\.\.\/)+lib\/)exclusive-file\.js'\)\.createExclusiveFile\()/g;
+const EXCLUSIVE_GUARDED_CALL = /createExclusiveFile\([^(),]+(?:\(\))?, [^(),]+, [^(),]+, \(data\) => (?:require\('(?:\.\/|(?:\.\.\/)+lib\/)output-redaction\.js'\)\.)?redactFileData\(data\)\)/g;
 function exclusiveFileCallerProblems(label, source) {
   const text = withoutComments(source);
   const problems = [];
@@ -492,7 +492,7 @@ function exclusiveFileCallerProblems(label, source) {
   const destructured = /const \{ createExclusiveFile \} = require\(/.test(text) ? 1 : 0;
   if (!guarded || mentions !== guarded + destructured) problems.push(`${label}: ${mentions - destructured} use(s) of createExclusiveFile, ${guarded} handing redactFileData as its redact`);
   if (!loads) problems.push(`${label}: loads lib/exclusive-file.js in a way this check does not read`);
-  if (!/require\('(?:\.\/|\.\.\/\.\.\/lib\/)output-redaction\.js'\)/.test(text)) problems.push(`${label}: its redactFileData is not lib/output-redaction.js's`);
+  if (!/require\('(?:\.\/|(?:\.\.\/)+lib\/)output-redaction\.js'\)/.test(text)) problems.push(`${label}: its redactFileData is not lib/output-redaction.js's`);
   return problems;
 }
 
@@ -500,13 +500,13 @@ test('every production caller of lib/exclusive-file.js hands it the output guard
   const callers = productionScripts()
     .filter((file) => scriptLabel(file) !== 'lib/exclusive-file.js' && /exclusive-file(?:\.js)?['"]/.test(withoutComments(fs.readFileSync(file, 'utf8'))))
     .map((file) => [scriptLabel(file), fs.readFileSync(file, 'utf8')]);
-  assert.deepStrictEqual(callers.map(([label]) => label).sort(), ['host/node/state-files.js', 'lib/managed-fragments.js'], 'a caller of lib/exclusive-file.js was added or removed');
+  assert.deepStrictEqual(callers.map(([label]) => label).sort(), ['host/managed-fragments.js', 'host/node/state-files.js'], 'a caller of lib/exclusive-file.js was added or removed');
   for (const [label, source] of callers) assert.deepStrictEqual(exclusiveFileCallerProblems(label, source), [], `${label} hands the guard`);
   // The check is not satisfied by a caller that hands another function, takes redactFileData from elsewhere, or adds an unguarded call.
   for (const [label, source] of callers) {
     for (const mutant of [
       source.replace(/\(data\) => (?:require\([^)]*\)\.)?redactFileData\(data\)/, '(data) => String(data)'),
-      source.replace(/require\('(\.\/|\.\.\/\.\.\/lib\/)output-redaction\.js'\)/g, "require('$1redact-nothing.js')"),
+      source.replace(/require\('(\.\/|(?:\.\.\/)+lib\/)output-redaction\.js'\)/g, "require('$1redact-nothing.js')"),
       `${source}\nmodule.exports.again = (fs, f, t) => require('./exclusive-file.js').createExclusiveFile(fs, f, t, (d) => d);\n`,
     ]) {
       assert.notStrictEqual(mutant, source, `${label}: the mutant changes the caller`);

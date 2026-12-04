@@ -1,5 +1,5 @@
 'use strict'; // @test area=genpage layer=recorded kind=golden
-// The page plan (engine/features/pages/page-plan.js) and the lexical page-file rule it holds every target to (lib/page-file-targets.js
+// The page plan (engine/features/pages/page-plan.js) and the lexical page-file rule it holds every target to (host/page-file-targets.js
 // pageFileProblems without a working directory; its lexical half is engine/features/pages/page-file-rules.js) pinned as recorded
 // from the code before they moved into the engine: for each
 // scenario (engine/tests/helpers/page-plan-vectors.js) the plan's whole text or the refusal's class and words, each helper's

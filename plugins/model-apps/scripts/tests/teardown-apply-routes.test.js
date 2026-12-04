@@ -908,7 +908,7 @@ describe('named cases', () => {
         './lib/sdk-http-client.js': { ...require('../lib/sdk-http-client.js'), createAzHttpClient: denied('createAzHttpClient') },
         './host/node-transport.js': { ...require('../host/node-transport.js'), nodeTransport: denied('nodeTransport') },
         './host/sdk-teardown.js': { ...require('../host/sdk-teardown.js'), runTeardown: denied('runTeardown') },
-        './lib/managed-standalone-fence.js': { ...realFence, openStandaloneManagedFence: (...a) => { fences.push(a[0].workspaceDir); return realFence.openStandaloneManagedFence(...a); } },
+        './host/managed-standalone-fence.js': { ...realFence, openStandaloneManagedFence: (...a) => { fences.push(a[0].workspaceDir); return realFence.openStandaloneManagedFence(...a); } },
       },
     });
     assert.deepEqual(opened, []);

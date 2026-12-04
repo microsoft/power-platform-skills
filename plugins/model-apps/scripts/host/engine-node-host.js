@@ -47,7 +47,7 @@ function commandVerifyEnvironment() {
 }
 
 // app.build's environment (applyForwarders) comes first, so that every member another operation already names stays that
-// operation's: verifySpec is app.verify's (the verify command's own binding of lib/verify-spec.js verifySpec), dataverseOrigin and
+// operation's: verifySpec is app.verify's (the verify command's own binding of host/verify-spec.js verifySpec), dataverseOrigin and
 // appUniqueName configuration.recover's (the same functions, by that command's bindings), and app.build reaches them there.
 function defaultEnvironment() {
   return {

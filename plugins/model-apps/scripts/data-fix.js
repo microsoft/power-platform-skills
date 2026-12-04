@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // Bulk data repair of existing rows: plan (GET-only), apply an approved plan, resume its notAttempted rows, revert.
-// lib/data-fix-runner.js holds the rules; this is the command line around it. Business values — before/after, row names,
+// host/data-fix-runner.js holds the rules; this is the command line around it. Business values — before/after, row names,
 // the filter text — go only to the private files under <app-dir>/.data-fix/<planId>/; stdout carries counts, codes,
 // digests and paths. This plugin sends no telemetry from this command.
 //

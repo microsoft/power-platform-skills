@@ -25,7 +25,7 @@
 //                               baseline, best-effort, from the spec bytes staged, with an UNSAFE_OUTPUT failure named in a
 //                               WARNING line as the download does.
 //
-// The managed fragments file is written by the host's own hook (managed.fragments, lib/managed-fragments.js), never through a key:
+// The managed fragments file is written by the host's own hook (managed.fragments, host/managed-fragments.js), never through a key:
 // it is made exclusively under a name chosen when it is made, so its key is refused at write().
 // What failed, and the error it failed with, is kept for the invocation (`failure()`), never put in an answer: the port answers
 // only the contract's kinds, and the caller says what they mean in its own words.

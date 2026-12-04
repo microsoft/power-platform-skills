@@ -88,7 +88,7 @@ function readTargets(pagesTables, text, { kind = null, doc = null } = {}) {
     // `./overview.tsx` in the preview and `overview.tsx` in the written plan name the same page.
     // Read by the page-file gate's own rule, `## Pages` in the written plan and `### Pages (N total)` in the
     // preview alike. More than one table with a File column names nothing — a Pages table quoted in the
-    // requirements used to stand in for the real one (lib/page-file-targets.js pagesSections).
+    // requirements used to stand in for the real one (host/page-file-targets.js pagesSections).
     const { tables, unreadable } = pagesTables(src);
     if (unreadable || tables.length > 1) return null;
     const files = tables[0];

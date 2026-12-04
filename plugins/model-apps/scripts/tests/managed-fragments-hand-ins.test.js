@@ -1,5 +1,5 @@
 'use strict'; // @test area=download layer=unit kind=pin
-// What lib/managed-fragments.js asks of Node while it writes the fragments file, held to what it asked before its logic moved into
+// What host/managed-fragments.js asks of Node while it writes the fragments file, held to what it asked before its logic moved into
 // the engine (fixtures/managed-fragments-hand-ins.json, recorded by this file from that code). The `path`, `fs` and `crypto` module
 // objects and the global `Date` are instrumented for one settleFragments call at a time, and the table is every member READ (the
 // moment it is taken), every call (its arguments, as paths under the run's folder, and its receiver), every time the clock is read

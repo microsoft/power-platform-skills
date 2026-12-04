@@ -45,7 +45,9 @@ const { redactFileData, redactOutput } = require('../../lib/output-redaction.js'
 const { createManagedBindings } = require('../../../engine/managed/managed-bindings.js');
 
 const LIB = nodePath.join(__dirname, '..', '..', 'lib');
-const OWN = new Set(['ordinary-view-continuation.js', 'managed-epoch-hold.js', 'stable-view-refusal.js'].map((f) => nodePath.join(LIB, f)));
+// A library module since moved from scripts/lib to scripts/host is found there.
+const at = (file) => (nodeFs.existsSync(nodePath.join(LIB, file)) ? nodePath.join(LIB, file) : nodePath.join(__dirname, '..', '..', 'host', file));
+const OWN = new Set(['ordinary-view-continuation.js', 'managed-epoch-hold.js', 'stable-view-refusal.js'].map(at));
 
 // Load `entry` (one of OWN) with the library's own source, its specifiers in `seams` answered by them, the rest of OWN loaded the same
 // way (one copy per call of loadOver: `cache`), and anything else by Node's require.
@@ -148,18 +150,18 @@ function createMemoryWriterHostStores(state, records, { clock } = {}) {
   const seams = {
     'node:fs': memoryFs,
     'node:path': nodePath.posix,
-    [nodePath.join(LIB, 'page-ownership-records.js')]: Object.freeze({ environmentFingerprint: records.environmentFingerprint, workspaceRoot: records.workspaceRoot }),
-    [nodePath.join(LIB, 'record-lease.js')]: Object.freeze({ withRecordLease }),
-    [nodePath.join(LIB, 'apply-snapshot-store.js')]: Object.freeze({ writeFileAtomic: (file, text) => files.writeAtomic(file, redactFileData(text)) }),
+    [at('page-ownership-records.js')]: Object.freeze({ environmentFingerprint: records.environmentFingerprint, workspaceRoot: records.workspaceRoot }),
+    [at('record-lease.js')]: Object.freeze({ withRecordLease }),
+    [at('apply-snapshot-store.js')]: Object.freeze({ writeFileAtomic: (file, text) => files.writeAtomic(file, redactFileData(text)) }),
   };
   // Loaded at the first call, so a composition that never reads these stores compiles neither module.
   let load;
-  const lib = (name) => { load = load || loaderOver(seams); return load(nodePath.join(LIB, name)); };
+  const lib = (name) => { load = load || loaderOver(seams); return load(at(name)); };
   const continuations = () => lib('ordinary-view-continuation.js');
   const fileStore = memoryManagedBindingsStore(state, records, files, () => lib('managed-epoch-hold.js'), clock);
   let made;
   const bindings = () => (made = made || createManagedBindings(fileStore));
-  Object.defineProperty(seams, nodePath.join(LIB, 'managed-bindings.js'), { enumerable: true, get: bindings });
+  Object.defineProperty(seams, at('managed-bindings.js'), { enumerable: true, get: bindings });
   const refusals = () => lib('stable-view-refusal.js');
   const write = (file, text) => { files.mkdirp(nodePath.posix.dirname(file)); files.writeAtomic(file, text); };
 

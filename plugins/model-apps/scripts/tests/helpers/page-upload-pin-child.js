@@ -115,7 +115,7 @@ instrument('lib/genpage-sdk.js', ['makeGenpageSdk', 'readTurnRecord']);
 instrument('host/node-transport.js', ['nodeTransport']);
 instrument('lib/page-turn-store.js', ['appTurnStore']);
 instrument('host/standalone-page-lease.js', ['withStandalonePagesLease']);
-instrument('lib/managed-standalone-fence.js', ['openStandaloneAppWriteFence']);
+instrument('host/managed-standalone-fence.js', ['openStandaloneAppWriteFence']);
 instrument('../engine/transport/throttle-budget.js', ['makeThrottleBudget']);
 instrument('../engine/support/left-on-disk.js', ['leftOnDiskWarning']);
 instrument('lib/safe-fs.js', ['writeFileSafe']);

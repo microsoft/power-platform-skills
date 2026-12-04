@@ -96,7 +96,7 @@ test('the page plan is written with the spec migration and the page-file rule ta
   const r = child(dir, `
 const script = require(path.join(S, 'write-page-plan.js'));
 require(path.join(S, 'host', 'app-spec.js')).migrateAppSpec = () => { throw new Error('replaced after start-up'); };
-require(path.join(S, 'lib', 'page-file-targets.js')).pageFileProblems = () => { throw new Error('replaced after start-up'); };
+require(path.join(S, 'host', 'page-file-targets.js')).pageFileProblems = () => { throw new Error('replaced after start-up'); };
 process.argv = [process.execPath, 'write-page-plan.js', '--spec', '@' + path.join(D, 'app-spec.json'), '--working-dir', D];
 script.main();`);
   assert.equal(r.status, 0, r.stderr);
@@ -108,7 +108,7 @@ test('the plan gate reads Pages tables with the reader it took at start-up, call
   const plan = ['## Genpage Plan', '', '### Pages (1 total)', '| Page | File | Purpose | Entities |', '|------|------|---------|----------|', '| Page | page.tsx | One | x |', ''].join('\n');
   const dir = withFiles('captures-provenance-', { 'genpage-plan.md': plan });
   const r = child(dir, `
-const targets = require(path.join(S, 'lib', 'page-file-targets.js'));
+const targets = require(path.join(S, 'host', 'page-file-targets.js'));
 const original = targets.pagesTables;
 const receivers = [];
 targets.pagesTables = function (...args) { receivers.push(this === undefined ? 'bare' : typeof this); return original(...args); };

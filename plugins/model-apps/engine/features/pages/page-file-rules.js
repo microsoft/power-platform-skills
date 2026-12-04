@@ -3,7 +3,7 @@
 // (scripts/host/page-file-targets.js pageFileProblems, which adds the checks that read the disk when it is given a working
 // directory). It is plain JavaScript with no host API, so the page plan (features/pages/page-plan.js), which runs no disk check,
 // holds every target to it in any host, and the Node rule runs the very same checks in the very same order before its own.
-// The raw shapes refused, and why, are listed at the head of lib/page-file-targets.js; each is one problem code here:
+// The raw shapes refused, and why, are listed at the head of host/page-file-targets.js; each is one problem code here:
 //   empty  absolute  backslash  traversal  unportable  shell  extension  collision
 // A host that reads a disk hands its checks in as `disk` (see pageTargetProblems): they run where the Node rule always ran them —
 // after a written name's lexical checks and before the collision check of the plan's own names — so the problems keep their order.
@@ -55,7 +55,7 @@ const ABSOLUTE = /^(?:[\\/]|[A-Za-z]:)/;
  * lexical safety rules and for collisions — a new page is never written over one, and two of them colliding is still reported —
  * but not by the write-target rules (the `.tsx` extension, and any disk check), which guard a file about to be written.
  *
- * `disk`, when a host gives it, adds the checks that read the disk (lib/page-file-targets.js):
+ * `disk`, when a host gives it, adds the checks that read the disk (host/page-file-targets.js):
  *   - `written(file, add)` runs for a written name that passed every lexical check, before the collision check of the plan's
  *     own names; it reports what it finds through `add(file, code, message)` and answers true when it reported something;
  *   - `built(file)` runs for a built name after its collision check, to put on record where the name really resolves.

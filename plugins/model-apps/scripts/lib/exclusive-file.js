@@ -1,5 +1,5 @@
 'use strict';
-// The Node half of the `files.createNew(file, text)` port member (scripts/host/node/state-files.js and lib/managed-fragments.js; the
+// The Node half of the `files.createNew(file, text)` port member (scripts/host/node/state-files.js and host/managed-fragments.js; the
 // managed download's fragments file, engine/managed/managed-fragments.js, is what calls it): make `file` with an EXCLUSIVE create and
 // write `text` into it, never over anything that holds the name. It answers
 //   'taken'          the name holds something (a file, a folder, a link, a dangling link): nothing there is touched;
@@ -17,7 +17,7 @@
 //
 // `fs` is the module object and each member is looked up AT CALL (tests replace `fs.openSync`, … with `t.mock.method`); `redact` is
 // the output guard every guarded writer writes through (lib/output-redaction.js redactFileData), handed in by the caller, so the
-// caller decides when it was taken. The calls and their order are the ones lib/managed-fragments.js made before it moved:
+// caller decides when it was taken. The calls and their order are the ones host/managed-fragments.js made before it moved:
 // lstat, open 'wx', fstat (bigint), lstat (bigint), write, fsync, close.
 function createExclusiveFile(fs, file, text, redact) {
   try {

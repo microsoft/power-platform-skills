@@ -56,8 +56,8 @@ const FOLD_IN_PROGRESS = true;
 const STRICT_ENV = 'MODEL_APPS_FOLD_STRICT';
 const MOVES_DIR = path.resolve(__dirname, '..', 'fold-moves');
 
-// [the file a module was cut from, the parts it was cut into]. Read by foldSplitOrigin.
-const FOLD_SPLITS = Object.freeze([['scripts/host/sdk-build.js', /^scripts\/lib\/build-writer\/[^/]+\.js$/]]);
+// [the file a module was cut from, the parts it was cut into (lib/build-writer, now host/build-writer)]. Read by foldSplitOrigin.
+const FOLD_SPLITS = Object.freeze([['scripts/host/sdk-build.js', /^scripts\/(?:lib|host)\/build-writer\/[^/]+\.js$/]]);
 
 /** While folding: the file a module (plugin-relative) was cut out of, when it is a part of a FOLD_SPLITS cut; else null. */
 function foldSplitOrigin(rel, folding = relaxed()) {

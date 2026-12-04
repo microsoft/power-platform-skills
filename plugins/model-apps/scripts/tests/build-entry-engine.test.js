@@ -397,7 +397,7 @@ test('from main(), a rerun whose reclaimed activation mark is refused because an
 test('on the engine route an advisory verify that cannot run is a warning: the build reached from the real entry still succeeds, its writes made', async (t) => {
   const realVerifySpec = require('../host/verify-spec.js');
   const failing = { ...realVerifySpec, verifySpec: async () => { throw new Error('the verify read failed'); } };
-  const r = await mainRun(t, declaredSpec(), { argv: [...PUBLISH, '--verify'], modules: { './lib/verify-spec.js': failing } });
+  const r = await mainRun(t, declaredSpec(), { argv: [...PUBLISH, '--verify'], modules: { './host/verify-spec.js': failing } });
   ok(r);
   assert.match(r.run.cli.stderrText(), /verify step could not run \(build itself succeeded\): the verify read failed/);
   assert.ok(writesOf(r.route.wire)['POST savedqueries'] > 0, 'the build wrote before its verify');
@@ -628,7 +628,7 @@ test('on the engine route a changed-only apply decides and records as today\'s r
 });
 
 // A generation that moves after the inner build succeeded, as a teardown or another build would move it: just before the flow writes
-// the snapshot that would bless this run (lib/changed-only-flow.js, its compare-and-swap), so the inner build and its end are done.
+// the snapshot that would bless this run (host/changed-only-flow.js, its compare-and-swap), so the inner build and its end are done.
 function moveBeforeTheSnapshotWrite(t) {
   const cas = snapshots.casWriteSnapshot;
   const armed = { on: false };
@@ -675,7 +675,7 @@ test('on the engine route a generation that moves after the inner build succeede
   assert.deepStrictEqual(seen.engine, seen.today);
 });
 
-// A fast page apply is blessed only by a verify that ran and passed (lib/changed-only-flow.js: a fast decision needs `verify.ok`, where a full
+// A fast page apply is blessed only by a verify that ran and passed (host/changed-only-flow.js: a fast decision needs `verify.ok`, where a full
 // one accepts no verify at all). The inline verify is answered as failed for the fast step alone, through the command's own verify module, so
 // the cold build before it is the real one and leaves the baseline the failed fast apply must not overwrite. After it the next apply cannot
 // trust the snapshot and builds in full again.
@@ -686,7 +686,7 @@ test('on the engine route a fast changed-only page apply whose verify fails exit
   const orgOf = org.makeOrg();
   const verifyModule = require('../host/verify-spec.js');
   const failing = { on: false, calls: 0 };
-  const modules = { './lib/verify-spec.js': { ...verifyModule, verifySpec: async (...args) => {
+  const modules = { './host/verify-spec.js': { ...verifyModule, verifySpec: async (...args) => {
     if (!failing.on) return verifyModule.verifySpec(...args);
     failing.calls += 1;
     return { ok: false, checks: [{ kind: 'page', name: 'overview' }], missing: [{ kind: 'page', name: 'overview' }] };
@@ -723,7 +723,7 @@ test('on the engine route a fast changed-only page apply whose verify fails exit
   assert.notStrictEqual(lastApplied(folder), baseline, 'the edited page is recorded');
 });
 
-// The identity a changed-only snapshot is bound to (lib/changed-only-flow.js resolveLiveIdentity, identityMatches): the organisation
+// The identity a changed-only snapshot is bound to (host/changed-only-flow.js resolveLiveIdentity, identityMatches): the organisation
 // (WhoAmI) and the app (found by its unique name). A snapshot recorded against another organisation or another app, or an app deleted
 // since, says nothing about what this environment holds, so a changed-only apply over it cannot be fast or a no-op: it falls back to a
 // full build: every page is built again (an unchanged one is read and left as it is) and the site map is written again. Only the fallback that proved it made a fresh app (the deleted one) records

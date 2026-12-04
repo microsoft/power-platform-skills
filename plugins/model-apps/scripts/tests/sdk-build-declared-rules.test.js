@@ -6,7 +6,7 @@
 // client over an in-memory workflow table (helpers/workflow-wire.js) that enforces If-Match, with the CLI's transport shape: the
 // publication barrier with the send observer inside it, and the gate on the client.
 // The round trip is here too: the typed approval (build-model-app.js authorizationKeys), verify's check of a bound rule
-// (lib/verify-spec.js over verify-model-app.js readerFor) and the explicit managed download's restore (download-model-app.js main), each
+// (host/verify-spec.js over verify-model-app.js readerFor) and the explicit managed download's restore (download-model-app.js main), each
 // over the same wire, and the whole CLI assembly (build-model-app.js buildModelApp) from the printed approval to the download.
 // The build path is behind engine/contract/declared-features.js; each test sets it explicitly and restores it.
 

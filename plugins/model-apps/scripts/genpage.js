@@ -360,7 +360,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
     if (!(error instanceof UsageError)) throw error;
     return (deps.usageError || exitWithUsage)(error.message, error.verb);
   }
-  // The managed debt of the app's workspace (lib/managed-standalone-fence.js): a navigation edit writes and publishes the app, which puts live the
+  // The managed debt of the app's workspace (host/managed-standalone-fence.js): a navigation edit writes and publishes the app, which puts live the
   // saved forms the app holds, so while a build's managed change is unproved or may have been sent unconfirmed, the edit is refused before anything
   // is written. It is read twice: now, so an edit that cannot run builds no backend, and again under the app's leases before the edit's first read
   // or write (`underLease`) — that second read is the one that decides, and it fills the barrier the backend's transport is gated by. No store in

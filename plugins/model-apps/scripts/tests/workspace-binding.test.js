@@ -1090,7 +1090,7 @@ function loadVerify(argv, { requests = [], sdkDirs = [], verifySpec = null } = {
       createNodeWorkspaceStorage: (dir) => { sdkDirs.push(dir); return real.createNodeWorkspaceStorage(dir); },
     },
   };
-  if (verifySpec) requires['./lib/verify-spec.js'] = { verifySpec };
+  if (verifySpec) requires['./host/verify-spec.js'] = { verifySpec };
   const cli = loadCli(path.join(scriptsDir, 'verify-model-app.js'), { argv, requires });
   return { cli, output: () => `${authCli.stdoutText()}${authCli.stderrText()}` };
 }

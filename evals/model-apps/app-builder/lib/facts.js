@@ -24,7 +24,7 @@ const { SUBGRID_CLASS_ID, splitSubgrids, columnItems } = pluginEngine('contract/
 const { TIMELINE_CLASS_ID, wantsTimeline } = pluginEngine('contract/form-timeline.js');
 const { decodeXmlEntities } = pluginEngine('features/app/sitemap-pages.js');
 const { schemaFacts } = pluginEngine('features/tables/schema-facts.js');
-const { verifySpec } = pluginLib('verify-spec.js');
+const { verifySpec } = pluginHost('verify-spec.js');
 const { formOrderSpecOf, isMainForm, plannedMainFormSequence } = pluginEngine('contract/form-order.js');
 // Round-trip (edit/download) + teardown oracles: both plugin primitives are PURE — planTeardown does
 // no I/O, and hydrateSpec takes an injected `read`, so we can grade the compared hydration subset

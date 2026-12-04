@@ -130,7 +130,7 @@ function fixture(t, { app = spec(), org = createLifecycleOrg(), reply, runAttemp
         if (endpoint === '/WhoAmI') trace.push('identity WhoAmI');
         if (endpoint === '/appmodules' && trace.at(-1) === 'identity WhoAmI') trace.push('identity app');
         if (endpoint.endsWith('.ExportTranslation')) trace.push('export translation');
-        // The fresh app's identity, read once when the build ends (lib/changed-only-flow.js endDeps.before), after the verify is journalled.
+        // The fresh app's identity, read once when the build ends (host/changed-only-flow.js endDeps.before), after the verify is journalled.
         if (endpoint === '/appmodules' && req.method === 'GET' && /\$select=appmoduleid&/.test(req.url) &&
           trace.slice(traceStart).some((event) => event.startsWith('journal verify'))) trace.push('new identity read');
         if (endpoint === '/uxagentprojects' && req.method === 'GET' && trace.slice(traceStart).includes('verify')) trace.push('verify page wire');

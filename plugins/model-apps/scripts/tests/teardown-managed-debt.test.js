@@ -1,7 +1,7 @@
 'use strict'; // @test area=teardown layer=root kind=behaviour
 // The teardown command line with managed publication debt in its workspace, through the real entry (teardown-model-app.js main,
 // and its own failure handler) on the engine route over the stateful fake organisation, reached through an in-memory socket
-// (helpers/teardown-engine-route.js). The entry opens the standalone managed fence (lib/managed-standalone-fence.js), and the
+// (helpers/teardown-engine-route.js). The entry opens the standalone managed fence (host/managed-standalone-fence.js), and the
 // publication barrier it hands back (lib/publication-barrier.js) is the one the engine's write root screens each publication with
 // (host/teardown-apply.js, engine/gates/write-root.js). Debt the store holds for a table — an attempt not yet proved, or a publish
 // sent and never confirmed (helpers/managed-debt.js) — withholds the publish of that table; a store that cannot be read binds a
@@ -210,7 +210,7 @@ const sdkWithoutBatchedPublish = {
 function afterFirstFenceRead(then) {
   const real = require('../host/managed-standalone-fence.js');
   let first = true;
-  return { './lib/managed-standalone-fence.js': { ...real, openStandaloneManagedFence: (...args) => {
+  return { './host/managed-standalone-fence.js': { ...real, openStandaloneManagedFence: (...args) => {
     const fence = real.openStandaloneManagedFence(...args);
     if (first) { first = false; then(); }
     return fence;

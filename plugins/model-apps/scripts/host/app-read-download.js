@@ -297,7 +297,7 @@ function thrownAgain(error) {
  * @param {{ env: string, file: string, outDir: string, connections?: Function, write: (text: string) => void }} context
  */
 function managedRestore({ env, file, outDir, connections, write }) {
-  // The proved items the restore leaves out only for what the download cannot bring (lib/managed-fragments.js).
+  // The proved items the restore leaves out only for what the download cannot bring (host/managed-fragments.js).
   const fragments = [];
   const restored = {};
   let storeRev = null;

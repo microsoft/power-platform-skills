@@ -333,7 +333,7 @@ test('a barrier that withholds everything, bound to the root: a PublishXml of ta
   w.host.assertDone();
 });
 
-// Under a withhold-all barrier a `$batch` is read part by part (lib/withhold-all-batch.js): only a batch every part of which is
+// Under a withhold-all barrier a `$batch` is read part by part (host/withhold-all-batch.js): only a batch every part of which is
 // proved to publish no table or dashboard is sent. Each refusal is one the gate admits for its kind (engine/gates/leave-loop.js
 // WITHHELD): a batch names the tables it publishes, and none when it cannot tell — the empty slot, a declared difference that
 // a maker reads only for names that are genuinely unknown.
@@ -375,7 +375,7 @@ test('a barrier that withholds everything reads every part of a batch: a publish
   w.host.assertDone();
 });
 
-// One bounded reading of a publish under a withhold-all barrier (lib/withhold-all-batch.js), the same alone and as a batch part:
+// One bounded reading of a publish under a withhold-all barrier (host/withhold-all-batch.js), the same alone and as a batch part:
 // a spelling of a target the plugin's writers never send (`<entity >`, a CDATA name, a list of another kind) is not a smaller set
 // of names but a publish not read, so it is refused unsent, never forwarded because no `<entity>` was matched. So is anything
 // past the bounds: the gate's budget for one ParameterXml, three elements deep, the batch's text and its parts.

@@ -48,7 +48,7 @@ test('the native class is the bare upper-case GUID the comparison makes of every
 test('the download and verify use this classification, and neither defines one of its own', () => {
   const plugin = path.resolve(__dirname, '..', '..');
   // The download's dashboard read lives in engine/read/dashboards.js (the read the download script hands its run to), so the
-  // classification is asked there; the verify asks it in its pass under engine/verify/ (lib/verify-spec.js only binds it), read whole.
+  // classification is asked there; the verify asks it in its pass under engine/verify/ (host/verify-spec.js only binds it), read whole.
   for (const file of [path.join('engine', 'read', 'dashboards.js'), path.join('engine', 'verify')]) {
     const source = file === path.join('engine', 'verify') ? require('./helpers/verify-pass-source.js').verifyPassSource().text
       : fs.readFileSync(path.join(plugin, file), 'utf8');

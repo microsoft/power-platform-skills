@@ -628,7 +628,7 @@ test('REAL BUNDLE: the same state reaches the SDK\'s guarded pin — through a t
     }
   });
 });
-// The managed fence (lib/managed-standalone-fence.js): a page edit that names an app writes and publishes it, which puts live the saved forms the app
+// The managed fence (host/managed-standalone-fence.js): a page edit that names an app writes and publishes it, which puts live the saved forms the app
 // holds. While a build of the app's workspace left a managed change unproved (pending) or a publish of it sent and not confirmed (uncertain), each
 // such entry is refused before anything is written — no navigation write, no AddAppComponents, no publish. An app folder with no store is unchanged
 // (every test above).

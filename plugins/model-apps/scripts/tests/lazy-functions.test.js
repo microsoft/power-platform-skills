@@ -27,7 +27,7 @@ function productFiles(dir) {
 }
 
 // The shapes taken through the helper, e.g.
-//   const { verifySpec, readerFor } = lazyFunctions(() => require('./lib/verify-spec.js'));
+//   const { verifySpec, readerFor } = lazyFunctions(() => require('./host/verify-spec.js'));
 //   assertDashboardRecordsClear: lazyFunctions(() => require('./lib/dashboard-create-journal.js')).assertDashboardRecordsClear,
 const GROUP = /const \{([^}]+)\} = (?:require\('[^']+'\)\.)?lazyFunctions\(\(\) => require\('([^']+)'\)\)/g;
 const MEMBER = /lazyFunctions\(\(\) => require\('([^']+)'\)\)\.(\w+)/g;

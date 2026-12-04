@@ -1,6 +1,6 @@
 'use strict';
 // #588 item 4: page filenames come from a plan an AI planner wrote, and parallel workers write to them
-// unattended. One rule (lib/page-file-targets.js) decides which names are safe, and /genpage runs it
+// unattended. One rule (host/page-file-targets.js) decides which names are safe, and /genpage runs it
 // through check-page-files.js before it dispatches any worker.
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -102,7 +102,7 @@ async function runEntry(host) {
   // refusal is a failed preview, never a fallback).
   if (!apply) return emitResult(...(await require('./host/app-teardown-plan.js').planForTeardown({ env, spec, workspaceDir, log: (m) => process.stderr.write(m + '\n'), cliEmit })));
   // The managed debt a build of this app left in its workspace, read before the client exists so the client's transport is gated by it from
-  // its first request (lib/managed-standalone-fence.js); the read that decides is made under the build lease (lib/managed-standalone-fence.js rereadManagedFence).
+  // its first request (host/managed-standalone-fence.js); the read that decides is made under the build lease (host/managed-standalone-fence.js rereadManagedFence).
   let managed;
   try {
     managed = { publicationBarrier: openStandaloneManagedFence({ environment: env, workspaceDir, spec }).barrier };

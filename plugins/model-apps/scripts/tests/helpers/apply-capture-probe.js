@@ -26,9 +26,9 @@ const OBSERVED = Object.freeze([
   'host/build-journal.js',
   'lib/publication-barrier.js',
   'lib/genpage-sdk.js',
-  'lib/verify-spec.js',
+  'host/verify-spec.js',
   'host/engine-build-deps.js',
-  'lib/changed-only-flow.js',
+  'host/changed-only-flow.js',
   'lib/creates-passthrough.js',
   'list-connections.js',
   'lib/telemetry/skill-completed.js',
@@ -43,7 +43,7 @@ const OBSERVED = Object.freeze([
 const CRYPTO = ['randomUUID', 'randomBytes', 'createHash'];
 const HANDED = Object.freeze({
   'host/engine-build-deps.js#engineBuildDeps': ['discoverOpDiffState', (a) => a[2] && a[2].discoverOpDiffState],
-  'lib/changed-only-flow.js#runChangedOnlyApply': ['buildModelApp', (a) => a[0] && a[0].deps && a[0].deps.buildModelApp],
+  'host/changed-only-flow.js#runChangedOnlyApply': ['buildModelApp', (a) => a[0] && a[0].deps && a[0].deps.buildModelApp],
 });
 
 const config = global.__modelAppsRouteOracleConfig || {};

@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=transition
-// Locks on the exact-epoch hold (lib/managed-epoch-hold.js through engine/gates/epoch-hold.js) that a change granting a managed
+// Locks on the exact-epoch hold (host/managed-epoch-hold.js through engine/gates/epoch-hold.js) that a change granting a managed
 // attempt's late sends must leave as they are:
 //   - today's (ambient) route never asks a store to hold an epoch: its attempt is counted by the ambient send observer, and its
 //     sends are never fenced, so a grant can change nothing there; nor does it load the engine route's lifecycle, build
