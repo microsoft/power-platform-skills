@@ -1,6 +1,6 @@
 'use strict';
 // The bridge between the build command and the default build's configuration create writer (#807,
-// lib/configuration-create-writer.js): the build's raw authenticated HttpClient and what the writer needs beside it, held for
+// host/configuration-create-writer.js): the build's raw authenticated HttpClient and what the writer needs beside it, held for
 // one SDK object.
 //
 // It is its own module, with no requires, because build-model-app.js makeSdk attaches it to EVERY build's SDK, while the

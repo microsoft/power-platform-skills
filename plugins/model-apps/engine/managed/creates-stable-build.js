@@ -478,7 +478,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
           else if (creating) {
             changed = changedDraft();
             // A create every send of which the service protection limits refused, as the store proves it: one definite line, or, when
-            // its companion could not be written, the refusal said with the kept draft's remedy (lib/stable-view-refusal.js refusedStop).
+            // its companion could not be written, the refusal said with the kept draft's remedy (host/stable-view-refusal.js refusedStop).
             stop = changed ? null : refusal().refusedStop({ store, barrier, scope, kind, key, label, id, token, epoch: sendEpoch, r, witness: seen ? seen.hashes : witness, provenUnsent: hand('bindings').attemptProvenUnsent });
             if (stop && stop.definite) throw coded(stop.code, `${stop.code}: ${stop.message}`, { findings: [stop] });
             kept = await keptOwnDraft(kind, key, id, stop);

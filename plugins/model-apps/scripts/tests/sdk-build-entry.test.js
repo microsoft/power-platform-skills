@@ -447,7 +447,7 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     'engine/ports/leases.js', 'engine/features/commands/command-state-transport.js', 'scripts/lib/creates-passthrough.js',
     'engine/contract/operation-inputs.js']);
   // Exempt too, by name, since the app component limit's logic moved into the engine (engine/features/app/app-component-scope.js): the
-  // Node ports and engine support its library binding (lib/app-component-scope.js) now loads first, when the page backend's module loads
+  // Node ports and engine support its library binding (host/app-component-scope.js) now loads first, when the page backend's module loads
   // it. They were loaded later, by other modules; the limit's binding, the backend and every other module keep their places.
   const LOADED_BY_THE_APP_LIMIT = new Set(['scripts/host/node/ports/hostBytes.js', 'scripts/host/node/url.js', 'engine/support/required-ports.js',
     'engine/support/utf8.js', 'engine/support/errors.js', 'engine/support/bytes.js']);

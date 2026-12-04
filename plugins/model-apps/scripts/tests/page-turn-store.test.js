@@ -1,5 +1,5 @@
 'use strict';
-// The file store of page turn records (lib/page-turn-store.js): the first record for an id wins, and a record it cannot read is refused and left as it is.
+// The file store of page turn records (host/page-turn-store.js): the first record for an id wins, and a record it cannot read is refused and left as it is.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');

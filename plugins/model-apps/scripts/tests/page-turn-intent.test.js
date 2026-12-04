@@ -1,5 +1,5 @@
 'use strict';
-// The normalized page turn request (lib/page-turn-intent.js): what a caller-held turn id is bound to, and the closed record that keeps it.
+// The normalized page turn request (host/page-turn-intent.js): what a caller-held turn id is bound to, and the closed record that keeps it.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const {

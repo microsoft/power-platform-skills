@@ -34,7 +34,7 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // rows' reader of the caller's own (the root puts the lease's client in `commandStateClient`; today's route still takes one, tests inject
   // a fake), or an apply that may work pages with no page backend (pagesPhase would make one over the environment, even to remove pages).
   // Declared business rules and process flows pass: their workflow effects are sent through the lease's workflow port and their managed
-  // lifecycles run on the runner the lease binds for them (lib/workflow-drive.js workflowLifecycleRunner).
+  // lifecycles run on the runner the lease binds for them (host/workflow-drive.js workflowLifecycleRunner).
   const may = (phase) => opts.apply && (opts.phases || PHASES).includes(phase);
   const engineRefusal = ops === undefined ? undefined : opts.commandStateTransport !== undefined ? '`commandStateTransport` is not an option on the engine route; the command rows are read only with the lease\'s client' : may('pages') && !opts.genpage ? 'the lease handed no page backend for the page work'
     : undefined;

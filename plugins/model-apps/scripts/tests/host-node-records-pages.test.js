@@ -236,7 +236,7 @@ test('LEASE a --clear-workspace in progress refuses the app lease at once on bot
 });
 
 test('LEASE an app lease whose build-lock take throws lets the workspace lease go, and the next app lease is held', async () => {
-  // A folder at the build lock's name is refused by the plain-file check (lib/safe-fs.js), which throws: the take of the lock fails after
+  // A folder at the build lock's name is refused by the plain-file check (host/safe-fs.js), which throws: the take of the lock fails after
   // the workspace lease is held, and must not leave it held by this process, which is alive — no later build could take it over.
   const root = folder('lock-throws');
   fs.mkdirSync(path.join(root, buildLockName(APP)));

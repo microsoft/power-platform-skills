@@ -8,7 +8,7 @@
 //   const { port } = createNodeRecords({ root: '/abs/app/.maker-workspace', clock: createNodeClock() });
 //   await port.withLease('apply-snapshot.json', { family: 'snapshot' }, (lease) => port.replaceUnderLease(lease, name, bytes));
 //
-// THE ROOT is an existing plain folder (lib/safe-fs.js assertSafeOutputDir), anchored by its (device, inode) when the adapter is made and checked again
+// THE ROOT is an existing plain folder (host/safe-fs.js assertSafeOutputDir), anchored by its (device, inode) when the adapter is made and checked again
 // before every operation: a folder that was replaced or moved rejects the call. LIMIT: (device, inode) is the whole identity — no handle is held (Node opens
 // by path only, so a held one would not confine a read) — and a folder deleted and made again under a REUSED inode is not told apart (./records-reader.js).
 //

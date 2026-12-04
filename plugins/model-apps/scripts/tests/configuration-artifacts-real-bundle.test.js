@@ -60,7 +60,7 @@ async function harness({ lose, unversioned, retrying = false, port = {}, ...orgO
   return { org, sdk, httpClient, creates, run };
 }
 
-// The build's create bridge (lib/configuration-create-writer.js), as build-model-app.js makeSdk attaches it, with a durable
+// The build's create bridge (host/configuration-create-writer.js), as build-model-app.js makeSdk attaches it, with a durable
 // workspace of its own for the receipts: what a configuration runtime with no accepted create port writes new rows through.
 function bridged(h) {
   attachConfigurationCreateBridge(h.sdk, { httpClient: h.httpClient, apiUrl: (p) => h.sdk.dataverse.apiUrl(p), sleep: async () => {} });

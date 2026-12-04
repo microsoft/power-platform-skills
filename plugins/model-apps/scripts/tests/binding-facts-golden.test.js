@@ -68,8 +68,8 @@ test('each library path re-exports the engine module\'s own objects', () => {
   const pairs = [
     ['../lib/managed-bindings.js', '../../engine/managed/binding-facts.js'],
     ['../lib/managed-feature-contract.js', '../../engine/managed/publish-answer.js'],
-    ['../lib/dashboard-recovery-workspace.js', '../../engine/managed/bound-runner.js'],
-    ['../lib/workflow-drive.js', '../../engine/managed/workflow-port-bind.js'],
+    ['../host/dashboard-recovery-workspace.js', '../../engine/managed/bound-runner.js'],
+    ['../host/workflow-drive.js', '../../engine/managed/workflow-port-bind.js'],
   ];
   let checked = 0;
   for (const [lib, engine] of pairs) {

@@ -13,7 +13,7 @@
 //
 // The guard is LOCAL ONLY: it reads the workspace's receipt, quarantine markers and archives, and sends nothing. A workspace
 // with no receipt (or an empty, valid one) passes with no service request added. The checks themselves are
-// lib/configuration-create-recovery.js preflightConfigurationCreates; this module only builds what it needs from an App Spec
+// host/configuration-create-recovery.js preflightConfigurationCreates; this module only builds what it needs from an App Spec
 // and an entry's options, and turns its halt into the BuildHalt every entry already reports.
 
 // The rules are made over a host (createConfigurationCreateGuard). The members the module took when it loaded are taken when the

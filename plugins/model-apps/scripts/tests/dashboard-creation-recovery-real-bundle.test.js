@@ -6,7 +6,7 @@
 // Without a record, a lone match is reused without adding it to the solution; teardown keeps it, and a solution export leaves it out.
 //
 // The bundled SDK sends the workspace's own id as `systemform.formid` on the create, so the build knows the id before the request. A build
-// records it in the workspace before the push — today in its dashboard record (lib/dashboard-create-journal.js); a released build wrote the
+// records it in the workspace before the push — today in its dashboard record (host/dashboard-create-journal.js); a released build wrote the
 // older record of host/dashboard-creation-records.js, which a build still reads and clears, and never writes for a new create. A later build
 // reads that exact id in the SAVED layer before it looks anything up by name, and adds that row to the solution — never another row, never on
 // a name alone — and deletes nothing on either record's word.

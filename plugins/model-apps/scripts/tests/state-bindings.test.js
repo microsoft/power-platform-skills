@@ -201,7 +201,7 @@ test('on the Node route a hold is written with the released sequence of file cal
       if (!(typeof args[0] === 'string' && !norm(args[0]).startsWith('<ws>') && /\.js(on)?$/.test(args[0]))) calls.push(call);
     }
   };
-  // lib/safe-fs.js resolves a folder with `realpathSync.native` (the long name, in its stored case, on Windows), a member of its own,
+  // host/safe-fs.js resolves a folder with `realpathSync.native` (the long name, in its stored case, on Windows), a member of its own,
   // which a mock of realpathSync hands through to: it is traced on the function itself, first, so restoring undoes it.
   const native = fs.realpathSync.native;
   t.mock.method(fs.realpathSync, 'native', traced('realpathSync.native', native));

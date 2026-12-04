@@ -2920,7 +2920,7 @@ test('writePageTree, the staged readback and their helpers make no raw fs read, 
   assert.ok(reads.length >= 2);
   for (const call of reads) assert.strictEqual(call, 'pageTreeFs.readFileSync(', call);
   // The shared helpers act only through the fs they are given: safe-fs.js makes no call of node's own fs at all.
-  const safeFs = read(path.join('lib', 'safe-fs.js'));
+  const safeFs = read(path.join('host', 'safe-fs.js'));
   assert.deepStrictEqual(safeFs.match(/(?<![\w.])fs\.\w+/g) || [], [], 'safe-fs.js');
   assert.deepStrictEqual(body(read(path.join('lib', 'rename-retry.js')), 'renameWithRetry').match(raw('fs')) || [], [], 'rename-retry.js renameWithRetry');
 });

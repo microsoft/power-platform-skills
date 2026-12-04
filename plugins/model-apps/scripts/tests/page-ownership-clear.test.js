@@ -116,7 +116,7 @@ test('clear-workspace still clears a genuine disposable workspace without owners
 });
 
 // A dashboard record of any app (a create that may still take effect, a kept or given-up id), or another app's build lock (that build may be
-// writing one now), keeps the workspace whole (lib/dashboard-create-journal.js assertDashboardRecordsClear).
+// writing one now), keeps the workspace whole (host/dashboard-create-journal.js assertDashboardRecordsClear).
 for (const [name, plant, said] of [
   ['a dashboard record of another app', (dir) => fs.writeFileSync(path.join(dir, `dashboard-publication.${'b'.repeat(64)}.json`), '{}'), /dashboard records \(dashboard-publication\.b+\.json\).*may still take effect/],
   ["another app's build lock", (dir) => fs.writeFileSync(path.join(dir, buildLockName('contoso_other')), '{}'), /a build of another app holds its lock in the workspace/],

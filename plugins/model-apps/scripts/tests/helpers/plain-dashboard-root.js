@@ -24,7 +24,7 @@ const SETS = Object.freeze({ systemform: 'systemforms', solution: 'solutions', s
 const FORM = /\/systemforms\(([0-9a-f-]{36})\)/i;
 const RECORD = /[\\/]dashboard-publication\.[0-9a-f]{64}\.json$/;
 const blank = (xml) => String(xml).replace(/<label description="[^"]+"/g, '<label description=""');
-// The plain dashboard record files a build left under `dir` (lib/dashboard-create-journal.js), as one text.
+// The plain dashboard record files a build left under `dir` (host/dashboard-create-journal.js), as one text.
 const recordsIn = (dir) => fs.readdirSync(dir, { recursive: true }).filter((f) => RECORD.test(`/${f}`)).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
 
 // Dataverse as far as a plain dashboard asks it. `hold(request, made)` may give its own answer first (null to let this one answer).

@@ -5,7 +5,7 @@
 // under the same id addresses the same message rows, and the SDK leaves out a message it finds already recorded (or refuses one recorded with other text). That dedupes the
 // CONVERSATION only. Everything else a write does — the source, the name, the data sources, the model, the binding lists, whether a stated binding list is merged into the
 // page's entries or replaces them, whether the page is published, the receipt that can skip a publish, the compiler, and (for an upload) the solution and app effects — is
-// bound here: the caller's store keeps one record per turn id (lib/page-turn-store.js), and any later use of the id that asks for anything else is refused before a write.
+// bound here: the caller's store keeps one record per turn id (host/page-turn-store.js), and any later use of the id that asks for anything else is refused before a write.
 //
 // Two digests make up the record, because not every input is known before the page is read:
 //   requestSha256          what the caller asked for, before any read: the content, the binding mode, the message POLICY (an explicit prompt, or "the default"), publication,

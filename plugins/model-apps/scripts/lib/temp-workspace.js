@@ -156,7 +156,7 @@ const uidOf = (deps) => (deps.uid !== undefined ? deps.uid : (typeof process.get
 // Windows removes a folder in two steps: the folder is marked for deletion, and it goes when the last handle on it is closed. In between it refuses a new entry — `mkdir` answers
 // EPERM, measured with four runs starting and ending at once, each ending run removing the plugin's folder if it was the last to leave it — and cannot be opened to say who may change it.
 // A run that meets a folder in that state would otherwise make its workspace in the temp folder, unrecorded, so that a kill would leave it for good. It asks again after a short pause, as
-// lib/safe-fs.js does for a rename that a scanner holds (the same codes, the same kind of waits), and a folder that is
+// host/safe-fs.js does for a rename that a scanner holds (the same codes, the same kind of waits), and a folder that is
 // still refusing then is not used. Only where there are no owners to compare (Windows): elsewhere EPERM and EACCES are the answers they sound like. The same three codes are what a scanner that is
 // holding a file that was just made gives for its rename (writeWhole).
 const TRANSIENT_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);

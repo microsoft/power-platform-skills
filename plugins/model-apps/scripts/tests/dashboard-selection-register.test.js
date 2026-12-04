@@ -1,5 +1,5 @@
 'use strict'; // @test area=features layer=root kind=behaviour
-// How a dashboard workspace scope's selections (lib/dashboard-recovery-workspace.js) reach the lease's publication
+// How a dashboard workspace scope's selections (host/dashboard-recovery-workspace.js) reach the lease's publication
 // (engine/build/apply-lease-ports.js): only by registration, made by the scope itself through the coordinator the build hands it.
 // The scope registers its source workspace when it opens, the isolated workspace only once that workspace is made and
 // initialized (the lease then revokes the source), and closes the coordinator when it ends, however it ends. A selection the

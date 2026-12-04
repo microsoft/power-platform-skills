@@ -146,7 +146,7 @@ test('the library dashboard bindings hand on the engine modules\' stateless memb
       'isDeclaredDashboard', 'layoutOf', 'liveTile', 'preservationMatches', 'projectDashboard', 'seedInPlace', 'validateDeclaredDashboard'],
   };
   for (const [file, names] of Object.entries(pairs)) {
-    const lib = require(path.join(__dirname, '..', 'lib', file));
+    const lib = require(require('./helpers/lib-or-host.js').libOrHost(file));
     const engine = require(path.join(__dirname, '..', '..', 'engine', 'features', 'dashboards', file));
     for (const name of names) assert.ok(engine[name] !== undefined && lib[name] === engine[name], `${file} ${name}`);
   }

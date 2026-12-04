@@ -72,7 +72,7 @@ const host = recoveryHost({
 registerRecoveryHost(host);
 const recovery = createConfigurationRecoveryRun(host);
 
-// The four reads lib/configuration-create-recovery.js accepts, over a GET-only Dataverse reader (see the rules for each read).
+// The four reads host/configuration-create-recovery.js accepts, over a GET-only Dataverse reader (see the rules for each read).
 function readPortsOver(dataverse, options) {
   return recovery.readPortsOver(dataverse, options);
 }

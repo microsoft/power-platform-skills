@@ -113,12 +113,12 @@ function instrument(rel, names, { record = () => [], callThrough = true } = {}) 
 instrument('lib/dataverse-auth.js', ['parseArgs', 'validateFlags', 'emitResult'], { record: (n, a) => (n === 'emitResult' ? [a[0], sanitize(a[1])] : []) });
 instrument('host/genpage-sdk.js', ['makeGenpageSdk', 'readTurnRecord']);
 instrument('host/node-transport.js', ['nodeTransport']);
-instrument('lib/page-turn-store.js', ['appTurnStore']);
+instrument('host/page-turn-store.js', ['appTurnStore']);
 instrument('host/standalone-page-lease.js', ['withStandalonePagesLease']);
 instrument('host/managed-standalone-fence.js', ['openStandaloneAppWriteFence']);
 instrument('../engine/transport/throttle-budget.js', ['makeThrottleBudget']);
 instrument('../engine/support/left-on-disk.js', ['leftOnDiskWarning']);
-instrument('lib/safe-fs.js', ['writeFileSafe']);
+instrument('host/safe-fs.js', ['writeFileSafe']);
 instrument('lib/output-redaction.js', ['makeWritesBlocking']);
 instrument('lib/telemetry/skill-completed.js', ['emitSkillCompleted'], { record: (n, a) => [sanitize(a[0])], callThrough: ['emitSkillCompleted'] });
 const base = require(path.join(SCRIPTS, 'host', 'genpage-base.js'));

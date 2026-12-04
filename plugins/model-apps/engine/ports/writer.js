@@ -37,7 +37,7 @@
 //                  sha256Hex, uuid, now, parseUrl, redact }   the FILE side of the binding store of record, whose rules the engine holds
 //                  (engine/managed/managed-bindings.js createManagedBindings(store)); each member's contract is engine/ports/managed-bindings-store.js
 //                  refusedViewCreates { placeOf(store, token), readAt(at), underLease(at, change), fileOf(at) }   the companion record of
-//                  a stable view create that service protection limits refused before it ran (lib/stable-view-refusal.js):
+//                  a stable view create that service protection limits refused before it ran (host/stable-view-refusal.js):
 //                    placeOf     where attempt `token`'s companion of binding store `store` lives ({ root, base, name, storeSha256 },
 //                                beside the store's `file`), or null for a store kept nowhere or no token
 //                    readAt      the companion at `at`, or null when there is none; throws for one it cannot trust

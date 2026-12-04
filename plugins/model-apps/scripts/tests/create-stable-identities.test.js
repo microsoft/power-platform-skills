@@ -1648,7 +1648,7 @@ test('standalone discovery finds the store of a build whose spec omits app.uniqu
 
 // A workspace path that names a file, or lies under one, cannot be a folder, so it holds no store. Windows answers ENOENT for a
 // path under a file and POSIX answers ENOTDIR; a path that IS a file answers ENOTDIR on both. Each means "no workspace there", as a
-// missing folder does, so discovery finds no debt and the caller's own folder check (lib/safe-fs.js) is what refuses the write.
+// missing folder does, so discovery finds no debt and the caller's own folder check (host/safe-fs.js) is what refuses the write.
 test('standalone discovery reads a workspace path that is a file, or lies under one, as holding no store on every platform', () => {
   const { openStandaloneManagedFence } = require('../host/managed-standalone-fence.js');
   const org = createFakeBuildOrg({ entities: ENTITIES });

@@ -79,7 +79,7 @@
 // stripped (host/genpage-base.js), so a page downloaded here and one downloaded by pac hash alike. pac also wrote `page.js`, the compiled output, which nothing reads: the SDK compiles
 // a page itself on every push. pac REQUIRED --app-id; here it is optional, and when it is given the pages are refused unless that app's SAVED navigation names every one (what the designer holds,
 // and what genpage-upload.js proves membership against), before anything is read or written. Every page is read before any file is written, so a page that cannot be read leaves the folder as it was.
-// Files are written by lib/safe-fs.js: a link, a junction or a hard link at the folder or at a file's name is refused — one whose target is missing included, so the refusal still comes before the first page is
+// Files are written by host/safe-fs.js: a link, a junction or a hard link at the folder or at a file's name is refused — one whose target is missing included, so the refusal still comes before the first page is
 // written — and a file is replaced by a temp file and a rename, never written through.
 // An existing file is overwritten — as pac did — and `replaced` says which.
 //
@@ -138,7 +138,7 @@
 // source change a person reviews — one comment line, `// model-apps compiler refresh: iterator-v1`, appended to the local source — which the ordinary upload then writes, so the SDK
 // compiles the page again with its current settings. This command PREPARES it and writes nothing to the environment: it reads the page once, checks that --file holds the source the page
 // holds (and, with --expected-base-sha256, that the page still holds the source the review was made against), checks that the source parses before and after the line, and prints the
-// diff, the proposed source and both hashes. --output-file writes the proposed source to that file (lib/safe-fs.js, its name checked before the environment is asked), never to the page
+// diff, the proposed source and both hashes. --output-file writes the proposed source to that file (host/safe-fs.js, its name checked before the environment is asked), never to the page
 // and never over --file. Nothing picks pages for a refresh: no output proves which compiler made it, so it is run only for a page the maker names, never in bulk. Its refusals, each with
 // `outcome: "nothing"` (exit 1, one line): `COMPILER_REFRESH_SOURCE_UNREADABLE` (--file or the page cannot be read, or the page is held as raw files), `COMPILER_REFRESH_BASE_MISMATCH`
 // (download the page and review again), `COMPILER_REFRESH_PARSE_FAILED` and `COMPILER_REFRESH_MARKER_UNPROVEN` (the source already carries the line and nothing here proves its output

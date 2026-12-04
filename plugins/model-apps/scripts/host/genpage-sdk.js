@@ -22,7 +22,7 @@ const { makeAppComponentScope } = require('./app-component-scope.js');
 const { makeTempWorkspace } = require('../lib/temp-workspace.js');
 const { withCause } = require('./retry-policy.js');
 const { mergeBindings } = require('./page-bindings.js');
-// A caller-held page turn id: the complete request it is bound to (lib/page-turn-intent.js) and the caller's store of those bindings (lib/page-turn-store.js).
+// A caller-held page turn id: the complete request it is bound to (host/page-turn-intent.js) and the caller's store of those bindings (host/page-turn-store.js).
 const { normalizeTurnId, normalizeTurnRequest, hashEffectiveInputs, makeTurnRecord, validateTurnRecord, turnDifference } = require('./page-turn-intent.js');
 const { makeTurnBindingStore } = require('./page-turn-store.js');
 const { retiredCompilerRecord } = require('./genpage-compiler-identity.js');

@@ -1,7 +1,7 @@
 'use strict';
 // Replaces, after the dashboard library modules have loaded, the three sibling exports the recovery workspace looked up on its sibling
 // modules at each call before the move (cli-failure.js authorizeFlag, dashboard-create-reopen.js rateLimitedWords, managed-bindings.js
-// dashboardCreateAcknowledged) with getters answering probes, then asks lib/dashboard-recovery-workspace.js unknownWrite for the words of
+// dashboardCreateAcknowledged) with getters answering probes, then asks host/dashboard-recovery-workspace.js unknownWrite for the words of
 // an unconfirmed create. Prints the words of each case as JSON. A process of its own because the replacements are process-wide.
 const path = require('node:path');
 const lib = path.join(__dirname, '..', '..', 'lib');

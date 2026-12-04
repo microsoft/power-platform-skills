@@ -8,7 +8,7 @@
  * row, or carried on past an outcome nobody knew. The closed writer now sends each row as one flat POST at a stable id, and BEFORE it
  * sends anything it saves this receipt in the build workspace: the whole affected root, every preserved child and every new row, each
  * with its public projection and its dispatch state. A build that finds an unfinished unit here stops; recovery only reads the service
- * (lib/configuration-create-recovery.js) and changes nothing but this file.
+ * (host/configuration-create-recovery.js) and changes nothing but this file.
  *
  * WHAT IS SAVED. `<workspaceDir>/configuration-create-state.v1.json`, one file per workspace:
  *   { schema: 1, environmentFingerprint, solutionUniqueName, appUniqueName, authoringLanguageCode, epoch, revision, units: [

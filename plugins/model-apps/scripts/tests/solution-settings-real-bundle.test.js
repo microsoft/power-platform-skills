@@ -1878,7 +1878,7 @@ test('PROCESS: template without --force does not replace a file that APPEARED wh
   assert.ok(JSON.parse(forced.outputs['settings.json']).EnvironmentVariables.length > 0 && forced.outputs['settings.json'] !== mine);
 });
 
-// The settings file is published under its name by a hard link, and the temporary name it was written under is then removed (lib/safe-fs.js). Two things can go wrong with that on a real machine, and each is a
+// The settings file is published under its name by a hard link, and the temporary name it was written under is then removed (host/safe-fs.js). Two things can go wrong with that on a real machine, and each is a
 // process of its own here, with a preload that makes it happen: the temporary name cannot be removed (a scanner holds it), and the file system cannot link at all (FAT, exFAT, some shares).
 const HELD_SIBLING = path.resolve(__dirname, 'helpers', 'fake-held-sibling-preload.js');
 const NO_HARD_LINKS = path.resolve(__dirname, 'helpers', 'fake-no-hard-links-preload.js');

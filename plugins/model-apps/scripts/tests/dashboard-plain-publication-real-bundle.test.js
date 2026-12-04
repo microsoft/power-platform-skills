@@ -4,7 +4,7 @@
 // unchanged token (live-verified); the doubles' default models that window at its worst: blank until the dashboard's own publish or its next
 // save; measured on the live service, they more often read the table's plural name until a publish. So the build reads both layers of each
 // dashboard it created and, when they differ, publishes that one dashboard — licensed only by the record entry written and read back before
-// its create was sent (lib/dashboard-create-journal.js), and only while the saved row still reads as that create sent it.
+// its create was sent (host/dashboard-create-journal.js), and only while the saved row still reads as that create sent it.
 //
 // Over the REAL vendored SDK, the plugin's own HTTP client, the publication barrier the command line always runs with, and the strict fake
 // of helpers/fake-lifecycle-org.js. Faults affect only the build's requests; what a maker does goes around them.

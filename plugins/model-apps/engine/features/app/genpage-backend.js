@@ -202,7 +202,7 @@ function createGenpageBackend(host) {
   //     malformed (a change set never closed, a part with no status line or one cut off) as proving nothing — is the change set the
   //     service refused, and `refused({ status, outer, url })` says so. An answer that is cut off or incomplete inside, mixes statuses or carries any other status proves nothing about the change set and is not heard.
   // The answer itself is returned as it came, and every other request is the client's own. A client that has no `postRaw` is returned as it is: the SDK refuses to write a page through it anyway.
-  // The wrapper is a delegating Proxy over an empty target, as the app-component scope that goes over it (lib/app-component-scope.js) and the table-list and app header guards the SDK factory puts
+  // The wrapper is a delegating Proxy over an empty target, as the app-component scope that goes over it (host/app-component-scope.js) and the table-list and app header guards the SDK factory puts
   // over both (engine/transport/collection-answers.js, engine/transport/app-header-writes.js) are: `postRaw` is the watch's, and every other member is read from the CLIENT at the moment it is read, a method bound to the
   // client. So a client whose methods keep private state (a class with `#fields`) runs them on itself, a getter reads with the client as its receiver, a method the SDK holds detached from its
   // receiver still reaches the client, and a frozen client is never written to. (An `Object.create(client)` with `postRaw` assigned on it ran every other method with the wrapper as `this` —
@@ -260,7 +260,7 @@ function createGenpageBackend(host) {
   // ── A turn id the CALLER holds (`turnId`) ──
   // One id per complete intended edit, kept by the caller before it sends and given again when the same request is retried: the SDK derives the ids of the turn's two message
   // rows from it, so a send a later run repeats addresses the same rows, and the conversation holds the turn once. The id is BOUND, before anything is sent under it, to the
-  // complete request (lib/page-turn-intent.js) in a store the caller owns (`deps.turnBindings`: lib/page-turn-store.js, or a host's adapter of the same shape), and every later
+  // complete request (host/page-turn-intent.js) in a store the caller owns (`deps.turnBindings`: host/page-turn-store.js, or a host's adapter of the same shape), and every later
   // use of it — by this backend, another process, or a run after a crash — that asks for anything else is refused with nothing written (GENPAGE_TURN_ID_REUSED). The store is
   // read before the SDK is made and before anything is sent. A create retried under a recorded id resumes the create its record names (it reads that page before sending).
   // Without a turn id NOTHING here runs: an update mints its own identity per call (newTurnId) as it always did, and no store is needed.
@@ -279,7 +279,7 @@ function createGenpageBackend(host) {
     return token;
   }
   // What compiles a page is part of what a turn binds: the vendored compiler's identity (the v2 SDK core and adapters, and TypeScript) is read from the committed
-  // provenance at run time, and a record bound when the retired v1 SDK compiled pages is recognised and refused with advice (lib/genpage-compiler-identity.js, handed in by the binding).
+  // provenance at run time, and a record bound when the retired v1 SDK compiled pages is recognised and refused with advice (host/genpage-compiler-identity.js, handed in by the binding).
   const { bundledCompilerIdentity, boundByRetiredSdk } = compiler.vendoredCompiler();
 
   // This attempt changed nothing, but an earlier one under the same id may be a create whose page only the turn's record names: run without the id, or under a new one, the
@@ -502,7 +502,7 @@ function createGenpageBackend(host) {
 
   // One app push, which the SDK may REPORT as not saved instead of throwing it. Its notes go to `warnings`.
   // The push is limited to the components the edit owns — the views it pins, `owned.views` — and to the sitemap: the SDK (the bundle's `appApi.update`) follows its sitemap write with an AddAppComponents of
-  // everything it derives from the app's Entity sub-areas (every active Main form, public view and chart of each table), which puts back what the app's maker took out of it. See lib/app-component-scope.js.
+  // everything it derives from the app's Entity sub-areas (every active Main form, public view and chart of each table), which puts back what the app's maker took out of it. See host/app-component-scope.js.
   async function pushApp(sdk, appId, warnings, scope, owned) {
     const pushed = await scope.limit(appId, owned, () => sdk.pushArtifact('app', appId));
     if (!pushed || pushed.saved !== true) {
@@ -543,7 +543,7 @@ function createGenpageBackend(host) {
     // The workspace folders made here, each with the guard its SDK works through (workspace-storage-guard.js), removed by release().
     const made = [];
     const byLanguage = new Map();
-    // What a page edit of an app may add to the app's components, held at the transport of every SDK this backend makes (lib/app-component-scope.js).
+    // What a page edit of an app may add to the app's components, held at the transport of every SDK this backend makes (host/app-component-scope.js).
     const appScope = makeAppComponentScope();
     // The SDKs whose transport is `appScope`'s: those this backend made. A lent SDK (`deps.sdk`, or one `deps.createSdk` makes) has a transport of its own, so a push through it is not limited.
     const madeHere = new WeakSet();
@@ -626,7 +626,7 @@ function createGenpageBackend(host) {
         throw turnUnavailable(turnId, `turn ${turnId} cannot be held to one request here: no turn record store was given, and a turn id that is not recorded before the send could later carry another edit`);
       }
       const read = await turnStoreCall(turnId, 'read', () => store.get(turnId));
-      // Only null is "no record" (the store contract, lib/page-turn-store.js); anything else — undefined included — is a record, and is held to be a complete one.
+      // Only null is "no record" (the store contract, host/page-turn-store.js); anything else — undefined included — is a record, and is held to be a complete one.
       const held = read === null ? null : validateTurnRecord(read, turnId);
       const wanted = operation === 'update' ? pageId : request.explicitPageId && request.explicitPageId.toLowerCase();
       if (held) {
@@ -1356,7 +1356,7 @@ function createGenpageBackend(host) {
       // The push changes the sitemap and adds the views pinned here — NOTHING else of the app's components. The SDK's own push would also add every
       // active Main form, public view and chart of each table the navigation opens (and each dashboard it names), which puts back what the app's
       // maker took out of the app and publishes it; the transport it is given limits its AddAppComponents to the views this edit owns (`appScope`,
-      // lib/app-component-scope.js). It is the same for the build's pin of its pages' tables, which is this call with no page.
+      // host/app-component-scope.js). It is the same for the build's pin of its pages' tables, which is this call with no page.
       // The sub-area goes in the first group that already holds a page, else the first group of the first area (an app has at least
       // one: the SDK refuses a navigation without an area that holds a group). Sitemap titles are written in the SDK's language
       // (`languageCode`, default the SDK's own).
@@ -1526,7 +1526,7 @@ function createGenpageBackend(host) {
       // (`GENPAGE_NAVIGATION_WOULD_BE_EMPTY`) unless the caller says `allowEmpty`, a deliberate choice of the same kind as the build's `--allow-destructive` for a spec that empties a navigation.
       // One app edit at most, as for `placeInApp`: the app is read, the entries are taken out, it is pushed and published, and the PUBLISHED navigation is read back. Nothing is ADDED to the app's components: the SDK's push
       // would add every active Main form, public view and chart of each table the remaining navigation opens, which puts back what the app's maker took out of it, so the push is limited to the sitemap (`appScope`,
-      // lib/app-component-scope.js). The publish is not optional. The app's users see the page
+      // host/app-component-scope.js). The publish is not optional. The app's users see the page
       // until the app is published, so a removal that was saved and not published is not one — and the platform keeps an app's reference to a page until a sitemap without it is published (sdk-teardown.js records the
       // measurement), so the page cannot be deleted before that, which is what a removal is usually for. That holds for an app that was NEVER published as well: nothing runs from it, but the removal publishes it all the same —
       // everything the app has saved goes live — and a warning says so.

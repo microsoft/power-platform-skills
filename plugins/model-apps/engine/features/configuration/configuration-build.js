@@ -77,7 +77,7 @@ const preflightHalt = (preflightCode, message) => new BuildHalt(message, { phase
 /**
  * The default build's create capability (#807), or an unavailable one with the reason (never a fallback to another route):
  *   { available: true, writer, spec, dataverse, workspaceDir, context, kindTable }  |  { available: false, reason }
- * Made from the bridge build-model-app.js makeSdk attaches to the build's SDK (lib/configuration-create-writer.js): the raw
+ * Made from the bridge build-model-app.js makeSdk attaches to the build's SDK (host/configuration-create-writer.js): the raw
  * client, the durable app workspace the receipt lives in, the header-less reader and the receipt's context; on a build root's
  * lease from `leaseBridge` alone (leaseCreateBridge). The modules load only here, so a build without configuration loads none of them.
  */
@@ -119,7 +119,7 @@ const leaseCreateBridge = (sdk, scope) => Object.freeze({
   apiUrl: (path) => requestClientOf(sdk).apiUrl(path),
 });
 
-// The App Spec's configuration roots as the receipt guard matches them (lib/configuration-create-recovery.js
+// The App Spec's configuration roots as the receipt guard matches them (host/configuration-create-recovery.js
 // assertDeferredUnitsExcluded): kind tag, port key, every name the root answers to, and the root a declaration depends on
 // (a data-source variable's parent definition). A declaration that reintroduces or depends on a deferred unit's root stops.
 function createDeclarationsOf(spec) {
@@ -251,7 +251,7 @@ function createConfigurationRuntime(parts = {}, view = undefined, scope) {
   // The protected port's own methods as the hookup issued it: a step that starts with any other one is not explained.
   const protectedMethods = protectedPort ? { resolve: protectedPort.resolve, run: protectedPort.run } : null;
   // The default build's new rows (#807): closed singleton creates at stable ids through a durable receipt in the app
-  // workspace (lib/configuration-create-writer.js), never the SDK's deep insert and never the plain pass-through
+  // workspace (host/configuration-create-writer.js), never the SDK's deep insert and never the plain pass-through
   // (configuration-artifacts.js defaultCreates). It is its own property, so the protected port above (ctx.creates) is never
   // replaced or wrapped. A protected build and a caller that hands over a port of its own keep their route. A build whose SDK
   // carries no bridge (made by build-model-app.js makeSdk for an apply) still classifies its plan, and any new row then

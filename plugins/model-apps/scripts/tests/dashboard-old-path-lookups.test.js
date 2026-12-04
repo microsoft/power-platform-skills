@@ -1,6 +1,6 @@
 'use strict'; // @test area=features layer=entry kind=behaviour
 // Before the dashboard modules moved into the engine, the library's dashboard paths looked four of their sibling modules' exports up
-// at each call: lib/dashboard-recovery-workspace.js read cli-failure.js authorizeFlag, dashboard-create-reopen.js rateLimitedWords and
+// at each call: host/dashboard-recovery-workspace.js read cli-failure.js authorizeFlag, dashboard-create-reopen.js rateLimitedWords and
 // managed-bindings.js dashboardCreateAcknowledged, and host/dashboard-reconcile.js read dashboard-create-reopen.js reopenedDraft. The
 // engine modules take their hand-ins once, so the library bindings hand in functions that still look each export up when called: a
 // replacement of one of those exports after the modules loaded (a test double, a host's patch) is the one called, as before.
@@ -15,7 +15,7 @@ const { makeOrg } = require('./helpers/route-oracle-org.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const ID = '11111111-2222-3333-4444-555555555555';
-// The words lib/dashboard-recovery-workspace.js unknownWrite answered before the move with each of its three lookups replaced after load
+// The words host/dashboard-recovery-workspace.js unknownWrite answered before the move with each of its three lookups replaced after load
 // (helpers/dashboard-live-lookup-child.js), recorded from the code before the move.
 const RECORDED = {
   rateLimited: { words: 'review probe', refused: true },

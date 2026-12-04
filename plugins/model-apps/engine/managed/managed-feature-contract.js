@@ -257,7 +257,7 @@ const REQUIRED_STEPS = new Set(['preflight', 'resolve', 'plan', 'prove', 'member
  *   beforeCommit?()             optional: run after membership and before the commit, on a send and on every recovery.
  *                               A throw is a required failure (quarantined, the attempt and its hold kept, nothing
  *                               committed). The dashboard feature checks here that the retained local copy it worked
- *                               around is still the one it read (lib/dashboard-recovery-workspace.js);
+ *                               around is still the one it read (host/dashboard-recovery-workspace.js);
  *   sendObserver?               the build's createAttemptSendObserver, already wrapped around its transport (refused
  *                               otherwise). markSending then arms the attempt's send window and `apply` runs inside it,
  *                               so an attempt whose window shows nothing carried out (a local failure before any

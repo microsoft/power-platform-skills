@@ -1,7 +1,7 @@
 'use strict';
 // Where a caller keeps its page turn records: one small JSON file per turn id, written once and never replaced, deleted or repaired by this code.
 //
-// The store is the caller's, not the page's: it says "under this turn id, this complete request was intended for this page" (lib/page-turn-intent.js), and the first record
+// The store is the caller's, not the page's: it says "under this turn id, this complete request was intended for this page" (host/page-turn-intent.js), and the first record
 // written for an id wins. Two runs that race to bind one id both read the winner back, so the loser compares against the winner rather than its own wish. A record this code
 // cannot read as a complete current one (an earlier format, a hand-edited or truncated file) is left exactly where it is and refused — never overwritten, never taken as "no
 // record" — because the attempt that wrote it may have been an unfinished create.

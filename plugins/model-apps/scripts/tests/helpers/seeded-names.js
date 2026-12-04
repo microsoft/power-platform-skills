@@ -1,7 +1,7 @@
 'use strict';
 // Whether a replay's trace is its recording, where the machine moves the replay's seeded byte stream.
 //
-// The hex of a hidden sibling's name, `.<pid>.<8 hex>.tmp` once masked (lib/safe-fs.js, host/node/page-tree-swap.js), is four bytes
+// The hex of a hidden sibling's name, `.<pid>.<8 hex>.tmp` once masked (host/safe-fs.js, host/node/page-tree-swap.js), is four bytes
 // of the replay's seeded byte stream (replay-determinism.js), so it says where in that stream the run was. That position also counts
 // bytes drawn for things no trace shows, in the plugin's temp folder (lib/temp-workspace.js), which the machine decides:
 //   - a hold: on Windows a run holds the plugin's temp folder while it judges it, and names the hold with three random bytes

@@ -80,7 +80,7 @@ test('the page backend over a client the view\'s bind made: a page is created, p
 });
 
 // The backend never hands the SDK the client it was given: it wraps it first (genpage-sdk.js `watchThrottles`, a Proxy over a target
-// of its own, and lib/app-component-scope.js `wrap`), so the SDK's shim never proxies the frozen member itself. Nothing in the
+// of its own, and host/app-component-scope.js `wrap`), so the SDK's shim never proxies the frozen member itself. Nothing in the
 // backend or the root names this composition.
 test('the page backend over a FROZEN view member also creates a page through the gate — only because the backend wraps the client before the SDK sees it', async () => {
   const { server } = await pageService();

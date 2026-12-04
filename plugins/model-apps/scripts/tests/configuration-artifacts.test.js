@@ -719,7 +719,7 @@ test('the shipped helpers name no document that is not in the repository', () =>
   const fs = require('node:fs');
   const path = require('node:path');
   for (const file of ['configuration-artifacts.js', 'configuration-build.js', 'configuration-transport.js']) {
-    const text = fs.readFileSync(path.join(__dirname, '..', 'lib', file), 'utf8');
+    const text = fs.readFileSync(require('./helpers/lib-or-host.js').libOrHost(file), 'utf8');
     assert.doesNotMatch(text, /DESIGN\.md|§\d|\bR\d-\d\d\b/, file);
   }
 });

@@ -327,7 +327,7 @@ test('an isolated workspace whose dry create cannot be bound is not registered, 
 });
 
 // The build body opens its dashboard workspace scope in the build writer (host/sdk-build.js and its parts, lib/build-writer/). A scope there names a declared create target only through
-// declaredScope (lib/dashboard-recovery-workspace.js), and its publisher is handed only the four members of the face its
+// declaredScope (host/dashboard-recovery-workspace.js), and its publisher is handed only the four members of the face its
 // selection answers (publisherOf), never the face itself: the publisher must never be handed `dry`.
 test('a workspace scope the build body opens names a declared create target only through declaredScope, and its publisher is handed only the four members', () => {
   const body = require('./helpers/fresh-writer.js').writerSource().text;

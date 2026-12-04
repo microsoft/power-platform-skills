@@ -2,7 +2,7 @@
 // A SUCCESSFUL REPLY THAT ECHOES THE BEARER INSIDE DATA THE READ PUBLISHES is masked as the command line masks it. A successful
 // answer is the caller's data — the transport hands it on as it came (engine/transport/http-client.js scrubs only an answer that is
 // not a success) — so a token echoed in a projected field (the app's description, a page's source) reaches the bytes the read
-// publishes. Today's writers (lib/safe-fs.js writeFileSafe, lib/apply-snapshot-store.js writeFileAtomic) take every token the
+// publishes. Today's writers (host/safe-fs.js writeFileSafe, lib/apply-snapshot-store.js writeFileAtomic) take every token the
 // process noted out of what they write (lib/output-redaction.js), and the Node host notes the token its tokens port obtains
 // (host/node/engine-node-tokens.js), so the registered app.read over the Node host's tokens and staging ports must leave the very bytes
 // the command line leaves: the spec, page.tsx and the baseline masked the same way, and the safe answer, the warning hook and the

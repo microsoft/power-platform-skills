@@ -712,10 +712,10 @@ test('only the protected configuration step requires the seam\'s and the checked
   assert.deepEqual(runModule.filter((f) => f !== home && f !== sealer && f !== seam && !allowed.has(f)), [], runModule.join(','));
   const sealerText = fs.readFileSync(path.join(root, sealer), 'utf8');
   assert.deepEqual(sealerText.match(/managed-checked-run/g), ['managed-checked-run'], 'the context\'s module names the checked run\'s module once');
-  assert.match(sealerText, /const \{ sealCheckedRun \} = require\('\.\/managed-checked-run\.js'\);/, 'and takes only the sealer from it');
+  assert.match(sealerText, /const \{ sealCheckedRun \} = require\('(?:\.\/|\.\.\/lib\/)managed-checked-run\.js'\);/, 'and takes only the sealer from it');
   assert.doesNotMatch(sealerText, /checkedRunOf|answeredBy/);
   const seamText = fs.readFileSync(path.join(root, seam), 'utf8');
-  assert.deepEqual(seamText.match(/require\('\.\/managed-checked-run\.js'\)/g), ["require('./managed-checked-run.js')"]);
-  assert.match(seamText, /const \{ answeredBy \} = require\('\.\/managed-checked-run\.js'\);/, 'the seam takes only the answer check');
+  assert.deepEqual(seamText.match(/require\('(?:\.\/|\.\.\/lib\/)managed-checked-run\.js'\)/g), ["require('../lib/managed-checked-run.js')"]);
+  assert.match(seamText, /const \{ answeredBy \} = require\('(?:\.\/|\.\.\/lib\/)managed-checked-run\.js'\);/, 'the seam takes only the answer check');
   assert.deepEqual(checked.filter((f) => f !== home && f !== seam && !allowed.has(f)), [], `the checked run is reached only by ${[...allowed].join(', ')}: ${checked.join(',')}`);
 });

@@ -40,7 +40,7 @@ function createExclusiveFile(fs, file, text, redact) {
     // Answered from inside the `try`, so the `finally` closes the descriptor before the caller words the refusal.
     if (!named.isFile() || named.ino !== opened.ino) return 'moved';
     // Written raw through its descriptor, so the output guard is applied here (a declaration holds no token, but every guarded
-    // writer, lib/safe-fs.js writeFileSafe included, writes through it).
+    // writer, host/safe-fs.js writeFileSafe included, writes through it).
     fs.writeFileSync(fd, redact(text));
     fs.fsyncSync(fd);
   } catch (e) {

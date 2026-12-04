@@ -523,7 +523,7 @@ test('a token is noted once, the first time installs the guards, and a value sho
 test('a process that never notes a token is untouched: no stream is wrapped, no listener is added — loading the plugin\'s auth and client modules does not note one', () => {
   const run = inChild(`
     const before = [process.stdout.write, process.stderr.write, process.listenerCount('uncaughtException')];
-    require('./lib/dataverse-auth.js'); require('./lib/sdk-http-client.js'); require('./lib/maker-sdk.js'); require('./lib/safe-fs.js');
+    require('./lib/dataverse-auth.js'); require('./lib/sdk-http-client.js'); require('./lib/maker-sdk.js'); require('./host/safe-fs.js');
     const { getAuthToken } = require('./lib/dataverse-auth.js');
     const missing = getAuthToken('https://contoso.crm.dynamics.com', { exec: () => { throw new Error('az is not here'); } });
     const r = require('./lib/output-redaction.js');

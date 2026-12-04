@@ -18,7 +18,7 @@ const V = require('./helpers/configuration-fold-vectors.js');
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'configuration-fold-pins.json');
 const RECORD = process.env.CONFIGURATION_FOLD_PINS_RECORD === '1';
-const LIB = path.join(__dirname, '..', 'lib');
+const { libOrHost } = require('./helpers/lib-or-host.js');
 const OLD_PATHS = ['configuration-artifacts', 'configuration-create-plan', 'configuration-create-bindings', 'configuration-protected-sets',
   'configuration-body-creates', 'configuration-create-bridge'];
 const C = require('../lib/configuration-artifacts.js');
@@ -79,7 +79,7 @@ function shapeOf(mod) {
 }
 
 test('the old paths export the same names, in the same order, of the same kinds, lengths and tables', () => {
-  pin('shapes', Object.fromEntries(OLD_PATHS.map((name) => [name, shapeOf(require(path.join(LIB, `${name}.js`)))])));
+  pin('shapes', Object.fromEntries(OLD_PATHS.map((name) => [name, shapeOf(require(libOrHost(name)))])));
 });
 
 const settledSync = (fn) => {

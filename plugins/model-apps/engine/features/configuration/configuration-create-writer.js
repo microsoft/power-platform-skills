@@ -16,7 +16,7 @@
 //
 // Nothing here pushes an SDK artifact, calls updateElement, or retries: a lost answer, a 4xx after the seal, a mismatched
 // read or a failed receipt transition stops the build with a configuration-create-* code and leaves the receipt, which the
-// next build's preflight (lib/configuration-create-recovery.js preflightConfigurationCreates) refuses to continue past. A
+// next build's preflight (host/configuration-create-recovery.js preflightConfigurationCreates) refuses to continue past. A
 // later 404 for a dispatched row never authorizes a second POST.
 //
 // Requests go through the build's own authenticated HttpClient (lib/sdk-http-client.js createAzHttpClient), not the SDK's

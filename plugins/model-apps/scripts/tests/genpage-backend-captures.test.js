@@ -1,5 +1,5 @@
 'use strict'; // @test area=genpage layer=root kind=pin
-// The moments at which the page backend (host/genpage-sdk.js) and the app component limit (lib/app-component-scope.js) take what they reach
+// The moments at which the page backend (host/genpage-sdk.js) and the app component limit (host/app-component-scope.js) take what they reach
 // outside themselves, and the receiver each is called with — recorded from the code before it moved into the engine
 // (helpers/record-genpage-backend-captures.js, fixtures/genpage-backend-captures.json) — and probed here at the old paths: a replacement
 // made AFTER the file loaded is seen where the base looked the member up when it ran, and not seen where the base took it at load.

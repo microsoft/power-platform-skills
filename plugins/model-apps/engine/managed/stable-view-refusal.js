@@ -161,7 +161,7 @@ const COMPANION = Object.freeze({ PREFIX, SCHEMA_VERSION, MAX_BYTES, HEX64, FIEL
 //   refusedViewCreates { placeOf(store, token), readAt(at), underLease(at, change), fileOf(at) }
 //                      the companion's file store (engine/ports/writer.js `stores.refusedViewCreates`): where the companion of an
 //                      attempt lives, the companion read (null when there is none; throws for one that cannot be trusted), a change
-//                      made under its lease and read back, and its file as the messages name it (on Node: lib/stable-view-refusal.js)
+//                      made under its lease and read back, and its file as the messages name it (on Node: host/stable-view-refusal.js)
 //   expectedCreateBody(sdk, family, id, draft)
 //                      the create request a local draft makes (engine/managed/create-request-body.js expectedCreateBody, as the
 //                      host's binding of it answers at the call)

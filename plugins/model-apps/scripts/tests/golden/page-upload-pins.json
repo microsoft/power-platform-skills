@@ -23,9 +23,9 @@
   "lib/dataverse-auth.js:parseArgs | import | bare | 1",
   "lib/dataverse-auth.js:validateFlags | import | bare | 2",
   "lib/output-redaction.js:makeWritesBlocking | run | module | 2",
-  "lib/page-turn-store.js:appTurnStore | import | bare | 1",
-  "lib/safe-fs.js:writeFileSafe | import | bare | 3",
-  "lib/safe-fs.js:writeFileSafe | run | module | 3",
+  "host/page-turn-store.js:appTurnStore | import | bare | 1",
+  "host/safe-fs.js:writeFileSafe | import | bare | 3",
+  "host/safe-fs.js:writeFileSafe | run | module | 3",
   "lib/telemetry/skill-completed.js:emitSkillCompleted | import | bare | 1"
  ],
  "cases": {
@@ -683,7 +683,7 @@
     ],
     [
      "call",
-     "lib/safe-fs.js:writeFileSafe",
+     "host/safe-fs.js:writeFileSafe",
      "run+58",
      "module",
      3
@@ -1168,7 +1168,7 @@
     ],
     [
      "call",
-     "lib/safe-fs.js:writeFileSafe",
+     "host/safe-fs.js:writeFileSafe",
      "run+58",
      "module",
      3
@@ -1879,7 +1879,7 @@
     ],
     [
      "call",
-     "lib/safe-fs.js:writeFileSafe",
+     "host/safe-fs.js:writeFileSafe",
      "run+73",
      "module",
      3
@@ -3014,7 +3014,7 @@
     ],
     [
      "call",
-     "lib/safe-fs.js:writeFileSafe",
+     "host/safe-fs.js:writeFileSafe",
      "run+62",
      "module",
      3
@@ -3776,7 +3776,7 @@
     ],
     [
      "call",
-     "lib/safe-fs.js:writeFileSafe",
+     "host/safe-fs.js:writeFileSafe",
      "run+69",
      "module",
      3
@@ -4137,7 +4137,7 @@
     ],
     [
      "call",
-     "lib/page-turn-store.js:appTurnStore",
+     "host/page-turn-store.js:appTurnStore",
      "import",
      "bare",
      1
@@ -4220,7 +4220,7 @@
     ],
     [
      "call",
-     "lib/page-turn-store.js:appTurnStore",
+     "host/page-turn-store.js:appTurnStore",
      "import",
      "bare",
      1
@@ -4343,7 +4343,7 @@
     ],
     [
      "call",
-     "lib/page-turn-store.js:appTurnStore",
+     "host/page-turn-store.js:appTurnStore",
      "import",
      "bare",
      1
@@ -4439,7 +4439,7 @@
     ],
     [
      "call",
-     "lib/safe-fs.js:writeFileSafe",
+     "host/safe-fs.js:writeFileSafe",
      "run+44",
      "module",
      3
@@ -4766,7 +4766,7 @@
     ],
     [
      "call",
-     "lib/safe-fs.js:writeFileSafe",
+     "host/safe-fs.js:writeFileSafe",
      "run+96",
      "module",
      3
@@ -4946,7 +4946,7 @@
     ],
     [
      "call",
-     "lib/safe-fs.js:writeFileSafe",
+     "host/safe-fs.js:writeFileSafe",
      "run+125",
      "module",
      3
@@ -5814,7 +5814,7 @@
     ],
     [
      "call",
-     "lib/safe-fs.js:writeFileSafe",
+     "host/safe-fs.js:writeFileSafe",
      "run+103",
      "module",
      3
@@ -6498,7 +6498,7 @@
     ],
     [
      "call",
-     "lib/safe-fs.js:writeFileSafe",
+     "host/safe-fs.js:writeFileSafe",
      "import",
      "bare",
      3
@@ -7330,7 +7330,7 @@
     ],
     [
      "call",
-     "lib/safe-fs.js:writeFileSafe",
+     "host/safe-fs.js:writeFileSafe",
      "run+99",
      "module",
      3

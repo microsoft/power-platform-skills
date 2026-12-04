@@ -735,7 +735,7 @@ function pageScenario(t) {
   s.org.fake.seedDefaultViews('contoso_page_only', 'Page Data');
   const pages = makeGenpageSdk(s.org.origin, { httpClient: server.http() });
   // The placement's transport is the plugin's own client in a run (lib/sdk-http-client.js), which can send a change set (`postRaw`), so the bundle's pin may take its guarded
-  // form (lib/app-component-scope.js, THE SDK'S GUARDED PIN). The page backend does not send that change set for an app it is editing; one that reaches the app's fake was sent.
+  // form (host/app-component-scope.js, THE SDK'S GUARDED PIN). The page backend does not send that change set for an app it is editing; one that reaches the app's fake was sent.
   const placement = makeGenpageSdk(s.org.origin, {
     httpClient: { ...s.org.httpClient, postRaw: async (url) => assert.fail(`the placement sent a change set the page backend does not send: POST ${url}`) },
   });
@@ -798,7 +798,7 @@ const fastRun = (p, prior, { publish = true, ...extra } = {}) => p.build(p.spec,
 });
 const firstWriteOf = (requests) => requests.findIndex((c) => c.method !== 'GET');
 const HELD_AND_ADDED = 'tables contoso_item, contoso_nav, contoso_retained, contoso_stats'; // Item and Stats: the forms and the chart the app holds; Retained: a form a maker added; Nav: its Main forms are what the push adds
-// The placement's push goes through the page backend's own transport, which limits its AddAppComponents to the view it pins (lib/app-component-scope.js): it adds no Main form, so the request
+// The placement's push goes through the page backend's own transport, which limits its AddAppComponents to the view it pins (host/app-component-scope.js): it adds no Main form, so the request
 // before it names only the tables of the forms and charts the app holds — not Nav, whose Main form a maker added after the first build and the app does not hold.
 const HELD = 'tables contoso_item, contoso_retained, contoso_stats';
 

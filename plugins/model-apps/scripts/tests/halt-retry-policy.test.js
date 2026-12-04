@@ -141,7 +141,7 @@ const POLICY = {
   'configuration-intent-invalid': { kinds: ['never'], via: 'configuration-artifacts-real-bundle.test.js' },
   'configuration-prerequisite-not-applied': { kinds: ['never'], via: 'configuration-artifacts-real-bundle.test.js' },
   // On the engine route the build opens by having the lease's workflow port bind the store its owner latched, when a rule or flow is declared or the store
-  // holds a workflow effect (lib/workflow-drive.js bindWorkflowPort). A port that cannot bind — nothing latched, a lease no longer running — stops it before
+  // holds a workflow effect (host/workflow-drive.js bindWorkflowPort). A port that cannot bind — nothing latched, a lease no longer running — stops it before
   // any request: running the phases again in the same attempt meets the same port. The phases' own stop of this code is managedStop's (DYNAMIC, never).
   'workflow-state-path-unavailable': { kinds: ['never'], via: 'workflow-engine-build.test.js' },
 };

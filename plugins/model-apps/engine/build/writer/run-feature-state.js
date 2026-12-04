@@ -205,7 +205,7 @@ function setupFeatureState(run) {
   if ((ops ? ops.workflow : opts.workflowEffectGate) && workflowStore
     && ((spec.businessRules || []).some(isDeclaredRuleOn) || (spec.businessProcessFlows || []).some(isDeclaredBpfOn)
       || (workflowStore.snapshot().envelope.workflowEffects || []).length > 0)) {
-    // The host's workflow drive where it hands one (WRITER_DEFAULTS_OPTIONAL workflowDrive: on Node lib/workflow-drive.js, looked up
+    // The host's workflow drive where it hands one (WRITER_DEFAULTS_OPTIONAL workflowDrive: on Node host/workflow-drive.js, looked up
     // here), else the engine's; called as a method of its module, as before the run moved.
     if (ops) (run.defaults.workflowDrive ? run.defaults.workflowDrive() : workflowDrive).bindWorkflowPort(ops.workflow); else opts.workflowEffectGate.bind(workflowStore);
   }

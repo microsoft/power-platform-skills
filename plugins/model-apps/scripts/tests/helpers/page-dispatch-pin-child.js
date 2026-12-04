@@ -77,7 +77,7 @@ const relOf = (p) => {
   const rel = inCaseAs(p);
   // The second path of a rename, a link or a copy can be outside the case: its place is all that is recorded of it.
   if (rel === null) return '<outside the case>';
-  // A safe write's temporary sibling is named `.<name>.<pid>.<random hex>.tmp` (lib/safe-fs.js): the pid and the hex differ every run.
+  // A safe write's temporary sibling is named `.<name>.<pid>.<random hex>.tmp` (host/safe-fs.js): the pid and the hex differ every run.
   return norm(rel).replace(/[0-9a-f]{64}/g, '<hash>').replace(/\.\d+\.[0-9a-f]{8}\.tmp$/, '.<pid>.<random>.tmp');
 };
 const fromNodeInternals = () => {

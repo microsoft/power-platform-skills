@@ -4,7 +4,7 @@
 // solution.version, end to end: buildModelApp -> runSdkBuild -> the configuration runtime (host/configuration-build.js)
 // -> the REAL maker-SDK bundle -> the strict in-memory org (tests/helpers/fake-config-org.js), which answers only the
 // requests it models and lists every other one in `unexpected`. A spec without `configurationIdentity` creates its new
-// configuration rows through the build's create bridge (lib/configuration-create-writer.js): flat single-row POSTs at
+// configuration rows through the build's create bridge (host/configuration-create-writer.js): flat single-row POSTs at
 // stable ids, with a receipt in the build's workspace. A build of a spec without configuration items still runs with the
 // stable-id create modules made unloadable, so a request for one fails the test (tests/helpers/no-stable-create-modules.js).
 //
@@ -148,7 +148,7 @@ test('a lost create answer stops the build as a pending create: the items before
   const counting = async (...a) => { runs += 1; return runSdkBuild(...a); };
   const out = await build(h, spec, { opts: { configurationBindings: bindingsFor(spec), maxRetries: 3 }, deps: { runBuild: counting } });
   assert.ok(out.thrown, 'the build halted');
-  // The create's receipt stays open in the build's workspace (lib/configuration-create-writer.js); the step's own
+  // The create's receipt stays open in the build's workspace (host/configuration-create-writer.js); the step's own
   // "incomplete" summary does not replace that code.
   assert.equal(out.thrown.code, 'configuration-create-pending');
   assert.equal(runs, 1, 'the whole-build retry did not run the phases again');

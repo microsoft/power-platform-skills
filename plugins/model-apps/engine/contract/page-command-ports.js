@@ -14,7 +14,7 @@
 //   files — the maker's disk:
 //     resolve(p) / dirname(p) / join(folder, name)   `p` made absolute against the working folder / its folder / a path in a folder;
 //     isThere(p)                           whether ANY entry is at `p` (lstat: a dangling link is there);
-//     outputFolder(p, options)             the folder made safe to write in (lib/safe-fs.js assertSafeOutputDir), its real path;
+//     outputFolder(p, options)             the folder made safe to write in (host/safe-fs.js assertSafeOutputDir), its real path;
 //     plainFileTarget(p)                   refuses a name that is not a plain file or nothing (assertPlainFileTarget);
 //     sameFile(a, b)                       whether two names are one file (sameFile);
 //     readBytes(p)                         the bytes there, or null when there is no such file; readText(p) the file as UTF-8;

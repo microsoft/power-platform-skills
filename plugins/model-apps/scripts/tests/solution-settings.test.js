@@ -1079,7 +1079,7 @@ test('a name that is taken at the very moment the file is installed is OUT_EXIST
   const dir = tempDir();
   const { out } = files(dir);
   // What a file system does that a test cannot ask of the real one: another writer takes the name between the look and the link, and a scanner holds the temporary name. Both are patched on the
-  // module object that lib/safe-fs.js looks its functions up on at the time of the call, and put back in the `finally`.
+  // module object that host/safe-fs.js looks its functions up on at the time of the call, and put back in the `finally`.
   const realLink = fs.linkSync;
   const realUnlink = fs.unlinkSync;
   const sibling = /[\\/]\.[^\\/]+\.\d+\.[0-9a-f]{8}\.tmp$/;
@@ -1147,7 +1147,7 @@ test('a failure to install the file keeps every warning the run already knew —
   };
   try {
     await assert.rejects(ss.runTemplate(templateRequest({ solution: 'Demo', outPath: out, force: true }), { sdkFirst: stubSdkFirst(sdkStub({ result: { settings: template(), warnings: [sdkWarning] } }).sdk) }), (err) => {
-      assert.strictEqual(err.code, 'IO_ERROR', 'the write\'s own failure, as lib/safe-fs.js words it');
+      assert.strictEqual(err.code, 'IO_ERROR', 'the write\'s own failure, as host/safe-fs.js words it');
       assert.match(err.message, /EIO/);
       assert.deepStrictEqual(ss.describeFailure(err, () => { throw new Error('they are carried, not read again'); }).warnings, [sdkWarning]);
       return true;

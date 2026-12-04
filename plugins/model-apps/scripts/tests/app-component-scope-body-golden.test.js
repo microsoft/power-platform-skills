@@ -1,5 +1,5 @@
 'use strict'; // @test area=genpage layer=root kind=pin
-// A golden of what the app component limit (lib/app-component-scope.js) reads from a request body and sends in its place — the body given
+// A golden of what the app component limit (host/app-component-scope.js) reads from a request body and sends in its place — the body given
 // as text, a Buffer, a plain Uint8Array, bytes made in another realm, `null`, an object; bytes that are not UTF-8 (a lone continuation
 // byte, an overlong form, a sequence cut at the end, an encoded surrogate), NUL bytes, a 200,000-byte body — for the action it cuts, a
 // `$batch` and any other address, through `post` and `postRaw`, with and without a declared Content-Length. Recorded from the limit before it moved into the engine

@@ -35,7 +35,7 @@
  *
  * HOST. This is the engine half: `createConfigurationCreateRecovery(ports)` takes the receipt (`state`, the configuration create
  * state the host made), `files.resolve` (the workspace root the apply snapshot is invalidated under) and `receipts.invalidateSnapshot`
- * (the default invalidation), and answers the exports below. The Node binding is lib/configuration-create-recovery.js.
+ * (the default invalidation), and answers the exports below. The Node binding is host/configuration-create-recovery.js.
  *
  * Nothing here echoes an observed value: an observation names each row's status, never the value that differs, so a private value a
  * port returned by mistake cannot reach a message, a log or the receipt.

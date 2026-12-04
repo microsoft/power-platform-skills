@@ -1,6 +1,6 @@
 'use strict'; // @test area=features layer=root kind=behaviour
 // A declared dashboard's create on the engine route (host/dashboard-reconcile.js createReceipted, wired by
-// lib/dashboard-recovery-workspace.js createWiring): the body its push would send is asked of its selection's dry create (the
+// host/dashboard-recovery-workspace.js createWiring): the body its push would send is asked of its selection's dry create (the
 // lease face's `dry`, never worked out over the SDK it was given), the whole local draft is compared and hashed first, the
 // apply's own `prepareDashboardReceipt` is handed both hashes before anything is sent, and the one create POST runs inside the
 // one-use receipt it returns, on the facet that receipt hands, pinned to the body the dry create answered. A missing piece is an

@@ -4,7 +4,7 @@
 // the engine's own byte port (engine/ports/host-bytes.js, loaded into the same realm) and, as the host's, a URL parse, an SdkError
 // maker and a UUID. The same requests — text, bytes, bytes made in the other realm, `null`, a byte order mark, latin1 and invalid UTF-8
 // (a lone continuation byte, an overlong form, a sequence cut at the end, an encoded surrogate), NUL bytes, a 200,000-byte body, a $batch
-// that names the action, the SDK's guarded pin, a declared Content-Length — are sent through it and through the Node binding (lib/app-component-scope.js), and
+// that names the action, the SDK's guarded pin, a declared Content-Length — are sent through it and through the Node binding (host/app-component-scope.js), and
 // what reaches the client, what the caller is answered and what is refused must be the same. The one difference allowed is the
 // one the host decides: Node sends a copy of a Buffer as a Buffer, the bare host its own bytes; both are compared as their bytes.
 // A mutant of the module that reaches a Node global (Buffer) must fail the comparison, so the proof can see such a reach.

@@ -1,7 +1,7 @@
 'use strict'; // @test area=features layer=root kind=behaviour
 // Which dispatch of the lease's publication a declared dashboard's settle and publish work under. The lease's publication
 // (engine/build/apply-lease-ports.js createLeasePublication) answers one producer half per selection, and a selection is
-// made by the dashboard workspace scope (lib/dashboard-recovery-workspace.js), never by its caller: one opaque selection per
+// made by the dashboard workspace scope (host/dashboard-recovery-workspace.js), never by its caller: one opaque selection per
 // workspace the scope works through (the maker's, then the isolated one once the scope moves to it), so the settle and the
 // publish of one dashboard share one dispatch and another dashboard, or the isolated workspace, gets its own. The producer
 // half has no window, commit or end: those belong to the managed attempt's owner alone.

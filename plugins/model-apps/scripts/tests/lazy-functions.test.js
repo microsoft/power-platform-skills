@@ -28,13 +28,13 @@ function productFiles(dir) {
 
 // The shapes taken through the helper, e.g.
 //   const { verifySpec, readerFor } = lazyFunctions(() => require('./host/verify-spec.js'));
-//   assertDashboardRecordsClear: lazyFunctions(() => require('./lib/dashboard-create-journal.js')).assertDashboardRecordsClear,
+//   assertDashboardRecordsClear: lazyFunctions(() => require('./host/dashboard-create-journal.js')).assertDashboardRecordsClear,
 const GROUP = /const \{([^}]+)\} = (?:require\('[^']+'\)\.)?lazyFunctions\(\(\) => require\('([^']+)'\)\)/g;
 const MEMBER = /lazyFunctions\(\(\) => require\('([^']+)'\)\)\.(\w+)/g;
 // A hand-made forwarder, whatever its parameters, e.g.
 //   const lintReport = (...args) => require('../engine/features/app/lint-report.js').lintReport(...args);
 //   const normalizeLanguageCode = (raw) => require('./app-spec.js').normalizeLanguageCode(raw);
-//   assertDashboardRecordsClear: (...args) => require('./lib/dashboard-create-journal.js').assertDashboardRecordsClear(...args),
+//   assertDashboardRecordsClear: (...args) => require('./host/dashboard-create-journal.js').assertDashboardRecordsClear(...args),
 const HAND_MADE = /(?:const (\w+) = |(\w+): )\([^)]*\) => require\('[^']+'\)\.(\w+)\(/g;
 
 function uses() {

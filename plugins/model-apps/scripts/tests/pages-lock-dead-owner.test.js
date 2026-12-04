@@ -213,7 +213,7 @@ test('a lock whose owner is gone but that cannot be released — another build i
 
 test('a workspace that cannot be written is that error, as it always was — not a refusal that says another build is deploying pages', (t) => {
   const dir = workspace(t);
-  // The workspace's own path is a file: nothing can be created in it. The folder is checked as every folder the plugin writes into is (lib/safe-fs.js),
+  // The workspace's own path is a file: nothing can be created in it. The folder is checked as every folder the plugin writes into is (host/safe-fs.js),
   // so the error is that check's refusal of a path that is not a folder.
   const blocked = path.join(dir, 'not-a-folder');
   fs.writeFileSync(blocked, '');

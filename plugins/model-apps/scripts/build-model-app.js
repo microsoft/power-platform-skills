@@ -353,7 +353,7 @@ async function main() {
     configurationBindings = bindings;
   }
   // Before auth, language resolution, and SDK construction: a link at the workspace's name or at its journal's is refused here
-  // (lib/safe-fs.js assertBuildWorkspace, the check the Node engine host's app.build makes before its lease too).
+  // (host/safe-fs.js assertBuildWorkspace, the check the Node engine host's app.build makes before its lease too).
   try {
     assertBuildWorkspace(workspaceDir, { apply: flags.apply === true });
   } catch (err) {

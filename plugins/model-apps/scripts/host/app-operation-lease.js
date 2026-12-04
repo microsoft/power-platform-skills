@@ -77,7 +77,7 @@ const blockingName = (lease, lockPath) => lease.uninspectable || lockPath;
 // Takes ONE lock file `file` in the folder `dir`. Answers acquireLease's result: { ok: true, path, token, reclaimed?, previous? }, or
 // { ok: false, reason, stale?, error? }.
 //
-// The lock and its claim file are looked at first, with the plugin's one check for a planted link (lib/safe-fs.js): a symbolic link, a junction,
+// The lock and its claim file are looked at first, with the plugin's one check for a planted link (host/safe-fs.js): a symbolic link, a junction,
 // a hard link or a folder at either name is refused, not followed — a reclaim writes the lock and a release deletes it, and either would then land
 // on whatever the link points at. A missing name is what a free lock is. These checks are of names, between operations; they are no defense
 // against a hostile process that swaps a name for a link in between.
@@ -229,7 +229,7 @@ function acquireAppPagesLease(wsDir, appUnique, deps = {}) {
   const now = deps.now || (() => Date.now());
   const owner = deps.owner || {};
   // The folder itself is checked as every place the plugin writes into a folder it was named: a link or a file at its name is refused, a missing
-  // one is made. A linked ANCESTOR is the maker's own choice and is followed (lib/safe-fs.js).
+  // one is made. A linked ANCESTOR is the maker's own choice and is followed (host/safe-fs.js).
   assertSafeOutputDir(wsDir, { create: true });
   const stamp = ownerStamp({ ...owner, now });
   const held = [];
@@ -422,7 +422,7 @@ function buildLeaseInvalid() {
 // fails closed — the next run builds in full, or the fast path stops. And a build that looks while a dead holder's lease is being taken over can be
 // refused in the clear's words (clearInProgress); a re-run cures both.
 async function withAppBuildLease({ workspaceDir, appUniqueName, buildLease, warn, owner, now, sleep }, operation) {
-  // A link or a file at the workspace's name is refused, a missing one is made (lib/safe-fs.js), and the answer is the folder's real path: what a
+  // A link or a file at the workspace's name is refused, a missing one is made (host/safe-fs.js), and the answer is the folder's real path: what a
   // borrower's folder is compared with.
   const root = assertSafeOutputDir(workspaceDir, { create: true });
   const app = canonicalAppOf(appUniqueName);

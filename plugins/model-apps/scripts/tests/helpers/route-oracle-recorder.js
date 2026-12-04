@@ -1097,7 +1097,7 @@ function installChild(configFile) {
     if (!client) return observeViews(scoped(createMakerSdk.call(this, options, ...rest)), `sdk${++sdks}`);
     const wrapped = {};
     // The client's own keys, and the request methods it answers without owning them: the page backend's client is a Proxy over an
-    // empty object (host/genpage-sdk.js watchThrottles, lib/app-component-scope.js wrap), so it has no own keys at all, and copying
+    // empty object (host/genpage-sdk.js watchThrottles, host/app-component-scope.js wrap), so it has no own keys at all, and copying
     // only those would hand the SDK a client with no `get`.
     const names = new Set([...Object.keys(client), ...Object.keys(METHOD_OF).filter((name) => typeof client[name] === 'function')]);
     for (const name of names) {

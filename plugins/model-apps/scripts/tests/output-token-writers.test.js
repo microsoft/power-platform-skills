@@ -1,6 +1,6 @@
 'use strict';
 // The files the plugin writes hold no access token the process obtained: the build's journal and status, a download's files, the baseline and the records beside it, and the SDK's workspace. Every writer of text that a service's
-// words can reach goes through lib/output-redaction.js — `writeFileSafe` and `appendFileSafe` (lib/safe-fs.js), `writeFileAtomic` (lib/apply-snapshot-store.js) and the workspace storage the SDK factory wraps — and this file holds
+// words can reach goes through lib/output-redaction.js — `writeFileSafe` and `appendFileSafe` (host/safe-fs.js), `writeFileAtomic` (lib/apply-snapshot-store.js) and the workspace storage the SDK factory wraps — and this file holds
 // each of them, and LISTS every other write in the plugin with the reason none of them can carry a token, so a new writer fails here until someone has decided which it is.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -32,7 +32,7 @@ const FOLDED_JSON = (extra = {}) => JSON.stringify({ message: `Rejected bearer $
 
 // ── The writers ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('lib/safe-fs.js writes a text with the token taken out of it — replaced, created exclusively, appended — and JSON that was written is still JSON; what holds none is written as it is, and bytes are bytes', () => {
+test('host/safe-fs.js writes a text with the token taken out of it — replaced, created exclusively, appended — and JSON that was written is still JSON; what holds none is written as it is, and bytes are bytes', () => {
   const dir = makeTempDir('safe-fs-tokens-');
   const replaced = writeFileSafe(path.join(dir, 'result.json'), `${FOLDED_JSON()}\n`);
   assert.deepStrictEqual(leaksIn(fs.readFileSync(replaced, 'utf8'), SECRETS), []);
@@ -67,7 +67,7 @@ test('lib/apply-snapshot-store.js writes the snapshot, the baseline and the reco
   // host/node/managed-bindings-store.js the managed binding store's file store (the writer's `stores.managedBindings`), which writes
   // the store's records through the same writer the store module did before its rules moved into the engine.
   const writers = scriptsMatching(/\bwriteFileAtomic\s*\(/);
-  const WRITERS = ['host/node/managed-bindings-store.js', 'host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'host/node/state-files.js', 'lib/apply-snapshot-store.js', 'lib/dashboard-create-journal.js', 'host/dashboard-creation-records.js', 'host/default-view-holds.js', 'host/deployed-baseline.js', 'host/ordinary-view-continuation.js', 'lib/page-ownership-records.js', 'host/page-publish-records.js', 'lib/stable-view-refusal.js', 'host/web-resource-records.js'];
+  const WRITERS = ['host/node/managed-bindings-store.js', 'host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'host/node/state-files.js', 'lib/apply-snapshot-store.js', 'host/dashboard-create-journal.js', 'host/dashboard-creation-records.js', 'host/default-view-holds.js', 'host/deployed-baseline.js', 'host/ordinary-view-continuation.js', 'lib/page-ownership-records.js', 'host/page-publish-records.js', 'host/stable-view-refusal.js', 'host/web-resource-records.js'];
   // While the fold moves record families into engine/state (their writes go through the file port), each unit drops writers from
   // this list: relaxed, no NEW writer may appear except a Node adapter of the shared ports; the integrator's strict run holds the
   // exact list and updates it once per merge.
@@ -93,7 +93,7 @@ test('lib/apply-snapshot-store.js writes the snapshot, the baseline and the reco
   const dashboards = fs.readFileSync(dashboardCreationRecordPath(dir, environment, 'contoso_app', 'ContosoSolution'), 'utf8');
   assert.deepStrictEqual(leaksIn(dashboards, SECRETS), [], 'the dashboard creation record goes through the same redacting writer');
   assert.strictEqual(JSON.parse(dashboards).dashboards['Clean Overview'].id, id, 'ordinary dashboard names are unchanged');
-  // The record of a plain dashboard's create (lib/dashboard-create-journal.js) holds the maker's name too, so it is written by the same writer.
+  // The record of a plain dashboard's create (host/dashboard-create-journal.js) holds the maker's name too, so it is written by the same writer.
   // A name the writer had to change does not read back as the entry meant, so it is not relied on: that create is not sent.
   const { openDashboardJournal, PREFIX } = require('../host/dashboard-create-journal.js');
   const journal = openDashboardJournal({ workspaceDir: dir, environment, appUniqueName: 'contoso_app', solutionUniqueName: 'ContosoSolution', leaseOk: () => true });
@@ -330,7 +330,7 @@ test('a process that has obtained NO token writes every kind of data exactly as 
     const fs = require('node:fs');
     const path = require('node:path');
     const { redactFileData } = require('./lib/output-redaction.js');
-    const { writeFileSafe } = require('./lib/safe-fs.js');
+    const { writeFileSafe } = require('./host/safe-fs.js');
     const dir = ${JSON.stringify(dir)};
     const detached = new Uint8Array([1, 2, 3]);
     structuredClone(detached.buffer, { transfer: [detached.buffer] });
@@ -406,7 +406,7 @@ const WRITES = /\.(?:writeFileSync|writeFile|appendFileSync|appendFile|createWri
 
 // The writers that clean what they write first, and what makes each one so.
 const GUARDED_WRITERS = {
-  'lib/safe-fs.js': /redactFileData\(data, opts\)/,
+  'host/safe-fs.js': /redactFileData\(data, opts\)/,
   'lib/apply-snapshot-store.js': /fs\.writeFileSync\(fd, redactFileData\(text\)\)/,
   // The exclusive create the managed download's fragments file is made with: the caller hands the output guard as `redact` (host/managed-fragments.js
   // and host/node/state-files.js both hand redactFileData, checked for every caller below), and the text is written only through it.
@@ -479,7 +479,7 @@ test('every write of file content in the plugin is a guarded writer or one of a 
 
 // lib/exclusive-file.js writes only through the `redact` its caller hands it, so it is as strong as the weakest caller: every
 // production script that loads it is found here, and each mention of createExclusiveFile in it is either the load itself or a call
-// whose fourth argument hands on the output guard, lib/output-redaction.js redactFileData — the one function lib/safe-fs.js writes through.
+// whose fourth argument hands on the output guard, lib/output-redaction.js redactFileData — the one function host/safe-fs.js writes through.
 const EXCLUSIVE_LOAD = /(?:const \{ createExclusiveFile \} = require\('(?:\.\/|(?:\.\.\/)+lib\/)exclusive-file\.js'\);|require\('(?:\.\/|(?:\.\.\/)+lib\/)exclusive-file\.js'\)\.createExclusiveFile\()/g;
 const EXCLUSIVE_GUARDED_CALL = /createExclusiveFile\([^(),]+(?:\(\))?, [^(),]+, [^(),]+, \(data\) => (?:require\('(?:\.\/|(?:\.\.\/)+lib\/)output-redaction\.js'\)\.)?redactFileData\(data\)\)/g;
 function exclusiveFileCallerProblems(label, source) {

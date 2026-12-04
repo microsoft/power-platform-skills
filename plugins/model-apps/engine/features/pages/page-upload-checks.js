@@ -93,7 +93,7 @@ function completionMarker(flags, base, { strict = false } = {}) {
 const turnStateRefusal = (e, turnId) => ({ error: (e && e.message) || String(e), outcome: 'nothing', ...(e && typeof e.code === 'string' ? { code: e.code } : {}), ...(turnId ? { turnId } : {}) });
 
 // What a run IS: an update, a create, a create its turn resumes, or the completion of a page an earlier run created and left unfinished. It is read from the turn's
-// record (lib/page-turn-store.js) and the base marker beside --code-file. `prepareUpload` reads it before anything is sent, so a command that cannot run is refused before the
+// record (host/page-turn-store.js) and the base marker beside --code-file. `prepareUpload` reads it before anything is sent, so a command that cannot run is refused before the
 // service is asked anything, and a run under a turn reads it AGAIN once it holds the app's pages lease (see `runUpload`): another run of the same turn may bind it, and
 // leave its page unfinished, while this one waits for that lease. Answers `{ refusal }` (a payload, nothing sent) or `{ resumesCreate, updating, completing }`.
 async function classifyRun({ flags, base, turnId }) {
@@ -185,7 +185,7 @@ function beginUpload(flags, ports) {
     }
   }
   // A caller-held page turn id (host/genpage-sdk.js, "A turn id the CALLER holds"): one id per complete intended upload, kept before the first send and given again, with
-  // the same files and flags, when that upload is retried; its record lives in the app folder's turn store (lib/page-turn-store.js), and it says what this run is
+  // the same files and flags, when that upload is retried; its record lives in the app folder's turn store (host/page-turn-store.js), and it says what this run is
   // (classifyRun). Without --turn-id nothing here runs.
   // `--app-dir` alone is the folder of the app's pages lease (see the header), and it needs no turn; a turn id needs it, because the turn's record lives there.
   let turnId;

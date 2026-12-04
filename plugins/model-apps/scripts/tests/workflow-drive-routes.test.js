@@ -1,5 +1,5 @@
 'use strict'; // @test area=gates layer=root kind=transition
-// The workflow driver (lib/workflow-drive.js driveState) on both routes, as a maker sees a run: what it exits with and
+// The workflow driver (host/workflow-drive.js driveState) on both routes, as a maker sees a run: what it exits with and
 // says, what it sends, what it leaves on disk, and what the next run then does. Today's route opens the effect with
 // lib/workflow-effect-context.js `withWorkflowEffectView` (a view in the effect's context) over a client with the ambient gate;
 // the explicit route opens the run's `workflowEffect` scope (engine/gates/gate-run.js) over a client made with the

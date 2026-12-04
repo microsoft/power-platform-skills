@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const V = require('./helpers/configuration-fold-vectors.js');
+const { libOrHost } = require('./helpers/lib-or-host.js');
 const { createConfigurationArtifacts } = require('../../engine/features/configuration/configuration-artifacts.js');
 const { createConfigurationCreateBindings } = require('../../engine/features/configuration/configuration-create-bindings.js');
 const { createConfigurationCreatePlan } = require('../../engine/features/configuration/configuration-create-plan.js');
@@ -216,7 +217,7 @@ test('every collection the configuration modules export is frozen all the way do
     }
   };
   for (const name of ['artifacts', 'create-plan', 'create-bindings', 'protected-sets']) {
-    const mod = require(`../lib/configuration-${name}.js`);
+    const mod = require(libOrHost(`configuration-${name}`));
     for (const [key, value] of Object.entries(mod)) walk(value, `${name}:${key}`);
   }
   assert.deepEqual(unfrozen, []);
