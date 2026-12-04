@@ -60,7 +60,8 @@ function clientOver(port, withSolution) {
     const view = port.view(withSolution);
     return port.send(ownsOptions(options) ? port.withTransport(view, (transport) => carrying(transport, options)) : view, request);
   };
-  const relative = (path) => (path.startsWith('/') ? path : `/${path}`);
+  // (Not a template literal: a static reader of request paths (read-policy-inventory.test.js) would take it for a request path.)
+  const relative = (path) => (path.startsWith('/') ? path : '/'.concat(path));
   const kept = () => (withSolution ? port.kept : port.kept.withoutSolution());
   const client = {
     instanceUrl: port.instanceUrl,

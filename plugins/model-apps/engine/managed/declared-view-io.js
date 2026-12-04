@@ -30,6 +30,7 @@ const { omission } = require('../contract/managed-restore-report.js');
 const { solutionMembershipCheck } = require('./managed-restore-report.js');
 const viewReconcile = require('./view-reconcile.js');
 const { compareVersions, isPluginVersion, CREATE_IDENTITY_MIN_VERSION } = require('../contract/app-spec.js');
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 const FAMILY = 'view';
 // A view's solution component type (Saved Query).
@@ -262,7 +263,7 @@ function createDeclaredViewIo(ports) {
       if (observed !== record.intentSha256 || (baseline && baseline.intentSha256 !== observed)) { left('changed', name); continue; }
       let layers;
       try {
-        layers = await readSavedQueryLayers(FAMILY, sdk.dataverse, group);
+        layers = await readSavedQueryLayers(FAMILY, requestClientOf(sdk), group);
       } catch {
         left('unread', name);
         continue;

@@ -4,6 +4,7 @@
 // and re-exports this. It reads only through the SDK it is handed, so it runs unchanged where the engine runs.
 const { createSolutionMembership } = require('./membership.js');
 const { tableRefs } = require('./app-components.js');
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 /**
  * The current-membership check a restore makes before it accepts a row: the store proves the build created the row in the app's
@@ -16,7 +17,7 @@ const { tableRefs } = require('./app-components.js');
  * be resolved answers 'membership-unknown', never 'not-in-solution', and never acceptance.
  */
 function solutionMembershipCheck({ sdk, solutionUniqueName, componentTypes }) {
-  const resolveTableId = async (logical) => (await tableRefs(sdk.dataverse, [logical])).get(String(logical).toLowerCase()).metadataId;
+  const resolveTableId = async (logical) => (await tableRefs(requestClientOf(sdk), [logical])).get(String(logical).toLowerCase()).metadataId;
   const membership = createSolutionMembership({ read: sdk, solutionUniqueName, componentTypes, resolveTableId });
   return async (componentId, componentType, table) => {
     const status = await membership.status(componentId, componentType, { table });

@@ -15,6 +15,7 @@ const { collectionRows, readAppComponentInventory, TABLE_NAME } = require('./app
 const { sitemapEntityTables } = require('../contract/app-spec.js');
 const { odataLit } = require('../contract/odata.js');
 const { postPublishXml } = require('../codec/publish-xml.js');
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // Lower-case logical names, each once, in the order given; a name that cannot be a table's is left out. `add` and `list` of one collection.
 function namesCollector() {
@@ -304,7 +305,7 @@ const CHART_COMPONENT = 59;
 async function readAppFormChartTables(sdk, appId) {
   const none = (reason) => ({ ok: false, reason });
   if (!appId) return none('the app has no id to read its components by');
-  if (!sdk || !sdk.dataverse || typeof sdk.dataverse.get !== 'function') return none('no client to read the app with');
+  if (!sdk || !requestClientOf(sdk) || typeof requestClientOf(sdk).get !== 'function') return none('no client to read the app with');
   try {
     const inventory = await readAppComponentInventory(sdk, appId, { componentTypes: [FORM_COMPONENT, CHART_COMPONENT], requireIdentified: true, savedLayer: true });
     // The layer's own reason when the app could not be found at all; otherwise the first of the notes about what could not be read or identified.

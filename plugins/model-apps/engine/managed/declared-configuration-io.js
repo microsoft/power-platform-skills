@@ -30,6 +30,7 @@
 // The contract's GUID rule (declared-reconcile.js) is the engine's own.
 const { normalizeGuid } = require('../contract/declared-reconcile.js');
 const { takePorts, HELD } = require('../support/required-ports.js');
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 const HOST = Object.freeze({
   readManagedFormFile: null, bindings: HELD, protectedConfiguration: HELD, omission: null, compareVersions: null, isPluginVersion: null,
@@ -338,7 +339,7 @@ async function restoreKind(ctx, kind) {
 async function restoreManagedConfiguration({ sdk, spec, file, environment, appUniqueName, solutionUniqueName, validate, connections }) {
   const { units, manifest } = readConfigurationStore({ file, environment, appUniqueName, solutionUniqueName });
   const ctx = {
-    spec, units, manifest, dataverse: sdk.dataverse, solutionUniqueName, validate, names: new Map(), pagesNaming: namedByPagesOf(spec),
+    spec, units, manifest, dataverse: requestClientOf(sdk), solutionUniqueName, validate, names: new Map(), pagesNaming: namedByPagesOf(spec),
     inventory: connectionInventory({ connections }),
   };
   return {

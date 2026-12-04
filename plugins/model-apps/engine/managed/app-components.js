@@ -22,6 +22,7 @@ const APP_COMPONENT_ENTITY_SOURCES = [
 
 // What Dataverse accepts as a table's logical name (contract/table-types.js).
 const { TABLE_NAME } = require('../contract/table-types.js');
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 function componentError(code, message, status) {
   const error = new Error(message);
@@ -346,7 +347,7 @@ async function applyAppMainForms(provision, appId, mainFormsByTable, { mainForms
   if (mainFormsByTable === undefined) return;
   const artifact = await provision.getArtifact('app', appId) || {};
   const components = { ...(artifact.components || {}), mainFormsByTable, ...(exact ? { mainFormsOnUpdate: 'exact' } : {}) };
-  if (components.forms) components.forms = await withoutExcludedMainForms(provision.dataverse, components.forms, mainFormsByTable);
+  if (components.forms) components.forms = await withoutExcludedMainForms(requestClientOf(provision), components.forms, mainFormsByTable);
   // A fetch never reconstructs this directive. Add a missing top-level components object through
   // the SDK's root addElement; otherwise a later push would silently re-add every active Main form.
   if (artifact.components === undefined) await provision.addElement('app', appId, '', { components });
@@ -382,7 +383,7 @@ async function pinDeclaredArtifacts(provision, appId, declared) {
     }
     components[kind] = list;
   }
-  components.forms = await withoutExcludedMainForms(provision.dataverse, components.forms, before.mainFormsByTable);
+  components.forms = await withoutExcludedMainForms(requestClientOf(provision), components.forms, before.mainFormsByTable);
   for (const kind of kinds) added += components[kind].length - (before[kind] || []).length;
   if (!added) return { added: 0 };
   if (artifact.components === undefined) await provision.addElement('app', appId, '', { components });
@@ -566,8 +567,8 @@ async function appMainFormsFor(sdk, appUnique, tables, { strict = false } = {}) 
   try {
     const layer = await publishedAppLayer(sdk, { appUnique });
     if (!layer.ok) return { kind: 'inconclusive', reason: layer.reason };
-    const resolved = await resolveMainForms(sdk.dataverse, { app: { mainForms: tables } });
-    const result = await readMainFormMembership(sdk.dataverse, layer.appModuleIdUnique, resolved, { strict });
+    const resolved = await resolveMainForms(requestClientOf(sdk), { app: { mainForms: tables } });
+    const result = await readMainFormMembership(requestClientOf(sdk), layer.appModuleIdUnique, resolved, { strict });
     if (result.kind !== 'read') return result;
     const requestedNames = {};
     for (const [table, names] of Object.entries(tables)) {
@@ -643,7 +644,7 @@ async function readAppComponentInventory(sdk, appId, { componentTypes, requireId
     // Download is an edit snapshot of SERVER-CURRENT state: the vendored appApi.get reads both
     // appmodules and sitemaps through RetrieveUnpublishedMultiple. A published inventory paired
     // with that draft navigation would silently lose its Main restrictions and hidden members.
-    inventory.layer = await currentAppLayer(sdk.dataverse, appId);
+    inventory.layer = await currentAppLayer(requestClientOf(sdk), appId);
   } catch (error) {
     inventory.layer = { ok: false, reason: reasonOf(error) };
   }
@@ -674,7 +675,7 @@ async function readAppComponentInventory(sdk, appId, { componentTypes, requireId
           // A type-1 objectid identifies table METADATA, not a record. The response is e.g.
           // { "LogicalName": "task", "IsCustomEntity": false }; select both so hidden stock membership
           // never adopts another solution's columns/schema.
-          const response = await sdk.dataverse.get(`/EntityDefinitions(${requireGuid(id, 'table MetadataId')})?$select=LogicalName,IsCustomEntity`);
+          const response = await requestClientOf(sdk).get(`/EntityDefinitions(${requireGuid(id, 'table MetadataId')})?$select=LogicalName,IsCustomEntity`);
           if (!response || response.status < 200 || response.status >= 300 || !response.body || typeof response.body.LogicalName !== 'string' || !response.body.LogicalName) {
             throw componentError('APP_TABLE_UNRESOLVED', response && response.status === 404
               ? `table component ${id} no longer exists (HTTP 404)`
@@ -700,7 +701,7 @@ async function readAppComponentInventory(sdk, appId, { componentTypes, requireId
       for (let start = 0; start < ids.length; start += 20) {
         const filter = ids.slice(start, start + 20).map((id) => `${source.idField} eq ${requireGuid(id, 'asset component objectid')}`).join(' or ');
         const rows = savedLayer
-          ? await collectionRows(sdk.dataverse, `/${source.collection}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${source.idField},${source.entityField}&$filter=${filter}`,
+          ? await collectionRows(requestClientOf(sdk), `/${source.collection}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${source.idField},${source.entityField}&$filter=${filter}`,
             `the saved ${source.set} records of the app's components`)
           : await sdk.queryRecords(source.set, { select: [source.idField, source.entityField], filter, paginate: true });
         if (!Array.isArray(rows)) throw componentError('APP_COMPONENTS_UNVERIFIED', `${source.set} returned no readable result set`);
@@ -838,7 +839,7 @@ async function appEntityComponentsFor(sdk, appUnique, wanted) {
     const rows = await appComponentRows(sdk, layer.appModuleIdUnique, 1);
     const ids = new Set(rows.map((row) => guidKey(row.objectid)).filter(Boolean));
     const metadataId = async (logical) => {
-      const row = await tableMetadata(sdk.dataverse, logical, 'MetadataId', { allowMissing: true });
+      const row = await tableMetadata(requestClientOf(sdk), logical, 'MetadataId', { allowMissing: true });
       if (!row) return null;
       if (!row.MetadataId) throw componentError('APP_TABLE_UNRESOLVED', `could not resolve table '${logical}' (no MetadataId)`);
       return guidKey(row.MetadataId);
