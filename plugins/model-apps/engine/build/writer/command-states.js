@@ -5,6 +5,7 @@ const { PHASES } = require('../../support/stages.js');
 const { commandStateMode, createCommandStateRun } = require('../../features/commands/command-state-run.js');
 const { createCommandStateTransport } = require('../../features/commands/command-state-transport.js');
 const { takePorts } = require('../../support/required-ports.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // How this run treats the spec's commandStates (engine/features/commands/command-state-run.js commandStateMode): the changed-only fast path is never a full apply.
 function commandStateModeOf(spec, opts) {
@@ -20,7 +21,7 @@ function commandStateTransportFor(opts, sdk, ports) {
   if (opts.commandStateTransport) return opts.commandStateTransport;
   if (!opts.commandStateClient) return null;
   try {
-    return createCommandStateTransport({ client: opts.commandStateClient, apiUrl: (path) => sdk.dataverse.apiUrl(path) }, { url });
+    return createCommandStateTransport({ client: opts.commandStateClient, apiUrl: (path) => requestClientOf(sdk).apiUrl(path) }, { url });
   } catch {
     return null;
   }

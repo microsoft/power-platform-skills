@@ -48,6 +48,7 @@ const { setupSharedPageScan } = require('./pages-shared-scan.js');
 const { setupPageCreation, takePageReader, refuseParserlessReader } = require('./pages-create.js');
 const { setupPageDeployment } = require('./pages-deployment.js');
 const { setupWritesInPlace } = require('./pages-write-in-place.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // The pages phase.
 async function pagesPhase(callInputs, attemptState) {
@@ -335,7 +336,7 @@ async function pagesPhase(callInputs, attemptState) {
       // and is not added to.
       const pagesJoinSolution = !!(sol && sol.uniqueName) && !isRestrictedSolution(sol.uniqueName) && implemented.some(uploadedThisRun)
         // An SDK with no raw client to read with is a test double, as everywhere in this file: the real one always has it, so there is no type to read and no page is added.
-        && !!(provision.dataverse && typeof provision.dataverse.get === 'function');
+        && !!(requestClientOf(provision) && typeof requestClientOf(provision).get === 'function');
       pagesRun.pagesJoinSolution = pagesJoinSolution;
       pagesRun.pageComponentType = null;
       pagesRun.pageMembers = null;
@@ -343,7 +344,7 @@ async function pagesPhase(callInputs, attemptState) {
       pagesRun.pagesInSolution = pagesInSolution;
       if (pagesJoinSolution) {
         try {
-          pagesRun.pageComponentType = await readPageComponentType(provision.dataverse);
+          pagesRun.pageComponentType = await readPageComponentType(requestClientOf(provision));
         } catch (e) {
           throw new BuildHalt(`could not read the solution component type of a generative page, so the pages cannot join solution ${sol.uniqueName} — nothing in the pages phase was written: ${(e && e.message) || e}`, { phase: 'pages', code: 'pages-solution-type-unreadable', recoverable: true, ...retryFrom(e) });
         }

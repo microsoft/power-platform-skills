@@ -10,6 +10,7 @@ const { isDeclaredChart, declaredChartKey, planChartReconcile, applyChartReconci
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { chartDef } = require('./view-defs.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // The charts phase.
 async function chartsPhase(callInputs, attemptState) {
@@ -27,7 +28,7 @@ async function chartsPhase(callInputs, attemptState) {
           if (stable && stable.settle && stable.protects('chart', stableKey)) {
             // As for a declared view: one managed group, membership before the commit.
             const out = await stable.settle({
-              kind: 'chart', key: stableKey, phase: 'charts', label: `chart ${stableKey}`, halt: managedStop, client: provision.dataverse,
+              kind: 'chart', key: stableKey, phase: 'charts', label: `chart ${stableKey}`, halt: managedStop, client: requestClientOf(provision),
               sendObserver: opts.sendObserver || null, authorizedAdoption: featureCtx.authorizedAdoption,
               planOnce: async () => {
                 const first = await planChart();
