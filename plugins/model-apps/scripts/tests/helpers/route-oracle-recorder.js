@@ -1320,7 +1320,7 @@ function installChild(configFile) {
       interrupted: (what) => emit({ ev: 'network-refused', what }),
     });
   }
-  // The Power Apps service client (lib/power-apps-service-client.js: the SDK's connectivity reads, GET only, on the Business
+  // The Power Apps service client (host/power-apps-service-client.js: the SDK's connectivity reads, GET only, on the Business
   // Application Platform and Power Apps runtime hosts) sends through dataverse-auth.js makeRequest, which it takes at load, so
   // it would ask for a socket. Its `request` seam is given the port instead, as its exports are first loaded: each of its
   // reads is then a send like any other, answered by the scenario (with no offer — it is not the SDK's Dataverse client).

@@ -9,7 +9,7 @@
 // the elision-marker check and the fence check on BLANKED source were added to one gate and had to be
 // found missing from the other. A page one gate refuses, the other now refuses too, with the same words.
 //
-// Deliberately NOT a type check. The plugin ships the TypeScript compiler for the SDK's page compile, which loads it lazily (~0.2 s: lib/typescript-compiler.js) —
+// Deliberately NOT a type check. The plugin ships the TypeScript compiler for the SDK's page compile, which loads it lazily (~0.2 s: host/typescript-compiler.js) —
 // more than a gate on every page file should pay — so the page is read by the lexer, and the parser is asked only about a page on which the lexer guessed
 // (parsedViews, below); and that compile is a transpile, not a type check, so a type error is not caught at deploy either. This catches the realistic worker
 // failures — an empty file, a truncated write, prose instead of code, elided code.

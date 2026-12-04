@@ -1,5 +1,5 @@
 'use strict';
-// The vendored SDK core (scripts/vendor/cds-maker-sdk.v2.core.cjs, with the compatibility entry engine/compat/sdk-v1-over-v2.js as lib/sdk-bundle.js runs it) in a bare V8 realm (helpers/bare-commonjs.js), set up with the least that makes it load
+// The vendored SDK core (scripts/vendor/cds-maker-sdk.v2.core.cjs, with the compatibility entry engine/compat/sdk-v1-over-v2.js as host/sdk-bundle.js runs it) in a bare V8 realm (helpers/bare-commonjs.js), set up with the least that makes it load
 // and compile a generative page. Each piece below was found by running the bundle in the realm without it and reading what failed: the bundle
 // reaches for these at LOAD time, or on the page compile-and-push path.
 //
@@ -34,7 +34,7 @@ const TYPED_OUTCOMES = 'engine/contract/typed-outcomes.js';
 const REQUEST_SCOPE = 'engine/context/request-scope.js';
 // And the request port it attaches to each SDK (the engine's own requests sent with the SDK's request call).
 const REQUEST_PORT = 'engine/compat/request-port.js';
-// What lib/sdk-bundle.js does in Node, written for the realm: the v1 call shape over the v2 bundle, with the realm's URL (handed in
+// What host/sdk-bundle.js does in Node, written for the realm: the v1 call shape over the v2 bundle, with the realm's URL (handed in
 // below: the v2 SDK parses every connection's instance URL with the host's WHATWG URL) as the compat entry's parser.
 const SHAPED = 'scripts/lib/sdk-bundle.bare.js';
 const SHAPED_SDK = `
@@ -98,7 +98,7 @@ module.exports = function memoryStorage(root) {
 };
 `;
 
-/** The SDK bundle loaded in a fresh bare realm, with the stand-ins above, in the call shape the plugin runs it in (lib/sdk-bundle.js). */
+/** The SDK bundle loaded in a fresh bare realm, with the stand-ins above, in the call shape the plugin runs it in (host/sdk-bundle.js). */
 function bareSdkRealm() {
   const realm = createBareRealm({
     texts: {

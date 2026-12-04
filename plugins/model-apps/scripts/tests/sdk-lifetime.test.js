@@ -109,7 +109,7 @@ test('sdkFirst ends its instance before its folder goes — after an answer and 
   }
 });
 
-// The claim itself, in the real bundle (lib/sdk-bundle.js, the compatibility entry lib/maker-sdk.js wraps): a second instance over the SAME
+// The claim itself, in the real bundle (host/sdk-bundle.js, the compatibility entry lib/maker-sdk.js wraps): a second instance over the SAME
 // storage object is refused until the first is disposed. lib/maker-sdk.js hands each instance a storage wrapper of its own, so the plugin
 // never meets that refusal — what disposal releases there is the claim and the write subscription an instance would otherwise hold for the
 // life of the process, and a disposed instance then refuses every call.

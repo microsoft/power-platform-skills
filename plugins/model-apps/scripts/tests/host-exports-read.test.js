@@ -25,7 +25,7 @@ const HOST_DIR = path.join(PLUGIN_ROOT, 'scripts', 'host');
 // Generated bundles and installed packages are not readers of the host's modules.
 const SKIPPED_DIRS = new Set(['node_modules', 'vendor', '.git']);
 
-// Modules that moved here from scripts/lib keeping the export statement their old path had: an engine module's names spread with the
+// Modules that moved here from scripts/lib keeping the export statement their old path had: an engine module's (or the vendored SDK's) names spread with the
 // Node pieces bound in, or the object an engine factory returns. That statement is the shape their importers were promised (and what
 // Node's CommonJS name detection offers an `import` of them), so it is kept as it was rather than written out key by key: a spread
 // follows the engine module's names as they change, and writing them out would make this check demand that every engine name
@@ -37,8 +37,10 @@ const BINDING_SHAPED = new Set([
   'scripts/host/app-spec.js',
   'scripts/host/content-hash.js',
   'scripts/host/page-bindings.js',
+  'scripts/host/power-apps-service-client.js',
   'scripts/host/retry-policy.js',
   'scripts/host/sdk-build.js',
+  'scripts/host/sdk-bundle.js',
   'scripts/host/sdk-first.js',
   'scripts/host/workspace-configuration-memory.js',
 ]);

@@ -34,11 +34,11 @@ test('lib/maker-sdk.js exports the bundle\'s surface, with createMakerSdk wired'
   assert.strictEqual(sdk.createNodeWorkspaceStorage, bundle.createNodeWorkspaceStorage);
 });
 
-test('no production script requires the SDK bundle itself — only lib/maker-sdk.js does, through lib/sdk-bundle.js', () => {
+test('no production script requires the SDK bundle itself — only lib/maker-sdk.js does, through host/sdk-bundle.js', () => {
   // But for the hosted core handed to the engine: the Node host's command lines (host/node-command-run.js vendoredSdk) give a read-only
   // operation the core itself as its SDK port, attested by its bytes, and the engine makes its own SDK from it. Those runs only read —
   // they never push a page — so the compiler this factory wires is not one they need.
-  assert.deepStrictEqual(scriptsMatching(/require\([^)]*vendor\/cds-maker-sdk[.\w]*\.cjs/), ['host/node-command-run.js', 'lib/sdk-bundle.js']);
+  assert.deepStrictEqual(scriptsMatching(/require\([^)]*vendor\/cds-maker-sdk[.\w]*\.cjs/), ['host/node-command-run.js', 'host/sdk-bundle.js']);
   assert.deepStrictEqual(scriptsMatching(/require\([^)]*sdk-bundle\.js/), ['lib/maker-sdk.js']);
 });
 
@@ -49,7 +49,7 @@ test('the SDK core is loaded by the host alone: no engine module, and no other s
   // host/genpage-compiler-identity.js names the core and its adapters only as keys of the committed PROVENANCE.v2.json, whose hashes a
   // page turn binds; it loads no file (the caller hands it a JSON reader), and the test above pins that it requires none.
   const naming = scriptsMatching(/cds-maker-sdk[.\w]*\.cjs/);
-  assert.deepStrictEqual(naming, ['host/node-command-run.js', 'host/genpage-compiler-identity.js', 'lib/sdk-bundle.js']);
+  assert.deepStrictEqual(naming, ['host/genpage-compiler-identity.js', 'host/node-command-run.js', 'host/sdk-bundle.js']);
   assert.deepStrictEqual(naming.filter((label) => label.startsWith('engine/')), [], 'no engine module loads the SDK');
 });
 

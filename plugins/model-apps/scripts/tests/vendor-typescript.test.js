@@ -1,6 +1,6 @@
 'use strict';
 // Guards the vendored TypeScript compiler (scripts/vendor/typescript/, built by _vendor-build/build-typescript.js) that the
-// bundled SDK compiles generative pages with (lib/typescript-compiler.js). The SDK accepts only the maker portal's minor
+// bundled SDK compiles generative pages with (host/typescript-compiler.js). The SDK accepts only the maker portal's minor
 // version (5.8) and compiles a page as the portal does, so what matters is that the vendored file IS the official
 // typescript@5.8.3 compiler, only minified:
 //   - every committed byte matches PROVENANCE.json, which pins the npm tarball and the source file it came from;

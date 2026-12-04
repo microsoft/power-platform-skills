@@ -13,7 +13,7 @@
 //   evidence   the adapter's record of each physical attempt, made beside that very port (`covers` answers only for it).
 //   sources    the Dataverse credential (lib/dataverse-auth.js getAuthToken: the process memo, the 401 re-read and the note that
 //              keeps a token out of output), and — only when the input reserves the compat connection — the Power Apps service
-//              client's bound GET, which signs with its own credential (lib/power-apps-service-client.js) and sends on the socket
+//              client's bound GET, which signs with its own credential (host/power-apps-service-client.js) and sends on the socket
 //              above, never on the client's own request path (`compatRequest`). That credential is read as today's route reads it
 //              (host/sdk-first.js: getPowerAppsTokenAsync), off the event loop and ended with the invocation (`powerAppsTokenOver`).
 //   barrier    the invocation's ONE publication barrier (lib/publication-barrier.js): every publish of the run is screened by it.

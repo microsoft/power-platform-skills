@@ -1,7 +1,7 @@
 'use strict';
 // The access token, taken out of what a service says. Pure text and value functions, shared by the plugin's Dataverse
 // HttpClient (lib/sdk-http-client.js), the authenticated one-off request (`dataverseRequest` in lib/dataverse-auth.js) and
-// the Power Apps client (lib/power-apps-service-client.js), and the one list of what is taken out of a token, which the
+// the Power Apps client (host/power-apps-service-client.js), and the one list of what is taken out of a token, which the
 // guard of everything the process writes (lib/output-redaction.js) takes from here too. It requires nothing, so the client,
 // which requires authentication for its socket and its token, and authentication, which scrubs what it hands back, need not
 // require each other.

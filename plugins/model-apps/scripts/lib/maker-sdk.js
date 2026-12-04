@@ -1,6 +1,6 @@
 'use strict';
-// The bundled SDK as every script makes it: the vendored bundle (vendor/cds-maker-sdk.v2.core.cjs and its Node adapters, in the v1 call shape, lib/sdk-bundle.js) with the vendored TypeScript compiler
-// (lib/typescript-compiler.js) as its generative-page compiler, and every decoration of engine/transport/sdk-session.js — which says what each one is
+// The bundled SDK as every script makes it: the vendored bundle (vendor/cds-maker-sdk.v2.core.cjs and its Node adapters, in the v1 call shape, host/sdk-bundle.js) with the vendored TypeScript compiler
+// (host/typescript-compiler.js) as its generative-page compiler, and every decoration of engine/transport/sdk-session.js — which says what each one is
 // and why, in the order it is applied. This module is that decorator's Node host: it hands it what only Node has, and nothing else.
 //
 // The SDK compiles a page's source itself whenever a push changes it, and without a compiler it refuses that push before
@@ -12,7 +12,7 @@
 //
 // `connectivity: true` is the one option this factory adds. The SDK's connection and connector reads (`listConnections`,
 // `listConnectorOperations`, `getConnectorOperationSchema`) need an HttpClient that signs in to the Power Apps service
-// (`powerAppsServiceClient`); a caller that asks for connectivity is given this plugin's (lib/power-apps-service-client.js), built
+// (`powerAppsServiceClient`); a caller that asks for connectivity is given this plugin's (host/power-apps-service-client.js), built
 // here so that no script wires a credential-carrying client by hand. It is opt-in because the client's token comes from an extra Azure
 // CLI call and only those reads use it: an instance made without it is exactly what it was, and the SDK then refuses those three
 // reads before any request (`CONNECTIVITY_NOT_CONFIGURED`). A `powerAppsServiceClient` the caller names wins, as `typescript` does. This is the only
