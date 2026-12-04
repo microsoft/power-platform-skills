@@ -159,7 +159,7 @@
     1
    ],
    [
-    "lib/publication-barrier.js#createPublicationBarrier",
+    "host/publication-barrier.js#createPublicationBarrier",
     "guard",
     "module",
     1
@@ -1210,7 +1210,7 @@
     1
    ],
    [
-    "lib/publication-barrier.js#createPublicationBarrier",
+    "host/publication-barrier.js#createPublicationBarrier",
     "guard",
     "module",
     1
@@ -2003,7 +2003,7 @@
     1
    ],
    [
-    "lib/publication-barrier.js#createPublicationBarrier",
+    "host/publication-barrier.js#createPublicationBarrier",
     "guard",
     "module",
     1
@@ -2346,7 +2346,7 @@
     1
    ],
    [
-    "lib/publication-barrier.js#createPublicationBarrier",
+    "host/publication-barrier.js#createPublicationBarrier",
     "guard",
     "module",
     1
@@ -3007,7 +3007,7 @@
     1
    ],
    [
-    "lib/publication-barrier.js#createPublicationBarrier",
+    "host/publication-barrier.js#createPublicationBarrier",
     "guard",
     "module",
     1
@@ -3458,7 +3458,7 @@
     1
    ],
    [
-    "lib/publication-barrier.js#createPublicationBarrier",
+    "host/publication-barrier.js#createPublicationBarrier",
     "guard",
     "module",
     1
@@ -3860,7 +3860,7 @@
     1
    ],
    [
-    "lib/publication-barrier.js#describeWithheld",
+    "host/publication-barrier.js#describeWithheld",
     "guard",
     "bare",
     1
@@ -4059,7 +4059,7 @@
     1
    ],
    [
-    "lib/publication-barrier.js#createPublicationBarrier",
+    "host/publication-barrier.js#createPublicationBarrier",
     "guard",
     "module",
     1
