@@ -302,4 +302,15 @@ test('an SDK answers one request client, and one plain client below it', { skip 
   assert.notEqual(requestClientOf(makeSdk(recordingTransport([]), { solutionUniqueName: 'S' })), requestClientOf(sdk));
 });
 
+// An empty solution name sends no solution header on either client, and the raw client's `withoutSolution()` still answers a
+// client whose name is `undefined`, not the same client with ''.
+test('an empty solution name: withoutSolution answers a client without a name, as the raw client did', { skip }, () => {
+  const { requestClientOf } = require('../transport/dataverse-requests.js');
+  const sdk = makeSdk(recordingTransport([]), { solutionUniqueName: '' });
+  const facts = (client) => ({ name: client.solutionName, unique: client.solutionUniqueName, same: client.withoutSolution() === client });
+  assert.deepEqual(facts(requestClientOf(sdk).withoutSolution()), facts(raw(sdk).withoutSolution()));
+  assert.deepEqual(facts(requestClientOf(sdk)), facts(raw(sdk)));
+  assert.notEqual(requestClientOf(sdk).withoutSolution(), requestClientOf(sdk));
+});
+
 module.exports = { trailsOf, pinned };

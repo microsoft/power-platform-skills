@@ -71,7 +71,8 @@ function clientOver(port, withSolution) {
     get supportsAtomicBatch() { return typeof port.httpClient.postRaw === 'function'; },
     get supportsPut() { return typeof port.httpClient.put === 'function'; },
     get supportsBinaryPatch() { return typeof port.httpClient.patchRaw === 'function'; },
-    withoutSolution: () => (withSolution && port.solutionUniqueName ? (plain === undefined ? (plain = clientOver(port, false)) : plain) : client),
+    // As the raw client: any configured name but `undefined` (an empty one included) answers a client whose name is `undefined`.
+    withoutSolution: () => (withSolution && port.solutionUniqueName !== undefined ? (plain === undefined ? (plain = clientOver(port, false)) : plain) : client),
     get: (...args) => send('get', args, 'GET', relative(args[0]), undefined, args[1]),
     getAbsolute,
     post: (...args) => send('post', args, 'POST', relative(args[0]), args[1], args[2]),
